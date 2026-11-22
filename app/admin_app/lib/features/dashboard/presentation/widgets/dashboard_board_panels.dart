@@ -59,6 +59,11 @@ class DashboardBoardPanels extends StatelessWidget {
     return [
       DashboardGrowthBanner(metrics: metrics, rangeDays: state.salesRangeDays),
       DashboardMetricsCards(metrics: metrics),
+      DashboardSalesOverviewCard(
+        metrics: metrics,
+        rangeDays: state.salesRangeDays,
+        onRangeChanged: onRangeChanged,
+      ),
       _row(
         canManageTarget
             ? DashboardTargetCard(
@@ -67,33 +72,25 @@ class DashboardBoardPanels extends StatelessWidget {
                 onEditTarget: onEditTarget,
               )
             : null,
-        DashboardSalesOverviewCard(
-          metrics: metrics,
-          rangeDays: state.salesRangeDays,
-          onRangeChanged: onRangeChanged,
-        ),
-      ),
-      _row(
-        dashboardVisibleSetupSteps(metrics).isEmpty
-            ? null
-            : DashboardSetupCard(metrics: metrics),
-        DashboardRecentOrdersCard(orders: rows.orders, emptyMessage: empty),
-      ),
-      _row(
         DashboardChannelsCard(metrics: metrics),
+      ),
+      _row(
+        DashboardRecentOrdersCard(orders: rows.orders, emptyMessage: empty),
         DashboardTopProductsPanel(
           products: rows.products,
           metrics: metrics,
           emptyMessage: empty,
         ),
       ),
+      if (dashboardVisibleSetupSteps(metrics).isNotEmpty)
+        DashboardSetupCard(metrics: metrics),
     ];
   }
 
   /// صف بلوحة جانبية قد لا تكون: إذا غاب الهدف أو خطوات البداية تأخذ اللوحة
   /// العريضة العرض كله، لأن نصف صفحة فارغ يُقرأ خللًا لا قرارًا.
   Widget _row(Widget? narrow, Widget wide) => AdminPanelRow(
-    weights: narrow == null ? null : const [53, 100],
+    weights: narrow == null ? null : const [100, 100],
     children: narrow == null ? [wide] : [narrow, wide],
   );
 }

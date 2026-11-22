@@ -66,7 +66,7 @@ class DashboardSalesFigure extends StatelessWidget {
         trend: _trend,
       ),
       const SizedBox(height: AppSizes.px12),
-      AdminTrendChart(points: _points, valueLabels: _valueLabels),
+      AdminTrendChart(points: _points, valueLabels: _valueLabels, verticalBars: true),
       const SizedBox(height: AppSizes.px8),
       AdminChartLegend(
         label: S.dashboardSalesLegend,

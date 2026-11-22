@@ -18,6 +18,7 @@ class AdminTrendChartPainter extends CustomPainter {
     required this.gridColor,
     this.gridLines = trendGridLines,
     this.hoverIndex,
+    this.verticalBars = false,
   });
 
   /// القيم المرسومة من الأقدم إلى الأحدث، وتنمو من الأسفل بحسب [progress].
@@ -37,6 +38,7 @@ class AdminTrendChartPainter extends CustomPainter {
 
   /// النقطة التي يقف عليها المؤشر، أو `null` حين لا مؤشر على اللوحة.
   final int? hoverIndex;
+  final bool verticalBars;
 
   /// هامش الرسم كي لا تُقصّ الحواف، وهو أيضًا نصف قطر نقطة النهاية.
   static const double _margin = AppSizes.px4;
@@ -53,19 +55,39 @@ class AdminTrendChartPainter extends CustomPainter {
       progress: progress,
       margin: _margin,
     );
-    final line = smoothTrendPath(points);
-    canvas.drawPath(_area(line, points, size), _areaPaint(size));
-    canvas.drawPath(
-      line,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = AppSizes.px2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..color = lineColor,
-    );
-    _paintDayDots(canvas, points);
-    canvas.drawCircle(points.last, _margin, Paint()..color = lineColor);
+    if (verticalBars) {
+      final maxValue = values.reduce((a, b) => a > b ? a : b);
+      final step = size.width / values.length;
+      final barWidth = (step * .56).clamp(4.0, 22.0);
+      final paint = Paint()..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [lineColor, lineColor.withValues(alpha: .62)],
+      ).createShader(Offset.zero & size);
+      for (var i = 0; i < values.length; i++) {
+        final height = maxValue <= 0 ? 0.0 : (size.height - _margin) * values[i] / maxValue * progress;
+        final rect = RRect.fromRectAndRadius(
+          Rect.fromLTWH(step * i + (step - barWidth) / 2, size.height - height, barWidth, height),
+          const Radius.circular(6),
+        );
+        canvas.drawRRect(rect, paint);
+        if (hoverIndex == i) canvas.drawRRect(rect, Paint()..color = Colors.white.withValues(alpha: .16));
+      }
+    } else {
+      final line = smoothTrendPath(points);
+      canvas.drawPath(_area(line, points, size), _areaPaint(size));
+      canvas.drawPath(
+        line,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = AppSizes.px2
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = lineColor,
+      );
+      _paintDayDots(canvas, points);
+      canvas.drawCircle(points.last, _margin, Paint()..color = lineColor);
+    }
     final hover = hoverIndex;
     if (hover != null && hover >= 0 && hover < points.length) {
       _paintHover(canvas, size, points[hover]);
@@ -133,5 +155,6 @@ class AdminTrendChartPainter extends CustomPainter {
       oldDelegate.lineColor != lineColor ||
       oldDelegate.gridColor != gridColor ||
       oldDelegate.gridLines != gridLines ||
-      oldDelegate.hoverIndex != hoverIndex;
+      oldDelegate.hoverIndex != hoverIndex ||
+      oldDelegate.verticalBars != verticalBars;
 }

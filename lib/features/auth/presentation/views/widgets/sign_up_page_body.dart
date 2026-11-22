@@ -7,6 +7,7 @@ import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
+import 'package:new_coffee/features/auth/presentation/views/email_otp_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/auth_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_design.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_social_login.dart';
@@ -92,10 +93,12 @@ class _SignUpPageBodyState extends State<SignUpPageBody> {
                     message: state.message,
                   );
                 } else if (state is AuthEmailConfirmationRequired) {
-                  AuthMessageDialog.show(
-                    context,
-                    type: AuthMessageType.info,
-                    message: S.signUpEmailVerification,
+                  Navigator.of(context).pushReplacementNamed(
+                    EmailOtpPage.routeName,
+                    arguments: EmailOtpPageArgs(
+                      email: _emailController.text.trim(),
+                      isSignupConfirmation: true,
+                    ),
                   );
                 } else if (state is AuthSuccess) {
                   _onAuthenticated();

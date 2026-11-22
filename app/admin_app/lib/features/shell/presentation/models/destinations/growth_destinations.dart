@@ -97,6 +97,15 @@ List<AdminDestination> get growthDestinations => <AdminDestination>[
     ],
   ),
   AdminDestination(
+    id: 'emailDesign',
+    label: 'Email design',
+    icon: AppIcons.email,
+    searchHint: 'Customer email templates and OTP',
+    permission: 'notifications.manage',
+    section: S.sectionGrowth,
+    tables: <String>['public.email_design_settings'],
+  ),
+  AdminDestination(
     id: 'websites',
     label: S.customerWebsites,
     icon: AppIcons.globe,

@@ -27,6 +27,7 @@ class AdminTrendChart extends StatefulWidget {
     this.height = AppDimensions.trendChartHeight,
     this.labelCount = AppDimensions.trendChartLabelCount,
     this.valueLabels,
+    this.verticalBars = false,
   }) : assert(points.length >= 2);
 
   /// النقاط من الأقدم إلى الأحدث، ولا بد أن تكون اثنتين على الأقل.
@@ -40,6 +41,7 @@ class AdminTrendChart extends StatefulWidget {
 
   /// تسميات المحور الرأسي من أعلى اللوحة إلى أسفلها، وتحجب حين تُترك.
   final List<String>? valueLabels;
+  final bool verticalBars;
 
   @override
   State<AdminTrendChart> createState() => _AdminTrendChartState();
@@ -60,6 +62,14 @@ class _AdminTrendChartState extends State<AdminTrendChart> {
 
   void _onHover(PointerEvent event, double width) {
     final count = widget.points.length;
+    if (widget.verticalBars) {
+      final index = (event.localPosition.dx / width * count)
+          .floor()
+          .clamp(0, count - 1)
+          .toInt();
+      if (_hoverIndex != index) setState(() => _hoverIndex = index);
+      return;
+    }
     final step = (width - _margin * 2) / (count - 1);
     final index = ((event.localPosition.dx - _margin) / step)
         .round()
@@ -76,6 +86,14 @@ class _AdminTrendChartState extends State<AdminTrendChart> {
   Offset _pointPosition(double width, int index) {
     final values = [for (final point in widget.points) point.value];
     final maxValue = values.reduce((a, b) => a > b ? a : b);
+    if (widget.verticalBars) {
+      final step = width / values.length;
+      final y = maxValue <= 0
+          ? widget.height - _margin
+          : widget.height - _margin -
+                (widget.height - _margin * 2) * values[index] / maxValue;
+      return Offset(step * index + step / 2, y);
+    }
     final flat =
         maxValue <= 0 || values.every((value) => value == values.first);
     final step = (width - _margin * 2) / (values.length - 1);
@@ -117,7 +135,7 @@ class _AdminTrendChartState extends State<AdminTrendChart> {
           width: double.infinity,
           child: MediaQuery.disableAnimationsOf(context)
               ? _interactivePlot(
-                  _plot(lineColor, gridColor, gridLines, 1),
+                  _plot(lineColor, gridColor, gridLines, 1, null, widget.verticalBars),
                   theme,
                 )
               : TweenAnimationBuilder<double>(
@@ -125,7 +143,7 @@ class _AdminTrendChartState extends State<AdminTrendChart> {
                   duration: AppDimensions.chartRevealDuration,
                   curve: Curves.easeOutCubic,
                   builder: (context, progress, _) => _interactivePlot(
-                    _plot(lineColor, gridColor, gridLines, progress),
+                    _plot(lineColor, gridColor, gridLines, progress, null, widget.verticalBars),
                     theme,
                     progress: progress,
                   ),
@@ -158,6 +176,7 @@ class _AdminTrendChartState extends State<AdminTrendChart> {
               widget.valueLabels?.length,
               progress,
               hover,
+              widget.verticalBars,
             );
       return MouseRegion(
         cursor: SystemMouseCursors.precise,
@@ -267,6 +286,7 @@ class _AdminTrendChartState extends State<AdminTrendChart> {
     int? gridLines, [
     double progress = 1,
     int? hoverIndex,
+    bool verticalBars = false,
   ]) => CustomPaint(
     size: Size.infinite,
     painter: AdminTrendChartPainter(
@@ -276,6 +296,7 @@ class _AdminTrendChartState extends State<AdminTrendChart> {
       gridColor: gridColor,
       gridLines: gridLines ?? trendGridLines,
       hoverIndex: hoverIndex,
+      verticalBars: verticalBars,
     ),
   );
 }
