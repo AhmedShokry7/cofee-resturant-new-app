@@ -150080,12 +150080,11 @@ p(a){return A.bh(new A.be4(this))}}
 A.be4.prototype={
 $2(a,b){var s,r,q,p,o,n,m=b.b
 if(m>=1080)s=4
-else if(m>=740)s=3
-else{r=m>=480?2:1
-s=r}q=(m-13*(s-1))/s
-r=A.a([],t.p)
-for(p=this.a.c,o=p.length,n=0;n<p.length;p.length===o||(0,A.N)(p),++n)r.push(new A.Q(q,null,p[n],null))
-return A.c2(B.aO,r,B.bh,B.ac,13,13)},
+else s=m>=480?2:1
+r=(m-13*(s-1))/s
+q=A.a([],t.p)
+for(p=this.a.c,o=p.length,n=0;n<p.length;p.length===o||(0,A.N)(p),++n)q.push(new A.Q(r,null,p[n],null))
+return A.c2(B.aO,q,B.bh,B.ac,13,13)},
 $S:21}
 A.j0.prototype={
 p(a){var s,r,q,p,o,n,m,l,k,j=this,i=A.r(a),h=j.c,g=h==null?null:B.f.q(h)
