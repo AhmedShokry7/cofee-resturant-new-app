@@ -16,6 +16,7 @@ class PaymentMethodModel {
     this.labelEn,
     this.isOnline = false,
     this.requiresSavedCard = false,
+    this.deviceEligible,
   }) : _legacyLabel = label,
        _legacyIcon = icon;
 
@@ -31,6 +32,10 @@ class PaymentMethodModel {
 
   /// Whether the customer must have a saved card to use this method.
   final bool requiresSavedCard;
+
+  /// A device-specific eligibility result, when a payment SDK exposes one.
+  /// Null means the method has not needed an asynchronous eligibility check.
+  final bool? deviceEligible;
 
   /// Whether this method is paid with a card, so a saved card can pay it.
   ///
@@ -63,6 +68,7 @@ class PaymentMethodModel {
       'cash' => AppIcons.deliveryTruck,
       'card' => AppIcons.creditCard,
       'apple_pay' => AppIcons.apple,
+      'samsung_pay' || 'stc_pay' => AppIcons.smartphone,
       'mada' => AppIcons.creditCard,
       _ => AppIcons.creditCard,
     };
@@ -84,7 +90,8 @@ class PaymentMethodModel {
       case 'samsung_pay':
         return !kIsWeb &&
             defaultTargetPlatform == TargetPlatform.android &&
-            MoyasarCheckoutConfig.samsungPayServiceId.isNotEmpty;
+            MoyasarCheckoutConfig.samsungPayServiceId.isNotEmpty &&
+            (deviceEligible ?? true);
       case 'stc_pay':
         return !kIsWeb &&
             MoyasarCheckoutConfig.stcPayEnabled &&
@@ -95,9 +102,80 @@ class PaymentMethodModel {
       case 'sadad_bill':
         return false;
       default:
-        return !MoyasarCheckoutConfig.enabled || !isOnline || isCardMethod;
+        return !isOnline || (MoyasarCheckoutConfig.enabled && isCardMethod);
     }
   }
+
+  /// Why an active method is shown but cannot be selected in this build.
+  String? get unavailableReason {
+    if (isAvailableOnThisDevice) return null;
+    final isArabic = AppLocale.instance.isArabic;
+    switch (code) {
+      case 'apple_pay':
+        if (!MoyasarCheckoutConfig.enabled) {
+          return isArabic
+              ? 'الدفع الإلكتروني غير مفعّل في هذه النسخة.'
+              : 'Online payments are not enabled in this build.';
+        }
+        if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) {
+          return isArabic
+              ? 'متاح على iPhone وiPad فقط.'
+              : 'Available on iPhone and iPad only.';
+        }
+        return isArabic
+            ? 'يلزم إعداد Merchant ID وشهادة Apple Pay.'
+            : 'Apple Pay Merchant ID and certificate setup are required.';
+      case 'samsung_pay':
+        if (!MoyasarCheckoutConfig.enabled) {
+          return isArabic
+              ? 'الدفع الإلكتروني غير مفعّل في هذه النسخة.'
+              : 'Online payments are not enabled in this build.';
+        }
+        if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+          return isArabic
+              ? 'متاح على أجهزة Android فقط.'
+              : 'Available on Android only.';
+        }
+        if (MoyasarCheckoutConfig.samsungPayServiceId.isEmpty) {
+          return isArabic
+              ? 'يلزم Service ID من Samsung Developer وتسجيل التطبيق.'
+              : 'A Samsung Developer Service ID and app registration are required.';
+        }
+        return isArabic
+            ? 'يلزم جهاز Samsung مؤهل ومحفظة Samsung مفعّلة.'
+            : 'A supported Samsung device with Samsung Wallet is required.';
+      case 'stc_pay':
+        if (!MoyasarCheckoutConfig.enabled) {
+          return isArabic
+              ? 'الدفع الإلكتروني غير مفعّل في هذه النسخة.'
+              : 'Online payments are not enabled in this build.';
+        }
+        return isArabic
+            ? 'طريقة STC Pay غير مفعّلة في إعدادات هذه النسخة.'
+            : 'STC Pay is not enabled in this build configuration.';
+      case 'card':
+      case 'mada':
+        return isArabic
+            ? 'الدفع الإلكتروني غير مفعّل في هذه النسخة.'
+            : 'Online payments are not enabled in this build.';
+      default:
+        return isArabic
+            ? 'طريقة الدفع غير متاحة على هذا الجهاز.'
+            : 'This payment method is unavailable on this device.';
+    }
+  }
+
+  PaymentMethodModel copyWith({bool? deviceEligible}) => PaymentMethodModel(
+    id: id,
+    label: _legacyLabel,
+    icon: _legacyIcon,
+    code: code,
+    labelAr: labelAr,
+    labelEn: labelEn,
+    isOnline: isOnline,
+    requiresSavedCard: requiresSavedCard,
+    deviceEligible: deviceEligible ?? this.deviceEligible,
+  );
 
   factory PaymentMethodModel.fromDatabase(Map<String, dynamic> json) {
     final map = Db.asMap(json);

@@ -644,7 +644,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// The same pattern `CartCubit` uses via `onCartChanged`: one writer, the
   /// other side folds the change in rather than keeping its own copy in sync.
   void onAddressesChanged(List<AddressModel> addresses) {
-    final currentId = state.selectedAddress?.id;
+    final current = state.selectedAddress;
+    final currentId = current?.id;
     // The checkout's selection is not the default flag: the customer may have
     // deliberately picked a different address for this order. So the id is
     // matched, and a default change alone must not move the selection.
@@ -666,7 +667,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         clearSelectedAddress: selected == null,
       ),
     );
-    if (selected?.id != currentId) resolveZoneForSelectedAddress();
+    if (selected?.id != currentId ||
+        selected?.latitude != current?.latitude ||
+        selected?.longitude != current?.longitude) {
+      resolveZoneForSelectedAddress();
+    }
   }
 
   /// Prefers the default, else the first — the same choice `load` makes.

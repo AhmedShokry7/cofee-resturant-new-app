@@ -8,6 +8,7 @@ import 'package:admin_app/core/auth/admin_session.dart';
 import 'package:admin_app/features/shell/presentation/models/admin_destinations.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/features/shell/presentation/models/admin_shell_layout_data.dart';
+import 'package:admin_app/features/admin_assistant/presentation/widgets/assistant_launcher_button.dart';
 import 'package:admin_app/features/catalog/presentation/pages/product_page.dart';
 import 'package:admin_app/features/shell/presentation/views/admin_shell.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_app_bar.dart';
@@ -286,6 +287,24 @@ void main() {
       expect(find.byType(ProductPage), findsOneWidget);
     },
   );
+
+  testWidgets('the assistant launcher is only shown on the dashboard', (
+    tester,
+  ) async {
+    _setViewport(tester, 1600);
+
+    await tester.pumpWidget(
+      MaterialApp(home: AdminShell(session: _sessionWithProducts())),
+    );
+    await tester.pump();
+
+    expect(find.byType(AssistantLauncherButton), findsOneWidget);
+
+    await tester.tap(_sidebarItem(S.products));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AssistantLauncherButton), findsNothing);
+  });
 
   testWidgets('shell switches layout with the viewport width', (tester) async {
     _setViewport(tester, 1280);

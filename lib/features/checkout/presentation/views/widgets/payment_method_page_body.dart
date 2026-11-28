@@ -34,8 +34,7 @@ class PaymentMethodPageBody extends StatelessWidget {
             )
             .toList();
         final selected = checkout.state.selectedSavedCard;
-        if (selected != null &&
-            !cards.any((card) => card.id == selected.id)) {
+        if (selected != null && !cards.any((card) => card.id == selected.id)) {
           checkout.selectSavedCard(null);
         }
       },
@@ -130,7 +129,8 @@ class PaymentMethodPageBody extends StatelessWidget {
               ...state.paymentMethods.map(
                 (method) => PaymentOptionTile(
                   method: method,
-                  selected: state.selectedSavedCard == null &&
+                  selected:
+                      state.selectedSavedCard == null &&
                       state.selectedPaymentMethod?.id == method.id,
                   onTap: () =>
                       context.read<CheckoutCubit>().selectPaymentMethod(method),
@@ -270,23 +270,27 @@ class _PayableTotal extends StatelessWidget {
             color: AppColor.lightGreyColor,
             borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Column(
             children: [
-              Text(
-                S.totalToPay,
-                style: AppFonts.regular14(context)
-                    .copyWith(color: AppColor.greyColor),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    S.totalToPay,
+                    style: AppFonts.regular14(context)
+                        .copyWith(color: AppColor.greyColor),
+                  ),
+                  checkout.state.checkoutQuote == null
+                      ? Text(S.orderFailed, style: AppFonts.regular14(context))
+                      : PriceLabel(
+                          amount: summary.total,
+                          style: AppFonts.semiBold18(context)
+                              .copyWith(color: AppColor.primaryColor),
+                          iconSize: 18,
+                          iconColor: AppColor.primaryColor,
+                        ),
+                ],
               ),
-              checkout.state.checkoutQuote == null
-                  ? Text(S.orderFailed, style: AppFonts.regular14(context))
-                  : PriceLabel(
-                      amount: summary.total,
-                      style: AppFonts.semiBold18(context)
-                          .copyWith(color: AppColor.primaryColor),
-                      iconSize: 18,
-                      iconColor: AppColor.primaryColor,
-                    ),
             ],
           ),
         );

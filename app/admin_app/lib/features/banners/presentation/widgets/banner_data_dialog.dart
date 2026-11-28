@@ -99,7 +99,6 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
   List<AdminBundle> _bundles = const <AdminBundle>[];
   final Set<String> _linkedProductIds = <String>{};
   final Set<String> _linkedCategoryIds = <String>{};
-  String _productCategoryFilter = '';
   String _productQuery = '';
   bool _loadingTargets = true;
 
@@ -195,6 +194,10 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
       context: context,
       builder: (context) => CategoryImageDialog(
         currentImageUrl: _imageUrl,
+        previewHeight: AppDimensions.bannerImageDialogPreviewHeight,
+        maxBodyHeight: AppDimensions.bannerImageDialogMaxBodyHeight,
+        bodyWidth: AppDimensions.dialogBodyWidthWide,
+        previewFit: BoxFit.cover,
         onApply: _applyImage,
         onRemove: _removeImage,
       ),
@@ -378,7 +381,7 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
                       child: _imageUrl != null && _imageUrl!.trim().isNotEmpty
                           ? CachedNetworkImage(
                               imageUrl: _imageUrl!,
-                              fit: BoxFit.fill,
+                              fit: BoxFit.cover,
                               errorWidget: (_, _, _) => const ColoredBox(
                                 color: AppColor.secondaryColor,
                                 child: Icon(AppIcons.imageAdd01),
@@ -471,9 +474,10 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
               ),
               const SizedBox(height: AppSpacing.md),
               DropdownButtonFormField<String>(
-                initialValue: bannerDisplayLocationCodes.contains(
-                  _displayLocationController.text,
-                )
+                initialValue:
+                    bannerDisplayLocationCodes.contains(
+                      _displayLocationController.text,
+                    )
                     ? _displayLocationController.text
                     : 'hero',
                 decoration: InputDecoration(
@@ -619,17 +623,15 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
     final arabic = AppLocale.instance.isArabic;
     final categoryItems = _categories.where((item) => item.isActive).toList();
     final query = _productQuery.trim().toLowerCase();
-    final products = _products.where((product) {
-      if (!product.isActive) return false;
-      if (_productCategoryFilter.isNotEmpty &&
-          product.categoryId != _productCategoryFilter) {
-        return false;
-      }
-      if (query.isEmpty) return true;
-      return product.nameAr.toLowerCase().contains(query) ||
-          product.nameEn.toLowerCase().contains(query) ||
-          product.sku.toLowerCase().contains(query);
-    }).toList(growable: false);
+    final products = _products
+        .where((product) {
+          if (!product.isActive) return false;
+          if (query.isEmpty) return true;
+          return product.nameAr.toLowerCase().contains(query) ||
+              product.nameEn.toLowerCase().contains(query) ||
+              product.sku.toLowerCase().contains(query);
+        })
+        .toList(growable: false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -641,15 +643,16 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
         const SizedBox(height: AppSpacing.xs),
         Text(
           arabic
-              ? 'اختاري «بدون وجهة» في نوع الهدف لعرض هذه المنتجات عند الضغط على البانر. يمكنك تصفية المنتجات بالتصنيف ثم تحديد منتجات بعينها.'
-              : 'Choose “None” as the target to open this selected collection when the banner is tapped. Filter by category, then pick specific products.',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: AppColor.greyColor,
-          ),
+              ? 'اختاري «بدون وجهة» في نوع الهدف لعرض هذه المنتجات عند الضغط على البانر. يمكنك البحث ثم تحديد منتجات بعينها.'
+              : 'Choose “None” as the target to open this selected collection when the banner is tapped. Search, then pick specific products.',
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: AppColor.greyColor),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          arabic ? 'تصنيفات كاملة (اختياري)' : 'Include whole categories (optional)',
+          arabic
+              ? 'تصنيفات كاملة (اختياري)'
+              : 'Include whole categories (optional)',
           style: Theme.of(context).textTheme.labelLarge,
         ),
         const SizedBox(height: AppSpacing.xs),
@@ -678,33 +681,6 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
             ],
           ),
         const SizedBox(height: AppSpacing.sm),
-        Text(
-          arabic
-              ? 'اختاري تصنيفًا لتصفية قائمة المنتجات'
-              : 'Filter the product list by category',
-          style: Theme.of(context).textTheme.labelLarge,
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        DropdownButtonFormField<String>(
-          initialValue: _productCategoryFilter,
-          decoration: InputDecoration(
-            labelText: arabic ? 'تصنيف المنتجات' : 'Product category',
-          ),
-          items: [
-            DropdownMenuItem(
-              value: '',
-              child: Text(arabic ? 'كل التصنيفات' : 'All categories'),
-            ),
-            for (final category in categoryItems)
-              DropdownMenuItem(
-                value: category.id,
-                child: Text(category.nameFor(language)),
-              ),
-          ],
-          onChanged: (value) =>
-              setState(() => _productCategoryFilter = value ?? ''),
-        ),
-        const SizedBox(height: AppSpacing.xs),
         TextField(
           decoration: InputDecoration(
             labelText: arabic ? 'ابحثي عن منتج' : 'Search products',
@@ -796,9 +772,8 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
         ],
       );
     }
-    final selectedId = items.any(
-      (item) => item.value == _targetIdController.text,
-    )
+    final selectedId =
+        items.any((item) => item.value == _targetIdController.text)
         ? _targetIdController.text
         : null;
     return DropdownButtonFormField<String>(

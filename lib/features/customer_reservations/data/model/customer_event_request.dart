@@ -16,6 +16,7 @@ class CustomerEventRequest {
     this.customerNote,
     this.quoteAmount,
     this.quoteNote,
+    this.rejectionReason,
     this.quotedSpaceName,
     this.quotedSpaceId,
     this.quotedSpaceOptions = const [],
@@ -43,6 +44,7 @@ class CustomerEventRequest {
   final String? customerNote;
   final double? quoteAmount;
   final String? quoteNote;
+  final String? rejectionReason;
   final String? quotedSpaceName;
   final String? quotedSpaceId;
   final List<Map<String, dynamic>> quotedSpaceOptions;
@@ -73,6 +75,10 @@ class CustomerEventRequest {
             ? null
             : (json['quote_amount'] as num).toDouble(),
         quoteNote: Db.textOrNull(json['quote_note']),
+        rejectionReason: Db.textOrNull(json['rejection_reason']) ??
+            (json['status'] == 'rejected'
+                ? Db.textOrNull(json['quote_note'])
+                : null),
         quotedSpaceName: Db.textOrNull(json['quoted_space_name']),
         quotedSpaceId: Db.textOrNull(json['quoted_space_id']),
         quotedSpaceOptions: (json['quoted_space_options'] as List? ?? const [])

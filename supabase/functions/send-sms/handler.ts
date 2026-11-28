@@ -3,11 +3,10 @@
 // Delivers the one-time code of a phone sign-in to the number GoTrue read from
 // the account, through the SMS provider.
 //
-// The caller is GoTrue itself, not the app: Supabase calls this function as the
-// "Send SMS" auth hook, and the hook is the only way to use a provider GoTrue
-// does not ship. Its own integrations are Twilio, Bird, Vonage and TextLocal;
-// for anything else - Infobip here, Unifonic if a Saudi contract is signed -
-// this file owns the wire format and the provider credential.
+// The caller is GoTrue itself, not the app: Supabase calls this function as its
+// "Send SMS" auth hook. Provider credentials are held only in Edge Function
+// secrets. Infobip remains the default for existing deployments; 4Jawaly is
+// selected explicitly with SMS_PROVIDER=4jawaly.
 //
 // Two rules shape everything below:
 //
@@ -17,9 +16,6 @@
 // 2. Nothing a customer can be identified by is written to the runtime log: no
 //    phone number, no code. The log line carries the provider's reason only.
 //
-// The provider seam is `deps.send`, so replacing Infobip with Unifonic is one
-// file in `_shared` plus the default below; no rule of this handler changes.
-//
 // Secrets (set them with `supabase secrets set`):
 //   SEND_SMS_HOOK_SECRET - the signing secret the dashboard shows for the hook,
 //                          with its `whsec_` prefix
@@ -27,6 +23,8 @@
 //   INFOBIP_BASE_URL     - the base URL the console prints, e.g. `xxx.infobip.com`
 //   INFOBIP_SENDER       - optional, the registered sender ID; without it the
 //                          account default (often a shared test sender) is used
+//   SMS_PROVIDER         - set to 4jawaly to select that provider
+//   FOURJAWALY_API_KEY / FOURJAWALY_API_SECRET / FOURJAWALY_SENDER
 
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
 import {
@@ -35,6 +33,7 @@ import {
   type SmsMessage,
   type SmsResult,
 } from "../_shared/infobip.ts";
+import { sendSms as sendFourJawalySms } from "../_shared/fourjawaly.ts";
 
 /// The body GoTrue hands the hook.
 export type SmsRequest = {
@@ -56,6 +55,11 @@ export type SmsDeps = {
   send: (
     apiKey: string,
     baseUrl: string,
+    message: SmsMessage,
+  ) => Promise<SmsResult>;
+  sendFourJawaly?: (
+    apiKey: string,
+    apiSecret: string,
     message: SmsMessage,
   ) => Promise<SmsResult>;
 };
@@ -109,7 +113,58 @@ export function parseSmsRequest(payload: unknown): SmsRequest | null {
 /// Arabic is not in the GSM-7 alphabet, so every message leaves as UCS-2 and
 /// anything past 70 characters is billed and delivered as a second part.
 export function smsTextOf(otp: string): string {
-  return String.fromCharCode(1585,1605,1586,32,1575,1604,1578,1581,1602,1602,32,1604,1578,1587,1580,1610,1604,32,1575,1604,1583,1582,1608,1604,58,32) + otp + String.fromCharCode(46,32,1604,1575,32,1578,1588,1575,1585,1603,1607,32,1605,1593,32,1571,1610,32,1571,1581,1583,46);
+  return String.fromCharCode(
+    1585,
+    1605,
+    1586,
+    32,
+    1575,
+    1604,
+    1578,
+    1581,
+    1602,
+    1602,
+    32,
+    1604,
+    1578,
+    1587,
+    1580,
+    1610,
+    1604,
+    32,
+    1575,
+    1604,
+    1583,
+    1582,
+    1608,
+    1604,
+    58,
+    32,
+  ) + otp +
+    String.fromCharCode(
+      46,
+      32,
+      1604,
+      1575,
+      32,
+      1578,
+      1588,
+      1575,
+      1585,
+      1603,
+      1607,
+      32,
+      1605,
+      1593,
+      32,
+      1571,
+      1610,
+      32,
+      1571,
+      1581,
+      1583,
+      46,
+    );
 }
 
 /// Checks the signature of one hook call and returns its parsed body.
@@ -155,9 +210,22 @@ export async function deliverSms(
     };
   }
 
-  const apiKey = deps.env("INFOBIP_API_KEY") ?? "";
-  const baseUrl = deps.env("INFOBIP_BASE_URL") ?? "";
-  if (!apiKey || !baseUrl) {
+  const provider = (deps.env("SMS_PROVIDER") ?? "infobip").trim().toLowerCase();
+  const isFourJawaly = provider === "4jawaly";
+  if (provider !== "infobip" && !isFourJawaly) {
+    return {
+      status: 503,
+      body: { error: "sms_provider_not_supported" },
+      reason: "sms_provider_not_supported",
+    };
+  }
+
+  const apiKey =
+    deps.env(isFourJawaly ? "FOURJAWALY_API_KEY" : "INFOBIP_API_KEY") ?? "";
+  const credentialTwo = deps.env(
+    isFourJawaly ? "FOURJAWALY_API_SECRET" : "INFOBIP_BASE_URL",
+  ) ?? "";
+  if (!apiKey || !credentialTwo) {
     // Configured later is not broken now: the answer says the provider is
     // missing, and GoTrue turns that into a failure the app can report.
     return {
@@ -169,17 +237,30 @@ export async function deliverSms(
 
   const message: SmsMessage = {
     to: request.to,
-    sender: deps.env("INFOBIP_SENDER") ?? null,
+    sender: deps.env(isFourJawaly ? "FOURJAWALY_SENDER" : "INFOBIP_SENDER") ??
+      null,
     text: smsTextOf(request.otp),
   };
 
-  const result = await deps.send(apiKey, baseUrl, message);
+  const result = isFourJawaly
+    ? await (deps.sendFourJawaly ?? (() =>
+      Promise.resolve({
+        ok: false,
+        error: "4jawaly_sender_not_configured",
+      })))(apiKey, credentialTwo, message)
+    : await deps.send(apiKey, credentialTwo, message);
   if (result.ok) {
-    return { status: 200, body: { sent: true, messageId: result.messageId ?? null } };
+    return {
+      status: 200,
+      body: { sent: true, messageId: result.messageId ?? null },
+    };
   }
   return {
     status: 502,
-    body: { error: "sms_provider_rejected", detail: result.error ?? "unknown_error" },
+    body: {
+      error: "sms_provider_rejected",
+      detail: result.error ?? "unknown_error",
+    },
     reason: result.error,
   };
 }
@@ -237,10 +318,12 @@ export async function handleSmsRequest(
     env,
     fetch: deps?.fetch ?? fetch,
     readBody: deps?.readBody ?? ((r) => r.text()),
-    send:
-      deps?.send ??
+    send: deps?.send ??
       ((apiKey, baseUrl, message) =>
         sendSms(apiKey, baseUrl, message, deps?.fetch ?? fetch)),
+    sendFourJawaly: deps?.sendFourJawaly ??
+      ((apiKey, apiSecret, message) =>
+        sendFourJawalySms(apiKey, apiSecret, message, deps?.fetch ?? fetch)),
   };
 
   try {
@@ -258,4 +341,3 @@ export async function handleSmsRequest(
     );
   }
 }
-

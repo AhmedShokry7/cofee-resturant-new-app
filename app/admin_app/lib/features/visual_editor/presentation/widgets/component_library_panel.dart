@@ -272,17 +272,20 @@ class _ComponentTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Tooltip(
-                message: S.visualEditorAddComponent,
-                child: InkWell(
-                  onTap: onAdd,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.xs),
-                    child: Icon(
-                      AppIcons.add01,
-                      size: AppDimensions.iconSizeSm,
-                      color: accent,
+              Semantics(
+                container: true,
+                child: Tooltip(
+                  message: S.visualEditorAddComponent,
+                  child: InkWell(
+                    onTap: onAdd,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xs),
+                      child: Icon(
+                        AppIcons.add01,
+                        size: AppDimensions.iconSizeSm,
+                        color: accent,
+                      ),
                     ),
                   ),
                 ),

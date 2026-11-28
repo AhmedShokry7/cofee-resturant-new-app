@@ -170,6 +170,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
     setState(() {
       if (id != _selectedId) {
         _selectedId = id;
+        _assistantOpen = false;
         // The kept-alive page shows again: its state survives, and the fresh
         // widget makes it rebind the search of the shell inside
         // `didUpdateWidget` — no remount, no refetch.
@@ -606,7 +607,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       fit: StackFit.expand,
       children: [
         layout,
-        if (_assistantOpen)
+        if (_assistantOpen && _selected?.id == 'dashboard')
           PositionedDirectional(
             end: 16,
             bottom: 78 + keyboardInset,
@@ -622,14 +623,16 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
               ),
             ),
           ),
-        PositionedDirectional(
-          end: 20,
-          bottom: 20,
-          child: AssistantLauncherButton(
-            tooltip: S.adminAssistantOpen,
-            onPressed: () => setState(() => _assistantOpen = !_assistantOpen),
+        if (_selected?.id == 'dashboard')
+          PositionedDirectional(
+            end: 20,
+            bottom: 20,
+            child: AssistantLauncherButton(
+              tooltip: S.adminAssistantOpen,
+              hints: S.adminAssistantHints,
+              onPressed: () => setState(() => _assistantOpen = !_assistantOpen),
+            ),
           ),
-        ),
       ],
     );
   }

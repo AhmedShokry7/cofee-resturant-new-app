@@ -44,7 +44,10 @@ class DiningTablesState {
   bool get isLoading => status == DiningStatus.loading;
   bool get isFailure => status == DiningStatus.failure;
   bool get hasData =>
-      tables.isNotEmpty || reservations.isNotEmpty || metrics.tables > 0;
+      tables.isNotEmpty ||
+      reservations.isNotEmpty ||
+      eventRequests.isNotEmpty ||
+      metrics.tables > 0;
   bool get hasBranches => branches.isNotEmpty;
 
   bool get hasActiveFilters => search.trim().isNotEmpty || area != null;

@@ -524,6 +524,48 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                                 ),
                               ),
                             ],
+                            if (event.status == 'rejected' &&
+                                event.rejectionReason?.isNotEmpty == true) ...[
+                              const SizedBox(height: AppSizes.px12),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .errorContainer,
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.r12,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      S.eventRejectionReason,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onErrorContainer,
+                                            fontWeight: AppFontWeights.semiBold,
+                                          ),
+                                    ),
+                                    const SizedBox(height: AppSizes.px4),
+                                    Text(
+                                      event.rejectionReason!,
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onErrorContainer,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                             if (event.requestedServices?.isNotEmpty == true)
                               Padding(
                                 padding: const EdgeInsets.only(

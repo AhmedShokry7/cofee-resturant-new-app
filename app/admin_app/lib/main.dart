@@ -7,6 +7,7 @@ import 'package:admin_app/core/startup/preferences_recovery.dart'
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
+import 'package:admin_app/core/theme/admin_readable_text_scaler.dart';
 import 'package:admin_app/core/theme/app_theme.dart';
 import 'package:admin_app/core/theme/theme_class.dart';
 import 'package:admin_app/features/auth/data/repositories/supabase_auth_repository.dart';
@@ -116,10 +117,18 @@ class _AdminAppState extends State<AdminApp> {
             // `material_ui` has its own localization classes; Flutter's
             // delegates are not recognized by its Material widgets.
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            builder: (context, child) => Directionality(
-              textDirection: AppLocale.instance.textDirection,
-              child: child ?? const SizedBox.shrink(),
-            ),
+            builder: (context, child) {
+              final mediaQuery = MediaQuery.of(context);
+              return MediaQuery(
+                data: mediaQuery.copyWith(
+                  textScaler: AdminReadableTextScaler(mediaQuery.textScaler),
+                ),
+                child: Directionality(
+                  textDirection: AppLocale.instance.textDirection,
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              );
+            },
             home: const AuthGate(),
           );
         },

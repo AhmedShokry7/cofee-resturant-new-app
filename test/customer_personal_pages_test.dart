@@ -80,6 +80,23 @@ void main() {
     expect(request.branchName, 'فرع المعادي');
   });
 
+  test('event request model exposes the rejection explanation', () {
+    final request = CustomerEventRequest.fromJson({
+      'id': 'event-rejected',
+      'occasion_type': 'birthday',
+      'occasion_date': '2026-12-01',
+      'preferred_start_at': '2026-12-01T15:00:00Z',
+      'preferred_end_at': '2026-12-01T18:00:00Z',
+      'guest_count': 10,
+      'requested_space_type': 'room',
+      'status': 'rejected',
+      'branch_name_ar': 'فرع المعادي',
+      'rejection_reason': 'المكان غير متاح في الموعد المطلوب',
+    });
+
+    expect(request.rejectionReason, 'المكان غير متاح في الموعد المطلوب');
+  });
+
   testWidgets(
     'event request form sends a structured future reservation request',
     (tester) async {

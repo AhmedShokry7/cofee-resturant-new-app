@@ -54,9 +54,10 @@ export function infobipHostOf(raw: string | undefined): string | null {
     .replace(/^https:\/\//, "")
     .replace(/^http:\/\//, "")
     .replace(/\/.*$/, "");
-  return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.infobip\.com$/.test(
-      host,
-    )
+  return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.infobip\.com$/
+      .test(
+        host,
+      )
     ? host
     : null;
 }
@@ -115,7 +116,10 @@ export async function sendSms(
 
   const text = await response.text();
   if (!response.ok) {
-    return { ok: false, error: `infobip ${response.status}: ${describe(text)}` };
+    return {
+      ok: false,
+      error: `infobip ${response.status}: ${describe(text)}`,
+    };
   }
 
   // A 200 from Infobip is not enough: the per-message status is inside the
@@ -133,10 +137,13 @@ export async function sendSms(
   }
   const messages = Array.isArray(parsed?.messages) ? parsed.messages : [];
   const firstMessage = messages[0];
-  if (!firstMessage?.status) {
+  const firstStatus = firstMessage?.status ??
+    parsed?.messageStatus?.[0]?.status ?? parsed?.messageStatus?.[0];
+  if (!firstStatus) {
     return { ok: false, error: "infobip_response_missing_message_status" };
   }
-  const messageId = firstMessage.messageId ?? parsed?.messageId;
+  const messageId = firstMessage?.messageId ?? parsed?.messageId ??
+    parsed?.groupId;
   return {
     ok: true,
     messageId: messageId === undefined ? undefined : String(messageId),
@@ -149,12 +156,19 @@ function refusalOf(body: any): string | null {
     ? body.messages.map((message: any) => message?.status).filter(Boolean)
     : Array.isArray(body?.messageStatus)
     ? body.messageStatus
+      .map((message: any) => message?.status ?? message)
+      .filter(Boolean)
     : [];
   for (const entry of statuses) {
     const statusName = String(entry?.name ?? entry?.groupName ?? "");
     const description = String(entry?.description ?? statusName);
-    if (/error|reject|invalid|undeliver|unreach|blocked|not\s*allowed/i.test(`${statusName} ${description}`)) {
-      return describe(description) || describe(statusName) || "destination rejected";
+    if (
+      /error|reject|invalid|undeliver|unreach|blocked|not\s*allowed/i.test(
+        `${statusName} ${description}`,
+      )
+    ) {
+      return describe(description) || describe(statusName) ||
+        "destination rejected";
     }
   }
   return null;
@@ -166,16 +180,16 @@ function describe(text: string): string {
   if (!trimmed) return "";
   try {
     const parsed = JSON.parse(trimmed);
-    const message =
-      typeof parsed?.errorMessage === "string"
-        ? parsed.errorMessage
-        : typeof parsed?.detail === "string"
-        ? parsed.detail
-        : typeof parsed?.message === "string"
-        ? parsed.message
-        : "";
-    const requestId =
-      typeof parsed?.requestId === "string" ? parsed.requestId : "";
+    const message = typeof parsed?.errorMessage === "string"
+      ? parsed.errorMessage
+      : typeof parsed?.detail === "string"
+      ? parsed.detail
+      : typeof parsed?.message === "string"
+      ? parsed.message
+      : "";
+    const requestId = typeof parsed?.requestId === "string"
+      ? parsed.requestId
+      : "";
     const safe = [message, requestId && `requestId=${requestId}`]
       .filter(Boolean)
       .join(" ");

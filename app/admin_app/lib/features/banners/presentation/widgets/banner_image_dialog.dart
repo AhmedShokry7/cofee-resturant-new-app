@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/features/banners/domain/entities/admin_banner.dart';
 import 'package:admin_app/features/banners/presentation/manager/admin_banner_cubit.dart';
 import 'package:admin_app/shared/widgets/category_image_dialog.dart';
@@ -32,6 +33,10 @@ class BannerImageDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return CategoryImageDialog(
       currentImageUrl: banner.imageUrl,
+      previewHeight: AppDimensions.bannerImageDialogPreviewHeight,
+      maxBodyHeight: AppDimensions.bannerImageDialogMaxBodyHeight,
+      bodyWidth: AppDimensions.dialogBodyWidthWide,
+      previewFit: BoxFit.cover,
       onApply: (source) async {
         if (source.isLink) {
           await cubit.updateBannerImage(banner.id, source.url);

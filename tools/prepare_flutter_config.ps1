@@ -48,6 +48,21 @@ if ($useMoyasar -eq 'true') {
 foreach ($publicSetting in @('MOYASAR_STC_PAY_ENABLED','MOYASAR_APPLE_PAY_MERCHANT_ID','MOYASAR_SAMSUNG_PAY_SERVICE_ID','MOYASAR_MERCHANT_NAME')) {
   if ($values[$publicSetting]) { $jsonValues[$publicSetting] = $values[$publicSetting] }
 }
+$appleMerchantId = $values['MOYASAR_APPLE_PAY_MERCHANT_ID']
+if ($appleMerchantId -and $appleMerchantId -notmatch '^merchant\.[A-Za-z0-9.-]+$') {
+  throw 'MOYASAR_APPLE_PAY_MERCHANT_ID must be a registered Apple Merchant ID.'
+}
+$paymentConfigPath = Join-Path $ProjectRoot 'ios/Flutter/Payment.xcconfig'
+$entitlementsFile = if ($appleMerchantId) { 'Runner/Runner.entitlements' } else { '' }
+$paymentXcconfig = @(
+  "MOYASAR_APPLE_PAY_MERCHANT_ID = $appleMerchantId",
+  "MOYASAR_CODE_SIGN_ENTITLEMENTS = $entitlementsFile"
+) -join "`n"
+[System.IO.File]::WriteAllText(
+  $paymentConfigPath,
+  $paymentXcconfig,
+  [System.Text.UTF8Encoding]::new($false)
+)
 $json = $jsonValues | ConvertTo-Json
 [System.IO.File]::WriteAllText(
   $configPath,

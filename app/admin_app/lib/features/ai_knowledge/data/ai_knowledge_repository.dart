@@ -16,6 +16,18 @@ class AiKnowledgeRepository {
     return Map<String, dynamic>.from(raw);
   }
 
+  Future<List<Map<String, dynamic>>> loadUsage({int days = 30}) async {
+    final raw = await _db.rpc(
+      'admin_ai_assistant_usage',
+      params: <String, dynamic>{'p_days': days},
+    );
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
   Future<List<Map<String, dynamic>>> loadArticles({
     String? search,
     int limit = 200,
@@ -40,7 +52,10 @@ class AiKnowledgeRepository {
     required int maxReplyChars,
     required String fallbackReply,
     required bool enabled,
-    String? apiKey,
+    String? customerApiKey,
+    String? adminApiKey,
+    required bool useCustomerKey,
+    required bool useAdminKey,
   }) async {
     await _db.rpc(
       'admin_ai_assistant_save_config',
@@ -53,9 +68,41 @@ class AiKnowledgeRepository {
         'p_max_reply_chars': maxReplyChars,
         'p_fallback_reply': fallbackReply,
         'p_enabled': enabled,
-        'p_api_key': apiKey,
+        'p_customer_api_key': customerApiKey,
+        'p_admin_api_key': adminApiKey,
+        'p_use_customer_key': useCustomerKey,
+        'p_use_admin_key': useAdminKey,
       },
     );
+  }
+
+  Future<Map<String, dynamic>> testProviderKey({
+    required String channel,
+    required String provider,
+    required String model,
+    required String baseUrl,
+    String? apiKey,
+  }) async {
+    final response = await _db.functions.invoke(
+      'ai-assistant',
+      body: <String, dynamic>{
+        'action': 'test_provider_key',
+        'channel': channel,
+        'provider': provider,
+        'model': model,
+        'baseUrl': baseUrl,
+        if (apiKey != null && apiKey.trim().isNotEmpty) 'apiKey': apiKey.trim(),
+      },
+    );
+    final data = response.data;
+    if (response.status < 200 || response.status >= 300 || data is! Map) {
+      throw const FormatException('Provider key test failed');
+    }
+    final result = Map<String, dynamic>.from(data);
+    if (result['ok'] != true) {
+      throw const FormatException('Provider key test failed');
+    }
+    return result;
   }
 
   Future<void> saveArticle(Map<String, dynamic> article) async {

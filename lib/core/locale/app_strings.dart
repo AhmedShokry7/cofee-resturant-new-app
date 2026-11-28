@@ -94,7 +94,7 @@ class S {
 
   static bool get _ar => AppLocale.instance.isArabic;
 
-  static String get appName => _ar ? 'غيم وسحب' : 'Ghaim & Sohob';
+  static String get appName => _ar ? 'غيم وسحب' : 'Ghem & Sohob';
   static String get productAllergens => _ar ? 'مسببات الحساسية' : 'Allergens';
 
   // ---------- Common ----------
@@ -122,6 +122,9 @@ class S {
   static String get total => _ar ? 'الإجمالي' : 'Total';
   static String get subtotal => _ar ? 'المجموع الفرعي' : 'Subtotal';
   static String get deliveryFee => _ar ? 'رسوم التوصيل' : 'Delivery Fee';
+  static String deliveryFreeOverThreshold(String amount) => _ar
+      ? 'مجاني لأن الطلب تجاوز حد التوصيل المجاني ($amount)'
+      : 'Free because the order reached the free-delivery threshold ($amount)';
   static String get vat => _ar ? 'ضريبة القيمة المضافة' : 'VAT';
   static String get taxableAmount =>
       _ar ? 'المبلغ الخاضع للضريبة' : 'Taxable amount';
@@ -434,6 +437,9 @@ class S {
   static String get deleteAccountSubmitting =>
       _ar ? 'جارٍ إرسال الطلب...' : 'Submitting request...';
   static String get deliveryMethod => _ar ? 'توصيل' : 'Delivery';
+  static String get pickupSelectedFeeHint => _ar
+      ? 'الاستلام من الفرع محدد. اختر التوصيل لإظهار العنوان واحتساب رسوم التوصيل.'
+      : 'Branch pickup is selected. Choose delivery to show the address and calculate the delivery fee.';
   static String get deliveryZone => _ar ? 'منطقة التوصيل' : 'Delivery Zone';
   static String get selectDeliveryZone =>
       _ar ? 'اختر منطقة التوصيل' : 'Select a delivery zone';
@@ -843,6 +849,8 @@ class S {
       _ar ? 'اسم حامل البطاقة مطلوب' : 'Card holder name is required';
   static String get validCardNumber =>
       _ar ? 'أدخل رقم بطاقة صحيحًا' : 'Enter a valid card number';
+  static String get madaCardRequired =>
+      _ar ? 'أدخل رقم بطاقة مدى صحيحًا' : 'Enter a valid mada card number';
   static String get invalidDate => _ar ? 'تاريخ غير صالح' : 'Invalid date';
   static String get cardBrandFallback => _ar ? 'بطاقة' : 'CARD';
 
@@ -1667,6 +1675,8 @@ class S {
   static String get confirmed => _ar ? 'تم التأكيد' : 'Confirmed';
   static String get approved => _ar ? 'مقبول' : 'Approved';
   static String get rejected => _ar ? 'مرفوض' : 'Rejected';
+  static String get eventRejectionReason =>
+      _ar ? 'سبب الرفض' : 'Reason for decline';
   static String get seated => _ar ? 'تم الجلوس' : 'Seated';
   static String get noShow => _ar ? 'لم يحضر' : 'No show';
   static String get completed => _ar ? 'مكتمل' : 'Completed';

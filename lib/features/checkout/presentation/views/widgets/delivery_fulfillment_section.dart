@@ -60,6 +60,14 @@ class DeliveryFulfillmentSection extends StatelessWidget {
                 ),
               ],
             ),
+            if (!state.fulfillment.isDelivery && !deliveryUnavailable) ...[
+              SizedBox(height: AppSpacing.sm),
+              Text(
+                S.pickupSelectedFeeHint,
+                style: AppFonts.regular12(context)
+                    .copyWith(color: AppColor.greyColor),
+              ),
+            ],
             if (deliveryUnavailable) ...[
               SizedBox(height: AppSpacing.md),
               Text(
@@ -69,10 +77,6 @@ class DeliveryFulfillmentSection extends StatelessWidget {
               ),
             ] else if (state.fulfillment.isDelivery) ...[
               SizedBox(height: AppSpacing.md),
-              // The address decides the zone. Three distinct answers, in the
-              // order they can occur. Picking a zone by hand clears
-              // addressOutOfZone in the cubit, which is what makes the manual
-              // escape hatch below work without extra state here.
               if (state.isResolvingZone)
                 const _ZoneResolvingRow()
               else if (state.addressOutOfZone)
@@ -81,16 +85,6 @@ class DeliveryFulfillmentSection extends StatelessWidget {
                   onChooseManually: () =>
                       _chooseZoneManually(context, cubit, state.deliveryZones),
                 )
-              else if (state.selectedDeliveryZone != null)
-                ResolvedZoneCard(zone: state.selectedDeliveryZone!),
-              // The dropdown stays available alongside the resolved card so a
-              // customer who believes the area was detected wrongly can correct
-              // it instead of being told they cannot order.
-              if (state.selectedAddress?.latitude != null &&
-                  !state.addressOutOfZone) ...[
-                SizedBox(height: AppSpacing.sm),
-                _DeliveryZoneField(zones: state.deliveryZones),
-              ],
             ],
           ],
         );
@@ -225,54 +219,3 @@ class _FulfillmentOption extends StatelessWidget {
   }
 }
 
-class _DeliveryZoneField extends StatelessWidget {
-  const _DeliveryZoneField({required this.zones});
-
-  final List<DeliveryZone> zones;
-
-  @override
-  Widget build(BuildContext context) {
-    final cubit = context.read<CheckoutCubit>();
-    final selected = context.select<CheckoutCubit, DeliveryZone?>(
-      (value) => value.state.selectedDeliveryZone,
-    );
-    final value = zones.contains(selected) ? selected : zones.first;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(S.deliveryZone, style: AppFonts.regular14(context)),
-        SizedBox(height: AppSpacing.xs),
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColor.borderColor),
-            borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-          ),
-          child: DropdownButton<DeliveryZone>(
-            value: value,
-            isExpanded: true,
-            underline: const SizedBox.shrink(),
-            hint: Text(S.selectDeliveryZone),
-            items: [
-              for (final zone in zones)
-                DropdownMenuItem<DeliveryZone>(
-                  value: zone,
-                  child: Text(
-                    '${zone.name}  ·  ${switch (zone.feeMethod) {
-                      DeliveryFeeMethod.free => S.deliveryAlwaysFree,
-                      DeliveryFeeMethod.perKm => '${S.deliveryPerKm} (${Formatters.price(zone.feePerKm ?? 0)} / كم)',
-                      DeliveryFeeMethod.fixed => '${S.deliveryFee}: ${Formatters.price(zone.deliveryFee)}',
-                    }}',
-                    style: AppFonts.regular14(context),
-                  ),
-                ),
-            ],
-            onChanged: (zone) {
-              if (zone != null) cubit.selectDeliveryZone(zone);
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}

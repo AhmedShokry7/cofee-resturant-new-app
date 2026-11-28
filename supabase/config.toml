@@ -33,6 +33,11 @@ verify_jwt = true
 # verifies the caller JWT itself for /send-invitation.
 verify_jwt = false
 
+# Supabase Auth signs Send SMS hook requests; the Edge Function verifies that
+# signature itself, so the gateway JWT check must be disabled for this endpoint.
+[functions.send-sms]
+verify_jwt = false
+
 # Phase 1.3 simulated payment adapter. It is test-project scoped in code and
 # separately requires a dedicated allowlisted test-customer GoTrue session.
 [functions.phase13-test-payment]

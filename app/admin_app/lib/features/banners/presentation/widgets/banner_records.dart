@@ -10,6 +10,7 @@ import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/banners/domain/entities/admin_banner.dart';
 import 'package:admin_app/features/banners/presentation/widgets/banner_format.dart';
+import 'package:admin_app/shared/widgets/admin_record_grid.dart';
 
 class BannerRecords extends StatelessWidget {
   const BannerRecords({
@@ -58,9 +59,11 @@ class BannerRecords extends StatelessWidget {
       );
     }
 
-    return ListView.separated(
+    return AdminRecordGrid(
       itemCount: banners.length,
-      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+      cardExtent: (_) => AppDimensions.bannerCardExtent,
+      idealCardWidth: AppDimensions.bannerCardIdealWidth,
+      maxColumns: AppDimensions.bannerCardMaxColumns,
       itemBuilder: (context, index) {
         final banner = banners[index];
         return _BannerCard(
@@ -98,100 +101,150 @@ class _BannerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final language = AppLocale.instance.language;
+    final subtitle = language.isArabic ? banner.subtitleAr : banner.subtitleEn;
 
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: AppColor.whiteColor,
+        color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(AppDimensions.recordCardRadius),
         border: Border.all(color: AppColor.recordBorder),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           GestureDetector(
             onTap: onChangeImage,
-            child: ClipRRect(
-              borderRadius: const BorderRadius.horizontal(
-                left: Radius.circular(AppDimensions.recordCardRadius),
-              ),
-              child: SizedBox(
-                width: 160,
-                height: 100,
-                child: banner.imageUrl.trim().isNotEmpty
-                    ? CachedNetworkImage(
-                        imageUrl: banner.imageUrl,
-                        fit: BoxFit.fill,
-                        memCacheWidth: 480,
-                        errorWidget: (_, _, _) => const ColoredBox(
-                          color: AppColor.secondaryColor,
-                          child: Icon(AppIcons.imageAdd01),
+            child: SizedBox(
+              height: AppDimensions.bannerCardImageHeight,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(
+                    color: AppColor.imagePlaceholder,
+                    child: banner.imageUrl.trim().isNotEmpty
+                        ? CachedNetworkImage(
+                            imageUrl: banner.imageUrl,
+                            fit: BoxFit.cover,
+                            memCacheWidth: 900,
+                            errorWidget: (_, _, _) =>
+                                const Center(child: Icon(AppIcons.imageAdd01)),
+                          )
+                        : const Center(child: Icon(AppIcons.imageAdd01)),
+                  ),
+                  if (onChangeImage != null)
+                    PositionedDirectional(
+                      end: AppSpacing.sm,
+                      bottom: AppSpacing.sm,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface.withValues(
+                            alpha: .94,
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
                         ),
-                      )
-                    : const ColoredBox(
-                        color: AppColor.secondaryColor,
-                        child: Icon(AppIcons.imageAdd01),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.xs,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(AppIcons.imageAdd01, size: 16),
+                              const SizedBox(width: AppSpacing.xs),
+                              Text(S.changeImage),
+                            ],
+                          ),
+                        ),
                       ),
+                    ),
+                ],
               ),
             ),
           ),
-          const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  banner.titleFor(language),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: AppFontWeights.semiBold,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          banner.titleFor(language),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: AppFontWeights.semiBold,
+                          ),
+                        ),
+                      ),
+                      if (onTogglePublished != null)
+                        Switch.adaptive(
+                          value: banner.isPublished,
+                          onChanged: (_) => onTogglePublished!(),
+                        ),
+                    ],
                   ),
-                ),
-                if (banner.subtitleEn != null || banner.subtitleAr != null)
+                  if (subtitle != null && subtitle.trim().isNotEmpty)
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColor.greyColor,
+                      ),
+                    ),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
-                    language.isArabic
-                        ? (banner.subtitleAr ?? '')
-                        : (banner.subtitleEn ?? ''),
+                    '${S.targetType}: ${bannerTargetTypeLabel(banner.targetType)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: AppColor.greyColor,
                     ),
                   ),
-                Text(
-                  '${S.targetType}: ${bannerTargetTypeLabel(banner.targetType)}'
-                  '  •  '
-                  '${bannerDisplayLocationLabel(banner.displayLocation)}  •  '
-                  '${S.sortOrder}: ${localizeDigits('${banner.sortOrder}')}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColor.greyColor,
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    '${bannerDisplayLocationLabel(banner.displayLocation)}  •  '
+                    '${S.sortOrder}: ${localizeDigits('${banner.sortOrder}')}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColor.greyColor,
+                    ),
                   ),
-                ),
-              ],
+                  const Spacer(),
+                  if (onEdit != null || onDelete != null)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (onEdit != null)
+                          IconButton(
+                            tooltip: S.edit,
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(AppIcons.edit01, size: 18),
+                            onPressed: onEdit,
+                          ),
+                        if (onDelete != null)
+                          IconButton(
+                            tooltip: S.delete,
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(
+                              AppIcons.delete01,
+                              size: 18,
+                              color: AppColor.errorColor,
+                            ),
+                            onPressed: onDelete,
+                          ),
+                      ],
+                    ),
+                ],
+              ),
             ),
           ),
-          if (onTogglePublished != null || onEdit != null || onDelete != null)
-            Column(
-              children: [
-                if (onTogglePublished != null)
-                  Switch(
-                    value: banner.isPublished,
-                    onChanged: (_) => onTogglePublished!(),
-                  ),
-                Row(
-                  children: [
-                    if (onEdit != null)
-                      IconButton(
-                        icon: const Icon(AppIcons.edit01),
-                        onPressed: onEdit,
-                      ),
-                    if (onDelete != null)
-                      IconButton(
-                        icon: const Icon(
-                          AppIcons.delete01,
-                          color: AppColor.errorColor,
-                        ),
-                        onPressed: onDelete,
-                      ),
-                  ],
-                ),
-              ],
-            ),
         ],
       ),
     );

@@ -243,54 +243,57 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
   }) {
     final isSelected = _activeTool == tool;
 
-    return Tooltip(
-      message: label,
-      child: InkWell(
-        onTap: () {
-          setState(() => _activeTool = tool);
-          if (tool == VisualEditorLeftTool.templates) {
-            showVisualEditorTemplates(context, widget.cubit);
-          } else if (tool == VisualEditorLeftTool.assets) {
-            showVisualEditorImageAssetPicker(
-              context: context,
-              repository: VisualEditorImageAssetRepository(),
-              permissions: widget.imagePermissions,
-            );
-          } else if (tool == VisualEditorLeftTool.settings) {
-            showVisualEditorThemeStudio(context, widget.cubit);
-          }
-        },
-        child: Container(
-          width: 52,
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF2E5A3D) : Colors.transparent,
-            borderRadius: BorderRadius.circular(
-              VisualEditorTokens.radiusSm + 2,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 20,
-                color: isSelected ? Colors.white : const Color(0xFFB5C4B9),
+    return Semantics(
+      container: true,
+      child: Tooltip(
+        message: label,
+        child: InkWell(
+          onTap: () {
+            setState(() => _activeTool = tool);
+            if (tool == VisualEditorLeftTool.templates) {
+              showVisualEditorTemplates(context, widget.cubit);
+            } else if (tool == VisualEditorLeftTool.assets) {
+              showVisualEditorImageAssetPicker(
+                context: context,
+                repository: VisualEditorImageAssetRepository(),
+                permissions: widget.imagePermissions,
+              );
+            } else if (tool == VisualEditorLeftTool.settings) {
+              showVisualEditorThemeStudio(context, widget.cubit);
+            }
+          },
+          child: Container(
+            width: 52,
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: isSelected ? const Color(0xFF2E5A3D) : Colors.transparent,
+              borderRadius: BorderRadius.circular(
+                VisualEditorTokens.radiusSm + 2,
               ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: isSelected
-                      ? AppFontWeights.bold
-                      : AppFontWeights.regular,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 20,
                   color: isSelected ? Colors.white : const Color(0xFFB5C4B9),
                 ),
-              ),
-            ],
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: isSelected
+                        ? AppFontWeights.bold
+                        : AppFontWeights.regular,
+                    color: isSelected ? Colors.white : const Color(0xFFB5C4B9),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

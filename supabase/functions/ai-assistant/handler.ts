@@ -64,11 +64,20 @@ export type AssistantRuntimeConfig = {
   tone: string;
   max_reply_chars: number;
   fallback_reply: string;
-  api_key: string;
+  use_customer_key?: boolean;
+  use_admin_key?: boolean;
+  customer_api_key?: string;
+  admin_api_key?: string;
+};
+
+export type ProviderUsage = {
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
 };
 
 type ProviderAnswer =
-  | { text: string }
+  | { text: string; usage?: ProviderUsage }
   | {
     error: string;
     status: number;
@@ -413,8 +422,20 @@ function resolveProviders(env: (name: string) => string | undefined): Provider[]
   return providers;
 }
 
-function providerFromAdminConfig(config: AssistantRuntimeConfig | null): Provider | null {
-  if (!config || !config.enabled || !config.api_key?.trim()) return null;
+function providerFromAdminConfig(
+  config: AssistantRuntimeConfig | null,
+  channel: "customer" | "admin" = "customer",
+): Provider | null {
+  if (!config || !config.enabled) return null;
+  const useChannelKey = channel === "admin"
+    ? config.use_admin_key === true
+    : config.use_customer_key === true;
+  if (!useChannelKey) return null;
+  const key = channel === "admin"
+    ? config.admin_api_key
+    : config.customer_api_key;
+  const apiKey = (key ?? "").trim();
+  if (!apiKey) return null;
   const name = config.provider.trim().toLowerCase();
   const defaultBaseUrls: Record<string, string> = {
     gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -424,7 +445,7 @@ function providerFromAdminConfig(config: AssistantRuntimeConfig | null): Provide
   };
   const baseUrl = normalizeBaseUrl(config.base_url || defaultBaseUrls[name] || "");
   if (!baseUrl || !config.model?.trim()) return null;
-  return { name, baseUrl, apiKey: config.api_key.trim(), model: config.model.trim() };
+  return { name, baseUrl, apiKey, model: config.model.trim() };
 }
 
 function applyAdminInstructions(
@@ -665,7 +686,20 @@ async function askProvider(
         failure: "empty_response",
       };
     }
-    return { text: reply };
+    const upstreamUsage = json?.usage;
+    const usageValue = (value: unknown): number | undefined =>
+      typeof value === "number" && Number.isFinite(value) && value >= 0
+        ? Math.floor(value)
+        : undefined;
+    const usage: ProviderUsage = {
+      promptTokens: usageValue(upstreamUsage?.prompt_tokens),
+      completionTokens: usageValue(upstreamUsage?.completion_tokens),
+      totalTokens: usageValue(upstreamUsage?.total_tokens),
+    };
+    return {
+      text: reply,
+      ...(Object.values(usage).some((value) => value !== undefined) ? { usage } : {}),
+    };
   } catch (error) {
     const aborted = String(error).includes("AbortError");
     return {
@@ -740,13 +774,16 @@ export type WebSource = {
 };
 
 export type WebAnswer =
-  | { text: string; sources: WebSource[] }
+  | { text: string; sources: WebSource[]; usage?: ProviderUsage }
   /** `notConfigured` is said apart from a failure: with no search provider
    * configured there is nothing to retry, and the normal answer follows. */
   | { error: string; notConfigured?: boolean };
 
 /** Reads the open web for one question and returns what it used. */
-export type WebSearchCall = (messages: Message[]) => Promise<WebAnswer>;
+export type WebSearchCall = (
+  messages: Message[],
+  selectedProvider?: Provider | null,
+) => Promise<WebAnswer>;
 
 export type AssistantDeps = {
   env: (name: string) => string | undefined;
@@ -760,9 +797,13 @@ export type AssistantDeps = {
   providers: () => Provider[];
   /** Loads Vault-backed settings using the service role, when available. */
   loadRuntimeConfig?: () => Promise<AssistantRuntimeConfig | null>;
+  /** Permission-checked admin-only provider-key test. */
+  authorizeAdminTest?: (req: Request) => Promise<boolean>;
   askProvider: (provider: Provider, messages: Message[]) => Promise<ProviderAnswer>;
   log: (entry: Diagnostic) => void;
   quotaTimeoutMs: number;
+  /** Records aggregate provider-reported usage; never receives prompts or replies. */
+  recordUsage?: (provider: string, model: string, usage?: ProviderUsage) => Promise<void>;
 };
 
 function defaultDeps(): AssistantDeps {
@@ -802,9 +843,42 @@ function defaultDeps(): AssistantDeps {
         return null;
       }
     },
+    authorizeAdminTest: async (req) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ??
+        Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
+      const token = readUserToken(req);
+      if (!supabaseUrl || !anonKey || !token) return false;
+      try {
+        const supabase = createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false },
+        });
+        const { data, error } = await supabase.rpc("admin_ai_assistant_can_test_key");
+        return !error && data === true;
+      } catch {
+        return false;
+      }
+    },
     askProvider,
-    searchWeb: (messages) =>
-      searchGeminiWeb((name) => Deno.env.get(name), messages),
+    recordUsage: async (provider, model, usage) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      if (!supabaseUrl || !serviceKey) return;
+      const supabase = createClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false },
+      });
+      const { error } = await supabase.rpc("record_assistant_provider_usage", {
+        p_provider: provider,
+        p_model: model,
+        p_prompt_tokens: usage?.promptTokens ?? null,
+        p_completion_tokens: usage?.completionTokens ?? null,
+        p_total_tokens: usage?.totalTokens ?? null,
+      });
+      if (error) throw error;
+    },
+    searchWeb: (messages, selectedProvider) =>
+      searchGeminiWeb((name) => Deno.env.get(name), messages, selectedProvider),
     recall: async (questionKey) => {
       const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -937,14 +1011,19 @@ export function webSourcesFrom(json: unknown): WebSource[] {
 async function searchGeminiWeb(
   env: (name: string) => string | undefined,
   messages: Message[],
+  selectedProvider?: Provider | null,
 ): Promise<WebAnswer> {
-  const apiKey = envOrEmpty(env, "GEMINI_API_KEY");
+  if (selectedProvider === null || (selectedProvider && selectedProvider.name !== "gemini")) {
+    return { error: "selected customer provider does not support Gemini search", notConfigured: true };
+  }
+  const apiKey = selectedProvider?.apiKey ?? envOrEmpty(env, "GEMINI_API_KEY");
   if (!apiKey) {
     return { error: "no search provider configured", notConfigured: true };
   }
-  // The same model the provider chain already uses, so a deployment that works
-  // today gains search without a second secret to set.
-  const model = envOrEmpty(env, "GEMINI_MODEL") || "gemini-3.8-flash";
+  // A channel-selected key also supplies its Gemini model; never substitute a
+  // different environment key when the customer explicitly selected one.
+  const model = (selectedProvider?.model ?? envOrEmpty(env, "GEMINI_MODEL")) ||
+    "gemini-3.8-flash";
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -981,7 +1060,21 @@ async function searchGeminiWeb(
         .trim()
       : "";
     if (!reply) return { error: "search returned an empty reply" };
-    return { text: reply, sources: webSourcesFrom(json) };
+    const metadata = (json as any)?.usageMetadata;
+    const usageValue = (value: unknown): number | undefined =>
+      typeof value === "number" && Number.isFinite(value) && value >= 0
+        ? Math.floor(value)
+        : undefined;
+    const usage: ProviderUsage = {
+      promptTokens: usageValue(metadata?.promptTokenCount),
+      completionTokens: usageValue(metadata?.candidatesTokenCount),
+      totalTokens: usageValue(metadata?.totalTokenCount),
+    };
+    return {
+      text: reply,
+      sources: webSourcesFrom(json),
+      ...(Object.values(usage).some((value) => value !== undefined) ? { usage } : {}),
+    };
   } catch (error) {
     const aborted = String(error).includes("AbortError");
     return {
@@ -1076,8 +1169,12 @@ export async function handleRequest(
   // A health check: which providers are configured, without their keys.
   if (req.method === "GET") {
     const config = await deps.loadRuntimeConfig?.() ?? null;
-    const configured = providerFromAdminConfig(config);
-    const providers = (config && !config.enabled ? [] : configured ? [configured] : deps.providers()).map((provider) => ({
+    const configured = providerFromAdminConfig(config, "customer");
+    const selected = config?.use_customer_key === true;
+    const healthProviders = !config || config.enabled
+      ? selected ? configured ? [configured] : [] : configured ? [configured] : deps.providers()
+      : [];
+    const providers = healthProviders.map((provider) => ({
       name: provider.name,
       baseUrl: provider.baseUrl,
       model: provider.model,
@@ -1091,12 +1188,75 @@ export async function handleRequest(
   if (req.method !== "POST") {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
-
   let body: any;
   try {
     body = await req.json();
   } catch {
     return jsonResponse({ error: "Invalid JSON" }, 400);
+  }
+
+  if (body?.action === "test_provider_key") {
+    if (!await deps.authorizeAdminTest?.(req)) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+    const channel = body.channel === "admin" ? "admin" : "customer";
+    const savedConfig = await deps.loadRuntimeConfig?.() ?? null;
+    const providerName = typeof body.provider === "string"
+      ? body.provider.trim().toLowerCase()
+      : savedConfig?.provider?.trim().toLowerCase() ?? "";
+    const model = typeof body.model === "string"
+      ? body.model.trim()
+      : savedConfig?.model?.trim() ?? "";
+    const suppliedKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+    const apiKey = suppliedKey || (channel === "admin"
+      ? (savedConfig?.admin_api_key ?? "").trim()
+      : (savedConfig?.customer_api_key ?? "").trim());
+    const baseUrl = typeof body.baseUrl === "string" && body.baseUrl.trim()
+      ? body.baseUrl.trim()
+      : savedConfig?.base_url?.trim() ?? "";
+    const defaults: Record<string, string> = {
+      gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
+      groq: "https://api.groq.com/openai/v1",
+      openrouter: "https://openrouter.ai/api/v1",
+      openai: "https://api.openai.com/v1",
+    };
+    const rawBaseUrl = baseUrl || defaults[providerName] || "";
+    let parsedBaseUrl: URL | null = null;
+    try {
+      parsedBaseUrl = new URL(rawBaseUrl);
+    } catch {
+      parsedBaseUrl = null;
+    }
+    const hostname = (parsedBaseUrl?.hostname.toLowerCase() ?? "")
+      .replace(/^\[|\]$/g, "")
+      .replace(/\.$/, "");
+    const privateIpv4 = /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname);
+    if (!apiKey || apiKey.length > 512 || !model || model.length > 160 ||
+      !["gemini", "groq", "openrouter", "openai", "custom"].includes(providerName) ||
+      !parsedBaseUrl || parsedBaseUrl.protocol !== "https:" || parsedBaseUrl.username ||
+      parsedBaseUrl.password || hostname === "localhost" || hostname.endsWith(".local") ||
+      privateIpv4 || hostname.startsWith("127.") || hostname.startsWith("0.") ||
+      hostname === "::1" || hostname === "::" || hostname.startsWith("fc") ||
+      hostname.startsWith("fd") || hostname.startsWith("fe80:") || hostname.includes(":") ||
+      !hostname.includes(".") || hostname.endsWith(".internal") ||
+      hostname.endsWith(".lan") || hostname.endsWith(".home")) {
+      return jsonResponse({ ok: false, error: "invalid_provider_settings" }, 400);
+    }
+    const result = await deps.askProvider(
+      { name: providerName, baseUrl: normalizeBaseUrl(rawBaseUrl), apiKey, model },
+      [{ role: "user", content: "Reply with OK." }],
+    );
+    if ("text" in result) {
+      return jsonResponse({ ok: true, provider: providerName, model }, 200);
+    }
+    deps.log({
+      event: "assistant_provider_key_test_failed",
+      category: "provider_test",
+      provider: providerName,
+      status: result.status,
+      providerFailure: result.failure,
+    });
+    return jsonResponse({ ok: false, error: "provider_rejected_key" }, 422);
   }
 
   const rawMessages = body?.messages;
@@ -1216,8 +1376,16 @@ export async function handleRequest(
     );
   }
 
-  const adminProvider = providerFromAdminConfig(runtimeConfig);
-  const providers = runtimeConfig && !runtimeConfig.enabled ? [] : adminProvider ? [adminProvider] : deps.providers();
+  const channel = adminChat ? "admin" : "customer";
+  const channelKeySelected = channel === "admin"
+    ? runtimeConfig?.use_admin_key === true
+    : runtimeConfig?.use_customer_key === true;
+  const channelProvider = providerFromAdminConfig(runtimeConfig, channel);
+  const providers = runtimeConfig && !runtimeConfig.enabled
+    ? []
+    : channelKeySelected
+    ? channelProvider ? [channelProvider] : []
+    : deps.providers();
   if (providers.length === 0) {
     if (!adminChat && runtimeConfig?.fallback_reply?.trim()) {
       return jsonResponse(
@@ -1236,11 +1404,27 @@ export async function handleRequest(
   if (wantWeb) {
     let searched: WebAnswer | null = null;
     try {
-      searched = await deps.searchWeb(rawMessages);
+      searched = await deps.searchWeb(
+        rawMessages,
+        channelKeySelected ? channelProvider : undefined,
+      );
     } catch (error) {
       deps.log({ event: "assistant_web_search_failed", category: "search" });
     }
     if (searched && "text" in searched) {
+      try {
+        const geminiModel = channelKeySelected && channelProvider?.name === "gemini"
+          ? channelProvider.model
+          : envOrEmpty(deps.env, "GEMINI_MODEL") || "gemini-3.8-flash";
+        await deps.recordUsage?.("gemini", geminiModel, searched.usage);
+      } catch {
+        deps.log({
+          event: "assistant_usage_record_failed",
+          category: "usage",
+          provider: "gemini",
+          status: 500,
+        });
+      }
       deps.log({
         event: "assistant_web_searched",
         category: "search",
@@ -1303,6 +1487,16 @@ export async function handleRequest(
   for (const provider of providers) {
     const result = await deps.askProvider(provider, modelMessages);
     if ("text" in result) {
+      try {
+        await deps.recordUsage?.(provider.name, provider.model, result.usage);
+      } catch {
+        deps.log({
+          event: "assistant_usage_record_failed",
+          category: "usage",
+          provider: provider.name,
+          status: 500,
+        });
+      }
       const answerText = limitAssistantReply(
         result.text,
         adminChat ? 0 : runtimeConfig?.max_reply_chars ?? 0,

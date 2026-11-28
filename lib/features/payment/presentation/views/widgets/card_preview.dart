@@ -22,6 +22,15 @@ class CardPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = detectCardBrand(number);
+    final colors = switch (brand) {
+      CardBrand.visa => const [Color(0xff1434CB), Color(0xff071B5B)],
+      CardBrand.mastercard => const [Color(0xff303030), Color(0xff111111)],
+      CardBrand.amex => const [Color(0xff2E77BC), Color(0xff17466E)],
+      CardBrand.mada => const [Color(0xff6B2D91), Color(0xff35154F)],
+      CardBrand.discover => const [Color(0xff333333), Color(0xff151515)],
+      CardBrand.unionPay => const [Color(0xffD63435), Color(0xff163E78)],
+      CardBrand.unknown => [AppColor.primaryColor, AppColor.secondryColor],
+    };
     return AspectRatio(
       aspectRatio: 1.586,
       child: Container(
@@ -30,7 +39,7 @@ class CardPreview extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [AppColor.primaryColor, AppColor.secondryColor],
+            colors: colors,
           ),
           borderRadius: BorderRadius.circular(AppRadius.r16),
         ),

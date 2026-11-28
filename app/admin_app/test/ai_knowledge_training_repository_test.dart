@@ -1,3 +1,4 @@
+import 'package:admin_app/features/ai_knowledge/data/ai_knowledge_repository.dart';
 import 'package:admin_app/features/ai_knowledge/data/ai_knowledge_training_repository.dart';
 import 'package:admin_app/features/ai_knowledge/domain/entities/ai_knowledge_version.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,62 @@ import 'helpers/stub_supabase_client.dart';
 
 void main() {
   group('AI knowledge training repository', () {
+    test(
+      'loads aggregated assistant provider usage through the admin RPC',
+      () async {
+        final client = StubSupabaseClient(
+          payload: const <Map<String, dynamic>>[
+            {
+              'provider': 'gemini',
+              'model': 'gemini-flash',
+              'request_count': 5,
+              'reported_usage_count': 4,
+              'prompt_tokens': 40,
+              'completion_tokens': 20,
+              'total_tokens': 60,
+            },
+          ],
+        );
+        final repository = AiKnowledgeRepository(client);
+
+        final usage = await repository.loadUsage();
+
+        expect(usage, hasLength(1));
+        expect(usage.single['total_tokens'], 60);
+        expect(client.lastRpc, 'admin_ai_assistant_usage');
+        expect(client.lastParams?['p_days'], 30);
+      },
+    );
+
+    test(
+      'saves separate customer and admin assistant keys and channel choices',
+      () async {
+        final client = StubSupabaseClient(payload: const <String, dynamic>{});
+        final repository = AiKnowledgeRepository(client);
+
+        await repository.saveConfig(
+          provider: 'gemini',
+          model: 'gemini-flash',
+          baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+          systemPrompt: '',
+          tone: 'friendly',
+          maxReplyChars: 700,
+          fallbackReply: '',
+          enabled: true,
+          customerApiKey: 'customer-key',
+          adminApiKey: 'admin-key',
+          useCustomerKey: true,
+          useAdminKey: false,
+        );
+
+        expect(client.lastRpc, 'admin_ai_assistant_save_config');
+        expect(client.lastParams?['p_customer_api_key'], 'customer-key');
+        expect(client.lastParams?['p_admin_api_key'], 'admin-key');
+        expect(client.lastParams?['p_use_customer_key'], isTrue);
+        expect(client.lastParams?['p_use_admin_key'], isFalse);
+      },
+    );
+
     test('creates a typed draft through the admin-only version API', () async {
       final client = StubSupabaseClient(payload: _version(status: 'draft'));
       final repository = AiKnowledgeTrainingRepository(client);

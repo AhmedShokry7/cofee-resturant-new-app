@@ -209,11 +209,11 @@ class DiningTablesCubit extends Cubit<DiningTablesState> {
     }
   }
 
-  Future<bool> rejectEventRequest(String id, {String? note}) async {
+  Future<bool> rejectEventRequest(String id, String reason) async {
     try {
       final result = await SupabaseService.client.rpc(
         'admin_reject_customer_event_request',
-        params: {'p_id': id, 'p_note': note},
+        params: {'p_id': id, 'p_note': reason},
       );
       if (result is Map && result['ok'] == true) {
         await _fetch();

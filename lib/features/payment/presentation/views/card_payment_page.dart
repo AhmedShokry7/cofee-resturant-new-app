@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 // Moyasar 3.x still uses legacy Material fields; keep matching ancestors.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as sdk_material;
+import 'package:flutter/services.dart' as sdk_services;
 import 'package:flutter_localizations/flutter_localizations.dart'
     as sdk_localizations;
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -19,10 +20,17 @@ import 'package:new_coffee/features/payment/presentation/manager/saved_cards/sav
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_details_page.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
+import 'package:new_coffee/features/payment/data/model/card_brand.dart';
+import 'package:new_coffee/features/payment/presentation/formatters/card_input_formatters.dart';
+import 'package:new_coffee/features/payment/presentation/views/widgets/card_preview.dart';
+import 'package:new_coffee/shared/utils/formatters.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
-/// The hosted card form, the 3DS redirect it opens, and what happens when the
-/// customer comes back from it.
+/// The card form, 3DS redirect, and payment result handling for this page.
 ///
 /// The page is the route entry only: tokenizing, charging and verifying all
 /// belong to [CardPaymentCubit].
@@ -47,25 +55,36 @@ class CardPaymentPage extends StatefulWidget {
   ///
   /// [amount] has to be the price of the plan being paid for, because the form
   /// shows the figure the server is going to charge.
-  static void pushForSubscription(
+  static Future<void> pushForSubscription(
     BuildContext context, {
     required String subscriptionId,
     required double amount,
     required String currency,
   }) {
     final repository = context.read<PaymentRepository>();
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => BlocProvider(
-          create: (_) => CardPaymentCubit(repository: repository),
-          child: CardPaymentPage(
-            subscriptionId: subscriptionId,
-            amount: amount,
-            currency: currency,
+    final savedCards = context.read<SavedCardsCubit>();
+    return savedCards.load().then((_) {
+      if (!context.mounted) return;
+      final cards = savedCards.state.cards
+          .where((card) => card.provider == 'moyasar')
+          .toList();
+      final savedCard =
+          cards.where((card) => card.isDefault).firstOrNull ??
+          (cards.isEmpty ? null : cards.first);
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => BlocProvider(
+            create: (_) => CardPaymentCubit(repository: repository),
+            child: CardPaymentPage(
+              subscriptionId: subscriptionId,
+              amount: amount,
+              currency: currency,
+              savedCardId: savedCard?.id,
+            ),
           ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   /// When set, the page charges this saved card instead of showing the hosted
@@ -129,8 +148,20 @@ class _CardPaymentPageState extends State<CardPaymentPage>
       checkoutDraft: widget.checkoutDraft,
       reset: !alreadyCharged,
     );
-    if (MoyasarCheckoutConfig.enabled && !alreadyCharged) {
-      unawaited(cubit.prepareMoyasarPayment());
+    if (!alreadyCharged && MoyasarCheckoutConfig.enabled) {
+      if (_chargesSavedCard) {
+        unawaited(
+          cubit.chargeSavedCard().then((_) {
+            if (mounted &&
+                cubit.state.status == CardPaymentStatus.chargeCreated &&
+                (cubit.state.transactionUrl ?? '').isEmpty) {
+              unawaited(_verifySavedCardAfterCreate());
+            }
+          }),
+        );
+      } else {
+        unawaited(cubit.prepareMoyasarPayment());
+      }
     }
     if (alreadyCharged) {
       // The charge was created before this page was opened (the saved-card
@@ -272,6 +303,16 @@ class _CardPaymentPageState extends State<CardPaymentPage>
 
   Future<void> _handleMoyasarResult(dynamic result) async {
     if (!mounted) return;
+    // STC Pay returns provider-specific failure text on its source. Keep it
+    // available while the server verifies the payment so customers can tell
+    // an invalid OTP/number from a local verification problem.
+    final stcFailureMessage =
+        widget.paymentMethod == 'stc_pay' &&
+            result is PaymentResponse &&
+            result.status == PaymentStatus.failed &&
+            result.source is StcResponseSource
+        ? (result.source as StcResponseSource).message?.trim()
+        : null;
     final outcome = await context.read<CardPaymentCubit>().verifyCharge();
     if (!mounted) return;
     switch (outcome) {
@@ -284,8 +325,10 @@ class _CardPaymentPageState extends State<CardPaymentPage>
         _showMessage(S.paymentProcessing);
       case PaymentOutcome.failed:
         _showMessage(
-          context.read<CardPaymentCubit>().state.errorMessageCopy ??
-              S.paymentFailed,
+          (stcFailureMessage?.isNotEmpty ?? false)
+              ? stcFailureMessage!
+              : context.read<CardPaymentCubit>().state.errorMessageCopy ??
+                    S.paymentFailed,
         );
       case null:
         if (result is PaymentResponse &&
@@ -365,7 +408,7 @@ class _CardPaymentView extends StatelessWidget {
                         ),
                       ),
               ),
-              if (state.errorMessage != null)
+              if (state.errorMessage != null && paymentMethod != 'stc_pay')
                 Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: AppSpacing.lg,
@@ -377,7 +420,8 @@ class _CardPaymentView extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                 ),
-              if ((state.chargeId ?? '').isNotEmpty &&
+              if (paymentMethod != 'stc_pay' &&
+                  (state.chargeId ?? '').isNotEmpty &&
                   (state.status == CardPaymentStatus.paymentPending ||
                       state.status == CardPaymentStatus.paymentFailed))
                 TextButton(
@@ -418,17 +462,19 @@ class _CardPaymentView extends StatelessWidget {
       publishableApiKey: MoyasarCheckoutConfig.publishableKey,
       amount: state.paymentAmountMinor!,
       currency: state.paymentCurrency ?? 'SAR',
-      description: 'New Coffee payment',
+      description: 'Ghem & Sohob payment',
       // These are card schemes within the single card method. Amex is not in
       // the SDK's default allowlist, so opt in explicitly alongside the other
       // Moyasar-supported schemes.
-      supportedNetworks: const [
-        PaymentNetwork.mada,
-        PaymentNetwork.visa,
-        PaymentNetwork.masterCard,
-        PaymentNetwork.amex,
-        PaymentNetwork.unionPay,
-      ],
+      supportedNetworks: paymentMethod == 'mada'
+          ? const [PaymentNetwork.mada]
+          : const [
+              PaymentNetwork.mada,
+              PaymentNetwork.visa,
+              PaymentNetwork.masterCard,
+              PaymentNetwork.amex,
+              PaymentNetwork.unionPay,
+            ],
       metadata: {
         'payment_id': state.chargeId!,
         'save_card_requested': saveCard ? 'true' : 'false',
@@ -451,6 +497,32 @@ class _CardPaymentView extends StatelessWidget {
               orderNumber: state.chargeId,
             ),
     );
+    final paymentForm = switch (paymentMethod) {
+      'stc_pay' when MoyasarCheckoutConfig.stcPayEnabled => _StcPayCheckout(
+        key: ValueKey('stc-pay-${state.chargeId}'),
+        config: config,
+        onPaymentResult: onResult,
+        onNewPayment: () =>
+            context.read<CardPaymentCubit>().prepareMoyasarPayment(),
+      ),
+      'apple_pay' when config.applePay != null => ApplePay(
+        config: config,
+        onPaymentResult: onResult,
+      ),
+      'samsung_pay' when config.samsungPay != null => SamsungPay(
+        config: config,
+        onPaymentResult: onResult,
+      ),
+      'card' || 'mada' => _MoyasarCardEntry(
+        key: ValueKey('moyasar-credit-card-$saveCard'),
+        config: config,
+        paymentMethod: paymentMethod,
+        onPaymentResult: onResult,
+        saveCard: saveCard,
+      ),
+      _ => Center(child: Text(S.noPaymentMethods)),
+    };
+
     return sdk_material.Material(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: Localizations.override(
@@ -461,30 +533,732 @@ class _CardPaymentView extends StatelessWidget {
         ],
         child: SingleChildScrollView(
           padding: EdgeInsets.all(AppSpacing.lg),
-          child: switch (paymentMethod) {
-            'stc_pay' when MoyasarCheckoutConfig.stcPayEnabled => STCPay(
-              config: config,
-              locale: const Localization.ar(),
-              onPaymentResult: onResult,
-            ),
-            'apple_pay' when config.applePay != null => ApplePay(
-              config: config,
-              onPaymentResult: onResult,
-            ),
-            'samsung_pay' when config.samsungPay != null => SamsungPay(
-              config: config,
-              onPaymentResult: onResult,
-            ),
-            'card' || 'mada' => CreditCard(
-              key: ValueKey('moyasar-credit-card-$saveCard'),
-              config: config,
-              locale: const Localization.ar(),
-              onPaymentResult: onResult,
-            ),
-            _ => Center(child: Text(S.noPaymentMethods)),
-          },
+          child: paymentForm,
         ),
       ),
+    );
+  }
+}
+
+/// Card form that shares the exact preview and entry fields used by AddCardPage.
+/// Card data is sent to Moyasar once for this payment; it is never stored in
+/// the app. 3DS stays inside the payment flow.
+class _MoyasarCardEntry extends StatefulWidget {
+  const _MoyasarCardEntry({
+    super.key,
+    required this.config,
+    required this.paymentMethod,
+    required this.onPaymentResult,
+    required this.saveCard,
+  });
+
+  final PaymentConfig config;
+  final String paymentMethod;
+  final Function(dynamic) onPaymentResult;
+  final bool saveCard;
+
+  @override
+  State<_MoyasarCardEntry> createState() => _MoyasarCardEntryState();
+}
+
+class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _numberController = TextEditingController();
+  final _expiryController = TextEditingController();
+  final _cvvController = TextEditingController();
+  bool _submitting = false;
+  String? _error;
+
+  String get _digits => _numberController.text.replaceAll(RegExp(r'\D'), '');
+  String get _month => _expiryController.text.split('/').first;
+  String get _year => _expiryController.text.split('/').last;
+  int get _cvvLength =>
+      _digits.isNotEmpty && detectCardBrand(_digits) == CardBrand.amex ? 4 : 3;
+  int get _expectedNumberLength =>
+      detectCardBrand(_digits) == CardBrand.amex ? 15 : 16;
+
+  bool get _isExpectedNetwork => widget.paymentMethod != 'mada' ||
+      detectCardBrand(_digits) == CardBrand.mada;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _numberController.dispose();
+    _expiryController.dispose();
+    _cvvController.dispose();
+    super.dispose();
+  }
+
+  bool _isExpired() {
+    final month = int.tryParse(_month);
+    final year = int.tryParse(_year);
+    if (month == null || year == null) return false;
+    final fullYear = year < 100 ? 2000 + year : year;
+    final now = DateTime.now();
+    return fullYear < now.year || (fullYear == now.year && month < now.month);
+  }
+
+  Future<void> _pay() async {
+    FocusScope.of(context).unfocus();
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    final card = CardFormModel(
+      name: _nameController.text.trim(),
+      number: _digits,
+      month: _month,
+      year: _year,
+      cvc: _cvvController.text,
+    );
+    try {
+      final result = await Moyasar.pay(
+        apiKey: widget.config.publishableApiKey,
+        paymentRequest: PaymentRequest(
+          widget.config,
+          CardPaymentRequestSource(
+            creditCardData: card,
+            tokenizeCard: widget.saveCard,
+            manualPayment: false,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (result is PaymentResponse &&
+          result.status == PaymentStatus.initiated &&
+          result.source is CardPaymentResponseSource) {
+        final url = (result.source as CardPaymentResponseSource).transactionUrl;
+        if (url != null && url.isNotEmpty) {
+          setState(() => _submitting = false);
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              fullscreenDialog: true,
+              builder: (_) => _CardThreeDsPage(
+                transactionUrl: url,
+                onComplete: (status, message) async {
+                  if (status == PaymentStatus.paid.name) {
+                    result.status = PaymentStatus.paid;
+                  } else if (status == PaymentStatus.authorized.name) {
+                    result.status = PaymentStatus.authorized;
+                  } else {
+                    result.status = PaymentStatus.failed;
+                    (result.source as CardPaymentResponseSource).message =
+                        message;
+                  }
+                  if (mounted) await widget.onPaymentResult(result);
+                },
+              ),
+            ),
+          );
+          return;
+        }
+      }
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      await widget.onPaymentResult(result);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _error = S.paymentRetryLater;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Form(
+    key: _formKey,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CardPreview(
+          number: _numberController.text,
+          name: _nameController.text,
+          expiry: _expiryController.text,
+        ),
+        SizedBox(height: AppSpacing.xl),
+        CustomTextFormField(
+          controller: _nameController,
+          hint: S.cardHolderName,
+          icon: AppIcons.user,
+          keyboardType: TextInputType.name,
+          textInputAction: TextInputAction.next,
+          onChanged: (_) => setState(() {}),
+          validator: (value) => (value == null || value.trim().isEmpty)
+              ? S.cardHolderRequired
+              : null,
+        ),
+        CustomTextFormField(
+          controller: _numberController,
+          hint: S.cardNumber,
+          icon: AppIcons.creditCard,
+          keyboardType: TextInputType.number,
+          inputFormatters: [CardNumberInputFormatter()],
+          textInputAction: TextInputAction.next,
+          onChanged: (_) => setState(() {}),
+          validator: (value) =>
+              value == null ||
+                  value.replaceAll(' ', '').length != _expectedNumberLength ||
+                  !_isExpectedNetwork
+              ? (widget.paymentMethod == 'mada'
+                    ? S.madaCardRequired
+                    : S.validCardNumber)
+              : null,
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: CustomTextFormField(
+                controller: _expiryController,
+                hint: S.expiryFormatHint,
+                icon: AppIcons.calendar,
+                keyboardType: TextInputType.number,
+                inputFormatters: [ExpiryDateInputFormatter()],
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() {}),
+                validator: (value) {
+                  if (value == null || value.length < 5) return S.invalidDate;
+                  final month = int.tryParse(_month);
+                  if (month == null || month < 1 || month > 12) {
+                    return S.invalidDate;
+                  }
+                  if (_isExpired()) return S.cardExpired;
+                  return null;
+                },
+              ),
+            ),
+            SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: CustomTextFormField(
+                controller: _cvvController,
+                hint: S.cvvHint(_cvvLength),
+                icon: AppIcons.password,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                inputFormatters: [
+                  sdk_services.FilteringTextInputFormatter.digitsOnly,
+                  sdk_services.LengthLimitingTextInputFormatter(_cvvLength),
+                ],
+                textInputAction: TextInputAction.done,
+                validator: (value) =>
+                    value == null || value.length != _cvvLength
+                    ? S.invalidCvvLength(_cvvLength)
+                    : null,
+              ),
+            ),
+          ],
+        ),
+        if (_error != null) ...[
+          SizedBox(height: AppSpacing.md),
+          Text(
+            _error!,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColor.errorColor),
+          ),
+        ],
+        SizedBox(height: AppSpacing.lg),
+        CustomBtn(
+          text: S.totalToPay,
+          onPressed: _pay,
+          isLoading: _submitting,
+          loadingText: S.paymentProcessing,
+          trailingIcon: Text(
+            Formatters.price(widget.config.amount / 100),
+            style: AppFonts.semiBold14(context)
+                .copyWith(color: AppColor.whiteColor),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _CardThreeDsPage extends StatefulWidget {
+  const _CardThreeDsPage({
+    required this.transactionUrl,
+    required this.onComplete,
+  });
+
+  final String transactionUrl;
+  final Future<void> Function(String status, String message) onComplete;
+
+  @override
+  State<_CardThreeDsPage> createState() => _CardThreeDsPageState();
+}
+
+class _CardThreeDsPageState extends State<_CardThreeDsPage> {
+  late final WebViewController _controller;
+  bool _completed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (pageUrl) {
+            if (_completed) return;
+            final page = Uri.tryParse(pageUrl);
+            final callback = Uri.tryParse(PaymentConfig.callbackUrl);
+            if (page == null ||
+                callback == null ||
+                page.host != callback.host) {
+              return;
+            }
+            _completed = true;
+            final result = page.queryParameters;
+            Navigator.of(context).pop();
+            unawaited(
+              widget.onComplete(
+                result['status'] ?? '',
+                result['message'] ?? '',
+              ),
+            );
+          },
+        ),
+      )
+      ..loadRequest(Uri.parse(widget.transactionUrl));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(S.payment)),
+    body: SafeArea(child: WebViewWidget(controller: _controller)),
+  );
+}
+
+/// App-styled STC Pay flow. The bundled SDK OTP screen pops for every result,
+/// including an invalid OTP, so the phone and OTP requests stay in the SDK
+/// while this widget owns the retryable, in-place experience.
+class _StcPayCheckout extends StatefulWidget {
+  const _StcPayCheckout({
+    super.key,
+    required this.config,
+    required this.onPaymentResult,
+    required this.onNewPayment,
+  });
+
+  final PaymentConfig config;
+  final Function(dynamic) onPaymentResult;
+  final VoidCallback onNewPayment;
+
+  @override
+  State<_StcPayCheckout> createState() => _StcPayCheckoutState();
+}
+
+class _StcPayCheckoutState extends State<_StcPayCheckout> {
+  final _phoneController = TextEditingController();
+  final _otpController = TextEditingController();
+  String? _transactionUrl;
+  String? _error;
+  bool _submitting = false;
+
+  bool get _awaitingOtp => _transactionUrl != null;
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    _otpController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _requestOtp() async {
+    final phone = _phoneController.text.replaceAll(RegExp(r'\D'), '');
+    if (!RegExp(r'^05\d{8}$').hasMatch(phone)) {
+      setState(() => _error = 'أدخل رقم جوال سعودي صحيح يبدأ بـ 05.');
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      final result = await Moyasar.pay(
+        apiKey: widget.config.publishableApiKey,
+        paymentRequest: PaymentRequest(
+          widget.config,
+          StcRequestSource(mobile: phone),
+        ),
+      );
+      if (!mounted) return;
+      if (result is PaymentResponse &&
+          result.status == PaymentStatus.initiated &&
+          result.source is StcResponseSource) {
+        final url = (result.source as StcResponseSource).transactionUrl;
+        if (url != null && url.isNotEmpty) {
+          setState(() {
+            _transactionUrl = url;
+            _submitting = false;
+            _error = null;
+          });
+          return;
+        }
+      }
+      if (result is PaymentResponse &&
+          {
+            PaymentStatus.paid,
+            PaymentStatus.captured,
+            PaymentStatus.authorized,
+          }.contains(result.status)) {
+        await widget.onPaymentResult(result);
+        if (mounted) setState(() => _submitting = false);
+        return;
+      }
+      setState(() {
+        _submitting = false;
+        _error = _resultMessage(result, isOtp: false);
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _error = 'تعذر الاتصال بميسر. تحقق من اتصالك وحاول مرة أخرى.';
+        });
+      }
+    }
+  }
+
+  Future<void> _verifyOtp() async {
+    if (_otpController.text.length != 6) {
+      setState(() => _error = 'أدخل رمز التحقق المكوّن من 6 أرقام.');
+      return;
+    }
+    final transactionUrl = _transactionUrl;
+    if (transactionUrl == null) return;
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      final result = await Moyasar.verifyOTP(
+        transactionURL: transactionUrl,
+        otpRequest: OtpRequestSource(otpValue: _otpController.text),
+      );
+      if (!mounted) return;
+      if (result is PaymentResponse &&
+          {
+            PaymentStatus.paid,
+            PaymentStatus.captured,
+            PaymentStatus.authorized,
+          }.contains(result.status)) {
+        await widget.onPaymentResult(result);
+        if (mounted) setState(() => _submitting = false);
+        return;
+      }
+
+      // Keep this screen mounted for rejected/invalid OTP responses. Verify
+      // with our server as well so the intent ledger stays in sync, but let
+      // this form own the inline retry message.
+      final message = _resultMessage(result, isOtp: true);
+      setState(() {
+        _submitting = false;
+        _error = message;
+      });
+      await widget.onPaymentResult(result);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _error = 'تعذر التحقق من الرمز. راجعه وحاول مرة أخرى.';
+        });
+      }
+    }
+  }
+
+  String _resultMessage(dynamic result, {required bool isOtp}) {
+    String? message;
+    if (result is PaymentResponse && result.source is StcResponseSource) {
+      message = (result.source as StcResponseSource).message?.trim();
+    }
+    try {
+      final dynamic value = (result as dynamic).message;
+      if ((message == null || message.isEmpty) && value is String) {
+        message = value.trim();
+      }
+    } on NoSuchMethodError {
+      // Some SDK error types intentionally have no message property.
+    }
+
+    final normalized = (message ?? '').toLowerCase();
+    if (isOtp &&
+        (normalized.contains('invalid otp') ||
+            normalized.contains('incorrect otp') ||
+            normalized.contains('wrong otp') ||
+            normalized.contains('otp is invalid') ||
+            normalized.contains('رمز التحقق غير صحيح'))) {
+      return 'رمز التحقق غير صحيح. راجعه وحاول مرة أخرى.';
+    }
+    if (message != null && message.isNotEmpty) return message;
+    return isOtp
+        ? 'تعذر تأكيد رمز التحقق. راجعه وحاول مرة أخرى.'
+        : 'تعذر بدء الدفع عبر STC Pay. تحقق من رقم الجوال وحاول مرة أخرى.';
+  }
+
+  void _changePhone() {
+    _otpController.clear();
+    widget.onNewPayment();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = (widget.config.amount / 100).toStringAsFixed(2);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              colors: [Color(0xff5B159A), Color(0xff3D0878)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x293D0878),
+                blurRadius: 22,
+                offset: Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: const Icon(
+                      Icons.account_balance_wallet_rounded,
+                      color: Colors.white,
+                      size: 27,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'stc pay',
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'دفع سريع وآمن',
+                        style: TextStyle(color: Color(0xffE9D8F7)),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  const Icon(
+                    Icons.verified_user_rounded,
+                    color: Colors.white70,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'المبلغ المطلوب',
+                style: TextStyle(color: Color(0xffE9D8F7), fontSize: 13),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$amount ر.س',
+                textDirection: TextDirection.rtl,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 28),
+        Text(
+          _awaitingOtp ? 'تحقق من رقمك' : 'ادفع باستخدام STC Pay',
+          textAlign: TextAlign.right,
+          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          _awaitingOtp
+              ? 'أدخل رمز التحقق المرسل إلى رقم الجوال لإكمال الدفع.'
+              : 'أدخل رقم جوالك المسجل في STC Pay وسنرسل لك رمز تحقق.',
+          textAlign: TextAlign.right,
+          style: TextStyle(color: AppColor.textSecondary, height: 1.5),
+        ),
+        const SizedBox(height: 20),
+        if (_awaitingOtp) ...[
+          TextField(
+            controller: _otpController,
+            enabled: !_submitting,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.center,
+            maxLength: 6,
+            inputFormatters: [
+              sdk_services.FilteringTextInputFormatter.digitsOnly,
+              sdk_services.LengthLimitingTextInputFormatter(6),
+            ],
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            decoration: InputDecoration(
+              labelText: 'رمز التحقق',
+              hintText: '••••••',
+              counterText: '',
+              prefixIcon: const Icon(Icons.sms_outlined),
+              filled: true,
+              fillColor: AppColor.lightGreyColor,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+            ),
+            style: const TextStyle(fontSize: 24, letterSpacing: 10),
+          ),
+        ] else ...[
+          TextField(
+            controller: _phoneController,
+            enabled: !_submitting,
+            keyboardType: TextInputType.phone,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.left,
+            maxLength: 10,
+            inputFormatters: [
+              sdk_services.FilteringTextInputFormatter.digitsOnly,
+              sdk_services.LengthLimitingTextInputFormatter(10),
+            ],
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            decoration: InputDecoration(
+              labelText: 'رقم الجوال',
+              hintText: '05x xxx xxxx',
+              counterText: '',
+              prefixIcon: const Icon(Icons.phone_iphone_rounded),
+              filled: true,
+              fillColor: AppColor.lightGreyColor,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColor.errorColor.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: AppColor.errorColor.withValues(alpha: 0.24),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.error_outline_rounded, color: AppColor.errorColor),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    _error!,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      color: AppColor.errorColor,
+                      height: 1.45,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 20),
+        SizedBox(
+          height: 54,
+          child: ElevatedButton.icon(
+            onPressed: _submitting
+                ? null
+                : _awaitingOtp
+                ? _verifyOtp
+                : _requestOtp,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xff4B0A86),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            icon: _submitting
+                ? const SizedBox(
+                    width: 19,
+                    height: 19,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Icon(
+                    _awaitingOtp
+                        ? Icons.lock_open_rounded
+                        : Icons.arrow_back_rounded,
+                  ),
+            label: Text(
+              _submitting
+                  ? 'جارٍ التحقق…'
+                  : _awaitingOtp
+                  ? 'تأكيد الدفع · $amount ر.س'
+                  : 'إرسال رمز التحقق',
+            ),
+          ),
+        ),
+        if (_awaitingOtp) ...[
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: _submitting ? null : _changePhone,
+            icon: const Icon(Icons.edit_rounded, size: 18),
+            label: Text('تغيير رقم الجوال'),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.lock_outline_rounded, size: 15),
+            const SizedBox(width: 6),
+            Text(
+              'بيانات الدفع محمية ومشفرة',
+              style: TextStyle(fontSize: 12, color: AppColor.textSecondary),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+      ],
     );
   }
 }

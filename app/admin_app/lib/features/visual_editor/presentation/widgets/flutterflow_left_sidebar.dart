@@ -177,58 +177,61 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
     required String label,
   }) {
     final isSelected = _activeTab == tab;
-    return Tooltip(
-      message: tooltip,
-      waitDuration: const Duration(milliseconds: 300),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-        child: InkWell(
-          onTap: () => setState(() => _activeTab = tab),
-          borderRadius: BorderRadius.circular(10),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? VisualEditorTokens.primaryOliveGreen
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: isSelected
-                  ? [
-                      BoxShadow(
-                        color: VisualEditorTokens.primaryOliveGreen.withValues(
-                          alpha: 0.4,
+    return Semantics(
+      container: true,
+      child: Tooltip(
+        message: tooltip,
+        waitDuration: const Duration(milliseconds: 300),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+          child: InkWell(
+            onTap: () => setState(() => _activeTab = tab),
+            borderRadius: BorderRadius.circular(10),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? VisualEditorTokens.primaryOliveGreen
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: VisualEditorTokens.primaryOliveGreen.withValues(
+                            alpha: 0.4,
+                          ),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
                         ),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: isSelected
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.65),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: isSelected
-                        ? AppFontWeights.bold
-                        : AppFontWeights.medium,
+                      ]
+                    : null,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 20,
                     color: isSelected
                         ? Colors.white
                         : Colors.white.withValues(alpha: 0.65),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: isSelected
+                          ? AppFontWeights.bold
+                          : AppFontWeights.medium,
+                      color: isSelected
+                          ? Colors.white
+                          : Colors.white.withValues(alpha: 0.65),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -242,34 +245,37 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
     required String label,
     required VoidCallback onTap,
   }) {
-    return Tooltip(
-      message: tooltip,
-      waitDuration: const Duration(milliseconds: 300),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 19,
-                  color: Colors.white.withValues(alpha: 0.65),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: AppFontWeights.medium,
+    return Semantics(
+      container: true,
+      child: Tooltip(
+        message: tooltip,
+        waitDuration: const Duration(milliseconds: 300),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 19,
                     color: Colors.white.withValues(alpha: 0.65),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: AppFontWeights.medium,
+                      color: Colors.white.withValues(alpha: 0.65),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

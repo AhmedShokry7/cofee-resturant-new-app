@@ -177,6 +177,12 @@ abstract final class AppDimensions {
   /// أقصى أعمدة الشبكة: بعد هذا العرض تكبر البطاقة مع الشاشة بدل أن تصغر،
   /// لأن الاسم تحتها يصبح غير مقروء.
   static const int recordCardMaxColumns = 5;
+  static const double bannerCardIdealWidth = 250.0;
+  static const int bannerCardMaxColumns = 6;
+  static const double bannerCardExtent = 340.0;
+  static const double bannerCardImageHeight = 142.0;
+  static const double bannerImageDialogPreviewHeight = 150.0;
+  static const double bannerImageDialogMaxBodyHeight = 320.0;
   static const double recordFieldRadius = AppRadius.sm;
   static const double recordFieldHeight = AppSizes.px36;
   static const double recordFieldLabelWidth = 94.0;

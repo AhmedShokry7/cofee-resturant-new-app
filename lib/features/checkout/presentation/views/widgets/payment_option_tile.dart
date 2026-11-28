@@ -21,6 +21,9 @@ class PaymentOptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final unavailableReason = method.unavailableReason;
+    final enabled = unavailableReason == null;
+    final reason = unavailableReason ?? '';
     return Semantics(
       button: true,
       selected: selected,
@@ -28,7 +31,11 @@ class PaymentOptionTile extends StatelessWidget {
       // Material paints under the tile read as a stained rectangle.
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: enabled
+            ? onTap
+            : () =>
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(reason))),
         child: AnimatedContainer(
           duration: MotionTokens.stateChange,
           margin: EdgeInsets.only(bottom: AppSpacing.md),
@@ -49,20 +56,42 @@ class PaymentOptionTile extends StatelessWidget {
               Icon(
                 method.icon,
                 size: AppSpacing.xl,
-                color: selected ? AppColor.primaryColor : AppColor.greyColor,
+                color: selected
+                    ? AppColor.primaryColor
+                    : enabled
+                    ? AppColor.greyColor
+                    : AppColor.greyColor,
               ),
               SizedBox(width: AppSpacing.md),
               Expanded(
-                child: Text(
-                  method.label,
-                  style: AppFonts.medium16(context).copyWith(
-                    color: selected
-                        ? AppColor.primaryColor
-                        : AppColor.textPrimary,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      method.label,
+                      style: AppFonts.medium16(context).copyWith(
+                        color: selected
+                            ? AppColor.primaryColor
+                            : enabled
+                            ? AppColor.textPrimary
+                            : AppColor.greyColor,
+                      ),
+                    ),
+                    if (!enabled) ...[
+                      SizedBox(height: AppSpacing.xs),
+                      Text(
+                        reason,
+                        style: AppFonts.regular12(context)
+                            .copyWith(color: AppColor.greyColor),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              SelectionRadio(selected: selected),
+              if (enabled)
+                SelectionRadio(selected: selected)
+              else
+                Icon(Icons.info_outline, color: AppColor.greyColor, size: 20),
             ],
           ),
         ),

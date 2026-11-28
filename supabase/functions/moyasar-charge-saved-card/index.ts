@@ -36,7 +36,9 @@ export async function handleRequest(req: Request): Promise<Response> {
   }
   const checkout = body?.checkout;
   const savedCardId = String(body?.savedCardId ?? "").trim();
-  if (!savedCardId || !checkout || typeof checkout !== "object" || Array.isArray(checkout)) {
+  const subscriptionId = String(body?.subscriptionId ?? "").trim();
+  const validCheckout = checkout && typeof checkout === "object" && !Array.isArray(checkout);
+  if (!savedCardId || (!subscriptionId && !validCheckout)) {
     return json({ error: "Checkout and saved card are required" }, 400);
   }
 
@@ -48,6 +50,65 @@ export async function handleRequest(req: Request): Promise<Response> {
   const card = Array.isArray(cardRows) ? cardRows[0] : null;
   if (!card?.is_active || !String(card.moyasar_token_id ?? "")) {
     return json({ error: "Saved card not found" }, 404);
+  }
+
+  if (subscriptionId) {
+    if (!/^[0-9a-f-]{36}$/i.test(subscriptionId) || body?.orderId || body?.checkout) {
+      return json({ error: "Invalid subscription details" }, 400);
+    }
+    const rows = await serviceFetch(
+      `/subscriptions?select=id,user_id,status,plan(price,currency_code)` +
+        `&id=eq.${encodeURIComponent(subscriptionId)}&limit=1`,
+    );
+    const subscription = Array.isArray(rows) ? rows[0] : null;
+    if (!subscription || subscription.user_id !== user.id) {
+      return json({ error: "Subscription not found" }, 404);
+    }
+    if (subscription.status !== "pending_payment") {
+      return json({ error: "Subscription is not pending payment" }, 409);
+    }
+    const amount = Number(subscription.plan?.price ?? 0);
+    const currency = String(subscription.plan?.currency_code ?? "SAR").toUpperCase();
+    const minorAmount = amountInMinorUnits(amount, currency);
+    if (minorAmount < 100) return json({ error: "Invalid payment amount" }, 400);
+
+    const paymentId = crypto.randomUUID();
+    await serviceFetch("/payment_transactions", {
+      method: "POST",
+      headers: { "Prefer": "return=minimal" },
+      body: JSON.stringify({
+        subscription_id: subscriptionId,
+        provider: "moyasar",
+        provider_reference: paymentId,
+        amount,
+        currency_code: currency,
+        status: "pending",
+        verified_by_server: false,
+      }),
+    });
+    try {
+      const payment = await moyasarApiRequest("payments", {
+        method: "POST",
+        body: JSON.stringify({
+          given_id: paymentId,
+          amount: minorAmount,
+          currency,
+          description: `Saved card subscription ${subscriptionId}`,
+          metadata: { user_id: user.id, subscription_id: subscriptionId },
+          source: { type: "token", token: card.moyasar_token_id, "3ds": true },
+        }),
+      });
+      return json({
+        chargeId: payment?.id ?? paymentId,
+        status: payment?.status ?? "pending",
+        transactionUrl: payment?.source?.transaction_url ?? null,
+        requiresRedirect: Boolean(payment?.source?.transaction_url),
+      });
+    } catch {
+      // Keep the provider reference for verification/retry after a network
+      // timeout; the provider may have accepted the charge already.
+      return json({ chargeId: paymentId, status: "pending", reused: true });
+    }
   }
 
   const branchId = String(checkout.branch_id ?? "").trim();

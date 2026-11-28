@@ -1108,32 +1108,35 @@ class _ComponentRow extends StatelessWidget {
                         onTap: onDuplicate!,
                       ),
                     if (onDelete != null)
-                      PopupMenuButton<String>(
-                        tooltip: S.visualEditorMoreActions,
-                        padding: EdgeInsets.zero,
-                        iconSize: 16,
-                        onSelected: (action) {
-                          if (action == 'delete') onDelete!();
-                        },
-                        itemBuilder: (context) => [
-                          PopupMenuItem<String>(
-                            value: 'delete',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  AppIcons.delete01,
-                                  size: 16,
-                                  color: AppColor.errorColor,
-                                ),
-                                const SizedBox(width: AppSpacing.xs),
-                                Text(
-                                  S.visualEditorDelete,
-                                  style: TextStyle(color: AppColor.errorColor),
-                                ),
-                              ],
+                      Semantics(
+                        container: true,
+                        child: PopupMenuButton<String>(
+                          tooltip: S.visualEditorMoreActions,
+                          padding: EdgeInsets.zero,
+                          iconSize: 16,
+                          onSelected: (action) {
+                            if (action == 'delete') onDelete!();
+                          },
+                          itemBuilder: (context) => [
+                            PopupMenuItem<String>(
+                              value: 'delete',
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    AppIcons.delete01,
+                                    size: 16,
+                                    color: AppColor.errorColor,
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Text(
+                                    S.visualEditorDelete,
+                                    style: TextStyle(color: AppColor.errorColor),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     // ► مقبض السحب — في نهاية الصف كما في فيجما
                     if (component.canReorder && allowReorder)
@@ -1208,14 +1211,17 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xs),
-          child: Icon(icon, size: 14, color: color),
+    return Semantics(
+      container: true,
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xs),
+            child: Icon(icon, size: 14, color: color),
+          ),
         ),
       ),
     );
@@ -1307,30 +1313,33 @@ class _PanelHeader extends StatelessWidget {
             ),
           // زر الإضافة السريعة
           if (onAddTap != null)
-            Tooltip(
-              message: 'إضافة عنصر',
-              child: InkWell(
-                onTap: onAddTap,
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                    color: isAddActive
-                        ? VisualEditorTokens.accentSurface(context)
-                        : VisualEditorTokens.primaryOliveGreen,
-                    borderRadius: BorderRadius.circular(8),
-                    border: isAddActive
-                        ? Border.all(
-                            color: VisualEditorTokens.accentBorder(context),
-                          )
-                        : null,
-                  ),
-                  child: Icon(
-                    isAddActive ? Icons.close_rounded : Icons.add_rounded,
-                    size: 15,
-                    color: isAddActive
-                        ? VisualEditorTokens.primaryOliveGreen
-                        : Colors.white,
+            Semantics(
+              container: true,
+              child: Tooltip(
+                message: 'إضافة عنصر',
+                child: InkWell(
+                  onTap: onAddTap,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: isAddActive
+                          ? VisualEditorTokens.accentSurface(context)
+                          : VisualEditorTokens.primaryOliveGreen,
+                      borderRadius: BorderRadius.circular(8),
+                      border: isAddActive
+                          ? Border.all(
+                              color: VisualEditorTokens.accentBorder(context),
+                            )
+                          : null,
+                    ),
+                    child: Icon(
+                      isAddActive ? Icons.close_rounded : Icons.add_rounded,
+                      size: 15,
+                      color: isAddActive
+                          ? VisualEditorTokens.primaryOliveGreen
+                          : Colors.white,
+                    ),
                   ),
                 ),
               ),

@@ -400,7 +400,14 @@ class _BranchSync extends StatelessWidget {
           listener: (context, addresses) => context
               .read<CheckoutCubit>()
               .onAddressesChanged(addresses.addresses),
-          child: child,
+          child: BlocListener<CheckoutCubit, CheckoutState>(
+            listenWhen: (previous, current) =>
+                !listEquals(previous.addresses, current.addresses),
+            listener: (context, checkout) => context
+                .read<AddressesCubit>()
+                .adoptCheckoutAddresses(checkout.addresses),
+            child: child,
+          ),
         ),
       ),
     );

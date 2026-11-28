@@ -1899,19 +1899,22 @@ class _PropertyField extends StatelessWidget {
                   ),
                 ),
               ),
-              Tooltip(
-                message: S.visualEditorResetProperty,
-                child: InkWell(
-                  onTap: onReset,
-                  borderRadius: BorderRadius.circular(AppRadius.xs),
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: Icon(
-                      AppIcons.refresh,
-                      size: 12,
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? AppColor.darkTextSecondary
-                          : AppColor.adminMuted,
+              Semantics(
+                container: true,
+                child: Tooltip(
+                  message: S.visualEditorResetProperty,
+                  child: InkWell(
+                    onTap: onReset,
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        AppIcons.refresh,
+                        size: 12,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppColor.darkTextSecondary
+                            : AppColor.adminMuted,
+                      ),
                     ),
                   ),
                 ),
@@ -2185,17 +2188,20 @@ class _BilingualPropertyFieldState extends State<_BilingualPropertyField> {
                   ),
                 ),
               ),
-              Tooltip(
-                message: S.visualEditorResetProperty,
-                child: InkWell(
-                  onTap: () => widget.onReset(
-                    widget.arDefinition.key,
-                    widget.enDefinition.key,
-                  ),
-                  borderRadius: BorderRadius.circular(AppRadius.xs),
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: Icon(AppIcons.refresh, size: 12, color: muted),
+              Semantics(
+                container: true,
+                child: Tooltip(
+                  message: S.visualEditorResetProperty,
+                  child: InkWell(
+                    onTap: () => widget.onReset(
+                      widget.arDefinition.key,
+                      widget.enDefinition.key,
+                    ),
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(AppIcons.refresh, size: 12, color: muted),
+                    ),
                   ),
                 ),
               ),
@@ -2514,28 +2520,31 @@ class _ColorInputState extends State<_ColorInput> {
     final color = _parseColor(widget.value) ?? Colors.white;
     return Row(
       children: [
-        Tooltip(
-          message: S.visualEditorColorHint,
-          child: InkWell(
-            key: ValueKey('color-picker-${widget.value}'),
-            onTap: () => _showPicker(context, color),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            child: Container(
-              width: 42,
-              height: 38,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(
-                  color: dark ? AppColor.darkBorder : AppColor.adminCardBorder,
+        Semantics(
+          container: true,
+          child: Tooltip(
+            message: S.visualEditorColorHint,
+            child: InkWell(
+              key: ValueKey('color-picker-${widget.value}'),
+              onTap: () => _showPicker(context, color),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: Container(
+                width: 42,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(
+                    color: dark ? AppColor.darkBorder : AppColor.adminCardBorder,
+                  ),
                 ),
-              ),
-              child: Icon(
-                AppIcons.paintBrush,
-                size: 18,
-                color: color.computeLuminance() > 0.5
-                    ? AppColor.adminBody
-                    : AppColor.whiteColor,
+                child: Icon(
+                  AppIcons.paintBrush,
+                  size: 18,
+                  color: color.computeLuminance() > 0.5
+                      ? AppColor.adminBody
+                      : AppColor.whiteColor,
+                ),
               ),
             ),
           ),
@@ -2702,30 +2711,33 @@ class _SplashColorInputState extends State<_SplashColorInput> {
     final color = _parseSplashColor(widget.value) ?? Colors.white;
     return Row(
       children: [
-        Tooltip(
-          message: S.visualEditorColorHint,
-          child: InkWell(
-            key: widget.pickerKey,
-            onTap: () => _showPicker(context, color),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            child: Container(
-              width: 42,
-              height: 38,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? AppColor.darkBorder
-                      : AppColor.adminCardBorder,
+        Semantics(
+          container: true,
+          child: Tooltip(
+            message: S.visualEditorColorHint,
+            child: InkWell(
+              key: widget.pickerKey,
+              onTap: () => _showPicker(context, color),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: Container(
+                width: 42,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppColor.darkBorder
+                        : AppColor.adminCardBorder,
+                  ),
                 ),
-              ),
-              child: Icon(
-                AppIcons.paintBrush,
-                size: 18,
-                color: color.computeLuminance() > 0.5
-                    ? AppColor.adminBody
-                    : AppColor.whiteColor,
+                child: Icon(
+                  AppIcons.paintBrush,
+                  size: 18,
+                  color: color.computeLuminance() > 0.5
+                      ? AppColor.adminBody
+                      : AppColor.whiteColor,
+                ),
               ),
             ),
           ),

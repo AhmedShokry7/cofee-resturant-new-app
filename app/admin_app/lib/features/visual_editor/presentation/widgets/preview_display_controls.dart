@@ -84,31 +84,34 @@ class _PreviewChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final muted = VisualEditorTokens.textMuted(context);
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(VisualEditorTokens.radiusPill),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5.5),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 13, color: muted),
-                if (label != null) ...[
-                  const SizedBox(width: 4),
-                  Text(
-                    label!,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: AppFontWeights.bold,
-                      color: VisualEditorTokens.text(context),
+    return Semantics(
+      container: true,
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(VisualEditorTokens.radiusPill),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5.5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 13, color: muted),
+                  if (label != null) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      label!,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: AppFontWeights.bold,
+                        color: VisualEditorTokens.text(context),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

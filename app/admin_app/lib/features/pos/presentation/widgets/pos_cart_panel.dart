@@ -176,6 +176,19 @@ class _PosCartPanelState extends State<PosCartPanel> {
     widget.onCashReceivedChanged?.call(posParseAmount(raw) ?? 0);
   }
 
+  Future<void> _editOrderNote() async {
+    if (_state.isPlacingOrder) return;
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (_) => _OrderNoteDialog(initialValue: _note.text),
+    );
+    if (saved != null && mounted) {
+      _syncText(_note, saved);
+      widget.onNoteChanged(saved);
+      setState(() {});
+    }
+  }
+
   void _onQuickCashSelected(double amount) {
     _cashReceivedFocus.unfocus();
     final text = posMoneyInput(amount);
@@ -264,6 +277,22 @@ class _PosCartPanelState extends State<PosCartPanel> {
                 quantity: summary.quantity,
                 heldCount: _state.heldOrdersCount,
                 canClear: _state.cart.isNotEmpty && !_state.isPlacingOrder,
+                customer: _state.customer,
+                table: _state.selectedTable,
+                tableTooltip: _state.tablesFailure != null
+                    ? posTablesFailureMessage(_state.tablesFailure)
+                    : _state.tables.isEmpty
+                    ? S.posNoTables
+                    : null,
+                hasNote: _state.orderNote.trim().isNotEmpty,
+                enabled: !_state.isPlacingOrder,
+                onChooseCustomer: widget.onChooseCustomer,
+                onClearCustomer: widget.onClearCustomer,
+                onChooseTable: _state.tables.isEmpty
+                    ? widget.onRefreshTables
+                    : widget.onChooseTable,
+                onClearTable: widget.onClearTable,
+                onEditNote: _editOrderNote,
                 onClear: _confirmClear,
                 onOpenHeldOrders: _state.hasHeldOrders
                     ? _openHeldOrdersDialog
@@ -285,27 +314,54 @@ class _PosCartPanelState extends State<PosCartPanel> {
                               message: S.posCartEmptyTitle,
                               hint: S.posCartEmptyHint,
                             ))
-                    : ListView.separated(
-                        key: const PageStorageKey<String>('pos-cart-lines'),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm,
-                        ),
-                        itemCount: _state.cart.length,
-                        separatorBuilder: (_, _) => Divider(
-                          height: 17,
-                          color: adminRowBorderColor(theme),
-                        ),
-                        itemBuilder: (context, index) {
-                          final line = _state.cart[index];
-                          final remaining = _state.remainingFor(line.product);
-                          return _CartLineTile(
-                            line: line,
-                            busy: _state.isPlacingOrder,
-                            canIncrease: remaining == null || remaining > 0,
-                            onIncrease: () => widget.onIncrement(line.key),
-                            onDecrease: () => widget.onDecrement(line.key),
-                            onRemove: () => widget.onRemove(line.key),
+                    : LayoutBuilder(
+                        builder: (context, lineConstraints) {
+                          final compact = lineConstraints.maxWidth >= 440;
+                          const columns = 2;
+                          Widget tileBuilder(BuildContext context, int index) {
+                            final line = _state.cart[index];
+                            final remaining = _state.remainingFor(line.product);
+                            return _CartLineTile(
+                              line: line,
+                              busy: _state.isPlacingOrder,
+                              canIncrease: remaining == null || remaining > 0,
+                              compact: compact,
+                              onIncrease: () => widget.onIncrement(line.key),
+                              onDecrease: () => widget.onDecrement(line.key),
+                              onRemove: () => widget.onRemove(line.key),
+                            );
+                          }
+
+                          if (compact) {
+                            return GridView.builder(
+                              key: const PageStorageKey<String>(
+                                'pos-cart-lines',
+                              ),
+                              padding: const EdgeInsets.all(AppSpacing.sm),
+                              itemCount: _state.cart.length,
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: columns,
+                                    mainAxisExtent: 104,
+                                    crossAxisSpacing: AppSpacing.sm,
+                                    mainAxisSpacing: AppSpacing.sm,
+                                  ),
+                              itemBuilder: tileBuilder,
+                            );
+                          }
+
+                          return ListView.separated(
+                            key: const PageStorageKey<String>('pos-cart-lines'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.sm,
+                            ),
+                            itemCount: _state.cart.length,
+                            separatorBuilder: (_, _) => Divider(
+                              height: 17,
+                              color: adminRowBorderColor(theme),
+                            ),
+                            itemBuilder: tileBuilder,
                           );
                         },
                       ),
@@ -328,80 +384,6 @@ class _PosCartPanelState extends State<PosCartPanel> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  SizedBox(
-                                    height: 24,
-                                    child: Align(
-                                      alignment:
-                                          AlignmentDirectional.centerStart,
-                                      child: _CartLabel(text: S.posCustomer),
-                                    ),
-                                  ),
-                                  const SizedBox(height: AppSizes.px6),
-                                  LayoutBuilder(
-                                    builder: (context, constraints) =>
-                                        _CustomerCard(
-                                          customer: _state.customer,
-                                          enabled: !_state.isPlacingOrder,
-                                          compact: constraints.maxWidth < 180,
-                                          onChoose: widget.onChooseCustomer,
-                                          onClear: widget.onClearCustomer,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: AppSizes.px8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  const SizedBox(
-                                    height: 24,
-                                    child: _DineInHeader(),
-                                  ),
-                                  const SizedBox(height: AppSizes.px6),
-                                  LayoutBuilder(
-                                    builder: (context, constraints) =>
-                                        _TableCard(
-                                          state: _state,
-                                          enabled: !_state.isPlacingOrder,
-                                          compact: constraints.maxWidth < 180,
-                                          onChoose: widget.onChooseTable,
-                                          onClear: widget.onClearTable,
-                                          onRefresh: widget.onRefreshTables,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSizes.px10),
-                        TextField(
-                          controller: _note,
-                          enabled: !_state.isPlacingOrder,
-                          maxLength: 500,
-                          maxLines: 2,
-                          minLines: 1,
-                          textInputAction: TextInputAction.newline,
-                          onChanged: widget.onNoteChanged,
-                          style: TextStyle(
-                            color: adminBodyColor(theme),
-                            fontSize: AppFontSizes.size11,
-                          ),
-                          decoration: _posFieldDecoration(
-                            context,
-                            label: S.posOrderNote,
-                            hint: S.posOrderNoteHint,
-                          ),
-                        ),
                         const SizedBox(height: AppSizes.px10),
                         _CartLabel(text: S.posPayment),
                         const SizedBox(height: AppSizes.px6),
@@ -473,12 +455,14 @@ InputDecoration _posFieldDecoration(
   required String label,
   required String hint,
   Widget? suffixIcon,
+  bool showLabel = true,
+  bool fixedHeight = false,
 }) {
   final theme = Theme.of(context);
   final border = adminControlBorderColor(theme);
   final radius = BorderRadius.circular(AppRadius.md);
   return InputDecoration(
-    labelText: label,
+    labelText: showLabel ? label : null,
     hintText: hint,
     suffixIcon: suffixIcon,
     counterText: '',
@@ -500,7 +484,9 @@ InputDecoration _posFieldDecoration(
       color: adminMutedColor(theme),
       fontSize: AppFontSizes.size10,
     ),
-    constraints: const BoxConstraints(minHeight: AppSizes.px48),
+    constraints: fixedHeight
+        ? const BoxConstraints.tightFor(height: AppSizes.px48)
+        : const BoxConstraints(minHeight: AppSizes.px48),
     contentPadding: const EdgeInsets.symmetric(
       horizontal: AppSpacing.md,
       vertical: AppSpacing.md,
@@ -524,11 +510,72 @@ InputDecoration _posFieldDecoration(
   );
 }
 
+class _OrderNoteDialog extends StatefulWidget {
+  const _OrderNoteDialog({required this.initialValue});
+
+  final String initialValue;
+
+  @override
+  State<_OrderNoteDialog> createState() => _OrderNoteDialogState();
+}
+
+class _OrderNoteDialogState extends State<_OrderNoteDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialValue,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(S.posOrderNote),
+    content: TextField(
+      key: const Key('pos-order-note-dialog-field'),
+      controller: _controller,
+      maxLength: 500,
+      maxLines: 3,
+      minLines: 2,
+      autofocus: true,
+      textInputAction: TextInputAction.newline,
+      decoration: _posFieldDecoration(
+        context,
+        label: S.posOrderNote,
+        hint: S.posOrderNoteHint,
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(S.cancel),
+      ),
+      FilledButton(
+        key: const Key('pos-order-note-save'),
+        onPressed: () => Navigator.of(context).pop(_controller.text),
+        child: Text(S.save),
+      ),
+    ],
+  );
+}
+
 class _CartHeader extends StatelessWidget {
   const _CartHeader({
     required this.quantity,
     required this.heldCount,
     required this.canClear,
+    required this.customer,
+    required this.table,
+    required this.tableTooltip,
+    required this.hasNote,
+    required this.enabled,
+    required this.onChooseCustomer,
+    required this.onClearCustomer,
+    required this.onChooseTable,
+    required this.onClearTable,
+    required this.onEditNote,
     required this.onClear,
     this.onOpenHeldOrders,
   });
@@ -536,118 +583,359 @@ class _CartHeader extends StatelessWidget {
   final int quantity;
   final int heldCount;
   final bool canClear;
+  final PosCustomer? customer;
+  final DiningTable? table;
+  final String? tableTooltip;
+  final bool hasNote;
+  final bool enabled;
+  final VoidCallback onChooseCustomer;
+  final VoidCallback onClearCustomer;
+  final VoidCallback onChooseTable;
+  final VoidCallback onClearTable;
+  final VoidCallback onEditNote;
   final VoidCallback onClear;
   final VoidCallback? onOpenHeldOrders;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10),
-      child: Row(
-        children: [
-          AppIcon(
-            AppIcons.shoppingBag01,
-            size: 16,
-            color: adminMutedColor(theme),
-          ),
-          const SizedBox(width: AppSizes.px8),
-          Text(
+    final language = AppLocale.instance.language;
+    final selectedCustomer = customer;
+    final selectedTable = table;
+    final customerTooltip = selectedCustomer == null
+        ? S.posCustomerChoose
+        : '${S.posCustomer}: ${selectedCustomer.displayName(language)}';
+    final resolvedTableTooltip =
+        tableTooltip ??
+        (selectedTable == null
+            ? S.posChooseTable
+            : '${S.posTable}: ${selectedTable.name}');
+    final title = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppIcon(
+          AppIcons.shoppingBag01,
+          size: 18,
+          color: adminMutedColor(theme),
+        ),
+        const SizedBox(width: AppSizes.px6),
+        Flexible(
+          child: Text(
             S.posCartTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: adminHeadingColor(theme),
               fontSize: AppFontSizes.size12_5,
               fontWeight: AppFontWeights.bold,
             ),
           ),
-          const SizedBox(width: AppSizes.px8),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: AppSpacing.xxs,
+        ),
+        const SizedBox(width: AppSizes.px6),
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: AppSpacing.xxs,
+          ),
+          decoration: BoxDecoration(
+            color: adminFlagBackground(
+              theme,
+              AppColor.adminAccent,
+              AppColor.adminAccentSurface,
             ),
-            decoration: BoxDecoration(
-              color: adminFlagBackground(
-                theme,
-                AppColor.adminAccent,
-                AppColor.adminAccentSurface,
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            child: Text(
-              localizeDigits('$quantity'),
-              style: TextStyle(
-                color: adminFlagForeground(theme, AppColor.adminAccent),
-                fontSize: AppFontSizes.size9,
-                fontWeight: AppFontWeights.bold,
-              ),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: Text(
+            localizeDigits('$quantity'),
+            style: TextStyle(
+              color: adminFlagForeground(theme, AppColor.adminAccent),
+              fontSize: AppFontSizes.size9,
+              fontWeight: AppFontWeights.bold,
             ),
           ),
-          const Spacer(),
-          if (heldCount > 0) ...[
-            Material(
-              key: const Key('pos-held-orders-button'),
-              color: adminFlagBackground(
-                theme,
-                AppColor.adminWarning,
-                AppColor.adminWarningSurface,
-              ),
+        ),
+      ],
+    );
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _CartHeaderAction(
+          keyName: 'pos-cart-header-customer',
+          tooltip: customerTooltip,
+          icon: AppIcons.user,
+          label: selectedCustomer
+              ?.displayName(language)
+              .trim()
+              .split(RegExp(r'\s+'))
+              .first,
+          active: selectedCustomer != null,
+          enabled: enabled,
+          onPressed: onChooseCustomer,
+          onClear: selectedCustomer == null ? null : onClearCustomer,
+          clearTooltip: S.posCustomerRemove,
+        ),
+        _CartHeaderAction(
+          keyName: 'pos-cart-header-table',
+          tooltip: resolvedTableTooltip,
+          icon: AppIcons.table01,
+          active: selectedTable != null,
+          enabled: enabled,
+          onPressed: onChooseTable,
+          onClear: selectedTable == null ? null : onClearTable,
+          clearTooltip: S.posClearTable,
+        ),
+        _CartHeaderAction(
+          keyName: 'pos-cart-header-note',
+          tooltip: S.posOrderNote,
+          icon: AppIcons.note01,
+          active: hasNote,
+          enabled: enabled,
+          onPressed: onEditNote,
+        ),
+        if (heldCount > 0) ...[
+          const SizedBox(width: AppSizes.px4),
+          Material(
+            key: const Key('pos-held-orders-button'),
+            color: adminFlagBackground(
+              theme,
+              AppColor.adminWarning,
+              AppColor.adminWarningSurface,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            child: InkWell(
+              onTap: onOpenHeldOrders,
               borderRadius: BorderRadius.circular(AppRadius.md),
-              child: InkWell(
-                onTap: onOpenHeldOrders,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppIcon(
-                        AppIcons.clock01,
-                        size: 13,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppIcon(
+                      AppIcons.clock01,
+                      size: 13,
+                      color: adminFlagForeground(theme, AppColor.adminWarning),
+                    ),
+                    const SizedBox(width: AppSizes.px4),
+                    Text(
+                      localizeDigits(S.posHeldOrdersCount(heldCount)),
+                      style: TextStyle(
                         color: adminFlagForeground(
                           theme,
                           AppColor.adminWarning,
                         ),
+                        fontSize: AppFontSizes.size9,
+                        fontWeight: AppFontWeights.bold,
                       ),
-                      const SizedBox(width: AppSizes.px4),
-                      Text(
-                        localizeDigits(S.posHeldOrdersCount(heldCount)),
-                        style: TextStyle(
-                          color: adminFlagForeground(
-                            theme,
-                            AppColor.adminWarning,
-                          ),
-                          fontSize: AppFontSizes.size9,
-                          fontWeight: AppFontWeights.bold,
-                        ),
-                      ),
-                    ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(width: AppSizes.px6),
+        Tooltip(
+          message: S.posClearCart,
+          child: Material(
+            color: canClear
+                ? adminFlagBackground(
+                    theme,
+                    AppColor.errorColor,
+                    AppColor.trendNegativeSurface,
+                  )
+                : adminTintedSurfaceColor(theme),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            child: InkWell(
+              key: const Key('pos-clear-cart-button'),
+              onTap: canClear ? onClear : null,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Center(
+                  child: AppIcon(
+                    AppIcons.delete02,
+                    size: 19,
+                    color: canClear
+                        ? adminFlagForeground(theme, AppColor.errorColor)
+                        : adminMutedColor(theme).withValues(alpha: .4),
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: AppSizes.px4),
-          ],
-          IconButton(
-            tooltip: S.posClearCart,
-            onPressed: canClear ? onClear : null,
-            style: IconButton.styleFrom(
-              fixedSize: const Size(32, 32),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            icon: AppIcon(
-              AppIcons.delete02,
-              size: 16,
-              color: canClear
-                  ? adminMutedColor(theme)
-                  : adminMutedColor(theme).withValues(alpha: .4),
-            ),
           ),
-        ],
+        ),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final inline = constraints.maxWidth >= 340;
+        return Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10),
+          child: inline
+              ? Row(
+                  children: [
+                    Expanded(child: title),
+                    const SizedBox(width: AppSizes.px12),
+                    actions,
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    title,
+                    const SizedBox(height: AppSizes.px4),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: actions,
+                    ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
+class _CartHeaderAction extends StatelessWidget {
+  const _CartHeaderAction({
+    required this.keyName,
+    required this.tooltip,
+    required this.icon,
+    this.label,
+    required this.active,
+    required this.enabled,
+    required this.onPressed,
+    this.onClear,
+    this.clearTooltip,
+  });
+
+  final String keyName;
+  final String tooltip;
+  final IconData icon;
+  final String? label;
+  final bool active;
+  final bool enabled;
+  final VoidCallback onPressed;
+  final VoidCallback? onClear;
+  final String? clearTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final foreground = active
+        ? adminFlagForeground(theme, AppColor.adminAccent)
+        : adminMutedColor(theme);
+    final actionWidth = label == null
+        ? 40.0
+        : (48 + label!.length * 7).clamp(72, 128).toDouble();
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: AppSizes.px2),
+      child: SizedBox(
+        key: Key(keyName),
+        width: actionWidth,
+        height: 40,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            PositionedDirectional(
+              start: 0,
+              bottom: 0,
+              child: Tooltip(
+                message: tooltip,
+                child: Material(
+                  color: active
+                      ? adminFlagBackground(
+                          theme,
+                          AppColor.adminAccent,
+                          AppColor.adminAccentSurface,
+                        )
+                      : theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  child: InkWell(
+                    onTap: enabled ? onPressed : null,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: SizedBox(
+                      height: 40,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: label == null ? 0 : AppSpacing.xs,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: 40,
+                              child: Center(
+                                child: AppIcon(
+                                  icon,
+                                  size: 18,
+                                  color: foreground,
+                                ),
+                              ),
+                            ),
+                            if (label != null)
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 80),
+                                child: Text(
+                                  label!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: foreground,
+                                    fontSize: AppFontSizes.size9,
+                                    fontWeight: AppFontWeights.semiBold,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (onClear != null)
+              PositionedDirectional(
+                top: -3,
+                end: -1,
+                child: Tooltip(
+                  message: clearTooltip ?? S.posClearCart,
+                  child: Material(
+                    color: adminFlagBackground(
+                      theme,
+                      AppColor.errorColor,
+                      AppColor.trendNegativeSurface,
+                    ),
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      onTap: enabled ? onClear : null,
+                      customBorder: const CircleBorder(),
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: Center(
+                          child: AppIcon(
+                            AppIcons.cancel01,
+                            size: 10,
+                            color: adminFlagForeground(
+                              theme,
+                              AppColor.errorColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -658,6 +946,7 @@ class _CartLineTile extends StatelessWidget {
     required this.line,
     required this.busy,
     required this.canIncrease,
+    required this.compact,
     required this.onIncrease,
     required this.onDecrease,
     required this.onRemove,
@@ -666,6 +955,7 @@ class _CartLineTile extends StatelessWidget {
   final PosCartLine line;
   final bool busy;
   final bool canIncrease;
+  final bool compact;
   final VoidCallback onIncrease;
   final VoidCallback onDecrease;
   final VoidCallback onRemove;
@@ -675,124 +965,177 @@ class _CartLineTile extends StatelessWidget {
     final theme = Theme.of(context);
     final language = AppLocale.instance.language;
     final options = line.optionsLabel(language);
-    return Row(
+    final titleRow = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AdminNetworkThumb(imageUrl: line.product.imageUrl, size: 40),
-        const SizedBox(width: AppSizes.px10),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      line.product.nameFor(language),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: adminHeadingColor(theme),
-                        fontSize: AppFontSizes.size11_5,
-                        fontWeight: AppFontWeights.bold,
-                        height: AppTextHeights.line1_35,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSizes.px8),
-                  _MoneyValue(
-                    amount: line.lineTotal,
-                    style: TextStyle(
-                      color: adminHeadingColor(theme),
-                      fontSize: AppFontSizes.size11_5,
-                      fontWeight: AppFontWeights.bold,
-                    ),
-                  ),
-                ],
-              ),
-              if (options.isNotEmpty) ...[
-                const SizedBox(height: AppSizes.px2),
-                Text(
-                  options,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: adminMutedColor(theme),
-                    fontSize: AppFontSizes.size9_5,
-                    height: AppTextHeights.line1_4,
-                  ),
-                ),
-              ],
-              if (line.note.trim().isNotEmpty) ...[
-                const SizedBox(height: AppSizes.px2),
-                Text(
-                  line.note.trim(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: adminSubtleColor(theme),
-                    fontSize: AppFontSizes.size9_5,
-                    fontStyle: FontStyle.italic,
-                    height: AppTextHeights.line1_4,
-                  ),
-                ),
-              ],
-              const SizedBox(height: AppSizes.px8),
-              Row(
-                children: [
-                  _MiniStepper(
-                    quantity: line.quantity,
-                    canDecrease: line.quantity > 1 && !busy,
-                    canIncrease: canIncrease && !busy,
-                    onDecrease: onDecrease,
-                    onIncrease: onIncrease,
-                  ),
-                  const SizedBox(width: AppSizes.px8),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '×',
-                        style: TextStyle(
-                          color: adminMutedColor(theme),
-                          fontSize: AppFontSizes.size9_5,
-                        ),
-                      ),
-                      const SizedBox(width: AppSizes.px4),
-                      _MoneyValue(
-                        amount: line.unitPrice,
-                        style: TextStyle(
-                          color: adminMutedColor(theme),
-                          fontSize: AppFontSizes.size9_5,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  Tooltip(
-                    message: S.posRemove,
-                    child: InkWell(
-                      onTap: busy ? null : onRemove,
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.xs),
-                        child: AppIcon(
-                          AppIcons.delete01,
-                          size: 14,
-                          color: busy
-                              ? adminMutedColor(theme).withValues(alpha: .4)
-                              : adminMutedColor(theme),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+          child: Text(
+            line.product.nameFor(language),
+            maxLines: compact ? 1 : 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: adminHeadingColor(theme),
+              fontSize: compact ? AppFontSizes.size10_5 : AppFontSizes.size11_5,
+              fontWeight: AppFontWeights.bold,
+              height: AppTextHeights.line1_35,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSizes.px4),
+        _MoneyValue(
+          amount: line.lineTotal,
+          style: TextStyle(
+            color: adminHeadingColor(theme),
+            fontSize: compact ? AppFontSizes.size10 : AppFontSizes.size11_5,
+            fontWeight: AppFontWeights.bold,
           ),
         ),
       ],
+    );
+    final quantityControls = Row(
+      children: [
+        _MiniStepper(
+          quantity: line.quantity,
+          canDecrease: line.quantity > 1 && !busy,
+          canIncrease: canIncrease && !busy,
+          onDecrease: onDecrease,
+          onIncrease: onIncrease,
+        ),
+        const SizedBox(width: AppSizes.px4),
+        Flexible(
+          child: _MoneyValue(
+            amount: line.unitPrice,
+            style: TextStyle(
+              color: adminMutedColor(theme),
+              fontSize: AppFontSizes.size9_5,
+            ),
+          ),
+        ),
+        const Spacer(),
+        Tooltip(
+          message: S.posRemove,
+          child: InkWell(
+            onTap: busy ? null : onRemove,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            child: Padding(
+              padding: EdgeInsets.all(compact ? AppSpacing.xxs : AppSpacing.xs),
+              child: AppIcon(
+                AppIcons.delete01,
+                size: compact ? 13 : 14,
+                color: busy
+                    ? adminMutedColor(theme).withValues(alpha: .4)
+                    : adminMutedColor(theme),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    if (!compact) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AdminNetworkThumb(imageUrl: line.product.imageUrl, size: 48),
+          const SizedBox(width: AppSizes.px10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                titleRow,
+                if (options.isNotEmpty) ...[
+                  const SizedBox(height: AppSizes.px2),
+                  Text(
+                    options,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: adminMutedColor(theme),
+                      fontSize: AppFontSizes.size9_5,
+                      height: AppTextHeights.line1_4,
+                    ),
+                  ),
+                ],
+                if (line.note.trim().isNotEmpty) ...[
+                  const SizedBox(height: AppSizes.px2),
+                  Text(
+                    line.note.trim(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: adminSubtleColor(theme),
+                      fontSize: AppFontSizes.size9_5,
+                      fontStyle: FontStyle.italic,
+                      height: AppTextHeights.line1_4,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSizes.px8),
+                quantityControls,
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      key: Key('pos-cart-line-${line.key}'),
+      padding: const EdgeInsets.all(AppSpacing.xs),
+      decoration: BoxDecoration(
+        color: adminTintedSurfaceColor(theme),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: adminControlBorderColor(theme)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AdminNetworkThumb(imageUrl: line.product.imageUrl, size: 48),
+                const SizedBox(width: AppSizes.px4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      titleRow,
+                      if (options.isNotEmpty) ...[
+                        const SizedBox(height: AppSizes.px2),
+                        Text(
+                          options,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: adminMutedColor(theme),
+                            fontSize: AppFontSizes.size9,
+                            height: AppTextHeights.line1_3,
+                          ),
+                        ),
+                      ],
+                      if (line.note.trim().isNotEmpty) ...[
+                        const SizedBox(height: AppSizes.px2),
+                        Text(
+                          line.note.trim(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: adminSubtleColor(theme),
+                            fontSize: AppFontSizes.size9,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          quantityControls,
+        ],
+      ),
     );
   }
 }
@@ -887,24 +1230,24 @@ class _StepIcon extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
 class _CartLabel extends StatelessWidget {
   const _CartLabel({required this.text});
 
   final String text;
 
   @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        color: adminMutedColor(Theme.of(context)),
-        fontSize: AppFontSizes.size9_5,
-        fontWeight: AppFontWeights.semiBold,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(
+      color: adminMutedColor(Theme.of(context)),
+      fontSize: AppFontSizes.size9_5,
+      fontWeight: AppFontWeights.semiBold,
+    ),
+  );
 }
 
+// ignore: unused_element
 class _CustomerCard extends StatelessWidget {
   const _CustomerCard({
     required this.customer,
@@ -1195,6 +1538,7 @@ class _CustomerTag extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
 class _DineInHeader extends StatelessWidget {
   const _DineInHeader();
 
@@ -1250,6 +1594,7 @@ class _DineInHeader extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
 class _TableCard extends StatelessWidget {
   const _TableCard({
     required this.state,
@@ -1737,6 +2082,9 @@ class _PaymentSelector extends StatelessWidget {
     final usesCash =
         state.paymentMode == PosPaymentMode.cash ||
         state.paymentMode == PosPaymentMode.split;
+    final cashChangeLabel = state.cashRemainingDue > 0
+        ? S.posCashRemainingLabel
+        : S.posCashChangeLabel;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1844,30 +2192,49 @@ class _PaymentSelector extends StatelessWidget {
         if (usesCash) ...[
           const SizedBox(height: AppSizes.px10),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: CurrencyInputRow(
-                  iconSize: 12,
-                  child: SizedBox(
-                    height: AppSizes.px48,
-                    child: TextField(
-                      key: const Key('pos-cash-received'),
-                      controller: cashReceivedController,
-                      focusNode: cashReceivedFocus,
-                      enabled: enabled,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      onChanged: onCashReceivedChanged,
-                      style: TextStyle(
-                        color: adminBodyColor(theme),
-                        fontSize: AppFontSizes.size11,
-                      ),
-                      decoration: _posFieldDecoration(
-                        context,
-                        label: S.posCashReceivedLabel,
-                        hint: '0',
+                child: _PaymentFieldLabel(label: S.posCashReceivedLabel),
+              ),
+              const SizedBox(width: AppSizes.px8),
+              Expanded(child: _PaymentFieldLabel(label: cashChangeLabel)),
+            ],
+          ),
+          const SizedBox(height: AppSizes.px4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: TextField(
+                    key: const Key('pos-cash-received'),
+                    controller: cashReceivedController,
+                    focusNode: cashReceivedFocus,
+                    enabled: enabled,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: onCashReceivedChanged,
+                    style: TextStyle(
+                      color: adminBodyColor(theme),
+                      fontSize: AppFontSizes.size11,
+                    ),
+                    decoration: _posFieldDecoration(
+                      context,
+                      label: S.posCashReceivedLabel,
+                      hint: '0',
+                      showLabel: false,
+                      fixedHeight: true,
+                      suffixIcon: Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: AppSpacing.sm,
+                          end: AppSpacing.md,
+                        ),
+                        child: CurrencyIcon(
+                          size: 14,
+                          color: adminMutedColor(theme),
+                        ),
                       ),
                     ),
                   ),
@@ -1916,6 +2283,24 @@ String _initialsFor(String name) {
     buffer.write(part.substring(0, 1));
   }
   return buffer.toString().toUpperCase();
+}
+
+class _PaymentFieldLabel extends StatelessWidget {
+  const _PaymentFieldLabel({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    label,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      color: adminMutedColor(Theme.of(context)),
+      fontSize: AppFontSizes.size9_5,
+      fontWeight: AppFontWeights.semiBold,
+    ),
+  );
 }
 
 class _PaymentChip extends StatelessWidget {
@@ -2304,7 +2689,6 @@ class _CashChangeBox extends StatelessWidget {
     final theme = Theme.of(context);
     final hasChange = state.cashChangeDue > 0;
     final hasRemaining = state.cashRemainingDue > 0;
-    final label = hasRemaining ? S.posCashRemainingLabel : S.posCashChangeLabel;
     final amount = hasRemaining ? state.cashRemainingDue : state.cashChangeDue;
 
     final Color accent;
@@ -2322,8 +2706,8 @@ class _CashChangeBox extends StatelessWidget {
 
     return Container(
       key: const Key('pos-cash-change-box'),
-      height: AppSizes.px48,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
       decoration: BoxDecoration(
         color: hasChange || hasRemaining
             ? adminFlagBackground(theme, accent, surface)
@@ -2335,47 +2719,39 @@ class _CashChangeBox extends StatelessWidget {
               : adminControlBorderColor(theme),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: adminMutedColor(theme),
-              fontSize: AppFontSizes.size8_5,
-              fontWeight: AppFontWeights.semiBold,
-              height: AppTextHeights.line1_3,
-            ),
-          ),
-          const SizedBox(height: AppSizes.px2),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                posAmount(amount),
-                key: const Key('pos-cash-change-value'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+          const Spacer(),
+          Flexible(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    posAmount(amount),
+                    key: const Key('pos-cash-change-value'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      color: hasChange || hasRemaining
+                          ? adminFlagForeground(theme, accent)
+                          : adminHeadingColor(theme),
+                      fontSize: AppFontSizes.size12_5,
+                      fontWeight: AppFontWeights.bold,
+                      height: AppTextHeights.line1_35,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSizes.px6),
+                CurrencyIcon(
+                  size: 14,
                   color: hasChange || hasRemaining
                       ? adminFlagForeground(theme, accent)
                       : adminHeadingColor(theme),
-                  fontSize: AppFontSizes.size11,
-                  fontWeight: AppFontWeights.bold,
-                  height: AppTextHeights.line1_35,
                 ),
-              ),
-              const SizedBox(width: AppSizes.px4),
-              CurrencyIcon(
-                size: 10,
-                color: hasChange || hasRemaining
-                    ? adminFlagForeground(theme, accent)
-                    : adminHeadingColor(theme),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

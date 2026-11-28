@@ -120,6 +120,111 @@ class S {
 
   // ---------- Marketing Hub ----------
   static String get marketingHub => _ar ? 'مركز التسويق' : 'Marketing Hub';
+  static String get marketingHubSubtitle => _ar
+      ? 'خطّطي للحملات وتابعي الوصول والتسليم من مساحة تسويقية واحدة.'
+      : 'Plan campaigns and track reach and delivery from one marketing workspace.';
+  static String get marketingHeroEyebrow =>
+      _ar ? 'مساحة نمو متكاملة' : 'GROWTH WORKSPACE';
+  static String get marketingHeroTitle => _ar
+      ? 'حوّلي أفكارك إلى حملات تصل لعملائك'
+      : 'Turn your ideas into campaigns that reach customers';
+  static String get marketingHeroDescription => _ar
+      ? 'أنشئي الحملات، جهّزي محتواها، وتابعي نتائجها. قنوات التواصل الاجتماعي تظهر بوضوح حسب حالة ربطها.'
+      : 'Create campaigns, prepare content and track results. Social channels are clearly shown by their connection status.';
+  static String get marketingOpenCampaigns =>
+      _ar ? 'استعراض الحملات' : 'Browse campaigns';
+  static String get marketingCampaignWorkspace =>
+      _ar ? 'إدارة الحملات' : 'Campaign workspace';
+  static String get marketingChannels =>
+      _ar ? 'قنوات النشر' : 'Publishing channels';
+  static String get marketingAvailableChannels =>
+      _ar ? 'قنوات متاحة' : 'Available channels';
+  static String get marketingSocialPlatforms =>
+      _ar ? 'منصات التواصل الاجتماعي' : 'Social platforms';
+  static String get marketingSocialIntro => _ar
+      ? 'حالة الربط الفعلية للمنصات. لا يمكن النشر قبل إعداد تكامل رسمي.'
+      : 'Real connection status for each platform. Publishing requires an official integration.';
+  static String get marketingChannelAvailable =>
+      _ar ? 'متاحة للحملات' : 'Available for campaigns';
+  static String get marketingChannelNotConnected =>
+      _ar ? 'غير متصلة' : 'Not connected';
+  static String get marketingSocialUnavailable => _ar
+      ? 'النشر المباشر على المنصات الاجتماعية غير مفعّل حاليًا.'
+      : 'Direct publishing to social platforms is not enabled yet.';
+  static String get marketingChannelPush =>
+      _ar ? 'إشعارات التطبيق' : 'App push';
+  static String get marketingChannelEmail =>
+      _ar ? 'البريد الإلكتروني' : 'Email';
+  static String get marketingChannelPushDescription => _ar
+      ? 'حملات الإشعارات للعملاء المؤهلين.'
+      : 'Notification campaigns for eligible customers.';
+  static String get marketingChannelEmailDescription => _ar
+      ? 'حملات البريد الإلكتروني للعملاء الموافقين.'
+      : 'Email campaigns for customers who have consented.';
+  static String get marketingChannelMeta =>
+      _ar ? 'فيسبوك وإنستجرام' : 'Facebook & Instagram';
+  static String get marketingChannelTikTok => _ar ? 'تيك توك' : 'TikTok';
+  static String get marketingChannelSnapchat => _ar ? 'سناب شات' : 'Snapchat';
+  static String get marketingRecentCampaigns =>
+      _ar ? 'أحدث الحملات' : 'Recent campaigns';
+  static String get marketingViewAll => _ar ? 'عرض الكل' : 'View all';
+  static String get marketingCampaignsEmptyDescription => _ar
+      ? 'ابدئي بمسودة، ثم أضيفي المحتوى وراجعيه قبل الجدولة.'
+      : 'Start with a draft, then add content and review it before scheduling.';
+  static String get marketingAudienceSafetyTitle =>
+      _ar ? 'الوصول المسؤول للجمهور' : 'Responsible audience reach';
+  static String get marketingAudienceSafetyDescription => _ar
+      ? 'تُحفظ لقطة الجمهور عند جدولة الحملة، وتُراجع الموافقة وإمكانية الوصول قبل الإرسال.'
+      : 'The audience is snapshotted when a campaign is scheduled, and consent and reachability are checked before sending.';
+  static String get marketingCampaignRecipients =>
+      _ar ? 'مستلم مستهدف' : 'target recipients';
+  static String get marketingNoRecentCampaigns =>
+      _ar ? 'لا توجد حملات لعرضها بعد' : 'No campaigns to show yet';
+  static String get marketingChannelPushShort =>
+      _ar ? 'إشعارات' : 'Push notifications';
+  static String get marketingPlatformMetaDescription =>
+      _ar ? 'إدارة إعلانات فيسبوك وإنستجرام' : 'Facebook and Instagram ads';
+  static String get marketingPlatformTikTokDescription =>
+      _ar ? 'حملات تيك توك ومقاطع الفيديو' : 'TikTok and short-form video';
+  static String get marketingPlatformSnapchatDescription =>
+      _ar ? 'حملات سناب شات' : 'Snapchat campaigns';
+  static String get marketingStatusDraft => _ar ? 'مسودة' : 'Draft';
+  static String get marketingStatusPendingReview =>
+      _ar ? 'بانتظار المراجعة' : 'Pending review';
+  static String get marketingStatusApproved => _ar ? 'معتمدة' : 'Approved';
+  static String get marketingStatusScheduled => _ar ? 'مجدولة' : 'Scheduled';
+  static String get marketingStatusProcessing =>
+      _ar ? 'قيد التنفيذ' : 'Processing';
+  static String get marketingStatusCompleted => _ar ? 'مكتملة' : 'Completed';
+  static String get marketingStatusFailed => _ar ? 'فشلت' : 'Failed';
+  static String get marketingStatusCancelled => _ar ? 'ملغاة' : 'Cancelled';
+  static String get marketingStatusUnknown => _ar ? 'غير معروفة' : 'Unknown';
+  static String get marketingPurposePromotions => _ar ? 'ترويج' : 'Promotions';
+  static String get marketingPurposeOffers => _ar ? 'عروض' : 'Offers';
+  static String get marketingPurposeLoyalty => _ar ? 'الولاء' : 'Loyalty';
+  static String get marketingSentMetric => _ar ? 'رسالة مُرسلة' : 'sent';
+  static String get marketingUpdatedAt => _ar ? 'أُنشئت' : 'Created';
+  static String get marketingSocialChannelsNote => _ar
+      ? 'تحتاج إعلانات التواصل الاجتماعي إلى ربط حسابات المنصات وإعداد مزودي النشر أولًا.'
+      : 'Social ads require connected platform accounts and publishing providers first.';
+  static String get marketingCouponsToolDescription => _ar
+      ? 'أنشئي حملات خصم واضبطي شروطها وتابعي أداءها.'
+      : 'Build discount campaigns, control their rules and track performance.';
+  static String get marketingBannersToolDescription => _ar
+      ? 'أبرزي العروض والمنتجات في واجهة المتجر.'
+      : 'Feature promotions and products across your storefront.';
+  static String get marketingLoyaltyToolDescription => _ar
+      ? 'تابعي نقاط العملاء ومكافآت برنامج الولاء.'
+      : 'Engage customers with loyalty points and rewards.';
+  static String get marketingEmailToolDescription => _ar
+      ? 'نسّقي رسائل البريد الإلكتروني الخاصة بمتجرك.'
+      : 'Design branded email communications for your store.';
+  static String get marketingReviewsToolDescription => _ar
+      ? 'تابعي تقييمات العملاء وآراءهم عن منتجاتك.'
+      : 'Monitor customer ratings and product feedback.';
+  static String get marketingConsentIntro => _ar
+      ? 'لا تُرسل الرسائل التسويقية إلا للعملاء الذين منحوا موافقة صريحة.'
+      : 'Marketing messages are sent only to customers with explicit consent.';
   static String get marketingOverview => _ar ? 'نظرة عامة' : 'Overview';
   static String get marketingCampaigns => _ar ? 'الحملات' : 'Campaigns';
   static String get marketingAudience => _ar ? 'الجمهور' : 'Audience';
@@ -3622,6 +3727,21 @@ class S {
       _ar ? 'محادثة سريعة' : 'Quick chat';
   static String get adminAssistantOpen =>
       _ar ? 'افتح المساعد الذكي' : 'Open AI assistant';
+  static List<String> get adminAssistantHints => _ar
+      ? const [
+          'اسألني عن مبيعات اليوم',
+          'ما الطلبات الجديدة؟',
+          'ما المنتجات الأكثر مبيعًا؟',
+          'هل توجد مواد منخفضة المخزون؟',
+          'قارن مبيعات هذا الأسبوع بالأسبوع الماضي',
+        ]
+      : const [
+          'Ask me about today’s sales',
+          'What are the new orders?',
+          'Which products sell best?',
+          'Is any stock running low?',
+          'Compare this week’s sales with last week',
+        ];
   static String get adminAssistantScopeNotice => _ar
       ? 'اسأل عن المنتجات والطلبات والعملاء والمبيعات والمخزون. أستخدم البيانات التي تسمح بها صلاحياتك وفروعك، وأعرض عليك أي تغيير لمراجعته قبل التأكيد.'
       : 'Ask about products, orders, customers, sales, and stock. I use data allowed by your permissions and branches, and show changes for review before confirmation.';
@@ -3658,8 +3778,8 @@ class S {
   static String get aiKnowledgeProviderTitle =>
       _ar ? 'مزود الذكاء الاصطناعي' : 'AI provider';
   static String get aiKnowledgeProviderHint => _ar
-      ? 'اختر المزود وأدخل مفتاحه. المفتاح يُحفظ في الخزنة ولا يظهر بعد الحفظ.'
-      : 'Choose a provider and add its key. The key is stored in the server vault and never shown again.';
+      ? 'اضبط مفتاحًا مستقلًا لتطبيق العملاء وآخر للوحة الإدارة، واختر القنوات التي تستخدمهما. تُحفظ المفاتيح في خزنة الخادم ولا تظهر بعد الحفظ.'
+      : 'Set separate keys for customer responses and the admin dashboard, then choose which channels use them. Keys are stored in the server vault and never shown again.';
   static String get aiKnowledgeProvider => _ar ? 'المزود' : 'Provider';
   static String get aiKnowledgeModel => _ar ? 'اسم النموذج' : 'Model name';
   static String get aiKnowledgeBaseUrl =>
@@ -3672,8 +3792,66 @@ class S {
       : 'Leave blank to keep the current key';
   static String get aiKnowledgeKeyConfigured =>
       _ar ? 'المفتاح محفوظ بأمان' : 'Key is stored securely';
-  static String get aiKnowledgeKeyMissing =>
+  static String get aiKnowledgeKeyMissing => _ar
+      ? 'لم يُضف مفتاح لهذا القسم بعد'
+      : 'No key has been added for this channel';
+  static String get aiKnowledgeLegacyKeyMissing =>
       _ar ? 'لم يُضف مفتاح للمزود بعد' : 'No provider key has been added';
+  static String get aiKnowledgeKeySecurityNote => _ar
+      ? 'يُحفظ كل مفتاح على الخادم في خزنة آمنة ولا يمكن عرضه بعد الحفظ. ترك الحقل فارغًا يحتفظ بالمفتاح الحالي. عند تفعيل استخدام مفتاح القناة وعدم ضبطه، لن يُستخدم مفتاح بديل.'
+      : 'Each key is stored server-side in a secure vault and cannot be viewed again. Leave a field blank to keep its current key. If a channel is set to use its key but none is configured, no other key is used as a fallback.';
+  static String get aiKnowledgeCustomerChannel =>
+      _ar ? 'تطبيق العملاء' : 'Customer app';
+  static String get aiKnowledgeAdminChannel =>
+      _ar ? 'لوحة الإدارة' : 'Admin dashboard';
+  static String get aiKnowledgeUseCustomerKey => _ar
+      ? 'استخدم مفتاح هذا القسم لردود العملاء'
+      : 'Use this key for customer responses';
+  static String get aiKnowledgeUseAdminKey => _ar
+      ? 'استخدم مفتاح هذا القسم لردود لوحة الإدارة'
+      : 'Use this key for admin dashboard responses';
+  static String get aiKnowledgeCustomerKeyHint => _ar
+      ? 'عند إيقافه، يستخدم تطبيق العملاء المزودات العامة المضبوطة على الخادم.'
+      : 'When off, customer responses use server-configured shared providers.';
+  static String get aiKnowledgeAdminKeyHint => _ar
+      ? 'عند إيقافه، تستخدم لوحة الإدارة المزودات العامة المضبوطة على الخادم.'
+      : 'When off, admin responses use server-configured shared providers.';
+  static String get aiKnowledgeTestKey => _ar ? 'اختبار المفتاح' : 'Test key';
+  static String get aiKnowledgeKeyTestSucceeded => _ar
+      ? 'المفتاح اتصل بالمزود بنجاح.'
+      : 'The key connected to the provider successfully.';
+  static String get aiKnowledgeKeyTestFailed => _ar
+      ? 'فشل اختبار المفتاح أو إعدادات المزود. راجع المزود والنموذج والرابط.'
+      : 'The key or provider settings could not be verified. Check the provider, model, and URL.';
+  static String get aiUsageTitle => _ar
+      ? 'استهلاك المساعد خلال آخر 30 يومًا'
+      : 'Assistant usage · last 30 days';
+  static String get aiUsageSubtitle => _ar
+      ? 'طلبات ناجحة ورموز الاستخدام التي أبلغ عنها المزود فقط.'
+      : 'Successful requests and token usage reported by the provider only.';
+  static String get aiUsageNoData => _ar
+      ? 'لا توجد بيانات استهلاك مسجلة بعد. تُسجّل البيانات بعد تطبيق ترحيل قياس الاستخدام.'
+      : 'No usage has been recorded yet. Usage appears after the telemetry migration is applied.';
+  static String get aiUsageUnavailable => _ar
+      ? 'تعذر تحميل الاستهلاك. تأكد من تطبيق ترحيل قياس الاستخدام وتحديث صلاحيات قاعدة البيانات.'
+      : 'Usage could not be loaded. Apply the usage telemetry migration and refresh database permissions.';
+  static String get aiUsageOpenBillingDashboard =>
+      _ar ? 'فتح لوحة فواتير المزود' : 'Open provider billing dashboard';
+  static String get aiUsageDashboardCouldNotOpen => _ar
+      ? 'تعذر فتح لوحة المزود. افتحها من المتصفح.'
+      : 'Could not open the provider dashboard. Open it in your browser.';
+  static String get aiUsageBillingNote => _ar
+      ? 'هذه أرقام استخدام وليست رصيدًا ماليًا. رصيد الفوترة والتكلفة الفعلية يظهران في لوحة حساب المزود.'
+      : 'Usage is not a monetary balance. Billing balance and actual cost are available in the provider dashboard.';
+  static String get aiUsageRequests => _ar ? 'الطلبات' : 'Requests';
+  static String get aiUsageReported =>
+      _ar ? 'طلبات معها بيانات رموز' : 'Requests with token data';
+  static String get aiUsagePromptTokens =>
+      _ar ? 'رموز الإدخال' : 'Input tokens';
+  static String get aiUsageCompletionTokens =>
+      _ar ? 'رموز الإخراج' : 'Output tokens';
+  static String get aiUsageTotalTokens =>
+      _ar ? 'إجمالي الرموز' : 'Total tokens';
   static String get aiKnowledgeBehaviorTitle =>
       _ar ? 'طريقة عمل المساعد' : 'Assistant behavior';
   static String get aiKnowledgeBehaviorHint => _ar
@@ -4318,9 +4496,95 @@ class S {
   static String get eventRequestsEmpty => _ar
       ? 'لا توجد طلبات مناسبات بانتظار المراجعة.'
       : 'No event requests are waiting for review.';
+  static String get eventRequestsReview =>
+      _ar ? 'طلبات المراجعة' : 'Review requests';
+  static String get eventRequestsUpcoming =>
+      _ar ? 'مناسبات مؤكدة وقريبة' : 'Confirmed & upcoming';
+  static String get eventRequestsUpcomingEmpty => _ar
+      ? 'لا توجد مناسبات مؤكدة قادمة حاليًا.'
+      : 'No confirmed upcoming events.';
+  static String get eventRequestsArchive => _ar ? 'الأرشيف' : 'Archive';
+  static String get eventRequestsArchiveEmpty => _ar
+      ? 'لا توجد مناسبات سابقة أو طلبات مغلقة.'
+      : 'No past events or closed requests.';
+  static String get eventGuests => _ar ? 'ضيف' : 'guests';
+  static String get eventSpace => _ar ? 'المكان' : 'Space';
+  static String get eventBudget => _ar ? 'الميزانية' : 'Budget';
+  static String get eventServices => _ar ? 'الخدمات' : 'Services';
+  static String get eventCustomerNote =>
+      _ar ? 'ملاحظة العميل' : 'Customer note';
+  static String get eventNotAvailable => _ar ? 'غير متاح' : 'Unavailable';
+  static String get eventBirthday => _ar ? 'عيد ميلاد' : 'Birthday';
+  static String get eventGraduation => _ar ? 'حفل تخرج' : 'Graduation';
+  static String get eventFamilyGathering =>
+      _ar ? 'تجمع عائلي' : 'Family gathering';
+  static String get eventSpecialOccasion =>
+      _ar ? 'مناسبة خاصة' : 'Special occasion';
+  static String get eventPrivateRoom => _ar ? 'غرفة خاصة' : 'Private room';
+  static String get eventTable => _ar ? 'طاولة' : 'Table';
+  static String get eventRoomOrTable => _ar ? 'غرفة أو طاولة' : 'Room or table';
+  static String get eventDateTitle => _ar ? 'موعد المناسبة' : 'Event date';
+  static String get eventOfferedDate => _ar ? 'الموعد المعروض' : 'Offered date';
+  static String get eventRequestedDate =>
+      _ar ? 'الموعد المطلوب' : 'Requested date';
+  static String get eventGuestCount => _ar ? 'عدد الضيوف' : 'Guest count';
+  static String get eventRequestedSpaceType =>
+      _ar ? 'نوع المكان المطلوب' : 'Requested space type';
+  static String get eventCustomerDetails =>
+      _ar ? 'بيانات العميل' : 'Customer details';
+  static String get eventCustomerName => _ar ? 'اسم العميل' : 'Customer name';
+  static String get eventPhone => _ar ? 'رقم الهاتف' : 'Phone number';
+  static String get eventBranch => _ar ? 'الفرع' : 'Branch';
+  static String get eventOfferDetails => _ar ? 'العرض' : 'Offer';
+  static String get eventOfferAmount => _ar ? 'قيمة العرض' : 'Offer amount';
+  static String get eventOfferExpiry => _ar ? 'صلاحية العرض' : 'Offer expiry';
+  static String get eventNoOfferSent =>
+      _ar ? 'لم يُرسل عرض بعد' : 'No offer sent yet';
+  static String get eventNoSpacePhoto =>
+      _ar ? 'لا توجد صورة لهذا المكان' : 'No photo for this space';
+  static String eventOfferedSpaces(int count) => _ar
+      ? 'الأماكن المعروضة على العميل ($count)'
+      : 'Spaces offered to customer ($count)';
+  static String get eventRequestedServices =>
+      _ar ? 'الخدمات المطلوبة' : 'Requested services';
+  static String get eventOfferNote => _ar ? 'ملاحظة العرض' : 'Offer note';
+  static String get eventSubmittedAt =>
+      _ar ? 'تاريخ تقديم الطلب' : 'Request submitted';
+  static String get eventQuote => _ar ? 'العرض' : 'Offer';
+  static String get eventWaitingCustomer =>
+      _ar ? 'بانتظار رد العميل' : 'Awaiting customer response';
+  static String get eventPrepareForUpcoming =>
+      _ar ? 'جهّز للمناسبة القادمة' : 'Prepare for this upcoming event';
+  static String get eventStartsSoon => _ar ? 'قرب الموعد' : 'Starting soon';
+  static String eventTimeRemaining(int hours, int minutes) => _ar
+      ? hours > 0
+            ? 'متبقي $hours س و$minutes د'
+            : 'متبقي $minutes دقيقة'
+      : hours > 0
+      ? '$hours h $minutes min left'
+      : '$minutes min left';
   static String get eventRequestsReadOnly => _ar
       ? 'يمكنك عرض الطلبات، لكن الرد عليها يتطلب صلاحية إدارة الطاولات.'
       : 'You can view requests, but replying needs the manage-tables permission.';
+  static String get eventRejectTitle =>
+      _ar ? 'رفض طلب المناسبة' : 'Decline event request';
+  static String get eventRejectBody => _ar
+      ? 'اكتب سبب الرفض ليظهر للعميل مع إشعار الرفض.'
+      : 'Enter a reason to share with the customer in the rejection notice.';
+  static String get eventRejectionReason =>
+      _ar ? 'سبب الرفض' : 'Rejection reason';
+  static String get eventRejectionReasonHint => _ar
+      ? 'مثال: المكان غير متاح في الموعد المطلوب'
+      : 'For example: The space is unavailable at the requested time';
+  static String get eventRequestRejected => _ar
+      ? 'تم رفض الطلب وإبلاغ العميل بالسبب.'
+      : 'Request declined; the customer was notified.';
+  static String get eventRequestRejectFailed => _ar
+      ? 'تعذر رفض الطلب. حاول مرة أخرى.'
+      : 'Could not decline the request. Try again.';
+  static String get eventDeleteBody => _ar
+      ? 'سيُحذف الطلب ويصل للعميل إشعار. إذا كان مرتبطًا بحجز مؤكد فسيبقى الحجز محفوظًا.'
+      : 'The request will be removed and the customer notified. Any linked confirmed reservation will remain.';
   static String get tablesReadOnly => _ar
       ? 'يمكنك عرض الصالة والحجوزات، لكن التعديل يتطلب صلاحية إدارة الطاولات.'
       : 'You can view the floor and bookings, but changes need the manage-tables permission.';
@@ -5742,6 +6006,15 @@ class S {
       _ar ? 'لم تُضف مكوّنات بعد.' : 'No components added yet.';
   static String componentsTotal(String amount) =>
       _ar ? 'إجمالي المكوّنات: $amount' : 'Components total: $amount';
+  static String get bundlePriceAutoHint => _ar
+      ? 'السعر يتحدث تلقائيًا مع المنتجات والكميات. اكتب سعرًا مختلفًا للتعديل اليدوي.'
+      : 'Price updates from products and quantities. Enter another value to set it manually.';
+  static String get bundlePriceManualHint => _ar
+      ? 'السعر مضبوط يدويًا ولن يتغير مع تعديل المكوّنات.'
+      : 'Price is manual and will not change when components change.';
+  static String get bundlePriceRequired => _ar
+      ? 'اكتب السعر اليدوي أو استخدم إجمالي المكوّنات.'
+      : 'Enter a manual price or use the component total.';
   static String get noBannersFound =>
       _ar ? 'لا توجد بانرات.' : 'No banners found.';
   static String get noBundlesFound =>

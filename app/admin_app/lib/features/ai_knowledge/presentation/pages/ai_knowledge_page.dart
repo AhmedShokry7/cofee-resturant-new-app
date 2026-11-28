@@ -6,6 +6,7 @@ import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
+import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/ai_knowledge/data/ai_knowledge_repository.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
@@ -15,6 +16,7 @@ import 'package:admin_app/shared/widgets/admin_state_view.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 import 'package:admin_app/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// مركز إعداد المساعد: اتصال النموذج، أسلوب الرد، ومحتوى المعرفة المنشور.
 /// المفاتيح تُرسل مرة واحدة إلى دالة إدارية وتُحفظ في Vault؛ لا تُقرأ ثانية.
@@ -40,7 +42,8 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
   late final TabController _tabs;
   final _model = TextEditingController();
   final _baseUrl = TextEditingController();
-  final _apiKey = TextEditingController();
+  final _customerApiKey = TextEditingController();
+  final _adminApiKey = TextEditingController();
   final _prompt = TextEditingController();
   final _fallback = TextEditingController();
   String _search = '';
@@ -51,10 +54,15 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
   bool _enabled = true;
   bool _busy = false;
   bool _loading = true;
-  bool _hasKey = false;
+  bool _hasCustomerKey = false;
+  bool _hasAdminKey = false;
+  bool _useCustomerKey = false;
+  bool _useAdminKey = false;
   String? _error;
   List<Map<String, dynamic>> _articles = const [];
   List<Map<String, dynamic>> _examples = const [];
+  List<Map<String, dynamic>> _usage = const [];
+  bool _usageAvailable = true;
 
   @override
   void initState() {
@@ -80,7 +88,8 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
     _tabs.dispose();
     _model.dispose();
     _baseUrl.dispose();
-    _apiKey.dispose();
+    _customerApiKey.dispose();
+    _adminApiKey.dispose();
     _prompt.dispose();
     _fallback.dispose();
     super.dispose();
@@ -100,7 +109,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
       final config = await _repository.loadConfig();
       if (!mounted) return;
       _applyConfig(config);
-      await Future.wait([_loadArticles(), _loadExamples()]);
+      await Future.wait([_loadArticles(), _loadExamples(), _loadUsage()]);
     } catch (error) {
       if (mounted) setState(() => _error = adminErrorMessage(error));
     } finally {
@@ -117,7 +126,10 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
     _tone = _text(config['tone'], 'friendly');
     _maxReplyChars = _integer(config['max_reply_chars'], 700).clamp(200, 2000);
     _enabled = config['enabled'] != false;
-    _hasKey = config['has_api_key'] == true;
+    _hasCustomerKey = config['has_customer_api_key'] == true;
+    _hasAdminKey = config['has_admin_api_key'] == true;
+    _useCustomerKey = config['use_customer_key'] == true;
+    _useAdminKey = config['use_admin_key'] == true;
   }
 
   Future<void> _loadArticles() async {
@@ -139,13 +151,33 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
     if (mounted) setState(() => _examples = rows);
   }
 
+  Future<void> _loadUsage() async {
+    try {
+      final rows = await _repository.loadUsage();
+      if (mounted) {
+        setState(() {
+          _usage = rows;
+          _usageAvailable = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _usage = const [];
+          _usageAvailable = false;
+        });
+      }
+    }
+  }
+
   Future<void> _saveConfig() async {
     if (!widget.canManage || _busy) return;
     setState(() {
       _busy = true;
       _error = null;
     });
-    final pendingKey = _apiKey.text.trim();
+    final pendingCustomerKey = _customerApiKey.text.trim();
+    final pendingAdminKey = _adminApiKey.text.trim();
     try {
       await _repository.saveConfig(
         provider: _provider,
@@ -156,9 +188,13 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
         maxReplyChars: _maxReplyChars,
         fallbackReply: _fallback.text.trim(),
         enabled: _enabled,
-        apiKey: pendingKey.isEmpty ? null : pendingKey,
+        customerApiKey: pendingCustomerKey.isEmpty ? null : pendingCustomerKey,
+        adminApiKey: pendingAdminKey.isEmpty ? null : pendingAdminKey,
+        useCustomerKey: _useCustomerKey,
+        useAdminKey: _useAdminKey,
       );
-      _apiKey.clear();
+      _customerApiKey.clear();
+      _adminApiKey.clear();
       await _load();
       if (mounted) _notice(S.aiKnowledgeSaved);
     } catch (error) {
@@ -306,6 +342,10 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
 
   Widget _statusCard() {
     final theme = Theme.of(context);
+    final hasSelectedKeys =
+        (_useCustomerKey || _useAdminKey) &&
+        (!_useCustomerKey || _hasCustomerKey) &&
+        (!_useAdminKey || _hasAdminKey);
     return AdminSectionCard(
       title: S.aiKnowledgeStatus,
       child: Row(
@@ -314,14 +354,16 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: _enabled && _hasKey
+              color: _enabled && hasSelectedKeys
                   ? AppColor.adminAccentSurface
                   : AppColor.adminWarningSurface,
               borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
             child: Icon(
-              _enabled && _hasKey ? AppIcons.sparkles : AppIcons.alert01,
-              color: _enabled && _hasKey
+              _enabled && hasSelectedKeys
+                  ? AppIcons.sparkles
+                  : AppIcons.alert01,
+              color: _enabled && hasSelectedKeys
                   ? AppColor.adminAccent
                   : AppColor.adminWarning,
             ),
@@ -332,7 +374,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _enabled && _hasKey
+                  _enabled && hasSelectedKeys
                       ? S.aiKnowledgeReady
                       : S.aiKnowledgeNeedsSetup,
                   style: TextStyle(
@@ -433,22 +475,34 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
               _textField(_baseUrl, S.aiKnowledgeBaseUrl),
             ],
             const SizedBox(height: AppSpacing.md),
-            _secretField(),
+            _channelKeySection(
+              channel: 'customer',
+              controller: _customerApiKey,
+              hasKey: _hasCustomerKey,
+              useKey: _useCustomerKey,
+              onUseChanged: (value) => setState(() => _useCustomerKey = value),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            _channelKeySection(
+              channel: 'admin',
+              controller: _adminApiKey,
+              hasKey: _hasAdminKey,
+              useKey: _useAdminKey,
+              onUseChanged: (value) => setState(() => _useAdminKey = value),
+            ),
             const SizedBox(height: AppSpacing.sm),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                _hasKey ? S.aiKnowledgeKeyConfigured : S.aiKnowledgeKeyMissing,
-                style: TextStyle(
-                  color: _hasKey ? AppColor.adminAccent : AppColor.adminWarning,
-                  fontSize: AppFontSizes.size11_5,
-                  fontWeight: AppFontWeights.semiBold,
-                ),
+            Text(
+              S.aiKnowledgeKeySecurityNote,
+              style: TextStyle(
+                color: adminMutedColor(Theme.of(context)),
+                fontSize: AppFontSizes.size10,
               ),
             ),
           ],
         ),
       ),
+      const SizedBox(height: AppSpacing.md),
+      _usageCard(),
       const SizedBox(height: AppSpacing.md),
       Align(
         alignment: AlignmentDirectional.centerStart,
@@ -462,6 +516,138 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
       ),
     ],
   );
+
+  Widget _usageCard() {
+    final requestCount = _usage.fold<int>(
+      0,
+      (sum, row) => sum + _integer(row['request_count'], 0),
+    );
+    final reportedCount = _usage.fold<int>(
+      0,
+      (sum, row) => sum + _integer(row['reported_usage_count'], 0),
+    );
+    final promptTokens = _usage.fold<int>(
+      0,
+      (sum, row) => sum + _integer(row['prompt_tokens'], 0),
+    );
+    final completionTokens = _usage.fold<int>(
+      0,
+      (sum, row) => sum + _integer(row['completion_tokens'], 0),
+    );
+    final totalTokens = _usage.fold<int>(
+      0,
+      (sum, row) => sum + _integer(row['total_tokens'], 0),
+    );
+
+    return AdminSectionCard(
+      title: S.aiUsageTitle,
+      subtitle: S.aiUsageSubtitle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!_usageAvailable)
+            Text(S.aiUsageUnavailable, style: _usageBodyStyle())
+          else if (_usage.isEmpty)
+            Text(S.aiUsageNoData, style: _usageBodyStyle())
+          else ...[
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                _usageMetric(S.aiUsageRequests, requestCount),
+                _usageMetric(S.aiUsageReported, reportedCount),
+                _usageMetric(S.aiUsagePromptTokens, promptTokens),
+                _usageMetric(S.aiUsageCompletionTokens, completionTokens),
+                _usageMetric(S.aiUsageTotalTokens, totalTokens),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            for (final row in _usage) ...[
+              Text(
+                '${_text(row['provider'], '')} · ${_text(row['model'], '')}',
+                style: TextStyle(
+                  color: adminHeadingColor(Theme.of(context)),
+                  fontWeight: AppFontWeights.semiBold,
+                ),
+              ),
+              Text(
+                '${S.aiUsageRequests}: ${_number(row['request_count'])}  ·  '
+                '${S.aiUsageTotalTokens}: ${_number(row['total_tokens'])}',
+                style: _usageBodyStyle(),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Text(S.aiUsageBillingNote, style: _usageBodyStyle()),
+          if (_billingUri != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _openBillingDashboard,
+                icon: const Icon(AppIcons.link01, size: 16),
+                label: Text(S.aiUsageOpenBillingDashboard),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _usageMetric(String label, int value) => Container(
+    constraints: const BoxConstraints(minWidth: 124),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: AppSpacing.sm,
+    ),
+    decoration: BoxDecoration(
+      color: adminFlagBackground(
+        Theme.of(context),
+        AppColor.adminAccent,
+        AppColor.adminAccentSurface,
+      ),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _number(value),
+          style: TextStyle(
+            color: adminFlagForeground(Theme.of(context), AppColor.adminAccent),
+            fontSize: AppFontSizes.size15,
+            fontWeight: AppFontWeights.bold,
+          ),
+        ),
+        Text(label, style: _usageBodyStyle()),
+      ],
+    ),
+  );
+
+  TextStyle _usageBodyStyle() => TextStyle(
+    color: adminMutedColor(Theme.of(context)),
+    fontSize: AppFontSizes.size10,
+  );
+
+  Uri? get _billingUri => switch (_provider) {
+    'gemini' => Uri.parse('https://aistudio.google.com/usage'),
+    'groq' => Uri.parse('https://console.groq.com/usage'),
+    'openrouter' => Uri.parse('https://openrouter.ai/settings/credits'),
+    'openai' => Uri.parse('https://platform.openai.com/usage'),
+    _ => null,
+  };
+
+  Future<void> _openBillingDashboard() async {
+    final uri = _billingUri;
+    if (uri == null ||
+        !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      if (mounted) _notice(S.aiUsageDashboardCouldNotOpen);
+    }
+  }
+
+  String _number(dynamic value) => localizeDigits('${_integer(value, 0)}');
 
   Widget _knowledgeTab() => AdminSectionCard(
     title: S.aiKnowledgeArticlesTab,
@@ -578,19 +764,109 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
     ],
   );
 
-  Widget _secretField() => TextField(
-    controller: _apiKey,
-    obscureText: true,
-    enabled: widget.canManage,
-    decoration: InputDecoration(
-      labelText: S.aiKnowledgeApiKey,
-      hintText: _hasKey ? S.aiKnowledgeKeyReplaceHint : S.aiKnowledgeApiKeyHint,
-      suffixIcon: const Icon(AppIcons.password),
-      border: const OutlineInputBorder(),
-    ),
-    autocorrect: false,
-    enableSuggestions: false,
+  Widget _channelKeySection({
+    required String channel,
+    required TextEditingController controller,
+    required bool hasKey,
+    required bool useKey,
+    required ValueChanged<bool> onUseChanged,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        channel == 'customer'
+            ? S.aiKnowledgeCustomerChannel
+            : S.aiKnowledgeAdminChannel,
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
+      const SizedBox(height: AppSpacing.xs),
+      TextField(
+        controller: controller,
+        obscureText: true,
+        enabled: widget.canManage,
+        decoration: InputDecoration(
+          labelText: S.aiKnowledgeApiKey,
+          hintText: hasKey
+              ? S.aiKnowledgeKeyReplaceHint
+              : S.aiKnowledgeApiKeyHint,
+          suffixIcon: const Icon(AppIcons.password),
+          border: const OutlineInputBorder(),
+        ),
+        autocorrect: false,
+        enableSuggestions: false,
+      ),
+      Material(
+        color: Colors.transparent,
+        child: SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          value: useKey,
+          onChanged: widget.canManage ? onUseChanged : null,
+          title: Text(
+            channel == 'customer'
+                ? S.aiKnowledgeUseCustomerKey
+                : S.aiKnowledgeUseAdminKey,
+          ),
+          subtitle: Text(
+            channel == 'customer'
+                ? S.aiKnowledgeCustomerKeyHint
+                : S.aiKnowledgeAdminKeyHint,
+          ),
+        ),
+      ),
+      Wrap(
+        spacing: AppSpacing.sm,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            hasKey ? S.aiKnowledgeKeyConfigured : S.aiKnowledgeKeyMissing,
+            style: TextStyle(
+              color: hasKey ? AppColor.adminAccent : AppColor.adminWarning,
+              fontSize: AppFontSizes.size11_5,
+              fontWeight: AppFontWeights.semiBold,
+            ),
+          ),
+          TextButton.icon(
+            onPressed: !widget.canManage || _busy
+                ? null
+                : () => _testProviderKey(channel, controller),
+            icon: const Icon(AppIcons.checkmarkCircle01, size: 16),
+            label: Text(S.aiKnowledgeTestKey),
+          ),
+        ],
+      ),
+    ],
   );
+
+  Future<void> _testProviderKey(
+    String channel,
+    TextEditingController keyController,
+  ) async {
+    if (!widget.canManage || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await _repository.testProviderKey(
+        channel: channel,
+        provider: _provider,
+        model: _model.text.trim(),
+        baseUrl: _baseUrl.text.trim(),
+        apiKey: keyController.text.trim().isEmpty
+            ? null
+            : keyController.text.trim(),
+      );
+      if (result['ok'] == true) {
+        if (mounted) _notice(S.aiKnowledgeKeyTestSucceeded);
+      } else if (mounted) {
+        setState(() => _error = S.aiKnowledgeKeyTestFailed);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = S.aiKnowledgeKeyTestFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Widget _textField(TextEditingController controller, String label) =>
       TextField(
@@ -645,7 +921,9 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
       final wide = constraints.maxWidth >= 620;
       return Flex(
         direction: wide ? Axis.horizontal : Axis.vertical,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: wide
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < fields.length; i++) ...[
             if (i > 0)

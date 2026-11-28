@@ -485,7 +485,18 @@ class AssistantCubit extends Cubit<AssistantState> {
     unawaited(_memory.save());
 
     final llmAvailable = llmConfig.enabled || SupabaseService.isConfigured;
-    if (reading.wantsLanguageModel && llmAvailable) {
+    // Prefer the configured provider for customer-facing information, not
+    // only for questions the local classifier cannot place. The live menu and
+    // retrieved shop documents are supplied to the model below, while the
+    // local answer remains the fallback (and supplies tappable products).
+    // Customer-specific order/cart state, ingredient safety, and actions stay
+    // on the deterministic path above.
+    final apiOwnsInformationalReply =
+        reading.wantsLanguageModel ||
+        reading.subject == SentenceSubject.shopFact ||
+        reading.subject == SentenceSubject.menuItem ||
+        reading.subject == SentenceSubject.recommendation;
+    if (apiOwnsInformationalReply && llmAvailable) {
       // The canned line is kept in the pocket: it answers this question only
       // when the model cannot be reached. Showing it first is what made the
       // assistant look like it was answering a different sentence.
@@ -787,6 +798,9 @@ class AssistantCubit extends Cubit<AssistantState> {
           ),
         ]),
         typing: false,
+        // Keep the products selected from the live catalogue available as
+        // product cards even when the configured API writes the explanation.
+        products: fallback.products,
       ),
     );
     // The language model's lines are part of this conversation as well.

@@ -17,6 +17,7 @@ import 'package:new_coffee/features/checkout/presentation/views/widgets/shipping
 import 'package:new_coffee/features/checkout/presentation/views/widgets/promo_code_field.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/coupon_breakdown.dart';
 import 'package:new_coffee/shared/widgets/labeled_value_row.dart';
+import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
 class CheckoutPageBody extends StatefulWidget {
@@ -78,12 +79,7 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
         const Divider(),
         SizedBox(height: AppSpacing.lg),
         const DeliveryFulfillmentSection(),
-        SizedBox(height: AppSpacing.lg),
-        const Divider(),
-        SizedBox(height: AppSpacing.lg),
-        const ShippingAddressSection(),
-        SizedBox(height: AppSpacing.lg),
-        const Divider(),
+        const _DeliveryAddressSection(),
         SizedBox(height: AppSpacing.lg),
         Text(S.orderList, style: AppFonts.semiBold16(context)),
         SizedBox(height: AppSpacing.md),
@@ -110,6 +106,33 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
       ],
     );
   }
+}
+
+/// A saved delivery address should only appear when delivery is the active
+/// fulfillment choice. Showing it during branch pickup makes the zero delivery
+/// fee look like a failed distance calculation.
+class _DeliveryAddressSection extends StatelessWidget {
+  const _DeliveryAddressSection();
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<CheckoutCubit, CheckoutState>(
+        buildWhen: (previous, current) =>
+            previous.fulfillment != current.fulfillment,
+        builder: (context, state) {
+          if (!state.fulfillment.isDelivery) return const SizedBox.shrink();
+          return Column(
+            children: [
+              SizedBox(height: AppSpacing.lg),
+              const Divider(),
+              SizedBox(height: AppSpacing.lg),
+              const ShippingAddressSection(),
+              SizedBox(height: AppSpacing.lg),
+              const Divider(),
+            ],
+          );
+        },
+      );
 }
 
 class _CouponSection extends StatefulWidget {
@@ -230,47 +253,107 @@ class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
   DateTime day = DateUtils.dateOnly(DateTime.now());
   bool showSlots = false;
   @override
-  Widget build(BuildContext context) => BlocBuilder<CheckoutCubit, CheckoutState>(
-    builder: (context, state) {
-      if (state.fulfillment != FulfillmentType.pickup) return const SizedBox.shrink();
-      final cubit = context.read<CheckoutCubit>();
-      return Card(child: Padding(padding: EdgeInsets.all(AppSpacing.md), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(S.pickupMethod, style: AppFonts.semiBold16(context)),
-        Wrap(spacing: AppSpacing.sm, children: [
-          ChoiceChip(label: Text(S.pickupImmediate), selected: !showSlots, onSelected: (_) { setState(() => showSlots = false); cubit.setScheduledPickup(null); }),
-          ChoiceChip(label: Text(S.pickupSchedule), selected: showSlots, onSelected: (_) async {
-            setState(() => showSlots = true);
-            cubit.enablePickupScheduling();
-            await cubit.loadPickupDays();
-            if (!context.mounted) return;
-            if (cubit.state.pickupAvailableDays.isNotEmpty) {
-              setState(() => day = cubit.state.pickupAvailableDays.first);
-            }
-          }),
-        ]),
-        if (showSlots) ...[
-          if (state.pickupDaysLoading) const LinearProgressIndicator()
-          else if (state.pickupAvailableDays.isEmpty) Text(S.pickupNoDays)
-          else Wrap(spacing: AppSpacing.xs, children: [
-            for (final availableDay in state.pickupAvailableDays)
-              ChoiceChip(
-                label: Text(MaterialLocalizations.of(context).formatShortDate(availableDay)),
-                selected: DateUtils.isSameDay(day, availableDay),
-                onSelected: (_) async {
-                  setState(() => day = availableDay);
-                  await cubit.loadPickupSlots(availableDay);
-                },
+  Widget build(BuildContext context) =>
+      BlocBuilder<CheckoutCubit, CheckoutState>(
+        builder: (context, state) {
+          if (state.fulfillment != FulfillmentType.pickup) {
+            return const SizedBox.shrink();
+          }
+          final cubit = context.read<CheckoutCubit>();
+          return Card(
+            child: Padding(
+              padding: EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(S.pickupMethod, style: AppFonts.semiBold16(context)),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    children: [
+                      ChoiceChip(
+                        label: Text(S.pickupImmediate),
+                        selected: !showSlots,
+                        onSelected: (_) {
+                          setState(() => showSlots = false);
+                          cubit.setScheduledPickup(null);
+                        },
+                      ),
+                      ChoiceChip(
+                        label: Text(S.pickupSchedule),
+                        selected: showSlots,
+                        onSelected: (_) async {
+                          setState(() => showSlots = true);
+                          cubit.enablePickupScheduling();
+                          await cubit.loadPickupDays();
+                          if (!context.mounted) return;
+                          if (cubit.state.pickupAvailableDays.isNotEmpty) {
+                            setState(
+                              () => day = cubit.state.pickupAvailableDays.first,
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  if (showSlots) ...[
+                    if (state.pickupDaysLoading)
+                      const LinearProgressIndicator()
+                    else if (state.pickupAvailableDays.isEmpty)
+                      Text(S.pickupNoDays)
+                    else
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        children: [
+                          for (final availableDay in state.pickupAvailableDays)
+                            ChoiceChip(
+                              label: Text(
+                                MaterialLocalizations.of(context)
+                                    .formatShortDate(availableDay),
+                              ),
+                              selected: DateUtils.isSameDay(day, availableDay),
+                              onSelected: (_) async {
+                                setState(() => day = availableDay);
+                                await cubit.loadPickupSlots(availableDay);
+                              },
+                            ),
+                        ],
+                      ),
+                    if (state.pickupSlotsLoading)
+                      const LinearProgressIndicator()
+                    else if (state.pickupSlots.isEmpty &&
+                        state.pickupAvailableDays.isNotEmpty)
+                      Text(S.pickupNoSlots)
+                    else
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        children: [
+                          for (final slot in state.pickupSlots)
+                            ChoiceChip(
+                              label: Text(
+                                TimeOfDay.fromDateTime(slot).format(context),
+                              ),
+                              selected:
+                                  state.scheduledPickup?.isAtSameMomentAs(
+                                    slot,
+                                  ) ??
+                                  false,
+                              onSelected: (_) => cubit.setScheduledPickup(slot),
+                            ),
+                        ],
+                      ),
+                    if (state.pickupAvailableDays.isNotEmpty &&
+                        state.pickupSlots.isEmpty)
+                      TextButton(
+                        onPressed: () => cubit.loadPickupSlots(day),
+                        child: Text(S.retry),
+                      ),
+                  ],
+                ],
               ),
-          ]),
-          if (state.pickupSlotsLoading) const LinearProgressIndicator()
-          else if (state.pickupSlots.isEmpty && state.pickupAvailableDays.isNotEmpty) Text(S.pickupNoSlots)
-          else Wrap(spacing: AppSpacing.xs, children: [for (final slot in state.pickupSlots) ChoiceChip(label: Text(TimeOfDay.fromDateTime(slot).format(context)), selected: state.scheduledPickup?.isAtSameMomentAs(slot) ?? false, onSelected: (_) => cubit.setScheduledPickup(slot))]),
-          if (state.pickupAvailableDays.isNotEmpty && state.pickupSlots.isEmpty)
-            TextButton(onPressed: () => cubit.loadPickupSlots(day), child: Text(S.retry)),
-        ],
-      ])));
-    },
-  );
+            ),
+          );
+        },
+      );
 }
 
 class _OrderSummary extends StatelessWidget {
@@ -285,6 +368,13 @@ class _OrderSummary extends StatelessWidget {
             final cubit = context.read<CheckoutCubit>();
             final summary = cubit.summary(cart.total, cart.items);
             final total = summary.total;
+            final freeThreshold =
+                checkout.selectedDeliveryZone?.freeDeliveryOver;
+            final deliveryIsFreeByThreshold =
+                checkout.fulfillment.isDelivery &&
+                summary.deliveryFee == 0 &&
+                freeThreshold != null &&
+                summary.subtotal >= freeThreshold;
             if (checkout.checkoutQuote == null) {
               if (checkout.quoteError == null && !checkout.quoteLoading) {
                 return const SizedBox.shrink();
@@ -346,10 +436,26 @@ class _OrderSummary extends StatelessWidget {
                     pricePrefix: '-',
                     emphasized: true,
                   ),
-                LabeledValueRow(
-                  label: S.deliveryFee,
-                  priceValue: summary.deliveryFee,
-                ),
+                if (checkout.fulfillment.isDelivery) ...[
+                  LabeledValueRow(
+                    label: S.deliveryFee,
+                    priceValue: summary.deliveryFee,
+                  ),
+                  if (deliveryIsFreeByThreshold)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: AppSpacing.xs),
+                        child: Text(
+                          S.deliveryFreeOverThreshold(
+                            Formatters.price(freeThreshold),
+                          ),
+                          style: AppFonts.regular12(context)
+                              .copyWith(color: AppColor.textSecondary),
+                        ),
+                      ),
+                    ),
+                ],
                 if (summary.tax > 0)
                   LabeledValueRow(label: S.vat, priceValue: summary.tax),
                 LabeledValueRow(

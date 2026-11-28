@@ -21,6 +21,10 @@ class CategoryImageDialog extends StatefulWidget {
     this.onRemove,
     this.onPickPicture,
     this.allowLink = true,
+    this.previewHeight = AppDimensions.imageDialogPreviewHeight,
+    this.maxBodyHeight = AppDimensions.imageDialogMaxBodyHeight,
+    this.bodyWidth = AppDimensions.dialogBodyWidthWide,
+    this.previewFit = BoxFit.fill,
   });
 
   /// The picture the category has right now, if any.
@@ -43,6 +47,10 @@ class CategoryImageDialog extends StatefulWidget {
   /// to repeat — a staff picture lives in `staff/<id>/` — refuse one, and the
   /// option is then not shown rather than shown and rejected.
   final bool allowLink;
+  final double previewHeight;
+  final double maxBodyHeight;
+  final double bodyWidth;
+  final BoxFit previewFit;
 
   @override
   State<CategoryImageDialog> createState() => _CategoryImageDialogState();
@@ -59,9 +67,9 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
     return AlertDialog(
       title: Text(S.imageSource),
       content: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: AppDimensions.dialogBodyWidthWide,
-          maxHeight: AppDimensions.imageDialogMaxBodyHeight,
+        constraints: BoxConstraints(
+          maxWidth: widget.bodyWidth,
+          maxHeight: widget.maxBodyHeight,
         ),
         child: SingleChildScrollView(
           child: Column(
@@ -74,10 +82,10 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
                   borderRadius: BorderRadius.circular(AppRadius.lg),
                   child: SizedBox(
                     width: double.infinity,
-                    height: AppDimensions.imageDialogPreviewHeight,
+                    height: widget.previewHeight,
                     child: CachedNetworkImage(
                       imageUrl: widget.currentImageUrl!,
-                      fit: BoxFit.fill,
+                      fit: widget.previewFit,
                       errorWidget: (_, _, _) => const ColoredBox(
                         color: AppColor.secondaryColor,
                         child: Center(child: Icon(AppIcons.imageAdd01)),

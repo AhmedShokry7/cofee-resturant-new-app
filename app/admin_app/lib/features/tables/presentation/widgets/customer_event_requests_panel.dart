@@ -15,7 +15,7 @@ typedef OfferEvent = Future<bool> Function({
   required DateTime endAt,
   String? note,
 });
-typedef RejectEvent = Future<bool> Function(String id);
+typedef RejectEvent = Future<bool> Function(String id, String reason);
 typedef DeleteEvent = Future<bool> Function(String id);
 
 class CustomerEventRequestsPanel extends StatelessWidget {
@@ -24,6 +24,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
     required this.requests,
     required this.tables,
     required this.canManage,
+    this.emptyMessage,
     required this.onOffer,
     required this.onReject,
     this.onDelete,
@@ -32,6 +33,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
   final List<Map<String, dynamic>> requests;
   final List<DiningTable> tables;
   final bool canManage;
+  final String? emptyMessage;
   final OfferEvent onOffer;
   final RejectEvent onReject;
   final DeleteEvent? onDelete;
@@ -53,17 +55,17 @@ class CustomerEventRequestsPanel extends StatelessWidget {
     if (active.isEmpty) {
       return AdminEmptyState(
         icon: AppIcons.gift,
-        message: S.eventRequestsEmpty,
+        message: emptyMessage ?? S.eventRequestsEmpty,
       );
     }
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = 14.0;
-        const minCardWidth = 240.0;
-        // عدد الكروت في الصف يتبع العرض المتاح حتى 5 كروت جنب بعض.
+        const minCardWidth = 320.0;
+        // عدد الكروت في الصف يتبع العرض المتاح حتى 4 كروت جنب بعض.
         final columns = ((constraints.maxWidth + gap) / (minCardWidth + gap))
             .floor()
-            .clamp(1, 5)
+            .clamp(1, 4)
             .toInt();
         // كل صف بارتفاع أطول كارد فيه، فالكارد يأخذ ارتفاع محتواه فقط،
         // والكروت في الصف الواحد متساوية الارتفاع.
@@ -102,14 +104,17 @@ class CustomerEventRequestsPanel extends StatelessWidget {
   Widget _requestCard(BuildContext context, Map<String, dynamic> row) {
     final status = '${row['status'] ?? ''}';
     final type = _occasionLabel(row);
+    final isConfirmed = status == 'confirmed';
     final space = _spaceLabel('${row['requested_space_type']}');
-    final canHandle = canManage &&
-        const {'pending', 'quote_declined'}.contains(status);
+    final canHandle =
+        canManage && const {'pending', 'quote_declined'}.contains(status);
     final colors = Theme.of(context).colorScheme;
     final occasionIcon = _occasionIcon('${row['occasion_type']}');
     final eventTime = DateTime.tryParse(
       '${row['quoted_start_at'] ?? row['preferred_start_at'] ?? ''}',
     )?.toLocal();
+    final spacePreview = _spacePreview(row, tables);
+    final spaceImageUrl = _text(spacePreview['image_url']);
     return Material(
       color: colors.surface,
       shape: RoundedRectangleBorder(
@@ -142,26 +147,32 @@ class CustomerEventRequestsPanel extends StatelessWidget {
                       type,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                   _RequestStatusBadge(status: status),
                 ],
               ),
+              if (spaceImageUrl != null) ...[
+                const SizedBox(height: 12),
+                _spaceThumbnail(context, spaceImageUrl),
+              ],
               const SizedBox(height: 12),
+              if (isConfirmed &&
+                  eventTime != null &&
+                  eventTime.isAfter(DateTime.now()))
+                _upcomingBanner(context, eventTime),
               Text(
                 '${row['customer_name'] ?? '—'}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 5),
               Text(
-                '${row['branch_name_ar'] ?? row['branch_name_en'] ?? ''} · ${row['customer_phone'] ?? ''}',
+                '${row['branch_name_ar'] ?? row['branch_name_en'] ?? ''} · ${_text(row['customer_phone']) ?? S.eventNotAvailable}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall,
@@ -174,23 +185,29 @@ class CustomerEventRequestsPanel extends StatelessWidget {
                 ),
               _RequestDetailLine(
                 icon: AppIcons.userMultiple,
-                text: '${row['guest_count'] ?? '—'} ضيف · $space',
+                text: '${row['guest_count'] ?? '—'} ${S.eventGuests} · $space',
               ),
-              if ('${row['estimated_budget'] ?? ''}'.trim().isNotEmpty)
+              if (_text(spacePreview['name']) != null)
+                _RequestDetailLine(
+                  icon: AppIcons.sofa01,
+                  text: '${S.eventSpace}: ${spacePreview['name']}',
+                ),
+              if (_text(row['estimated_budget']) != null)
                 _RequestDetailLine(
                   icon: AppIcons.wallet01,
-                  text: 'الميزانية: ${row['estimated_budget']} ${S.currency}',
+                  text:
+                      '${S.eventBudget}: ${row['estimated_budget']} ${S.currency}',
                 ),
-              if ('${row['requested_services'] ?? ''}'.trim().isNotEmpty)
+              if (_text(row['requested_services']) != null)
                 _RequestDetailLine(
                   icon: AppIcons.sparkles,
-                  text: 'الخدمات: ${row['requested_services']}',
+                  text: '${S.eventServices}: ${row['requested_services']}',
                 ),
-              if ('${row['customer_note'] ?? ''}'.trim().isNotEmpty)
+              if (_text(row['customer_note']) != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 7),
                   child: Text(
-                    'ملاحظة العميل: ${row['customer_note']}',
+                    '${S.eventCustomerNote}: ${row['customer_note']}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall,
@@ -199,12 +216,34 @@ class CustomerEventRequestsPanel extends StatelessWidget {
               const SizedBox(height: 12),
               if (status == 'quoted')
                 Text(
-                  'عرض ${row['quote_amount'] ?? ''} ${S.currency} · بانتظار رد العميل',
+                  '${S.eventQuote}: ${row['quote_amount'] ?? ''} ${S.currency} · ${S.eventWaitingCustomer}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.primary,
                     fontWeight: FontWeight.w600,
+                  ),
+                ),
+              if (status == 'confirmed' && row['quote_amount'] != null)
+                Text(
+                  '${S.eventQuote}: ${row['quote_amount']} ${S.currency}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              if (status == 'rejected' &&
+                  _text(row['rejection_reason'] ?? row['quote_note']) != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 7),
+                  child: Text(
+                    '${S.eventRejectionReason}: ${row['rejection_reason'] ?? row['quote_note']}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.error),
                   ),
                 ),
               const Spacer(),
@@ -244,39 +283,90 @@ class CustomerEventRequestsPanel extends StatelessWidget {
   Future<void> _showDetails(BuildContext context, Map<String, dynamic> row) =>
       showDialog<void>(
         context: context,
-        builder: (ctx) => _EventRequestDetailsDialog(row: row),
+        builder: (ctx) => _EventRequestDetailsDialog(row: row, tables: tables),
       );
 
-
   Future<void> _reject(BuildContext context, String id) async {
-    final confirmed = await showDialog<bool>(
+    final reason = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('رفض طلب المناسبة؟'),
-        content: const Text('سيظهر للعميل أن الفرع لم يتمكن من قبول الطلب.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('رجوع'),
+      builder: (_) => const _RejectEventDialog(),
+    );
+    if (reason == null || reason.isEmpty || !context.mounted) return;
+    final rejected = await onReject(id, reason);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          rejected ? S.eventRequestRejected : S.eventRequestRejectFailed,
+        ),
+      ),
+    );
+  }
+
+  Widget _upcomingBanner(BuildContext context, DateTime start) {
+    final remaining = start.difference(DateTime.now());
+    final isSoon =
+        !remaining.isNegative && remaining <= const Duration(hours: 24);
+    final colors = Theme.of(context).colorScheme;
+    final hours = remaining.inHours;
+    final minutes = remaining.inMinutes.remainder(60);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: (isSoon ? colors.error : colors.primary).withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          AppIcon(
+            isSoon ? AppIcons.alert01 : AppIcons.clock01,
+            size: 18,
+            color: isSoon ? colors.error : colors.primary,
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('رفض الطلب'),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              isSoon
+                  ? '${S.eventStartsSoon} · ${S.eventTimeRemaining(hours, minutes)}'
+                  : S.eventPrepareForUpcoming,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: isSoon ? colors.error : colors.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
       ),
     );
-    if (confirmed == true) await onReject(id);
   }
+
+  Widget _spaceThumbnail(BuildContext context, String imageUrl) => ClipRRect(
+    borderRadius: BorderRadius.circular(12),
+    child: Image.network(
+      imageUrl,
+      width: double.infinity,
+      height: 116,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => Container(
+        height: 116,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        alignment: Alignment.center,
+        child: AppIcon(
+          AppIcons.image01,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+    ),
+  );
 
   Future<void> _delete(BuildContext context, String id) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('حذف طلب المناسبة؟'),
-        content: const Text(
-          'سيُحذف الطلب نهائيًا. إذا كان مرتبطًا بحجز مؤكد فسيبقى الحجز محفوظًا.',
-        ),
+        content: Text(S.eventDeleteBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -369,7 +459,8 @@ class CustomerEventRequestsPanel extends StatelessWidget {
                               width: double.infinity,
                               height: 120,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox.shrink(),
                             ),
                           CheckboxListTile(
                             value: chosenSpaces.contains(table.id),
@@ -488,7 +579,9 @@ class CustomerEventRequestsPanel extends StatelessWidget {
       } else {
         if (chosenSpaces.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('اختر مكانًا واحدًا على الأقل للعميل.')),
+            const SnackBar(
+              content: Text('اختر مكانًا واحدًا على الأقل للعميل.'),
+            ),
           );
           amount.dispose();
           note.dispose();
@@ -563,10 +656,8 @@ class _RequestStatusBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w700,
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: color, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -588,7 +679,7 @@ class _RequestDetailLine extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -600,26 +691,24 @@ class _RequestDetailLine extends StatelessWidget {
 
 String _occasionLabel(Map<String, dynamic> row) =>
     switch ('${row['occasion_type']}') {
-      'birthday' => 'عيد ميلاد',
-      'graduation' => 'حفل تخرج',
-      'family_gathering' => 'تجمع عائلي',
-      _ => '${row['occasion_name'] ?? ''}'.trim().isEmpty
-          ? 'مناسبة خاصة'
-          : '${row['occasion_name']}',
+      'birthday' => S.eventBirthday,
+      'graduation' => S.eventGraduation,
+      'family_gathering' => S.eventFamilyGathering,
+      _ => _text(row['occasion_name']) ?? S.eventSpecialOccasion,
     };
 
 IconData _occasionIcon(String occasionType) => switch (occasionType) {
-      'birthday' => AppIcons.gift,
-      'graduation' => AppIcons.userCheck01,
-      'family_gathering' => AppIcons.userGroup,
-      _ => AppIcons.sparkles,
-    };
+  'birthday' => AppIcons.gift,
+  'graduation' => AppIcons.userCheck01,
+  'family_gathering' => AppIcons.userGroup,
+  _ => AppIcons.sparkles,
+};
 
 String _spaceLabel(String spaceType) => switch (spaceType) {
-      'room' => 'غرفة خاصة',
-      'table' => 'طاولة',
-      _ => 'غرفة أو طاولة',
-    };
+  'room' => S.eventPrivateRoom,
+  'table' => S.eventTable,
+  _ => S.eventRoomOrTable,
+};
 
 List<Map<String, dynamic>> _spaceOptions(Map<String, dynamic> row) {
   final raw = row['quoted_space_options'];
@@ -628,6 +717,38 @@ List<Map<String, dynamic>> _spaceOptions(Map<String, dynamic> row) {
     for (final item in raw)
       if (item is Map) Map<String, dynamic>.from(item),
   ];
+}
+
+Map<String, dynamic> _spacePreview(
+  Map<String, dynamic> row,
+  List<DiningTable> tables,
+) {
+  final options = _spaceOptions(row);
+  final selectedId = '${row['quoted_space_id'] ?? ''}';
+  Map<String, dynamic>? option;
+  for (final candidate in options) {
+    if (selectedId.isNotEmpty && '${candidate['id']}' == selectedId) {
+      option = candidate;
+      break;
+    }
+  }
+  option ??= options.isEmpty ? null : options.first;
+  DiningTable? table;
+  for (final candidate in tables) {
+    if (candidate.id == selectedId && selectedId.isNotEmpty) {
+      table = candidate;
+      break;
+    }
+  }
+  return {
+    'id': selectedId,
+    'name':
+        table?.name ??
+        _text(option?['name']) ??
+        _text(row['quoted_space_name']),
+    'image_url': _text(table?.imageUrl) ?? _text(option?['image_url']),
+    'capacity': table?.capacity ?? option?['capacity'],
+  };
 }
 
 String? _text(Object? value) {
@@ -644,10 +765,62 @@ String _formatTime(DateTime value) =>
 String _formatDate(DateTime value) =>
     '${value.year}/${value.month.toString().padLeft(2, '0')}/${value.day.toString().padLeft(2, '0')} · ${_formatTime(value)}';
 
+class _RejectEventDialog extends StatefulWidget {
+  const _RejectEventDialog();
+
+  @override
+  State<_RejectEventDialog> createState() => _RejectEventDialogState();
+}
+
+class _RejectEventDialogState extends State<_RejectEventDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(S.eventRejectTitle),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(S.eventRejectBody),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _controller,
+          autofocus: true,
+          maxLength: 1000,
+          maxLines: 4,
+          decoration: InputDecoration(
+            labelText: S.eventRejectionReason,
+            hintText: S.eventRejectionReasonHint,
+            border: const OutlineInputBorder(),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(S.back)),
+      FilledButton(
+        onPressed: _controller.text.trim().isEmpty
+            ? null
+            : () => Navigator.pop(context, _controller.text.trim()),
+        child: Text(S.eventRejectTitle),
+      ),
+    ],
+  );
+}
+
 class _EventRequestDetailsDialog extends StatelessWidget {
-  const _EventRequestDetailsDialog({required this.row});
+  const _EventRequestDetailsDialog({required this.row, required this.tables});
 
   final Map<String, dynamic> row;
+  final List<DiningTable> tables;
 
   @override
   Widget build(BuildContext context) {
@@ -656,12 +829,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
     final status = '${row['status'] ?? ''}';
     final options = _spaceOptions(row);
     final selectedId = '${row['quoted_space_id'] ?? ''}';
-    final selectedIndex = options.indexWhere(
-      (option) => '${option['id']}' == selectedId,
-    );
-    final selected = options.isEmpty
-        ? const <String, dynamic>{}
-        : options[selectedIndex < 0 ? 0 : selectedIndex];
+    final preview = _spacePreview(row, tables);
     final offered = row['quoted_start_at'] != null;
     final start = _parseDateTime(
       row['quoted_start_at'] ?? row['preferred_start_at'],
@@ -744,94 +912,113 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                   children: [
                     _hero(
                       context,
-                      imageUrl: '${selected['image_url'] ?? ''}'.trim(),
-                      name: _text(selected['name']) ??
-                          _text(row['quoted_space_name']) ??
-                          '',
-                      capacity: selected['capacity'],
+                      imageUrl: '${preview['image_url'] ?? ''}'.trim(),
+                      name: _text(preview['name']) ?? '',
+                      capacity: preview['capacity'],
                       emptyLabel: offered
-                          ? 'لا توجد صورة لهذا المكان'
-                          : 'لم يُرسل عرض بعد',
+                          ? S.eventNoSpacePhoto
+                          : S.eventNoOfferSent,
                     ),
                     if (options.length > 1) ...[
                       const SizedBox(height: 22),
                       _sectionTitle(
                         context,
-                        'الأماكن المعروضة على العميل (${options.length})',
+                        S.eventOfferedSpaces(options.length),
                       ),
                       const SizedBox(height: 10),
                       _optionsStrip(context, options, selectedId),
                     ],
                     const SizedBox(height: 22),
-                    _sectionTitle(context, 'موعد المناسبة'),
+                    _sectionTitle(context, S.eventDateTitle),
                     const SizedBox(height: 10),
                     _infoGrid([
                       _InfoTile(
                         icon: AppIcons.calendar01,
-                        label: offered ? 'الموعد المعروض' : 'الموعد المطلوب',
+                        label: offered
+                            ? S.eventOfferedDate
+                            : S.eventRequestedDate,
                         value: start == null
                             ? '—'
                             : end == null
-                                ? _formatDate(start)
-                                : '${_formatDate(start)} - ${_formatTime(end)}',
+                            ? _formatDate(start)
+                            : '${_formatDate(start)} - ${_formatTime(end)}',
                       ),
                       _InfoTile(
                         icon: AppIcons.userMultiple,
-                        label: 'عدد الضيوف',
+                        label: S.eventGuestCount,
                         value: '${row['guest_count'] ?? '—'}',
                       ),
                       _InfoTile(
                         icon: AppIcons.sofa01,
-                        label: 'نوع المكان المطلوب',
+                        label: S.eventRequestedSpaceType,
                         value: _spaceLabel('${row['requested_space_type']}'),
                       ),
                       _InfoTile(
                         icon: AppIcons.wallet01,
-                        label: 'الميزانية',
+                        label: S.eventBudget,
                         value: budget == null ? '—' : '$budget ${S.currency}',
                       ),
                     ]),
                     const SizedBox(height: 22),
-                    _sectionTitle(context, 'بيانات العميل'),
+                    _sectionTitle(context, S.eventCustomerDetails),
                     const SizedBox(height: 10),
                     _infoGrid([
                       _InfoTile(
                         icon: AppIcons.user,
-                        label: 'اسم العميل',
+                        label: S.eventCustomerName,
                         value: customerName,
                       ),
                       _InfoTile(
                         icon: AppIcons.call02,
-                        label: 'رقم الهاتف',
+                        label: S.eventPhone,
                         value: _text(row['customer_phone']) ?? '—',
                       ),
                       _InfoTile(
                         icon: AppIcons.store01,
-                        label: 'الفرع',
+                        label: S.eventBranch,
                         value: branch,
                       ),
                     ]),
                     const SizedBox(height: 22),
-                    _sectionTitle(context, 'العرض'),
+                    _sectionTitle(context, S.eventOfferDetails),
                     const SizedBox(height: 10),
                     _infoGrid([
                       _InfoTile(
                         icon: AppIcons.money01,
-                        label: 'قيمة العرض',
+                        label: S.eventOfferAmount,
                         value: quoteAmount == null
-                            ? 'لم يُرسل عرض بعد'
+                            ? S.eventNoOfferSent
                             : '$quoteAmount ${S.currency}',
                       ),
                       _InfoTile(
                         icon: AppIcons.timer01,
-                        label: 'صلاحية العرض',
+                        label: S.eventOfferExpiry,
                         value: expires == null ? '—' : _formatDate(expires),
                       ),
                     ]),
                     for (final note in <(IconData, String, Object?)>[
-                      (AppIcons.sparkles, 'الخدمات المطلوبة', row['requested_services']),
-                      (AppIcons.note01, 'ملاحظة العميل', row['customer_note']),
-                      (AppIcons.note, 'ملاحظة العرض', row['quote_note']),
+                      (
+                        AppIcons.sparkles,
+                        S.eventRequestedServices,
+                        row['requested_services'],
+                      ),
+                      (
+                        AppIcons.note01,
+                        S.eventCustomerNote,
+                        row['customer_note'],
+                      ),
+                      (
+                        AppIcons.note,
+                        S.eventOfferNote,
+                        status == 'rejected' ? null : row['quote_note'],
+                      ),
+                      (
+                        AppIcons.cancel01,
+                        S.eventRejectionReason,
+                        status == 'rejected'
+                            ? row['rejection_reason'] ?? row['quote_note']
+                            : null,
+                      ),
                     ])
                       if (_text(note.$3) != null)
                         Padding(
@@ -846,7 +1033,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: 18),
                         child: Text(
-                          'تاريخ تقديم الطلب: ${_formatDate(created)}',
+                          '${S.eventSubmittedAt}: ${_formatDate(created)}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colors.onSurfaceVariant,
                           ),
@@ -875,9 +1062,8 @@ class _EventRequestDetailsDialog extends StatelessWidget {
 
   Widget _sectionTitle(BuildContext context, String title) => Text(
     title,
-    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-      fontWeight: FontWeight.w700,
-    ),
+    style: Theme.of(context).textTheme.titleSmall
+        ?.copyWith(fontWeight: FontWeight.w700),
   );
 
   Widget _infoGrid(List<Widget> tiles) => LayoutBuilder(

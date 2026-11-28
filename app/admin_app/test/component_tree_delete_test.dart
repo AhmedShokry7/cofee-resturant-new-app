@@ -173,6 +173,10 @@ void main() {
 
       final moreActions = find.byTooltip(S.visualEditorMoreActions);
       expect(moreActions, findsNWidgets(2));
+      final tooltipSemantics = find
+          .ancestor(of: moreActions.last, matching: find.byType(Semantics))
+          .first;
+      expect(tester.widget<Semantics>(tooltipSemantics).container, isTrue);
       expect(find.byTooltip(S.visualEditorDelete), findsNothing);
 
       await tester.tap(moreActions.last);

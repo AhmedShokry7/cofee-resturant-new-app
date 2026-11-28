@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/checkout/data/model/payment_method_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -40,21 +41,29 @@ class SupabasePaymentMethodRepository implements PaymentMethodRepository {
     final methods = [
       for (final row in rows)
         if (row is Map<String, dynamic>) PaymentMethodModel.fromDatabase(row),
-    ].where((method) => method.isAvailableOnThisDevice).toList();
+    ].where((method) => method.code != 'pos').toList();
     if (methods.any((method) => method.code == 'samsung_pay')) {
-      final eligible = await SamsungPayEligibility.isEligible(
-        PaymentConfig(
-          publishableApiKey: MoyasarCheckoutConfig.publishableKey,
-          amount: 100,
-          description: 'Wallet availability',
-          samsungPay: SamsungPayConfig(
-            serviceId: MoyasarCheckoutConfig.samsungPayServiceId,
-            merchantName: MoyasarCheckoutConfig.merchantName,
+      final canCheckSamsungPay =
+          MoyasarCheckoutConfig.samsungPayServiceId.isNotEmpty &&
+          defaultTargetPlatform == TargetPlatform.android &&
+          !kIsWeb;
+      if (canCheckSamsungPay) {
+        final eligible = await SamsungPayEligibility.isEligible(
+          PaymentConfig(
+            publishableApiKey: MoyasarCheckoutConfig.publishableKey,
+            amount: 100,
+            description: 'Wallet availability',
+            samsungPay: SamsungPayConfig(
+              serviceId: MoyasarCheckoutConfig.samsungPayServiceId,
+              merchantName: MoyasarCheckoutConfig.merchantName,
+            ),
           ),
-        ),
-      );
-      if (!eligible) {
-        methods.removeWhere((method) => method.code == 'samsung_pay');
+        ).catchError((_) => false);
+        for (var i = 0; i < methods.length; i++) {
+          if (methods[i].code == 'samsung_pay') {
+            methods[i] = methods[i].copyWith(deviceEligible: eligible);
+          }
+        }
       }
     }
     return methods;

@@ -14,7 +14,7 @@
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="false">
-        <meta-data android:name="spay_sdk_api_level" android:value="2.19" />
+        <meta-data android:name="spay_sdk_api_level" android:value="2.22" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

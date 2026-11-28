@@ -167,6 +167,8 @@ Future<void> _pump(
   TextDirection direction = TextDirection.ltr,
   VoidCallback? onOpenCart,
   VoidCallback? onChooseCustomer,
+  VoidCallback? onChooseTable,
+  ValueChanged<String>? onNoteChanged,
   VoidCallback? onShiftPressed,
 }) async {
   final search = TextEditingController();
@@ -192,10 +194,10 @@ Future<void> _pump(
           onClearCart: () {},
           onChooseCustomer: onChooseCustomer ?? () {},
           onClearCustomer: () {},
-          onChooseTable: () {},
+          onChooseTable: onChooseTable ?? () {},
           onClearTable: () {},
           onRefreshTables: () {},
-          onNoteChanged: (_) {},
+          onNoteChanged: onNoteChanged ?? (_) {},
           onPaymentModeChanged: (_) {},
           onSplitCashChanged: (_) {},
           onSplitCardChanged: (_) {},
@@ -249,17 +251,18 @@ void main() {
     expect(find.text('لاتيه'), findsWidgets);
     expect(find.text('موكا'), findsWidgets);
 
-    expect(find.text(S.posCustomerChange), findsWidgets);
-    expect(find.text('منى علي'), findsOneWidget);
-    expect(find.text('01000000000'), findsOneWidget);
-    expect(find.text(S.posCustomerWalkIn), findsWidgets);
+    expect(find.byTooltip('${S.posCustomer}: منى علي'), findsOneWidget);
+    expect(find.text('منى'), findsOneWidget);
+    expect(find.text('منى علي'), findsNothing);
+    expect(find.text('01000000000'), findsNothing);
+    expect(find.text(S.posCustomerWalkIn), findsNothing);
     expect(find.text(S.posCustomerVip), findsNothing);
 
-    expect(find.text(S.posDineIn), findsOneWidget);
-    expect(find.text('طاولة 7'), findsOneWidget);
-    expect(find.text(S.posChangeTable), findsWidgets);
+    expect(find.text(S.posDineIn), findsNothing);
+    expect(find.text('طاولة 7'), findsNothing);
+    expect(find.byTooltip('${S.posTable}: طاولة 7'), findsOneWidget);
     expect(find.byTooltip(S.posClearTable), findsOneWidget);
-    expect(find.text(S.posTableSelectedHint), findsOneWidget);
+    expect(find.text(S.posTableSelectedHint), findsNothing);
     expect(find.text(S.posTableOptionalHint), findsNothing);
     expect(find.text(S.posPickup), findsNothing);
     expect(find.text(S.posPayCash), findsOneWidget);
@@ -366,7 +369,7 @@ void main() {
     final cardField = find.byKey(const Key('pos-split-card'));
     expect(cashField, findsOneWidget);
     expect(cardField, findsOneWidget);
-    expect(find.byType(CurrencyInputRow), findsNWidgets(3));
+    expect(find.byType(CurrencyInputRow), findsNWidgets(2));
     expect(
       find.ancestor(of: cashField, matching: find.byType(CurrencyInputRow)),
       findsOneWidget,
@@ -402,15 +405,21 @@ void main() {
       await _pump(tester, _state(withCart: true));
 
       _expectNoException(tester);
-      expect(find.text(S.posCustomerChoose), findsOneWidget);
-      expect(find.text(S.posChooseTable), findsOneWidget);
-      expect(find.text(S.posTableOptionalHint), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text(S.posCustomerChoose)).dy,
-        tester.getTopLeft(find.text(S.posChooseTable)).dy,
-      );
-
-      expect(find.text(S.posOptionalBadge), findsOneWidget);
+      expect(find.text(S.posCustomerChoose), findsNothing);
+      expect(find.text(S.posChooseTable), findsNothing);
+      expect(find.byKey(const Key('pos-cart-header-customer')), findsOneWidget);
+      expect(find.byKey(const Key('pos-cart-header-table')), findsOneWidget);
+      expect(find.byKey(const Key('pos-cart-header-note')), findsOneWidget);
+      final header = tester.getRect(find.text(S.posCartTitle));
+      for (final action in [
+        'pos-cart-header-customer',
+        'pos-cart-header-table',
+        'pos-cart-header-note',
+      ]) {
+        final rect = tester.getRect(find.byKey(Key(action)));
+        expect((rect.center.dy - header.center.dy).abs(), lessThan(20));
+      }
+      expect(find.text(S.posOptionalBadge), findsNothing);
       expect(
         tester
             .widget<FilledButton>(find.byKey(const Key('pos-checkout')))
@@ -428,8 +437,8 @@ void main() {
     await _pump(tester, _state(withCart: true, tables: const []));
 
     _expectNoException(tester);
-    expect(find.text(S.posNoTables), findsOneWidget);
-    expect(find.text(S.posNoTablesHint), findsOneWidget);
+    expect(find.byTooltip(S.posNoTables), findsOneWidget);
+    expect(find.text(S.posNoTablesHint), findsNothing);
   });
 
   testWidgets('a table load failure keeps the basket retryable', (
@@ -447,8 +456,8 @@ void main() {
     );
 
     _expectNoException(tester);
-    expect(find.text(S.posTablesLoadFailed), findsOneWidget);
-    expect(find.text(S.retry), findsOneWidget);
+    expect(find.byTooltip(S.posTablesLoadFailed), findsOneWidget);
+    expect(find.text(S.retry), findsNothing);
   });
 
   testWidgets('a narrow counter keeps the catalog and opens the basket sheet', (
@@ -476,6 +485,179 @@ void main() {
     expect(opened, isTrue);
   });
 
+  testWidgets('every part of the floating cart bar opens the basket', (
+    tester,
+  ) async {
+    _setViewport(tester, 390, 844);
+    var openCount = 0;
+
+    await _pump(tester, _state(withCart: true), onOpenCart: () => openCount++);
+
+    _expectNoException(tester);
+    final bar = tester.getRect(find.byKey(const Key('pos-cart-bar')));
+    await tester.tapAt(Offset(bar.left + 16, bar.center.dy));
+    await tester.pump();
+    expect(openCount, 1);
+
+    await tester.tap(find.text(S.posViewCart));
+    await tester.pump();
+    expect(openCount, 2);
+  });
+
+  testWidgets('basket customer, table and note actions sit beside its title', (
+    tester,
+  ) async {
+    _setViewport(tester, 1024, 768);
+    var customerChosen = false;
+    var tableChosen = false;
+    var noteSaved = '';
+
+    await _pump(
+      tester,
+      _state(withCart: true),
+      onChooseCustomer: () => customerChosen = true,
+      onChooseTable: () => tableChosen = true,
+      onNoteChanged: (value) => noteSaved = value,
+    );
+
+    _expectNoException(tester);
+    final title = tester.getRect(find.text(S.posCartTitle));
+    for (final action in [
+      'pos-cart-header-customer',
+      'pos-cart-header-table',
+      'pos-cart-header-note',
+    ]) {
+      final rect = tester.getRect(find.byKey(Key(action)));
+      expect((rect.center.dy - title.center.dy).abs(), lessThan(20));
+      expect(rect.left, greaterThan(title.right));
+      expect(rect.height, 40);
+    }
+    final noteRect = tester.getRect(
+      find.byKey(const Key('pos-cart-header-note')),
+    );
+    final clearCartRect = tester.getRect(
+      find.byKey(const Key('pos-clear-cart-button')),
+    );
+    expect(clearCartRect.width, 40);
+    expect(clearCartRect.height, 40);
+    expect(clearCartRect.left - noteRect.right, greaterThanOrEqualTo(4));
+    expect(clearCartRect.center.dy, closeTo(noteRect.center.dy, 1));
+
+    await tester.tap(find.byKey(const Key('pos-cart-header-customer')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('pos-cart-header-table')));
+    await tester.pump();
+    expect(customerChosen, isTrue);
+    expect(tableChosen, isTrue);
+
+    await tester.tap(find.byKey(const Key('pos-cart-header-note')));
+    await tester.pumpAndSettle();
+    final noteField = find.byKey(const Key('pos-order-note-dialog-field'));
+    expect(noteField, findsOneWidget);
+    await tester.enterText(noteField, 'Less ice');
+    await tester.tap(find.byKey(const Key('pos-order-note-save')));
+    await tester.pumpAndSettle();
+    expect(noteSaved, 'Less ice');
+  });
+
+  testWidgets('portrait tablet keeps the menu grid at its original size', (
+    tester,
+  ) async {
+    _setViewport(tester, 800, 1280);
+
+    await _pump(tester, _state(withCart: true));
+
+    _expectNoException(tester);
+    expect(find.text(S.posViewCart), findsOneWidget);
+    final grid = tester.widget<GridView>(find.byType(GridView).first);
+    final delegate =
+        grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(delegate.crossAxisCount, 3);
+    expect(delegate.mainAxisExtent, 264);
+  });
+
+  testWidgets('tablet basket displays current order products in two columns', (
+    tester,
+  ) async {
+    _setViewport(tester, 1024, 768);
+
+    await _pump(tester, _state(withCart: true));
+
+    _expectNoException(tester);
+    final orderGrid = find.byKey(
+      const PageStorageKey<String>('pos-cart-lines'),
+    );
+    final delegate =
+        tester.widget<GridView>(orderGrid).gridDelegate
+            as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(delegate.crossAxisCount, 2);
+    expect(delegate.mainAxisExtent, 104);
+    final latteCard = find.byKey(const Key('pos-cart-line-p-latte||'));
+    expect(latteCard, findsOneWidget);
+    expect(find.byKey(const Key('pos-cart-line-p-mocha||')), findsOneWidget);
+    final image = tester.widget<AdminNetworkThumb>(
+      find.descendant(of: latteCard, matching: find.byType(AdminNetworkThumb)),
+    );
+    expect(image.size, 48);
+  });
+
+  testWidgets('wide basket keeps two product columns and header actions', (
+    tester,
+  ) async {
+    _setViewport(tester, 1800, 1100);
+
+    await _pump(tester, _state(withCart: true, withCustomer: true));
+
+    _expectNoException(tester);
+    expect(find.text('منى'), findsOneWidget);
+    expect(find.byKey(const Key('pos-cart-header-customer')), findsOneWidget);
+    expect(find.byKey(const Key('pos-cart-header-table')), findsOneWidget);
+    expect(find.byKey(const Key('pos-cart-header-note')), findsOneWidget);
+  });
+
+  testWidgets('phone-sized basket keeps the three actions in its header', (
+    tester,
+  ) async {
+    _setViewport(tester, 390, 844);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeClass.light(),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 358,
+              height: 760,
+              child: PosCartPanel(
+                state: _state(withCart: true, withCustomer: true),
+                onIncrement: (_) {},
+                onDecrement: (_) {},
+                onRemove: (_) {},
+                onClear: () {},
+                onChooseCustomer: () {},
+                onClearCustomer: () {},
+                onChooseTable: () {},
+                onClearTable: () {},
+                onRefreshTables: () {},
+                onNoteChanged: (_) {},
+                onPaymentModeChanged: (_) {},
+                onSplitCashChanged: (_) {},
+                onSplitCardChanged: (_) {},
+                onCheckout: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    _expectNoException(tester);
+    expect(find.byKey(const Key('pos-cart-header-customer')), findsOneWidget);
+    expect(find.byKey(const Key('pos-cart-header-table')), findsOneWidget);
+    expect(find.byKey(const Key('pos-cart-header-note')), findsOneWidget);
+    expect(find.text('منى'), findsOneWidget);
+  });
+
   testWidgets('a tablet landscape keeps the menu and basket side by side', (
     tester,
   ) async {
@@ -489,7 +671,7 @@ void main() {
     final grid = tester.widget<GridView>(find.byType(GridView).first);
     final delegate =
         grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
-    expect(delegate.crossAxisCount, 3);
+    expect(delegate.crossAxisCount, 2);
   });
 
   testWidgets('an empty narrow basket hides the floating bar', (tester) async {
@@ -601,24 +783,31 @@ void main() {
       expect(find.text(S.posCashChangeLabel), findsOneWidget);
       expect(
         tester.widget<TextField>(cashReceived).decoration?.suffixIcon,
-        isNull,
+        isA<Padding>(),
       );
-      expect(
-        find.ancestor(
-          of: cashReceived,
-          matching: find.byType(CurrencyInputRow),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        tester.getSize(cashReceived).height,
-        tester.getSize(cashChange).height,
-      );
+      final receivedRect = tester.getRect(cashReceived);
+      final changeRect = tester.getRect(cashChange);
+      expect(receivedRect.height, 48);
+      expect(changeRect.height, 40);
+      expect(changeRect.top, receivedRect.top);
+      expect(changeRect.bottom, lessThan(receivedRect.bottom));
+      expect(tester.getSize(cashChange).height, 40);
       expect(
         tester
             .widget<Text>(find.byKey(const Key('pos-cash-change-value')))
             .data,
         contains(localizeDigits('30.00')),
+      );
+      final changeLabel = tester.getRect(find.text(S.posCashChangeLabel));
+      final receivedLabel = tester.getRect(find.text(S.posCashReceivedLabel));
+      expect(
+        (changeLabel.center.dy - receivedLabel.center.dy).abs(),
+        lessThan(2),
+      );
+      expect(changeLabel.bottom, lessThan(tester.getTopLeft(cashChange).dy));
+      expect(
+        tester.getSize(cashReceived).width,
+        closeTo(tester.getSize(cashChange).width, 1),
       );
     },
   );

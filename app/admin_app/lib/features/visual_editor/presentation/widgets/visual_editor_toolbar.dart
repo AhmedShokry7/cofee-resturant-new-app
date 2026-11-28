@@ -731,30 +731,35 @@ class EditorScreenSizeSelector extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (final device in PreviewDevice.values)
-          Tooltip(
-            message: device.label,
-            child: InkWell(
-              onTap: () => onSelected(device),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: selected == device
-                      ? (dark
-                            ? AppColor.darkSurfaceContainer
-                            : AppColor.adminAccentSurface)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Icon(
-                  device.icon,
-                  size: AppDimensions.iconSizeSm,
-                  color: selected == device
-                      ? (dark ? AppColor.secondaryColor : AppColor.adminAccent)
-                      : muted,
+          Semantics(
+            container: true,
+            child: Tooltip(
+              message: device.label,
+              child: InkWell(
+                onTap: () => onSelected(device),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected == device
+                        ? (dark
+                              ? AppColor.darkSurfaceContainer
+                              : AppColor.adminAccentSurface)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Icon(
+                    device.icon,
+                    size: AppDimensions.iconSizeSm,
+                    color: selected == device
+                        ? (dark
+                              ? AppColor.secondaryColor
+                              : AppColor.adminAccent)
+                        : muted,
+                  ),
                 ),
               ),
             ),
@@ -960,17 +965,20 @@ class EditorIconBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xs),
-          child: Icon(
-            icon,
-            size: AppDimensions.iconSizeSm,
-            color: onTap == null ? muted.withAlpha(100) : muted,
+    return Semantics(
+      container: true,
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xs),
+            child: Icon(
+              icon,
+              size: AppDimensions.iconSizeSm,
+              color: onTap == null ? muted.withAlpha(100) : muted,
+            ),
           ),
         ),
       ),

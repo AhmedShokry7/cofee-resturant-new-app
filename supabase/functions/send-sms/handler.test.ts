@@ -8,11 +8,11 @@ import {
   deliverSms,
   handleSmsRequest,
   parseSmsRequest,
+  type SmsDeps,
+  type SmsRequest,
   smsTextOf,
   verifyHookPayload,
   webhookKeyOf,
-  type SmsDeps,
-  type SmsRequest,
 } from "./handler.ts";
 import {
   destinationOf,
@@ -20,6 +20,7 @@ import {
   sendSms,
   type SmsMessage,
 } from "../_shared/infobip.ts";
+import { sendSms as sendFourJawalySms } from "../_shared/fourjawaly.ts";
 
 /// A 32-byte secret in the base64 form the dashboard generates.
 const SECRET = "JclN8JPCT/A4c21ISz18aNo/PJTvjD36/6F6hGnMTKs=";
@@ -94,9 +95,13 @@ function makeDeps(
       sent.push(message);
       return options.result ?? { ok: true, messageId: "777" };
     },
+    async sendFourJawaly(apiKey, apiSecret, message) {
+      keys.push(`${apiKey}@${apiSecret}`);
+      sent.push(message);
+      return options.result ?? { ok: true, messageId: "777" };
+    },
   };
 }
-
 
 // --- the signature -----------------------------------------------------------
 
@@ -104,7 +109,11 @@ Deno.test("a request signed by this project is accepted and delivers", async () 
   const body = hookBody();
   const deps = makeDeps();
   const response = await handleSmsRequest(
-    new Request(HOOK_URL, { method: "POST", body, headers: await signedHeaders(body) }),
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
     deps,
   );
   assertEquals(response.status, 200);
@@ -118,7 +127,11 @@ Deno.test("a request signed with another secret is refused before the provider",
   const other = "0IM2z8BpYQnEjO7yL3oE4cG9ZpF1sW2vX6hN8kR0tYs=";
   const deps = makeDeps();
   const response = await handleSmsRequest(
-    new Request(HOOK_URL, { method: "POST", body, headers: await signedHeaders(body, other) }),
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body, other),
+    }),
     deps,
   );
   assertEquals(response.status, 401);
@@ -155,7 +168,11 @@ Deno.test("a captured request is refused once it is old", async () => {
 Deno.test("an unsigned request is refused", async () => {
   const deps = makeDeps();
   const response = await handleSmsRequest(
-    new Request(HOOK_URL, { method: "POST", body: hookBody(), headers: { "content-type": "application/json" } }),
+    new Request(HOOK_URL, {
+      method: "POST",
+      body: hookBody(),
+      headers: { "content-type": "application/json" },
+    }),
     deps,
   );
   assertEquals(response.status, 401);
@@ -166,7 +183,11 @@ Deno.test("a missing hook secret refuses every request", async () => {
   const body = hookBody();
   const deps = makeDeps({ env: { SEND_SMS_HOOK_SECRET: undefined } });
   const response = await handleSmsRequest(
-    new Request(HOOK_URL, { method: "POST", body, headers: await signedHeaders(body) }),
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
     deps,
   );
   assertEquals(response.status, 401);
@@ -205,7 +226,8 @@ Deno.test("verification names a replay apart from a wrong key", async () => {
   const other = "0IM2z8BpYQnEjO7yL3oE4cG9ZpF1sW2vX6hN8kR0tYs=";
   const wrongKey = await signedHeaders(body, other);
   assertEquals(
-    (await verifyHookPayload(body, wrongKey, SECRET) as { error: string }).error,
+    (await verifyHookPayload(body, wrongKey, SECRET) as { error: string })
+      .error,
     "signature_mismatch",
   );
 });
@@ -230,7 +252,10 @@ Deno.test("an empty or foreign destination is refused", () => {
 Deno.test("a code that is not digits is refused outright", () => {
   // The text goes out under a registered sender ID, so nothing that is not a
   // code may be composed into it.
-  assertEquals(parseSmsRequest({ user: { phone: PHONE }, sms: { otp: "" } }), null);
+  assertEquals(
+    parseSmsRequest({ user: { phone: PHONE }, sms: { otp: "" } }),
+    null,
+  );
   assertEquals(
     parseSmsRequest({
       user: { phone: PHONE },
@@ -252,7 +277,11 @@ Deno.test("a signed body without the two fields is a 400, not a send", async () 
   const body = JSON.stringify({ user: {}, sms: {} });
   const deps = makeDeps();
   const response = await handleSmsRequest(
-    new Request(HOOK_URL, { method: "POST", body, headers: await signedHeaders(body) }),
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
     deps,
   );
   assertEquals(response.status, 400);
@@ -301,6 +330,30 @@ Deno.test("the sender ID is passed when the account has one", async () => {
   assertEquals(bare.sent[0].sender, null);
 });
 
+Deno.test("4Jawaly is selected only when explicitly configured", async () => {
+  const deps = makeDeps({
+    env: {
+      SMS_PROVIDER: "4jawaly",
+      FOURJAWALY_API_KEY: "jawaly-key",
+      FOURJAWALY_API_SECRET: "jawaly-secret",
+      FOURJAWALY_SENDER: "ApprovedSender",
+    },
+  });
+  const outcome = await deliverSms(request, deps);
+  assertEquals(outcome.status, 200);
+  assertEquals(deps.keys, ["jawaly-key@jawaly-secret"]);
+  assertEquals(deps.sent[0].sender, "ApprovedSender");
+  assertEquals(deps.sent[0].to, "966501234567");
+});
+
+Deno.test("unknown SMS provider fails closed instead of choosing a gateway", async () => {
+  const deps = makeDeps({ env: { SMS_PROVIDER: "unknown" } });
+  const outcome = await deliverSms(request, deps);
+  assertEquals(outcome.status, 503);
+  assertEquals(outcome.body.error, "sms_provider_not_supported");
+  assertEquals(deps.sent.length, 0);
+});
+
 Deno.test("a provider refusal is answered as a failure", async () => {
   const deps = makeDeps({
     result: { ok: false, error: "infobip 400: invalid destination address" },
@@ -320,7 +373,11 @@ Deno.test("the answer never repeats the credential", async () => {
     result: { ok: false, error: "infobip 401: unauthorized" },
   });
   const response = await handleSmsRequest(
-    new Request(HOOK_URL, { method: "POST", body, headers: await signedHeaders(body) }),
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
     deps,
   );
   const text = await response.text();
@@ -339,7 +396,13 @@ Deno.test("the provider call is one JSON POST with the key only in the App heade
     (input, init) => {
       calls.push({ url: String(input), init: init ?? {} });
       return Promise.resolve(
-        new Response(JSON.stringify({ smsCount: 1, messageId: 777 }), { status: 200 }),
+        new Response(
+          JSON.stringify({
+            smsCount: 1,
+            messages: [{ status: { name: "MESSAGE_SENT" }, messageId: 777 }],
+          }),
+          { status: 200 },
+        ),
       );
     },
   );
@@ -370,7 +433,10 @@ Deno.test("a sender the account does not override is left out of the body", asyn
 Deno.test("the key is only ever sent to an Infobip host", () => {
   assertEquals(infobipHostOf("acme.infobip.com"), "acme.infobip.com");
   assertEquals(infobipHostOf("https://acme.infobip.com"), "acme.infobip.com");
-  assertEquals(infobipHostOf("acme.infobip.com/sms/3/messages"), "acme.infobip.com");
+  assertEquals(
+    infobipHostOf("acme.infobip.com/sms/3/messages"),
+    "acme.infobip.com",
+  );
   assertEquals(infobipHostOf("ACME.Infobip.COM"), "acme.infobip.com");
   assertEquals(infobipHostOf("evil.example.com"), null);
   assertEquals(infobipHostOf("acme.infobip.com.evil.example"), null);
@@ -404,7 +470,10 @@ Deno.test("a 200 whose destination was rejected is not reported as sent", async 
           JSON.stringify({
             smsCount: 1,
             messageStatus: [
-              { to: 966501234567, status: { description: "ERROR", name: "error" } },
+              {
+                to: 966501234567,
+                status: { description: "ERROR", name: "error" },
+              },
             ],
           }),
           { status: 200 },
@@ -461,7 +530,10 @@ Deno.test("a non-json provider answer still gives a bounded reason", async () =>
     "infobip-key",
     "acme.infobip.com",
     { to: "966501234567", sender: null, text: "x" },
-    () => Promise.resolve(new Response("<html>503</html>".repeat(40), { status: 503 })),
+    () =>
+      Promise.resolve(
+        new Response("<html>503</html>".repeat(40), { status: 503 }),
+      ),
   );
   assertEquals(result.ok, false);
   assertEquals(result.error!.length <= "infobip 503: ".length + 160, true);
@@ -473,4 +545,76 @@ Deno.test("a destination arrives as bare digits and nothing else passes", () => 
   assertEquals(destinationOf("+96650123456789012345"), null);
   assertEquals(destinationOf(""), null);
   assertEquals(destinationOf(undefined), null);
+});
+
+// --- the 4Jawaly client ------------------------------------------------------
+
+Deno.test("4Jawaly gets its Basic credentials and documented SMS body", async () => {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const result = await sendFourJawalySms(
+    "key",
+    "secret",
+    {
+      to: "966501234567",
+      sender: "ApprovedSender",
+      text: "رمز التحقق: 123456",
+    },
+    (input, init) => {
+      calls.push({ url: String(input), init: init ?? {} });
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ success: true, data: { job_ids: [88] } }),
+          {
+            status: 200,
+          },
+        ),
+      );
+    },
+  );
+  assertEquals(result, { ok: true, messageId: "88" });
+  assertEquals(
+    calls[0].url,
+    "https://api-sms.4jawaly.com/api/v1/account/area/sms/send",
+  );
+  const headers = calls[0].init.headers as Record<string, string>;
+  assertEquals(headers.Authorization, `Basic ${btoa("key:secret")}`);
+  const body = JSON.parse(String(calls[0].init.body));
+  assertEquals(body.messages[0], {
+    text: "رمز التحقق: 123456",
+    numbers: ["966501234567"],
+    sender: "ApprovedSender",
+  });
+});
+
+Deno.test("4Jawaly refuses missing credentials and provider errors", async () => {
+  let called = 0;
+  const missing = await sendFourJawalySms(
+    "",
+    "secret",
+    { to: "966501234567", sender: null, text: "x" },
+    () => {
+      called++;
+      return Promise.resolve(new Response("{}"));
+    },
+  );
+  assertEquals(missing, { ok: false, error: "4jawaly_credentials_missing" });
+  assertEquals(called, 0);
+
+  const rejected = await sendFourJawalySms(
+    "key",
+    "secret",
+    { to: "966501234567", sender: null, text: "x" },
+    () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ success: false, message: "not authorized" }),
+          {
+            status: 200,
+          },
+        ),
+      ),
+  );
+  assertEquals(rejected.ok, false);
+  assertEquals(rejected.error, "4jawaly refused: provider_error");
+  assertEquals(rejected.error?.includes("secret"), false);
 });

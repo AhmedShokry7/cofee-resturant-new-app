@@ -162,6 +162,14 @@ class AddressesCubit extends Cubit<AddressesState> {
   Future<String?> setDefaultAddress(String id) =>
       _write(() => _editor.setDefault(state.addresses, id));
 
+  /// Mirrors a successful edit made from checkout into the address book.
+  /// The checkout cubit has already persisted the change through the same
+  /// repository, so this only reconciles the second in-memory view.
+  void adoptCheckoutAddresses(List<AddressModel> addresses) {
+    if (listEquals(state.addresses, addresses)) return;
+    emit(state.copyWith(addresses: addresses));
+  }
+
   /// Runs one address write, shows its result, and says whether it succeeded.
   ///
   /// [busy] is the copy a second, queued write answers with: the editor awaits

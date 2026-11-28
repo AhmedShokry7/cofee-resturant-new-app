@@ -16,6 +16,8 @@ class AdminRecordGrid extends StatelessWidget {
     required this.itemCount,
     required this.cardExtent,
     required this.itemBuilder,
+    this.idealCardWidth = AppDimensions.recordCardIdealWidth,
+    this.maxColumns = AppDimensions.recordCardMaxColumns,
   });
 
   /// عدد البطاقات المعروضة بعد البحث.
@@ -26,14 +28,14 @@ class AdminRecordGrid extends StatelessWidget {
   final double Function(double cardWidth) cardExtent;
 
   final Widget Function(BuildContext context, int index) itemBuilder;
+  final double idealCardWidth;
+  final int maxColumns;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final width = constraints.maxWidth;
-      final columns = (width / AppDimensions.recordCardIdealWidth)
-          .floor()
-          .clamp(1, AppDimensions.recordCardMaxColumns);
+      final columns = (width / idealCardWidth).floor().clamp(1, maxColumns);
       final cardWidth = (width - (columns - 1) * AppSpacing.md) / columns;
 
       return GridView.builder(
