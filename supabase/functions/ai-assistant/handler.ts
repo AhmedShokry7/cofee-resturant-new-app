@@ -41,7 +41,9 @@ import {
 const MAX_MESSAGES = 20;
 const MAX_CONTENT_CHARS = 4000;
 const MAX_TOTAL_CHARS = 12000;
-const REQUEST_TIMEOUT_MS = 15000;
+// Reasoning Flash models can exceed 15s even for short Arabic replies. The
+// app-side timeout must be longer than this or it abandons the API first.
+const REQUEST_TIMEOUT_MS = 30000;
 /** How long the counter may take before the request is treated as a failure. */
 const QUOTA_TIMEOUT_MS = 3000;
 
@@ -337,6 +339,25 @@ function jsonResponse(body: unknown, status = 200): Response {
     status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+/**
+ * Names the reason a provider key test failed, so the admin sees whether the
+ * key, the model, the URL, or the provider's own availability is at fault.
+ * A provider outage must not be reported as a rejected key.
+ */
+export function providerTestFailure(
+  result: { status?: number; failure?: string },
+): { status: number; error: string } {
+  if (result.failure === "timeout") return { status: 504, error: "provider_timeout" };
+  if (result.failure === "network_error") return { status: 502, error: "provider_unreachable" };
+  if (result.failure === "empty_response") return { status: 422, error: "provider_empty_response" };
+  const upstream = result.status ?? 0;
+  if (upstream === 401 || upstream === 403) return { status: 422, error: "provider_rejected_key" };
+  if (upstream === 404) return { status: 422, error: "provider_model_unavailable" };
+  if (upstream === 429) return { status: 429, error: "provider_rate_limited" };
+  if (upstream >= 500) return { status: 503, error: "provider_unavailable" };
+  return { status: 422, error: "provider_settings_rejected" };
 }
 
 /** Remove likely identifiers before an opted-in question enters the gap log. */
@@ -1256,7 +1277,8 @@ export async function handleRequest(
       status: result.status,
       providerFailure: result.failure,
     });
-    return jsonResponse({ ok: false, error: "provider_rejected_key" }, 422);
+    const failure = providerTestFailure(result);
+    return jsonResponse({ ok: false, error: failure.error }, failure.status);
   }
 
   const rawMessages = body?.messages;

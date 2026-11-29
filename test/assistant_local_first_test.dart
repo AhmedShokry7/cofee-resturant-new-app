@@ -17,6 +17,7 @@ import 'package:new_coffee/features/assistant/data/assistant_intents.dart';
 import 'package:new_coffee/features/assistant/data/assistant_memory.dart';
 import 'package:new_coffee/features/assistant/data/assistant_snapshot.dart';
 import 'package:new_coffee/features/assistant/data/model/chat_message.dart';
+import 'package:new_coffee/features/assistant/data/llm/llm_client.dart';
 import 'package:new_coffee/features/assistant/presentation/manager/assistant/assistant_cubit.dart';
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
@@ -30,6 +31,20 @@ import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
 import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
+
+class _UnavailableLlmClient implements LlmClient {
+  @override
+  Future<LlmReply?> complete({
+    required String system,
+    required List<Map<String, String>> history,
+    required String query,
+    String questionKey = '',
+    bool learn = true,
+    bool personal = false,
+    bool webSearch = false,
+    bool captureKnowledgeGap = false,
+  }) async => null;
+}
 
 /// A catalogue that takes its time, like a real one on a phone.
 class _SlowCatalog implements CatalogRepository {
@@ -220,12 +235,19 @@ void main() {
           const MockProductRepository(),
           delay: const Duration(milliseconds: 10),
         );
-        final cubit = AssistantCubit(catalog: catalog, orders: _NoOrders());
+        final cubit = AssistantCubit(
+          catalog: catalog,
+          orders: _NoOrders(),
+          llmClient: _UnavailableLlmClient(),
+        );
         addTearDown(cubit.close);
         await cubit.start();
         await Future<void>.delayed(const Duration(milliseconds: 50));
 
         await cubit.sendMessage('عايز اشرب ايه');
+        for (var attempt = 0; attempt < 100 && cubit.state.typing; attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
 
         final answer = cubit.state.messages.last;
         expect(answer.role, MessageRole.assistant);

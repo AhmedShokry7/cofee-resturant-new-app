@@ -59,7 +59,11 @@ class KitchenMetricsCards extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final columns = width < AppBreakpoints.kitchenMetricsGrid ? 2 : 4;
+        final viewportWidth = MediaQuery.sizeOf(context).width;
+        final columns =
+            viewportWidth < AppBreakpoints.kitchenMetricsGrid && width < 600
+            ? 2
+            : 4;
         const spacing = 13.0;
         final cardWidth = (width - spacing * (columns - 1)) / columns;
         return Wrap(

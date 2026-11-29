@@ -71,16 +71,15 @@ class ThemeClass {
         thickness: AppSizes.px1,
         space: AppSizes.px1,
       ),
-      iconTheme: IconThemeData(
-        color: AppColor.greyColor,
-        size: AppIconSize.xl,
-      ),
+      iconTheme: IconThemeData(color: AppColor.greyColor, size: AppIconSize.xl),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
           foregroundColor: AppColor.greyColor,
           minimumSize: Size.square(AppDimensions.tapTargetMin),
           padding: const EdgeInsets.all(AppSpacing.sm),
-          shape: RoundedRectangleBorder(borderRadius: controlShape.borderRadius),
+          shape: RoundedRectangleBorder(
+            borderRadius: controlShape.borderRadius,
+          ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -263,15 +262,15 @@ class ThemeClass {
 
     final colorScheme = ColorScheme.dark(
       primary: AppColor.primaryColor,
-      onPrimary: AppColor.whiteColor,
+      onPrimary: AppColor.darkText,
       primaryContainer: AppColor.darkCard,
       onPrimaryContainer: AppColor.darkText,
       secondary: AppColor.secondryColor,
-      onSecondary: AppColor.whiteColor,
+      onSecondary: AppColor.darkText,
       tertiary: AppColor.successColor,
-      onTertiary: AppColor.whiteColor,
+      onTertiary: AppColor.darkText,
       error: AppColor.errorColor,
-      onError: AppColor.whiteColor,
+      onError: AppColor.darkText,
       surface: AppColor.darkSurface,
       onSurface: onSurface,
       surfaceContainerHighest: AppColor.darkCard,
@@ -334,13 +333,15 @@ class ThemeClass {
           foregroundColor: AppColor.darkTextSecondary,
           minimumSize: Size.square(AppDimensions.tapTargetMin),
           padding: const EdgeInsets.all(AppSpacing.sm),
-          shape: RoundedRectangleBorder(borderRadius: controlShape.borderRadius),
+          shape: RoundedRectangleBorder(
+            borderRadius: controlShape.borderRadius,
+          ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColor.primaryColor,
-          foregroundColor: AppColor.whiteColor,
+          foregroundColor: AppColor.darkText,
           disabledBackgroundColor: AppColor.darkCard,
           disabledForegroundColor: AppColor.darkTextSecondary,
           elevation: AppElevation.flat,
@@ -353,7 +354,7 @@ class ThemeClass {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColor.primaryColor,
-          foregroundColor: AppColor.whiteColor,
+          foregroundColor: AppColor.darkText,
           disabledBackgroundColor: AppColor.darkCard,
           disabledForegroundColor: AppColor.darkTextSecondary,
           minimumSize: const Size(0, AppDimensions.buttonHeight),
@@ -458,7 +459,7 @@ class ThemeClass {
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColor.secondryColor,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
-          color: AppColor.whiteColor,
+          color: AppColor.darkText,
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -493,7 +494,7 @@ class ThemeClass {
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return AppColor.whiteColor;
+            return AppColor.darkText;
           }
           return AppColor.darkTextSecondary;
         }),

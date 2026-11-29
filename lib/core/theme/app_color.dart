@@ -9,13 +9,21 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 class AppColor {
   // Brand
   static const Color primaryDefault = Color(0xff1D4ED8);
-  static Color primaryColor = primaryDefault;
+  static const Color darkPrimaryColor = Color(0xff267660);
+  static Color _lightPrimaryColor = primaryDefault;
+  static Color get primaryColor =>
+      isDarkMode ? darkPrimaryColor : _lightPrimaryColor;
+  static set primaryColor(Color value) => _lightPrimaryColor = value;
 
   /// The lighter half of the brand gradient every primary button ends on.
-  static const Color primaryColorEnd = Color(0xff2563EB);
+  static const Color _lightPrimaryColorEnd = Color(0xff2563EB);
+  static Color get primaryColorEnd =>
+      isDarkMode ? darkPrimaryColor : _lightPrimaryColorEnd;
 
   /// The pressed, header and text-on-tint end of the brand.
-  static const Color primaryColorDeep = Color(0xff1E40AF);
+  static const Color _lightPrimaryColorDeep = Color(0xff1E40AF);
+  static Color get primaryColorDeep =>
+      isDarkMode ? darkPrimaryColor : _lightPrimaryColorDeep;
 
   /// The brand at 6% strength: a selected row, a soft chip, a tinted header.
   /// Defined as a dark-aware getter in the neutrals section below.
@@ -100,7 +108,8 @@ class AppColor {
   static const Color subtleOverlay = Color(0x11000000);
 
   // State
-  static const greenColor = Color.fromARGB(255, 1, 116, 1);
+  static const greenDefault = Color.fromARGB(255, 1, 116, 1);
+  static Color get greenColor => isDarkMode ? darkPrimaryColor : greenDefault;
 
   /// A completed action, such as an item landing in the cart. The pair is the
   /// same green, ending lighter, that the primary button uses for blue.
@@ -126,10 +135,10 @@ class AppColor {
       isDarkMode ? darkSurface : const Color(0xffF7F7F7);
 
   // Dark mode
-  static const darkBackground = Color(0xff121212);
-  static const darkSurface = Color(0xff1E1E1E);
-  static const darkCard = Color(0xff2C2C2C);
+  static const darkBackground = Color(0xff111827);
+  static const darkSurface = Color(0xff1B2432);
+  static const darkCard = Color(0xff1B2432);
   static const darkBorder = Color(0xff3A3A3A);
-  static const darkText = Color(0xffE0E0E0);
-  static const darkTextSecondary = Color(0xff9E9E9E);
+  static const darkText = Color(0xffF2F4F7);
+  static const darkTextSecondary = Color(0xffAAB3C0);
 }

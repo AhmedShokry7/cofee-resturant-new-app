@@ -3769,6 +3769,26 @@ class S {
       _ar ? 'مقالات المعرفة' : 'Knowledge articles';
   static String get aiKnowledgeRepliesTab =>
       _ar ? 'أسلوب الردود' : 'Response behavior';
+  static String get aiKnowledgeSettingsHint =>
+      _ar ? 'النموذج والمفاتيح وحالة التشغيل' : 'Model, keys and running state';
+  static String get aiKnowledgeArticlesNavHint => _ar
+      ? 'ما يعرفه المساعد عن الكافيه وخدماته'
+      : 'What the assistant knows about the café';
+  static String get aiKnowledgeRepliesNavHint => _ar
+      ? 'طريقة كلام المساعد وأمثلة جاهزة'
+      : 'How the assistant talks, with ready examples';
+  static String get aiKnowledgeFreeTier => _ar ? 'مجاني بحدود' : 'Free tier';
+  static String get aiKnowledgePaidTier => _ar ? 'مدفوع' : 'Paid';
+  static String get aiKnowledgeCustomTier =>
+      _ar ? 'مزود مخصص' : 'Custom provider';
+  static String get aiKnowledgeSuggestedModels =>
+      _ar ? 'نماذج مقترحة' : 'Suggested models';
+  static String get aiKnowledgeEnableTitle =>
+      _ar ? 'تشغيل المساعد' : 'Assistant on';
+  static String get aiKnowledgeEnableHint => _ar
+      ? 'أوقفه مؤقتًا دون حذف الإعدادات'
+      : 'Pause it without deleting settings';
+  static String get aiKnowledgeArticleInactive => _ar ? 'موقوف' : 'Paused';
   static String get aiKnowledgeReady =>
       _ar ? 'المساعد جاهز للإعداد الحالي' : 'Assistant configuration is ready';
   static String get aiKnowledgeStatus =>
@@ -3797,6 +3817,8 @@ class S {
       : 'No key has been added for this channel';
   static String get aiKnowledgeLegacyKeyMissing =>
       _ar ? 'لم يُضف مفتاح للمزود بعد' : 'No provider key has been added';
+  static String get aiKnowledgeKeysTitle =>
+      _ar ? 'مفاتيح المزود' : 'Provider keys';
   static String get aiKnowledgeKeySecurityNote => _ar
       ? 'يُحفظ كل مفتاح على الخادم في خزنة آمنة ولا يمكن عرضه بعد الحفظ. ترك الحقل فارغًا يحتفظ بالمفتاح الحالي. عند تفعيل استخدام مفتاح القناة وعدم ضبطه، لن يُستخدم مفتاح بديل.'
       : 'Each key is stored server-side in a secure vault and cannot be viewed again. Leave a field blank to keep its current key. If a channel is set to use its key but none is configured, no other key is used as a fallback.';
@@ -3823,6 +3845,48 @@ class S {
   static String get aiKnowledgeKeyTestFailed => _ar
       ? 'فشل اختبار المفتاح أو إعدادات المزود. راجع المزود والنموذج والرابط.'
       : 'The key or provider settings could not be verified. Check the provider, model, and URL.';
+
+  /// Maps the server's key-test failure code to the cause the admin can act on.
+  static String aiKnowledgeKeyTestReason(String code) {
+    switch (code) {
+      case 'provider_rejected_key':
+        return _ar
+            ? 'المزود رفض المفتاح. تأكد إن المفتاح منسوخ كامل وإنه شغال ومفعّل للنموذج.'
+            : 'The provider rejected the key. Make sure it is copied in full and active for this model.';
+      case 'provider_model_unavailable':
+        return _ar
+            ? 'النموذج المكتوب غير متاح عند المزود. راجع اسم النموذج.'
+            : 'The model is not available at the provider. Check the model name.';
+      case 'provider_unavailable':
+        return _ar
+            ? 'خدمة المزود مشغولة حاليًا، والمفتاح لم يُرفض. جرّب بعد دقائق.'
+            : 'The provider is busy right now and the key was not rejected. Try again in a few minutes.';
+      case 'provider_rate_limited':
+        return _ar
+            ? 'وصلت لحد الاستخدام المسموح عند المزود. جرّب بعد قليل.'
+            : 'The provider usage limit was reached. Try again shortly.';
+      case 'provider_timeout':
+        return _ar
+            ? 'المزود تأخر في الرد. جرّب مرة تانية.'
+            : 'The provider took too long to respond. Try again.';
+      case 'provider_unreachable':
+        return _ar
+            ? 'تعذر الوصول إلى رابط المزود. راجع الرابط.'
+            : 'The provider URL could not be reached. Check the URL.';
+      case 'provider_empty_response':
+      case 'provider_settings_rejected':
+        return _ar
+            ? 'المزود رفض الطلب أو رجع ردًا فارغًا. راجع النموذج والرابط.'
+            : 'The provider rejected the request or sent an empty reply. Check the model and URL.';
+      case 'invalid_provider_settings':
+        return _ar
+            ? 'إعدادات المزود غير صالحة. الرابط لازم يكون https عام.'
+            : 'The provider settings are invalid. The URL must be a public https address.';
+      default:
+        return aiKnowledgeKeyTestFailed;
+    }
+  }
+
   static String get aiUsageTitle => _ar
       ? 'استهلاك المساعد خلال آخر 30 يومًا'
       : 'Assistant usage · last 30 days';

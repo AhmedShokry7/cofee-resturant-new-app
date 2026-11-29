@@ -348,8 +348,9 @@ abstract final class AppBreakpoints {
   /// صفحات السجلات تتحول إلى كانفس قابل للتمرير بدل العمود الممتد.
   static const double pageCanvas = 700.0;
 
-  /// بطاقات مقاييس المطبخ تصير عمودين؛ بطاقاتها أعرض من بقية الشبكات.
-  static const double kitchenMetricsGrid = 760.0;
+  /// مساحة الهاتف الضيقة فقط تجعل مقاييس المطبخ عمودين؛ على التابلت تصطف
+  /// المقاييس الأربعة في صف واحد.
+  static const double kitchenMetricsGrid = 600.0;
 
   /// النافذة تعتبر واسعة: بطاقات المقاييس تصير عمودين والديالوج العريض يصغر.
   static const double wideLayout = 900.0;

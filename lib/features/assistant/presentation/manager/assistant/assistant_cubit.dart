@@ -494,7 +494,8 @@ class AssistantCubit extends Cubit<AssistantState> {
     final apiOwnsInformationalReply =
         reading.wantsLanguageModel ||
         reading.subject == SentenceSubject.shopFact ||
-        reading.subject == SentenceSubject.menuItem ||
+        (reading.subject == SentenceSubject.menuItem &&
+            !AssistantEngine.asksPrice(text)) ||
         reading.subject == SentenceSubject.recommendation;
     if (apiOwnsInformationalReply && llmAvailable) {
       // The canned line is kept in the pocket: it answers this question only

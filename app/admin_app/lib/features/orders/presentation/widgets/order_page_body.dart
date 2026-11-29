@@ -76,44 +76,49 @@ class _OrderPageBodyState extends State<OrderPageBody> {
             ),
             const SizedBox(height: AppSizes.px16),
           ];
-          final directory = RefreshIndicator(
-            onRefresh: widget.onRefresh,
-            child: OrderDirectory(
-              orders: widget.orders,
-              branches: widget.branches,
-              search: widget.search,
-              canManage: widget.canManage,
-              onSearchChanged: widget.onSearchChanged,
-              filters: _filters,
-              onFiltersChanged: (value) => setState(() => _filters = value),
-              onChangeStatus: widget.onChangeStatus,
-              statusRules: widget.statusRules,
-              onOpen: widget.onOpen,
-              onExport: widget.onExport,
-              exporting: widget.exporting,
-            ),
+          final directory = OrderDirectory(
+            orders: widget.orders,
+            branches: widget.branches,
+            search: widget.search,
+            canManage: widget.canManage,
+            onSearchChanged: widget.onSearchChanged,
+            filters: _filters,
+            onFiltersChanged: (value) => setState(() => _filters = value),
+            onChangeStatus: widget.onChangeStatus,
+            statusRules: widget.statusRules,
+            onOpen: widget.onOpen,
+            onExport: widget.onExport,
+            exporting: widget.exporting,
+            scrollablePage:
+                constraints.maxWidth < AppBreakpoints.adminDesktopShell,
           );
 
-          // On shorter screens the header and summary need to scroll with the
-          // directory. On desktop the directory takes every remaining pixel.
-          if (constraints.maxHeight < 720) {
-            final directoryHeight = (constraints.maxHeight - 240)
-                .clamp(420.0, 840.0)
-                .toDouble();
-            return SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ...header,
-                  SizedBox(height: directoryHeight, child: directory),
-                ],
+          // Tablet and mobile keep the complete page in one vertical scroll.
+          // Desktop gives the directory its own viewport beside a fixed header.
+          if (constraints.maxWidth < AppBreakpoints.adminDesktopShell) {
+            return RefreshIndicator(
+              onRefresh: widget.onRefresh,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [...header, directory],
+                ),
               ),
             );
           }
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [...header, Expanded(child: directory)],
+            children: [
+              ...header,
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: widget.onRefresh,
+                  child: directory,
+                ),
+              ),
+            ],
           );
         },
       ),

@@ -57,7 +57,57 @@ class _AiKnowledgeRepositoryFake extends AiKnowledgeRepository {
   ];
 }
 
+class _FailingKeyTestRepository extends _AiKnowledgeRepositoryFake {
+  @override
+  Future<Map<String, dynamic>> testProviderKey({
+    required String channel,
+    required String provider,
+    required String model,
+    required String baseUrl,
+    String? apiKey,
+  }) async => throw const AiProviderKeyTestException('provider_unavailable');
+}
+
 void main() {
+  testWidgets('a failed key test names its real cause beside the channel', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final search = AdminSearchController();
+    addTearDown(search.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 1200,
+            height: 1500,
+            child: AiKnowledgePage(
+              searchController: search,
+              canManage: true,
+              repository: _FailingKeyTestRepository(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final testButton = find.text(S.aiKnowledgeTestKey).first;
+    await tester.ensureVisible(testButton);
+    await tester.tap(testButton);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(S.aiKnowledgeKeyTestReason('provider_unavailable')),
+      findsOneWidget,
+    );
+    expect(find.text(S.aiKnowledgeKeyTestFailed), findsNothing);
+  });
+
   testWidgets('AI knowledge settings and provider usage are visible', (
     tester,
   ) async {

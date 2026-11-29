@@ -139,3 +139,9 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Local Android migration removes Moyasar's deprecated Kotlin Gradle Plugin usage.
+dependency_overrides:
+  moyasar:
+    path: third_party/moyasar
+

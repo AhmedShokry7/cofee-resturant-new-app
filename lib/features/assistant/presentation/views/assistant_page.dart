@@ -71,10 +71,10 @@ class AssistantPage extends StatelessWidget {
         // only spends the provider's quota on a real question.
         llmClient: SupabaseService.isConfigured
             ? const SupabaseLlmClient(
-                // The local answer is already on screen by the time this runs,
-                // so the model is a short addendum, not the answer itself. It
-                // must not keep a page waiting for long.
-                timeout: Duration(seconds: 8),
+                // Some configured reasoning models take longer than a few
+                // seconds. Give the Edge Function time to finish; after this
+                // limit the cubit falls back to its grounded local answer.
+                timeout: Duration(seconds: 35),
               )
             : const HttpLlmClient(LlmConfig()),
         // Both need a live client, not merely a configured one: reading the

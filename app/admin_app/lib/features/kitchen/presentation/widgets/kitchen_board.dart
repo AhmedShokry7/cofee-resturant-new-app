@@ -18,6 +18,7 @@ class KitchenBoard extends StatefulWidget {
   const KitchenBoard({
     super.key,
     required this.tickets,
+    this.scrollTickets = true,
     required this.now,
     required this.canManage,
     required this.showBranch,
@@ -30,6 +31,9 @@ class KitchenBoard extends StatefulWidget {
   });
 
   final List<AdminKitchenTicket> tickets;
+
+  /// False when the page owns vertical scrolling (tablet and compact layouts).
+  final bool scrollTickets;
   final DateTime now;
   final bool canManage;
   final bool showBranch;
@@ -103,8 +107,20 @@ class _KitchenBoardState extends State<KitchenBoard> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= KitchenBoard.wideBreakpoint) {
+        final pageOwnsScroll =
+            MediaQuery.sizeOf(context).width < AppBreakpoints.adminDesktopShell;
+        final useWideBoard =
+            constraints.maxWidth >= KitchenBoard.wideBreakpoint ||
+            (pageOwnsScroll &&
+                constraints.maxWidth >=
+                    AppBreakpoints.adminDesktopShell -
+                        2 *
+                            AppDimensions.pageHorizontalInset(
+                              MediaQuery.sizeOf(context).width,
+                            ));
+        if (useWideBoard) {
           return _WideBoard(
+            scrollTickets: widget.scrollTickets,
             ticketsFor: _ticketsFor,
             now: widget.now,
             canManage: widget.canManage,
@@ -116,6 +132,7 @@ class _KitchenBoardState extends State<KitchenBoard> {
           );
         }
         return _NarrowBoard(
+          scrollTickets: widget.scrollTickets,
           selected: _selected,
           onSelected: (status) {
             setState(() {
@@ -145,6 +162,7 @@ class _KitchenBoardState extends State<KitchenBoard> {
 
 class _WideBoard extends StatelessWidget {
   const _WideBoard({
+    required this.scrollTickets,
     required this.ticketsFor,
     required this.now,
     required this.canManage,
@@ -155,6 +173,7 @@ class _WideBoard extends StatelessWidget {
     required this.onToggleItem,
   });
 
+  final bool scrollTickets;
   final List<AdminKitchenTicket> Function(KitchenTicketStatus status)
   ticketsFor;
   final DateTime now;
@@ -169,12 +188,15 @@ class _WideBoard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: scrollTickets
+          ? CrossAxisAlignment.stretch
+          : CrossAxisAlignment.start,
       children: [
         for (var index = 0; index < kKitchenBoardStatuses.length; index++) ...[
           if (index > 0) const SizedBox(width: AppSizes.px12),
           Expanded(
             child: _BoardColumn(
+              scrollTickets: scrollTickets,
               status: kKitchenBoardStatuses[index],
               tickets: ticketsFor(kKitchenBoardStatuses[index]),
               now: now,
@@ -194,6 +216,7 @@ class _WideBoard extends StatelessWidget {
 
 class _BoardColumn extends StatelessWidget {
   const _BoardColumn({
+    required this.scrollTickets,
     required this.status,
     required this.tickets,
     required this.now,
@@ -205,6 +228,7 @@ class _BoardColumn extends StatelessWidget {
     required this.onToggleItem,
   });
 
+  final bool scrollTickets;
   final KitchenTicketStatus status;
   final List<AdminKitchenTicket> tickets;
   final DateTime now;
@@ -218,42 +242,46 @@ class _BoardColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ticketList = tickets.isEmpty
+        ? _ColumnEmpty(status: status)
+        : ListView.separated(
+            shrinkWrap: !scrollTickets,
+            physics: scrollTickets
+                ? null
+                : const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            itemCount: tickets.length,
+            separatorBuilder: (_, _) => const SizedBox(height: AppSizes.px10),
+            itemBuilder: (context, index) {
+              final ticket = tickets[index];
+              return KitchenTicketCard(
+                key: Key('kitchen-ticket-${ticket.id}'),
+                ticket: ticket,
+                now: now,
+                canManage: canManage,
+                showBranch: showBranch,
+                isBusy: busyTicketIds.contains(ticket.id),
+                isItemBusy: busyItemIds.contains,
+                onStart: () =>
+                    onTicketStatus(ticket, KitchenTicketStatus.preparing),
+                onReady: () =>
+                    onTicketStatus(ticket, KitchenTicketStatus.ready),
+                onComplete: () =>
+                    onTicketStatus(ticket, KitchenTicketStatus.completed),
+                onRecall: () =>
+                    onTicketStatus(ticket, KitchenTicketStatus.preparing),
+                onToggleItem: onToggleItem,
+              );
+            },
+          );
+
     return Column(
+      mainAxisSize: scrollTickets ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _ColumnHeader(status: status, count: tickets.length),
         const SizedBox(height: AppSizes.px8),
-        Expanded(
-          child: tickets.isEmpty
-              ? _ColumnEmpty(status: status)
-              : ListView.separated(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  itemCount: tickets.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSizes.px10),
-                  itemBuilder: (context, index) {
-                    final ticket = tickets[index];
-                    return KitchenTicketCard(
-                      key: Key('kitchen-ticket-${ticket.id}'),
-                      ticket: ticket,
-                      now: now,
-                      canManage: canManage,
-                      showBranch: showBranch,
-                      isBusy: busyTicketIds.contains(ticket.id),
-                      isItemBusy: busyItemIds.contains,
-                      onStart: () =>
-                          onTicketStatus(ticket, KitchenTicketStatus.preparing),
-                      onReady: () =>
-                          onTicketStatus(ticket, KitchenTicketStatus.ready),
-                      onComplete: () =>
-                          onTicketStatus(ticket, KitchenTicketStatus.completed),
-                      onRecall: () =>
-                          onTicketStatus(ticket, KitchenTicketStatus.preparing),
-                      onToggleItem: onToggleItem,
-                    );
-                  },
-                ),
-        ),
+        if (scrollTickets) Expanded(child: ticketList) else ticketList,
       ],
     );
   }
@@ -261,6 +289,7 @@ class _BoardColumn extends StatelessWidget {
 
 class _NarrowBoard extends StatelessWidget {
   const _NarrowBoard({
+    required this.scrollTickets,
     required this.selected,
     required this.onSelected,
     required this.counts,
@@ -274,6 +303,7 @@ class _NarrowBoard extends StatelessWidget {
     required this.onToggleItem,
   });
 
+  final bool scrollTickets;
   final KitchenTicketStatus selected;
   final ValueChanged<KitchenTicketStatus> onSelected;
   final Map<KitchenTicketStatus, int> counts;
@@ -289,7 +319,41 @@ class _NarrowBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ticketList = tickets.isEmpty
+        ? _ColumnEmpty(status: selected)
+        : ListView.separated(
+            shrinkWrap: !scrollTickets,
+            physics: scrollTickets
+                ? null
+                : const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            itemCount: tickets.length,
+            separatorBuilder: (_, _) => const SizedBox(height: AppSizes.px10),
+            itemBuilder: (context, index) {
+              final ticket = tickets[index];
+              return KitchenTicketCard(
+                key: Key('kitchen-ticket-${ticket.id}'),
+                ticket: ticket,
+                now: now,
+                canManage: canManage,
+                showBranch: showBranch,
+                isBusy: busyTicketIds.contains(ticket.id),
+                isItemBusy: busyItemIds.contains,
+                onStart: () =>
+                    onTicketStatus(ticket, KitchenTicketStatus.preparing),
+                onReady: () =>
+                    onTicketStatus(ticket, KitchenTicketStatus.ready),
+                onComplete: () =>
+                    onTicketStatus(ticket, KitchenTicketStatus.completed),
+                onRecall: () =>
+                    onTicketStatus(ticket, KitchenTicketStatus.preparing),
+                onToggleItem: onToggleItem,
+              );
+            },
+          );
+
     return Column(
+      mainAxisSize: scrollTickets ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SingleChildScrollView(
@@ -314,37 +378,7 @@ class _NarrowBoard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSizes.px10),
-        Expanded(
-          child: tickets.isEmpty
-              ? _ColumnEmpty(status: selected)
-              : ListView.separated(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  itemCount: tickets.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSizes.px10),
-                  itemBuilder: (context, index) {
-                    final ticket = tickets[index];
-                    return KitchenTicketCard(
-                      key: Key('kitchen-ticket-${ticket.id}'),
-                      ticket: ticket,
-                      now: now,
-                      canManage: canManage,
-                      showBranch: showBranch,
-                      isBusy: busyTicketIds.contains(ticket.id),
-                      isItemBusy: busyItemIds.contains,
-                      onStart: () =>
-                          onTicketStatus(ticket, KitchenTicketStatus.preparing),
-                      onReady: () =>
-                          onTicketStatus(ticket, KitchenTicketStatus.ready),
-                      onComplete: () =>
-                          onTicketStatus(ticket, KitchenTicketStatus.completed),
-                      onRecall: () =>
-                          onTicketStatus(ticket, KitchenTicketStatus.preparing),
-                      onToggleItem: onToggleItem,
-                    );
-                  },
-                ),
-        ),
+        if (scrollTickets) Expanded(child: ticketList) else ticketList,
       ],
     );
   }

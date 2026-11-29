@@ -13,6 +13,7 @@ import 'package:admin_app/features/kitchen/data/repositories/admin_kitchen_repos
 import 'package:admin_app/features/kitchen/data/services/kitchen_realtime_feed.dart';
 import 'package:admin_app/features/kitchen/presentation/manager/admin_kitchen_cubit.dart';
 import 'package:admin_app/features/kitchen/presentation/pages/kitchen_page.dart';
+import 'package:admin_app/features/kitchen/presentation/widgets/kitchen_metrics_cards.dart';
 import 'package:admin_app/features/kitchen/presentation/widgets/kitchen_page_body.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
 
@@ -341,6 +342,71 @@ void main() {
       expect(tappedStatus, KitchenTicketStatus.preparing);
     });
 
+    testWidgets('the kitchen page scrolls through the final tablet card', (
+      tester,
+    ) async {
+      _setViewport(tester, 800, 820);
+      final tickets = <AdminKitchenTicket>[
+        for (var index = 0; index < 6; index++)
+          _ticket(
+            'tablet-$index',
+            KitchenTicketStatus.queued,
+            orderNumber: '#30$index',
+          ),
+      ];
+
+      await _pump(
+        tester,
+        _KitchenHarness(tickets: tickets, metrics: _metrics, now: _now),
+      );
+
+      final scrollables = tester.widgetList<Scrollable>(
+        find.byType(Scrollable),
+      );
+      final verticalScrollables = scrollables
+          .where((scrollable) => scrollable.axisDirection == AxisDirection.down)
+          .toList();
+      expect(
+        verticalScrollables.where(
+          (scrollable) => scrollable.physics is! NeverScrollableScrollPhysics,
+        ),
+        hasLength(1),
+      );
+      expect(
+        verticalScrollables.where(
+          (scrollable) => scrollable.physics is NeverScrollableScrollPhysics,
+        ),
+        hasLength(1),
+      );
+      final metricLabels = [
+        S.kitchenMetricQueued,
+        S.kitchenMetricPreparing,
+        S.kitchenMetricReady,
+        S.kitchenMetricLate,
+      ];
+      final metricTopOffsets = <double>[];
+      for (final label in metricLabels) {
+        final metric = find.descendant(
+          of: find.byType(KitchenMetricsCards),
+          matching: find.text(label),
+        );
+        expect(metric, findsOneWidget);
+        metricTopOffsets.add(tester.getTopLeft(metric).dy);
+      }
+      expect(
+        metricTopOffsets.reduce((a, b) => a > b ? a : b) -
+            metricTopOffsets.reduce((a, b) => a < b ? a : b),
+        lessThan(1),
+      );
+
+      final lastCard = find.byKey(const Key('kitchen-ticket-tablet-5'));
+      await tester.ensureVisible(lastCard);
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(lastCard).bottom, lessThanOrEqualTo(820));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the connecting state is shown instead of claiming live', (
       tester,
     ) async {
@@ -377,6 +443,8 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
+      expect(find.byType(SingleChildScrollView), findsWidgets);
+      expect(find.byType(ListView), findsWidgets);
       for (final status in KitchenTicketStatus.values.where(
         (status) => status != KitchenTicketStatus.cancelled,
       )) {

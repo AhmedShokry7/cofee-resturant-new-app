@@ -19,8 +19,8 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "9.1.1" apply false
-    id("org.jetbrains.kotlin.android") version "2.4.0" apply false
+    id("com.android.application") version "9.3.1" apply false
+    id("org.jetbrains.kotlin.android") version "2.4.20" apply false
     // Processes android/app/google-services.json into the Firebase resource
     // values (google_app_id, gcm_defaultSenderId, google_api_key, ...). The
     // plugin marker is published on Google's Maven repository, so the google()

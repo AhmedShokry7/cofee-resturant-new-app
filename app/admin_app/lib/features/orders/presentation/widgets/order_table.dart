@@ -14,6 +14,7 @@ class OrderTable extends StatelessWidget {
     this.onChangeStatus,
     this.canManage = true,
     this.statusRules,
+    this.shrinkWrap = false,
   });
 
   final List<AdminOrder> orders;
@@ -26,6 +27,7 @@ class OrderTable extends StatelessWidget {
 
   /// الانتقالات المسموحة كما قرأتها القاعدة؛ `null` قبل القراءة.
   final OrderStatusRules? statusRules;
+  final bool shrinkWrap;
 
   static const double actionWidth = 44;
 
@@ -40,7 +42,9 @@ class OrderTable extends StatelessWidget {
         child: SizedBox(
           width: width,
           child: SingleChildScrollView(
+            physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
             child: Column(
+              mainAxisSize: shrinkWrap ? MainAxisSize.min : MainAxisSize.max,
               children: [
                 const OrderTableHeader(),
                 for (final order in orders)

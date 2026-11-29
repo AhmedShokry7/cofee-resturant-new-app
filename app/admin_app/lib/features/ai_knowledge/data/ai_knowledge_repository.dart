@@ -1,6 +1,14 @@
 import 'package:admin_app/core/services/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// Raised when the provider key test fails; [code] names the cause, such as
+/// `provider_rejected_key` or `provider_unavailable`.
+class AiProviderKeyTestException implements Exception {
+  const AiProviderKeyTestException(this.code);
+
+  final String code;
+}
+
 /// Admin-only RPC boundary for assistant configuration and shop knowledge.
 /// Provider credentials are write-only: the database returns a configured
 /// flag, never the secret itself.
@@ -83,24 +91,38 @@ class AiKnowledgeRepository {
     required String baseUrl,
     String? apiKey,
   }) async {
-    final response = await _db.functions.invoke(
-      'ai-assistant',
-      body: <String, dynamic>{
-        'action': 'test_provider_key',
-        'channel': channel,
-        'provider': provider,
-        'model': model,
-        'baseUrl': baseUrl,
-        if (apiKey != null && apiKey.trim().isNotEmpty) 'apiKey': apiKey.trim(),
-      },
-    );
+    final FunctionResponse response;
+    try {
+      response = await _db.functions.invoke(
+        'ai-assistant',
+        body: <String, dynamic>{
+          'action': 'test_provider_key',
+          'channel': channel,
+          'provider': provider,
+          'model': model,
+          'baseUrl': baseUrl,
+          if (apiKey != null && apiKey.trim().isNotEmpty)
+            'apiKey': apiKey.trim(),
+        },
+      );
+    } on FunctionException catch (error) {
+      final details = error.details;
+      final code = details is Map ? details['error'] : null;
+      throw AiProviderKeyTestException(
+        code is String ? code : 'provider_test_unknown',
+      );
+    }
     final data = response.data;
     if (response.status < 200 || response.status >= 300 || data is! Map) {
-      throw const FormatException('Provider key test failed');
+      throw const AiProviderKeyTestException('provider_test_unknown');
     }
     final result = Map<String, dynamic>.from(data);
     if (result['ok'] != true) {
-      throw const FormatException('Provider key test failed');
+      throw AiProviderKeyTestException(
+        result['error'] is String
+            ? result['error'] as String
+            : 'provider_test_unknown',
+      );
     }
     return result;
   }

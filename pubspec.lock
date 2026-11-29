@@ -856,10 +856,9 @@ packages:
   moyasar:
     dependency: "direct main"
     description:
-      name: moyasar
-      sha256: "669dfd45416b09613b0555aae32ad9d144285da29ae39f30b3fa38ac27be6ed2"
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/moyasar"
+      relative: true
+    source: path
     version: "3.0.7"
   nested:
     dependency: transitive

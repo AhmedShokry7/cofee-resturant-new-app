@@ -12,7 +12,6 @@ import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
-import 'package:admin_app/shared/widgets/admin_state_view.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 import 'package:admin_app/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,10 +35,11 @@ class AiKnowledgePage extends StatefulWidget {
   State<AiKnowledgePage> createState() => _AiKnowledgePageState();
 }
 
-class _AiKnowledgePageState extends State<AiKnowledgePage>
-    with SingleTickerProviderStateMixin {
+class _AiKnowledgePageState extends State<AiKnowledgePage> {
   late final AiKnowledgeRepository _repository;
-  late final TabController _tabs;
+
+  /// 0 = settings, 1 = knowledge articles, 2 = reply behavior.
+  int _section = 0;
   final _model = TextEditingController();
   final _baseUrl = TextEditingController();
   final _customerApiKey = TextEditingController();
@@ -58,6 +58,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
   bool _hasAdminKey = false;
   bool _useCustomerKey = false;
   bool _useAdminKey = false;
+  final Map<String, _KeyTestResult> _keyTests = {};
   String? _error;
   List<Map<String, dynamic>> _articles = const [];
   List<Map<String, dynamic>> _examples = const [];
@@ -68,7 +69,6 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
   void initState() {
     super.initState();
     _repository = widget.repository ?? AiKnowledgeRepository();
-    _tabs = TabController(length: 3, vsync: this);
     widget.searchController.bind(_onSearch);
     _load();
   }
@@ -85,7 +85,6 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
   @override
   void dispose() {
     widget.searchController.bind(null);
-    _tabs.dispose();
     _model.dispose();
     _baseUrl.dispose();
     _customerApiKey.dispose();
@@ -324,198 +323,825 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
         ),
         if (_error != null) _InlineError(message: _error!),
         const SizedBox(height: AppSpacing.md),
-        _statusCard(),
-        const SizedBox(height: AppSpacing.md),
-        _tabBar(),
-        const SizedBox(height: AppSpacing.md),
         Expanded(
           child: _loading
-              ? const AdminLoadingView()
-              : TabBarView(
-                  controller: _tabs,
-                  children: [_settingsTab(), _knowledgeTab(), _replyTab()],
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+                  children: [
+                    _heroCard(),
+                    const SizedBox(height: AppSpacing.md),
+                    _sectionSwitcher(),
+                    const SizedBox(height: AppSpacing.md),
+                    _currentSection(),
+                  ],
                 ),
         ),
       ],
     ),
   );
 
-  Widget _statusCard() {
-    final theme = Theme.of(context);
-    final hasSelectedKeys =
-        (_useCustomerKey || _useAdminKey) &&
-        (!_useCustomerKey || _hasCustomerKey) &&
-        (!_useAdminKey || _hasAdminKey);
-    return AdminSectionCard(
-      title: S.aiKnowledgeStatus,
-      child: Row(
+  bool get _keysReady =>
+      (_useCustomerKey || _useAdminKey) &&
+      (!_useCustomerKey || _hasCustomerKey) &&
+      (!_useAdminKey || _hasAdminKey);
+
+  int get _requestTotal => _usage.fold<int>(
+    0,
+    (sum, row) => sum + _integer(row['request_count'], 0),
+  );
+
+  Widget _heroCard() {
+    final ready = _enabled && _keysReady;
+    final warning = AppColor.adminWarning;
+    final colors = ready
+        ? const [AppColor.adminAccent, AppColor.accentDeep]
+        : [warning, Color.lerp(warning, Colors.black, 0.28)!];
+    final model = _model.text.trim();
+    final modelLabel = model.isEmpty
+        ? _optionLabel(_provider)
+        : '${_optionLabel(_provider)} · $model';
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.xxl),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: colors,
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: _enabled && hasSelectedKeys
-                  ? AppColor.adminAccentSurface
-                  : AppColor.adminWarningSurface,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-            ),
-            child: Icon(
-              _enabled && hasSelectedKeys
-                  ? AppIcons.sparkles
-                  : AppIcons.alert01,
-              color: _enabled && hasSelectedKeys
-                  ? AppColor.adminAccent
-                  : AppColor.adminWarning,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _enabled && hasSelectedKeys
-                      ? S.aiKnowledgeReady
-                      : S.aiKnowledgeNeedsSetup,
-                  style: TextStyle(
-                    color: adminHeadingColor(theme),
-                    fontSize: AppFontSizes.size15,
-                    fontWeight: AppFontWeights.semiBold,
-                  ),
+          Row(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  '${_providerLabel(_provider)} • ${_model.text} • ${_articles.length} ${S.aiKnowledgeArticlesCount}',
-                  style: TextStyle(
-                    color: adminMutedColor(theme),
-                    fontSize: AppFontSizes.size11_5,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                child: Icon(
+                  ready ? AppIcons.sparkles : AppIcons.alert01,
+                  color: Colors.white,
+                  size: 28,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ready ? S.aiKnowledgeReady : S.aiKnowledgeNeedsSetup,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: AppFontSizes.size20,
+                        fontWeight: AppFontWeights.bold,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      modelLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    S.aiKnowledgeEnableTitle,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  Switch.adaptive(
+                    value: _enabled,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: Colors.white.withValues(alpha: 0.35),
+                    onChanged: widget.canManage && !_busy
+                        ? (value) => setState(() => _enabled = value)
+                        : null,
+                  ),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(width: AppSpacing.md),
-          if (widget.canManage)
-            Switch.adaptive(
-              value: _enabled,
-              onChanged: (value) => setState(() => _enabled = value),
-            ),
+          const SizedBox(height: AppSpacing.lg),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              _heroStat(_number(_articles.length), S.aiKnowledgeArticlesTab),
+              _heroStat(_number(_examples.length), S.aiKnowledgeRepliesTab),
+              _heroStat(_number(_requestTotal), S.aiUsageRequests),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _tabBar() => Container(
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surface,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      border: Border.all(color: adminCardBorderColor(Theme.of(context))),
+  Widget _heroStat(String value, String label) => Container(
+    constraints: const BoxConstraints(minWidth: 130),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.lg,
+      vertical: AppSpacing.md,
     ),
-    child: TabBar(
-      controller: _tabs,
-      isScrollable: true,
-      tabs: [
-        Tab(
-          text: S.aiKnowledgeSettingsTab,
-          icon: const Icon(AppIcons.settings01),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.16),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: AppFontSizes.size18,
+            fontWeight: AppFontWeights.bold,
+          ),
         ),
-        Tab(text: S.aiKnowledgeArticlesTab, icon: const Icon(AppIcons.note01)),
-        Tab(
-          text: S.aiKnowledgeRepliesTab,
-          icon: const Icon(AppIcons.comment01),
+        Text(
+          label,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.85),
+            fontSize: AppFontSizes.size12,
+          ),
         ),
       ],
     ),
   );
 
-  Widget _settingsTab() => ListView(
-    padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
-    children: [
-      _section(
-        title: S.aiKnowledgeProviderTitle,
-        subtitle: S.aiKnowledgeProviderHint,
-        child: Column(
-          children: [
-            _fieldRow([
-              _dropdown(
-                label: S.aiKnowledgeProvider,
-                value: _provider,
-                values: const [
-                  'gemini',
-                  'groq',
-                  'openrouter',
-                  'openai',
-                  'custom',
-                ],
-                onChanged: (value) => setState(() {
-                  _provider = value;
-                  if (value == 'gemini') {
-                    _baseUrl.text = 'https://generativelanguage.googleapis.com/v1beta/openai';
-                    if (_model.text.isEmpty) _model.text = 'gemini-3.8-flash';
-                  } else if (value == 'groq') {
-                    _baseUrl.text = 'https://api.groq.com/openai/v1';
-                    if (_model.text.isEmpty) {
-                      _model.text = 'openai/gpt-oss-120b';
-                    }
-                  } else if (value == 'openrouter') {
-                    _baseUrl.text = 'https://openrouter.ai/api/v1';
-                    if (_model.text.isEmpty) _model.text = 'openrouter/free';
-                  } else if (value == 'openai') {
-                    _baseUrl.text = 'https://api.openai.com/v1';
-                    if (_model.text.isEmpty) _model.text = 'gpt-4o-mini';
-                  }
-                }),
-              ),
-              _textField(_model, S.aiKnowledgeModel),
-            ]),
-            if (_provider == 'custom' || _provider == 'openai') ...[
-              const SizedBox(height: AppSpacing.md),
-              _textField(_baseUrl, S.aiKnowledgeBaseUrl),
+  Widget _sectionSwitcher() {
+    final items = [
+      (
+        S.aiKnowledgeSettingsTab,
+        S.aiKnowledgeSettingsHint,
+        AppIcons.settings01,
+      ),
+      (S.aiKnowledgeArticlesTab, S.aiKnowledgeArticlesNavHint, AppIcons.note01),
+      (
+        S.aiKnowledgeRepliesTab,
+        S.aiKnowledgeRepliesNavHint,
+        AppIcons.comment01,
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cards = [
+          for (var i = 0; i < items.length; i++)
+            _sectionCard(
+              index: i,
+              title: items[i].$1,
+              hint: items[i].$2,
+              icon: items[i].$3,
+            ),
+        ];
+        if (constraints.maxWidth < 720) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final card in cards) ...[
+                card,
+                const SizedBox(height: AppSpacing.sm),
+              ],
             ],
-            const SizedBox(height: AppSpacing.md),
-            _channelKeySection(
-              channel: 'customer',
-              controller: _customerApiKey,
-              hasKey: _hasCustomerKey,
-              useKey: _useCustomerKey,
-              onUseChanged: (value) => setState(() => _useCustomerKey = value),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _channelKeySection(
-              channel: 'admin',
-              controller: _adminApiKey,
-              hasKey: _hasAdminKey,
-              useKey: _useAdminKey,
-              onUseChanged: (value) => setState(() => _useAdminKey = value),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              S.aiKnowledgeKeySecurityNote,
-              style: TextStyle(
-                color: adminMutedColor(Theme.of(context)),
-                fontSize: AppFontSizes.size10,
-              ),
-            ),
+          );
+        }
+        return Row(
+          children: [
+            for (var i = 0; i < cards.length; i++) ...[
+              if (i > 0) const SizedBox(width: AppSpacing.md),
+              Expanded(child: cards[i]),
+            ],
           ],
+        );
+      },
+    );
+  }
+
+  Widget _sectionCard({
+    required int index,
+    required String title,
+    required String hint,
+    required IconData icon,
+  }) {
+    final theme = Theme.of(context);
+    final selected = _section == index;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        onTap: () => setState(() => _section = index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColor.adminAccentSurface
+                : adminTintedSurfaceColor(theme),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(
+              color: selected
+                  ? AppColor.adminAccent
+                  : adminCardBorderColor(theme),
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColor.adminAccent
+                      : adminCardBorderColor(theme),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: selected ? Colors.white : adminHeadingColor(theme),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: adminHeadingColor(theme),
+                        fontWeight: AppFontWeights.semiBold,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      hint,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: adminMutedColor(theme),
+                        fontSize: AppFontSizes.size12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _currentSection() => switch (_section) {
+    1 => _knowledgeSection(),
+    2 => _repliesSection(),
+    _ => _settingsSection(),
+  };
+
+  Widget _settingsSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final model = _modelCard();
+          final keys = _keysCard();
+          if (constraints.maxWidth < 960) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                model,
+                const SizedBox(height: AppSpacing.md),
+                keys,
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 5, child: model),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(flex: 4, child: keys),
+            ],
+          );
+        },
       ),
       const SizedBox(height: AppSpacing.md),
       _usageCard(),
       const SizedBox(height: AppSpacing.md),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: CustomBtn(
-          text: S.aiKnowledgeSaveSettings,
-          leadingIcon: const Icon(AppIcons.tick01),
-          isLoading: _busy,
-          enabled: widget.canManage && !_busy,
-          onPressed: _saveConfig,
+      _saveBar(),
+    ],
+  );
+
+  Widget _saveBar() => Align(
+    alignment: AlignmentDirectional.centerEnd,
+    child: CustomBtn(
+      text: S.aiKnowledgeSaveSettings,
+      variant: BtnVariant.primary,
+      onPressed: widget.canManage && !_busy ? _saveConfig : null,
+    ),
+  );
+
+  Widget _modelCard() {
+    final suggestions = _suggestedModels(_provider);
+    return AdminSectionCard(
+      title: S.aiKnowledgeProviderTitle,
+      subtitle: S.aiKnowledgeProviderHint,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [for (final value in _providers) _providerTile(value)],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          if (suggestions.isNotEmpty) ...[
+            Text(
+              S.aiKnowledgeSuggestedModels,
+              style: TextStyle(
+                color: adminMutedColor(Theme.of(context)),
+                fontSize: AppFontSizes.size12,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                for (final model in suggestions)
+                  ActionChip(
+                    label: Text(model),
+                    onPressed: widget.canManage
+                        ? () => setState(() => _model.text = model)
+                        : null,
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          _textField(_model, S.aiKnowledgeModel),
+          if (_provider == 'custom' || _provider == 'openai') ...[
+            const SizedBox(height: AppSpacing.md),
+            _textField(_baseUrl, S.aiKnowledgeBaseUrl),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static const _providers = [
+    'gemini',
+    'groq',
+    'openrouter',
+    'openai',
+    'custom',
+  ];
+
+  static List<String> _suggestedModels(String provider) => switch (provider) {
+    'gemini' => const ['gemini-3.8-flash', 'gemini-3.5-flash'],
+    'groq' => const ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
+    'openrouter' => const ['openrouter/free'],
+    'openai' => const ['gpt-4o-mini'],
+    _ => const [],
+  };
+
+  String _providerTier(String provider) => switch (provider) {
+    'openai' => S.aiKnowledgePaidTier,
+    'custom' => S.aiKnowledgeCustomTier,
+    _ => S.aiKnowledgeFreeTier,
+  };
+
+  Widget _providerTile(String value) {
+    final theme = Theme.of(context);
+    final selected = _provider == value;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: widget.canManage && !_busy
+            ? () => _onProviderChanged(value)
+            : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 168,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: selected ? AppColor.adminAccentSurface : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(
+              color: selected
+                  ? AppColor.adminAccent
+                  : adminCardBorderColor(theme),
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _optionLabel(value),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: adminHeadingColor(theme),
+                        fontWeight: AppFontWeights.semiBold,
+                      ),
+                    ),
+                  ),
+                  if (selected)
+                    const Icon(
+                      AppIcons.checkmarkCircle01,
+                      size: 18,
+                      color: AppColor.adminAccent,
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                _providerTier(value),
+                style: TextStyle(
+                  color: adminMutedColor(theme),
+                  fontSize: AppFontSizes.size12,
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _keysCard() => AdminSectionCard(
+    title: S.aiKnowledgeKeysTitle,
+    subtitle: S.aiKnowledgeKeySecurityNote,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _channelKeyPanel(
+          channel: 'customer',
+          controller: _customerApiKey,
+          hasKey: _hasCustomerKey,
+          useKey: _useCustomerKey,
+          onUseChanged: (value) => setState(() => _useCustomerKey = value),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        _channelKeyPanel(
+          channel: 'admin',
+          controller: _adminApiKey,
+          hasKey: _hasAdminKey,
+          useKey: _useAdminKey,
+          onUseChanged: (value) => setState(() => _useAdminKey = value),
+        ),
+      ],
+    ),
+  );
+
+  Widget _channelKeyPanel({
+    required String channel,
+    required TextEditingController controller,
+    required bool hasKey,
+    required bool useKey,
+    required ValueChanged<bool> onUseChanged,
+  }) {
+    final theme = Theme.of(context);
+    final customer = channel == 'customer';
+    final result = _keyTests[channel];
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: adminCardBorderColor(theme)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColor.adminAccentSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: const Icon(
+                  AppIcons.passwordKey,
+                  size: 18,
+                  color: AppColor.adminAccent,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  customer
+                      ? S.aiKnowledgeCustomerChannel
+                      : S.aiKnowledgeAdminChannel,
+                  style: TextStyle(
+                    color: adminHeadingColor(theme),
+                    fontWeight: AppFontWeights.semiBold,
+                  ),
+                ),
+              ),
+              _statusPill(
+                hasKey ? S.aiKnowledgeKeyConfigured : S.aiKnowledgeKeyMissing,
+                ok: hasKey,
+              ),
+            ],
+          ),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            value: useKey,
+            onChanged: widget.canManage ? onUseChanged : null,
+            title: Text(
+              customer ? S.aiKnowledgeUseCustomerKey : S.aiKnowledgeUseAdminKey,
+            ),
+            subtitle: Text(
+              customer
+                  ? S.aiKnowledgeCustomerKeyHint
+                  : S.aiKnowledgeAdminKeyHint,
+            ),
+          ),
+          TextField(
+            controller: controller,
+            enabled: widget.canManage,
+            obscureText: true,
+            enableSuggestions: false,
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: S.aiKnowledgeApiKey,
+              hintText: hasKey
+                  ? S.aiKnowledgeKeyReplaceHint
+                  : S.aiKnowledgeApiKeyHint,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: result == null
+                    ? const SizedBox.shrink()
+                    : _keyResultLine(result),
+              ),
+              TextButton.icon(
+                onPressed: widget.canManage && !_busy
+                    ? () => _testProviderKey(channel, controller)
+                    : null,
+                icon: const Icon(AppIcons.checkmarkCircle01, size: 16),
+                label: Text(S.aiKnowledgeTestKey),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusPill(String text, {required bool ok}) {
+    final theme = Theme.of(context);
+    final color = ok ? AppColor.adminAccent : AppColor.adminWarning;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: ok ? AppColor.adminAccentSurface : AppColor.adminWarningSurface,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: adminFlagForeground(theme, color),
+          fontSize: AppFontSizes.size12,
+          fontWeight: AppFontWeights.semiBold,
+        ),
+      ),
+    );
+  }
+
+  Widget _keyResultLine(_KeyTestResult result) {
+    final theme = Theme.of(context);
+    final color = result.ok ? AppColor.adminAccent : theme.colorScheme.error;
+    return Row(
+      children: [
+        Icon(
+          result.ok ? AppIcons.checkmarkCircle01 : AppIcons.alert02,
+          size: 16,
+          color: color,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: Text(
+            result.message,
+            style: TextStyle(color: color, fontSize: AppFontSizes.size12),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Wraps cards in a responsive grid: 1, 2 or 3 columns by available width.
+  Widget _cardGrid(List<Widget> cards) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final columns = width >= 1000 ? 3 : (width >= 620 ? 2 : 1);
+      final itemWidth = (width - AppSpacing.md * (columns - 1)) / columns;
+      return Wrap(
+        spacing: AppSpacing.md,
+        runSpacing: AppSpacing.md,
+        children: [
+          for (final card in cards) SizedBox(width: itemWidth, child: card),
+        ],
+      );
+    },
+  );
+
+  Widget _knowledgeSection() => AdminSectionCard(
+    title: S.aiKnowledgeArticlesTab,
+    subtitle: S.aiKnowledgeArticlesHint,
+    trailing: widget.canManage
+        ? AdminCreateButton(
+            label: S.aiKnowledgeAddArticle,
+            onPressed: _busy ? null : () => _editArticle(),
+          )
+        : null,
+    child: _articles.isEmpty
+        ? AdminEmptyState(
+            icon: AppIcons.note01,
+            message: S.aiKnowledgeNoArticles,
+            hint: S.aiKnowledgeArticlesHint,
+          )
+        : _cardGrid([
+            for (final article in _articles)
+              _KnowledgeCard(
+                tag: _textOf(article['category']),
+                title: _articleTitle(article),
+                body: _articleBody(article),
+                chips: _stringList(article['keywords']).take(4).toList(),
+                status: article['is_active'] == false
+                    ? S.aiKnowledgeArticleInactive
+                    : S.aiKnowledgeArticleActive,
+                statusOk: article['is_active'] != false,
+                canManage: widget.canManage,
+                onEdit: () => _editArticle(article),
+                onDelete: () => _deleteArticle(article),
+              ),
+          ]),
+  );
+
+  Widget _repliesSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      AdminSectionCard(
+        title: S.aiKnowledgeRepliesTitle,
+        subtitle: S.aiKnowledgeRepliesHint,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _fieldRow([
+              _dropdown(
+                label: S.aiKnowledgeTone,
+                value: _tone,
+                values: const ['friendly', 'professional', 'casual'],
+                onChanged: (value) => setState(() => _tone = value),
+              ),
+              _dropdown(
+                label: S.aiKnowledgeReplyLength,
+                value: '$_maxReplyChars',
+                values: const ['350', '700', '1200', '1800'],
+                onChanged: (value) =>
+                    setState(() => _maxReplyChars = int.tryParse(value) ?? 700),
+              ),
+            ]),
+            const SizedBox(height: AppSpacing.md),
+            _textArea(_prompt, S.aiKnowledgeSystemPrompt, minLines: 7),
+            const SizedBox(height: AppSpacing.md),
+            _textArea(_fallback, S.aiKnowledgeFallbackReply, minLines: 3),
+            const SizedBox(height: AppSpacing.lg),
+            _saveBar(),
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpacing.md),
+      AdminSectionCard(
+        title: S.aiKnowledgeExamplesTitle,
+        subtitle: S.aiKnowledgeExamplesHint,
+        trailing: widget.canManage
+            ? AdminCreateButton(
+                label: S.aiKnowledgeAddExample,
+                onPressed: _busy ? null : () => _editReplyExample(),
+              )
+            : null,
+        child: _examples.isEmpty
+            ? AdminEmptyState(
+                icon: AppIcons.comment01,
+                message: S.aiKnowledgeNoExamples,
+                hint: S.aiKnowledgeRepliesHint,
+              )
+            : _cardGrid([
+                for (final example in _examples)
+                  _KnowledgeCard(
+                    tag: _optionLabel(
+                      _firstText([example['intent'], 'general']),
+                    ),
+                    title: _firstText([
+                      example['user_message_ar'],
+                      example['question_ar'],
+                    ]),
+                    body: _exampleReply(example),
+                    chips: [
+                      _optionLabel(_firstText([example['tone'], _tone])),
+                    ],
+                    status: example['is_pinned'] == true
+                        ? S.aiKnowledgePinExample
+                        : null,
+                    statusOk: true,
+                    canManage: widget.canManage,
+                    onEdit: () => _editReplyExample(example),
+                    onDelete: () => _deleteReplyExample(example),
+                  ),
+              ]),
       ),
     ],
   );
+
+  String _articleTitle(Map<String, dynamic> article) {
+    final ar = AppLocale.instance.isArabic;
+    return _firstText([
+      article[ar ? 'title_ar' : 'title_en'],
+      article['title_ar'],
+    ]);
+  }
+
+  String _articleBody(Map<String, dynamic> article) {
+    final ar = AppLocale.instance.isArabic;
+    return _textOf(article[ar ? 'body_ar' : 'body_en']);
+  }
+
+  String _exampleReply(Map<String, dynamic> example) {
+    final variants = example['response_variants'];
+    final first =
+        variants is List && variants.isNotEmpty && variants.first is Map
+        ? Map<String, dynamic>.from(variants.first as Map)
+        : const <String, dynamic>{};
+    return _textOf(first['text_ar']);
+  }
+
+  static String _textOf(dynamic value) => value is String ? value.trim() : '';
+
+  static String _firstText(List<dynamic> values) {
+    for (final value in values) {
+      final text = _textOf(value);
+      if (text.isNotEmpty) return text;
+    }
+    return '';
+  }
+
+  static List<String> _stringList(dynamic raw) => raw is List
+      ? [
+          for (final item in raw)
+            if (item is String && item.trim().isNotEmpty) item.trim(),
+        ]
+      : const [];
+
+  void _onProviderChanged(String value) => setState(() {
+    _provider = value;
+    if (value == 'gemini') {
+      _baseUrl.text = 'https://generativelanguage.googleapis.com/v1beta/openai';
+      if (_model.text.isEmpty) _model.text = 'gemini-3.8-flash';
+    } else if (value == 'groq') {
+      _baseUrl.text = 'https://api.groq.com/openai/v1';
+      if (_model.text.isEmpty) _model.text = 'openai/gpt-oss-120b';
+    } else if (value == 'openrouter') {
+      _baseUrl.text = 'https://openrouter.ai/api/v1';
+      if (_model.text.isEmpty) _model.text = 'openrouter/free';
+    } else if (value == 'openai') {
+      _baseUrl.text = 'https://api.openai.com/v1';
+      if (_model.text.isEmpty) _model.text = 'gpt-4o-mini';
+    }
+  });
 
   Widget _usageCard() {
     final requestCount = _usage.fold<int>(
@@ -649,194 +1275,6 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
 
   String _number(dynamic value) => localizeDigits('${_integer(value, 0)}');
 
-  Widget _knowledgeTab() => AdminSectionCard(
-    title: S.aiKnowledgeArticlesTab,
-    subtitle: S.aiKnowledgeArticlesHint,
-    trailing: widget.canManage
-        ? AdminCreateButton(
-            label: S.aiKnowledgeAddArticle,
-            onPressed: () => _editArticle(),
-          )
-        : null,
-    child: _articles.isEmpty
-        ? AdminEmptyState(
-            icon: AppIcons.note01,
-            message: S.aiKnowledgeNoArticles,
-            hint: S.aiKnowledgeArticlesHint,
-            action: widget.canManage
-                ? AdminCreateButton(
-                    label: S.aiKnowledgeAddArticle,
-                    onPressed: () => _editArticle(),
-                  )
-                : null,
-          )
-        : ListView.separated(
-            itemCount: _articles.length,
-            shrinkWrap: true,
-            separatorBuilder: (_, _) => const Divider(height: AppSpacing.xl),
-            itemBuilder: (context, index) {
-              final article = _articles[index];
-              return _ArticleTile(
-                article: article,
-                canManage: widget.canManage,
-                onEdit: () => _editArticle(article),
-                onDelete: () => _deleteArticle(article),
-              );
-            },
-          ),
-  );
-
-  Widget _replyTab() => ListView(
-    padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
-    children: [
-      AdminSectionCard(
-        title: S.aiKnowledgeRepliesTitle,
-        subtitle: S.aiKnowledgeRepliesHint,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _fieldRow([
-              _dropdown(
-                label: S.aiKnowledgeTone,
-                value: _tone,
-                values: const ['friendly', 'professional', 'casual'],
-                onChanged: (value) => setState(() => _tone = value),
-              ),
-              _dropdown(
-                label: S.aiKnowledgeReplyLength,
-                value: '$_maxReplyChars',
-                values: const ['350', '700', '1200', '1800'],
-                onChanged: (value) =>
-                    setState(() => _maxReplyChars = int.tryParse(value) ?? 700),
-              ),
-            ]),
-            const SizedBox(height: AppSpacing.md),
-            _textArea(_prompt, S.aiKnowledgeSystemPrompt, minLines: 7),
-            const SizedBox(height: AppSpacing.md),
-            _textArea(_fallback, S.aiKnowledgeFallbackReply, minLines: 3),
-            const SizedBox(height: AppSpacing.lg),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: CustomBtn(
-                text: S.aiKnowledgeSaveSettings,
-                isLoading: _busy,
-                enabled: widget.canManage && !_busy,
-                onPressed: _saveConfig,
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: AppSpacing.md),
-      AdminSectionCard(
-        title: S.aiKnowledgeExamplesTitle,
-        subtitle: S.aiKnowledgeExamplesHint,
-        trailing: widget.canManage
-            ? AdminCreateButton(
-                label: S.aiKnowledgeAddExample,
-                onPressed: () => _editReplyExample(),
-              )
-            : null,
-        child: _examples.isEmpty
-            ? AdminEmptyState(
-                icon: AppIcons.comment01,
-                message: S.aiKnowledgeNoExamples,
-                hint: S.aiKnowledgeExamplesHint,
-                action: widget.canManage
-                    ? AdminCreateButton(
-                        label: S.aiKnowledgeAddExample,
-                        onPressed: () => _editReplyExample(),
-                      )
-                    : null,
-              )
-            : Column(
-                children: [
-                  for (final example in _examples)
-                    _ReplyExampleTile(
-                      example: example,
-                      canManage: widget.canManage,
-                      onEdit: () => _editReplyExample(example),
-                      onDelete: () => _deleteReplyExample(example),
-                    ),
-                ],
-              ),
-      ),
-    ],
-  );
-
-  Widget _channelKeySection({
-    required String channel,
-    required TextEditingController controller,
-    required bool hasKey,
-    required bool useKey,
-    required ValueChanged<bool> onUseChanged,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(
-        channel == 'customer'
-            ? S.aiKnowledgeCustomerChannel
-            : S.aiKnowledgeAdminChannel,
-        style: Theme.of(context).textTheme.titleSmall,
-      ),
-      const SizedBox(height: AppSpacing.xs),
-      TextField(
-        controller: controller,
-        obscureText: true,
-        enabled: widget.canManage,
-        decoration: InputDecoration(
-          labelText: S.aiKnowledgeApiKey,
-          hintText: hasKey
-              ? S.aiKnowledgeKeyReplaceHint
-              : S.aiKnowledgeApiKeyHint,
-          suffixIcon: const Icon(AppIcons.password),
-          border: const OutlineInputBorder(),
-        ),
-        autocorrect: false,
-        enableSuggestions: false,
-      ),
-      Material(
-        color: Colors.transparent,
-        child: SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          value: useKey,
-          onChanged: widget.canManage ? onUseChanged : null,
-          title: Text(
-            channel == 'customer'
-                ? S.aiKnowledgeUseCustomerKey
-                : S.aiKnowledgeUseAdminKey,
-          ),
-          subtitle: Text(
-            channel == 'customer'
-                ? S.aiKnowledgeCustomerKeyHint
-                : S.aiKnowledgeAdminKeyHint,
-          ),
-        ),
-      ),
-      Wrap(
-        spacing: AppSpacing.sm,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            hasKey ? S.aiKnowledgeKeyConfigured : S.aiKnowledgeKeyMissing,
-            style: TextStyle(
-              color: hasKey ? AppColor.adminAccent : AppColor.adminWarning,
-              fontSize: AppFontSizes.size11_5,
-              fontWeight: AppFontWeights.semiBold,
-            ),
-          ),
-          TextButton.icon(
-            onPressed: !widget.canManage || _busy
-                ? null
-                : () => _testProviderKey(channel, controller),
-            icon: const Icon(AppIcons.checkmarkCircle01, size: 16),
-            label: Text(S.aiKnowledgeTestKey),
-          ),
-        ],
-      ),
-    ],
-  );
-
   Future<void> _testProviderKey(
     String channel,
     TextEditingController keyController,
@@ -844,8 +1282,9 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
     if (!widget.canManage || _busy) return;
     setState(() {
       _busy = true;
-      _error = null;
+      _keyTests.remove(channel);
     });
+    _KeyTestResult outcome;
     try {
       final result = await _repository.testProviderKey(
         channel: channel,
@@ -856,16 +1295,19 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
             ? null
             : keyController.text.trim(),
       );
-      if (result['ok'] == true) {
-        if (mounted) _notice(S.aiKnowledgeKeyTestSucceeded);
-      } else if (mounted) {
-        setState(() => _error = S.aiKnowledgeKeyTestFailed);
-      }
+      outcome = result['ok'] == true
+          ? _KeyTestResult(true, S.aiKnowledgeKeyTestSucceeded)
+          : _KeyTestResult(false, S.aiKnowledgeKeyTestFailed);
+    } on AiProviderKeyTestException catch (error) {
+      outcome = _KeyTestResult(false, S.aiKnowledgeKeyTestReason(error.code));
     } catch (_) {
-      if (mounted) setState(() => _error = S.aiKnowledgeKeyTestFailed);
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      outcome = _KeyTestResult(false, S.aiKnowledgeKeyTestFailed);
     }
+    if (!mounted) return;
+    setState(() {
+      _keyTests[channel] = outcome;
+      _busy = false;
+    });
   }
 
   Widget _textField(TextEditingController controller, String label) =>
@@ -938,12 +1380,6 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
     },
   );
 
-  Widget _section({
-    required String title,
-    required String subtitle,
-    required Widget child,
-  }) => AdminSectionCard(title: title, subtitle: subtitle, child: child);
-
   String _optionLabel(String value) => switch (value) {
     'gemini' => S.aiProviderGemini,
     'groq' => S.aiProviderGroq,
@@ -955,8 +1391,6 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
     'casual' => S.aiToneCasual,
     _ => value,
   };
-
-  String _providerLabel(String value) => _optionLabel(value);
 
   String _text(dynamic value, String fallback) =>
       value is String && value.trim().isNotEmpty ? value.trim() : fallback;
@@ -977,72 +1411,12 @@ class _AiKnowledgePageState extends State<AiKnowledgePage>
   }
 }
 
-class _ArticleTile extends StatelessWidget {
-  const _ArticleTile({
-    required this.article,
-    required this.canManage,
-    required this.onEdit,
-    required this.onDelete,
-  });
+/// Outcome of a provider key test, shown beside that channel's key field.
+class _KeyTestResult {
+  const _KeyTestResult(this.ok, this.message);
 
-  final Map<String, dynamic> article;
-  final bool canManage;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final ar = AppLocale.instance.isArabic;
-    final title =
-        _value(article[ar ? 'title_ar' : 'title_en']) ??
-        _value(article['title_ar']) ??
-        '';
-    final body = _value(article[ar ? 'body_ar' : 'body_en']) ?? '';
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: adminHeadingColor(theme),
-                    fontWeight: AppFontWeights.semiBold,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  body,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: adminMutedColor(theme)),
-                ),
-              ],
-            ),
-          ),
-          if (canManage) ...[
-            IconButton(
-              tooltip: S.edit,
-              onPressed: onEdit,
-              icon: const Icon(AppIcons.edit01),
-            ),
-            IconButton(
-              tooltip: S.delete,
-              onPressed: onDelete,
-              icon: const Icon(AppIcons.delete02),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  static String? _value(dynamic value) =>
-      value is String && value.trim().isNotEmpty ? value.trim() : null;
+  final bool ok;
+  final String message;
 }
 
 class _InlineError extends StatelessWidget {
@@ -1059,73 +1433,153 @@ class _InlineError extends StatelessWidget {
   );
 }
 
-class _ReplyExampleTile extends StatelessWidget {
-  const _ReplyExampleTile({
-    required this.example,
+class _KnowledgeCard extends StatelessWidget {
+  const _KnowledgeCard({
+    required this.tag,
+    required this.title,
+    required this.body,
+    required this.chips,
+    required this.status,
+    required this.statusOk,
     required this.canManage,
     required this.onEdit,
     required this.onDelete,
   });
 
-  final Map<String, dynamic> example;
+  final String tag;
+  final String title;
+  final String body;
+  final List<String> chips;
+  final String? status;
+  final bool statusOk;
   final bool canManage;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final variants = example['response_variants'];
-    final first =
-        variants is List && variants.isNotEmpty && variants.first is Map
-        ? Map<String, dynamic>.from(variants.first as Map)
-        : const <String, dynamic>{};
-    final reply = first['text_ar'] is String ? first['text_ar'] as String : '';
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Row(
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: adminTintedSurfaceColor(theme),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: adminCardBorderColor(theme)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _safeText(example['intent']),
-                  style: TextStyle(
-                    color: adminHeadingColor(theme),
-                    fontWeight: AppFontWeights.semiBold,
+          Row(
+            children: [
+              if (tag.isNotEmpty)
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColor.adminAccentSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      tag,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColor.adminAccent,
+                        fontSize: AppFontSizes.size12,
+                        fontWeight: AppFontWeights.semiBold,
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  _safeText(example['user_message_ar']),
-                  style: TextStyle(color: adminMutedColor(theme)),
+              const Spacer(),
+              if (status != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+                  child: Text(
+                    status!,
+                    style: TextStyle(
+                      color: statusOk
+                          ? AppColor.adminAccent
+                          : AppColor.adminWarning,
+                      fontSize: AppFontSizes.size12,
+                      fontWeight: AppFontWeights.semiBold,
+                    ),
+                  ),
                 ),
-                if (reply.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(reply, maxLines: 2, overflow: TextOverflow.ellipsis),
-                ],
+              if (canManage) ...[
+                IconButton(
+                  tooltip: S.edit,
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(AppIcons.edit01, size: 18),
+                  onPressed: onEdit,
+                ),
+                IconButton(
+                  tooltip: S.delete,
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(AppIcons.delete01, size: 18),
+                  onPressed: onDelete,
+                ),
               ],
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            title.isEmpty ? '—' : title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: adminHeadingColor(theme),
+              fontSize: AppFontSizes.size15,
+              fontWeight: AppFontWeights.semiBold,
             ),
           ),
-          if (canManage) ...[
-            IconButton(
-              tooltip: S.edit,
-              onPressed: onEdit,
-              icon: const Icon(AppIcons.edit01),
+          if (body.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              body,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: adminMutedColor(theme),
+                fontSize: AppFontSizes.size13,
+                height: 1.4,
+              ),
             ),
-            IconButton(
-              tooltip: S.delete,
-              onPressed: onDelete,
-              icon: const Icon(AppIcons.delete02),
+          ],
+          if (chips.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                for (final chip in chips)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: adminCardBorderColor(theme)),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      chip,
+                      style: TextStyle(
+                        color: adminBodyColor(theme),
+                        fontSize: AppFontSizes.size11,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ],
         ],
       ),
     );
   }
-
-  String _safeText(dynamic value) => value is String ? value : '';
 }
 
 class _KnowledgeArticleDialog extends StatefulWidget {

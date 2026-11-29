@@ -31,6 +31,7 @@ class OrderDirectory extends StatefulWidget {
     this.exporting,
     this.canManage = true,
     this.statusRules,
+    this.scrollablePage = false,
   });
 
   final List<AdminOrder> orders;
@@ -49,6 +50,9 @@ class OrderDirectory extends StatefulWidget {
 
   /// الانتقالات المسموحة كما قرأتها القاعدة؛ `null` قبل القراءة.
   final OrderStatusRules? statusRules;
+
+  /// Lets the tablet page own vertical scrolling instead of this directory.
+  final bool scrollablePage;
 
   @override
   State<OrderDirectory> createState() => _OrderDirectoryState();
@@ -146,6 +150,9 @@ class _OrderDirectoryState extends State<OrderDirectory> {
         vertical: AppSpacing.lg,
       ),
       child: Column(
+        mainAxisSize: widget.scrollablePage
+            ? MainAxisSize.min
+            : MainAxisSize.max,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           OrderDirectoryToolbar(
@@ -179,23 +186,42 @@ class _OrderDirectoryState extends State<OrderDirectory> {
             ),
           ],
           const SizedBox(height: AppSizes.px12),
-          Expanded(
-            child: filtered.isEmpty
-                ? _EmptyState(
-                    hasOrders: widget.orders.isNotEmpty,
-                    canClear: canClear,
-                    onClear: _clearFilters,
-                  )
-                : OrderDirectoryList(
-                    orders: filtered,
-                    page: _page,
-                    onPageChanged: (value) => setState(() => _page = value),
-                    canManage: widget.canManage,
-                    onChangeStatus: widget.onChangeStatus,
-                    statusRules: widget.statusRules,
-                    onOpen: widget.onOpen,
-                  ),
-          ),
+          if (widget.scrollablePage)
+            if (filtered.isEmpty)
+              _EmptyState(
+                hasOrders: widget.orders.isNotEmpty,
+                canClear: canClear,
+                onClear: _clearFilters,
+              )
+            else
+              OrderDirectoryList(
+                orders: filtered,
+                page: _page,
+                onPageChanged: (value) => setState(() => _page = value),
+                canManage: widget.canManage,
+                onChangeStatus: widget.onChangeStatus,
+                statusRules: widget.statusRules,
+                onOpen: widget.onOpen,
+                shrinkWrap: true,
+              )
+          else
+            Expanded(
+              child: filtered.isEmpty
+                  ? _EmptyState(
+                      hasOrders: widget.orders.isNotEmpty,
+                      canClear: canClear,
+                      onClear: _clearFilters,
+                    )
+                  : OrderDirectoryList(
+                      orders: filtered,
+                      page: _page,
+                      onPageChanged: (value) => setState(() => _page = value),
+                      canManage: widget.canManage,
+                      onChangeStatus: widget.onChangeStatus,
+                      statusRules: widget.statusRules,
+                      onOpen: widget.onOpen,
+                    ),
+            ),
         ],
       ),
     );

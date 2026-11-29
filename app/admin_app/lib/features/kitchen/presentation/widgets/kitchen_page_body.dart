@@ -76,10 +76,12 @@ class KitchenPageBody extends StatelessWidget {
     return AdminPageFrame(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact =
-              constraints.maxWidth < 900 || constraints.maxHeight < 620;
+          final pageScroll =
+              MediaQuery.sizeOf(context).width <
+              AppBreakpoints.adminDesktopShell;
           final board = KitchenBoard(
             tickets: tickets,
+            scrollTickets: !pageScroll,
             now: now,
             canManage: canManage,
             showBranch: showBranch,
@@ -147,17 +149,11 @@ class KitchenPageBody extends StatelessWidget {
             const SizedBox(height: AppSizes.px8),
           ];
 
-          if (compact) {
+          if (pageScroll) {
             return SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ...sections,
-                  SizedBox(
-                    height: AppDimensions.directoryCanvasHeightXl,
-                    child: board,
-                  ),
-                ],
+                children: [...sections, board],
               ),
             );
           }

@@ -22,6 +22,7 @@ class OrderCards extends StatelessWidget {
     required this.onOpen,
     this.canManage = true,
     this.statusRules,
+    this.shrinkWrap = false,
   });
 
   final List<AdminOrder> orders;
@@ -33,9 +34,12 @@ class OrderCards extends StatelessWidget {
 
   /// الانتقالات المسموحة كما قرأتها القاعدة؛ `null` قبل القراءة.
   final OrderStatusRules? statusRules;
+  final bool shrinkWrap;
 
   @override
   Widget build(BuildContext context) => ListView.separated(
+    shrinkWrap: shrinkWrap,
+    physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
     padding: EdgeInsets.zero,
     itemCount: orders.length,
     separatorBuilder: (_, _) => const SizedBox(height: AppSizes.px8),

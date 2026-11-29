@@ -13,6 +13,7 @@ import {
   buildRequestBody,
   consumeQuota,
   handleRequest,
+  providerTestFailure,
   toGeminiRequest,
   webSourcesFrom,
   type AssistantDeps,
@@ -1117,4 +1118,16 @@ Deno.test("only a real link is offered as a source", () => {
     "https://b.test/2",
   ]);
   assertEquals(sources[1].title, "https://b.test/2", "a page with no title is named by its address");
+});
+
+Deno.test("a provider key test names the real reason it failed", () => {
+  assertEquals(providerTestFailure({ status: 401, failure: "upstream_http_error" }).error, "provider_rejected_key");
+  assertEquals(providerTestFailure({ status: 403, failure: "upstream_http_error" }).error, "provider_rejected_key");
+  assertEquals(providerTestFailure({ status: 404, failure: "upstream_http_error" }).error, "provider_model_unavailable");
+  assertEquals(providerTestFailure({ status: 429, failure: "upstream_http_error" }).status, 429);
+  const outage = providerTestFailure({ status: 503, failure: "upstream_http_error" });
+  assertEquals(outage.error, "provider_unavailable", "a 503 is an outage, not a bad key");
+  assertEquals(providerTestFailure({ failure: "timeout" }).error, "provider_timeout");
+  assertEquals(providerTestFailure({ failure: "network_error" }).error, "provider_unreachable");
+  assertEquals(providerTestFailure({ failure: "empty_response", status: 200 }).error, "provider_empty_response");
 });
