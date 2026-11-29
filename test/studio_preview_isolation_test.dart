@@ -12,7 +12,7 @@ void main() {
   });
 
   test(
-    'preview stays a guest: session is never restored and sign-in is blocked',
+    'preview stays a guest despite a stored app session',
     () async {
       SupabaseService.debugSetSignedIn(true);
       SupabaseService.enterPreviewMode();

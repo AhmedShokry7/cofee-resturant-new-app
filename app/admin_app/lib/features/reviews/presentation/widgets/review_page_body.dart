@@ -60,7 +60,11 @@ class ReviewPageBody extends StatelessWidget {
             ),
             const SizedBox(height: AppSizes.px14),
           ];
-            return AdminDirectoryPageLayout(sections: sections, directory: directory);
+          return AdminDirectoryPageLayout(
+            sections: sections,
+            directory: directory,
+            scrollOnNarrowWidth: true,
+          );
         },
       ),
     );

@@ -35,7 +35,7 @@ void main() {
 
     expect(find.byType(HomeHeader), findsOneWidget);
     expect(find.byType(HomeSearchBar), findsOneWidget);
-    expect(find.byType(HomeBannerSection), findsOneWidget);
+    expect(find.byType(HomeBannerSection), findsNWidgets(2));
     // البحث تحت الترويسة، كما اليوم.
     expect(
       _top(tester, find.byType(HomeSearchBar)),

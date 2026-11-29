@@ -56,7 +56,7 @@ const _expectedCustomerSections = <String>[
   'HomeBannerSection',
   'HomeCategoriesSection',
   'HomePopularSection',
-  'HomeSingleBannerSection',
+  'HomeBannerSection',
   'HomeRecommendationsSection',
   'HomeBundlesSection',
 ];

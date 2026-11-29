@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/payment/data/repositories/payment_repository.dart';
+import 'package:new_coffee/features/payment/presentation/manager/saved_cards/saved_cards_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/views/card_payment_page.dart';
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
@@ -15,6 +16,8 @@ import 'package:new_coffee/features/subscriptions/data/repositories/subscription
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plan_details_page.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
+
+import 'support/empty_saved_cards_repository.dart';
 
 /// The plan page is where a customer decides to pay, so every line it prints
 /// has to be a sentence they can read and the one button it offers has to
@@ -112,7 +115,10 @@ Future<void> _pumpPage(
         RepositoryProvider<SubscriptionRepository>.value(value: repo),
         RepositoryProvider<PaymentRepository>(create: (_) => _FakePayment()),
       ],
-      child: MaterialApp(home: SubscriptionPlanDetailsPage(plan: plan)),
+      child: BlocProvider(
+        create: (_) => SavedCardsCubit(repository: EmptySavedCardsRepository()),
+        child: MaterialApp(home: SubscriptionPlanDetailsPage(plan: plan)),
+      ),
     ),
   );
 }

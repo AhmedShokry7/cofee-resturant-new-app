@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/theme/theme_class.dart';
 import 'package:admin_app/features/visual_editor/data/visual_editor_repository.dart';
 import 'package:admin_app/features/visual_editor/domain/component_registry.dart';
 import 'package:admin_app/features/visual_editor/domain/design_contract.dart';
@@ -93,6 +95,20 @@ class _Repo extends VisualEditorRepository {
 
 void main() {
   testWidgets('welcome editor screenshot', (tester) async {
+    final fontLoader = FontLoader('IBM Plex Sans Arabic')
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Medium.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-SemiBold.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Bold.ttf'));
+    await fontLoader.load();
+    await (FontLoader('MaterialIcons')
+          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
+        .load();
+    await (FontLoader('packages/hugeicons/HgiStrokeRounded')
+          ..addFont(rootBundle.load(
+            'packages/hugeicons/lib/fonts/hugeicons-stroke-rounded.ttf',
+          )))
+        .load();
     ComponentRegistry.initialize();
     ComponentRegistry.all.forEach(DesignDocumentCodec.registerEntry);
     AppLocale.instance.debugSet(AppLanguage.arabic);
@@ -111,6 +127,7 @@ void main() {
 
     await tester.pumpWidget(
       mui.MaterialApp(
+        theme: ThemeClass.light(),
         locale: const Locale('ar'),
         supportedLocales: const [Locale('ar'), Locale('en')],
         localizationsDelegates: mui.GlobalMaterialLocalizations.delegates,

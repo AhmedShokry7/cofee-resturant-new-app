@@ -44,11 +44,17 @@ class OptionGroupCard extends StatelessWidget {
 
   /// ما يكبر مع الخط: سطر الاسم وسطر الشارتين وأسطر الخيارات.
   static double extent(double cardWidth, TextScaler scaler, int maxValues) {
-    final chipRows = cardWidth < 280 ? 3 : cardWidth < 370 ? 2 : 1;
+    final chipRows = cardWidth < 280
+        ? 3
+        : cardWidth < 370
+        ? 2
+        : 1;
     final valueRows = maxValues == 0
         ? 1
         : (maxValues > visibleValueRows ? visibleValueRows + 1 : maxValues);
-    return chromeExtent + scaler.scale(20 + chipRows * 22 + valueRows * 22);
+    // The title plus its following spacing occupy 28 logical pixels at the
+    // default text scale; reserving only 20 made populated cards overflow.
+    return chromeExtent + scaler.scale(28 + chipRows * 22 + valueRows * 22);
   }
 
   @override

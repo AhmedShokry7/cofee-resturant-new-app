@@ -218,13 +218,14 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
   /// One `IconTheme` covers both, so a screen handing in `Icon(AppIcons.mail)`
   /// cannot accidentally set its own size or its own grey.
   Widget? _buildPrefixIcon() {
-    // HugeIcons glyphs can carry their own default colour, so set the input
-    // colour directly as well as providing IconTheme for custom prefix widgets.
+    // Set the color on both the glyph and its theme so custom prefix widgets
+    // respond to focus along with the field border.
+    final iconColor = _isFocused ? AppColor.secondryColor : AppColor.greyColor;
     final leading = widget.icon == null
         ? widget.prefixIcon
         : Icon(
             widget.icon,
-            color: AppColor.inputTextColor,
+            color: iconColor,
             size: AppIconSize.field,
           );
     if (leading == null) return null;
@@ -235,7 +236,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
       ),
       child: IconTheme(
         data: IconThemeData(
-          color: AppColor.inputTextColor,
+          color: iconColor,
           size: AppIconSize.field,
         ),
         child: leading,

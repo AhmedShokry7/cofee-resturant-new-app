@@ -32,7 +32,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(DbImage), findsOneWidget);
-    print('PASS-DBIMAGE');
   });
 
   testWidgets('falls back to asset when no logoUrl', (tester) async {
@@ -51,6 +50,5 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(DbImage), findsNothing);
-    print('PASS-FALLBACK');
   });
 }

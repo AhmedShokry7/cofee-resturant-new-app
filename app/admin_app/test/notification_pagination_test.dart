@@ -12,7 +12,7 @@ void main() {
     () async {
       final client = StubSupabaseFunctions(
         responses: const <String, Object?>{
-          'admin_notifications': <String, dynamic>{
+          'admin_notifications_filtered': <String, dynamic>{
             'total': 25,
             'rows': <dynamic>[],
           },
@@ -22,7 +22,8 @@ void main() {
 
       await repository.loadNotifications(page: 2);
 
-      final params = client.params['admin_notifications']!;
+      expect(client.events, ['rpc:admin_notifications_filtered']);
+      final params = client.params['admin_notifications_filtered']!;
       expect(params['p_limit'], AdminNotificationsPaging.pageSize);
       expect(params['p_offset'], 2 * AdminNotificationsPaging.pageSize);
     },
@@ -33,7 +34,7 @@ void main() {
     () async {
       final client = StubSupabaseFunctions(
         responses: const <String, Object?>{
-          'admin_notifications': <String, dynamic>{
+          'admin_notifications_filtered': <String, dynamic>{
             'total': 25,
             'rows': <dynamic>[],
           },
@@ -44,7 +45,8 @@ void main() {
 
       await repository.loadNotifications(page: state.pages - 1);
 
-      final params = client.params['admin_notifications']!;
+      expect(client.events, ['rpc:admin_notifications_filtered']);
+      final params = client.params['admin_notifications_filtered']!;
       expect(state.pageSize, AdminNotificationsPaging.pageSize);
       expect(state.pages, 3);
       expect(params['p_offset'], (state.pages - 1) * params['p_limit']);

@@ -374,6 +374,9 @@ class S {
   static String get orderRefusalCancelClosed => _ar
       ? 'لم يعد بالإمكان إلغاء الطلب في حالته الحالية.'
       : 'This order can no longer be cancelled in its current status.';
+  static String get orderRefusalPaidCancel => _ar
+      ? 'لا يمكن إلغاء طلب مدفوع قبل رد المبلغ للعميل. نفّذ الاسترداد أولًا، ثم ألغِ الطلب.'
+      : 'A paid order cannot be cancelled before its payment is refunded. Refund it first, then cancel the order.';
   static String get orderRefusalAlready => _ar
       ? 'الطلب في هذه الحالة بالفعل.'
       : 'The order is already in that status.';
@@ -3802,6 +3805,9 @@ class S {
       : 'Set separate keys for customer responses and the admin dashboard, then choose which channels use them. Keys are stored in the server vault and never shown again.';
   static String get aiKnowledgeProvider => _ar ? 'المزود' : 'Provider';
   static String get aiKnowledgeModel => _ar ? 'اسم النموذج' : 'Model name';
+  static String get aiKnowledgeChannelModelHint => _ar
+      ? 'حدد مزودًا ونموذجًا مستقلين لهذه القناة. تُستخدم إعداداتهما مع مفتاح API الخاص بها.'
+      : 'Choose a provider and model for this channel. They are used with its own API key.';
   static String get aiKnowledgeBaseUrl =>
       _ar ? 'الرابط الأساسي للمزود' : 'Provider base URL';
   static String get aiKnowledgeApiKey => _ar ? 'مفتاح API' : 'API key';

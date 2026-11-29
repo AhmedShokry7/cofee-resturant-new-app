@@ -82,7 +82,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
             disabledBackgroundColor: accent
                 ? VisualEditorTokens.primaryOliveGreen.withValues(alpha: 0.35)
                 : Colors.transparent,
-            textStyle: const TextStyle(
+            textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
               fontSize: AppFontSizes.size11_5,
               fontWeight: AppFontWeights.medium,
             ),

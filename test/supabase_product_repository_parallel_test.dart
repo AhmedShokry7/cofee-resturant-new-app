@@ -263,7 +263,8 @@ void main() {
       );
       expect(catalog.imageRequests, 1);
       expect(catalog.productsRequests, 1);
-      expect(catalog.totalRequests, 2);
+      expect(catalog.totalRequests, 3);
+      expect(catalog.requestEndingWith('/product_reviews'), isNotNull);
       expect(items[0].price, 20, reason: 'the base price is used');
     });
 
@@ -372,7 +373,8 @@ void main() {
       expect(items, hasLength(3));
       expect(catalog.imageRequests, 1);
       expect(catalog.pricingRequests, 1);
-      expect(catalog.totalRequests, 3);
+      expect(catalog.totalRequests, 4);
+      expect(catalog.requestEndingWith('/product_reviews'), isNotNull);
     });
   });
 

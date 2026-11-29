@@ -189,7 +189,7 @@ void main() {
       await cubit.check(_token);
 
       expect(cubit.state.status, InvitationAcceptStatus.refused);
-      expect(cubit.state.outcome, InvitationAcceptOutcome.failed);
+      expect(cubit.state.outcome, InvitationAcceptOutcome.serviceFailure);
     });
 
     test(
@@ -243,7 +243,8 @@ void main() {
           await cubit.confirmEmail(token: _token, confirmationCode: '00000000'),
           isNull,
         );
-        expect(cubit.state.status, InvitationAcceptStatus.refused);
+        // خطأ OTP مؤقت: يبقى المستخدم في خطوة التأكيد ليجرب الرمز الصحيح.
+        expect(cubit.state.status, InvitationAcceptStatus.awaitingConfirmation);
         expect(
           cubit.state.outcome,
           InvitationAcceptOutcome.emailConfirmationCodeInvalid,
@@ -320,7 +321,7 @@ void main() {
         'accepted': InvitationAcceptOutcome.alreadyAccepted,
         'cancelled': InvitationAcceptOutcome.cancelled,
         'expired': InvitationAcceptOutcome.expired,
-        'anything else': InvitationAcceptOutcome.failed,
+        'anything else': InvitationAcceptOutcome.serviceFailure,
       };
       for (final entry in reasons.entries) {
         final answer = await SupabaseAuthRepository(
@@ -350,7 +351,7 @@ void main() {
         ),
       ).lookupInvitation(_token);
 
-      expect(answer.outcome, InvitationAcceptOutcome.failed);
+      expect(answer.outcome, InvitationAcceptOutcome.serviceFailure);
     });
 
     test('a code that is not a uuid never opens an account', () async {

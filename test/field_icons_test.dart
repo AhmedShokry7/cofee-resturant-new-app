@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/preview/preview_repositories.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -11,6 +12,7 @@ import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart'
 import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/login_page_body.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/sign_up_page_body.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
 
 import 'support/pump_harness.dart';
@@ -31,8 +33,16 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      BlocProvider<AuthCubit>(
-        create: (context) => AuthCubit(_UnusedAuthRepository()),
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthCubit>(
+            create: (context) => AuthCubit(_UnusedAuthRepository()),
+          ),
+          BlocProvider<DesignCubit>(
+            create: (_) =>
+                DesignCubit(repository: const PreviewDesignRepository()),
+          ),
+        ],
         child: MaterialApp(
           locale: const Locale('ar'),
           home: Scaffold(body: body),

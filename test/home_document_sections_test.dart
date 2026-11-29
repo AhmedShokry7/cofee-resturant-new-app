@@ -13,7 +13,6 @@ import 'package:new_coffee/features/home/presentation/views/widgets/home_popular
 import 'package:new_coffee/features/home/presentation/views/widgets/home_recommendations_section.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_search_bar.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_section.dart';
-import 'package:new_coffee/features/home/presentation/views/widgets/home_single_banner_section.dart';
 
 /// ما يرسمه الهاتف حين ينشر الموظف ترتيب الصفحة.
 ///
@@ -60,7 +59,7 @@ void main() {
         DesignWidgetTypes.searchBar: HomeSearchBar,
         DesignWidgetTypes.bannerCarousel: HomeBannerSection,
         DesignWidgetTypes.categoryList: HomeCategoriesSection,
-        DesignWidgetTypes.promoBanner: HomeSingleBannerSection,
+        DesignWidgetTypes.promoBanner: HomeBannerSection,
         DesignWidgetTypes.bundleList: HomeBundlesSection,
       };
       for (final entry in expected.entries) {
@@ -501,7 +500,7 @@ const List<Type> _todaysHomeOrder = <Type>[
   HomeBannerSection,
   HomeCategoriesSection,
   HomePopularSection,
-  HomeSingleBannerSection,
+  HomeBannerSection,
   HomeRecommendationsSection,
   HomeBundlesSection,
 ];

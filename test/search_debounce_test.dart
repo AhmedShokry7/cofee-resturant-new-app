@@ -469,7 +469,7 @@ void main() {
     expect(cubit.state.results, isEmpty);
   });
 
-  testWidgets('filters are sent to the server and update results', (
+  testWidgets('filters update the loaded result set without a second request', (
     tester,
   ) async {
     final catalog = _ControlledCatalog();
@@ -485,13 +485,12 @@ void main() {
     final countBefore = catalog.calls.length;
     expect(countBefore, 1);
 
-    // Filter changes fetch the matching page from the server.
+    // The loaded page is filtered locally, avoiding a duplicate search.
     cubit.applyFilters(sort: SearchSort.priceLowHigh, category: 'cat-1');
     await tester.pump();
 
-    expect(catalog.calls.length, countBefore + 1);
-    expect(catalog.calls.last.categoryId, 'cat-1');
-    expect(catalog.calls.last.sort, 'priceLowHigh');
+    expect(catalog.calls.length, countBefore);
+    expect(cubit.state.category, 'cat-1');
     expect(cubit.state.query, 'mocha');
     expect(cubit.state.sort, SearchSort.priceLowHigh);
     expect(cubit.state.results.map((p) => p.id), ['hit-mocha']);

@@ -55,7 +55,7 @@ class NotificationToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 780;
+        final compact = constraints.maxWidth < 1300;
         final search = AdminSearchField(
           controller: searchController,
           onChanged: onSearchChanged,
@@ -129,7 +129,7 @@ class NotificationToolbar extends StatelessWidget {
               ),
           ],
         );
-        if (constraints.maxWidth < 660) {
+        if (constraints.maxWidth < 1300) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

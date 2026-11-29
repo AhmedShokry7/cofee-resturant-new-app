@@ -39,23 +39,20 @@ void main() {
       final snapshot = await catalog.loadCatalog();
       expect(snapshot.categories, isNotEmpty);
 
-      // مشروب واحد يُعاد استخدامه: الاسم الإنجليزي يولّد المعرف، فالبحث به
-      // يجعل للمشروب صفًّا واحدًا بدل صفٍّ عن كل تشغيل.
-      const slug = 'option-pricing-e2e';
-      final saved = snapshot.products.where((p) => p.slug == slug);
-      final product = saved.isEmpty
-          ? await catalog.saveProduct(
-              AdminProduct.draft(slug).copyWith(
-                nameAr: 'منتج تسعير الخيارات',
-                nameEn: 'Option pricing E2E',
-                basePrice: 20,
-                categoryId: snapshot.categories.first.id,
-              ),
-              branchId: snapshot.branchId,
-            )
-          : saved.first;
+      // معرّف فريد يمنع لمس منتج من تشغيل سابق أو من بيانات TEST الموجودة.
+      final slug = 'phase3-option-e2e-${DateTime.now().microsecondsSinceEpoch}';
+      final product = await catalog.saveProduct(
+        AdminProduct.draft(slug).copyWith(
+          nameAr: 'منتج تسعير الخيارات $slug',
+          nameEn: slug,
+          slug: slug,
+          basePrice: 20,
+          categoryId: snapshot.categories.first.id,
+        ),
+        branchId: snapshot.branchId,
+      );
       final options = AdminProductOptionRepository(client);
-      addTearDown(() => _cleanUp(client, product.id));
+      addTearDown(() => _cleanUp(client, catalog, product.id));
 
       // 1. المشروب لا يمسك مجموعة: نطاقهما `products` وصفُّها هو الوصل.
       final opened = await options.loadForProduct(product.id);
@@ -131,17 +128,16 @@ AdminProductOptionValue _valueOf(
 
 /// يمحُو ما كتب الاختبار: صفَّي الوصل والتسعير يُمسحان من جسريهما اللذين
 /// يُكتب عليهما، أمّا المشروب فيبقى للمرات القادمة.
-Future<void> _cleanUp(SupabaseClient client, String productId) async {
+Future<void> _cleanUp(
+  SupabaseClient client,
+  AdminProductRepository catalog,
+  String productId,
+) async {
   for (final table in [
     'product_option_value_pricing',
     'product_option_groups',
   ]) {
-    try {
-      await client.from(table).delete().eq('product_id', productId);
-    } catch (error) {
-      // التنظيف لا يُفشل الاختبار، لكنه لا يُمحى صمتًا.
-      // ignore: avoid_print
-      print('e2e cleanup refused on $table: $error');
-    }
+    await client.from(table).delete().eq('product_id', productId);
   }
+  await catalog.deleteProduct(productId);
 }

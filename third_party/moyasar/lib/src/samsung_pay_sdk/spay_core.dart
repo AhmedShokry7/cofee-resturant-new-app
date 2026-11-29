@@ -1,3 +1,6 @@
+// Samsung's SDK publishes these constants in uppercase; keep the API names.
+// ignore_for_file: constant_identifier_names
+
 import 'package:moyasar/src/samsung_pay_sdk/model/wallet_card.dart';
 
 ///

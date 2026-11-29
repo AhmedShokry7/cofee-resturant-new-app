@@ -629,7 +629,7 @@ void main() {
       );
       expect(
         AdminNotificationDestination.fromValue('settings'),
-        AdminNotificationDestination.none,
+        AdminNotificationDestination.settings,
       );
       expect(
         AdminNotificationDestination.fromValue('/orders'),

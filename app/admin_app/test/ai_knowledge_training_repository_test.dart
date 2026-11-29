@@ -41,9 +41,13 @@ void main() {
         final repository = AiKnowledgeRepository(client);
 
         await repository.saveConfig(
-          provider: 'gemini',
-          model: 'gemini-flash',
-          baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+          customerProvider: 'gemini',
+          customerModel: 'gemini-flash',
+          customerBaseUrl:
+              'https://generativelanguage.googleapis.com/v1beta/openai',
+          adminProvider: 'openai',
+          adminModel: 'gpt-4o-mini',
+          adminBaseUrl: 'https://api.openai.com/v1',
           systemPrompt: '',
           tone: 'friendly',
           maxReplyChars: 700,
@@ -60,6 +64,9 @@ void main() {
         expect(client.lastParams?['p_admin_api_key'], 'admin-key');
         expect(client.lastParams?['p_use_customer_key'], isTrue);
         expect(client.lastParams?['p_use_admin_key'], isFalse);
+        expect(client.lastParams?['p_customer_provider'], 'gemini');
+        expect(client.lastParams?['p_admin_provider'], 'openai');
+        expect(client.lastParams?['p_admin_model'], 'gpt-4o-mini');
       },
     );
 

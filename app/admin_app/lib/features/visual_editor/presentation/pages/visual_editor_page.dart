@@ -153,7 +153,10 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
                   interactive: _interactive,
                   onDeviceChanged: (value) => setState(() => _device = value),
                   onPageChanged: (value) {
-                    setState(() { _pageId = value; _splashGroup = null; });
+                    setState(() {
+                      _pageId = value;
+                      _splashGroup = null;
+                    });
                     _cubit.loadPage(value);
                   },
                   onModeChanged: (value) =>
@@ -168,14 +171,14 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
                         return Padding(
                           padding: const EdgeInsets.all(16),
                           child: Directionality(
-                            textDirection: TextDirection.ltr,
+                            textDirection: Directionality.of(context),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 // الشريط الجانبي الأيسر المتكامل بنمط FlutterFlow
                                 SizedBox(
-                                  width: (constraints.maxWidth * .26)
-                                      .clamp(340.0, 430.0)
+                                  width: (constraints.maxWidth * .23)
+                                      .clamp(310.0, 368.0)
                                       .toDouble(),
                                   child: Directionality(
                                     textDirection: TextDirection.rtl,
@@ -198,10 +201,11 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
                                         });
                                         _cubit.loadPage(value);
                                       },
-                                      onAddComponent: (type) => _cubit.addComponent(
-                                        pageId: _pageId,
-                                        componentType: type,
-                                      ),
+                                      onAddComponent: (type) =>
+                                          _cubit.addComponent(
+                                            pageId: _pageId,
+                                            componentType: type,
+                                          ),
                                     ),
                                   ),
                                 ),
@@ -214,8 +218,8 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
                                 ),
                                 const SizedBox(width: 14),
                                 SizedBox(
-                                  width: (constraints.maxWidth * .24)
-                                      .clamp(310.0, 390.0)
+                                  width: (constraints.maxWidth * .23)
+                                      .clamp(310.0, 368.0)
                                       .toDouble(),
                                   child: Directionality(
                                     textDirection: TextDirection.rtl,
@@ -385,11 +389,19 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
               right: 0,
               child: Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
-                    color: VisualEditorTokens.surface(context).withValues(alpha: 0.94),
-                    borderRadius: BorderRadius.circular(VisualEditorTokens.radiusPill),
-                    border: Border.all(color: VisualEditorTokens.border(context)),
+                    color: VisualEditorTokens.surface(context)
+                        .withValues(alpha: 0.94),
+                    borderRadius: BorderRadius.circular(
+                      VisualEditorTokens.radiusPill,
+                    ),
+                    border: Border.all(
+                      color: VisualEditorTokens.border(context),
+                    ),
                     boxShadow: VisualEditorTokens.panelShadow(context),
                   ),
                   child: Row(
@@ -460,8 +472,14 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
     components: state.getComponentsForPage(_pageId),
     selectedComponentId: state.selectedComponentId,
     splashGroup: _splashGroup,
-    onSplashGroup: (id, group) { _cubit.selectComponent(id); _showProperties(group); },
-    onSelect: (id) { _cubit.selectComponent(id); _showProperties(); },
+    onSplashGroup: (id, group) {
+      _cubit.selectComponent(id);
+      _showProperties(group);
+    },
+    onSelect: (id) {
+      _cubit.selectComponent(id);
+      _showProperties();
+    },
     onReorder: _cubit.reorderComponent,
     onDelete: _cubit.deleteComponent,
     onDuplicate: _cubit.duplicateComponent,

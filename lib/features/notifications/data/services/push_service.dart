@@ -294,7 +294,6 @@ class PushService {
   /// granted in Android or iOS settings. Call before showing the saved switch,
   /// so an accepted system permission is reflected immediately in the app.
   /// A previous in-app choice to turn notifications off is always respected.
-  @visibleForTesting
   static Future<void> syncGrantedPermission(PushRepository repository) async {
     if (defaultTargetPlatform != TargetPlatform.android &&
         defaultTargetPlatform != TargetPlatform.iOS) {

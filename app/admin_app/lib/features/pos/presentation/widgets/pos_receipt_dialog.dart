@@ -38,9 +38,9 @@ class _PosReceiptDialogState extends State<_PosReceiptDialog> {
   /// A simplified tax invoice needs the seller identity, and the QR payload is
   /// rebuilt on every frame if it is read inside `build`.
   late final bool _invoiceReady = widget.receipt.result.invoiceIssued;
-  late final bool _canPrintReceipt = widget.receipt.result.orderId
-      .trim()
-      .isNotEmpty;
+  late final bool _canPrintReceipt =
+      widget.receipt.result.hasSellerIdentity &&
+      widget.receipt.result.orderId.trim().isNotEmpty;
 
   @override
   void initState() {

@@ -23,7 +23,10 @@ void main() {
 
   test('loads catalogue sections from the repository', () async {
     final cubit = HomeCubit(repository: MockProductRepository());
-    final state = await loadFinished(cubit);
+    // Core home content is emitted before the independent bundle read ends.
+    final state = await cubit.stream.firstWhere(
+      (state) => !state.isLoading && state.bundles.isNotEmpty,
+    );
 
     expect(
       state.banners,

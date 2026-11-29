@@ -63,20 +63,39 @@ class CustomerMetricsCards extends StatelessWidget {
       ),
     ];
 
-    return AdminMetricGrid(
-      children: [
-        for (final card in cards)
-          AdminMetricCard(
-            label: card.label,
-            value: card.value,
-            icon: card.icon,
-            iconBackground: card.iconBackground,
-            iconColor: card.iconColor,
-            changeLabel: card.trend?.label,
-            isPositive: card.trend?.positive ?? true,
-            isMoney: card.isMoney,
-          ),
-      ],
+    final metricCards = [
+      for (final card in cards)
+        AdminMetricCard(
+          label: card.label,
+          value: card.value,
+          icon: card.icon,
+          iconBackground: card.iconBackground,
+          iconColor: card.iconColor,
+          changeLabel: card.trend?.label,
+          isPositive: card.trend?.positive ?? true,
+          isMoney: card.isMoney,
+        ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 480) {
+          // Four full-width metric cards push the directory below the fold on
+          // phones. Keep each card readable and let the metrics strip scroll
+          // horizontally so the search and filter remain reachable.
+          return SizedBox(
+            height: 132,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: metricCards.length,
+              separatorBuilder: (context, index) => const SizedBox(width: 13),
+              itemBuilder: (context, index) =>
+                  SizedBox(width: 230, child: metricCards[index]),
+            ),
+          );
+        }
+        return AdminMetricGrid(children: metricCards);
+      },
     );
   }
 }

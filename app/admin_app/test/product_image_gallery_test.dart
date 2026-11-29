@@ -14,6 +14,7 @@ import 'package:admin_app/core/catalog/admin_product_exception.dart';
 import 'package:admin_app/features/catalog/presentation/widgets/product_card.dart';
 import 'package:admin_app/features/catalog/presentation/widgets/product_card_image.dart';
 import 'package:admin_app/features/catalog/presentation/widgets/product_image_gallery.dart';
+import 'package:admin_app/shared/widgets/admin_create_button.dart';
 
 /// A one pixel picture, so the preview can be shown.
 final Uint8List _pngBytes = base64Decode(
@@ -460,8 +461,8 @@ void main() {
     // The picture the admin picked is shown, with the step it is in.
     expect(find.text(S.uploadingImage), findsOneWidget);
     // The gallery cannot be used again while the picture is written.
-    final add = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, S.addImage),
+    final add = tester.widget<AdminCreateButton>(
+      find.byType(AdminCreateButton),
     );
     expect(add.onPressed, isNull);
 
@@ -506,8 +507,8 @@ void main() {
 
     // The error is shown and the gallery is usable again.
     expect(find.text('The picture was not saved.'), findsOneWidget);
-    final add = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, S.addImage),
+    final add = tester.widget<AdminCreateButton>(
+      find.byType(AdminCreateButton),
     );
     expect(add.onPressed, isNotNull);
   });

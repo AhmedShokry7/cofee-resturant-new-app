@@ -52,9 +52,12 @@ class AiKnowledgeRepository {
   }
 
   Future<void> saveConfig({
-    required String provider,
-    required String model,
-    required String baseUrl,
+    required String customerProvider,
+    required String customerModel,
+    required String customerBaseUrl,
+    required String adminProvider,
+    required String adminModel,
+    required String adminBaseUrl,
     required String systemPrompt,
     required String tone,
     required int maxReplyChars,
@@ -68,9 +71,17 @@ class AiKnowledgeRepository {
     await _db.rpc(
       'admin_ai_assistant_save_config',
       params: <String, dynamic>{
-        'p_provider': provider,
-        'p_model': model,
-        'p_base_url': baseUrl,
+        // Keep the legacy fields aligned with the customer channel for older
+        // Edge Function deployments while each channel has its own settings.
+        'p_provider': customerProvider,
+        'p_model': customerModel,
+        'p_base_url': customerBaseUrl,
+        'p_customer_provider': customerProvider,
+        'p_customer_model': customerModel,
+        'p_customer_base_url': customerBaseUrl,
+        'p_admin_provider': adminProvider,
+        'p_admin_model': adminModel,
+        'p_admin_base_url': adminBaseUrl,
         'p_system_prompt': systemPrompt,
         'p_tone': tone,
         'p_max_reply_chars': maxReplyChars,

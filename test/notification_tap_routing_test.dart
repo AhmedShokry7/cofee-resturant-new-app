@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:new_coffee/core/navigation/notification_routes.dart';
 import 'package:new_coffee/features/coupon/presentation/views/coupon_page.dart';
 import 'package:new_coffee/features/loyalty/presentation/views/loyalty_page.dart';
+import 'package:new_coffee/features/main/presentation/views/main_page.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
 import 'package:new_coffee/features/notifications/data/repositories/notification_repository.dart';
 import 'package:new_coffee/features/notifications/presentation/manager/notifications/notifications_cubit.dart';
@@ -101,6 +102,7 @@ Future<_FakeNotificationsRepository> _pumpPage(
     MaterialApp(
       navigatorObservers: [recorder],
       routes: {
+        MainPage.routeName: (_) => const Scaffold(body: Text('main')),
         OrdersPage.routeName: (_) => const Scaffold(body: Text('orders')),
         LoyaltyPage.routeName: (_) => const Scaffold(body: Text('loyalty')),
         CouponPage.routeName: (_) => const Scaffold(body: Text('coupon')),
@@ -200,7 +202,7 @@ void main() {
         expect(
           routeForNotification(
             relatedEntityType: 'order',
-            destination: 'settings',
+          destination: 'unrecognized',
           ),
           OrdersPage.routeName,
         );
@@ -273,17 +275,15 @@ void main() {
       expect(recorder.pushed.last, CouponPage.routeName);
     });
 
-    testWidgets('a destination outside the list opens nothing', (tester) async {
+    testWidgets('a settings destination opens the main page', (tester) async {
       _setSurface(tester);
       final recorder = _RouteRecorder();
       await _pumpPage(tester, [
         _row('campaign', destination: 'settings'),
       ], recorder);
-      final pushedBefore = recorder.pushed.length;
-
       await _tapRow(tester, 0);
-
-      expect(recorder.pushed.length, pushedBefore);
+      expect(recorder.pushed.last, MainPage.routeName);
+      expect(recorder.arguments.last, 'settings');
     });
   });
 

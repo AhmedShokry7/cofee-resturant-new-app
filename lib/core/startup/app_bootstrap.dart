@@ -3,8 +3,10 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/config/app_config.dart';
 import 'package:new_coffee/core/services/session_repository.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/core/startup/backend_health_check.dart';
 import 'package:new_coffee/core/startup/preview_theme.dart';
 import 'package:new_coffee/core/startup/startup_logging.dart';
 import 'package:new_coffee/features/notifications/data/services/push_service.dart';
@@ -13,7 +15,11 @@ import 'package:new_coffee/firebase_options.dart';
 
 /// Where the app resumes: the route the customer left, and whether the
 /// onboarding is already behind them.
-typedef StartupTarget = ({String? currentRoute, bool onboardingDone});
+typedef StartupTarget = ({
+  String? currentRoute,
+  bool onboardingDone,
+  bool backendReady,
+});
 
 /// Loads only the local state and backend client needed to compose the app.
 ///
@@ -25,14 +31,22 @@ Future<StartupTarget> bootstrapApp() async {
   // Locale first: everything else renders through it.
   await runGuarded('AppLocale.init', () => AppLocale.instance.initialize());
 
-  // Supabase.initialize restores the persisted session and creates the client;
-  // retries here used to delay the first frame for up to six seconds on a
-  // flaky connection. Individual repositories retry when they need the API.
+  // Supabase.initialize may restore an expired session and wait on token
+  // refresh. Bound that wait so an offline device reaches an explicit startup
+  // error screen instead of remaining on the native white launch surface.
+  var backendReady = false;
   await runGuarded('Supabase.init', () async {
-    await SupabaseService.init();
+    // Supabase.initialize can create a client while its persisted auth session
+    // is still failing in the background. Check reachability first so an
+    // offline device does not mistake that client for a usable backend.
+    if (!await isSupabaseReachable(AppConfig.supabaseUrl)) return;
+    final client = await SupabaseService.init().timeout(
+      const Duration(seconds: 8),
+    );
+    backendReady = client != null;
   });
 
-  final target = await _readSavedSession();
+  final target = await _readSavedSession(backendReady: backendReady);
 
   // Preview colours are local URL state and can be applied without waiting on
   // any network service.
@@ -80,7 +94,7 @@ Future<void> _initFirebase() async {
 
 /// The saved session decides where the app resumes. Reading it can fail on a
 /// locked profile, and the app still has to start.
-Future<StartupTarget> _readSavedSession() async {
+Future<StartupTarget> _readSavedSession({required bool backendReady}) async {
   const session = SessionRepository();
   String? currentRoute;
   var onboardingDone = false;
@@ -88,5 +102,9 @@ Future<StartupTarget> _readSavedSession() async {
     currentRoute = await session.currentRoute();
     onboardingDone = await session.hasCompletedOnboarding();
   });
-  return (currentRoute: currentRoute, onboardingDone: onboardingDone);
+  return (
+    currentRoute: currentRoute,
+    onboardingDone: onboardingDone,
+    backendReady: backendReady,
+  );
 }

@@ -20,7 +20,6 @@ import 'package:new_coffee/features/assistant/data/assistant_retrieval.dart';
 import 'package:new_coffee/features/assistant/data/assistant_server_memory.dart';
 import 'package:new_coffee/features/assistant/data/assistant_snapshot.dart';
 import 'package:new_coffee/features/assistant/data/assistant_understanding.dart';
-import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/assistant/data/llm/http_llm_client.dart';
 import 'package:new_coffee/features/assistant/data/llm/llm_client.dart';
 import 'package:new_coffee/features/assistant/data/llm/llm_config.dart';
@@ -58,6 +57,7 @@ class AssistantCubit extends Cubit<AssistantState> {
     this._cartExecutor,
     this.llmConfig = const LlmConfig(),
   }) : _llmClient = llmClient ?? HttpLlmClient(llmConfig),
+       _llmAvailable = llmConfig.enabled || llmClient != null,
        _store = memoryStore ?? const NoAssistantMemoryStore(),
        _retrieval = retrieval ?? const NoRetrieval(),
        super(const AssistantState()) {
@@ -91,6 +91,7 @@ class AssistantCubit extends Cubit<AssistantState> {
 
   final LlmClient _llmClient;
   final LlmConfig llmConfig;
+  final bool _llmAvailable;
   late AssistantSnapshot _snapshot;
 
   /// The catalogue load that is on its way, if any.
@@ -484,7 +485,9 @@ class AssistantCubit extends Cubit<AssistantState> {
     }
     unawaited(_memory.save());
 
-    final llmAvailable = llmConfig.enabled || SupabaseService.isConfigured;
+    // Supabase credentials describe the backend, not whether an AI provider is
+    // configured. An injected client is an explicit provider choice (and lets
+    // tests exercise the same model path without live credentials).
     // Prefer the configured provider for customer-facing information, not
     // only for questions the local classifier cannot place. The live menu and
     // retrieved shop documents are supplied to the model below, while the
@@ -497,7 +500,25 @@ class AssistantCubit extends Cubit<AssistantState> {
         (reading.subject == SentenceSubject.menuItem &&
             !AssistantEngine.asksPrice(text)) ||
         reading.subject == SentenceSubject.recommendation;
-    if (apiOwnsInformationalReply && llmAvailable) {
+    final detectedIntent = detectIntent(
+      text,
+      recentQueries: _memory.recentQueries,
+      lastTopic: _memory.lastTopic,
+    );
+    final isSensitiveAction =
+        answer.actions.isNotEmpty ||
+        answer.topic == 'order' ||
+        answer.topic == 'cart' ||
+        answer.topic == 'payment' ||
+        switch (detectedIntent) {
+          AssistantIntent.placeOrder ||
+          AssistantIntent.addToCart ||
+          AssistantIntent.payNow ||
+          AssistantIntent.payCash ||
+          AssistantIntent.cancelOrder => true,
+          _ => false,
+        };
+    if (apiOwnsInformationalReply && _llmAvailable && !isSensitiveAction) {
       // The canned line is kept in the pocket: it answers this question only
       // when the model cannot be reached. Showing it first is what made the
       // assistant look like it was answering a different sentence.

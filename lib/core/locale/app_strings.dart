@@ -99,6 +99,11 @@ class S {
 
   // ---------- Common ----------
   static String get retry => _ar ? 'إعادة المحاولة' : 'Retry';
+  static String get startupConnecting =>
+      _ar ? 'جارٍ إعداد التطبيق…' : 'Starting the app…';
+  static String get startupOffline => _ar
+      ? 'تعذر الاتصال بالخدمة. تحقق من الاتصال ثم أعد المحاولة.'
+      : 'Could not connect to the service. Check your connection and try again.';
   static String get loadMore => _ar ? 'عرض المزيد' : 'Load more';
   static String get cancel => _ar ? 'إلغاء' : 'Cancel';
   static String get locationPermissionTitle =>

@@ -134,9 +134,11 @@ void main() {
             child: HomeCategoriesSkeleton(),
           ),
         );
+        // The horizontal ListView builds only chips in its viewport.
+        expect(find.byType(CategoryCircleItemSkeleton), findsAtLeastNWidgets(5));
         expect(
-          find.byType(CategoryCircleItemSkeleton),
-          findsNWidgets(HomeCategoriesSkeleton.chipCount),
+          tester.widget<ListView>(find.byType(ListView)).childrenDelegate.estimatedChildCount,
+          HomeCategoriesSkeleton.chipCount,
         );
         // One row of chips, and as tall as the row it stands in for: the page
         // must not jump when the real categories land.

@@ -133,6 +133,8 @@ void main() {
       png.take(4).toList(),
       reason: 'the downloaded image must be the one that was uploaded',
     );
+    await repository.removeAvatar();
+    expect(await repository.loadAvatarPath(), isNull);
   }, skip: skip);
 
   test('a guest cannot read an avatar', () async {

@@ -136,10 +136,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(S.aiKnowledgeSettingsTab), findsOneWidget);
+    expect(find.text(S.aiKnowledgeSettingsHint), findsOneWidget);
     expect(find.text(S.aiKnowledgeProviderTitle), findsOneWidget);
     expect(find.text(S.aiKnowledgeKeyConfigured), findsNWidgets(2));
-    expect(find.text(S.aiKnowledgeCustomerChannel), findsOneWidget);
-    expect(find.text(S.aiKnowledgeAdminChannel), findsOneWidget);
+    expect(find.text(S.aiKnowledgeCustomerChannel), findsNWidgets(2));
+    expect(find.text(S.aiKnowledgeAdminChannel), findsNWidgets(2));
     expect(find.text(S.aiKnowledgeUseCustomerKey), findsOneWidget);
     expect(find.text(S.aiKnowledgeUseAdminKey), findsOneWidget);
     expect(find.text(S.aiKnowledgeTestKey), findsNWidgets(2));
@@ -147,5 +148,38 @@ void main() {
     expect(find.text('gemini · gemini-flash'), findsOneWidget);
     expect(find.textContaining('20'), findsWidgets);
     expect(find.text(S.aiUsageBillingNote), findsOneWidget);
+  });
+
+  testWidgets('AI knowledge workspace adapts to a compact mobile layout', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final search = AdminSearchController();
+    addTearDown(search.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 420,
+            height: 900,
+            child: AiKnowledgePage(
+              searchController: search,
+              canManage: true,
+              repository: _AiKnowledgeRepositoryFake(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.aiKnowledgeSettingsTab), findsOneWidget);
+    expect(find.text(S.aiKnowledgeArticlesNavHint), findsNothing);
+    expect(find.byType(OverflowBar), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -84,7 +84,7 @@ void main() {
 
     await _pumpPage(tester, cubit: cubit, search: AdminSearchController());
 
-    expect(find.text(S.payments), findsOneWidget);
+    expect(find.text(S.payments), findsNWidgets(2));
     expect(find.text(S.paymentsDescription), findsOneWidget);
     expect(find.text(S.paymentsExport), findsOneWidget);
     expect(find.text(S.paymentsPrint), findsOneWidget);

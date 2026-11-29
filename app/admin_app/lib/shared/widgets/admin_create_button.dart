@@ -19,6 +19,8 @@ class AdminCreateButton extends StatelessWidget {
     this.busy = false,
     this.iconOnly = false,
     this.tooltip,
+    this.radiusStart = true,
+    this.radiusEnd = true,
   }) : assert(iconOnly || label != null),
        assert(!iconOnly || tooltip != null);
 
@@ -29,10 +31,21 @@ class AdminCreateButton extends StatelessWidget {
   final bool iconOnly;
   final String? tooltip;
 
+  /// False squares the start-side corners, for a button that sits against
+  /// another field in the same row.
+  final bool radiusStart;
+
+  /// False squares the end-side corners, for a button that sits against
+  /// another field in the same row.
+  final bool radiusEnd;
+
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null && !busy;
-    final borderRadius = BorderRadius.circular(AppRadius.md);
+    final borderRadius = BorderRadiusDirectional.horizontal(
+      start: radiusStart ? const Radius.circular(AppRadius.md) : Radius.zero,
+      end: radiusEnd ? const Radius.circular(AppRadius.md) : Radius.zero,
+    ).resolve(Directionality.of(context));
     final content = iconOnly
         ? SizedBox.square(
             dimension: AppSizes.px38,

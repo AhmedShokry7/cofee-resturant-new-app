@@ -120,6 +120,32 @@ void main() {
       );
     });
 
+    test('explains that a paid order must be refunded before cancellation', () {
+      expect(
+        adminErrorMessage(
+          _refusal(
+            '23514',
+            message: 'this order was paid: it has to be refunded before it can be cancelled',
+          ),
+          fallback: S.orderActionFailed,
+          reasons: orderRefusalReasons(),
+        ),
+        S.orderRefusalPaidCancel,
+      );
+
+      AppLocale.instance.debugSet(AppLanguage.arabic);
+      expect(
+        adminErrorMessage(
+          _refusal(
+            '23514',
+            message: 'this order was paid: it has to be refunded before it can be cancelled',
+          ),
+          reasons: orderRefusalReasons(),
+        ),
+        S.orderRefusalPaidCancel,
+      );
+    });
+
     test('prefers the longer phrase of two', () {
       // 200 raises both, and the refunded one also holds the shorter words.
       expect(

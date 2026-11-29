@@ -152,8 +152,10 @@ void main() {
       final catalog = MockProductRepository();
       final categories = CategoriesCubit(repository: catalog);
       final favorites = await _readyFavorites();
+      final design = DesignCubit(repository: FakeDesignRepository());
       addTearDown(categories.close);
       addTearDown(favorites.close);
+      addTearDown(design.close);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -161,6 +163,7 @@ void main() {
             providers: [
               BlocProvider.value(value: categories),
               BlocProvider.value(value: favorites),
+              BlocProvider.value(value: design),
             ],
             child: const CategoriesPage(),
           ),

@@ -57,6 +57,7 @@ app.*.map.json
 .env.*
 !.env.example
 !.env.llm.example
+!.env.phase2.example
 *.env
 !.env.example
 secrets.json
@@ -76,3 +77,7 @@ android/key.properties
 
 # Scratch output from analyze/test runs
 tool_output/
+.tmp/
+
+# Local verification tools (for example an isolated Supabase CLI binary).
+.tools/

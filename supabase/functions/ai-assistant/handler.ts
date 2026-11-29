@@ -66,6 +66,12 @@ export type AssistantRuntimeConfig = {
   tone: string;
   max_reply_chars: number;
   fallback_reply: string;
+  customer_provider?: string;
+  customer_model?: string;
+  customer_base_url?: string;
+  admin_provider?: string;
+  admin_model?: string;
+  admin_base_url?: string;
   use_customer_key?: boolean;
   use_admin_key?: boolean;
   customer_api_key?: string;
@@ -457,16 +463,24 @@ function providerFromAdminConfig(
     : config.customer_api_key;
   const apiKey = (key ?? "").trim();
   if (!apiKey) return null;
-  const name = config.provider.trim().toLowerCase();
+  const name = (channel === "admin"
+    ? config.admin_provider ?? config.provider
+    : config.customer_provider ?? config.provider).trim().toLowerCase();
+  const model = channel === "admin"
+    ? config.admin_model ?? config.model
+    : config.customer_model ?? config.model;
+  const configuredBaseUrl = channel === "admin"
+    ? config.admin_base_url ?? config.base_url
+    : config.customer_base_url ?? config.base_url;
   const defaultBaseUrls: Record<string, string> = {
     gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
     groq: "https://api.groq.com/openai/v1",
     openrouter: "https://openrouter.ai/api/v1",
     openai: "https://api.openai.com/v1",
   };
-  const baseUrl = normalizeBaseUrl(config.base_url || defaultBaseUrls[name] || "");
-  if (!baseUrl || !config.model?.trim()) return null;
-  return { name, baseUrl, apiKey, model: config.model.trim() };
+  const baseUrl = normalizeBaseUrl(configuredBaseUrl || defaultBaseUrls[name] || "");
+  if (!baseUrl || !model?.trim()) return null;
+  return { name, baseUrl, apiKey, model: model.trim() };
 }
 
 function applyAdminInstructions(
@@ -1224,17 +1238,23 @@ export async function handleRequest(
     const savedConfig = await deps.loadRuntimeConfig?.() ?? null;
     const providerName = typeof body.provider === "string"
       ? body.provider.trim().toLowerCase()
-      : savedConfig?.provider?.trim().toLowerCase() ?? "";
+      : (channel === "admin"
+        ? savedConfig?.admin_provider ?? savedConfig?.provider
+        : savedConfig?.customer_provider ?? savedConfig?.provider)?.trim().toLowerCase() ?? "";
     const model = typeof body.model === "string"
       ? body.model.trim()
-      : savedConfig?.model?.trim() ?? "";
+      : (channel === "admin"
+        ? savedConfig?.admin_model ?? savedConfig?.model
+        : savedConfig?.customer_model ?? savedConfig?.model)?.trim() ?? "";
     const suppliedKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
     const apiKey = suppliedKey || (channel === "admin"
       ? (savedConfig?.admin_api_key ?? "").trim()
       : (savedConfig?.customer_api_key ?? "").trim());
     const baseUrl = typeof body.baseUrl === "string" && body.baseUrl.trim()
       ? body.baseUrl.trim()
-      : savedConfig?.base_url?.trim() ?? "";
+      : (channel === "admin"
+        ? savedConfig?.admin_base_url ?? savedConfig?.base_url
+        : savedConfig?.customer_base_url ?? savedConfig?.base_url)?.trim() ?? "";
     const defaults: Record<string, string> = {
       gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
       groq: "https://api.groq.com/openai/v1",

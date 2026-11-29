@@ -52,11 +52,15 @@ class OrdersPageBody extends StatelessWidget {
               }
               return RefreshOnReturn(
                 onRefresh: () => context.read<OrdersCubit>().refresh(),
-                child: ListView.builder(
-                  padding: AppLayout.pageBody,
-                  itemCount: orders.length,
-                  itemBuilder: (context, index) =>
-                      OrderCard(order: orders[index]),
+                child: RefreshIndicator(
+                  onRefresh: () => context.read<OrdersCubit>().refresh(),
+                  child: ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: AppLayout.pageBody,
+                    itemCount: orders.length,
+                    itemBuilder: (context, index) =>
+                        OrderCard(order: orders[index]),
+                  ),
                 ),
               );
             },

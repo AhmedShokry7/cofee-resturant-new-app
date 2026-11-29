@@ -12,6 +12,7 @@ import 'package:new_coffee/features/branch/data/model/branch_model.dart';
 import 'package:new_coffee/features/branch/data/repositories/branch_repository.dart';
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/payment/data/repositories/payment_repository.dart';
+import 'package:new_coffee/features/payment/presentation/manager/saved_cards/saved_cards_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/views/card_payment_page.dart';
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
@@ -22,6 +23,8 @@ import 'package:new_coffee/features/subscriptions/presentation/manager/subscript
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plan_details_page.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plans_page.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_plan_card.dart';
+
+import 'support/empty_saved_cards_repository.dart';
 
 /// The plans page is the customer's first look at a paid product, so its two
 /// failure modes matter more than its happy path: a guest must not be sent a
@@ -174,17 +177,21 @@ Future<BranchCubit> _pumpPage(
         RepositoryProvider<SubscriptionRepository>.value(value: repo),
         RepositoryProvider<PaymentRepository>.value(value: _FakePayment()),
       ],
-      child: MaterialApp(
-        routes: {
-          SubscriptionPlanDetailsPage.routeName: (context) {
-            final plan =
-                ModalRoute.of(context)!.settings.arguments as SubscriptionPlan;
-            return SubscriptionPlanDetailsPage(plan: plan);
+      child: BlocProvider(
+        create: (_) => SavedCardsCubit(repository: EmptySavedCardsRepository()),
+        child: MaterialApp(
+          routes: {
+            SubscriptionPlanDetailsPage.routeName: (context) {
+              final plan =
+                  ModalRoute.of(context)!.settings.arguments
+                      as SubscriptionPlan;
+              return SubscriptionPlanDetailsPage(plan: plan);
+            },
           },
-        },
-        home: BlocProvider.value(
-          value: branch,
-          child: const SubscriptionPlansPage(),
+          home: BlocProvider.value(
+            value: branch,
+            child: const SubscriptionPlansPage(),
+          ),
         ),
       ),
     ),

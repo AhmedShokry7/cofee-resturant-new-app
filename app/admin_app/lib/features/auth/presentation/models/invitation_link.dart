@@ -10,6 +10,7 @@ abstract final class InvitationLink {
     'ADMIN_APP_URL',
     defaultValue: _defaultApplicationUrl,
   );
+  static const Set<String> _shareableQueryParameters = {'lang', 'campaign'};
 
   static final RegExp _uuid = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
@@ -93,9 +94,19 @@ abstract final class InvitationLink {
       applicationUrl: applicationUrl,
     );
     if (usableUri == null) return null;
+    final isWebOrigin =
+        currentUri.hasScheme &&
+        currentUri.host.isNotEmpty &&
+        currentUri.scheme != 'about';
+    final sourceParameters = isWebOrigin
+        ? currentUri.queryParametersAll
+        : usableUri.queryParametersAll;
     final params = <String, List<String>>{
-      for (final entry in usableUri.queryParametersAll.entries)
-        if (entry.key != queryParameter) entry.key: entry.value,
+      // Keep only benign app context. Auth tokens, email addresses and
+      // arbitrary query data must not be copied into a shareable invite URL.
+      for (final entry in sourceParameters.entries)
+        if (_shareableQueryParameters.contains(entry.key))
+          entry.key: entry.value,
       queryParameter: <String>[token],
     };
     return usableUri.replace(queryParameters: params, fragment: '');

@@ -137,7 +137,11 @@ class ProductCardCategoryRow extends StatelessWidget {
             muted: muted,
           ),
         ),
-        AdminCreateButton(label: S.addCategoryShort, onPressed: onAddCategory),
+        AdminCreateButton(
+          label: S.addCategoryShort,
+          onPressed: onAddCategory,
+          radiusStart: false,
+        ),
       ],
     );
   }

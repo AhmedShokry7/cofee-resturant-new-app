@@ -39,7 +39,8 @@ class SupabaseService {
 
   /// Whether the current process has an authenticated customer.
   static bool get isSignedIn =>
-      debugSignedIn || (_client != null && _client!.auth.currentUser != null);
+      !_previewMode &&
+      (debugSignedIn || (_client != null && _client!.auth.currentUser != null));
 
   /// Whether the backend is configured.
   static bool get isConfigured => AppConfig.isSupabaseConfigured;

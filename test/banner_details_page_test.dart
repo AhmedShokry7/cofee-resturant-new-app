@@ -63,6 +63,7 @@ void main() {
     image: '',
     target: BannerTarget.product,
     targetId: 'iced-latte',
+    placement: BannerPlacement.inline,
   );
 
   Future<void> setSurface(WidgetTester tester) async {
@@ -197,7 +198,7 @@ void main() {
         _product('mocha', 'cat-hot', 'موكا'),
       ],
       links: const {
-        'cat-daily': BannerLinks(
+        '48e9874e': BannerLinks(
           productIds: ['mocha'],
           categoryIds: ['cat-cold'],
         ),
@@ -225,7 +226,7 @@ void main() {
         _product('iced-latte', 'cat-cold', 'آيس لاتيه'),
       ],
       links: const {
-        'cat-daily': BannerLinks(
+        '48e9874e': BannerLinks(
           productIds: ['iced-latte'],
           categoryIds: ['cat-cold'],
         ),
@@ -362,6 +363,7 @@ void main() {
           titleAr: 'بلا هدف',
           image: '',
           target: BannerTarget.none,
+          placement: BannerPlacement.inline,
         ),
       ],
     );

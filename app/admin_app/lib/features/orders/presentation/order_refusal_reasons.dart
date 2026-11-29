@@ -16,5 +16,6 @@ Map<String, String> orderRefusalReasons() => <String, String>{
   'product is not available in this branch': S.orderRefusalProductUnavailable,
   'is not allowed': S.orderRefusalTransition,
   'can no longer be cancelled': S.orderRefusalCancelClosed,
+  'has to be refunded before it can be cancelled': S.orderRefusalPaidCancel,
   'order is already': S.orderRefusalAlready,
 };

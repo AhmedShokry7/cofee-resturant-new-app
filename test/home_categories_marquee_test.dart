@@ -120,9 +120,16 @@ void main() {
       await pumpRow(tester, chips(count));
 
       final labels = chipLabels(tester);
-      // More chips than categories: the row never runs out in front of the
-      // customer.
-      expect(labels.length, greaterThan(count));
+      // ListView builds only visible chips. Its item count still covers at
+      // least two complete cycles so scrolling cannot reach a seam.
+      final row = tester.widget<ListView>(
+        find.descendant(
+          of: find.byType(CategoryMarquee),
+          matching: find.byType(ListView),
+        ),
+      );
+      expect(row.childrenDelegate.estimatedChildCount, greaterThan(count));
+      expect(labels, isNotEmpty);
       // And one turn later is the same list again, which is what lets the walk
       // roll into its next turn without a seam.
       for (var index = 0; index + count < labels.length; index++) {
