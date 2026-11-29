@@ -10,6 +10,7 @@ import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/features/shell/presentation/models/admin_shell_layout_data.dart';
 import 'package:admin_app/features/admin_assistant/presentation/widgets/assistant_launcher_button.dart';
 import 'package:admin_app/features/catalog/presentation/pages/product_page.dart';
+import 'package:admin_app/features/branches/presentation/pages/delivery_zones_page.dart';
 import 'package:admin_app/features/shell/presentation/views/admin_shell.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_app_bar.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_desktop_layout.dart';
@@ -50,6 +51,18 @@ AdminSession _sessionWithProducts() => const AdminSession(
   roles: [],
   permissionScopes: [
     AdminPermissionScope(permissions: ['orders.read', 'catalog.product.write']),
+  ],
+  canManageAllBranches: true,
+);
+
+AdminSession _sessionWithSettings() => const AdminSession(
+  staffId: 'u1',
+  email: 'admin@example.com',
+  fullName: 'Admin One',
+  status: 'active',
+  roles: [],
+  permissionScopes: [
+    AdminPermissionScope(permissions: ['settings.write']),
   ],
   canManageAllBranches: true,
 );
@@ -231,6 +244,26 @@ void main() {
     await tester.tap(find.widgetWithText(AdminSidebarItem, S.more));
     await tester.pumpAndSettle();
     expect(find.text(S.staffLabel), findsWidgets);
+  });
+
+  testWidgets('delivery zones are listed in More for branch managers', (
+    tester,
+  ) async {
+    _setViewport(tester, 1280);
+    AppLocale.instance.debugSet(AppLanguage.english);
+    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+
+    await tester.pumpWidget(
+      MaterialApp(home: AdminShell(session: _sessionWithSettings())),
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(AdminSidebarItem, S.more));
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.deliveryZones), findsWidgets);
+    await tester.tap(find.text(S.deliveryZones).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(DeliveryZonesPage), findsOneWidget);
   });
 
   testWidgets('the sidebar follows the language back to English', (

@@ -36,6 +36,15 @@ List<AdminDestination> get peopleDestinations => <AdminDestination>[
     tables: <String>['identity.audit_log'],
   ),
   AdminDestination(
+    id: 'deliveryZones',
+    label: S.deliveryZones,
+    icon: AppIcons.deliveryTruck01,
+    searchHint: S.searchDeliveryZonesHint,
+    permission: 'settings.write',
+    section: S.sectionOperations,
+    tables: <String>['core.delivery_zones', 'core.delivery_zone_branches'],
+  ),
+  AdminDestination(
     id: 'branches',
     label: S.branches,
     icon: AppIcons.store01,

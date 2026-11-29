@@ -17,4 +17,11 @@ abstract interface class ZoneRepository {
     required String branchId,
     required AdminDeliveryZone zone,
   });
+
+  /// يفصل منطقة عن فرع، ويحذفها إن لم تبق لها فروع ولا طلبات.
+  /// يُرجع `deleted` أو `unlinked` أو `has_orders`.
+  Future<String> deleteForBranch({
+    required String branchId,
+    required String zoneId,
+  });
 }

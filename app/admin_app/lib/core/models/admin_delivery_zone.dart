@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 class AdminDeliveryZone {
   const AdminDeliveryZone({
     required this.id,
@@ -14,6 +16,9 @@ class AdminDeliveryZone {
     this.maxDeliveryFee,
     this.freeDeliveryOver,
     this.isActive = true,
+    this.polygon,
+    this.priority = 100,
+    this.description,
   });
 
   final String id;
@@ -31,7 +36,30 @@ class AdminDeliveryZone {
   final double? freeDeliveryOver;
   final bool isActive;
 
+  /// نقاط المنطقة المرسومة (بدون تكرار نقطة الإغلاق)، أو null للمنطقة الدائرية.
+  final List<LatLng>? polygon;
+
+  /// الأقل رقمًا يفوز عندما تغطي أكثر من منطقة للفرع نفس العنوان.
+  final int priority;
+  final String? description;
+
+  bool get isPolygon => polygon != null;
+
   String nameFor(bool isArabic) => isArabic ? nameAr : nameEn;
+
+  /// شكل GeoJSON الذي تقبله دالة admin_save_branch_delivery_zone، أو null.
+  Map<String, dynamic>? toPolygonGeoJson() {
+    final points = polygon;
+    if (points == null || points.isEmpty) return null;
+    final ring = <List<double>>[
+      for (final point in points) [point.longitude, point.latitude],
+      [points.first.longitude, points.first.latitude],
+    ];
+    return {
+      'type': 'Polygon',
+      'coordinates': [ring],
+    };
+  }
 
   AdminDeliveryZone copyWith({String? id, bool? isActive}) => AdminDeliveryZone(
     id: id ?? this.id,
@@ -48,6 +76,9 @@ class AdminDeliveryZone {
     maxDeliveryFee: maxDeliveryFee,
     freeDeliveryOver: freeDeliveryOver,
     isActive: isActive ?? this.isActive,
+    polygon: polygon,
+    priority: priority,
+    description: description,
   );
 
   factory AdminDeliveryZone.fromJson(Map<String, dynamic> json) {
@@ -66,6 +97,32 @@ class AdminDeliveryZone {
       maxDeliveryFee: (json['max_delivery_fee'] as num?)?.toDouble(),
       freeDeliveryOver: (json['free_delivery_over'] as num?)?.toDouble(),
       isActive: json['is_active'] != false,
+      polygon: _polygonFromGeoJson(json['polygon']),
+      priority: (json['priority'] as num?)?.toInt() ?? 100,
+      description: json['description'] as String?,
     );
   }
+}
+
+List<LatLng>? _polygonFromGeoJson(Object? raw) {
+  if (raw is! Map) return null;
+  final rings = raw['coordinates'];
+  if (rings is! List || rings.isEmpty || rings.first is! List) return null;
+  final points = <LatLng>[];
+  for (final position in rings.first as List) {
+    if (position is List &&
+        position.length >= 2 &&
+        position[0] is num &&
+        position[1] is num) {
+      points.add(
+        LatLng(
+          (position[1] as num).toDouble(),
+          (position[0] as num).toDouble(),
+        ),
+      );
+    }
+  }
+  // GeoJSON يكرر نقطة البداية في النهاية؛ نحذفها لأن الواجهة تعاملها ضمنيًا.
+  if (points.length > 1 && points.first == points.last) points.removeLast();
+  return points.isEmpty ? null : points;
 }

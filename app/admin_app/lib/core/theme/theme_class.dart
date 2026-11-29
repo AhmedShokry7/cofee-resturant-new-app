@@ -52,12 +52,13 @@ class ThemeClass {
           disabledBackgroundColor: AppColor.lightGreyColor,
           disabledForegroundColor: AppColor.greyColor,
           elevation: 0,
+          minimumSize: const Size(0, 42),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(_radius),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
       ),
@@ -65,13 +66,14 @@ class ThemeClass {
         style: OutlinedButton.styleFrom(
           backgroundColor: AppColor.transparent,
           foregroundColor: AppColor.primaryColor,
-          side: const BorderSide(color: AppColor.primaryColor),
+          side: const BorderSide(color: AppColor.adminControlBorder),
+          minimumSize: const Size(0, 42),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(_radius),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
       ),
@@ -194,12 +196,13 @@ class ThemeClass {
           disabledBackgroundColor: AppColor.darkCard,
           disabledForegroundColor: AppColor.darkTextSecondary,
           elevation: 0,
+          minimumSize: const Size(0, 42),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(_radius),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
       ),
@@ -207,13 +210,14 @@ class ThemeClass {
         style: OutlinedButton.styleFrom(
           backgroundColor: AppColor.transparent,
           foregroundColor: AppColor.primaryColor,
-          side: const BorderSide(color: AppColor.primaryColor),
+          side: const BorderSide(color: AppColor.darkBorder),
+          minimumSize: const Size(0, 42),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(_radius),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
       ),

@@ -5743,6 +5743,7 @@ class S {
   static String get feePerKilometer =>
       _ar ? 'الرسوم لكل كيلومتر' : 'Fee per kilometer';
   static String get filters => _ar ? 'عوامل التصفية' : 'Filters';
+  static String get filterAction => _ar ? 'تصفية' : 'Filter';
   static String get fixedDeliveryFee =>
       _ar ? 'رسوم توصيل ثابتة' : 'Fixed delivery fee';
   static String get flipHorizontal => _ar ? 'قلب أفقي' : 'Flip horizontally';
@@ -5929,9 +5930,43 @@ class S {
   static String get verifiedByServer =>
       _ar ? 'تم التحقق بواسطة الخادم' : 'Verified by the server';
   static String get warmth => _ar ? 'الدفء' : 'Warmth';
+  static String get zoneClearPoints =>
+      _ar ? 'مسح كل النقاط' : 'Clear all points';
+  static String zoneCornersCount(int count) =>
+      _ar ? 'عدد النقاط: $count' : 'Corners: $count';
+  static String get zoneDeleteBody => _ar
+      ? 'ستُفصل المنطقة عن هذا الفرع. تُحذف نهائيًا إذا لم يعد لها فرع آخر ولا طلبات.'
+      : 'The zone is unlinked from this branch. It is deleted for good only when no other branch uses it and no order references it.';
+  static String get zoneDeleteTitle =>
+      _ar ? 'حذف منطقة التوصيل؟' : 'Delete this delivery zone?';
+  static String get zoneHasOrdersCannotDelete => _ar
+      ? 'لا يمكن حذف هذه المنطقة لأن لها طلبات. عطّلها بدلًا من ذلك.'
+      : 'This zone has orders, so it cannot be deleted. Disable it instead.';
   static String get zoneMapTapHint => _ar
       ? 'اضغط على الخريطة لإضافة نقاط المنطقة.'
       : 'Tap the map to add zone points.';
+  static String get zonePolygonCrossing => _ar
+      ? 'حواف المنطقة تتقاطع. أعد ترتيب النقاط.'
+      : 'The zone edges cross. Reorder the points.';
+  static String get zonePolygonRepeated => _ar
+      ? 'نقطتان متتاليتان متطابقتان.'
+      : 'Two consecutive points are identical.';
+  static String get zonePolygonTooFew =>
+      _ar ? 'حدد ثلاث نقاط على الأقل.' : 'Add at least three points.';
+  static String get zonePolygonTooMany =>
+      _ar ? 'عدد النقاط تجاوز الحد المسموح.' : 'The zone has too many points.';
+  static String get zonePolygonZeroArea => _ar
+      ? 'المنطقة بلا مساحة. حرّك النقاط.'
+      : 'The zone has no area. Move the points apart.';
+  static String get zonePriority =>
+      _ar ? 'الأولوية (الأقل يُختار أولًا)' : 'Priority (lower wins first)';
+  static String zonePriorityValue(int priority) =>
+      _ar ? 'الأولوية $priority' : 'Priority $priority';
+  static String get zoneShapePolygon => _ar ? 'منطقة مرسومة' : 'Drawn area';
+  static String get zoneShapeRadius =>
+      _ar ? 'دائرة حول نقطة' : 'Radius around a point';
+  static String get zoneUndoPoint =>
+      _ar ? 'تراجع عن آخر نقطة' : 'Undo last point';
   static String get zoneNameArabic =>
       _ar ? 'اسم المنطقة بالعربية' : 'Zone name (Arabic)';
   static String get zoneNameEnglish =>

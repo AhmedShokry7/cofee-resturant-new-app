@@ -136,6 +136,15 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
                   ],
                   const SizedBox(height: AppSizes.px14),
                   SegmentedButton<_EventRequestSection>(
+                    key: const Key('event-request-sections'),
+                    expandedInsets: EdgeInsets.zero,
+                    style: SegmentedButton.styleFrom(
+                      minimumSize: const Size(0, 46),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
+                    ),
                     segments: [
                       ButtonSegment(
                         value: _EventRequestSection.review,

@@ -229,7 +229,7 @@ void main() {
     expect(find.text(S.auditMetricActors), findsOneWidget);
     expect(find.text('25'), findsOneWidget);
 
-    expect(find.text(S.auditFilterAllDomains), findsOneWidget);
+    expect(find.text(S.filterAction), findsOneWidget);
     expect(find.text(S.auditFilterCritical), findsOneWidget);
     expect(find.text(S.auditTableEvent), findsOneWidget);
     expect(find.text(S.auditTableActor), findsOneWidget);
@@ -305,12 +305,12 @@ void main() {
     _setViewport(tester, 1280);
     await _pumpPage(tester, logs: [_log(1), _log(2)], total: 2);
 
-    await tester.tap(find.text(S.auditFilterAllDomains));
+    await tester.tap(find.text(S.filterAction));
     await tester.pumpAndSettle();
     await tester.tap(find.text(S.auditDomainMarketing));
     await tester.pumpAndSettle();
 
-    expect(find.text(S.auditDomainMarketing), findsOneWidget);
+    expect(find.text(S.filterAction), findsOneWidget);
     expect(find.byTooltip(S.clearFilters), findsOneWidget);
 
     await tester.tap(find.text(S.auditFilterCritical));
@@ -319,7 +319,7 @@ void main() {
     await tester.tap(find.byTooltip(S.clearFilters));
     await tester.pumpAndSettle();
 
-    expect(find.text(S.auditFilterAllDomains), findsOneWidget);
+    expect(find.text(S.filterAction), findsOneWidget);
     expect(find.byTooltip(S.clearFilters), findsNothing);
   });
 

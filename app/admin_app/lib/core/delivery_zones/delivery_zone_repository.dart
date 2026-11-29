@@ -13,4 +13,10 @@ abstract interface class DeliveryZoneRepository {
     required String branchId,
     required AdminDeliveryZone zone,
   });
+
+  /// يُرجع `deleted` أو `unlinked` أو `has_orders` (الحذف مرفوض لوجود طلبات).
+  Future<String> deleteForBranch({
+    required String branchId,
+    required String zoneId,
+  });
 }

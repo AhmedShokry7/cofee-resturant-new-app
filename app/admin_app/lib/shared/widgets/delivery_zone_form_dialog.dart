@@ -6,6 +6,7 @@ import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/models/admin_delivery_zone.dart';
 import 'package:admin_app/core/theme/app_color.dart';
+import 'package:admin_app/core/utils/delivery_zone_polygon.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/shared/widgets/currency_input_row.dart';
 
@@ -42,9 +43,13 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
   late final TextEditingController _feePerKm;
   late final TextEditingController _maxFee;
   late final TextEditingController _freeOver;
+  late final TextEditingController _priority;
+  late final TextEditingController _description;
   late String _feeMethod;
   late bool _isActive;
   late bool _centerChosen;
+  late bool _drawn;
+  late final List<LatLng> _corners;
   String? _validationError;
 
   @override
@@ -82,6 +87,10 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
     );
     _feeMethod = zone?.feeMethod ?? 'fixed';
     _isActive = zone?.isActive ?? true;
+    _drawn = zone?.isPolygon ?? false;
+    _corners = List<LatLng>.of(zone?.polygon ?? const <LatLng>[]);
+    _priority = TextEditingController(text: '${zone?.priority ?? 100}');
+    _description = TextEditingController(text: zone?.description ?? '');
     _centerChosen =
         (zone?.centerLatitude != null && zone?.centerLongitude != null) ||
         (_branchCenter != null);
@@ -102,6 +111,8 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
       _feePerKm,
       _maxFee,
       _freeOver,
+      _priority,
+      _description,
     ]) {
       controller.dispose();
     }
@@ -136,16 +147,25 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
     final estimatedMinutes = _integer(_minutes);
     final maxFee = _number(_maxFee);
     final freeOver = _number(_freeOver);
+    final priority = _integer(_priority);
+    final description = _description.text.trim();
+    final radiusInvalid =
+        !_drawn &&
+        (!_centerChosen ||
+            radius == null ||
+            radius <= 0 ||
+            latitude == null ||
+            latitude < -90 ||
+            latitude > 90 ||
+            longitude == null ||
+            longitude < -180 ||
+            longitude > 180);
     if (nameAr.isEmpty ||
-        !_centerChosen ||
-        radius == null ||
-        radius <= 0 ||
-        latitude == null ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude == null ||
-        longitude < -180 ||
-        longitude > 180 ||
+        radiusInvalid ||
+        priority == null ||
+        priority < 0 ||
+        priority > 1000 ||
+        description.length > 500 ||
         deliveryFee == null ||
         deliveryFee < 0 ||
         minimumOrder == null ||
@@ -161,6 +181,11 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
       setState(() => _validationError = S.invalidPerKmFee);
       return;
     }
+    final polygonIssue = _polygonIssue;
+    if (polygonIssue != null) {
+      setState(() => _validationError = _polygonIssueText(polygonIssue));
+      return;
+    }
     setState(() => _validationError = null);
     Navigator.of(context).pop(
       AdminDeliveryZone(
@@ -169,10 +194,13 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
         nameEn: nameEn.isEmpty ? nameAr : nameEn,
         deliveryFee: deliveryFee,
         minOrderAmount: minimumOrder,
-        radiusKm: radius,
+        radiusKm: _drawn ? null : radius,
         estimatedMinutes: estimatedMinutes,
-        centerLatitude: latitude,
-        centerLongitude: longitude,
+        centerLatitude: _drawn ? null : latitude,
+        centerLongitude: _drawn ? null : longitude,
+        polygon: _drawn ? List<LatLng>.of(_corners) : null,
+        priority: priority,
+        description: description.isEmpty ? null : description,
         feeMethod: _feeMethod,
         feePerKm: feePerKm,
         maxDeliveryFee: maxFee,
@@ -199,6 +227,24 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
       growable: false,
     );
   }
+
+  DeliveryZonePolygonIssue? get _polygonIssue =>
+      _drawn ? checkDeliveryZonePolygon(_corners) : null;
+
+  void _addCorner(LatLng point) {
+    setState(() {
+      _corners.add(point);
+      _validationError = null;
+    });
+  }
+
+  String _polygonIssueText(DeliveryZonePolygonIssue issue) => switch (issue) {
+    DeliveryZonePolygonIssue.tooFewCorners => S.zonePolygonTooFew,
+    DeliveryZonePolygonIssue.tooManyCorners => S.zonePolygonTooMany,
+    DeliveryZonePolygonIssue.repeatedCorner => S.zonePolygonRepeated,
+    DeliveryZonePolygonIssue.zeroArea => S.zonePolygonZeroArea,
+    DeliveryZonePolygonIssue.selfIntersecting => S.zonePolygonCrossing,
+  };
 
   void _pickCenter(LatLng point) {
     setState(() {
@@ -347,23 +393,90 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                   ),
                 ),
               _row([
-                _field(
-                  _radius,
-                  S.deliveryRadiusKm,
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(width: AppSpacing.md),
+                if (!_drawn) ...[
+                  _field(
+                    _radius,
+                    S.deliveryRadiusKm,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                ],
                 _field(_minutes, S.estimatedDeliveryMinutes, decimal: false),
               ]),
-              _row([
-                _field(_lat, S.centerLatitude, onChanged: _onCoordinateChanged),
-                const SizedBox(width: AppSpacing.md),
-                _field(
-                  _lng,
-                  S.centerLongitude,
-                  onChanged: _onCoordinateChanged,
+              if (!_drawn)
+                _row([
+                  _field(
+                    _lat,
+                    S.centerLatitude,
+                    onChanged: _onCoordinateChanged,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  _field(
+                    _lng,
+                    S.centerLongitude,
+                    onChanged: _onCoordinateChanged,
+                  ),
+                ]),
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ChoiceChip(
+                      label: Text(S.zoneShapeRadius),
+                      selected: !_drawn,
+                      onSelected: (_) => setState(() => _drawn = false),
+                    ),
+                    ChoiceChip(
+                      label: Text(S.zoneShapePolygon),
+                      selected: _drawn,
+                      onSelected: (_) => setState(() {
+                        _drawn = true;
+                        _validationError = null;
+                      }),
+                    ),
+                  ],
                 ),
-              ]),
+              ),
+              if (_drawn)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(S.zoneCornersCount(_corners.length)),
+                          TextButton.icon(
+                            onPressed: _corners.isEmpty
+                                ? null
+                                : () => setState(() => _corners.removeLast()),
+                            icon: const Icon(Icons.undo),
+                            label: Text(S.zoneUndoPoint),
+                          ),
+                          TextButton.icon(
+                            onPressed: _corners.isEmpty
+                                ? null
+                                : () => setState(() => _corners.clear()),
+                            icon: const Icon(Icons.clear_all),
+                            label: Text(S.zoneClearPoints),
+                          ),
+                        ],
+                      ),
+                      if (_polygonIssue != null && _corners.isNotEmpty)
+                        Text(
+                          _polygonIssueText(_polygonIssue!),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                 child: Align(
@@ -382,7 +495,8 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                       options: MapOptions(
                         initialCenter: _branchCenter ?? _center,
                         initialZoom: 10,
-                        onTap: (_, point) => _pickCenter(point),
+                        onTap: (_, point) =>
+                            _drawn ? _addCorner(point) : _pickCenter(point),
                       ),
                       children: [
                         TileLayer(
@@ -390,7 +504,7 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                               'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                           userAgentPackageName: 'com.example.admin_app',
                         ),
-                        if (_centerChosen || _branchCenter != null)
+                        if (!_drawn && (_centerChosen || _branchCenter != null))
                           PolygonLayer(
                             polygons: [
                               Polygon(
@@ -403,7 +517,33 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                               ),
                             ],
                           ),
-                        if (_centerChosen)
+                        if (_drawn && _corners.length >= 3)
+                          PolygonLayer(
+                            polygons: [
+                              Polygon(
+                                points: _corners,
+                                color: AppColor.mapRadiusSurface.withValues(
+                                  alpha: 0.24,
+                                ),
+                                borderColor: AppColor.mapRadiusSurface,
+                                borderStrokeWidth: 3,
+                              ),
+                            ],
+                          ),
+                        if (_drawn)
+                          CircleLayer(
+                            circles: [
+                              for (final corner in _corners)
+                                CircleMarker(
+                                  point: corner,
+                                  radius: 6,
+                                  color: AppColor.mapZonePin,
+                                  borderColor: AppColor.whiteColor,
+                                  borderStrokeWidth: 2,
+                                ),
+                            ],
+                          ),
+                        if (_drawn || _centerChosen)
                           MarkerLayer(
                             markers: [
                               if (_branchCenter != null)
@@ -417,16 +557,17 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                                     size: 30,
                                   ),
                                 ),
-                              Marker(
-                                point: _center,
-                                width: 36,
-                                height: 36,
-                                child: const Icon(
-                                  Icons.location_on,
-                                  color: AppColor.mapZonePin,
-                                  size: 34,
+                              if (!_drawn)
+                                Marker(
+                                  point: _center,
+                                  width: 36,
+                                  height: 36,
+                                  child: const Icon(
+                                    Icons.location_on,
+                                    color: AppColor.mapZonePin,
+                                    size: 34,
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                       ],
@@ -445,6 +586,16 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                   children: [_field(_freeOver, S.freeDeliveryMinimum)],
                 ),
               ),
+              _row([
+                _field(_priority, S.zonePriority, decimal: false),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: TextField(
+                    controller: _description,
+                    decoration: InputDecoration(labelText: S.description),
+                  ),
+                ),
+              ]),
               Row(
                 children: [
                   Text(S.active),

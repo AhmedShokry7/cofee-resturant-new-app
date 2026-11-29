@@ -49,6 +49,7 @@ class DeliveryZone {
     this.maxDeliveryFee,
     this.freeDeliveryOver,
     this.distanceKm,
+    this.hasPolygon = false,
   });
 
   final String id;
@@ -77,6 +78,10 @@ class DeliveryZone {
   /// coordinates. Null for a zone chosen by hand.
   final double? distanceKm;
 
+  /// True when the branch drew this zone as a polygon. Coverage for it is still
+  /// decided by the server (resolve_delivery_zone), never by this client.
+  final bool hasPolygon;
+
   String get name {
     final ar = nameAr.trim();
     final en = nameEn.trim();
@@ -87,7 +92,9 @@ class DeliveryZone {
   /// True when this zone has real geography and can answer "do you serve
   /// here?". A zone without it is the legacy catch-all.
   bool get hasGeography =>
-      radiusKm != null || (centerLatitude != null && centerLongitude != null);
+      hasPolygon ||
+      radiusKm != null ||
+      (centerLatitude != null && centerLongitude != null);
 
   /// A zone delivered free once the order is big enough.
   bool get hasFreeDeliveryThreshold => freeDeliveryOver != null;
@@ -112,6 +119,7 @@ class DeliveryZone {
       maxDeliveryFee: Db.asDoubleOrNull(map['max_delivery_fee']),
       freeDeliveryOver: Db.asDoubleOrNull(map['free_delivery_over']),
       distanceKm: Db.asDoubleOrNull(map['distance_km']),
+      hasPolygon: map['polygon'] != null,
     );
   }
 
@@ -130,5 +138,6 @@ class DeliveryZone {
     maxDeliveryFee: maxDeliveryFee,
     freeDeliveryOver: freeDeliveryOver,
     distanceKm: distanceKm ?? this.distanceKm,
+    hasPolygon: hasPolygon,
   );
 }

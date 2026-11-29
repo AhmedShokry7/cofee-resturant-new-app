@@ -19,6 +19,7 @@ import 'package:admin_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:admin_app/features/auth/presentation/bloc/auth_event.dart';
 import 'package:admin_app/features/banners/presentation/pages/banner_page.dart';
 import 'package:admin_app/features/branches/presentation/pages/branch_page.dart';
+import 'package:admin_app/features/branches/presentation/pages/delivery_zones_page.dart';
 import 'package:admin_app/features/bundles/presentation/pages/bundle_page.dart';
 import 'package:admin_app/features/carts/presentation/pages/cart_page.dart';
 import 'package:admin_app/features/catalog/presentation/pages/category_page.dart';
@@ -305,6 +306,8 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         );
       case 'categories':
         return CategoryPage(searchController: _searchController);
+      case 'deliveryZones':
+        return DeliveryZonesPage(searchController: _searchController);
       case 'branches':
         return BranchPage(
           searchController: _searchController,

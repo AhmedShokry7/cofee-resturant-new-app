@@ -86,16 +86,11 @@ class AuditToolbar extends StatelessWidget {
                     ),
                   ),
               ],
-              child: compact
-                  ? AdminToolbarIcon(
-                      icon: AppIcons.filter,
-                      active: domain != AuditDomainFilter.all,
-                    )
-                  : AdminToolbarSurface(
-                      label: _domainLabel(domain),
-                      icon: AppIcons.filter,
-                      active: domain != AuditDomainFilter.all,
-                    ),
+              child: AdminToolbarSurface(
+                label: S.filterAction,
+                icon: AppIcons.filter,
+                active: domain != AuditDomainFilter.all,
+              ),
             ),
             Tooltip(
               message: S.auditFilterCritical,

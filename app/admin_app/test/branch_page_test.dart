@@ -391,12 +391,7 @@ void main() {
       expect(find.byKey(const Key('branch-row-b1')), findsOneWidget);
       expect(find.byKey(const Key('branch-card-b1')), findsNothing);
       expect(find.text('Branch 1'), findsOneWidget);
-      expect(
-        find.text(
-          localizeDigits(S.branchesFilterOption(S.branchesFilterAll, 2)),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text(S.filterAction), findsOneWidget);
     });
 
     testWidgets('the narrow page switches to branch cards', (tester) async {

@@ -244,6 +244,10 @@ class _DestinationCard extends StatelessWidget {
       'auditLog' => ar ? 'سجل نشاط اللوحة' : 'Activity log',
       'branches' =>
         ar ? 'الفروع وأسعار المنتجات لكل فرع' : 'Branches & branch pricing',
+      'deliveryZones' =>
+        ar
+            ? 'تغطية التوصيل المرسومة لكل فرع'
+            : 'Drawn delivery coverage by branch',
       'staff' => ar ? 'حسابات الموظفين وصلاحياتهم' : 'Staff accounts',
       'hrDashboard' => ar ? 'نظرة شاملة على الموارد البشرية' : 'HR overview',
       'hrAttendance' => ar ? 'الحضور والانصراف' : 'Attendance',

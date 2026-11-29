@@ -50,7 +50,7 @@ class AdminDirectoryToolbar<T> extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 620;
-        final actions = _actions(compact: compact);
+        final actions = _actions();
         if (compact) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -80,12 +80,12 @@ class AdminDirectoryToolbar<T> extends StatelessWidget {
     );
   }
 
-  Widget _actions({required bool compact}) => Wrap(
+  Widget _actions() => Wrap(
     spacing: 8,
     runSpacing: 8,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      _filterButton(compact: compact),
+      _filterButton(),
       if (hasActiveFilter)
         IconButton(
           tooltip: S.clearFilters,
@@ -104,7 +104,7 @@ class AdminDirectoryToolbar<T> extends StatelessWidget {
     ],
   );
 
-  Widget _filterButton({required bool compact}) => PopupMenuButton<T>(
+  Widget _filterButton() => PopupMenuButton<T>(
     tooltip: filterLabel,
     onSelected: onFilterChanged,
     itemBuilder: (context) => [
@@ -139,12 +139,10 @@ class AdminDirectoryToolbar<T> extends StatelessWidget {
           ),
         ),
     ],
-    child: compact
-        ? AdminToolbarIcon(icon: AppIcons.filter, active: hasActiveFilter)
-        : AdminToolbarSurface(
-            label: hasActiveFilter ? optionLabel(filter) : allLabel,
-            icon: AppIcons.filter,
-            active: hasActiveFilter,
-          ),
+    child: AdminToolbarSurface(
+      label: S.filterAction,
+      icon: AppIcons.filter,
+      active: hasActiveFilter,
+    ),
   );
 }
