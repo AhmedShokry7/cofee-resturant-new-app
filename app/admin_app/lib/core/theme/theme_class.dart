@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_color.dart';
+import 'app_theme.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 
@@ -29,7 +30,7 @@ class ThemeClass {
 
     return ThemeData(
       colorScheme: colorScheme,
-      fontFamily: 'IBM Plex Sans Arabic',
+      fontFamily: AppTheme.instance.font.family,
       scaffoldBackgroundColor: AppColor.surfaceColor,
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColor.whiteColor,
@@ -173,7 +174,7 @@ class ThemeClass {
 
     return ThemeData(
       colorScheme: colorScheme,
-      fontFamily: 'IBM Plex Sans Arabic',
+      fontFamily: AppTheme.instance.font.family,
       scaffoldBackgroundColor: AppColor.darkBackground,
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColor.darkSurface,

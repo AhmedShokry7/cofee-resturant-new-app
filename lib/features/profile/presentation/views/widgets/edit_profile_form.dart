@@ -6,6 +6,7 @@ import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
+import 'package:new_coffee/features/profile/presentation/views/widgets/account_deletion_tile.dart';
 
 /// The five lines of the account form and the two writes under them.
 ///
@@ -87,6 +88,8 @@ class EditProfileForm extends StatelessWidget {
             isLoading: isChangingPassword,
             onPressed: onChangePassword,
           ),
+          SizedBox(height: AppSpacing.md),
+          const AccountDeletionTile(),
         ],
       ),
     );

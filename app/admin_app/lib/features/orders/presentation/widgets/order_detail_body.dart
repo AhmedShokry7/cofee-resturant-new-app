@@ -21,6 +21,7 @@ class OrderDetailBody extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onStatusChanged,
+    required this.onRefundAndCancel,
     required this.onRemoveItem,
     required this.onAddProduct,
     required this.navigationOrders,
@@ -29,6 +30,7 @@ class OrderDetailBody extends StatelessWidget {
 
   final OrderDetailController controller;
   final ValueChanged<String> onStatusChanged, onRemoveItem;
+  final VoidCallback onRefundAndCancel;
   final VoidCallback onAddProduct;
   final List<AdminOrder> navigationOrders;
   final ValueChanged<String> onSelectOrder;
@@ -115,6 +117,11 @@ class OrderDetailBody extends StatelessWidget {
           canChangeStatus: controller.canManage,
           allowedStatuses: controller.statusRules?.allowedFor(order.status),
           onStatusChanged: onStatusChanged,
+          onRefundAndCancel: controller.canManage &&
+                  controller.statusRules?.canCancel == true &&
+                  order.paymentStatus == 'paid'
+              ? onRefundAndCancel
+              : null,
         ),
         const SizedBox(height: AppSpacing.md),
         OrderDetailStats(order: order),

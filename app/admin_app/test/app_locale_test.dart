@@ -39,15 +39,6 @@ void main() {
   test('Arabic interface copy uses masculine or neutral wording', () {
     AppLocale.instance.debugSet(AppLanguage.arabic);
     final visibleCopy = <String>[
-      S.marketingHubSubtitle,
-      S.marketingHeroTitle,
-      S.marketingHeroDescription,
-      S.marketingCampaignsEmptyDescription,
-      S.marketingCouponsToolDescription,
-      S.marketingLoyaltyToolDescription,
-      S.marketingBannersToolDescription,
-      S.marketingEmailToolDescription,
-      S.marketingReviewsToolDescription,
       S.ordersDescription,
       S.staffDescription,
       S.cartsDescription,

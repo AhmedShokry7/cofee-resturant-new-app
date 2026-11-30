@@ -97,20 +97,6 @@ List<AdminDestination> get growthDestinations => <AdminDestination>[
     ],
   ),
   AdminDestination(
-    id: 'marketing',
-    label: S.marketingHub,
-    icon: AppIcons.promotion,
-    searchHint: S.searchMarketingHint,
-    permission: 'marketing.read',
-    section: S.sectionGrowth,
-    tables: <String>[
-      'marketing.campaigns',
-      'marketing.campaign_versions',
-      'marketing.consent_states',
-      'marketing.campaign_recipients',
-    ],
-  ),
-  AdminDestination(
     id: 'emailDesign',
     label: S.emailDesign,
     icon: AppIcons.email,

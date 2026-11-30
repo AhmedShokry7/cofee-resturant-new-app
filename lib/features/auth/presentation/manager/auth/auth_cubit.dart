@@ -215,7 +215,9 @@ class AuthCubit extends Cubit<AuthState> {
     if (lower.contains('phone_exists') ||
         lower.contains('phone already') ||
         lower.contains('phone number already') ||
-        lower.contains('phone is already')) {
+        lower.contains('phone is already') ||
+        lower.contains('uq_profiles_verified_phone') ||
+        (lower.contains('duplicate key') && lower.contains('phone'))) {
       return AppCopy.authPhoneInUse;
     }
     if (lower.contains('phone verification failed')) {

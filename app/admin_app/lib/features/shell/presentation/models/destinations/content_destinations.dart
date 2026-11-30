@@ -27,6 +27,14 @@ List<AdminDestination> get contentDestinations => <AdminDestination>[
     tables: <String>['core.app_settings'],
   ),
   AdminDestination(
+    id: 'appearance',
+    label: S.appearance,
+    icon: AppIcons.paintBrush,
+    searchHint: S.searchAppearanceHint,
+    section: S.sectionContent,
+    tables: const <String>[],
+  ),
+  AdminDestination(
     id: 'visualEditor',
     label: S.visualEditor,
     icon: AppIcons.layers01,

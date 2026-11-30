@@ -9,6 +9,7 @@ import 'package:new_coffee/features/home/presentation/views/widgets/category_mar
 import 'package:new_coffee/features/home/presentation/views/widgets/home_section_link.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_section_title.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/features/main/presentation/manager/main/main_cubit.dart';
 
 /// The category row of the home page: one line of circles that keeps walking.
 class HomeCategoriesSection extends StatelessWidget {
@@ -38,14 +39,9 @@ class HomeCategoriesSection extends StatelessWidget {
     );
   }
 
-  /// Opens the root of the category tree: every main category, no products.
-  ///
-  /// Nothing is selected here on purpose. The page carries no category id, so
-  /// a tab selected on a previous visit has no way of turning this into a
-  /// product page.
+  /// Takes the customer to the catalogue tab already present in the main bar.
   void _openAllCategories(BuildContext context) {
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const CategoriesPage.all()));
+    context.read<MainCubit>().changeTab(MainTab.categories.index);
   }
 
   @override

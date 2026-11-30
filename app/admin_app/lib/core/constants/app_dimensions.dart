@@ -273,6 +273,11 @@ abstract final class AppDimensions {
   /// مدة ظهور الرسوم والشريط عند أول رسم، موحّدة كي لا تتباين البطاقات.
   static const Duration chartRevealDuration = Duration(milliseconds: 600);
 
+  /// مدة ملء حلقة هدف الشهر ورقم نسبتها: أطول قليلًا كي يُقرأ التقدّم لا يُومَض.
+  static const Duration targetRingRevealDuration = Duration(
+    milliseconds: 1200,
+  );
+
   /// الفارق بين بطاقة والتي تليها في الظهور المتدرّج، بالترتيب على الصفحة.
   static const Duration revealStepDelay = Duration(milliseconds: 60);
 

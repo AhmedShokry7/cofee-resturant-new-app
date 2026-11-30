@@ -31,50 +31,6 @@ void _setViewport(WidgetTester tester, double width) {
 Widget _wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 void main() {
-  testWidgets('marketing destination is localized in the more page', (
-    tester,
-  ) async {
-    _setViewport(tester, 800);
-    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
-    AppLocale.instance.debugSet(AppLanguage.arabic);
-    final marketing = adminDestinations
-        .where((destination) => destination.id == 'marketing')
-        .toList(growable: false);
-    await tester.pumpWidget(
-      _wrap(
-        AdminMorePage(
-          destinations: marketing,
-          selectedId: 'marketing',
-          onSelect: (_) {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text(S.marketingHub), findsOneWidget);
-    expect(find.text(S.marketingHubCardSubtitle), findsOneWidget);
-    expect(find.text('Marketing Hub'), findsNothing);
-
-    AppLocale.instance.debugSet(AppLanguage.english);
-    await tester.pumpWidget(
-      _wrap(
-        AdminMorePage(
-          destinations: adminDestinations
-              .where((destination) => destination.id == 'marketing')
-              .toList(growable: false),
-          selectedId: 'marketing',
-          onSelect: (_) {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Marketing Hub'), findsOneWidget);
-    expect(
-      find.text('Campaigns, audience, consent and delivery'),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('sidebar lists the destinations and reports the selection', (
     tester,
   ) async {

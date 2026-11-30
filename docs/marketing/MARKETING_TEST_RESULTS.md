@@ -4,23 +4,20 @@ Updated: 2026-11-30 (Asia/Riyadh).
 
 ## Verified locally
 
-- Focused marketing workspace widget tests cover the eight primary navigation destinations, overview rendering in English, campaign status filtering, and Arabic mobile rendering. Run: `flutter test --no-pub test/marketing_hub_page_test.dart` from `app/admin_app`.
-- Admin marketing workspace source and its focused test analyze without issues with the repository-local Flutter SDK.
-- Admin release web build succeeded earlier in this work. A fresh local web-server render displayed the real staff sign-in page at `http://127.0.0.1:8761`.
-- Customer-app marketing event sources pass direct Dart analysis with zero errors (eight informational lints in the broader analyzed set).
-- In an isolated synthetic PostgreSQL 17 database, extracted purchase, registration, and coupon trigger functions inserted the expected server-authored marketing events.
+- `flutter test --no-pub test/marketing_hub_page_test.dart` passed: **8 tests** covering all eight primary destinations, desktop overview, campaign status filtering and detail dialog, multi-condition audience rules, month/week/day/agenda calendar modes, automation draft canvas and zoom, the three-step campaign builder, and Arabic mobile overview rendering.
+- `flutter analyze lib/features/marketing/presentation/pages/marketing_workspace_page.dart lib/features/marketing/presentation/widgets/marketing_campaign_builder.dart test/marketing_hub_page_test.dart --no-pub` reported no issues.
+- The latest admin release web bundle built successfully with the repository-local Flutter SDK (`flutter build web --release --no-pub --no-wasm-dry-run --dart-define-from-file=.env.flutter.json`).
+- Customer app marketing event sources passed direct Dart analysis with zero errors (eight informational lints in the broader analyzed set).
+- In an isolated synthetic PostgreSQL 17 database, extracted purchase, registration, and coupon trigger functions inserted the expected server-authored events.
 
 ## Not verified
 
-- Latest command `flutter test --no-pub test/marketing_hub_page_test.dart` passed: 3 tests, 0 failures.
-- Latest focused `flutter analyze` on the marketing workspace page and test reported no issues.
-- Latest `flutter build web --release --no-pub --dart-define-from-file=.env.flutter.json` succeeded (`Built build/web`).
-- Full migration application, remote project identity, migration ledger, RLS/grants, analytics RPC, and all SQL objects were not verified against the intended development project. No migration was applied.
-- The isolated PostgreSQL test used minimal synthetic schemas and extracted trigger SQL; it does not prove the complete migration works in Supabase.
-- Customer app Flutter tests could not be run: the available customer dependency cache is incomplete, and a prior filtered-cache Flutter test attempt crashed in SDK dependency resolution. Direct analysis is not a substitute for those tests.
-- Browser visual QA of the marketing workspace is incomplete. The browser reached the actual admin sign-in page, but no authorized test account was available, so no marketing route or screenshot matrix was reviewed.
+- Full migration application, remote project identity, migration ledger, RLS/grants, analytics RPC, and all SQL objects remain unverified against the intended development project. No migration was applied.
+- The synthetic PostgreSQL fixture is not a full migration test and does not prove Supabase RLS, grants, or compatibility with the project’s existing schema.
+- Customer app Flutter tests remain blocked by the incomplete dependency cache and a prior SDK dependency-resolution crash. Direct analysis is not a substitute for those tests.
+- Browser visual QA remains incomplete. The admin app renders the staff sign-in route, but the marketing workspace was not inspected after authentication. No screenshots are claimed as marketing evidence.
 - External provider APIs, OAuth, webhook delivery, campaign dispatch, automation workers, recovery delivery, and paid advertising were not exercised.
 
 ## Visual QA evidence
 
-See `MARKETING_VISUAL_QA.md`. There are no marketing-route screenshots yet; no screenshot is represented as approved evidence.
+See `MARKETING_VISUAL_QA.md`. No marketing-route screenshots have been saved yet.

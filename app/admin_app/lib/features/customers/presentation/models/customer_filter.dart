@@ -27,6 +27,7 @@ List<AdminCustomer> filterCustomers(
   CustomerFilter filter = CustomerFilter.all,
 }) {
   final query = search.trim().toLowerCase();
+  final phoneQuery = _normalizedSaudiPhone(query);
   return customers
       .where((customer) {
         if (!filter.matches(customer)) return false;
@@ -36,7 +37,25 @@ List<AdminCustomer> filterCustomers(
           customer.email ?? '',
           customer.phone ?? '',
         ].join(' ').toLowerCase();
-        return text.contains(query);
+        if (text.contains(query)) return true;
+        if (phoneQuery == null) return false;
+        final phoneDigits = (customer.phone ?? '').replaceAll(
+          RegExp(r'[^0-9]'),
+          '',
+        );
+        return _normalizedSaudiPhone(phoneDigits) == phoneQuery;
       })
       .toList(growable: false);
+}
+
+String? _normalizedSaudiPhone(String value) {
+  final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty) return null;
+  if (digits.startsWith('00966')) return digits.substring(2);
+  if (digits.startsWith('966')) return digits;
+  if (digits.startsWith('05') && digits.length == 10) {
+    return '966${digits.substring(1)}';
+  }
+  if (digits.startsWith('5') && digits.length == 9) return '966$digits';
+  return digits;
 }

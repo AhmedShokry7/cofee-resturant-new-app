@@ -18,6 +18,8 @@ abstract interface class OrderRepository {
 
   Future<void> updatePaymentStatus(String orderId, String paymentStatus);
 
+  Future<void> refundAndCancelOrder(String orderId);
+
   Future<void> addOrderItem(String orderId, String productId, int quantity);
 
   Future<void> removeOrderItem(String orderItemId);

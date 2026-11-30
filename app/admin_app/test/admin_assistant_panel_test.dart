@@ -28,6 +28,29 @@ class _OfflineRepository extends AdminAssistantRepository {
   }) async => 'إجابة محلية بدون الاتصال بالنموذج.';
 }
 
+class _PreviewingRepository extends AdminAssistantRepository {
+  bool _previewAvailable = true;
+
+  @override
+  Future<String> reply({
+    required List<Map<String, String>> history,
+    required String query,
+  }) async => query.contains('أكد') ? 'تم التنفيذ والتحقق.' : 'راجع المعاينة.';
+
+  @override
+  Map<String, dynamic>? takeActionPreview() {
+    if (!_previewAvailable) return null;
+    _previewAvailable = false;
+    return {
+      'name': 'آيس سبانش لاتيه',
+      'price': 22,
+      'category': 'مشروبات باردة',
+      'availability': 'مفعّل على مستوى الكتالوج',
+      'expires_at': 'بعد خمس دقائق',
+    };
+  }
+}
+
 void main() {
   setUp(() => AppLocale.instance.debugSet(AppLanguage.arabic));
 
@@ -59,6 +82,43 @@ void main() {
 
     expect(find.text('اكتب وصفًا للمشروب'), findsOneWidget);
     expect(find.text('رد تجريبي: اكتب وصفًا للمشروب'), findsOneWidget);
+  });
+
+  testWidgets('renders a typed product preview with confirmation controls', (
+    tester,
+  ) async {
+    final cubit = AdminAssistantCubit(repository: _PreviewingRepository());
+    addTearDown(cubit.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Directionality(
+            textDirection: TextDirection.rtl,
+            child: SizedBox(
+              width: 480,
+              height: 700,
+              child: BlocProvider.value(
+                value: cubit,
+                child: AdminAssistantPanel(onClose: () {}),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await cubit.send('أضف آيس سبانش لاتيه بسعر 22');
+    await tester.pumpAndSettle();
+
+    expect(find.text('آيس سبانش لاتيه'), findsOneWidget);
+    expect(find.text('22 ر.س'), findsOneWidget);
+    expect(find.text('مشروبات باردة'), findsOneWidget);
+    expect(find.text('تأكيد الحفظ'), findsOneWidget);
+    expect(find.text('إلغاء'), findsOneWidget);
+    await tester.tap(find.text('تأكيد الحفظ'));
+    await tester.pumpAndSettle();
+    expect(cubit.state.messages.last.text, 'تم التنفيذ والتحقق.');
+    expect(find.text('تم التنفيذ والتحقق.'), findsOneWidget);
   });
 
   test('uses an offline answer when the provider is unavailable', () async {

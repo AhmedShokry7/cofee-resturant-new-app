@@ -30,6 +30,14 @@ class AdminAssistantRepository {
   );
   late final AdminAssistantCatalogActionRouter _catalogActionRouter =
       AdminAssistantCatalogActionRouter(client: _db, session: session);
+  Map<String, dynamic>? _agentPendingConfirmation;
+  Map<String, dynamic>? _lastActionPreview;
+
+  Map<String, dynamic>? takeActionPreview() {
+    final preview = _lastActionPreview;
+    _lastActionPreview = null;
+    return preview;
+  }
 
   Future<AdminAssistantBusinessData?> _businessData(String query) =>
       AdminAssistantLiveDataRepository(
@@ -58,25 +66,28 @@ class AdminAssistantRepository {
     required List<Map<String, String>> history,
     required String query,
   }) async {
+    _lastActionPreview = null;
     if (_db.auth.currentSession == null) {
       throw const AdminAssistantSessionException();
+    }
+    final pendingConfirmation = _agentPendingConfirmation;
+    if (pendingConfirmation != null) {
+      return _resolveAgentConfirmation(query, pendingConfirmation);
     }
     if (_orderAction.hasPendingAction) {
       return (await _orderAction.handle(query))!;
     }
-    final catalogActionReply = await _catalogActionRouter.handle(query);
-    if (catalogActionReply != null) return catalogActionReply;
     final orderActionReply = await _orderAction.handle(query);
     if (orderActionReply != null) return orderActionReply;
     final contextualQuery = AdminAssistantOfflineResponder.contextualizeQuery(
       query,
       history,
     );
-    final businessData = await _businessData(contextualQuery);
-    if (businessData != null) {
-      // Keep numbers, permissions, and empty-result wording deterministic.
-      // The model used to echo internal keys such as `low_stock=0` and timezone
-      // labels instead of answering the user's actual question.
+    AdminAssistantBusinessData? businessData;
+    Future<String> groundedFallback() async {
+      final catalogActionReply = await _catalogActionRouter.handle(query);
+      if (catalogActionReply != null) return catalogActionReply;
+      businessData ??= await _businessData(contextualQuery);
       return AdminAssistantOfflineResponder(_db).reply(
         query,
         history: history,
@@ -84,6 +95,7 @@ class AdminAssistantRepository {
         businessData: businessData,
       );
     }
+
     final ar = AppLocale.instance.isArabic;
     final systemPrompt = ar
         ? 'أنت مساعد إدارة كافيه ودود وعملي. افهم السياق والضمائر والرسائل القصيرة واللهجة والأخطاء الإملائية، وأجب بعربية طبيعية في جمل كاملة مترابطة من غير تكرار أو قطع. اقرأ النبرة لتختار ردًا هادئًا أو مختصرًا أو متعاطفًا من غير تشخيص مشاعر الشخص. اسم الموظف هو «${session?.fullName ?? ''}»؛ استخدم الاسم الأول باعتدال عند الحاجة. بيانات التشغيل والمنتجات والطلبات والعملاء لا تجب عنها من الذاكرة: التطبيق يقرأها بأدوات مقيدة بصلاحيات الموظف، وإذا لم تظهر نتيجة فقل ذلك بوضوح ولا تخمن. لا تعرض مفاتيح داخلية أو JSON. اسأل سؤالًا واحدًا واضحًا عند نقص معلومة لازمة. إنشاء الطلبات يجري عبر تدفق الكاشير بمعاينة ثم تأكيد صريح؛ لا تدّعِ تنفيذ شيء قبل نجاح الخادم.'
@@ -95,11 +107,6 @@ class AdminAssistantRepository {
 
     final messages = <Map<String, String>>[
       {'role': 'system', 'content': '$systemPrompt\n$moodHint'},
-      if (businessData != null)
-        {
-          'role': 'system',
-          'content': businessData.toPromptContext(arabic: ar, query: query),
-        },
       ...boundedModelHistory(history),
       {'role': 'user', 'content': query},
     ];
@@ -107,17 +114,17 @@ class AdminAssistantRepository {
     try {
       final response = await _db.functions
           .invoke(
-            'ai-assistant',
+            'admin-ai-agent',
             body: <String, dynamic>{
               'messages': messages,
-              'assistantMode': 'admin_chat',
+              'assistantMode': 'admin_agent',
               // Admin chat is ephemeral. Do not add it to shared learned answers,
               // customer memory, web search, or the unanswered customer queue.
               'learn': false,
               'personal': true,
             },
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(const Duration(seconds: 115));
 
       final data = response.data;
       if (response.status < 200 || response.status >= 300 || data is! Map) {
@@ -127,30 +134,142 @@ class AdminAssistantRepository {
       if (text is! String || text.trim().isEmpty) {
         throw const AdminAssistantProviderException();
       }
+      final task = data['task'];
+      if (task is Map && task['state'] == 'pending_confirmation') {
+        final confirmation = task['confirmation'];
+        if (confirmation is! Map ||
+            confirmation['preview_id'] is! String ||
+            confirmation['proposal'] is! Map) {
+          throw const AdminAssistantProviderException();
+        }
+        _agentPendingConfirmation = Map<String, dynamic>.from(confirmation);
+        _lastActionPreview = _actionPreviewData(_agentPendingConfirmation!);
+        return _formatAgentPreview(_agentPendingConfirmation!);
+      }
       return text.trim();
     } on FunctionException catch (error) {
       if (error.status == 502 || error.status == 503) {
-        return AdminAssistantOfflineResponder(_db).reply(
-          query,
-          history: history,
-          assistantName: session?.fullName,
-          businessData: businessData,
-        );
+        return groundedFallback();
       }
-      return AdminAssistantOfflineResponder(_db).reply(
-        query,
-        history: history,
-        assistantName: session?.fullName,
-        businessData: businessData,
-      );
+      return groundedFallback();
     } catch (_) {
-      return AdminAssistantOfflineResponder(_db).reply(
-        query,
-        history: history,
-        assistantName: session?.fullName,
-        businessData: businessData,
-      );
+      return groundedFallback();
     }
+  }
+
+  Future<String> _resolveAgentConfirmation(
+    String query,
+    Map<String, dynamic> pending,
+  ) async {
+    final normalized = AdminAssistantCatalogActionParser.normalize(query);
+    if (AdminAssistantCatalogActionParser.isCancel(normalized)) {
+      try {
+        await _db.rpc(
+          'admin_assistant_cancel_action',
+          params: {'p_preview_id': pending['preview_id']},
+        );
+        return AppLocale.instance.isArabic
+            ? 'ألغيت المعاينة. لم يتم تغيير أي بيانات.'
+            : 'Preview cancelled. No data was changed.';
+      } finally {
+        _agentPendingConfirmation = null;
+      }
+    }
+    if (!AdminAssistantCatalogActionParser.isConfirm(normalized)) {
+      return AppLocale.instance.isArabic
+          ? 'المعاينة بانتظار موافقتك. اكتب «أكد تنفيذ التغيير» أو «إلغاء».'
+          : 'The preview is waiting for your approval. Type “confirm change” or “cancel”.';
+    }
+
+    try {
+      final response = await _db.rpc(
+        'admin_assistant_execute_catalog_action',
+        params: {'p_preview_id': pending['preview_id']},
+      );
+      final result = response is Map
+          ? Map<String, dynamic>.from(response)
+          : const <String, dynamic>{};
+      if (result['ok'] != true || result['id'] is! String) {
+        return AppLocale.instance.isArabic
+            ? 'رفض النظام تنفيذ العملية؛ لم أؤكد نجاحها.'
+            : 'The system rejected the operation; I cannot report it as successful.';
+      }
+      final proposal = Map<String, dynamic>.from(pending['proposal'] as Map);
+      final snapshot = await _db.rpc(
+        'admin_catalog_snapshot',
+        params: {
+          'p_branch_id': null,
+          'p_limit': 30,
+          'p_offset': 0,
+          'p_search': proposal['name_ar'],
+        },
+      );
+      final snapshotMap = snapshot is Map
+          ? Map<String, dynamic>.from(snapshot)
+          : const <String, dynamic>{};
+      final products = snapshotMap['products'];
+      final persisted = products is List
+          ? products
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .where((product) => product['id'] == result['id'])
+                .firstOrNull
+          : null;
+      final price = persisted?['base_price'];
+      final verified =
+          persisted != null &&
+          price is num &&
+          price.toDouble() == (proposal['base_price'] as num).toDouble() &&
+          persisted['name_ar'] == proposal['name_ar'] &&
+          persisted['is_active'] == true &&
+          persisted['category_id'] == proposal['category_id'];
+      if (!verified) {
+        return AppLocale.instance.isArabic
+            ? 'تم تنفيذ الطلب لكن تعذّر التحقق من جميع الحقول بعد الحفظ. معرّف المنتج: ${result['id']}'
+            : 'The operation ran, but I could not verify every saved field. Product ID: ${result['id']}';
+      }
+      return AppLocale.instance.isArabic
+          ? 'تم إنشاء المنتج والتحقق من الاسم والسعر والتصنيف والتوفر. معرّف المنتج: ${result['id']}'
+          : 'Product created and verified for name, price, category, and availability. Product ID: ${result['id']}';
+    } on PostgrestException catch (error) {
+      return error.code == '40001'
+          ? (AppLocale.instance.isArabic
+                ? 'انتهت صلاحية المعاينة أو تغيّرت البيانات؛ اطلب معاينة جديدة.'
+                : 'The preview expired or data changed; request a fresh preview.')
+          : (AppLocale.instance.isArabic
+                ? 'لم ينفذ الخادم العملية؛ راجع الصلاحيات.'
+                : 'The server did not execute the operation; check permissions.');
+    } catch (_) {
+      return AppLocale.instance.isArabic
+          ? 'تعذّر التحقق من العملية. راجع سجل المنتج قبل إعادة المحاولة.'
+          : 'Verification failed. Check the product record before retrying.';
+    } finally {
+      _agentPendingConfirmation = null;
+    }
+  }
+
+  String _formatAgentPreview(Map<String, dynamic> confirmation) {
+    final ar = AppLocale.instance.isArabic;
+    return ar
+        ? 'راجع معاينة المنتج أدناه. لم يتم حفظ أي تغيير بعد.'
+        : 'Review the product preview below. Nothing has been saved yet.';
+  }
+
+  Map<String, dynamic> _actionPreviewData(Map<String, dynamic> confirmation) {
+    final proposal = Map<String, dynamic>.from(confirmation['proposal'] as Map);
+    final expiresAt = DateTime.tryParse('${confirmation['expires_at'] ?? ''}');
+    return {
+      'name': proposal['name_ar'] ?? '',
+      'price': proposal['base_price'] ?? '',
+      'category':
+          confirmation['resolved_category_name'] ??
+          proposal['category_id'] ??
+          (AppLocale.instance.isArabic ? 'غير محدد' : 'not selected'),
+      'availability': AppLocale.instance.isArabic
+          ? 'مفعّل على مستوى الكتالوج'
+          : 'Enabled in the catalog',
+      'expires_at': expiresAt?.toLocal().toString() ?? '',
+    };
   }
 
   static List<Map<String, String>> boundedModelHistory(

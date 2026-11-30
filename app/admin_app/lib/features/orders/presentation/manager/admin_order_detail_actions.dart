@@ -1,6 +1,16 @@
 part of 'admin_order_detail_controller.dart';
 
 extension OrderDetailActions on OrderDetailController {
+  Future<bool> refundAndCancelOrder() async {
+    final orderId = order.id;
+    final revision = _selectionRevision;
+    final applied = await cubit.refundAndCancelOrder(orderId);
+    if (!applied) return false;
+    if (revision != _selectionRevision || order.id != orderId) return true;
+    await reload();
+    return true;
+  }
+
   /// Re-reads this order from the server, never from the directory cache.
   ///
   /// `findOrder` answers from the Cubit's rows first, and those rows can be

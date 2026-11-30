@@ -20,12 +20,33 @@ enum AppThemeMode {
   };
 }
 
+/// Font families the admin app can use. [family] is the name registered in
+/// pubspec.yaml, which the theme passes to every text style.
+enum AdminFontFamily {
+  plex('IBM Plex Sans Arabic'),
+  cairo('Cairo'),
+  tajawal('Tajawal'),
+  alexandria('Alexandria'),
+  poppins('Poppins');
+
+  const AdminFontFamily(this.family);
+
+  final String family;
+
+  static AdminFontFamily fromName(String? name) =>
+      AdminFontFamily.values.firstWhere(
+        (value) => value.name == name,
+        orElse: () => AdminFontFamily.plex,
+      );
+}
+
 /// Process-wide theme switch for the admin app.
 class AppTheme extends ChangeNotifier {
   AppTheme._();
 
   static final AppTheme instance = AppTheme._();
   static const _preferenceKey = 'admin_theme_mode';
+  static const _fontPreferenceKey = 'admin_font_family';
 
   AppThemeMode _mode = AppThemeMode.system;
 
@@ -39,10 +60,15 @@ class AppTheme extends ChangeNotifier {
 
   bool get isDark => _mode == AppThemeMode.dark;
 
+  AdminFontFamily _font = AdminFontFamily.plex;
+
+  AdminFontFamily get font => _font;
+
   /// Loads the saved appearance, defaulting to the platform setting.
   Future<void> initialize() async {
     final preferences = await SharedPreferences.getInstance();
     _mode = AppThemeMode.fromName(preferences.getString(_preferenceKey));
+    _font = AdminFontFamily.fromName(preferences.getString(_fontPreferenceKey));
   }
 
   Future<void> setMode(AppThemeMode value) async {
@@ -54,6 +80,14 @@ class AppTheme extends ChangeNotifier {
   }
 
   Future<void> cycle() => setMode(_mode.next);
+
+  Future<void> setFont(AdminFontFamily value) async {
+    if (_font == value) return;
+    _font = value;
+    notifyListeners();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_fontPreferenceKey, value.name);
+  }
 
   @visibleForTesting
   void debugSet(AppThemeMode value) {

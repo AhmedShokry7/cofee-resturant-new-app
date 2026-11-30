@@ -390,7 +390,7 @@ class _PreviewAppState extends State<PreviewApp> {
     // الزائر المجهول يُوجّه لتسجيل الدخول، أما المعاينة فتجتاز ذلك بمسار
     // الرئيسية صراحة — نفس MyApp ونفس MainPage، بلا شاشة دخول داخل الإطار.
     return AbsorbPointer(
-      absorbing: !_bridge.isActive,
+      absorbing: false,
       child: MyApp(
         currentRoute: AppConstant.homeRoute,
         onboardingDone: true,

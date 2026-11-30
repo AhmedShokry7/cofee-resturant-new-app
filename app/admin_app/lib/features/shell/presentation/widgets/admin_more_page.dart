@@ -261,9 +261,10 @@ class _DestinationCard extends StatelessWidget {
       'content' => ar ? 'محتوى التطبيق' : 'App content',
       'appSettings' =>
         ar ? 'الرابط، الشعار، النسهم، العملة' : 'Links, logo, currency & tax',
+      'appearance' =>
+        ar ? 'الثيمات وأنواع الخطوط في اللوحة' : 'Themes and fonts of the dashboard',
       'coupons' => ar ? 'كوبونات الخصم' : 'Discount coupons',
       'banners' => ar ? 'بانرات تطبيق العميل' : 'Customer app banners',
-      'marketing' => S.marketingHubCardSubtitle,
       'loyalty' => ar ? 'نقاط الولاء والبرامج' : 'Loyalty program',
       'subscriptions' => ar ? 'إدارة اشتراك المتجر' : 'Store subscription',
       'subscriptionPlans' =>

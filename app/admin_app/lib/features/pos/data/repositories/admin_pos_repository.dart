@@ -187,10 +187,11 @@ class AdminPosRepository implements PosRepository {
   @override
   Future<List<PosCustomer>> searchCustomers({String? query}) async {
     try {
+      final search = _customerSearchTerm(query);
       final response = await AdminAvatarLinks.signTree(
         await _supabase.rpc(
           'admin_pos_customers',
-          params: {'p_search': _blankToNull(query), 'p_limit': 20},
+          params: {'p_search': _blankToNull(search), 'p_limit': 20},
         ),
         client: _supabase,
       );
@@ -219,6 +220,22 @@ class AdminPosRepository implements PosRepository {
       _logError('searchCustomers', error, stackTrace);
       throw PosCustomerException(PosCustomerFailure.failed, '$error');
     }
+  }
+
+  /// The POS database stores registered Saudi mobiles in international form.
+  /// Complete a locally typed `05…` or `5…` number before searching so both
+  /// spellings identify the same customer.
+  static String? _customerSearchTerm(String? raw) {
+    final value = raw?.trim();
+    if (value == null || value.isEmpty) return value;
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.startsWith('00966')) return '+${digits.substring(2)}';
+    if (digits.startsWith('966')) return '+$digits';
+    if (digits.startsWith('05') && digits.length == 10) {
+      return '+966${digits.substring(1)}';
+    }
+    if (digits.startsWith('5') && digits.length == 9) return '+966$digits';
+    return value;
   }
 
   @override

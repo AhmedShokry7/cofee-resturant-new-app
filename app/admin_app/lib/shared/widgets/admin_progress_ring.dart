@@ -18,6 +18,7 @@ class AdminProgressRing extends StatelessWidget {
     this.size = AppDimensions.donutSize,
     this.strokeWidth = AppSizes.px8,
     this.color,
+    this.duration = AppDimensions.chartRevealDuration,
   });
 
   /// نسبة الامتلاء من ٠ إلى ١، وتُقصّ قبل الرسم فلا تتجاوز الحلقة نفسها.
@@ -31,6 +32,9 @@ class AdminProgressRing extends StatelessWidget {
 
   /// لون القوس، والافتراضي أخضر الإدارة.
   final Color? color;
+
+  /// مدة ملء القوس عند أول رسم.
+  final Duration duration;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +55,7 @@ class AdminProgressRing extends StatelessWidget {
           else
             TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0, end: fraction),
-              duration: AppDimensions.chartRevealDuration,
+              duration: duration,
               curve: Curves.easeOutCubic,
               builder: (context, animated, _) =>
                   _ring(trackColor, fillColor, animated),

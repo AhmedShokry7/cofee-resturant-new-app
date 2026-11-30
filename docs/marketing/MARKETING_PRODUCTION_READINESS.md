@@ -4,7 +4,7 @@ Status: **development work in progress; not production ready.** The operator con
 
 ## Verified in this workspace
 
-- The admin marketing workspace exposes eight primary destinations. The focused workspace suite passed (3 tests): desktop English overview, status filtering, and mobile Arabic empty-data rendering.
+- The admin marketing workspace exposes eight primary destinations. The focused workspace suite passed (8 tests), including all destination render paths, campaign builder/details, audience rules, calendar views, and automation canvas.
 - The updated marketing workspace and focused test analyze with no issues, and the latest admin release web bundle built successfully.
 - Customer-app first-party events are wired for app opens, category/product views, cart changes, accepted checkout submission, and notification opens. The recorder is best-effort and cannot block ordering; direct analysis passed with informational lints only.
 - The migration source includes segment, analytics, provider metadata, workflow and cart-recovery foundations. A database trigger records completed orders as verified server-side purchases.
@@ -18,7 +18,7 @@ Status: **development work in progress; not production ready.** The operator con
 
 ## Remaining runtime work
 
-- Workflow and recovery workers, provider OAuth/adapters, delivery/publishing, live ad management, content/media publishing, end-to-end attribution, and a multi-rule/RFM audience pipeline are not available yet. Segment editing currently supports one condition.
+- Workflow and recovery workers, provider OAuth/adapters, delivery/publishing, live ad management, content/media publishing, end-to-end attribution, and a nested/RFM audience pipeline are not available yet. Segment rules currently support a flat list combined by a single AND or OR operator.
 - Real provider credentials, sender identities, webhook URLs, platform approvals, and legal consent configuration must be supplied by the owner before external delivery can be enabled.
 - Browser and visual QA of the admin workspace has not been completed.
 

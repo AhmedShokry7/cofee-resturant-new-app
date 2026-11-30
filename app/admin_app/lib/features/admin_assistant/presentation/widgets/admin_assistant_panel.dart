@@ -12,11 +12,7 @@ import 'package:admin_app/shared/widgets/admin_avatar_image.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 
 class AdminAssistantPanel extends StatefulWidget {
-  const AdminAssistantPanel({
-    super.key,
-    this.session,
-    required this.onClose,
-  });
+  const AdminAssistantPanel({super.key, this.session, required this.onClose});
 
   final AdminSession? session;
   final VoidCallback onClose;
@@ -274,7 +270,16 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Flexible(child: _messageBubble(message.text, user, theme)),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _messageBubble(message.text, user, theme),
+                      if (message.actionPreview case final preview?)
+                        _productPreviewCard(preview, theme),
+                    ],
+                  ),
+                ),
               ],
             ),
     );
@@ -285,6 +290,121 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
     final words = parts.where((part) => part.isNotEmpty).take(2);
     final initials = words.map((word) => word.substring(0, 1)).join();
     return initials.isEmpty ? '?' : initials;
+  }
+
+  Widget _productPreviewCard(Map<String, dynamic> preview, ThemeData theme) {
+    final isArabic = Directionality.of(context) == TextDirection.rtl;
+    final labels = isArabic
+        ? (
+            'مراجعة قبل الحفظ',
+            'المنتج',
+            'السعر',
+            'التصنيف',
+            'التوفر',
+            'تنتهي المعاينة',
+            'تأكيد الحفظ',
+            'إلغاء',
+          )
+        : (
+            'Review before saving',
+            'Product',
+            'Price',
+            'Category',
+            'Availability',
+            'Preview expires',
+            'Confirm save',
+            'Cancel',
+          );
+    Widget detail(String label, Object? value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 102,
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              '$value',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 310),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColor.adminControlBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppIcon(
+                AppIcons.alert,
+                size: 17,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  labels.$1,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          detail(labels.$2, preview['name']),
+          detail(labels.$3, '${preview['price']} ${isArabic ? 'ر.س' : 'SAR'}'),
+          detail(labels.$4, preview['category']),
+          detail(labels.$5, preview['availability']),
+          detail(labels.$6, preview['expires_at']),
+          const SizedBox(height: AppSpacing.sm),
+          BlocBuilder<AdminAssistantCubit, AdminAssistantState>(
+            builder: (context, state) => Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                FilledButton.tonal(
+                  onPressed: state.isSending
+                      ? null
+                      : () => context.read<AdminAssistantCubit>().send(
+                          isArabic ? 'أكد تنفيذ التغيير' : 'confirm change',
+                        ),
+                  child: Text(labels.$7),
+                ),
+                TextButton(
+                  onPressed: state.isSending
+                      ? null
+                      : () => context.read<AdminAssistantCubit>().send(
+                          isArabic ? 'إلغاء' : 'cancel',
+                        ),
+                  child: Text(labels.$8),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _messageBubble(String text, bool user, ThemeData theme) => Container(

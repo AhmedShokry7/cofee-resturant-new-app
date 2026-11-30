@@ -9,15 +9,19 @@ class AdminLabeledValue extends StatelessWidget {
     super.key,
     required this.label,
     required this.child,
+    this.crossAxisAlignment = CrossAxisAlignment.start,
   });
 
   final String label;
   final Widget child;
 
+  /// محاذاة السطرين داخل العمود: `end` تلصقهما بطرف النهاية لا بطرف البداية.
+  final CrossAxisAlignment crossAxisAlignment;
+
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: crossAxisAlignment,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(

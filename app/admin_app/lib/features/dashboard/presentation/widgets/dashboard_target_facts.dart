@@ -35,17 +35,21 @@ class DashboardTargetFacts extends StatelessWidget {
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
+            Flexible(
               child: AdminLabeledValue(
                 label: S.dashboardTargetTitle,
                 child: _amount(theme, target),
               ),
             ),
             const SizedBox(width: AppSizes.px12),
-            Expanded(
+            // المبيعات الحالية تلتصق بالحافة اليسرى للبطاقة (نهاية السطر في العربية)،
+            // فيقرأ الأدمن الرقمين كل واحد على طرف: الهدف يمينًا والمُحقَّق يسارًا.
+            Flexible(
               child: AdminLabeledValue(
                 label: S.dashboardCurrentSales,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 child: _amount(theme, metrics.monthRevenue),
               ),
             ),

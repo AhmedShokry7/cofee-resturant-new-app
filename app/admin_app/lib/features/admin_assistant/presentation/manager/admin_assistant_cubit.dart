@@ -4,10 +4,15 @@ import 'package:admin_app/core/auth/admin_session.dart';
 import 'package:admin_app/features/admin_assistant/data/admin_assistant_repository.dart';
 
 class AdminAssistantMessage {
-  const AdminAssistantMessage({required this.role, required this.text});
+  const AdminAssistantMessage({
+    required this.role,
+    required this.text,
+    this.actionPreview,
+  });
 
   final String role;
   final String text;
+  final Map<String, dynamic>? actionPreview;
   bool get isUser => role == 'user';
 
   Map<String, String> toPromptMessage() => {'role': role, 'content': text};
@@ -73,7 +78,11 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
         query: query,
       );
       if (isClosed) return;
-      _appendReply(pendingMessages, answer);
+      _appendReply(
+        pendingMessages,
+        answer,
+        actionPreview: _repository.takeActionPreview(),
+      );
     } on AdminAssistantSessionException {
       if (isClosed) return;
       emit(
@@ -119,13 +128,18 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
 
   void _appendReply(
     List<AdminAssistantMessage> pendingMessages,
-    String answer,
-  ) {
+    String answer, {
+    Map<String, dynamic>? actionPreview,
+  }) {
     emit(
       state.copyWith(
         messages: [
           ...pendingMessages,
-          AdminAssistantMessage(role: 'assistant', text: answer),
+          AdminAssistantMessage(
+            role: 'assistant',
+            text: answer,
+            actionPreview: actionPreview,
+          ),
         ],
         isSending: false,
         failure: AdminAssistantFailure.none,

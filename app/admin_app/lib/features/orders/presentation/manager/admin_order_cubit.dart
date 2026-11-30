@@ -32,7 +32,8 @@ class AdminOrderCubit extends Cubit<AdminOrderState> {
     OrderRepository repository,
     CatalogData productRepository,
     OrderRealtimeFeed? realtimeFeed,
-  ) : _loadOrders = LoadOrdersUseCase(repository),
+  ) : _repository = repository,
+      _loadOrders = LoadOrdersUseCase(repository),
       _loadStatusRules = LoadOrderStatusRulesUseCase(repository),
       _updateOrderStatus = UpdateOrderStatusUseCase(repository),
       _updatePaymentStatus = UpdatePaymentStatusUseCase(repository),
@@ -44,6 +45,7 @@ class AdminOrderCubit extends Cubit<AdminOrderState> {
       super(const AdminOrderState());
 
   final LoadOrdersUseCase _loadOrders;
+  final OrderRepository _repository;
   final LoadOrderStatusRulesUseCase _loadStatusRules;
   final UpdateOrderStatusUseCase _updateOrderStatus;
   final UpdatePaymentStatusUseCase _updatePaymentStatus;
@@ -188,6 +190,9 @@ class AdminOrderCubit extends Cubit<AdminOrderState> {
 
   Future<bool> updatePaymentStatus(String orderId, String paymentStatus) =>
       _mutate(() => _updatePaymentStatus(orderId, paymentStatus));
+
+  Future<bool> refundAndCancelOrder(String orderId) =>
+      _mutate(() => _repository.refundAndCancelOrder(orderId));
 
   Future<bool> addOrderItem(String orderId, String productId, int quantity) =>
       _mutate(() => _addOrderItem(orderId, productId, quantity));

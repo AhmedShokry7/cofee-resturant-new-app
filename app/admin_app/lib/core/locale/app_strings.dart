@@ -118,167 +118,6 @@ class S {
   static String get studioUnavailable =>
       _ar ? 'غير متاح في النسخة الحالية' : 'Unavailable in this version';
 
-  // ---------- Marketing Hub ----------
-  static String get marketingHub => _ar ? 'مركز التسويق' : 'Marketing Hub';
-  static String get marketingHubSubtitle => _ar
-      ? 'خطّط للحملات وتابع الوصول والتسليم من مساحة تسويقية واحدة.'
-      : 'Plan campaigns and track reach and delivery from one marketing workspace.';
-  static String get marketingHubCardSubtitle => _ar
-      ? 'الحملات والجمهور والموافقات والتسليم'
-      : 'Campaigns, audience, consent and delivery';
-  static String get searchMarketingHint => _ar
-      ? 'ابحث في الحملات والجمهور والموافقات والتسليم...'
-      : 'Search campaigns, audience, consent and delivery...';
-  static String get marketingHeroEyebrow =>
-      _ar ? 'مساحة نمو متكاملة' : 'GROWTH WORKSPACE';
-  static String get marketingHeroTitle => _ar
-      ? 'حوّل أفكارك إلى حملات تصل لعملائك'
-      : 'Turn your ideas into campaigns that reach customers';
-  static String get marketingHeroDescription => _ar
-      ? 'أنشئ الحملات، وجهّز محتواها، وتابع نتائجها. قنوات التواصل الاجتماعي تظهر بوضوح حسب حالة ربطها.'
-      : 'Create campaigns, prepare content and track results. Social channels are clearly shown by their connection status.';
-  static String get marketingOpenCampaigns =>
-      _ar ? 'استعراض الحملات' : 'Browse campaigns';
-  static String get marketingCampaignWorkspace =>
-      _ar ? 'إدارة الحملات' : 'Campaign workspace';
-  static String get marketingChannels =>
-      _ar ? 'قنوات النشر' : 'Publishing channels';
-  static String get marketingAvailableChannels =>
-      _ar ? 'قنوات متاحة' : 'Available channels';
-  static String get marketingSocialPlatforms =>
-      _ar ? 'منصات التواصل الاجتماعي' : 'Social platforms';
-  static String get marketingSocialIntro => _ar
-      ? 'حالة الربط الفعلية للمنصات. لا يمكن النشر قبل إعداد تكامل رسمي.'
-      : 'Real connection status for each platform. Publishing requires an official integration.';
-  static String get marketingChannelAvailable =>
-      _ar ? 'متاحة للحملات' : 'Available for campaigns';
-  static String get marketingChannelNotConnected =>
-      _ar ? 'غير متصلة' : 'Not connected';
-  static String get marketingSocialUnavailable => _ar
-      ? 'النشر المباشر على المنصات الاجتماعية غير مفعّل حاليًا.'
-      : 'Direct publishing to social platforms is not enabled yet.';
-  static String get marketingChannelPush =>
-      _ar ? 'إشعارات التطبيق' : 'App push';
-  static String get marketingChannelEmail =>
-      _ar ? 'البريد الإلكتروني' : 'Email';
-  static String get marketingChannelPushDescription => _ar
-      ? 'حملات الإشعارات للعملاء المؤهلين.'
-      : 'Notification campaigns for eligible customers.';
-  static String get marketingChannelEmailDescription => _ar
-      ? 'حملات البريد الإلكتروني للعملاء الموافقين.'
-      : 'Email campaigns for customers who have consented.';
-  static String get marketingChannelMeta =>
-      _ar ? 'فيسبوك وإنستجرام' : 'Facebook & Instagram';
-  static String get marketingChannelTikTok => _ar ? 'تيك توك' : 'TikTok';
-  static String get marketingChannelSnapchat => _ar ? 'سناب شات' : 'Snapchat';
-  static String get marketingRecentCampaigns =>
-      _ar ? 'أحدث الحملات' : 'Recent campaigns';
-  static String get marketingViewAll => _ar ? 'عرض الكل' : 'View all';
-  static String get marketingCampaignsEmptyDescription => _ar
-      ? 'ابدأ بمسودة، ثم أضف المحتوى وراجعه قبل الجدولة.'
-      : 'Start with a draft, then add content and review it before scheduling.';
-  static String get marketingAudienceSafetyTitle =>
-      _ar ? 'الوصول المسؤول للجمهور' : 'Responsible audience reach';
-  static String get marketingAudienceSafetyDescription => _ar
-      ? 'تُحفظ لقطة الجمهور عند جدولة الحملة، وتُراجع الموافقة وإمكانية الوصول قبل الإرسال.'
-      : 'The audience is snapshotted when a campaign is scheduled, and consent and reachability are checked before sending.';
-  static String get marketingCampaignRecipients =>
-      _ar ? 'مستلم مستهدف' : 'target recipients';
-  static String get marketingNoRecentCampaigns =>
-      _ar ? 'لا توجد حملات لعرضها بعد' : 'No campaigns to show yet';
-  static String get marketingChannelPushShort =>
-      _ar ? 'إشعارات' : 'Push notifications';
-  static String get marketingPlatformMetaDescription =>
-      _ar ? 'إدارة إعلانات فيسبوك وإنستجرام' : 'Facebook and Instagram ads';
-  static String get marketingPlatformTikTokDescription =>
-      _ar ? 'حملات تيك توك ومقاطع الفيديو' : 'TikTok and short-form video';
-  static String get marketingPlatformSnapchatDescription =>
-      _ar ? 'حملات سناب شات' : 'Snapchat campaigns';
-  static String get marketingStatusDraft => _ar ? 'مسودة' : 'Draft';
-  static String get marketingStatusPendingReview =>
-      _ar ? 'بانتظار المراجعة' : 'Pending review';
-  static String get marketingStatusApproved => _ar ? 'معتمدة' : 'Approved';
-  static String get marketingStatusScheduled => _ar ? 'مجدولة' : 'Scheduled';
-  static String get marketingStatusProcessing =>
-      _ar ? 'قيد التنفيذ' : 'Processing';
-  static String get marketingStatusCompleted => _ar ? 'مكتملة' : 'Completed';
-  static String get marketingStatusFailed => _ar ? 'فشلت' : 'Failed';
-  static String get marketingStatusCancelled => _ar ? 'ملغاة' : 'Cancelled';
-  static String get marketingStatusUnknown => _ar ? 'غير معروفة' : 'Unknown';
-  static String get marketingPurposePromotions => _ar ? 'ترويج' : 'Promotions';
-  static String get marketingPurposeOffers => _ar ? 'عروض' : 'Offers';
-  static String get marketingPurposeLoyalty => _ar ? 'الولاء' : 'Loyalty';
-  static String get marketingSentMetric => _ar ? 'رسالة مُرسلة' : 'sent';
-  static String get marketingUpdatedAt => _ar ? 'أُنشئت' : 'Created';
-  static String get marketingSocialChannelsNote => _ar
-      ? 'تحتاج إعلانات التواصل الاجتماعي إلى ربط حسابات المنصات وإعداد مزودي النشر أولًا.'
-      : 'Social ads require connected platform accounts and publishing providers first.';
-  static String get marketingCouponsToolDescription => _ar
-      ? 'أنشئ حملات خصم واضبط شروطها وتابع أداءها.'
-      : 'Build discount campaigns, control their rules and track performance.';
-  static String get marketingBannersToolDescription => _ar
-      ? 'أبرز العروض والمنتجات في واجهة المتجر.'
-      : 'Feature promotions and products across your storefront.';
-  static String get marketingLoyaltyToolDescription => _ar
-      ? 'تابع نقاط العملاء ومكافآت برنامج الولاء.'
-      : 'Engage customers with loyalty points and rewards.';
-  static String get marketingEmailToolDescription => _ar
-      ? 'نسّق رسائل البريد الإلكتروني الخاصة بمتجرك.'
-      : 'Design branded email communications for your store.';
-  static String get marketingReviewsToolDescription => _ar
-      ? 'تابع تقييمات العملاء وآراءهم عن منتجاتك.'
-      : 'Monitor customer ratings and product feedback.';
-  static String get marketingConsentIntro => _ar
-      ? 'لا تُرسل الرسائل التسويقية إلا للعملاء الذين منحوا موافقة صريحة.'
-      : 'Marketing messages are sent only to customers with explicit consent.';
-  static String get marketingOverview => _ar ? 'نظرة عامة' : 'Overview';
-  static String get marketingCampaigns => _ar ? 'الحملات' : 'Campaigns';
-  static String get marketingAudience => _ar ? 'الجمهور' : 'Audience';
-  static String get marketingConsent => _ar ? 'الموافقات' : 'Consent';
-  static String get marketingDelivery => _ar ? 'التسليم' : 'Delivery';
-  static String get marketingTemplates => _ar ? 'القوالب' : 'Templates';
-  static String get marketingTools => _ar ? 'الأدوات' : 'Tools';
-  static String get marketingNewCampaign => _ar ? 'حملة جديدة' : 'New campaign';
-  static String get marketingNoCampaigns =>
-      _ar ? 'لا توجد حملات بعد' : 'No campaigns yet';
-  static String get marketingTotalCampaigns =>
-      _ar ? 'إجمالي الحملات' : 'Total campaigns';
-  static String get marketingActive => _ar ? 'نشطة' : 'Active';
-  static String get marketingScheduled => _ar ? 'مجدولة' : 'Scheduled';
-  static String get marketingCompleted => _ar ? 'مكتملة' : 'Completed';
-  static String get marketingRecipients => _ar ? 'المستلمون' : 'Recipients';
-  static String get marketingSent => _ar ? 'أُرسلت' : 'Sent';
-  static String get marketingRecentActivity =>
-      _ar ? 'أحدث الأنشطة' : 'Recent activity';
-  static String get marketingCustomerUserId =>
-      _ar ? 'معرف المستخدم' : 'Customer user ID';
-  static String get marketingLoadConsents =>
-      _ar ? 'تحميل الموافقات' : 'Load consents';
-  static String get marketingNoDeliveryData =>
-      _ar ? 'لا توجد بيانات تسليم بعد' : 'No delivery data yet';
-  static String get marketingDeliveryAttempts =>
-      _ar ? 'محاولات التسليم' : 'Delivery attempts';
-  static String get marketingTemplatesNote => _ar
-      ? 'القوالب موجودة في نسخ الحملة'
-      : 'Templates live in campaign versions';
-  static String get marketingAttempt => _ar ? 'محاولة' : 'attempt';
-  static String get marketingGranted => _ar ? 'ممنوحة' : 'granted';
-  static String get marketingRevoked => _ar ? 'مسحوبة' : 'revoked';
-  static String get marketingHintFirstCampaign => _ar
-      ? 'أنشئ حملتك الأولى لعرض النشاط التسويقي هنا'
-      : 'Create your first campaign to see marketing activity here.';
-  static String get marketingHintDraft =>
-      _ar ? 'أنشئ مسودة حملة للبدء' : 'Create a draft campaign to start.';
-  static String get marketingConsentRequired => _ar
-      ? 'مكتبة الموافقات تتطلب صلاحية marketing.consent.read'
-      : 'Consent library requires marketing.consent.read';
-  static String get marketingHintDelivery => _ar
-      ? 'اختر حملة لعرض المستلمين ومحاولات التسليم'
-      : 'Select a campaign to inspect recipients and delivery attempts.';
-  static String get marketingHintTemplate => _ar
-      ? 'أنشئ نسخة حملة لتحديد محتوى Push / Email'
-      : 'Create a campaign version to define Push / Email content.';
-
   static bool get _ar => AppLocale.instance.isArabic;
 
   static String get appName => _ar ? 'غيم وسحب' : 'Ghem & Sohob';
@@ -383,6 +222,15 @@ class S {
   static String get orderRefusalPaidCancel => _ar
       ? 'لا يمكن إلغاء طلب مدفوع قبل رد المبلغ للعميل. نفّذ الاسترداد أولًا، ثم ألغِ الطلب.'
       : 'A paid order cannot be cancelled before its payment is refunded. Refund it first, then cancel the order.';
+  static String get orderRefundAndCancel =>
+      _ar ? 'رد المبلغ وإلغاء الطلب' : 'Refund and cancel order';
+  static String get orderRefundAndCancelConfirm => _ar
+      ? 'سيُعاد كامل المبلغ عبر Moyasar، وبعد تأكيد الاسترداد سيُلغى الطلب ويُعاد المخزون. هل تريد المتابعة؟'
+      : 'The full payment will be refunded through Moyasar. After confirmation, the order will be cancelled and stock restored. Continue?';
+  static String get orderRefundConfirmAction => _ar ? 'تأكيد الاسترداد' : 'Confirm refund';
+  static String get orderRefundFailed => _ar
+      ? 'تعذر تأكيد الاسترداد أو إلغاء الطلب. راجع سجل الاسترداد قبل إعادة المحاولة.'
+      : 'The refund or cancellation could not be confirmed. Check the refund record before retrying.';
   static String get orderRefusalAlready => _ar
       ? 'الطلب في هذه الحالة بالفعل.'
       : 'The order is already in that status.';
@@ -1201,6 +1049,16 @@ class S {
   static String get themeSystem => _ar ? 'النظام' : 'System';
   static String get themeLight => _ar ? 'فاتح' : 'Light';
   static String get themeDark => _ar ? 'داكن' : 'Dark';
+  static String get appearance => _ar ? 'المظهر والخطوط' : 'Appearance & fonts';
+  static String get searchAppearanceHint =>
+      _ar ? 'ابحث في المظهر والخطوط' : 'Search appearance and fonts';
+  static String get appearanceSubtitle => _ar
+      ? 'اختار الوضع والخط اللي يناسبك، والتغيير بيتطبق على اللوحة كلها فورًا.'
+      : 'Pick the mode and font you prefer. Changes apply across the dashboard instantly.';
+  static String get appearanceModeTitle => _ar ? 'وضع الألوان' : 'Color mode';
+  static String get appearanceFontTitle => _ar ? 'نوع الخط' : 'Font';
+  static String get appearanceFontSample =>
+      _ar ? 'أهلاً بك في لوحة التحكم 123' : 'Welcome to the dashboard 123';
   static String get arabicLabel => _ar ? 'العربية' : 'Arabic';
   static String get englishLabel => _ar ? 'الإنجليزية' : 'English';
   static String get statusActive => _ar ? 'نشط' : 'Active';

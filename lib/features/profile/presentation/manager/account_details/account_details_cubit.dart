@@ -98,7 +98,13 @@ class AccountDetailsCubit extends Cubit<AccountDetailsState> {
       return true;
     } catch (error, stackTrace) {
       if (isClosed) return false;
-      emit(state.copyWith(isSaving: false, error: AppCopy.profileUpdateFailed));
+      final failure = error.toString().toLowerCase();
+      final copy = failure.contains('uq_profiles_verified_phone') ||
+              failure.contains('phone already') ||
+              failure.contains('phone_exists')
+          ? AppCopy.authPhoneInUse
+          : AppCopy.profileUpdateFailed;
+      emit(state.copyWith(isSaving: false, error: copy));
       addError(error, stackTrace);
       return false;
     }

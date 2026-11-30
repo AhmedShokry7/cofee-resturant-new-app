@@ -7,6 +7,32 @@ import 'package:admin_app/features/orders/presentation/order_refusal_reasons.dar
 import 'package:admin_app/features/orders/presentation/widgets/order_product_picker.dart';
 import 'package:admin_app/shared/widgets/admin_feedback.dart';
 
+Future<void> refundAndCancelOrder(
+  BuildContext context,
+  OrderDetailController controller,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(S.orderRefundAndCancel),
+      content: Text(S.orderRefundAndCancelConfirm),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(S.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(S.orderRefundConfirmAction)),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  try {
+    final applied = await controller.refundAndCancelOrder();
+    if (applied || !context.mounted) return;
+    showErrorSnackBar(context, S.orderActionFailed);
+  } catch (error) {
+    if (!context.mounted) return;
+    showErrorSnackBar(context, adminErrorMessage(error, fallback: S.orderRefundFailed));
+  }
+}
+
 /// Changes the status of the order, and reports a failure to the admin.
 ///
 /// الـ Cubit يرد false حين ترفض القاعدة الكتابة أو كان حفظًا آخر جارياً، فلا

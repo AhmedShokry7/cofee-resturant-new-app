@@ -60,6 +60,18 @@ class AdminOrderRepository implements OrderRepository {
   }
 
   @override
+  Future<void> refundAndCancelOrder(String orderId) async {
+    final response = await _supabase.functions.invoke(
+      'moyasar-refund-order',
+      body: {'order_id': orderId},
+    );
+    if (response.status < 200 || response.status >= 300 ||
+        response.data is! Map || response.data['status'] != 'cancelled') {
+      throw StateError('Moyasar refund and cancellation failed');
+    }
+  }
+
+  @override
   Future<void> addOrderItem(
     String orderId,
     String productId,

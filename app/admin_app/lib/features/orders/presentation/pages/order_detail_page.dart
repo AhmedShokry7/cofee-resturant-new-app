@@ -116,6 +116,8 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                           onSelectOrder: _selectOrder,
                           onStatusChanged: (value) =>
                               changeOrderStatus(context, _controller, value),
+                          onRefundAndCancel: () =>
+                              refundAndCancelOrder(context, _controller),
                           onRemoveItem: (itemId) =>
                               removeOrderLine(context, _controller, itemId),
                           onAddProduct: () =>

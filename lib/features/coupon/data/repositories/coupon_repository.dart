@@ -317,7 +317,15 @@ class CouponRepositoryImpl implements CouponRepository {
         legacyMessage: message,
       );
     }
-    final coupons = await activeCoupons();
+    // Listing is supplementary metadata. A temporary failure in the separate
+    // list/usage/scope reads must not turn a successful server validation into
+    // a failed coupon application.
+    List<CouponModel> coupons = const [];
+    try {
+      coupons = await activeCoupons();
+    } catch (_) {
+      // The authoritative validation row below is enough to apply the code.
+    }
     final coupon = coupons.firstWhere(
       (item) => item.code.toUpperCase() == normalized,
       orElse: () =>

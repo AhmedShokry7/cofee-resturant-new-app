@@ -10,6 +10,7 @@ import 'package:admin_app/core/navigation/admin_navigator.dart';
 import 'package:admin_app/core/navigation/admin_product_options_host.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/features/appearance/presentation/pages/appearance_page.dart';
 import 'package:admin_app/features/audit/presentation/pages/audit_log_page.dart';
 import 'package:admin_app/features/ai_knowledge/presentation/pages/ai_knowledge_page.dart';
 import 'package:admin_app/features/admin_assistant/presentation/manager/admin_assistant_cubit.dart';
@@ -42,7 +43,6 @@ import 'package:admin_app/features/hr/compensation/presentation/hr_compensation_
 import 'package:admin_app/features/hr/settings/hr_settings_page.dart';
 import 'package:admin_app/features/kitchen/presentation/pages/kitchen_page.dart';
 import 'package:admin_app/features/loyalty/presentation/pages/loyalty_page.dart';
-import 'package:admin_app/features/marketing/presentation/pages/marketing_workspace_page.dart';
 import 'package:admin_app/features/notifications/presentation/pages/notifications_page.dart';
 import 'package:admin_app/features/email_design/presentation/email_design_page.dart';
 import 'package:admin_app/features/option_groups/presentation/pages/option_group_page.dart';
@@ -445,6 +445,8 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         return const HrCompensationPage(canManage: true);
       case 'hrSettings':
         return const HrSettingsPage();
+      case 'appearance':
+        return const AppearancePage();
       case 'roles':
         return RolePage(
           searchController: _searchController,
@@ -489,40 +491,6 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         );
       case 'emailDesign':
         return const EmailDesignPage();
-      case 'marketing':
-        return MarketingWorkspacePage(
-          canCreate:
-              widget.session.hasPermission('marketing.create') ||
-              widget.session.isOwner,
-          canReview:
-              widget.session.hasPermission('marketing.review') ||
-              widget.session.isOwner,
-          canSchedule:
-              widget.session.hasPermission('marketing.schedule') ||
-              widget.session.isOwner,
-          canSend:
-              widget.session.hasPermission('marketing.send') ||
-              widget.session.isOwner,
-          canReadConsent:
-              widget.session.hasPermission('marketing.consent.read') ||
-              widget.session.isOwner,
-          canManageAudience:
-              widget.session.hasPermission('marketing.audience.write') ||
-              widget.session.isOwner,
-          canManageIntegrations:
-              widget.session.hasPermission('marketing.integrations.manage') ||
-              widget.session.isOwner,
-          canManageAutomation:
-              widget.session.hasPermission('marketing.automation.manage') ||
-              widget.session.isOwner,
-          canReadAnalytics:
-              widget.session.hasPermission('marketing.analytics.read') ||
-              widget.session.isOwner,
-          canReadAbandonedCarts:
-              widget.session.hasPermission('marketing.abandoned_carts.read') ||
-              widget.session.hasPermission('orders.read') ||
-              widget.session.isOwner,
-        );
       case 'aiKnowledge':
         return AiKnowledgePage(
           searchController: _searchController,
@@ -605,7 +573,8 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         data: data,
         content: content,
         collapseSidebar:
-            _selected?.immersive == true && width < _immersiveMinWidth,
+            _selected?.immersive == true &&
+            width < _immersiveMinWidth,
         fullWidthContent: _selected?.immersive == true,
       );
     } else {

@@ -9,6 +9,9 @@ verify_jwt = true
 [functions.moyasar-verify-payment]
 verify_jwt = true
 
+[functions.moyasar-refund-order]
+verify_jwt = true
+
 [functions.moyasar-charge-saved-card]
 verify_jwt = true
 
@@ -26,6 +29,9 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.invoice-documents]
+verify_jwt = true
+
+[functions.admin-ai-agent]
 verify_jwt = true
 
 [functions.send-email]
