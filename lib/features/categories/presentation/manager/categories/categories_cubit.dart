@@ -1,4 +1,7 @@
 import 'package:flutter/foundation.dart';
+
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/di/branch_cubit_binding.dart';
@@ -7,6 +10,7 @@ import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
+import 'package:new_coffee/features/marketing/data/marketing_event_recorder.dart';
 import 'package:new_coffee/shared/utils/cache_manager.dart';
 
 part 'categories_state.dart';
@@ -25,7 +29,10 @@ class CategoriesCubit extends Cubit<CategoriesState> {
     required this._repository,
     this.branchId,
     BranchCubit? branchCubit,
+    MarketingEventRecorder? marketingEventRecorder,
   }) : super(const CategoriesState()) {
+    _marketingEvents =
+        marketingEventRecorder ?? const SupabaseMarketingEventRecorder();
     if (branchCubit != null) _branchBinding.bind(branchCubit, setBranch);
   }
 
@@ -39,6 +46,7 @@ class CategoriesCubit extends Cubit<CategoriesState> {
   }
 
   final CatalogRepository _repository;
+  late final MarketingEventRecorder _marketingEvents;
 
   /// Branch whose prices and availability apply. Null until the customer picks.
   String? branchId;
@@ -114,7 +122,18 @@ class CategoriesCubit extends Cubit<CategoriesState> {
   void select(int index) {
     if (index < 0 || index >= state.categories.length) return;
     if (index == state.index) return;
+    final category = state.categories[index];
     emit(state.copyWith(index: index));
+    unawaited(
+      _marketingEvents.record(
+        eventType: 'category_viewed',
+        branchId: branchId,
+        properties: {
+          'category_id': category.id,
+          'category_slug': category.slug,
+        },
+      ),
+    );
   }
 
   /// The tab whose row carries [categoryId], or null when no row does.

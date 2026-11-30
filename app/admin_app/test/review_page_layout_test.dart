@@ -179,6 +179,8 @@ void main() {
     expect(find.text(S.reviewsTableStatus), findsOneWidget);
     expect(find.byKey(const Key('review-row-r1')), findsOneWidget);
     expect(find.byKey(const Key('review-card-r1')), findsNothing);
+    await tester.tap(find.text(S.filterAction));
+    await tester.pumpAndSettle();
     expect(
       find.text(localizeDigits(S.reviewsFilterOption(S.reviewsFilterAll, 2))),
       findsOneWidget,

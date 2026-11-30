@@ -24,6 +24,9 @@ void main() {
                   'customer_name': 'عميل',
                   'customer_phone': '0500000000',
                   'branch_name_ar': 'فرع المعادي',
+                  'estimated_budget': 2500,
+                  'requested_services': 'زينة وكعكة',
+                  'customer_note': 'ترتيب الطاولات قبل الموعد',
                 },
               ],
               tables: const [],
@@ -43,6 +46,13 @@ void main() {
       );
 
       expect(find.textContaining(S.eventBirthday), findsOneWidget);
+      expect(find.text(S.eventCustomerDetails), findsOneWidget);
+      expect(find.text(S.eventDetailsTitle), findsOneWidget);
+      expect(find.text(S.eventGuestCount), findsOneWidget);
+      expect(find.text(S.eventBudget), findsOneWidget);
+      expect(find.text(S.eventServices), findsOneWidget);
+      expect(find.textContaining(S.eventCustomerNote), findsOneWidget);
+      expect(find.textContaining('ترتيب الطاولات قبل الموعد'), findsOneWidget);
       expect(find.text('إرسال عرض'), findsNothing);
       expect(find.text('رفض الطلب'), findsNothing);
     },

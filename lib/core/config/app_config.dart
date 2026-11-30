@@ -6,9 +6,9 @@ import 'supabase_public_config.dart';
 
 /// Build-time configuration.
 ///
-/// The app's public Supabase URL/key have safe project defaults, so ordinary
-/// IDE and CLI runs work without extra arguments. Build-time defines override
-/// those defaults when a different project is needed:
+/// The app's public Supabase URL/key have safe public defaults. The local
+/// `.env` can override them through `tools/prepare_flutter_config.ps1` for
+/// IDE, CLI, and release builds:
 ///
 /// ```bash
 /// flutter run \
@@ -20,8 +20,8 @@ import 'supabase_public_config.dart';
 /// `SUPABASE_PUBLISHABLE_KEY` is the public "anon" role and is safe to ship.
 /// The `service_role` key must never reach the client (DATABASE_SPEC.md 1.5).
 ///
-/// A build without defines uses the public project defaults, so ordinary
-/// Debug launches remain connected to the configured Supabase project.
+/// Both values are public client configuration (the publishable/anon role).
+/// No privileged server credential is used as a default or accepted here.
 class AppConfig {
   AppConfig._();
 

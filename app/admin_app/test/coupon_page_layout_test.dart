@@ -131,6 +131,8 @@ void main() {
     expect(find.text(S.couponsTableStatus), findsOneWidget);
     expect(find.byKey(const Key('coupon-row-c1')), findsOneWidget);
     expect(find.byKey(const Key('coupon-card-c1')), findsNothing);
+    await tester.tap(find.text(S.filterAction));
+    await tester.pumpAndSettle();
     expect(
       find.text(localizeDigits(S.couponsFilterOption(S.couponsFilterAll, 2))),
       findsOneWidget,

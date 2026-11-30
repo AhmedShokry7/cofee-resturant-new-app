@@ -370,6 +370,7 @@ Future<AdminDeliveryZone?> _saveZone(
   await tester.pumpAndSettle();
   await tester.tap(find.text('open zone form'));
   await tester.pumpAndSettle();
+  expect(find.text('OpenStreetMap contributors'), findsOneWidget);
 
   await tester.enterText(_labeled(S.zoneNameArabic), 'حي شمال');
   await tester.enterText(_labeled(S.deliveryFeeAmount), fee);

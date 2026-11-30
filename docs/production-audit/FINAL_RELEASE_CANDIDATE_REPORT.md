@@ -1,3 +1,9 @@
+# New Coffee — Phase 5 release candidate assessment
+
+**Current status (2026-11-30): NO-GO.** The latest local results, current artifacts, exact score and remaining release gates are in [FINAL_PRODUCTION_READINESS_REPORT.md](FINAL_PRODUCTION_READINESS_REPORT.md). Fresh Admin regression is 1,518 passed / 5 skipped; Customer regression is 1,463 passed / 43 skipped / 1 migration-chain failure. Android APK/AAB and Admin Web were rebuilt locally. No database writes, payments, public deployment, or store submission occurred. The emulator was detected, but release install/launch could not be confirmed because ADB shell commands stalled. The following Phase 3 assessment is retained as historical evidence.
+
+---
+
 # New Coffee — Phase 3 release candidate assessment
 
 **Date:** 2026-11-29 (Asia/Riyadh)  

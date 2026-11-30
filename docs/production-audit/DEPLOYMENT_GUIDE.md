@@ -3,6 +3,10 @@
 
 # دليل النشر (مسودة مشروطة)
 
+## الحالة الحالية — 2026-11-30: لا تنشر
+
+أُنتجت حزم محلية جديدة. APK target API 36 وتوقيعه v2 صحيح، لكن application ID ما زال `com.example.new_coffee` وversion `1.0.0+1`. Admin Web build يحتوي `flutter.js.map` ولم يُختبر عبر hosting headers. لا تنشر/ترفع هذه artifacts. قبل أي إطلاق: حل migrations/backup، اعتمد commercial ID والتوقيع، أكمل UAT/أمن/مدفوعات، واختبر الاستعادة. iOS يتطلب runner macOS/Xcode وFirebase/APNs وprivacy manifest.
+
 1. احصل على موافقة تغييرية/نسخة نظيفة من Git واحفظ تعديلات العميل الحالية.
 2. اعتمد نطاقًا منفصلًا لـ TEST وProduction، وتحقق من `SUPABASE_URL` في إعداد build قبل تشغيله.
 3. طابق كل migration مع سجل قاعدة TEST ثم نفّذ migrations المعتمدة على TEST فقط؛ لا تستخدم service-role key في العميل.

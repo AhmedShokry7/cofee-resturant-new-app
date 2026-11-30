@@ -10,12 +10,12 @@ import 'package:admin_app/features/marketing/domain/entities/marketing_entities.
 import 'package:admin_app/features/marketing/presentation/manager/marketing_cubit.dart';
 import 'package:admin_app/features/marketing/presentation/manager/marketing_state.dart';
 import 'package:admin_app/features/marketing/presentation/widgets/campaign_dialogs.dart';
+import 'package:admin_app/shared/widgets/admin_create_button.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 import 'package:admin_app/shared/widgets/admin_status_badge.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
-import 'package:admin_app/shared/widgets/custom_btn.dart';
 
 /// Marketing workspace for the campaign channels that are actually configured.
 /// Social networks are shown as unavailable until a real publishing integration
@@ -219,11 +219,9 @@ class _PageHeading extends StatelessWidget {
           ),
           if (canCreate) ...[
             const SizedBox(width: AppSpacing.sm),
-            CustomBtn(
-              text: S.marketingNewCampaign,
+            AdminCreateButton(
+              label: S.marketingNewCampaign,
               onPressed: onCreate,
-              leadingIcon: const AppIcon(AppIcons.add01, size: AppSizes.px16),
-              height: 42,
             ),
           ],
         ],
@@ -398,22 +396,10 @@ class _CampaignHero extends StatelessWidget {
         ),
         if (canCreate) ...[
           const SizedBox(height: AppSpacing.lg),
-          FilledButton.icon(
+          AdminCreateButton(
             key: const Key('marketing-hero-create'),
+            label: S.marketingNewCampaign,
             onPressed: onCreate,
-            icon: const AppIcon(AppIcons.add01, size: AppSizes.px16),
-            label: Text(S.marketingNewCampaign),
-            style: FilledButton.styleFrom(
-              foregroundColor: AppColor.adminAccent,
-              backgroundColor: AppColor.whiteColor,
-              padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.sm,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-            ),
           ),
         ],
       ],
@@ -954,10 +940,9 @@ class _CampaignsEmptyCard extends StatelessWidget {
           ),
           if (canCreate) ...[
             const SizedBox(width: AppSpacing.sm),
-            OutlinedButton.icon(
+            AdminCreateButton(
+              label: S.marketingNewCampaign,
               onPressed: onCreate,
-              icon: const AppIcon(AppIcons.add01, size: AppSizes.px16),
-              label: Text(S.marketingNewCampaign),
             ),
           ],
         ],
@@ -1245,28 +1230,28 @@ class _CampaignsTab extends StatelessWidget {
           subtitle: S.marketingHubSubtitle,
           icon: AppIcons.promotion,
           trailing: permissions.canCreate
-              ? OutlinedButton.icon(
-                  onPressed: () => showCampaignCreateDialog(context, cubit),
-                  icon: const AppIcon(AppIcons.add01, size: AppSizes.px16),
-                  label: Text(S.marketingNewCampaign),
+              ? AdminCreateButton(
+                  label: S.marketingNewCampaign,
+                  onPressed: () =>
+                      showCampaignCreateDialog(context, cubit),
                 )
               : null,
         ),
         const SizedBox(height: AppSpacing.md),
         ...state.campaigns.map(
-          (campaign) => Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: _CampaignCard(
-              campaign: campaign,
-              onTap: () => showCampaignDetailSheet(
-                context,
-                cubit,
-                campaign,
-                permissions,
+            (campaign) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: _CampaignCard(
+                campaign: campaign,
+                onTap: () => showCampaignDetailSheet(
+                  context,
+                  cubit,
+                  campaign,
+                  permissions,
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -1365,8 +1350,8 @@ class _ConsentTabState extends State<_ConsentTab> {
               const SizedBox(height: AppSpacing.sm),
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: CustomBtn(
-                  text: S.marketingLoadConsents,
+                child: AdminCreateButton(
+                  label: S.marketingLoadConsents,
                   onPressed: () {
                     final id = _userController.text.trim();
                     if (id.isNotEmpty) widget.cubit.loadConsents(id);

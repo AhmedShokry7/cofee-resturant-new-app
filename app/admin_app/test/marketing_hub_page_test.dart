@@ -2,12 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
-import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/theme_class.dart';
 import 'package:admin_app/features/marketing/domain/entities/marketing_entities.dart';
 import 'package:admin_app/features/marketing/domain/repositories/marketing_repository.dart';
 import 'package:admin_app/features/marketing/presentation/manager/marketing_cubit.dart';
-import 'package:admin_app/features/marketing/presentation/pages/marketing_hub_page.dart';
+import 'package:admin_app/features/marketing/presentation/pages/marketing_workspace_page.dart';
 
 class _MarketingRepository implements MarketingRepository {
   _MarketingRepository(this.campaigns);
@@ -113,7 +112,7 @@ Future<void> _pumpPage(
             ? TextDirection.rtl
             : TextDirection.ltr,
         child: Scaffold(
-          body: MarketingHubPage(
+          body: MarketingWorkspacePage(
             canCreate: true,
             canReadConsent: true,
             cubit: cubit,
@@ -128,9 +127,7 @@ Future<void> _pumpPage(
 void main() {
   tearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
 
-  testWidgets('desktop marketing overview shows real campaign metrics', (
-    tester,
-  ) async {
+  testWidgets('desktop workspace shows live campaign metrics', (tester) async {
     final cubit = await _loadedCubit([
       _campaign('summer', MarketingCampaignStatus.completed),
     ]);
@@ -142,20 +139,73 @@ void main() {
       language: AppLanguage.english,
     );
 
-    expect(find.byKey(const Key('marketing-hero')), findsOneWidget);
-    expect(find.byKey(const Key('marketing-hero-create')), findsOneWidget);
-    expect(find.text(S.marketingChannels), findsOneWidget);
-    expect(find.text(S.marketingSocialUnavailable), findsOneWidget);
-    expect(find.text(S.marketingChannelNotConnected), findsWidgets);
+    expect(find.text('Marketing'), findsWidgets);
+    expect(find.text('Marketing Command Center'), findsWidgets);
+    expect(find.text('Campaigns'), findsWidgets);
+    expect(find.text('Audience & Customers'), findsOneWidget);
+    expect(find.text('Automation & Recovery'), findsOneWidget);
+    expect(find.text('Advertising'), findsOneWidget);
+    expect(find.text('Content Studio & Calendar'), findsOneWidget);
+    expect(find.text('Analytics & Reports'), findsOneWidget);
+    expect(find.text('Integrations & Settings'), findsOneWidget);
+    expect(find.text('Overview'), findsNothing);
+    expect(find.text('All Campaigns'), findsNothing);
     expect(find.text('Summer launch'), findsOneWidget);
-    expect(
-      find.byKey(Key('marketing-metric-${S.marketingSent}')),
-      findsOneWidget,
-    );
+    expect(find.text('Attributed revenue'), findsOneWidget);
+    expect(find.text('Messages marked sent'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('mobile Arabic marketing overview stays usable without data', (
+  testWidgets('campaign status filters show only matching records', (
+    tester,
+  ) async {
+    final cubit = await _loadedCubit([
+      _campaign('summer', MarketingCampaignStatus.completed),
+      _campaign('draft', MarketingCampaignStatus.draft),
+    ]);
+    await _pumpPage(
+      tester,
+      width: 1440,
+      height: 1000,
+      cubit: cubit,
+      language: AppLanguage.english,
+    );
+
+    await tester.tap(find.text('Campaigns').first);
+    await tester.pumpAndSettle();
+    expect(find.text('2 campaigns'), findsOneWidget);
+    await tester.tap(find.text('Drafts'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 campaigns'), findsOneWidget);
+    expect(find.text('No campaigns match these filters.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('audience editor supports multi-condition AND/OR rules', (
+    tester,
+  ) async {
+    final cubit = await _loadedCubit(const []);
+    await _pumpPage(
+      tester,
+      width: 1440,
+      height: 1000,
+      cubit: cubit,
+      language: AppLanguage.english,
+    );
+
+    await tester.tap(find.text('Audience & Customers'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add condition'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Match conditions'), findsOneWidget);
+    expect(find.text('AND'), findsWidgets);
+    expect(find.byTooltip('Remove condition'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('mobile Arabic workspace stays usable without data', (
     tester,
   ) async {
     final cubit = await _loadedCubit(const []);
@@ -167,9 +217,8 @@ void main() {
       language: AppLanguage.arabic,
     );
 
-    expect(find.byKey(const Key('marketing-hero')), findsOneWidget);
-    expect(find.text(S.marketingHeroTitle), findsOneWidget);
-    expect(find.text(S.marketingSocialUnavailable), findsOneWidget);
+    expect(find.text('مركز التسويق'), findsWidgets);
+    expect(find.text('إيراد منسوب'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

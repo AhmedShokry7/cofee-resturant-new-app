@@ -3,7 +3,25 @@
 
 # تقدم تدقيق الجاهزية
 
-آخر تحديث: 2026-11-29
+## المرحلة الخامسة — 2026-11-30
+
+| المرحلة | الحالة | الملاحظات والأدلة |
+|---|---|---|
+| مراجعة المصدر والتغييرات | Completed with concurrent edits preserved | baseline `9dc1b8b8`; current workspace gained unrelated event-request/banner edits during audit; no reset or overwrite |
+| اختبارات العميل كاملة | Failed | 1,463 pass، 43 skip، 1 fail: تكرار migration versions؛ `.tmp/phase5-customer-full-final.log` |
+| اختبارات الإدارة كاملة | Passed with skips | 1,519 pass، 5 skip، 0 fail؛ `.tmp/phase5-admin-full-final-final.log` |
+| اختبارات Delivery Zones مركزة | Passed locally | 10 polygon/model tests و27 اختبار Admin مركّز ناجح؛ لا تحقق قاعدة بيانات حية |
+| التحليل الساكن | Partial | العميل 127 info دون warnings/errors؛ الإدارة 18 issues وتتضمن warnings؛ سجلات `.tmp/phase5-*-analyze.log` |
+| Admin Web Release | Prior build passed; current rebuild stalled and was interrupted | `.tmp/phase5-admin-web-build.log`; artifact may predate latest fixes, not published and not fully route-tested |
+| Android APK/AAB Release | Built and APK signature checked | `.tmp/phase5-android-release-build.log`; APK v2 valid, target API 36; `com.example.new_coffee` يمنع اعتماد متجر |
+| تثبيت Android UAT | Blocked | emulator موجود؛ install/launch/`uiautomator` command stalled، وحالة التثبيت غير معروفة |
+| قاعدة بيانات/مهاجرات/أمن حي | Not run | لا توجد نسخة قابلة للاستعادة؛ لم تُنفذ كتابة أو migration أو دفع مالي |
+| iOS/الأداء/المتاجر | Not verified | Windows بلا Xcode؛ لم تجمع قياسات أداء أو ترفع حزمًا |
+| القرار | NO-GO | بوابات migration/backup/payment/identity/live workflows ما زالت مفتوحة |
+
+التقرير الحالي: [FINAL_PRODUCTION_READINESS_REPORT.md](FINAL_PRODUCTION_READINESS_REPORT.md). ما يلي سجل تاريخي لمراحل سابقة.
+
+آخر تحديث: 2026-11-30
 
 | المرحلة | الحالة | ملاحظات |
 |---|---|---|

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
@@ -11,6 +13,7 @@ import 'package:new_coffee/core/startup/preview_theme.dart';
 import 'package:new_coffee/core/startup/startup_logging.dart';
 import 'package:new_coffee/features/notifications/data/services/push_service.dart';
 import 'package:new_coffee/features/notifications/data/services/push_tap_opener.dart';
+import 'package:new_coffee/features/marketing/data/marketing_event_recorder.dart';
 import 'package:new_coffee/firebase_options.dart';
 
 /// Where the app resumes: the route the customer left, and whether the
@@ -47,6 +50,11 @@ Future<StartupTarget> bootstrapApp() async {
   });
 
   final target = await _readSavedSession(backendReady: backendReady);
+  if (backendReady && SupabaseService.client.auth.currentSession != null) {
+    unawaited(
+      const SupabaseMarketingEventRecorder().record(eventType: 'app_opened'),
+    );
+  }
 
   // Preview colours are local URL state and can be applied without waiting on
   // any network service.

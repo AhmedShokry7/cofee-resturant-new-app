@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_copy.dart';
+import 'package:new_coffee/features/marketing/data/marketing_event_recorder.dart';
 import 'package:new_coffee/shared/utils/cache_manager.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/data/product_options.dart';
@@ -22,6 +25,7 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
     required this.productId,
     this.branchId,
     ProductModel? initialProduct,
+    MarketingEventRecorder? marketingEventRecorder,
   }) : super(
          ProductDetailsState(
            // The card already carries the product, so the state starts with its
@@ -31,10 +35,13 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
            estimatedUnitPrice: initialProduct?.price ?? 0,
          ),
        ) {
+    _marketingEvents =
+        marketingEventRecorder ?? const SupabaseMarketingEventRecorder();
     load();
   }
 
   final ProductRepository _repository;
+  late final MarketingEventRecorder _marketingEvents;
 
   final String productId;
 
@@ -69,6 +76,17 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
           ),
         );
         return;
+      }
+
+      final branch = branchId?.trim();
+      if (branch != null && branch.isNotEmpty) {
+        unawaited(
+          _marketingEvents.record(
+            eventType: 'product_viewed',
+            branchId: branch,
+            properties: {'product_id': productId},
+          ),
+        );
       }
 
       final groups = loaded.groups;

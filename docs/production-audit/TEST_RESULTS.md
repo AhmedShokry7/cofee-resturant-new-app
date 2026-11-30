@@ -3,6 +3,22 @@
 
 # نتائج الاختبارات والبناء
 
+## المرحلة الخامسة — 2026-11-30 (إعادة تشغيل حديثة)
+
+| المجموعة/الأمر | النتيجة الحالية |
+|---|---|
+| Customer full: `flutter test --no-pub` | 1,463 pass، 43 skipped، 1 failed؛ الفشل الوحيد `test/migration_chain_test.dart` بسبب duplicate versions 222/223/262/263. `.tmp/phase5-customer-full-final.log` |
+| Admin full: `flutter test --no-pub` | 1,519 pass، 5 skipped، 0 failed. `.tmp/phase5-admin-full-final-final.log` |
+| Delivery Zone polygon/model | 10/10 pass. `app/admin_app/test/delivery_zone_polygon_test.dart` |
+| Admin sidebar/coupon/review regression | 27/27 pass after updating assertions for the new Delivery Zones destination and filter menu. `.tmp/phase5-admin-regression-tests.log` |
+| Customer analyze | 127 info diagnostics, no errors/warnings; run with `--no-fatal-infos`. `.tmp/phase5-customer-analyze.log` |
+| Admin analyze | 18 diagnostics including warnings; non-zero exit, includes warning locations in current concurrently edited event-request code. `.tmp/phase5-admin-analyze.log` |
+| Admin Web release | Previous build succeeded; a rebuild after map/banner fixes stalled without output and was interrupted. Existing artifact may predate latest source | `.tmp/phase5-admin-web-build.log` |
+| Android release APK/AAB | Success using offline Gradle; excluded Crashlytics mapping upload. `.tmp/phase5-android-release-build.log` |
+| Live database/provider tests | Not run; not counted as passed |
+
+Skipped tests remain skipped, not passes. Full test outcomes and the duplicate migration defect are release blockers; see [current report](FINAL_PRODUCTION_READINESS_REPORT.md).
+
 تاريخ التنفيذ: 2026-11-29 على Windows، باستخدام SDK محلي و`--no-pub` حيث أمكن.
 
 | المجموعة/الأمر | النتيجة |

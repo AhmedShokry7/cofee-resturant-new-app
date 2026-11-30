@@ -98,9 +98,9 @@ List<AdminDestination> get growthDestinations => <AdminDestination>[
   ),
   AdminDestination(
     id: 'marketing',
-    label: 'Marketing Hub',
+    label: S.marketingHub,
     icon: AppIcons.promotion,
-    searchHint: 'Campaigns, audience, consent and delivery',
+    searchHint: S.searchMarketingHint,
     permission: 'marketing.read',
     section: S.sectionGrowth,
     tables: <String>[

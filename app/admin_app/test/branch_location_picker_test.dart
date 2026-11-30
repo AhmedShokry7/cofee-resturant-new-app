@@ -25,5 +25,6 @@ void main() {
 
     expect(typedAddress, 'عنوان فرع جدة');
     expect(pickedPoint, isNull);
+    expect(find.text('OpenStreetMap contributors'), findsOneWidget);
   });
 }

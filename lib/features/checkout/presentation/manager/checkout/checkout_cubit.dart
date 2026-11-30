@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/features/marketing/data/marketing_event_recorder.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/addresses/data/address_book_editor.dart';
 import 'package:new_coffee/features/addresses/data/model/address_model.dart';
@@ -55,7 +57,10 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     required this._orders,
     this.currentUserIdProvider,
     this.branchId,
+    MarketingEventRecorder? marketingEventRecorder,
   }) : _addresses = addresses,
+       _marketingEvents =
+           marketingEventRecorder ?? const SupabaseMarketingEventRecorder(),
        _addressBook = AddressBookEditor(repository: addresses),
        super(const CheckoutState()) {
     load();
@@ -68,6 +73,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   final DeliveryZoneRepository _deliveryZoneRepository;
   final OrdersRepository _orders;
   final String? Function()? currentUserIdProvider;
+  final MarketingEventRecorder _marketingEvents;
 
   /// Branch used for category-scoped coupon validation and delivery zones.
   String? branchId;
@@ -626,10 +632,12 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     final code = card.brand == CardBrand.mada ? 'mada' : 'card';
     final method = state.paymentMethods.where((item) => item.code == code);
     if (method.isEmpty) return;
-    emit(state.copyWith(
-      selectedSavedCard: card,
-      selectedPaymentMethod: method.first,
-    ));
+    emit(
+      state.copyWith(
+        selectedSavedCard: card,
+        selectedPaymentMethod: method.first,
+      ),
+    );
   }
 
   /// Adopts an address list owned by someone else.
@@ -1065,6 +1073,21 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     );
     try {
       final idempotencyKey = await _orderAttemptFor(requestSignature);
+      unawaited(
+        _marketingEvents.record(
+          eventType: 'checkout_started',
+          branchId: branch,
+          eventId: idempotencyKey,
+          properties: {
+            'item_count': items.length,
+            'fulfillment_type': state.fulfillment.value,
+            'cart_total': items.fold<double>(
+              0,
+              (sum, item) => sum + item.total,
+            ),
+          },
+        ),
+      );
       final quoteAware = _orders;
       final orderArgs = (
         branchId: branch,

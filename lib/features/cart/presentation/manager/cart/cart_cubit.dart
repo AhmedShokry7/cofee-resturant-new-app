@@ -8,6 +8,7 @@ import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/features/marketing/data/marketing_event_recorder.dart';
 import 'package:new_coffee/features/cart/data/model/cart_line.dart';
 import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
@@ -39,7 +40,10 @@ class CartCubit extends Cubit<CartState> {
     required this._catalogRepository,
     this.branchId,
     String? Function()? userIdProvider,
+    MarketingEventRecorder? marketingEventRecorder,
   }) : _userIdProvider = userIdProvider ?? _defaultUserId,
+       _marketingEvents =
+           marketingEventRecorder ?? const SupabaseMarketingEventRecorder(),
        super(const CartState(items: [], isLoading: true)) {
     _identity = _userIdProvider();
     if (SupabaseService.isReady) {
@@ -53,6 +57,7 @@ class CartCubit extends Cubit<CartState> {
   final CartRepository _cartRepository;
   final CatalogRepository _catalogRepository;
   final String? Function() _userIdProvider;
+  final MarketingEventRecorder _marketingEvents;
 
   /// Branch whose catalogue rows apply to restored lines.
   String? branchId;
@@ -565,6 +570,11 @@ class CartCubit extends Cubit<CartState> {
     }
     emit(CartState(items: items));
     _onCartChanged();
+    _recordCartEvent(
+      'product_added_to_cart',
+      product.id,
+      quantity: quantity.clamp(1, CartLimits.maxQuantity),
+    );
   }
 
   /// Adds an entire bundle as a single cart line.
@@ -633,6 +643,12 @@ class CartCubit extends Cubit<CartState> {
     }
     emit(CartState(items: items));
     _onCartChanged();
+    _recordCartEvent(
+      'product_added_to_cart',
+      bundleId,
+      quantity: quantity.clamp(1, CartLimits.maxQuantity),
+      itemKind: 'bundle',
+    );
   }
 
   /// Adds a customer's saved product list as one visible cart row while its
@@ -683,6 +699,12 @@ class CartCubit extends Cubit<CartState> {
     }
     emit(CartState(items: items));
     _onCartChanged();
+    _recordCartEvent(
+      'product_added_to_cart',
+      'saved_bundle',
+      quantity: quantity.clamp(1, CartLimits.maxQuantity),
+      itemKind: 'saved_bundle',
+    );
   }
 
   /// Kept for callers that only know a product. The cart page and stepper now
@@ -693,6 +715,10 @@ class CartCubit extends Cubit<CartState> {
   void decrement(String productId) => _changeQuantityForProduct(productId, -1);
 
   void remove(String productId) {
+    final removed = state.items
+        .where((item) => item.product.id == productId)
+        .toList(growable: false);
+    if (removed.isEmpty) return;
     emit(
       CartState(
         items: state.items
@@ -701,6 +727,16 @@ class CartCubit extends Cubit<CartState> {
       ),
     );
     _onCartChanged();
+    for (final item in removed) {
+      _recordCartEvent(
+        'product_removed_from_cart',
+        item.isBundle
+            ? (item.bundleId ?? item.customerBundleId ?? 'bundle')
+            : item.product.id,
+        quantity: item.quantity,
+        itemKind: item.isBundle ? 'bundle' : 'product',
+      );
+    }
   }
 
   void incrementLine(String lineId) => _changeQuantity(lineId, 1);
@@ -708,12 +744,23 @@ class CartCubit extends Cubit<CartState> {
   void decrementLine(String lineId) => _changeQuantity(lineId, -1);
 
   void removeLine(String lineId) {
+    final matches = state.items.where((item) => item.lineId == lineId);
+    if (matches.isEmpty) return;
+    final removed = matches.first;
     emit(
       CartState(
         items: state.items.where((item) => item.lineId != lineId).toList(),
       ),
     );
     _onCartChanged();
+    _recordCartEvent(
+      'product_removed_from_cart',
+      removed.isBundle
+          ? (removed.bundleId ?? removed.customerBundleId ?? 'bundle')
+          : removed.product.id,
+      quantity: removed.quantity,
+      itemKind: removed.isBundle ? 'bundle' : 'product',
+    );
   }
 
   void clear() {
@@ -740,6 +787,28 @@ class CartCubit extends Cubit<CartState> {
     if (_suppressServerSync) return;
     _setPendingSync(true);
     _scheduleServerSync();
+  }
+
+  void _recordCartEvent(
+    String eventType,
+    String productId, {
+    required int quantity,
+    String itemKind = 'product',
+  }) {
+    if (_suppressServerSync || _userId == null) return;
+    final branch = branchId?.trim();
+    if (branch == null || branch.isEmpty) return;
+    unawaited(
+      _marketingEvents.record(
+        eventType: eventType,
+        branchId: branch,
+        properties: {
+          'product_id': productId,
+          'quantity': quantity,
+          'item_kind': itemKind,
+        },
+      ),
+    );
   }
 
   void _scheduleServerSync() {
@@ -815,9 +884,26 @@ class CartCubit extends Cubit<CartState> {
       CartLimits.maxQuantity,
     );
     if (quantity <= 0) {
-      items.removeAt(index);
+      final removed = items.removeAt(index);
+      _recordCartEvent(
+        'product_removed_from_cart',
+        removed.isBundle
+            ? (removed.bundleId ?? removed.customerBundleId ?? 'bundle')
+            : removed.product.id,
+        quantity: removed.quantity,
+        itemKind: removed.isBundle ? 'bundle' : 'product',
+      );
     } else {
       items[index] = items[index].copyWith(quantity: quantity);
+      final changed = items[index];
+      _recordCartEvent(
+        'cart_updated',
+        changed.isBundle
+            ? (changed.bundleId ?? changed.customerBundleId ?? 'bundle')
+            : changed.product.id,
+        quantity: changed.quantity,
+        itemKind: changed.isBundle ? 'bundle' : 'product',
+      );
     }
     emit(CartState(items: items));
     _onCartChanged();

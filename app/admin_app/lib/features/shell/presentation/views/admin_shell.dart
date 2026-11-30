@@ -42,7 +42,7 @@ import 'package:admin_app/features/hr/compensation/presentation/hr_compensation_
 import 'package:admin_app/features/hr/settings/hr_settings_page.dart';
 import 'package:admin_app/features/kitchen/presentation/pages/kitchen_page.dart';
 import 'package:admin_app/features/loyalty/presentation/pages/loyalty_page.dart';
-import 'package:admin_app/features/marketing/presentation/pages/marketing_hub_page.dart';
+import 'package:admin_app/features/marketing/presentation/pages/marketing_workspace_page.dart';
 import 'package:admin_app/features/notifications/presentation/pages/notifications_page.dart';
 import 'package:admin_app/features/email_design/presentation/email_design_page.dart';
 import 'package:admin_app/features/option_groups/presentation/pages/option_group_page.dart';
@@ -490,7 +490,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       case 'emailDesign':
         return const EmailDesignPage();
       case 'marketing':
-        return MarketingHubPage(
+        return MarketingWorkspacePage(
           canCreate:
               widget.session.hasPermission('marketing.create') ||
               widget.session.isOwner,
@@ -505,6 +505,22 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
               widget.session.isOwner,
           canReadConsent:
               widget.session.hasPermission('marketing.consent.read') ||
+              widget.session.isOwner,
+          canManageAudience:
+              widget.session.hasPermission('marketing.audience.write') ||
+              widget.session.isOwner,
+          canManageIntegrations:
+              widget.session.hasPermission('marketing.integrations.manage') ||
+              widget.session.isOwner,
+          canManageAutomation:
+              widget.session.hasPermission('marketing.automation.manage') ||
+              widget.session.isOwner,
+          canReadAnalytics:
+              widget.session.hasPermission('marketing.analytics.read') ||
+              widget.session.isOwner,
+          canReadAbandonedCarts:
+              widget.session.hasPermission('marketing.abandoned_carts.read') ||
+              widget.session.hasPermission('orders.read') ||
               widget.session.isOwner,
         );
       case 'aiKnowledge':

@@ -8,7 +8,9 @@ import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/tables/presentation/manager/dining_tables_cubit.dart';
 import 'package:admin_app/features/tables/presentation/manager/dining_tables_state.dart';
 import 'package:admin_app/features/tables/presentation/widgets/customer_event_requests_panel.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/features/tables/presentation/widgets/dining_messages.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
@@ -60,6 +62,96 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
     if (_ownsCubit) _cubit.close();
     super.dispose();
   }
+
+  Widget _sectionTab({
+    required String keyName,
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required bool compact,
+    required VoidCallback onTap,
+  }) => Expanded(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(15),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(15),
+          child: AnimatedContainer(
+            key: Key(keyName),
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              color: selected ? AppColor.primaryColor : Colors.transparent,
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Center(
+              child: compact
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppIcon(
+                          icon,
+                          size: 15,
+                          color: selected
+                              ? AppColor.whiteColor
+                              : AppColor.adminBody,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: selected
+                                ? AppColor.whiteColor
+                                : AppColor.adminBody,
+                            fontSize: 10,
+                            fontWeight: selected
+                                ? AppFontWeights.semiBold
+                                : AppFontWeights.medium,
+                            height: 1.1,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppIcon(
+                          icon,
+                          size: 16,
+                          color: selected
+                              ? AppColor.whiteColor
+                              : AppColor.adminBody,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: selected
+                                  ? AppColor.whiteColor
+                                  : AppColor.adminBody,
+                              fontSize: AppFontSizes.size11,
+                              fontWeight: selected
+                                  ? AppFontWeights.semiBold
+                                  : AppFontWeights.medium,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -135,43 +227,64 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
                     ),
                   ],
                   const SizedBox(height: AppSizes.px14),
-                  SegmentedButton<_EventRequestSection>(
-                    key: const Key('event-request-sections'),
-                    expandedInsets: EdgeInsets.zero,
-                    style: SegmentedButton.styleFrom(
-                      minimumSize: const Size(0, 46),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.sm,
-                      ),
-                    ),
-                    segments: [
-                      ButtonSegment(
-                        value: _EventRequestSection.review,
-                        icon: const AppIcon(AppIcons.clipboard),
-                        label: Text(
-                          '${S.eventRequestsReview} (${reviewRequests.length})',
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final compact = constraints.maxWidth < 540;
+                      return Container(
+                        key: const Key('event-request-sections'),
+                        height: 52,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 3,
+                          vertical: 1,
                         ),
-                      ),
-                      ButtonSegment(
-                        value: _EventRequestSection.upcoming,
-                        icon: const AppIcon(AppIcons.calendar01),
-                        label: Text(
-                          '${S.eventRequestsUpcoming} (${upcomingRequests.length})',
+                        decoration: BoxDecoration(
+                          color: AppColor.lightGreyColor,
+                          border: Border.all(
+                            color: AppColor.adminControlBorder,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
                         ),
-                      ),
-                      ButtonSegment(
-                        value: _EventRequestSection.archive,
-                        icon: const AppIcon(AppIcons.archive),
-                        label: Text(
-                          '${S.eventRequestsArchive} (${archivedRequests.length})',
+                        child: Row(
+                          children: [
+                            _sectionTab(
+                              keyName: 'event-request-review',
+                              label:
+                                  '${S.eventRequestsReview} (${reviewRequests.length})',
+                              icon: AppIcons.clipboard,
+                              selected: _section == _EventRequestSection.review,
+                              compact: compact,
+                              onTap: () => setState(
+                                () => _section = _EventRequestSection.review,
+                              ),
+                            ),
+                            _sectionTab(
+                              keyName: 'event-request-upcoming',
+                              label:
+                                  '${S.eventRequestsUpcoming} (${upcomingRequests.length})',
+                              icon: AppIcons.calendar01,
+                              selected:
+                                  _section == _EventRequestSection.upcoming,
+                              compact: compact,
+                              onTap: () => setState(
+                                () => _section = _EventRequestSection.upcoming,
+                              ),
+                            ),
+                            _sectionTab(
+                              keyName: 'event-request-archive',
+                              label:
+                                  '${S.eventRequestsArchive} (${archivedRequests.length})',
+                              icon: AppIcons.archive,
+                              selected:
+                                  _section == _EventRequestSection.archive,
+                              compact: compact,
+                              onTap: () => setState(
+                                () => _section = _EventRequestSection.archive,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
-                    selected: {_section},
-                    onSelectionChanged: (selected) =>
-                        setState(() => _section = selected.first),
-                    showSelectedIcon: false,
+                      );
+                    },
                   ),
                   const SizedBox(height: AppSizes.px14),
                   CustomerEventRequestsPanel(

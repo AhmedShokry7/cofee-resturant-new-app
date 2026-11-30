@@ -125,7 +125,7 @@ class _BannerCard extends StatelessWidget {
                     child: banner.imageUrl.trim().isNotEmpty
                         ? CachedNetworkImage(
                             imageUrl: banner.imageUrl,
-                            fit: BoxFit.cover,
+                            fit: BoxFit.fill,
                             memCacheWidth: 900,
                             errorWidget: (_, _, _) =>
                                 const Center(child: Icon(AppIcons.imageAdd01)),

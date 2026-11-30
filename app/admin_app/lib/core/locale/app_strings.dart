@@ -121,15 +121,21 @@ class S {
   // ---------- Marketing Hub ----------
   static String get marketingHub => _ar ? 'مركز التسويق' : 'Marketing Hub';
   static String get marketingHubSubtitle => _ar
-      ? 'خطّطي للحملات وتابعي الوصول والتسليم من مساحة تسويقية واحدة.'
+      ? 'خطّط للحملات وتابع الوصول والتسليم من مساحة تسويقية واحدة.'
       : 'Plan campaigns and track reach and delivery from one marketing workspace.';
+  static String get marketingHubCardSubtitle => _ar
+      ? 'الحملات والجمهور والموافقات والتسليم'
+      : 'Campaigns, audience, consent and delivery';
+  static String get searchMarketingHint => _ar
+      ? 'ابحث في الحملات والجمهور والموافقات والتسليم...'
+      : 'Search campaigns, audience, consent and delivery...';
   static String get marketingHeroEyebrow =>
       _ar ? 'مساحة نمو متكاملة' : 'GROWTH WORKSPACE';
   static String get marketingHeroTitle => _ar
-      ? 'حوّلي أفكارك إلى حملات تصل لعملائك'
+      ? 'حوّل أفكارك إلى حملات تصل لعملائك'
       : 'Turn your ideas into campaigns that reach customers';
   static String get marketingHeroDescription => _ar
-      ? 'أنشئي الحملات، جهّزي محتواها، وتابعي نتائجها. قنوات التواصل الاجتماعي تظهر بوضوح حسب حالة ربطها.'
+      ? 'أنشئ الحملات، وجهّز محتواها، وتابع نتائجها. قنوات التواصل الاجتماعي تظهر بوضوح حسب حالة ربطها.'
       : 'Create campaigns, prepare content and track results. Social channels are clearly shown by their connection status.';
   static String get marketingOpenCampaigns =>
       _ar ? 'استعراض الحملات' : 'Browse campaigns';
@@ -169,7 +175,7 @@ class S {
       _ar ? 'أحدث الحملات' : 'Recent campaigns';
   static String get marketingViewAll => _ar ? 'عرض الكل' : 'View all';
   static String get marketingCampaignsEmptyDescription => _ar
-      ? 'ابدئي بمسودة، ثم أضيفي المحتوى وراجعيه قبل الجدولة.'
+      ? 'ابدأ بمسودة، ثم أضف المحتوى وراجعه قبل الجدولة.'
       : 'Start with a draft, then add content and review it before scheduling.';
   static String get marketingAudienceSafetyTitle =>
       _ar ? 'الوصول المسؤول للجمهور' : 'Responsible audience reach';
@@ -208,19 +214,19 @@ class S {
       ? 'تحتاج إعلانات التواصل الاجتماعي إلى ربط حسابات المنصات وإعداد مزودي النشر أولًا.'
       : 'Social ads require connected platform accounts and publishing providers first.';
   static String get marketingCouponsToolDescription => _ar
-      ? 'أنشئي حملات خصم واضبطي شروطها وتابعي أداءها.'
+      ? 'أنشئ حملات خصم واضبط شروطها وتابع أداءها.'
       : 'Build discount campaigns, control their rules and track performance.';
   static String get marketingBannersToolDescription => _ar
-      ? 'أبرزي العروض والمنتجات في واجهة المتجر.'
+      ? 'أبرز العروض والمنتجات في واجهة المتجر.'
       : 'Feature promotions and products across your storefront.';
   static String get marketingLoyaltyToolDescription => _ar
-      ? 'تابعي نقاط العملاء ومكافآت برنامج الولاء.'
+      ? 'تابع نقاط العملاء ومكافآت برنامج الولاء.'
       : 'Engage customers with loyalty points and rewards.';
   static String get marketingEmailToolDescription => _ar
-      ? 'نسّقي رسائل البريد الإلكتروني الخاصة بمتجرك.'
+      ? 'نسّق رسائل البريد الإلكتروني الخاصة بمتجرك.'
       : 'Design branded email communications for your store.';
   static String get marketingReviewsToolDescription => _ar
-      ? 'تابعي تقييمات العملاء وآراءهم عن منتجاتك.'
+      ? 'تابع تقييمات العملاء وآراءهم عن منتجاتك.'
       : 'Monitor customer ratings and product feedback.';
   static String get marketingConsentIntro => _ar
       ? 'لا تُرسل الرسائل التسويقية إلا للعملاء الذين منحوا موافقة صريحة.'
@@ -287,7 +293,7 @@ class S {
   static String get dashboard => _ar ? 'لوحة التحكم' : 'Dashboard';
   static String get orders => _ar ? 'الطلبات' : 'Orders';
   static String get ordersDescription => _ar
-      ? 'تابعي جميع طلبات متجرك من مكان واحد.'
+      ? 'تابع جميع طلبات متجرك من مكان واحد.'
       : 'Review orders, update their status, and track paid revenue.';
   static String get orderDetails => _ar ? 'تفاصيل الطلب' : 'Order details';
   static String get back => _ar ? 'رجوع' : 'Back';
@@ -819,7 +825,7 @@ class S {
 
   // ---------- Customers ----------
   static String get customersDescription => _ar
-      ? 'تعرّفي على عملائك وابني معهم علاقات أقوى.'
+      ? 'تعرّف على عملائك وابنِ معهم علاقات أقوى.'
       : 'Know your customers and build stronger relationships.';
   static String get customersSearchHint =>
       _ar ? 'ابحث بالاسم أو البريد الإلكتروني' : 'Search by name or email';
@@ -969,7 +975,7 @@ class S {
 
   // ---------- Staff ----------
   static String get staffDescription => _ar
-      ? 'تابعي فريق العمل وأدوارهم وصلاحياتهم من مكان واحد.'
+      ? 'تابع فريق العمل وأدوارهم وصلاحياتهم من مكان واحد.'
       : 'Manage your team, their roles and permissions in one place.';
   static String get noStaffFound =>
       _ar ? 'لا يوجد موظفون بعد.' : 'No staff members yet.';
@@ -1389,7 +1395,7 @@ class S {
   static String get branchPricing => _ar ? 'تسعير الفروع' : 'Branch pricing';
   static String get carts => _ar ? 'سلة المشتريات' : 'Carts';
   static String get cartsDescription => _ar
-      ? 'تابعي سلال العملاء النشطة والمتروكة من مكان واحد.'
+      ? 'تابع سلال العملاء النشطة والمتروكة من مكان واحد.'
       : 'Review active and abandoned customer carts in one place.';
   static String get cartsMetricEligible =>
       _ar ? 'سلال مؤهلة' : 'Eligible carts';
@@ -1402,7 +1408,7 @@ class S {
   static String get stockMovements => _ar ? 'حركة المخزون' : 'Stock movements';
   static String get payments => _ar ? 'المدفوعات' : 'Payments';
   static String get paymentsDescription => _ar
-      ? 'تابعي كل عمليات الدفع وحالاتها من مكان واحد.'
+      ? 'تابع كل عمليات الدفع وحالاتها من مكان واحد.'
       : 'Review every payment transaction and its status in one place.';
   static String get paymentsExport => _ar ? 'تصدير' : 'Export';
   static String get paymentsPrint => _ar ? 'طباعة' : 'Print';
@@ -1505,14 +1511,14 @@ class S {
 
   // ---------- Subscriptions ----------
   static String get subscriptionsDescription => _ar
-      ? 'تابعي اشتراكات العملاء والباقات والتجديدات وسجل الاستخدام من مكان واحد.'
+      ? 'تابع اشتراكات العملاء والباقات والتجديدات وسجل الاستخدام من مكان واحد.'
       : 'Track customer subscriptions, plans, renewals and usage in one place.';
   static String get subscriptionsCreateAction =>
       _ar ? 'اشتراك جديد' : 'New subscription';
   static String get subscriptionsCreateTitle =>
       _ar ? 'إنشاء اشتراك للعميل' : 'Create a customer subscription';
   static String get subscriptionsCreateSubtitle => _ar
-      ? 'اختاري العميل والباقة وسجلي المبلغ المستلم لتفعيل الاشتراك فورًا.'
+      ? 'اختر العميل والباقة وسجّل المبلغ المستلم لتفعيل الاشتراك فورًا.'
       : 'Choose a customer and plan, then record the payment received to activate the subscription.';
   static String get subscriptionsCreateCustomer => _ar ? 'العميل' : 'Customer';
   static String get subscriptionsCreateSearchCustomer =>
@@ -1526,7 +1532,7 @@ class S {
       _ar ? 'لا يوجد عميل مطابق للبحث.' : 'No customers match this search.';
   static String get subscriptionsCreatePlan => _ar ? 'الباقة' : 'Plan';
   static String get subscriptionsCreatePlanHint =>
-      _ar ? 'اختاري باقة معروضة للبيع' : 'Choose a plan on sale';
+      _ar ? 'اختر باقة معروضة للبيع' : 'Choose a plan on sale';
   static String get subscriptionsCreateNoPlans => _ar
       ? 'لا توجد باقات نشطة ومعروضة للبيع.'
       : 'There are no active plans on sale.';
@@ -1538,9 +1544,8 @@ class S {
       _ar ? 'الدفع نقدي' : 'Cash payment';
   static String get subscriptionsCreatePaymentMethod =>
       _ar ? 'طريقة الدفع' : 'Payment method';
-  static String get subscriptionsCreatePaymentHint => _ar
-      ? 'اختاري الطريقة التي استلم بها المبلغ'
-      : 'Choose how the payment was received';
+  static String get subscriptionsCreatePaymentHint =>
+      _ar ? 'اختر طريقة استلام المبلغ' : 'Choose how the payment was received';
   static String get subscriptionsCreateNoPaymentMethods => _ar
       ? 'لا توجد طرق دفع نشطة. حدّث إعدادات الدفع أولًا.'
       : 'No active payment methods are available. Update payment settings first.';
@@ -1741,7 +1746,7 @@ class S {
 
   // ---------- Subscription plans ----------
   static String get subscriptionPlansDescription => _ar
-      ? 'أنشئي باقات الاشتراك وعدّلي أسعارها ومزاياها ثم اعرضيها للعملاء.'
+      ? 'أنشئ باقات الاشتراك وعدّل أسعارها ومزاياها ثم اعرضها للعملاء.'
       : 'Create subscription plans, adjust their pricing and perks, then publish them to customers.';
   static String get subscriptionPlansTotalMetric =>
       _ar ? 'إجمالي الباقات' : 'Total plans';
@@ -1764,7 +1769,7 @@ class S {
       ? 'لا توجد باقات مطابقة لهذا البحث أو التصفية.'
       : 'No plans match this search or filter.';
   static String get noSubscriptionPlans => _ar
-      ? 'لا توجد باقات اشتراك بعد. أضيفي أول باقة ليتمكن العملاء من الاشتراك.'
+      ? 'لا توجد باقات اشتراك بعد. أضف أول باقة ليتمكن العملاء من الاشتراك.'
       : 'There are no subscription plans yet. Add the first plan so customers can subscribe.';
   static String subscriptionPlansRowsLabel(int from, int to, int count) => _ar
       ? 'عرض $from–$to من $count باقة'
@@ -1799,10 +1804,10 @@ class S {
       ? 'تعذر حفظ الباقة. حاول مرة أخرى.'
       : 'The plan could not be saved. Please try again.';
   static String get subscriptionPlanDuplicateCode => _ar
-      ? 'هذا الكود مستخدم في باقة أخرى. اختاري كودًا مختلفًا.'
+      ? 'هذا الكود مستخدم في باقة أخرى. اختر كودًا مختلفًا.'
       : 'This code is already used by another plan. Choose a different code.';
   static String get subscriptionPlanInvalidData => _ar
-      ? 'تعذر حفظ البيانات. راجعي الحقول وحاولي مرة أخرى.'
+      ? 'تعذر حفظ البيانات. راجع الحقول وحاول مرة أخرى.'
       : 'The data could not be saved. Review the fields and try again.';
   static String get subscriptionPlanNotFound =>
       _ar ? 'لم تعد هذه الباقة موجودة.' : 'This plan no longer exists.';
@@ -1909,15 +1914,15 @@ class S {
   static String get subscriptionPlanRequired =>
       _ar ? 'هذا الحقل مطلوب.' : 'This field is required.';
   static String get subscriptionPlanInvalidCode => _ar
-      ? 'استخدمي حروفًا إنجليزية أو أرقامًا أو - أو _ فقط (حرفان على الأقل).'
+      ? 'استخدم حروفًا إنجليزية أو أرقامًا أو - أو _ فقط (حرفان على الأقل).'
       : 'Use English letters, digits, - or _ only (at least two characters).';
   static String get subscriptionPlanInvalidNumber =>
-      _ar ? 'أدخلي رقمًا صحيحًا.' : 'Enter a valid number.';
+      _ar ? 'أدخل رقمًا صحيحًا.' : 'Enter a valid number.';
   static String get subscriptionPlanInvalidCurrency => _ar
-      ? 'استخدمي رمز عملة من ٣ حروف مثل SAR.'
+      ? 'استخدم رمز عملة من ٣ حروف مثل SAR.'
       : 'Use a 3-letter currency code such as SAR.';
   static String get subscriptionPlanInvalidPrice =>
-      _ar ? 'أدخلي سعرًا صحيحًا.' : 'Enter a valid price.';
+      _ar ? 'أدخل سعرًا صحيحًا.' : 'Enter a valid price.';
   static String get subscriptionPlanInvalidDays => _ar
       ? 'يجب أن تكون المدة يومًا واحدًا على الأقل.'
       : 'The duration must be at least one day.';
@@ -1941,7 +1946,7 @@ class S {
   static String get subscriptionPlanProductsSection =>
       _ar ? 'منتجات الباقة' : 'Plan products';
   static String get subscriptionPlanProductsHint => _ar
-      ? 'حدّدي المنتجات التي يمكن استبدال أكواب الباقة بها، أو اتركيها لكل منتجات القائمة.'
+      ? 'حدّد المنتجات التي يمكن استبدال أكواب الباقة بها، أو اتركها لتشمل كل منتجات القائمة.'
       : 'Choose which products plan cups can be redeemed against, or keep every menu product.';
   static String get subscriptionPlanProductsAllHint => _ar
       ? 'رصيد الأكواب واحد للباقة كلها، ويُستخدم مع أي منتج متاح؛ كوب واحد لكل وحدة.'
@@ -1958,7 +1963,7 @@ class S {
   static String get subscriptionPlanProductsNoneSelected =>
       _ar ? 'لم يتم اختيار منتجات بعد.' : 'No products selected yet.';
   static String get subscriptionPlanProductsRequired => _ar
-      ? 'اختاري منتجًا واحدًا على الأقل، أو اجعلي الباقة تشمل كل المنتجات.'
+      ? 'اختر منتجًا واحدًا على الأقل، أو اجعل الباقة تشمل كل المنتجات.'
       : 'Choose at least one product, or include all products.';
   static String get subscriptionPlanProductsLoading =>
       _ar ? 'جارٍ تحميل المنتجات...' : 'Loading products...';
@@ -1968,10 +1973,10 @@ class S {
       ? 'لا توجد منتجات في الكتالوج بعد.'
       : 'There are no products in the catalog yet.';
   static String get subscriptionPlanProductsSaveMissing => _ar
-      ? 'أضيفي منتجًا واحدًا على الأقل للباقة.'
+      ? 'أضف منتجًا واحدًا على الأقل للباقة.'
       : 'Add at least one product to the plan.';
   static String get subscriptionPlanProductsSaveInvalid => _ar
-      ? 'تعذر حفظ المنتجات المحددة. حدّثي القائمة وحاولي مرة أخرى.'
+      ? 'تعذر حفظ المنتجات المحددة. حدّث القائمة وحاول مرة أخرى.'
       : 'The selected products could not be saved. Refresh and try again.';
   static String get subscriptionPlanProductPickerTitle =>
       _ar ? 'اختيار منتجات الباقة' : 'Select plan products';
@@ -1986,7 +1991,7 @@ class S {
 
   // ---------- Loyalty ----------
   static String get loyaltyDescription => _ar
-      ? 'حوّلي منتجات المتجر إلى مكافآت بنقاط، وتابعي أرصدة العملاء وحركات النقاط من مكان واحد.'
+      ? 'حوّل منتجات المتجر إلى مكافآت بنقاط، وتابع أرصدة العملاء وحركات النقاط من مكان واحد.'
       : 'Turn catalog products into point rewards, and follow every member balance and points movement in one place.';
   static String get loyaltyAddReward => _ar ? 'إضافة مكافأة' : 'Add reward';
   static String get loyaltyMetricMembers =>
@@ -2027,7 +2032,7 @@ class S {
   static String get loyaltyProgramDialogTitle =>
       _ar ? 'برنامج كسب النقاط' : 'Points earning program';
   static String get loyaltyProgramDialogIntro => _ar
-      ? 'تحكمي في معدل كسب النقاط وقيمة النقطة، وعايني العائد قبل تفعيل البرنامج أو حفظ التغييرات.'
+      ? 'تحكّم في معدل كسب النقاط وقيمة النقطة، وعاين العائد قبل تفعيل البرنامج أو حفظ التغييرات.'
       : 'Control the points earning rate and point value, then preview the return before activating the program or saving changes.';
   static String get loyaltyProgramRateField =>
       _ar ? 'نقاط لكل ريال' : 'Points per SAR';
@@ -2039,7 +2044,7 @@ class S {
       ? 'معدل الكسب ينطبق على الطلبات الجديدة فقط. الإلغاء يعكس النقاط المكتسبة للطلب.'
       : 'The earning rate applies to new orders only. Cancelling an order reverses its earned points.';
   static String get loyaltyProgramPresetsLabel => _ar
-      ? 'معدلات سريعة — أو أدخلي أي قيمة مخصصة'
+      ? 'معدلات سريعة — أو أدخل أي قيمة مخصصة'
       : 'Quick rates — or enter any custom value';
   static String loyaltyProgramPreset(double rate) => _ar
       ? '${loyaltyRateLabel(rate)} نقطة / ريال'
@@ -2055,7 +2060,7 @@ class S {
   }
 
   static String get loyaltyProgramPreviewAmountLabel =>
-      _ar ? 'جرّبي قيمة طلب مختلفة' : 'Try a different order amount';
+      _ar ? 'جرّب قيمة طلب مختلفة' : 'Try a different order amount';
   static String get loyaltyProgramPreviewAmountHint =>
       _ar ? 'مثال: ١٠٠' : 'e.g. 100';
   static String loyaltyProgramPreviewReturn(String percent) => _ar
@@ -2083,10 +2088,10 @@ class S {
       ? '$points نقطة — قيمة مرجعية $amount، وليست مبلغ استرداد نقدي'
       : '$points points — reference value $amount, not a cash redemption amount';
   static String get loyaltyProgramPreviewPending => _ar
-      ? 'أدخلي قيمة طلب موجبة لعرض النقاط المكتسبة.'
+      ? 'أدخل قيمة طلب موجبة لعرض النقاط المكتسبة.'
       : 'Enter a positive order amount to preview the points earned.';
   static String get loyaltyProgramInvalidPreviewAmount => _ar
-      ? 'أدخلي قيمة موجبة لا تتجاوز ١٬٠٠٠٬٠٠٠.'
+      ? 'أدخل قيمة موجبة لا تتجاوز ١٬٠٠٠٬٠٠٠.'
       : 'Enter a positive amount no greater than 1,000,000.';
   static String get loyaltyProgramActiveTitle =>
       _ar ? 'البرنامج مفعّل' : 'Program is active';
@@ -2099,16 +2104,16 @@ class S {
   static String get loyaltyProgramSaved =>
       _ar ? 'تم تحديث برنامج النقاط.' : 'The points program was updated.';
   static String get loyaltyProgramInvalidRate => _ar
-      ? 'أدخلي معدلًا أكبر من صفر وحتى ١٠٠٠، وبحد أقصى ٤ منازل عشرية.'
+      ? 'أدخل معدلًا أكبر من صفر وحتى ١٠٠٠، وبحد أقصى ٤ منازل عشرية.'
       : 'Enter a rate greater than zero and up to 1000, with at most 4 decimal places.';
   static String get loyaltyProgramInvalidValue => _ar
-      ? 'أدخلي قيمة من صفر إلى ١٠٠٠، وبحد أقصى منزلتين عشريتين.'
+      ? 'أدخل قيمة من صفر إلى ١٠٠٠، وبحد أقصى منزلتين عشريتين.'
       : 'Enter a value from 0 to 1000, with at most 2 decimal places.';
   static String get loyaltyProgramNotFound => _ar
-      ? 'لم يعد برنامج النقاط موجودًا. حدّثي الصفحة وحاولي مرة أخرى.'
+      ? 'لم يعد برنامج النقاط موجودًا. حدّث الصفحة وحاول مرة أخرى.'
       : 'The points program no longer exists. Refresh and try again.';
   static String get loyaltyProgramSaveFailed => _ar
-      ? 'تعذر حفظ برنامج النقاط. حاولي مرة أخرى.'
+      ? 'تعذر حفظ برنامج النقاط. حاول مرة أخرى.'
       : 'The points program could not be saved. Please try again.';
   static String get loyaltyTabRewards => _ar ? 'المكافآت' : 'Rewards';
   static String get loyaltyTabMembers => _ar ? 'الأعضاء' : 'Members';
@@ -2154,7 +2159,7 @@ class S {
   static String get loyaltyActivityReasonOther =>
       _ar ? 'حركة نقاط' : 'Points movement';
   static String get loyaltyNoRewards => _ar
-      ? 'لا توجد مكافآت بعد. أضيفي أول منتج أو باقة أو اشتراك ليصبح قابلًا للاستبدال بالنقاط.'
+      ? 'لا توجد مكافآت بعد. أضف أول منتج أو باقة أو اشتراك ليصبح قابلًا للاستبدال بالنقاط.'
       : 'No rewards yet. Add the first product, bundle or plan customers can redeem with points.';
   static String get loyaltyNoRewardsMatches => _ar
       ? 'لا توجد مكافآت مطابقة لهذا البحث أو التصفية.'
@@ -2240,7 +2245,7 @@ class S {
   static String get loyaltyRewardTargetChange =>
       _ar ? 'تغيير الهدف' : 'Change target';
   static String get loyaltyRewardTargetMissing =>
-      _ar ? 'اختاري هدفًا للمكافأة.' : 'Choose a target for this reward.';
+      _ar ? 'اختر هدفًا للمكافأة.' : 'Choose a target for this reward.';
   static String get loyaltyRewardTargetPickerTitle =>
       _ar ? 'اختيار هدف المكافأة' : 'Choose reward target';
   static String get loyaltyRewardTargetSearchHint =>
@@ -2261,16 +2266,16 @@ class S {
   static String get loyaltyRewardStockLabelOptional =>
       _ar ? 'الكمية المتاحة (اختياري)' : 'Available quantity (optional)';
   static String get loyaltyRewardStockHint => _ar
-      ? 'اتركيه فارغًا لكمية غير محدودة'
+      ? 'اتركه فارغًا لكمية غير محدودة'
       : 'Leave empty for unlimited quantity';
   static String get loyaltyRewardStockHelp => _ar
-      ? 'حددي عدد مرات الاستبدال المتاحة، أو اتركيه فارغًا بلا حد.'
+      ? 'حدّد عدد مرات الاستبدال المتاحة، أو اتركه فارغًا بلا حد.'
       : 'Limit how many times the reward can be redeemed, or leave it empty for no limit.';
   static String get loyaltyRewardPointsTooltip => _ar
       ? 'تُخصم هذه النقاط عند تأكيد استبدال المكافأة، ولا تعتمد على قيمة النقطة المرجعية.'
       : 'These points are deducted when the reward is redeemed and do not use the reference point value.';
   static String get loyaltyRewardStockTooltip => _ar
-      ? 'الكمية اختيارية: اتركيها فارغة لعدم تطبيق حد للمخزون.'
+      ? 'الكمية اختيارية: اتركها فارغة لعدم تطبيق حد للمخزون.'
       : 'Stock is optional: leave it blank for no redemption limit.';
   static String get loyaltyRewardActiveTitle =>
       _ar ? 'المكافأة متاحة للعملاء' : 'Reward is available to customers';
@@ -2289,24 +2294,24 @@ class S {
   static String get loyaltyRewardPausedSuccess =>
       _ar ? 'تم إيقاف المكافأة.' : 'The reward was paused.';
   static String get loyaltyRewardInvalidPoints => _ar
-      ? 'أدخلي عدد نقاط أكبر من صفر.'
+      ? 'أدخل عدد نقاط أكبر من صفر.'
       : 'Enter a points cost greater than zero.';
   static String get loyaltyRewardInvalidStock => _ar
-      ? 'أدخلي كمية صحيحة (صفر أو أكثر) أو اتركيها فارغة.'
+      ? 'أدخل كمية صحيحة (صفر أو أكثر) أو اتركها فارغة.'
       : 'Enter a valid quantity (zero or more), or leave it empty.';
   static String get loyaltyRewardDuplicateTarget => _ar
-      ? 'هذا الهدف مضاف إلى مكافأة أخرى بالفعل. عدّلي المكافأة الحالية بدلًا من إضافة أخرى.'
+      ? 'هذا الهدف مضاف إلى مكافأة أخرى بالفعل. عدّل المكافأة الحالية بدلًا من إضافة أخرى.'
       : 'This target already belongs to another reward. Edit that reward instead of adding a duplicate.';
   static String get loyaltyRewardInvalidTarget => _ar
-      ? 'الهدف المحدد غير متاح. اختاري هدفًا آخر.'
+      ? 'الهدف المحدد غير متاح. اختر هدفًا آخر.'
       : 'The selected target is unavailable. Choose another target.';
   static String get loyaltyRewardNotFound =>
       _ar ? 'لم تعد هذه المكافأة موجودة.' : 'This reward no longer exists.';
   static String get loyaltyRewardSaveFailed => _ar
-      ? 'تعذر حفظ المكافأة. حاولي مرة أخرى.'
+      ? 'تعذر حفظ المكافأة. حاول مرة أخرى.'
       : 'The reward could not be saved. Please try again.';
   static String get loyaltyRewardActionFailed => _ar
-      ? 'تعذر تحديث المكافأة. حاولي مرة أخرى.'
+      ? 'تعذر تحديث المكافأة. حاول مرة أخرى.'
       : 'The reward could not be updated. Please try again.';
   static String get loyaltyRewardDeleteTitle =>
       _ar ? 'حذف المكافأة؟' : 'Delete this reward?';
@@ -2314,17 +2319,17 @@ class S {
       ? 'سيتم حذف "$name" من كتالوج المكافآت. لا يمكن التراجع عن هذا الإجراء.'
       : '"$name" will be removed from the rewards catalogue. This cannot be undone.';
   static String get loyaltyRewardDeleteConfirm =>
-      _ar ? 'نعم، احذفي المكافأة' : 'Yes, delete reward';
+      _ar ? 'نعم، احذف المكافأة' : 'Yes, delete reward';
   static String get loyaltyRewardDeleteKeep =>
       _ar ? 'الاحتفاظ بالمكافأة' : 'Keep reward';
   static String get loyaltyRewardDeleteHasRedemptions => _ar
-      ? 'لا يمكن حذف مكافأة استُبدلت من قبل. أوقفيها بدلًا من ذلك للحفاظ على سجل العملاء.'
+      ? 'لا يمكن حذف مكافأة استُبدلت من قبل. أوقفها بدلًا من ذلك للحفاظ على سجل العملاء.'
       : 'A reward that has been redeemed cannot be deleted. Pause it instead to keep the customer history.';
   static String get loyaltyRewardTargetUnavailableCannotActivate => _ar
       ? 'لا يمكن تفعيل مكافأة لهدف غير متاح.'
       : 'A reward for an unavailable target cannot be activated.';
   static String get loyaltyLoadFailed => _ar
-      ? 'تعذر تحميل بيانات الولاء. حاولي مرة أخرى.'
+      ? 'تعذر تحميل بيانات الولاء. حاول مرة أخرى.'
       : 'Loyalty data could not be loaded. Please try again.';
   static String get loyaltyProductsLoadFailed => _ar
       ? 'تعذر تحميل قائمة الأهداف.'
@@ -2671,7 +2676,7 @@ class S {
 
   // ---------- Reviews ----------
   static String get reviewsDescription => _ar
-      ? 'راجعي آراء العملاء وتقييماتهم، وتابعي رضا العملاء، وتحكمي في ظهور كل تقييم على المتجر.'
+      ? 'راجع آراء العملاء وتقييماتهم، وتابع رضا العملاء، وتحكّم في ظهور كل تقييم على المتجر.'
       : 'Read customer feedback, track satisfaction, and control what appears in the storefront.';
   static String get reviewsReadOnly => _ar
       ? 'يمكنك عرض التقييمات فقط. تحتاج صلاحية مراجعة التقييمات للنشر أو الإخفاء أو الحذف.'
@@ -2703,7 +2708,7 @@ class S {
   static String get reviewsDistribution =>
       _ar ? 'توزيع التقييمات' : 'Rating distribution';
   static String get reviewsDistributionHint => _ar
-      ? 'اختاري عدد النجوم لتصفية القائمة'
+      ? 'اختر عدد النجوم لتصفية القائمة'
       : 'Select a star row to filter the list';
   static String reviewsFilterByStars(int rating) =>
       _ar ? 'عرض تقييمات $rating نجوم' : 'Show $rating-star reviews';
@@ -2755,10 +2760,10 @@ class S {
       : 'The review by $name will be permanently deleted. Continue?';
   static String get reviewsDeleteConfirm => _ar ? 'حذف نهائي' : 'Delete';
   static String get reviewsDeleteFailed => _ar
-      ? 'تعذر حذف التقييم. حاولي مرة أخرى.'
+      ? 'تعذر حذف التقييم. حاول مرة أخرى.'
       : 'The review could not be deleted. Please try again.';
   static String get reviewsToggleFailed => _ar
-      ? 'تعذر تحديث حالة التقييم. حاولي مرة أخرى.'
+      ? 'تعذر تحديث حالة التقييم. حاول مرة أخرى.'
       : 'The review status could not be updated. Please try again.';
   static String reviewsPublishedToast(String name) =>
       _ar ? 'تم نشر تقييم $name.' : 'The review by $name is now published.';
@@ -3317,7 +3322,7 @@ class S {
   static String get rolesAndPermissions =>
       _ar ? 'الأدوار والصلاحيات' : 'Roles and permissions';
   static String get rolesDescription => _ar
-      ? 'حدّدي صلاحيات كل دور في فريقك وتحكمي في الوصول لكل قسم.'
+      ? 'حدّد صلاحيات كل دور في فريقك، وتحكّم في الوصول لكل قسم.'
       : 'Define what each team role can access across the dashboard.';
   static String get rolesMetricTotal => _ar ? 'إجمالي الأدوار' : 'Total roles';
   static String get rolesMetricSystem => _ar ? 'أدوار النظام' : 'System roles';
@@ -3354,7 +3359,7 @@ class S {
   static String permissionsFor(String name) =>
       _ar ? 'صلاحيات $name' : 'Permissions for $name';
   static String get permissionsDialogSubtitle => _ar
-      ? 'حدّدي ما يستطيع هذا الدور أو الموظف الوصول إليه.'
+      ? 'حدّد ما يستطيع هذا الدور أو الموظف الوصول إليه.'
       : 'Choose what this role or staff member can access.';
   static String get permissionsSearchHint =>
       _ar ? 'ابحث عن صلاحية...' : 'Search permissions...';
@@ -3369,17 +3374,17 @@ class S {
       ? 'تعذر تحميل قائمة الصلاحيات.'
       : 'Could not load the permission catalogue.';
   static String get permissionSaveFailed => _ar
-      ? 'تعذر حفظ الصلاحية. حاولي مرة أخرى.'
+      ? 'تعذر حفظ الصلاحية. حاول مرة أخرى.'
       : 'The permission could not be saved. Please try again.';
   static String get createRole => _ar ? 'إنشاء دور' : 'Create role';
   static String get editRole => _ar ? 'تعديل الدور' : 'Edit role';
   static String get roleCreateTitle => _ar ? 'دور جديد' : 'New role';
   static String get roleEditTitle => _ar ? 'تعديل الدور' : 'Edit role';
   static String get roleCreateSubtitle => _ar
-      ? 'سمّي الدور واختاري الصلاحيات التي يحتاجها.'
+      ? 'سمّ الدور واختر الصلاحيات التي يحتاجها.'
       : 'Name the role and choose the permissions it needs.';
   static String get roleEditSubtitle => _ar
-      ? 'حدّثي الاسم والوصف والصلاحيات.'
+      ? 'حدّث الاسم والوصف والصلاحيات.'
       : 'Update the name, description and permissions.';
   static String get roleNameAr => _ar ? 'الاسم بالعربية' : 'Arabic name';
   static String get roleNameEn => _ar ? 'الاسم بالإنجليزية' : 'English name';
@@ -3400,7 +3405,7 @@ class S {
   static String get roleCreated => _ar ? 'تم إنشاء الدور.' : 'Role created.';
   static String get roleUpdated => _ar ? 'تم تحديث الدور.' : 'Role updated.';
   static String get roleSaveFailed => _ar
-      ? 'تعذر حفظ الدور. راجعي البيانات وحاولي مرة أخرى.'
+      ? 'تعذر حفظ الدور. راجع البيانات وحاول مرة أخرى.'
       : 'The role could not be saved. Review the details and try again.';
   static String permissionsSelectedCount(int count) =>
       _ar ? 'المحدد: $count' : 'Selected: $count';
@@ -4597,6 +4602,8 @@ class S {
   static String get eventOfferedDate => _ar ? 'الموعد المعروض' : 'Offered date';
   static String get eventRequestedDate =>
       _ar ? 'الموعد المطلوب' : 'Requested date';
+  static String get eventDetailsTitle =>
+      _ar ? 'تفاصيل المناسبة' : 'Event details';
   static String get eventGuestCount => _ar ? 'عدد الضيوف' : 'Guest count';
   static String get eventRequestedSpaceType =>
       _ar ? 'نوع المكان المطلوب' : 'Requested space type';

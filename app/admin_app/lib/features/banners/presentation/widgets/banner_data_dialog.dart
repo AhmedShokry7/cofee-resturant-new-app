@@ -97,9 +97,6 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
   List<AdminProduct> _products = const <AdminProduct>[];
   List<AdminCategory> _categories = const <AdminCategory>[];
   List<AdminBundle> _bundles = const <AdminBundle>[];
-  final Set<String> _linkedProductIds = <String>{};
-  final Set<String> _linkedCategoryIds = <String>{};
-  String _productQuery = '';
   bool _loadingTargets = true;
 
   /// قراءة الكتالوج رُفضت، لا أن صفوفها صفر.
@@ -136,8 +133,6 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
     );
     _imageUrl = b?.imageUrl;
     _isPublished = b?.isPublished ?? true;
-    _linkedProductIds.addAll(b?.linkedProductIds ?? const <String>[]);
-    _linkedCategoryIds.addAll(b?.linkedCategoryIds ?? const <String>[]);
     _loadTargets();
   }
 
@@ -334,8 +329,10 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
               displayLocation: _displayLocationController.text.trim(),
               sortOrder: sort ?? 0,
               isPublished: _isPublished,
-              linkedProductIds: _linkedProductIds.toList(growable: false),
-              linkedCategoryIds: _linkedCategoryIds.toList(growable: false),
+              linkedProductIds:
+                  widget.initialBanner?.linkedProductIds ?? const <String>[],
+              linkedCategoryIds:
+                  widget.initialBanner?.linkedCategoryIds ?? const <String>[],
             );
 
     try {
@@ -371,17 +368,18 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
                         ?.copyWith(color: AppColor.errorColor),
                   ),
                 ),
-              Row(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                     child: SizedBox(
-                      width: 240,
-                      height: 120,
+                      width: double.infinity,
+                      height: 220,
                       child: _imageUrl != null && _imageUrl!.trim().isNotEmpty
                           ? CachedNetworkImage(
                               imageUrl: _imageUrl!,
-                              fit: BoxFit.cover,
+                              fit: BoxFit.fill,
                               errorWidget: (_, _, _) => const ColoredBox(
                                 color: AppColor.secondaryColor,
                                 child: Icon(AppIcons.imageAdd01),
@@ -393,12 +391,45 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
                             ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _changeImage,
-                      icon: const Icon(AppIcons.imageAdd01, size: 18),
-                      label: Text(S.changeImage),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Theme(
+                      data: Theme.of(context).copyWith(
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: S.changeImage,
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 32,
+                              height: 32,
+                            ),
+                            padding: EdgeInsets.zero,
+                            iconSize: 18,
+                            onPressed: _changeImage,
+                            icon: const Icon(AppIcons.imageAdd01),
+                          ),
+                          if (_imageUrl != null && _imageUrl!.trim().isNotEmpty)
+                            IconButton(
+                              tooltip: S.delete,
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 32,
+                                height: 32,
+                              ),
+                              padding: EdgeInsets.zero,
+                              iconSize: 18,
+                              onPressed: _removeImage,
+                              icon: const Icon(
+                                AppIcons.delete01,
+                                color: AppColor.errorColor,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -566,8 +597,6 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
                       ),
                   ],
                 ),
-              const SizedBox(height: AppSpacing.md),
-              _bannerProductsPicker(),
               if (_targetTypeController.text == 'url') ...[
                 const SizedBox(height: AppSpacing.md),
                 TextField(
@@ -613,128 +642,6 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
                   ),
                 )
               : Text(S.save),
-        ),
-      ],
-    );
-  }
-
-  Widget _bannerProductsPicker() {
-    final language = AppLocale.instance.language;
-    final arabic = AppLocale.instance.isArabic;
-    final categoryItems = _categories.where((item) => item.isActive).toList();
-    final query = _productQuery.trim().toLowerCase();
-    final products = _products
-        .where((product) {
-          if (!product.isActive) return false;
-          if (query.isEmpty) return true;
-          return product.nameAr.toLowerCase().contains(query) ||
-              product.nameEn.toLowerCase().contains(query) ||
-              product.sku.toLowerCase().contains(query);
-        })
-        .toList(growable: false);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          arabic ? 'محتوى صفحة البانر' : 'Banner page content',
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          arabic
-              ? 'اختاري «بدون وجهة» في نوع الهدف لعرض هذه المنتجات عند الضغط على البانر. يمكنك البحث ثم تحديد منتجات بعينها.'
-              : 'Choose “None” as the target to open this selected collection when the banner is tapped. Search, then pick specific products.',
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: AppColor.greyColor),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          arabic
-              ? 'تصنيفات كاملة (اختياري)'
-              : 'Include whole categories (optional)',
-          style: Theme.of(context).textTheme.labelLarge,
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        if (categoryItems.isEmpty)
-          Text(
-            _targetsFailed ? S.couldNotLoadCategories : S.noCategoriesFound,
-            style: Theme.of(context).textTheme.bodySmall,
-          )
-        else
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: [
-              for (final category in categoryItems)
-                FilterChip(
-                  label: Text(category.nameFor(language)),
-                  selected: _linkedCategoryIds.contains(category.id),
-                  onSelected: (selected) => setState(() {
-                    if (selected) {
-                      _linkedCategoryIds.add(category.id);
-                    } else {
-                      _linkedCategoryIds.remove(category.id);
-                    }
-                  }),
-                ),
-            ],
-          ),
-        const SizedBox(height: AppSpacing.sm),
-        TextField(
-          decoration: InputDecoration(
-            labelText: arabic ? 'ابحثي عن منتج' : 'Search products',
-            prefixIcon: const Icon(Icons.search),
-          ),
-          onChanged: (value) => setState(() => _productQuery = value),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Container(
-          height: 180,
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColor.borderColor),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: _loadingTargets
-              ? const Center(child: CircularProgressIndicator())
-              : _targetsFailed
-              ? Center(child: Text(S.couldNotLoadProducts))
-              : products.isEmpty
-              ? Center(child: Text(S.noProductsFound))
-              : ListView.builder(
-                  itemCount: products.length,
-                  itemBuilder: (context, index) {
-                    final product = products[index];
-                    return CheckboxListTile(
-                      dense: true,
-                      value: _linkedProductIds.contains(product.id),
-                      title: Text(
-                        product.nameFor(language),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(
-                        product.categoryNameFor(language),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onChanged: (selected) => setState(() {
-                        if (selected == true) {
-                          _linkedProductIds.add(product.id);
-                        } else {
-                          _linkedProductIds.remove(product.id);
-                        }
-                      }),
-                    );
-                  },
-                ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          arabic
-              ? 'تم اختيار ${_linkedProductIds.length} منتج و${_linkedCategoryIds.length} تصنيف'
-              : '${_linkedProductIds.length} products and ${_linkedCategoryIds.length} categories selected',
-          style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
     );

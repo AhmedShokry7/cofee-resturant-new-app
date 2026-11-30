@@ -570,6 +570,15 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                                 ),
                             ],
                           ),
+                        SimpleAttributionWidget(
+                          source: const Text(
+                            'OpenStreetMap contributors',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 10),
+                          ),
+                        ),
                       ],
                     ),
                   ),

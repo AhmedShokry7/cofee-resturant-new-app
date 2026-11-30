@@ -105,7 +105,6 @@ class CustomerEventRequestsPanel extends StatelessWidget {
     final status = '${row['status'] ?? ''}';
     final type = _occasionLabel(row);
     final isConfirmed = status == 'confirmed';
-    final space = _spaceLabel('${row['requested_space_type']}');
     final canHandle =
         canManage && const {'pending', 'quote_declined'}.contains(status);
     final colors = Theme.of(context).colorScheme;
@@ -115,6 +114,10 @@ class CustomerEventRequestsPanel extends StatelessWidget {
     )?.toLocal();
     final spacePreview = _spacePreview(row, tables);
     final spaceImageUrl = _text(spacePreview['image_url']);
+    final customerName = _text(row['customer_name']) ?? '—';
+    final customerPhone = _text(row['customer_phone']);
+    final branchName =
+        _text(row['branch_name_ar']) ?? _text(row['branch_name_en']);
     return Material(
       color: colors.surface,
       shape: RoundedRectangleBorder(
@@ -133,22 +136,27 @@ class CustomerEventRequestsPanel extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 42,
-                    height: 42,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
-                      color: colors.primary.withValues(alpha: .12),
-                      borderRadius: BorderRadius.circular(13),
+                      color: colors.primary.withValues(alpha: .10),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: AppIcon(occasionIcon, color: colors.primary),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      type,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          type,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ],
                     ),
                   ),
                   _RequestStatusBadge(status: status),
@@ -161,79 +169,76 @@ class CustomerEventRequestsPanel extends StatelessWidget {
               const SizedBox(height: 12),
               if (isConfirmed &&
                   eventTime != null &&
-                  eventTime.isAfter(DateTime.now()))
+                  eventTime.isAfter(DateTime.now())) ...[
                 _upcomingBanner(context, eventTime),
-              Text(
-                '${row['customer_name'] ?? '—'}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                '${row['branch_name_ar'] ?? row['branch_name_en'] ?? ''} · ${_text(row['customer_phone']) ?? S.eventNotAvailable}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall,
+                const SizedBox(height: 4),
+              ],
+              _CustomerSummary(
+                name: customerName,
+                phone: customerPhone,
+                branch: branchName,
               ),
               const SizedBox(height: 10),
+              Row(
+                children: [
+                  Text(
+                    S.eventDetailsTitle,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: Divider(color: colors.outlineVariant)),
+                ],
+              ),
+              const SizedBox(height: 6),
               if (eventTime != null)
                 _RequestDetailLine(
                   icon: AppIcons.calendar01,
-                  text: _eventWindow(row, eventTime),
+                  label: S.eventDateTitle,
+                  value: _eventWindow(row, eventTime),
                 ),
               _RequestDetailLine(
                 icon: AppIcons.userMultiple,
-                text: '${row['guest_count'] ?? '—'} ${S.eventGuests} · $space',
+                label: S.eventGuestCount,
+                value: '${row['guest_count'] ?? '—'} ${S.eventGuests}',
               ),
               if (_text(spacePreview['name']) != null)
                 _RequestDetailLine(
                   icon: AppIcons.sofa01,
-                  text: '${S.eventSpace}: ${spacePreview['name']}',
+                  label: S.eventRequestedSpaceType,
+                  value: '${spacePreview['name']}',
                 ),
               if (_text(row['estimated_budget']) != null)
                 _RequestDetailLine(
                   icon: AppIcons.wallet01,
-                  text:
-                      '${S.eventBudget}: ${row['estimated_budget']} ${S.currency}',
+                  label: S.eventBudget,
+                  value: '${row['estimated_budget']} ${S.currency}',
                 ),
               if (_text(row['requested_services']) != null)
                 _RequestDetailLine(
                   icon: AppIcons.sparkles,
-                  text: '${S.eventServices}: ${row['requested_services']}',
+                  label: S.eventServices,
+                  value: '${row['requested_services']}',
                 ),
               if (_text(row['customer_note']) != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 7),
-                  child: Text(
-                    '${S.eventCustomerNote}: ${row['customer_note']}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                _CustomerNote(note: '${row['customer_note']}'),
+              const SizedBox(height: 6),
+              if (status == 'quoted') ...[
+                const SizedBox(height: 6),
+                _OfferSummary(
+                  amount: '${row['quote_amount'] ?? ''} ${S.currency}',
+                  note: S.eventWaitingCustomer,
                 ),
-              const SizedBox(height: 12),
-              if (status == 'quoted')
-                Text(
-                  '${S.eventQuote}: ${row['quote_amount'] ?? ''} ${S.currency} · ${S.eventWaitingCustomer}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
+              ],
+              if (status == 'confirmed' && row['quote_amount'] != null) ...[
+                const SizedBox(height: 6),
+                _OfferSummary(
+                  amount: '${row['quote_amount']} ${S.currency}',
+                  note: S.eventOfferDetails,
                 ),
-              if (status == 'confirmed' && row['quote_amount'] != null)
-                Text(
-                  '${S.eventQuote}: ${row['quote_amount']} ${S.currency}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+              ],
               if (status == 'rejected' &&
                   _text(row['rejection_reason'] ?? row['quote_note']) != null)
                 Padding(
@@ -664,29 +669,198 @@ class _RequestStatusBadge extends StatelessWidget {
 }
 
 class _RequestDetailLine extends StatelessWidget {
-  const _RequestDetailLine({required this.icon, required this.text});
+  const _RequestDetailLine({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   final IconData icon;
-  final String text;
+  final String label;
+  final String value;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Row(
-      children: [
-        AppIcon(icon, size: 15, color: Theme.of(context).colorScheme.primary),
-        const SizedBox(width: 7),
-        Expanded(
-          child: Text(
-            text,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          AppIcon(icon, size: 15, color: theme.colorScheme.primary),
+          const SizedBox(width: 8),
+          Flexible(
+            flex: 2,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            flex: 3,
+            child: Text(
+              value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomerSummary extends StatelessWidget {
+  const _CustomerSummary({
+    required this.name,
+    required this.phone,
+    required this.branch,
+  });
+
+  final String name;
+  final String? phone;
+  final String? branch;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .45),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  S.eventCustomerDetails,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (phone != null)
+                  Text(
+                    phone!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                if (branch != null)
+                  Text(
+                    branch!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomerNote extends StatelessWidget {
+  const _CustomerNote({required this.note});
+
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .45),
+        borderRadius: BorderRadius.circular(12),
+        border: BorderDirectional(
+          start: BorderSide(color: theme.colorScheme.outlineVariant, width: 3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${S.eventCustomerNote}: $note',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall,
+            style: theme.textTheme.bodySmall,
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
+}
+
+class _OfferSummary extends StatelessWidget {
+  const _OfferSummary({required this.amount, required this.note});
+
+  final String amount;
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: colors.primary.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '$note · ${S.eventQuote}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            amount,
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(color: colors.primary, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 String _occasionLabel(Map<String, dynamic> row) =>

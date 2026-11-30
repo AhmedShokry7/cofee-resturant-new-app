@@ -3,6 +3,20 @@
 
 # سجل المشكلات
 
+## تحديث المرحلة الخامسة — 2026-11-30
+
+| ID | الأولوية | المجال | النتيجة الحالية |
+|---|---|---|---|
+| AUD-001 | P0 | Migrations | ما زال مفتوحًا؛ full Customer run فشل عند duplicate versions 222/223/262/263. لا إعادة تسمية أو إصلاح ledger دون نسخة قابلة للاستعادة وreplay معزول. |
+| AUD-003 | P1 | Admin verification | المجموعة الحالية 1,519 pass و5 skips. ثلاثة failures سابقة كانت توقعات قديمة بعد تغيير destination/filter UI؛ حدّثت الاختبارات لتؤكد الوجهة وظهور counts داخل القائمة، ونجح التركيز 27/27. تحليل Admin ما زال يحوي 18 issues منها warnings. |
+| AUD-004 | P1 | Backend/security | لم يجرِ تحقق حي جديد في Phase 5؛ الأدلة التاريخية لا تغطي schema أو RLS كاملة. |
+| AUD-005 | P1 | Release identity | APK الحالي يبني ويوقّع، لكن package ID `com.example.new_coffee` غير تجاري، والمالك لم يعتمد المعرّف. |
+| AUD-006 | P1 | Android UAT | ADB رأى emulator، لكن install/launch confirmation علق؛ لا ندعي أن رحلة الإصدار نجحت. |
+| AUD-007 | P1 | Delivery Zones | polygon tests محلية ناجحة؛ لا دليل على تطبيق migrations 297/298 أو اختبار checkout/permissions الحي. |
+| AUD-012 | P2 | Admin maps | أضيفت attribution مرئية لـ OpenStreetMap إلى خريطة delivery zones ومحدد الفرع وخريطة طلب التوصيل؛ اختبارات المركّز نجحت. اختيار خدمة الخرائط التجارية، user-agent/referrer/cache and fallback verification ما زالت مفتوحة. |
+
+لم تُعدّل migrations أو بيانات المستخدم. التفاصيل في [release blockers](RELEASE_BLOCKERS.md).
+
 الحالة في 2026-11-29. بعض فشل الاختبارات قد يشترك في سبب جذري؛ الأعداد أدناه لم تُجمع كأن كل اختبار مشكلة منفصلة.
 
 | ID | الأولوية | المجال | الدليل والحالة |
@@ -21,3 +35,5 @@
 - الإدارة: الأمر نفسه من `app/admin_app`.
 - بوابة البدء: `flutter test --no-pub test/startup_gate_test.dart`.
 - إعادة تشغيل الاختبارات الكاملة بعد التعديل لم تبدأ؛ تعذر Flutter عند تحديث ملف telemetry خارج مساحة العمل. لا تغلق البنود حتى إعادة الاختبار.
+
+> **تحديث 2026-11-30:** Admin suite final: 1,519 passed, 5 skipped. Banner overflow found on rerun was corrected with the shared card extent adjustment; focused banner/catalog tests passed 10/10. OSM attribution added on all three Admin map views; focused map tests 9/9. See [final audit](FINAL_PRODUCTION_READINESS_REPORT.md).

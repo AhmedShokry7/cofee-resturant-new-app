@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/features/visual_editor/data/design_image_upload.dart';
+import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 
 class EmailDesignPage extends StatefulWidget {
   const EmailDesignPage({super.key});
+
   @override
   State<EmailDesignPage> createState() => _EmailDesignPageState();
 }
@@ -13,9 +16,14 @@ class EmailDesignPage extends StatefulWidget {
 class _EmailDesignPageState extends State<EmailDesignPage> {
   final _formKey = GlobalKey<FormState>();
   final _fields = <String, TextEditingController>{};
-  bool _loading = true, _saving = false, _uploading = false;
+  bool _loading = true;
+  bool _saving = false;
+  bool _uploading = false;
+  bool _contentArabic = true;
+  bool? _previewArabic;
   String? _error;
   String? _activeField;
+
   static const _defaults = <String, String>{
     'appNameAr': 'غيم وسحب',
     'appNameEn': 'Ghem & Sohob',
@@ -42,27 +50,30 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
     'otpLabelAr': 'رمز التحقق',
     'otpLabelEn': 'Verification code',
   };
+
   SupabaseClient get _db => SupabaseService.client;
   bool get _ar => AppLocale.instance.isArabic;
   String _tr(String ar, String en) => _ar ? ar : en;
+
   TextEditingController _controller(String key) => _fields.putIfAbsent(key, () {
-    final c = TextEditingController(text: _defaults[key] ?? '');
-    c.addListener(() {
+    final controller = TextEditingController(text: _defaults[key] ?? '');
+    controller.addListener(() {
       if (mounted) setState(() {});
     });
-    return c;
+    return controller;
   });
 
   @override
   void initState() {
     super.initState();
+    _previewArabic = _ar;
     _load();
   }
 
   @override
   void dispose() {
-    for (final c in _fields.values) {
-      c.dispose();
+    for (final controller in _fields.values) {
+      controller.dispose();
     }
     super.dispose();
   }
@@ -80,9 +91,9 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
       for (final entry in _defaults.entries) {
         _controller(entry.key).text = '${config[entry.key] ?? entry.value}';
       }
-    } catch (e) {
+    } catch (error) {
       _error =
-          '${_tr('تعذر تحميل الإعدادات: ', 'Could not load settings: ')}$e';
+          '${_tr('تعذر تحميل الإعدادات: ', 'Could not load settings: ')}$error';
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -99,17 +110,21 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
         for (final key in _defaults.keys) key: _controller(key).text.trim(),
       };
       await _db.rpc('admin_email_design_save', params: {'p_config': config});
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              _tr('تم حفظ تصميم البريد الإلكتروني.', 'Email design saved.'),
+              _tr('تم حفظ تصميم رسالة التحقق.', 'OTP email design saved.'),
             ),
           ),
         );
-    } catch (e) {
-      if (mounted)
-        setState(() => _error = '${_tr('تعذر الحفظ: ', 'Could not save: ')}$e');
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = '${_tr('تعذر الحفظ: ', 'Could not save: ')}$error',
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -123,16 +138,19 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
         _controller('logoUrl').text = url;
         await _save();
       }
-    } catch (e) {
-      if (mounted)
+    } catch (error) {
+      if (mounted) {
         setState(
-          () =>
-              _error = '${_tr('تعذر رفع الصورة: ', 'Image upload failed: ')}$e',
+          () => _error =
+              '${_tr('تعذر رفع الصورة: ', 'Image upload failed: ')}$error',
         );
+      }
     } finally {
       if (mounted) setState(() => _uploading = false);
     }
   }
+
+  bool _isArabicField(String key) => key.endsWith('Ar') || key == 'appNameAr';
 
   Widget _field(
     String key,
@@ -140,11 +158,14 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
     int lines = 1,
     String? hint,
     bool required = false,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
-    child: TextFormField(
+    TextInputType? keyboardType,
+  }) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return TextFormField(
       controller: _controller(key),
       maxLines: lines,
+      keyboardType: keyboardType,
       textDirection: _isArabicField(key)
           ? TextDirection.rtl
           : TextDirection.ltr,
@@ -152,483 +173,567 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        border: const OutlineInputBorder(),
         alignLabelWithHint: lines > 1,
+        filled: true,
+        fillColor: dark ? AppColor.darkSurface : theme.colorScheme.surface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: dark ? AppColor.darkBorder : AppColor.borderColor,
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: dark ? AppColor.darkBorder : AppColor.borderColor,
+          ),
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 13,
+        ),
       ),
       validator: (value) {
         final text = (value ?? '').trim();
-        if (required && text.isEmpty)
+        if (required && text.isEmpty) {
           return _tr('هذا الحقل مطلوب', 'This field is required');
+        }
         if (key.endsWith('Color') &&
-            !RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(text))
+            !RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(text)) {
           return _tr('اكتب لونًا بصيغة #078A75', 'Enter a color like #078A75');
+        }
         if (key == 'logoWidth' &&
             (int.tryParse(text) == null ||
                 int.parse(text) < 48 ||
-                int.parse(text) > 320))
+                int.parse(text) > 320)) {
           return _tr('العرض من 48 إلى 320 بكسل', 'Width must be 48–320 px');
+        }
         if (key == 'cardRadius' &&
             (int.tryParse(text) == null ||
                 int.parse(text) < 0 ||
-                int.parse(text) > 32))
+                int.parse(text) > 32)) {
           return _tr('نصف القطر من 0 إلى 32', 'Radius must be 0–32');
+        }
         return null;
       },
-    ),
-  );
-  bool _isArabicField(String key) => key.endsWith('Ar') || key == 'appNameAr';
+    );
+  }
 
-  Widget _section(
-    String title,
-    String subtitle,
-    List<Widget> children, {
-    IconData icon = Icons.tune,
-  }) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(22),
+  Widget _section({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Widget child,
+  }) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: dark ? AppColor.darkBorder : AppColor.adminCardBorder,
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 10),
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, color: theme.colorScheme.primary, size: 20),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          ...children,
-        ],
-      ),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: AppLocale.instance,
-    builder: (context, _) {
-      if (_loading) return const Center(child: CircularProgressIndicator());
-      return Directionality(
-        textDirection: AppLocale.instance.textDirection,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1180),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _tr('تصميم البريد الإلكتروني', 'Email design'),
-                                style: Theme.of(context).textTheme.headlineSmall
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                _tr(
-                                  'صمّم رسائل التحقق والإشعارات بهوية تطبيقك وعاينها قبل الحفظ.',
-                                  'Customize verification and notification emails with your app identity and preview them before saving.',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: _loading ? null : _load,
-                          tooltip: _tr('إعادة تحميل', 'Reload'),
-                          icon: const Icon(Icons.refresh),
-                        ),
-                      ],
-                    ),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Text(
-                          _error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 20),
-                    LayoutBuilder(
-                      builder: (context, box) {
-                        final editor = Column(
-                          children: [
-                            _section(
-                              _tr('هوية الرسالة', 'Email identity'),
-                              _tr(
-                                'اسم التطبيق والشعار المستخدمان في رسائل العملاء.',
-                                'App name and logo shown in customer emails.',
-                              ),
-                              [
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: _field(
-                                        '\u{61}\u{70}\u{70}\u{4e}\u{61}\u{6d}\u{65}\u{41}\u{72}',
-                                        _tr(
-                                          '\u{627}\u{633}\u{645}\u{20}\u{627}\u{644}\u{62a}\u{637}\u{628}\u{64a}\u{642}\u{20}\u{628}\u{627}\u{644}\u{639}\u{631}\u{628}\u{64a}\u{629}',
-                                          '\u{41}\u{70}\u{70}\u{20}\u{6e}\u{61}\u{6d}\u{65}\u{20}\u{69}\u{6e}\u{20}\u{41}\u{72}\u{61}\u{62}\u{69}\u{63}',
-                                        ),
-                                        required: true,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: _field(
-                                        '\u{61}\u{70}\u{70}\u{4e}\u{61}\u{6d}\u{65}\u{45}\u{6e}',
-                                        _tr(
-                                          '\u{627}\u{633}\u{645}\u{20}\u{627}\u{644}\u{62a}\u{637}\u{628}\u{64a}\u{642}\u{20}\u{628}\u{627}\u{644}\u{625}\u{646}\u{62c}\u{644}\u{64a}\u{632}\u{64a}\u{629}',
-                                          '\u{41}\u{70}\u{70}\u{20}\u{6e}\u{61}\u{6d}\u{65}\u{20}\u{69}\u{6e}\u{20}\u{45}\u{6e}\u{67}\u{6c}\u{69}\u{73}\u{68}',
-                                        ),
-                                        required: true,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                _logoSource(),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: _field(
-                                        'logoWidth',
-                                        _tr(
-                                          'عرض الشعار (بكسل)',
-                                          'Logo width (px)',
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: _field(
-                                        'cardRadius',
-                                        _tr(
-                                          'استدارة البطاقة',
-                                          'Card corner radius',
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                DropdownButtonFormField<String>(
-                                  initialValue: _controller('layoutStyle').text,
-                                  decoration: InputDecoration(
-                                    labelText: _tr(
-                                      'تخطيط الرسالة',
-                                      'Email layout',
-                                    ),
-                                    border: const OutlineInputBorder(),
-                                  ),
-                                  items: [
-                                    DropdownMenuItem(
-                                      value: 'centered',
-                                      child: Text(_tr('مركزي', 'Centered')),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'simple',
-                                      child: Text(_tr('بسيط', 'Simple')),
-                                    ),
-                                  ],
-                                  onChanged: (v) {
-                                    if (v != null)
-                                      _controller('layoutStyle').text = v;
-                                  },
-                                ),
-                                SwitchListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(_tr('إظهار الشعار', 'Show logo')),
-                                  value: _controller('showLogo').text == 'true',
-                                  onChanged: (v) =>
-                                      _controller('showLogo').text = '$v',
-                                ),
-                              ],
-                              icon: Icons.storefront,
-                            ),
-                            const SizedBox(height: 16),
-                            _section(
-                              _tr('الألوان والتذييل', 'Colors and footer'),
-                              _tr(
-                                'اضبط ألوان الخلفية والبطاقة والنص والرمز والزر.',
-                                'Set background, card, text, code, and button colors.',
-                              ),
-                              [
-                                Wrap(
-                                  spacing: 12,
-                                  runSpacing: 2,
-                                  children: [
-                                    for (final item in <(String, String)>[
-                                      (
-                                        'primaryColor',
-                                        _tr('اللون الأساسي', 'Primary color'),
-                                      ),
-                                      (
-                                        'backgroundColor',
-                                        _tr('الخلفية', 'Background'),
-                                      ),
-                                      ('surfaceColor', _tr('البطاقة', 'Card')),
-                                      ('textColor', _tr('النص', 'Text')),
-                                      ('buttonColor', _tr('الزر', 'Button')),
-                                      (
-                                        'otpCodeColor',
-                                        _tr('رمز التحقق', 'OTP code'),
-                                      ),
-                                    ])
-                                      SizedBox(
-                                        width: 180,
-                                        child: _field(item.$1, item.$2),
-                                      ),
-                                  ],
-                                ),
-                                _field(
-                                  '\u{66}\u{6f}\u{6f}\u{74}\u{65}\u{72}\u{41}\u{72}',
-                                  _tr(
-                                    '\u{627}\u{644}\u{62a}\u{630}\u{64a}\u{64a}\u{644}\u{20}\u{628}\u{627}\u{644}\u{639}\u{631}\u{628}\u{64a}\u{629}',
-                                    '\u{46}\u{6f}\u{6f}\u{74}\u{65}\u{72}\u{20}\u{69}\u{6e}\u{20}\u{41}\u{72}\u{61}\u{62}\u{69}\u{63}',
-                                  ),
-                                  lines: 2,
-                                ),
-                                _field(
-                                  '\u{66}\u{6f}\u{6f}\u{74}\u{65}\u{72}\u{45}\u{6e}',
-                                  _tr(
-                                    '\u{627}\u{644}\u{62a}\u{630}\u{64a}\u{64a}\u{644}\u{20}\u{628}\u{627}\u{644}\u{625}\u{646}\u{62c}\u{644}\u{64a}\u{632}\u{64a}\u{629}',
-                                    '\u{46}\u{6f}\u{6f}\u{74}\u{65}\u{72}\u{20}\u{69}\u{6e}\u{20}\u{45}\u{6e}\u{67}\u{6c}\u{69}\u{73}\u{68}',
-                                  ),
-                                  lines: 2,
-                                ),
-                              ],
-                              icon: Icons.palette_outlined,
-                            ),
-                            const SizedBox(height: 16),
-                            _section(
-                              _tr(
-                                'رسالة رمز التحقق عند التسجيل',
-                                'Signup verification email',
-                              ),
-                              _tr(
-                                'حرّر العنوان والمحتوى لكل لغة. المتغيرات تُستبدل تلقائيًا عند الإرسال.',
-                                'Edit the subject and message in both languages. Variables are replaced automatically.',
-                              ),
-                              [
-                                _variables(),
-                                _field(
-                                  '\u{73}\u{69}\u{67}\u{6e}\u{75}\u{70}\u{53}\u{75}\u{62}\u{6a}\u{65}\u{63}\u{74}\u{41}\u{72}',
-                                  _tr(
-                                    '\u{639}\u{646}\u{648}\u{627}\u{646}\u{20}\u{627}\u{644}\u{631}\u{633}\u{627}\u{644}\u{629}\u{20}\u{628}\u{627}\u{644}\u{639}\u{631}\u{628}\u{64a}\u{629}',
-                                    '\u{53}\u{75}\u{62}\u{6a}\u{65}\u{63}\u{74}\u{20}\u{69}\u{6e}\u{20}\u{41}\u{72}\u{61}\u{62}\u{69}\u{63}',
-                                  ),
-                                ),
-                                _field(
-                                  '\u{73}\u{69}\u{67}\u{6e}\u{75}\u{70}\u{54}\u{69}\u{74}\u{6c}\u{65}\u{41}\u{72}',
-                                  _tr(
-                                    '\u{639}\u{646}\u{648}\u{627}\u{646}\u{20}\u{627}\u{644}\u{645}\u{62d}\u{62a}\u{648}\u{649}\u{20}\u{628}\u{627}\u{644}\u{639}\u{631}\u{628}\u{64a}\u{629}',
-                                    '\u{48}\u{65}\u{61}\u{64}\u{69}\u{6e}\u{67}\u{20}\u{69}\u{6e}\u{20}\u{41}\u{72}\u{61}\u{62}\u{69}\u{63}',
-                                  ),
-                                ),
-                                _field(
-                                  '\u{73}\u{69}\u{67}\u{6e}\u{75}\u{70}\u{42}\u{6f}\u{64}\u{79}\u{41}\u{72}',
-                                  _tr(
-                                    '\u{646}\u{635}\u{20}\u{627}\u{644}\u{631}\u{633}\u{627}\u{644}\u{629}\u{20}\u{628}\u{627}\u{644}\u{639}\u{631}\u{628}\u{64a}\u{629}',
-                                    '\u{4d}\u{65}\u{73}\u{73}\u{61}\u{67}\u{65}\u{20}\u{69}\u{6e}\u{20}\u{41}\u{72}\u{61}\u{62}\u{69}\u{63}',
-                                  ),
-                                  lines: 3,
-                                ),
-                                _field(
-                                  '\u{6f}\u{74}\u{70}\u{4c}\u{61}\u{62}\u{65}\u{6c}\u{41}\u{72}',
-                                  _tr(
-                                    '\u{62a}\u{633}\u{645}\u{64a}\u{629}\u{20}\u{627}\u{644}\u{631}\u{645}\u{632}\u{20}\u{628}\u{627}\u{644}\u{639}\u{631}\u{628}\u{64a}\u{629}',
-                                    '\u{43}\u{6f}\u{64}\u{65}\u{20}\u{6c}\u{61}\u{62}\u{65}\u{6c}\u{20}\u{69}\u{6e}\u{20}\u{41}\u{72}\u{61}\u{62}\u{69}\u{63}',
-                                  ),
-                                ),
-                                const Divider(height: 24),
-                                _field(
-                                  '\u{73}\u{69}\u{67}\u{6e}\u{75}\u{70}\u{53}\u{75}\u{62}\u{6a}\u{65}\u{63}\u{74}\u{45}\u{6e}',
-                                  _tr(
-                                    '\u{639}\u{646}\u{648}\u{627}\u{646}\u{20}\u{627}\u{644}\u{631}\u{633}\u{627}\u{644}\u{629}\u{20}\u{628}\u{627}\u{644}\u{625}\u{646}\u{62c}\u{644}\u{64a}\u{632}\u{64a}\u{629}',
-                                    '\u{53}\u{75}\u{62}\u{6a}\u{65}\u{63}\u{74}\u{20}\u{69}\u{6e}\u{20}\u{45}\u{6e}\u{67}\u{6c}\u{69}\u{73}\u{68}',
-                                  ),
-                                ),
-                                _field(
-                                  '\u{73}\u{69}\u{67}\u{6e}\u{75}\u{70}\u{54}\u{69}\u{74}\u{6c}\u{65}\u{45}\u{6e}',
-                                  _tr(
-                                    '\u{639}\u{646}\u{648}\u{627}\u{646}\u{20}\u{627}\u{644}\u{645}\u{62d}\u{62a}\u{648}\u{649}\u{20}\u{628}\u{627}\u{644}\u{625}\u{646}\u{62c}\u{644}\u{64a}\u{632}\u{64a}\u{629}',
-                                    '\u{48}\u{65}\u{61}\u{64}\u{69}\u{6e}\u{67}\u{20}\u{69}\u{6e}\u{20}\u{45}\u{6e}\u{67}\u{6c}\u{69}\u{73}\u{68}',
-                                  ),
-                                ),
-                                _field(
-                                  '\u{73}\u{69}\u{67}\u{6e}\u{75}\u{70}\u{42}\u{6f}\u{64}\u{79}\u{45}\u{6e}',
-                                  _tr(
-                                    '\u{646}\u{635}\u{20}\u{627}\u{644}\u{631}\u{633}\u{627}\u{644}\u{629}\u{20}\u{628}\u{627}\u{644}\u{625}\u{646}\u{62c}\u{644}\u{64a}\u{632}\u{64a}\u{629}',
-                                    '\u{4d}\u{65}\u{73}\u{73}\u{61}\u{67}\u{65}\u{20}\u{69}\u{6e}\u{20}\u{45}\u{6e}\u{67}\u{6c}\u{69}\u{73}\u{68}',
-                                  ),
-                                  lines: 3,
-                                ),
-                                _field(
-                                  '\u{6f}\u{74}\u{70}\u{4c}\u{61}\u{62}\u{65}\u{6c}\u{45}\u{6e}',
-                                  _tr(
-                                    '\u{62a}\u{633}\u{645}\u{64a}\u{629}\u{20}\u{627}\u{644}\u{631}\u{645}\u{632}\u{20}\u{628}\u{627}\u{644}\u{625}\u{646}\u{62c}\u{644}\u{64a}\u{632}\u{64a}\u{629}',
-                                    '\u{43}\u{6f}\u{64}\u{65}\u{20}\u{6c}\u{61}\u{62}\u{65}\u{6c}\u{20}\u{69}\u{6e}\u{20}\u{45}\u{6e}\u{67}\u{6c}\u{69}\u{73}\u{68}',
-                                  ),
-                                ),
-                              ],
-                              icon: Icons.mark_email_read_outlined,
-                            ),
-                          ],
-                        );
-                        final preview = _section(
-                          _tr('معاينة مباشرة', 'Live preview'),
-                          _tr(
-                            'تتحدث المعاينة مع كل تعديل.',
-                            'Preview updates as you edit.',
-                          ),
-                          [_preview()],
-                          icon: Icons.visibility_outlined,
-                        );
-                        if (box.maxWidth < 900)
-                          return Column(
-                            children: [
-                              editor,
-                              const SizedBox(height: 16),
-                              preview,
-                            ],
-                          );
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(flex: 6, child: editor),
-                            const SizedBox(width: 18),
-                            Expanded(flex: 4, child: preview),
-                          ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: FilledButton.icon(
-                        onPressed: _saving ? null : _save,
-                        icon: _saving
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.save_outlined),
-                        label: Text(
-                          _saving
-                              ? _tr('جارٍ الحفظ…', 'Saving…')
-                              : _tr('حفظ تصميم البريد', 'Save email design'),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-
-  Widget _logoSource() {
-    final url = _controller('logoUrl').text.trim();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        children: [
-          Container(
-            width: 68,
-            height: 68,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: url.startsWith('https://')
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.network(
-                      url,
-                      width: 64,
-                      height: 64,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) =>
-                          const Icon(Icons.broken_image_outlined),
-                    ),
-                  )
-                : const Icon(Icons.image_outlined, size: 28),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _tr('شعار البريد', 'Email logo'),
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                Text(
-                  url.isEmpty
-                      ? _tr(
-                          'يُستخدم شعار تطبيق العميل تلقائيًا عند توفره.',
-                          'The customer app logo is used automatically when available.',
-                        )
-                      : _tr(
-                          'يُستخدم هذا الشعار في رسائل البريد.',
-                          'This image is used in email messages.',
-                        ),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          OutlinedButton.icon(
-            onPressed: _uploading ? null : _uploadLogo,
-            icon: _uploading
-                ? const SizedBox(
-                    width: 15,
-                    height: 15,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.upload_outlined),
-            label: Text(_tr('رفع صورة', 'Upload image')),
-          ),
-          if (url.isNotEmpty)
-            IconButton(
-              tooltip: _tr('استخدام شعار التطبيق', 'Use app logo'),
-              onPressed: () => _controller('logoUrl').clear(),
-              icon: const Icon(Icons.restart_alt),
-            ),
+          const SizedBox(height: 18),
+          child,
         ],
       ),
     );
   }
 
+  Widget _responsiveFields(List<Widget> children) => LayoutBuilder(
+    builder: (context, constraints) {
+      final columns = constraints.maxWidth >= 620 ? 2 : 1;
+      final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+      return Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          for (final child in children) SizedBox(width: width, child: child),
+        ],
+      );
+    },
+  );
+
+  Widget _header() {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xff087F68), Color(0xff075947)],
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+        ),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final title = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .15),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: const Icon(
+                  Icons.mark_email_read_outlined,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .14),
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: Text(
+                        _tr('إعدادات رسائل OTP', 'OTP EMAIL SETTINGS'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: .7,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    Text(
+                      _tr(
+                        'تصميم رسائل رمز التحقق',
+                        'Verification code email design',
+                      ),
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      _tr(
+                        'خصّص شكل ومحتوى رسالة رمز التحقق التي تصل للعميل عند إنشاء حسابه.',
+                        'Customize the look and copy of the one-time verification code email sent when a customer signs up.',
+                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: .84),
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+          final actions = Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              IconButton.filledTonal(
+                onPressed: _loading ? null : _load,
+                tooltip: _tr('إعادة تحميل الإعدادات', 'Reload settings'),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: .14),
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.refresh),
+              ),
+              FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xff075947),
+                ),
+                icon: _saving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.save_outlined, size: 18),
+                label: Text(
+                  _saving
+                      ? _tr('جارٍ الحفظ…', 'Saving…')
+                      : _tr('حفظ التصميم', 'Save design'),
+                ),
+              ),
+            ],
+          );
+          if (constraints.maxWidth < 680) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                title,
+                const SizedBox(height: 18),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: actions,
+                ),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: title),
+              const SizedBox(width: 16),
+              actions,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _identitySection() => _section(
+    title: _tr('هوية الرسالة', 'Email identity'),
+    subtitle: _tr(
+      'اسم التطبيق والشعار الظاهران في رسالة التحقق.',
+      'App name and logo displayed in the verification email.',
+    ),
+    icon: Icons.storefront_outlined,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _responsiveFields([
+          _field(
+            'appNameAr',
+            _tr('اسم التطبيق بالعربية', 'App name in Arabic'),
+            required: true,
+          ),
+          _field(
+            'appNameEn',
+            _tr('اسم التطبيق بالإنجليزية', 'App name in English'),
+            required: true,
+          ),
+        ]),
+        const SizedBox(height: 12),
+        _logoSource(),
+        const SizedBox(height: 12),
+        _responsiveFields([
+          _field(
+            'logoUrl',
+            _tr('رابط الشعار (اختياري)', 'Logo URL (optional)'),
+            hint: 'https://…',
+          ),
+          _field(
+            'logoWidth',
+            _tr('عرض الشعار بالبكسل', 'Logo width in pixels'),
+            keyboardType: TextInputType.number,
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Material(
+          color: Colors.transparent,
+          child: SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: Text(_tr('إظهار الشعار في الرسالة', 'Show logo in email')),
+            subtitle: Text(
+              _tr(
+                'عند الإيقاف سيظهر اسم التطبيق فقط.',
+                'When off, only the app name is shown.',
+              ),
+            ),
+            value: _controller('showLogo').text == 'true',
+            onChanged: (value) => _controller('showLogo').text = '$value',
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _logoSource() {
+    final url = _controller('logoUrl').text.trim();
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Container(
+          width: 58,
+          height: 58,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: url.startsWith('https://')
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    url,
+                    width: 54,
+                    height: 54,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.broken_image_outlined),
+                  ),
+                )
+              : const Icon(Icons.image_outlined, size: 25),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _tr('معاينة الشعار', 'Logo preview'),
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                url.isEmpty
+                    ? _tr(
+                        'ارفع صورة أو أضف رابطًا يدويًا.',
+                        'Upload an image or enter a URL manually.',
+                      )
+                    : _tr(
+                        'سيُستخدم هذا الشعار في رسالة OTP.',
+                        'This logo will appear in the OTP email.',
+                      ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
+          onPressed: _uploading ? null : _uploadLogo,
+          icon: _uploading
+              ? const SizedBox(
+                  width: 15,
+                  height: 15,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.upload_outlined, size: 18),
+          label: Text(_tr('رفع شعار', 'Upload logo')),
+        ),
+      ],
+    );
+  }
+
+  Widget _styleSection() => _section(
+    title: _tr('الألوان والتنسيق', 'Colors and layout'),
+    subtitle: _tr(
+      'اضبط ألوان خلفية البريد والبطاقة والنص ورمز التحقق.',
+      'Set the email background, card, text, and OTP colors.',
+    ),
+    icon: Icons.palette_outlined,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 740
+                ? 3
+                : constraints.maxWidth >= 460
+                ? 2
+                : 1;
+            final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+            const items = <(String, String, String)>[
+              ('primaryColor', 'اللون الأساسي', 'Primary color'),
+              ('backgroundColor', 'خلفية البريد', 'Email background'),
+              ('surfaceColor', 'خلفية البطاقة', 'Card background'),
+              ('textColor', 'لون النص', 'Text color'),
+              ('buttonColor', 'لون الزر', 'Button color'),
+              ('otpCodeColor', 'لون رمز OTP', 'OTP code color'),
+            ];
+            return Wrap(
+              spacing: 12,
+              runSpacing: 14,
+              children: [
+                for (final item in items)
+                  SizedBox(
+                    width: width,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 15,
+                              height: 15,
+                              decoration: BoxDecoration(
+                                color: _previewColor(item.$1),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: themeBorderColor(context),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                _tr(item.$2, item.$3),
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 7),
+                        _field(item.$1, '#078A75'),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        _responsiveFields([
+          _field(
+            'cardRadius',
+            _tr('استدارة البطاقة بالبكسل', 'Card corner radius in pixels'),
+            keyboardType: TextInputType.number,
+          ),
+          DropdownButtonFormField<String>(
+            initialValue: _controller('layoutStyle').text,
+            decoration: InputDecoration(
+              labelText: _tr('تخطيط الرسالة', 'Email layout'),
+              filled: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            items: [
+              DropdownMenuItem(
+                value: 'centered',
+                child: Text(_tr('مركزي', 'Centered')),
+              ),
+              DropdownMenuItem(
+                value: 'simple',
+                child: Text(_tr('بسيط', 'Simple')),
+              ),
+            ],
+            onChanged: (value) {
+              if (value != null) _controller('layoutStyle').text = value;
+            },
+          ),
+        ]),
+      ],
+    ),
+  );
+
+  Color themeBorderColor(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? AppColor.darkBorder
+      : AppColor.borderColor;
+
+  Widget _otpSection() => _section(
+    title: _tr('محتوى رسالة رمز التحقق', 'Verification code email content'),
+    subtitle: _tr(
+      'عدّل عنوان البريد ونص الرسالة واسم الرمز لكل لغة.',
+      'Edit the email subject, message, and code label for each language.',
+    ),
+    icon: Icons.password_outlined,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: Text(_tr('العربية', 'Arabic')),
+              selected: _contentArabic,
+              onSelected: (_) => setState(() => _contentArabic = true),
+            ),
+            ChoiceChip(
+              label: Text(_tr('الإنجليزية', 'English')),
+              selected: !_contentArabic,
+              onSelected: (_) => setState(() => _contentArabic = false),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        _variables(),
+        const SizedBox(height: 14),
+        _field(
+          _contentArabic ? 'signupSubjectAr' : 'signupSubjectEn',
+          _tr('عنوان البريد (Subject)', 'Email subject'),
+          required: true,
+        ),
+        const SizedBox(height: 12),
+        _field(
+          _contentArabic ? 'signupTitleAr' : 'signupTitleEn',
+          _tr('عنوان الرسالة', 'Email heading'),
+          required: true,
+        ),
+        const SizedBox(height: 12),
+        _field(
+          _contentArabic ? 'signupBodyAr' : 'signupBodyEn',
+          _tr('نص الرسالة', 'Email message'),
+          lines: 4,
+          required: true,
+        ),
+        const SizedBox(height: 12),
+        _field(
+          _contentArabic ? 'otpLabelAr' : 'otpLabelEn',
+          _tr('وصف رمز التحقق', 'Verification code label'),
+          required: true,
+        ),
+        const SizedBox(height: 12),
+        _field(
+          _contentArabic ? 'footerAr' : 'footerEn',
+          _tr('التذييل', 'Footer'),
+          lines: 2,
+        ),
+      ],
+    ),
+  );
+
   void _insertVariable(String value) {
-    final key = _activeField ?? (_ar ? 'signupBodyAr' : 'signupBodyEn');
+    final key =
+        _activeField ?? (_contentArabic ? 'signupBodyAr' : 'signupBodyEn');
     final controller = _controller(key);
     final selection = controller.selection;
     final start = selection.isValid && selection.start >= 0
@@ -644,164 +749,492 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
         );
   }
 
-  Widget _variables() => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
-    child: DecoratedBox(
+  Widget _variables() {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primaryContainer
-            .withValues(alpha: .35),
-        borderRadius: BorderRadius.circular(12),
+        color: theme.colorScheme.primaryContainer.withValues(alpha: .35),
+        borderRadius: BorderRadius.circular(13),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _tr(
-                'متغيرات متاحة — اضغط لإضافتها في الحقل المحدد',
-                'Available variables — tap to insert in the selected field',
-              ),
-              style: Theme.of(context).textTheme.titleSmall,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            _tr('متغيرات قابلة للإدراج', 'Available placeholders'),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                for (final value in [
-                  '{{customer_name}}',
-                  '{{app_name}}',
-                  '{{email}}',
-                  '{{otp}}',
-                ])
-                  ActionChip(
-                    label: Text(value),
-                    onPressed: () => _insertVariable(value),
-                  ),
-              ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            _tr(
+              'اضغط على متغير لإضافته في موضع المؤشر داخل الحقل المحدد.',
+              'Tap a placeholder to insert it at the cursor in the selected field.',
             ),
-            Text(
-              _tr(
-                'تُستبدل باسم العميل واسم التطبيق والبريد ورمز التحقق.',
-                'Replaced with customer name, app name, email, and verification code.',
-              ),
-              style: Theme.of(context).textTheme.bodySmall,
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 9),
+          Wrap(
+            spacing: 7,
+            runSpacing: 6,
+            children: [
+              for (final value in [
+                '{{customer_name}}',
+                '{{app_name}}',
+                '{{email}}',
+                '{{otp}}',
+              ])
+                ActionChip(
+                  label: Text(value),
+                  onPressed: () => _insertVariable(value),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _tr(
+              'تُستبدل تلقائيًا ببيانات العميل ورمز التحقق وقت الإرسال.',
+              'Replaced with customer details and the verification code when sent.',
             ),
-          ],
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _previewPanel() {
+    final theme = Theme.of(context);
+    final previewArabic = _previewArabic ?? _ar;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: theme.brightness == Brightness.dark
+              ? AppColor.darkBorder
+              : AppColor.adminCardBorder,
         ),
       ),
-    ),
-  );
-
-  Widget _preview() {
-    final ar = _ar;
-    final logo = _controller('logoUrl').text;
-    final radius = double.tryParse(_controller('cardRadius').text) ?? 18;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: _previewColor('backgroundColor'),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: _previewColor('surfaceColor'),
-            borderRadius: BorderRadius.circular(radius),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_controller('showLogo').text == 'true' &&
-                    logo.startsWith('https://'))
-                  Center(
-                    child: Image.network(
-                      logo,
-                      width:
-                          double.tryParse(_controller('logoWidth').text) ?? 160,
-                      height: 64,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                  ),
-                Center(
-                  child: Text(
-                    _controller(ar ? 'appNameAr' : 'appNameEn').text,
-                    style: TextStyle(
-                      color: _previewColor('primaryColor'),
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(11),
                 ),
-                const SizedBox(height: 18),
-                Text(
-                  _controller(ar ? 'signupTitleAr' : 'signupTitleEn').text,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: _previewColor('textColor'),
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+                child: Icon(
+                  Icons.visibility_outlined,
+                  color: theme.colorScheme.primary,
+                  size: 19,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  _controller(ar ? 'signupBodyAr' : 'signupBodyEn').text
-                      .replaceAll('{{customer_name}}', ar ? 'أحمد' : 'Alex')
-                      .replaceAll(
-                        '{{app_name}}',
-                        _controller(ar ? 'appNameAr' : 'appNameEn').text,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _tr('معاينة الرسالة', 'Email preview'),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: _previewColor('textColor')),
+                    ),
+                    Text(
+                      _tr('تتحدث مع كل تعديل', 'Updates as you edit'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  _controller(ar ? 'otpLabelAr' : 'otpLabelEn').text,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                Text(
-                  '123456',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 27,
-                    letterSpacing: 8,
-                    fontWeight: FontWeight.bold,
-                    color: _previewColor('otpCodeColor'),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: null,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _previewColor('buttonColor'),
-                  ),
-                  child: Text(_tr('تأكيد البريد', 'Verify email')),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  _controller(ar ? 'footerAr' : 'footerEn').text.replaceAll(
-                    '{{app_name}}',
-                    _controller(ar ? 'appNameAr' : 'appNameEn').text,
-                  ),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.grey, fontSize: 12),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 7,
+            children: [
+              ChoiceChip(
+                label: Text(_tr('عربي', 'Arabic')),
+                selected: previewArabic,
+                onSelected: (_) => setState(() => _previewArabic = true),
+              ),
+              ChoiceChip(
+                label: Text(_tr('English', 'English')),
+                selected: !previewArabic,
+                onSelected: (_) => setState(() => _previewArabic = false),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _previewEmail(previewArabic),
+        ],
+      ),
+    );
+  }
+
+  Widget _previewEmail(bool arabic) {
+    final theme = Theme.of(context);
+    final logo = _controller('logoUrl').text.trim();
+    final appName = _controller(arabic ? 'appNameAr' : 'appNameEn').text.trim();
+    final subject = _controller(arabic ? 'signupSubjectAr' : 'signupSubjectEn')
+        .text
+        .replaceAll('{{app_name}}', appName)
+        .replaceAll('{{customer_name}}', arabic ? 'أحمد' : 'Alex')
+        .replaceAll('{{email}}', 'customer@example.com')
+        .replaceAll('{{otp}}', '123456');
+    final body = _controller(arabic ? 'signupBodyAr' : 'signupBodyEn').text
+        .replaceAll('{{customer_name}}', arabic ? 'أحمد' : 'Alex')
+        .replaceAll('{{app_name}}', appName)
+        .replaceAll('{{email}}', 'customer@example.com')
+        .replaceAll('{{otp}}', '123456');
+    final footer = _controller(arabic ? 'footerAr' : 'footerEn').text
+        .replaceAll('{{app_name}}', appName);
+    final radius = (double.tryParse(_controller('cardRadius').text) ?? 18)
+        .clamp(0, 32)
+        .toDouble();
+    final showLogo = _controller('showLogo').text == 'true';
+
+    return Directionality(
+      textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: _previewColor('backgroundColor'),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(
+            color: theme.brightness == Brightness.dark
+                ? AppColor.darkBorder
+                : AppColor.borderColor,
+          ),
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              color: theme.brightness == Brightness.dark
+                  ? AppColor.darkSurfaceContainer
+                  : const Color(0xffE9EFEC),
+              child: Row(
+                children: [
+                  for (final color in [
+                    const Color(0xffEB6A5E),
+                    const Color(0xffF4BF4F),
+                    const Color(0xff62C554),
+                  ]) ...[
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                  ],
+                  const Spacer(),
+                  Text(
+                    _tr('معاينة البريد الوارد', 'INBOX PREVIEW'),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      letterSpacing: .6,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _previewColor('surfaceColor'),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _tr('الموضوع', 'SUBJECT'),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          subject,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: _previewColor('textColor'),
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        Text(
+                          _tr('من: ', 'From: ') + appName,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: _previewColor('surfaceColor'),
+                      borderRadius: BorderRadius.circular(radius),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (showLogo && logo.startsWith('https://')) ...[
+                          Center(
+                            child: Image.network(
+                              logo,
+                              width:
+                                  (double.tryParse(
+                                            _controller('logoWidth').text,
+                                          ) ??
+                                          160)
+                                      .clamp(48, 320)
+                                      .toDouble(),
+                              height: 54,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox.shrink(),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        Center(
+                          child: Text(
+                            appName,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: _previewColor('primaryColor'),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          _controller(
+                            arabic ? 'signupTitleAr' : 'signupTitleEn',
+                          ).text,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: _previewColor('textColor'),
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          body,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: _previewColor('textColor'),
+                            height: 1.6,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          _controller(arabic ? 'otpLabelAr' : 'otpLabelEn')
+                              .text,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: _previewColor('textColor')
+                                .withValues(alpha: .72),
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 15,
+                              horizontal: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _previewColor('otpCodeColor')
+                                  .withValues(alpha: .08),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: _previewColor('otpCodeColor')
+                                    .withValues(alpha: .20),
+                              ),
+                            ),
+                            child: Text(
+                              '123456',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: _previewColor('otpCodeColor'),
+                                fontSize: 27,
+                                letterSpacing: 9,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        FilledButton(
+                          onPressed: null,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _previewColor('buttonColor'),
+                          ),
+                          child: Text(_tr('تأكيد البريد', 'Verify email')),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          footer,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: _previewColor('textColor')
+                                .withValues(alpha: .60),
+                            fontSize: 11,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
   Color _previewColor(String key) {
-    final v =
+    final value =
         int.tryParse(_controller(key).text.replaceFirst('#', ''), radix: 16) ??
         0xFFFFFF;
-    return Color(0xFF000000 | v);
+    return Color(0xFF000000 | value);
   }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: AppLocale.instance,
+    builder: (context, _) {
+      if (_loading) return const Center(child: CircularProgressIndicator());
+      return Directionality(
+        textDirection: AppLocale.instance.textDirection,
+        child: AdminPageFrame(
+          child: SingleChildScrollView(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _header(),
+                  if (_error != null) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.errorContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              _error!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final editor = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _identitySection(),
+                          const SizedBox(height: 14),
+                          _styleSection(),
+                          const SizedBox(height: 14),
+                          _otpSection(),
+                        ],
+                      );
+                      if (constraints.maxWidth < 1020) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            editor,
+                            const SizedBox(height: 14),
+                            _previewPanel(),
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 6, child: editor),
+                          const SizedBox(width: 16),
+                          Expanded(flex: 5, child: _previewPanel()),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: FilledButton.icon(
+                      onPressed: _saving ? null : _save,
+                      icon: _saving
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.save_outlined),
+                      label: Text(
+                        _saving
+                            ? _tr('جارٍ الحفظ…', 'Saving…')
+                            : _tr(
+                                'حفظ تصميم رسالة OTP',
+                                'Save OTP email design',
+                              ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }

@@ -1,8 +1,8 @@
 /// Public Supabase client configuration for this app.
 ///
-/// These values are deliberately public: the publishable key is designed to
-/// ship in client apps. Database access must be protected by RLS and grants.
-/// Never add a service-role key, access token, or database password here.
+/// Values are injected from the local .env at build time by
+/// tools/prepare_flutter_config.ps1. The publishable key is public by design;
+/// database passwords and privileged keys must never be bundled into Flutter.
 class SupabasePublicConfig {
   SupabasePublicConfig._();
 

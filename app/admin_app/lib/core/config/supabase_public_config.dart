@@ -1,8 +1,7 @@
 /// Public Supabase client configuration for the admin application.
 ///
-/// These values are deliberately public. Database access is protected by RLS
-/// and grants. Never add a service-role key, access token, or database
-/// password here.
+/// Inject public values at build time from the root `.env`. Never bundle a
+/// service-role key, access token, or database password in the admin client.
 class SupabasePublicConfig {
   SupabasePublicConfig._();
 

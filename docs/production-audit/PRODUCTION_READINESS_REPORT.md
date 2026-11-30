@@ -1,3 +1,5 @@
+> **التحديث الحالي — 2026-11-30:** التقرير النهائي المرحلي والنتائج المفصلة في [FINAL_PRODUCTION_READINESS_REPORT.md](FINAL_PRODUCTION_READINESS_REPORT.md). القرار لا يزال NO-GO؛ Admin full suite 1,519 passed و5 skipped، Customer 1,463 passed و43 skipped مع فشل duplicate migrations، ولم تتوفر في Phase 5 نسخة restore أو فحوص حية حديثة. تقرير Web rebuild الحالي يسجل محاولة علقت بعد إصلاحات UI؛ artifact السابق لا يُعتمد للإطلاق.
+
 > **تحديث المرحلة الثالثة — 2026-11-29:** الحالة الحالية ونتائج الاختبارات الحية والتعارضات موثقة في [FINAL_RELEASE_CANDIDATE_REPORT.md](FINAL_RELEASE_CANDIDATE_REPORT.md). ما يلي سجل تاريخي للمرحلتين السابقتين.
 > **تحديث المرحلة الثانية — 2026-11-29:** اكتمل تشغيل لوحة الإدارة: 1505 ناجح، 0 فاشل، 5 متخطاة؛ العميل: 1463 ناجح، 1 فاشل، 43 متخطاة. نجح بناء Admin Web وفحص صحة Supabase TEST (HTTP 200)، لكن قراءة migration ledger والتكامل الحي بانتظار رمز صالح وحسابات TEST. القرار الحالي NO-GO. التفاصيل والأدلة في [REMEDIATION_REPORT.md](REMEDIATION_REPORT.md).
 

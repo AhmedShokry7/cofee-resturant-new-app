@@ -4,16 +4,30 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $envPath = Join-Path $ProjectRoot '.env'
-$configPath = Join-Path $ProjectRoot '.env.flutter.json'
+$configPaths = @(
+  (Join-Path $ProjectRoot '.env.flutter.json'),
+  (Join-Path $ProjectRoot 'app/admin_app/.env.flutter.json')
+)
 
 if (-not (Test-Path -LiteralPath $envPath -PathType Leaf)) {
   throw "Missing $envPath. Create it from .env.example and fill in the Supabase URL and publishable key."
 }
 
+$publicKeys = @(
+  'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_READ_URL',
+  'PASSWORD_RECOVERY_REDIRECT', 'GOOGLE_SERVER_CLIENT_ID',
+  'MOYASAR_PUBLISHABLE_KEY', 'MOYASAR_STC_PAY_ENABLED',
+  'MOYASAR_APPLE_PAY_MERCHANT_ID', 'MOYASAR_SAMSUNG_PAY_SERVICE_ID',
+  'MOYASAR_MERCHANT_NAME', 'USE_MOYASAR'
+)
 $values = @{}
 foreach ($line in Get-Content -LiteralPath $envPath) {
-  if ($line -match '^\s*(SUPABASE_URL|SUPABASE_PUBLISHABLE_KEY|GOOGLE_SERVER_CLIENT_ID|MOYASAR_PUBLISHABLE_KEY|MOYASAR_STC_PAY_ENABLED|MOYASAR_APPLE_PAY_MERCHANT_ID|MOYASAR_SAMSUNG_PAY_SERVICE_ID|MOYASAR_MERCHANT_NAME|USE_MOYASAR)\s*=\s*(.*?)\s*$') {
-    $values[$matches[1]] = $matches[2].Trim('"').Trim("'")
+  if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') {
+    $name = $matches[1]
+    if ($name -in $publicKeys) {
+      if ($values.ContainsKey($name)) { throw "Duplicate public setting '$name' in .env." }
+      $values[$name] = $matches[2].Trim().Trim('"').Trim("'")
+    }
   }
 }
 
@@ -25,10 +39,19 @@ if ($url -notmatch '^https://[a-z0-9-]+\.supabase\.co$') {
 if ($key -notmatch '^sb_publishable_[A-Za-z0-9_-]+$') {
   throw 'SUPABASE_PUBLISHABLE_KEY in .env is missing or is not a publishable key. Refusing to pass a secret key to Flutter.'
 }
+if ($values['SUPABASE_READ_URL'] -and $values['SUPABASE_READ_URL'] -notmatch '^https://[a-z0-9-]+\.supabase\.co$') {
+  throw 'SUPABASE_READ_URL in .env is invalid.'
+}
+if ($values['PASSWORD_RECOVERY_REDIRECT']) {
+  try { $null = [uri]$values['PASSWORD_RECOVERY_REDIRECT'] } catch { throw 'PASSWORD_RECOVERY_REDIRECT in .env is invalid.' }
+}
 
 $jsonValues = [ordered]@{
   SUPABASE_URL = $url
   SUPABASE_PUBLISHABLE_KEY = $key
+}
+foreach ($setting in @('SUPABASE_READ_URL', 'PASSWORD_RECOVERY_REDIRECT')) {
+  if ($values[$setting]) { $jsonValues[$setting] = $values[$setting] }
 }
 $googleClientId = $values['GOOGLE_SERVER_CLIENT_ID']
 if ($googleClientId) {
@@ -64,11 +87,14 @@ $paymentXcconfig = @(
   [System.Text.UTF8Encoding]::new($false)
 )
 $json = $jsonValues | ConvertTo-Json
-[System.IO.File]::WriteAllText(
-  $configPath,
-  $json,
-  [System.Text.UTF8Encoding]::new($false)
-)
+foreach ($configPath in $configPaths) {
+  [System.IO.File]::WriteAllText(
+    $configPath,
+    $json,
+    [System.Text.UTF8Encoding]::new($false)
+  )
+}
+Write-Output 'Generated client-safe config for customer and admin Flutter apps (public allowlist only).'
 if ($googleClientId) {
   Write-Output 'Flutter config is ready (Supabase + Google server client ID).'
 } else {

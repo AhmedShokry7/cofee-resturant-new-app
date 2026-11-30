@@ -221,6 +221,15 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
                       ),
                     ],
                   ),
+                SimpleAttributionWidget(
+                  source: const Text(
+                    'OpenStreetMap contributors',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10),
+                  ),
+                ),
               ],
             ),
           ),

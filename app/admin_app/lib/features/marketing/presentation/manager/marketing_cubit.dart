@@ -89,6 +89,29 @@ class MarketingCubit extends Cubit<MarketingState> {
     ),
   );
 
+  /// Persists a new draft and returns its ID so the composer can attach its
+  /// first content version without looking it up by a non-unique campaign name.
+  Future<String?> createCampaignDraft({
+    required String name,
+    required String channel,
+    required String purpose,
+  }) async {
+    emit(state.copyWith(isActing: true, clearActionError: true));
+    try {
+      final id = await _repository.createCampaign(
+        name: name,
+        channel: channel,
+        purpose: purpose,
+      );
+      emit(state.copyWith(isActing: false));
+      await load();
+      return id;
+    } catch (e) {
+      emit(state.copyWith(isActing: false, actionError: e.toString()));
+      return null;
+    }
+  }
+
   Future<void> createVersion({
     required String campaignId,
     required String titleAr,
