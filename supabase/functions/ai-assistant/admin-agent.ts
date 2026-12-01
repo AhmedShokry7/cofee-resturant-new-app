@@ -1,16 +1,1017 @@
-export type AgentTool = {
-  name: string;
-  description: string;
-  parameters: Record<string, unknown>;
-  permission: string;
-  risk: "read_only" | "write_preview";
-  rpc: string;
-  args: (input: Record<string, unknown>) => Record<string, unknown>;
-};
+import {
+  type BusinessCapability,
+  type CapabilityRegistry,
+  createCapabilityRegistry,
+} from "./capability-registry.ts";
+
+export type AgentContext = Record<string, unknown>;
+export type AgentTool = BusinessCapability<AgentContext>;
 
 // Only reviewed assistant RPCs are registered. Each RPC derives the actor
 // from the forwarded user JWT and enforces permissions and branch scope.
-export const ADMIN_AGENT_TOOLS: AgentTool[] = [
+const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
+  {
+    name: "search_orders",
+    description:
+      "Search recent authorized orders by order number or customer name. Results are branch-scoped and customer names are omitted unless permitted.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        query: {
+          type: "string",
+          minLength: 2,
+          maxLength: 80,
+          description: "Order number or customer name to search.",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 25,
+          description: "Maximum number of results; defaults to 10.",
+        },
+      },
+      required: ["query"],
+    },
+    permission: "orders.read",
+    risk: "read_only",
+    rpc: "admin_assistant_order_search",
+    contextKey: "order_search",
+    args: (input) => ({
+      p_search: input.query,
+      p_limit: input.limit ?? 10,
+    }),
+  },
+  {
+    name: "prepare_order_action",
+    description:
+      "Prepare a confirmation-gated order status change or cancellation for an order returned by search_orders. The server checks the exact order, branch scope, current state, allowed transition, payment state and the user's action permission. Never execute without explicit user confirmation.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        order_number: {
+          type: "string",
+          minLength: 2,
+          maxLength: 80,
+          description: "Exact order number returned by search_orders.",
+        },
+        action: { type: "string", enum: ["status", "cancel"] },
+        target_status: {
+          type: "string",
+          enum: [
+            "pending",
+            "confirmed",
+            "preparing",
+            "ready",
+            "out_for_delivery",
+            "completed",
+          ],
+        },
+        reason: { type: "string", minLength: 3, maxLength: 500 },
+      },
+      required: ["order_number", "action"],
+    },
+    permission: "orders.read",
+    risk: "write_preview",
+    rpc: "admin_assistant_order_action_preview",
+    requiresContext: "order_search",
+    beforeExecute: (input, context) => {
+      const result = context.order_search;
+      const rows = result && typeof result === "object"
+        ? (result as Record<string, unknown>).rows
+        : undefined;
+      if (
+        !Array.isArray(rows) ||
+        !rows.some((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).order_number === input.order_number
+        )
+      ) return "order_must_be_resolved_from_authorized_search";
+      if (
+        input.action === "status" && typeof input.target_status !== "string"
+      ) {
+        return "target_status_required";
+      }
+      if (input.action === "cancel" && typeof input.reason !== "string") {
+        return "cancellation_reason_required";
+      }
+      return undefined;
+    },
+    args: (input) => ({
+      p_order_number: input.order_number,
+      p_action: input.action,
+      p_target_status: input.target_status ?? null,
+      p_reason: input.reason ?? null,
+    }),
+    makeConfirmation: (result, input) => ({
+      ...(result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {}),
+      proposal: {
+        operation: "prepare_order_action",
+        order_number: input.order_number,
+        action: input.action,
+        target_status: input.target_status ?? null,
+        reason: input.reason ?? null,
+      },
+    }),
+  },
+  {
+    name: "search_customers",
+    description:
+      "Search customers who have orders in the administrator's authorized branch scope. Returns a short directory with aggregate order totals.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        query: {
+          type: "string",
+          minLength: 2,
+          maxLength: 120,
+          description: "Customer name to search.",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 50,
+        },
+      },
+      required: ["query"],
+    },
+    permission: "customers.read",
+    risk: "read_only",
+    rpc: "admin_assistant_customer_directory",
+    contextKey: "customer_search",
+    args: (input) => ({
+      p_search: input.query,
+      p_limit: input.limit ?? 20,
+    }),
+  },
+  {
+    name: "get_customer_orders",
+    description:
+      "Read recent orders for a customer returned by search_customers. Customer and every order are revalidated against the caller's authorized branch scope by the server.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        customer_id: {
+          type: "string",
+          format: "uuid",
+          description: "Exact customer ID returned by search_customers.",
+        },
+        limit: { type: "integer", minimum: 1, maximum: 10 },
+      },
+      required: ["customer_id"],
+    },
+    permission: "customers.read",
+    risk: "read_only",
+    rpc: "admin_assistant_customer_orders",
+    requiresContext: "customer_search",
+    beforeExecute: (input, context) => {
+      const result = context.customer_search;
+      const rows = result && typeof result === "object"
+        ? (result as Record<string, unknown>).rows
+        : undefined;
+      return Array.isArray(rows) &&
+          rows.some((row) =>
+            row && typeof row === "object" &&
+            (row as Record<string, unknown>).id === input.customer_id
+          )
+        ? undefined
+        : "customer_must_be_resolved_from_authorized_search";
+    },
+    args: (input) => ({
+      p_customer_id: input.customer_id,
+      p_limit: input.limit ?? 5,
+    }),
+  },
+  {
+    name: "get_customer_metrics",
+    description:
+      "Compare active and repeat customers, order count, and spend for a period with the immediately preceding equal-length period. Results include only real customers with orders in the staff member's permitted branch scope. All values are deterministic server calculations.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        from: {
+          type: "string",
+          format: "date-time",
+          description:
+            "Inclusive ISO-8601 period start; defaults to 30 days before until.",
+        },
+        until: {
+          type: "string",
+          format: "date-time",
+          description: "Exclusive ISO-8601 period end; defaults to now.",
+        },
+        branch_id: {
+          type: "string",
+          format: "uuid",
+          description: "Optional branch UUID; server verifies assigned scope.",
+        },
+      },
+    },
+    permission: "customers.read",
+    risk: "read_only",
+    rpc: "admin_assistant_customer_metrics",
+    args: (input) => ({
+      p_from: input.from ?? null,
+      p_until: input.until ?? null,
+      p_branch_id: input.branch_id ?? null,
+    }),
+  },
+  {
+    name: "get_coupon_report",
+    description:
+      "Read authorized aggregate coupon redemptions, unique customers, discount totals, and top coupons.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 200,
+        },
+      },
+    },
+    permission: "coupons.read",
+    risk: "read_only",
+    rpc: "admin_assistant_coupon_report",
+    args: (input) => ({ p_limit: input.limit ?? 100 }),
+  },
+  {
+    name: "list_coupons_for_draft",
+    description:
+      "Read the authorized coupon directory before proposing a new coupon. This is required for duplicate-code checks. Returns at most 200 code/title/status summaries and marks when the directory is incomplete.",
+    parameters: { type: "object", additionalProperties: false, properties: {} },
+    permission: "settings.write",
+    risk: "read_only",
+    rpc: "admin_coupons",
+    contextKey: "coupon_directory",
+    normalizeResult: (result) => {
+      const rows = Array.isArray(result) ? result : [];
+      return {
+        complete: Array.isArray(result) && rows.length <= 200,
+        truncated: rows.length > 200,
+        total: rows.length,
+        rows: rows.slice(0, 200).flatMap((raw) => {
+          if (!raw || typeof raw !== "object") return [];
+          const row = raw as Record<string, unknown>;
+          return typeof row.code === "string"
+            ? [{
+              ...(typeof row.id === "string" &&
+                  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+                    .test(row.id)
+                ? { id: row.id }
+                : {}),
+              code: row.code.trim().toUpperCase(),
+              title_ar: typeof row.title_ar === "string" ? row.title_ar : "",
+              title_en: typeof row.title_en === "string" ? row.title_en : "",
+              is_active: row.is_active === true,
+              usage_limit: typeof row.usage_limit === "number"
+                ? row.usage_limit
+                : null,
+              redemptions_count: typeof row.redemptions_count === "number"
+                ? row.redemptions_count
+                : 0,
+              ends_at: typeof row.ends_at === "string" ? row.ends_at : null,
+            }]
+            : [];
+        }),
+      };
+    },
+    args: () => ({}),
+  },
+  {
+    name: "prepare_coupon_creation",
+    description:
+      "Prepare a new all-products coupon as an inactive draft for explicit user confirmation. First call list_coupons_for_draft and refuse if that directory is truncated. Ask for any missing required values. Scoped product/category coupons are not supported by this operation.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        code: { type: "string", minLength: 3, maxLength: 32 },
+        title_ar: { type: "string", minLength: 1, maxLength: 120 },
+        title_en: { type: "string", minLength: 1, maxLength: 120 },
+        description_ar: { type: "string", maxLength: 500 },
+        description_en: { type: "string", maxLength: 500 },
+        discount_type: { type: "string", enum: ["percentage", "fixed_amount"] },
+        discount_value: {
+          type: "number",
+          minimum: 0,
+          maximum: 1000000,
+        },
+        max_discount: { type: "number", minimum: 0, maximum: 1000000 },
+        min_order_amount: { type: "number", minimum: 0, maximum: 1000000 },
+        usage_limit: { type: "integer", minimum: 1, maximum: 1000000 },
+        per_user_limit: { type: "integer", minimum: 1, maximum: 1000000 },
+        starts_at: { type: "string", format: "date-time" },
+        ends_at: { type: "string", format: "date-time" },
+      },
+      required: [
+        "code",
+        "title_ar",
+        "title_en",
+        "discount_type",
+        "discount_value",
+      ],
+    },
+    permission: "settings.write",
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_coupon",
+    requiresContext: "coupon_directory",
+    beforeExecute: (input, context) => {
+      const directory = context.coupon_directory as Record<string, unknown>;
+      if (directory.complete !== true || directory.truncated === true) {
+        return "coupon_directory_truncated_review_manually";
+      }
+      const rows = Array.isArray(directory.rows) ? directory.rows : [];
+      const code = String(input.code).trim().toUpperCase();
+      if (!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(code)) {
+        return "invalid_coupon_code";
+      }
+      if (
+        rows.some((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).code === code
+        )
+      ) {
+        return "duplicate_coupon_code";
+      }
+      if (
+        input.discount_type === "percentage" &&
+        typeof input.discount_value === "number" &&
+        input.discount_value <= 0
+      ) {
+        return "invalid_coupon_discount";
+      }
+      if (
+        input.discount_type === "percentage" &&
+        typeof input.discount_value === "number" &&
+        input.discount_value > 100
+      ) {
+        return "percentage_discount_exceeds_100";
+      }
+      if (
+        input.discount_type === "fixed_amount" &&
+        typeof input.discount_value === "number" &&
+        input.discount_value <= 0
+      ) {
+        return "invalid_coupon_discount";
+      }
+      if (
+        typeof input.max_discount === "number" && input.max_discount <= 0
+      ) {
+        return "invalid_coupon_discount";
+      }
+      if (
+        input.discount_type === "fixed_amount" &&
+        input.max_discount !== undefined
+      ) {
+        return "max_discount_only_applies_to_percentage";
+      }
+      if (
+        typeof input.usage_limit === "number" &&
+        typeof input.per_user_limit === "number" &&
+        input.per_user_limit > input.usage_limit
+      ) {
+        return "per_user_limit_exceeds_total_usage_limit";
+      }
+      if (
+        input.starts_at && input.ends_at &&
+        Date.parse(input.ends_at as string) <=
+          Date.parse(input.starts_at as string)
+      ) {
+        return "invalid_coupon_window";
+      }
+      return undefined;
+    },
+    makeConfirmation: (result, input) => ({
+      ...(result && typeof result === "object"
+        ? Object.fromEntries(
+          ["preview_id", "expires_at"].filter((key) =>
+            key in (result as Record<string, unknown>)
+          ).map((key) => [key, (result as Record<string, unknown>)[key]]),
+        )
+        : {}),
+      proposal: {
+        operation: "prepare_coupon_creation",
+        ...input,
+        applies_to: "all",
+      },
+    }),
+    args: (input) => ({
+      p_coupon: {
+        code: String(input.code).trim().toUpperCase(),
+        title_ar: input.title_ar,
+        title_en: input.title_en,
+        description_ar: input.description_ar ?? null,
+        description_en: input.description_en ?? null,
+        discount_type: input.discount_type,
+        discount_value: input.discount_value,
+        max_discount: input.max_discount ?? null,
+        min_order_amount: input.min_order_amount ?? 0,
+        applies_to: "all",
+        category_ids: [],
+        product_ids: [],
+        usage_limit: input.usage_limit ?? null,
+        per_user_limit: input.per_user_limit ?? 1,
+        starts_at: input.starts_at ?? null,
+        ends_at: input.ends_at ?? null,
+        is_active: false,
+      },
+    }),
+  },
+  {
+    name: "prepare_coupon_activation",
+    description:
+      "Prepare an explicit confirmation preview to activate or pause a coupon returned by list_coupons_for_draft. The server rechecks settings.write, coupon state, and the exact record before execution.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        coupon_id: { type: "string", format: "uuid" },
+        active: { type: "boolean" },
+      },
+      required: ["coupon_id", "active"],
+    },
+    permission: "settings.write",
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_coupon_activation",
+    requiresContext: "coupon_directory",
+    beforeExecute: (input, context) => {
+      const directory = context.coupon_directory as Record<string, unknown>;
+      if (directory.complete !== true || directory.truncated === true) {
+        return "coupon_directory_truncated_review_manually";
+      }
+      const rows = Array.isArray(directory.rows) ? directory.rows : [];
+      const match = rows.find((row) =>
+        row && typeof row === "object" &&
+        (row as Record<string, unknown>).id === input.coupon_id
+      ) as
+        | Record<string, unknown>
+        | undefined;
+      if (!match) return "coupon_must_be_resolved_from_authorized_directory";
+      if (match.is_active === input.active) {
+        return "coupon_already_in_requested_state";
+      }
+      if (
+        input.active === true && typeof match.ends_at === "string" &&
+        Date.parse(match.ends_at) <= Date.now()
+      ) return "expired_coupon_cannot_be_activated";
+      if (
+        input.active === true && typeof match.usage_limit === "number" &&
+        typeof match.redemptions_count === "number" &&
+        match.redemptions_count >= match.usage_limit
+      ) return "exhausted_coupon_cannot_be_activated";
+      return undefined;
+    },
+    makeConfirmation: (result, input, _executionInput, context) => {
+      const directory = context.coupon_directory as Record<string, unknown>;
+      const rows = Array.isArray(directory.rows) ? directory.rows : [];
+      const coupon = rows.find((row) =>
+        row && typeof row === "object" &&
+        (row as Record<string, unknown>).id === input.coupon_id
+      ) as
+        | Record<string, unknown>
+        | undefined;
+      return {
+        ...(result && typeof result === "object"
+          ? Object.fromEntries(
+            ["preview_id", "expires_at"].filter((key) =>
+              key in (result as Record<string, unknown>)
+            ).map((key) => [key, (result as Record<string, unknown>)[key]]),
+          )
+          : {}),
+        proposal: {
+          operation: "prepare_coupon_activation",
+          coupon_id: input.coupon_id,
+          code: coupon?.code ?? "",
+          before_active: coupon?.is_active === true,
+          active: input.active,
+        },
+      };
+    },
+    args: (input) => ({
+      p_coupon_id: input.coupon_id,
+      p_active: input.active,
+    }),
+  },
+  {
+    name: "prepare_campaign_draft",
+    description:
+      "Prepare a bilingual marketing campaign draft with no audience segment selected and no delivery schedule. The preview does not create or send anything. Do not use this capability for requests that require a specific audience; clarify that targeting is not part of this draft operation.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        name: { type: "string", minLength: 1, maxLength: 120 },
+        channel: { type: "string", enum: ["push", "email", "sms", "whatsapp"] },
+        purpose: {
+          type: "string",
+          enum: ["promotions", "offers", "loyalty_marketing"],
+        },
+        title_ar: { type: "string", minLength: 1, maxLength: 120 },
+        title_en: { type: "string", minLength: 1, maxLength: 120 },
+        body_ar: { type: "string", minLength: 1, maxLength: 2000 },
+        body_en: { type: "string", minLength: 1, maxLength: 2000 },
+      },
+      required: [
+        "name",
+        "channel",
+        "purpose",
+        "title_ar",
+        "title_en",
+        "body_ar",
+        "body_en",
+      ],
+    },
+    permission: "marketing.create",
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_campaign_draft",
+    args: (input) => ({
+      p_campaign: {
+        name: String(input.name).trim(),
+        channel: input.channel,
+        purpose: input.purpose,
+        title_ar: String(input.title_ar).trim(),
+        title_en: String(input.title_en).trim(),
+        body_ar: String(input.body_ar).trim(),
+        body_en: String(input.body_en).trim(),
+      },
+    }),
+    makeConfirmation: (result, input) => ({
+      ...(result && typeof result === "object"
+        ? Object.fromEntries(
+          ["preview_id", "expires_at"].filter((key) =>
+            key in (result as Record<string, unknown>)
+          ).map((key) => [key, (result as Record<string, unknown>)[key]]),
+        )
+        : {}),
+      proposal: {
+        operation: "prepare_campaign_draft",
+        name: String(input.name).trim(),
+        channel: input.channel,
+        purpose: input.purpose,
+        title_ar: String(input.title_ar).trim(),
+        title_en: String(input.title_en).trim(),
+        body_ar: String(input.body_ar).trim(),
+        body_en: String(input.body_en).trim(),
+        audience_scope: "not_selected",
+        status_after_save: "draft",
+      },
+    }),
+  },
+  {
+    name: "prepare_targeted_campaign_draft",
+    description:
+      "Prepare a bilingual campaign draft for one exact active audience segment returned by search_audience_segments. Requires marketing.create and marketing.audience.read. The server binds the preview to the current segment definition and employee session; execution only saves a draft and does not approve, schedule or send it.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        name: { type: "string", minLength: 1, maxLength: 120 },
+        channel: { type: "string", enum: ["push", "email", "sms", "whatsapp"] },
+        purpose: {
+          type: "string",
+          enum: ["promotions", "offers", "loyalty_marketing"],
+        },
+        title_ar: { type: "string", minLength: 1, maxLength: 120 },
+        title_en: { type: "string", minLength: 1, maxLength: 120 },
+        body_ar: { type: "string", minLength: 1, maxLength: 2000 },
+        body_en: { type: "string", minLength: 1, maxLength: 2000 },
+        segment_id: { type: "string", format: "uuid" },
+      },
+      required: [
+        "name",
+        "channel",
+        "purpose",
+        "title_ar",
+        "title_en",
+        "body_ar",
+        "body_en",
+        "segment_id",
+      ],
+    },
+    permission: "marketing.create",
+    additionalPermissions: ["marketing.audience.read"],
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_targeted_campaign_draft",
+    requiresContext: "audience_segment_directory",
+    beforeExecute: (input, context) => {
+      const directory = context.audience_segment_directory as Record<
+        string,
+        unknown
+      >;
+      if (directory.complete !== true || directory.truncated === true) {
+        return "audience_segment_directory_truncated_refine_search";
+      }
+      const segments = Array.isArray(directory.segments)
+        ? directory.segments
+        : [];
+      const segment = segments.find((row) =>
+        row && typeof row === "object" &&
+        (row as Record<string, unknown>).id === input.segment_id
+      );
+      return segment
+        ? undefined
+        : "audience_segment_must_be_resolved_from_authorized_search";
+    },
+    args: (input) => ({
+      p_campaign: {
+        name: String(input.name).trim(),
+        channel: input.channel,
+        purpose: input.purpose,
+        title_ar: String(input.title_ar).trim(),
+        title_en: String(input.title_en).trim(),
+        body_ar: String(input.body_ar).trim(),
+        body_en: String(input.body_en).trim(),
+      },
+      p_segment_id: input.segment_id,
+    }),
+    makeConfirmation: (result, input, _executionInput, context) => {
+      const directory = context.audience_segment_directory as Record<
+        string,
+        unknown
+      >;
+      const segments = Array.isArray(directory.segments)
+        ? directory.segments
+        : [];
+      const segment = segments.find((row) =>
+        row && typeof row === "object" &&
+        (row as Record<string, unknown>).id === input.segment_id
+      ) as
+        | Record<string, unknown>
+        | undefined;
+      const preview = result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {};
+      return {
+        preview_id: preview.preview_id,
+        expires_at: preview.expires_at,
+        proposal: {
+          operation: "prepare_targeted_campaign_draft",
+          name: String(input.name).trim(),
+          channel: input.channel,
+          purpose: input.purpose,
+          title_ar: String(input.title_ar).trim(),
+          title_en: String(input.title_en).trim(),
+          body_ar: String(input.body_ar).trim(),
+          body_en: String(input.body_en).trim(),
+          segment_id: input.segment_id,
+          segment_name: segment?.name ?? preview.segment_name ?? "",
+          audience_scope: "selected_segment",
+          status_after_save: "draft",
+        },
+      };
+    },
+  },
+  {
+    name: "get_loyalty_overview",
+    description:
+      "Read the permission-checked loyalty program rule and deterministic program totals: member count, point balances, earned and redeemed points, rewards, and transactions. This is an aggregate overview and does not expose member records.",
+    parameters: { type: "object", additionalProperties: false, properties: {} },
+    permission: "loyalty.read",
+    risk: "read_only",
+    rpc: "admin_loyalty_overview",
+    args: () => ({}),
+  },
+  {
+    name: "get_abandoned_cart_metrics",
+    description:
+      "Read privacy-minimized counts of eligible active or abandoned carts in the caller's permitted branches, including a bounded branch comparison and stale-carts count. Customers and cart contents are not returned. Stale threshold defaults to 24 hours.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        min_age_hours: { type: "integer", minimum: 1, maximum: 720 },
+      },
+    },
+    permission: "orders.read",
+    risk: "read_only",
+    rpc: "admin_assistant_abandoned_cart_metrics",
+    args: (input) => ({ p_min_age_hours: input.min_age_hours ?? 24 }),
+  },
+  {
+    name: "get_subscription_metrics",
+    description:
+      "Read aggregate subscription health: current and expiring memberships, expired/cancelled/pending-payment counts, auto-renewals, new subscriptions, and unused active entitlements. Requires subscriptions.manage and never returns customer records, payment references, or mixed-currency totals.",
+    parameters: { type: "object", additionalProperties: false, properties: {} },
+    permission: "subscriptions.manage",
+    risk: "read_only",
+    rpc: "admin_assistant_subscription_metrics",
+    args: () => ({}),
+  },
+  {
+    name: "get_marketing_campaign_metrics",
+    description:
+      "Read marketing campaign lifecycle and aggregate delivery counts, including a bounded recent campaign list. Requires marketing.read. Results omit campaign/segment UUIDs, recipient identities, and recipient-level data.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: { limit: { type: "integer", minimum: 1, maximum: 50 } },
+    },
+    permission: "marketing.read",
+    risk: "read_only",
+    rpc: "admin_assistant_marketing_campaign_metrics",
+    args: (input) => ({ p_limit: input.limit ?? 20 }),
+  },
+  {
+    name: "search_audience_segments",
+    description:
+      "Search active customer audience segments by name or description. Returns bounded segment names, descriptions, type and condition count; criteria values and customer records are omitted. Requires marketing.audience.read.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        query: { type: "string", minLength: 1, maxLength: 100 },
+        limit: { type: "integer", minimum: 1, maximum: 50 },
+      },
+    },
+    permission: "marketing.audience.read",
+    risk: "read_only",
+    rpc: "admin_assistant_audience_segment_directory",
+    contextKey: "audience_segment_directory",
+    args: (input) => ({
+      p_search: input.query ?? null,
+      p_limit: input.limit ?? 30,
+    }),
+    normalizeResult: (result) => {
+      const source =
+        result && typeof result === "object" && !Array.isArray(result)
+          ? result as Record<string, unknown>
+          : {};
+      const rows = Array.isArray(source.segments) ? source.segments : [];
+      return {
+        total: typeof source.total === "number" ? source.total : rows.length,
+        truncated: source.truncated === true,
+        complete: source.complete === true && source.truncated !== true,
+        segments: projectRows(rows, [
+          "id",
+          "name",
+          "description",
+          "segment_type",
+          "updated_at",
+          "condition_count",
+        ], 50),
+      };
+    },
+  },
+  {
+    name: "get_notification_metrics",
+    description:
+      "Read authorized aggregate notification counts by read state, date, and type, plus reachable-device and 30-day push delivery totals and success rate. Requires notifications.read. Never returns notification text, customer IDs, device tokens, or individual delivery records.",
+    parameters: { type: "object", additionalProperties: false, properties: {} },
+    permission: "notifications.read",
+    risk: "read_only",
+    rpc: "admin_notification_metrics",
+    args: () => ({}),
+    normalizeResult: (result) => {
+      const value =
+        result && typeof result === "object" && !Array.isArray(result)
+          ? result as Record<string, unknown>
+          : {};
+      const count = (raw: unknown) =>
+        typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? raw : 0;
+      const byType = value.by_type && typeof value.by_type === "object" &&
+          !Array.isArray(value.by_type)
+        ? value.by_type as Record<string, unknown>
+        : {};
+      const push = value.push && typeof value.push === "object" &&
+          !Array.isArray(value.push)
+        ? value.push as Record<string, unknown>
+        : {};
+      return {
+        total: count(value.total),
+        unread: count(value.unread),
+        today: count(value.today),
+        this_month: count(value.this_month),
+        admin_sent: count(value.admin_sent),
+        admin_sent_month: count(value.admin_sent_month),
+        campaigns: count(value.campaigns),
+        order_status: count(byType.order_status),
+        promo: count(byType.promo),
+        system: count(byType.system),
+        loyalty: count(byType.loyalty),
+        subscription: count(byType.subscription),
+        customers_total: count(value.customers_total),
+        push_enabled_customers: count(value.push_enabled_customers),
+        reachable_customers: count(value.reachable_customers),
+        devices_total: count(value.devices_total),
+        push_sent_30d: count(push.sent),
+        push_failed_30d: count(push.failed),
+        push_skipped_30d: count(push.skipped),
+        push_invalid_token_30d: count(push.invalid_token),
+        push_success_rate: typeof value.push_success_rate === "number" &&
+            Number.isFinite(value.push_success_rate)
+          ? value.push_success_rate
+          : null,
+      };
+    },
+  },
+  {
+    name: "get_financial_reconciliation",
+    description:
+      "Read aggregate financial reconciliation for a required date window of at most 366 days, optionally scoped to a managed branch. Includes paid orders, invoice readiness and mismatch counts, VAT and net sales, refunds, and adjustments. Requires payments.read; returns no order identifiers or customer data.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        from: { type: "string", minLength: 10, maxLength: 40 },
+        until: { type: "string", minLength: 10, maxLength: 40 },
+        branch_id: { type: "string", format: "uuid" },
+      },
+      required: ["from", "until"],
+    },
+    permission: "payments.read",
+    risk: "read_only",
+    rpc: "admin_assistant_financial_reconciliation",
+    args: (input) => ({
+      p_from: input.from,
+      p_until: input.until,
+      p_branch_id: input.branch_id ?? null,
+    }),
+    normalizeResult: (result) => {
+      const root =
+        result && typeof result === "object" && !Array.isArray(result)
+          ? result as Record<string, unknown>
+          : {};
+      const section = (key: string) =>
+        root[key] && typeof root[key] === "object" && !Array.isArray(root[key])
+          ? root[key] as Record<string, unknown>
+          : {};
+      const orders = section("orders");
+      const docs = section("invoice_documents");
+      const refunds = section("refunds");
+      const adjustments = section("adjustments");
+      const sales = section("net_sales");
+      const numeric = (value: unknown) =>
+        typeof value === "number" && Number.isFinite(value) ? value : 0;
+      const vat = Array.isArray(root.vat_by_treatment)
+        ? root.vat_by_treatment.slice(0, 8).map((row) => {
+          const item = row && typeof row === "object"
+            ? row as Record<string, unknown>
+            : {};
+          return {
+            tax_treatment: typeof item.tax_treatment === "string"
+              ? item.tax_treatment.slice(0, 40)
+              : "unknown",
+            invoice_count: numeric(item.invoice_count),
+            taxable_base: numeric(item.taxable_base),
+            vat_amount: numeric(item.vat_amount),
+          };
+        })
+        : [];
+      return {
+        from: root.from,
+        until: root.until,
+        paid_count: numeric(orders.paid_count),
+        paid_total: numeric(orders.paid_total),
+        missing_invoice_count: numeric(orders.missing_invoice_count),
+        invoice_not_ready_count: numeric(docs.not_ready_count),
+        invoice_failed_count: numeric(docs.failed_count),
+        duplicate_invoice_order_count: numeric(
+          root.duplicate_invoice_order_count,
+        ),
+        payment_invoice_mismatch_count: numeric(
+          root.payment_invoice_mismatch_count,
+        ),
+        refund_requested_amount: numeric(refunds.requested_amount),
+        refund_confirmed_amount: numeric(refunds.confirmed_amount),
+        refund_pending_count: numeric(refunds.pending_count),
+        refund_failed_count: numeric(refunds.failed_count),
+        refund_over_reserved_count: numeric(refunds.over_reserved_count),
+        remaining_refundable_balance: numeric(
+          refunds.remaining_refundable_balance,
+        ),
+        credit_note_amount: numeric(adjustments.credit_note_amount),
+        credit_note_vat: numeric(adjustments.credit_note_vat),
+        debit_note_amount: numeric(adjustments.debit_note_amount),
+        debit_note_vat: numeric(adjustments.debit_note_vat),
+        invoice_gross: numeric(sales.invoice_gross),
+        invoice_taxable_base: numeric(sales.invoice_taxable_base),
+        invoice_vat: numeric(sales.invoice_vat),
+        net_taxable_sales: numeric(sales.net_taxable_sales),
+        net_vat: numeric(sales.net_vat),
+        vat_by_treatment: vat,
+      };
+    },
+  },
+  {
+    name: "search_banners",
+    description:
+      "Search the authorized bilingual banner directory by title or display location, optionally filtering published or draft banners. Returns at most 50 summaries with publication windows and linked product/category counts. Requires settings.write and omits image URLs and linked record identifiers.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        query: { type: "string", minLength: 1, maxLength: 100 },
+        limit: { type: "integer", minimum: 1, maximum: 50 },
+        is_published: { type: "boolean" },
+      },
+    },
+    permission: "settings.write",
+    risk: "read_only",
+    rpc: "admin_assistant_banner_directory",
+    contextKey: "banner_directory",
+    args: (input) => ({
+      p_search: input.query ?? null,
+      p_limit: input.limit ?? 20,
+      p_is_published: input.is_published ?? null,
+    }),
+    normalizeResult: (result) => {
+      const source =
+        result && typeof result === "object" && !Array.isArray(result)
+          ? result as Record<string, unknown>
+          : {};
+      const rows = Array.isArray(source.banners) ? source.banners : [];
+      return {
+        total: typeof source.total === "number" ? source.total : rows.length,
+        truncated: source.truncated === true,
+        complete: source.truncated !== true,
+        banners: projectRows(rows, [
+          "id",
+          "title_ar",
+          "title_en",
+          "subtitle_ar",
+          "subtitle_en",
+          "display_location",
+          "target_type",
+          "is_published",
+          "starts_at",
+          "ends_at",
+          "sort_order",
+          "linked_product_count",
+          "linked_category_count",
+        ], 50),
+      };
+    },
+  },
+  {
+    name: "prepare_banner_state",
+    description:
+      "Prepare a confirmation-gated publish or draft-state change for one exact banner returned by search_banners. Requires settings.write; the server binds preview to the current banner row, employee session and expiry, then verifies the saved publication state after confirmation.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        banner_id: { type: "string", format: "uuid" },
+        is_published: { type: "boolean" },
+      },
+      required: ["banner_id", "is_published"],
+    },
+    permission: "settings.write",
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_banner_state",
+    requiresContext: "banner_directory",
+    beforeExecute: (input, context) => {
+      const directory = context.banner_directory as Record<string, unknown>;
+      if (directory.complete !== true || directory.truncated === true) {
+        return "banner_directory_truncated_refine_search";
+      }
+      const rows = Array.isArray(directory.banners) ? directory.banners : [];
+      const banner = rows.find((row) =>
+        row && typeof row === "object" &&
+        (row as Record<string, unknown>).id === input.banner_id
+      ) as
+        | Record<string, unknown>
+        | undefined;
+      if (!banner) return "banner_must_be_resolved_from_authorized_search";
+      if (banner.is_published === input.is_published) {
+        return "banner_already_in_requested_publication_state";
+      }
+      return undefined;
+    },
+    args: (input) => ({
+      p_banner_id: input.banner_id,
+      p_is_published: input.is_published,
+    }),
+    makeConfirmation: (result, input, _executionInput, context) => {
+      const rows = (context.banner_directory as Record<string, unknown>)
+        .banners as Array<Record<string, unknown>>;
+      const banner = rows.find((row) => row.id === input.banner_id)!;
+      return {
+        ...(result && typeof result === "object"
+          ? Object.fromEntries(
+            ["preview_id", "expires_at"].filter((key) =>
+              key in (result as Record<string, unknown>)
+            ).map((key) => [key, (result as Record<string, unknown>)[key]]),
+          )
+          : {}),
+        proposal: {
+          operation: "prepare_banner_state",
+          banner_id: input.banner_id,
+          title_ar: banner.title_ar,
+          title_en: banner.title_en,
+          before_is_published: banner.is_published,
+          is_published: input.is_published,
+        },
+      };
+    },
+  },
   {
     name: "get_order_metrics",
     description:
@@ -21,15 +1022,18 @@ export const ADMIN_AGENT_TOOLS: AgentTool[] = [
       properties: {
         from: {
           type: "string",
+          format: "date-time",
           description:
             "ISO-8601 inclusive start; omit for the default 30 day window.",
         },
         until: {
           type: "string",
+          format: "date-time",
           description: "ISO-8601 exclusive end; omit for now.",
         },
         branch_id: {
           type: "string",
+          format: "uuid",
           description: "Optional branch UUID. Server verifies staff scope.",
         },
       },
@@ -41,6 +1045,112 @@ export const ADMIN_AGENT_TOOLS: AgentTool[] = [
       p_from: input.from ?? null,
       p_until: input.until ?? null,
       p_branch_id: input.branch_id ?? null,
+    }),
+  },
+  {
+    name: "get_product_performance",
+    description:
+      "Read deterministic sales performance by product from non-cancelled authorized orders. Use for best/weak product analysis; revenue is order-line sales before order-level discounts and is explicitly labeled.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        from: {
+          type: "string",
+          format: "date-time",
+          description: "Inclusive ISO-8601 start; default is 60 days ago.",
+        },
+        until: {
+          type: "string",
+          format: "date-time",
+          description: "Exclusive ISO-8601 end; default is now.",
+        },
+        branch_id: {
+          type: "string",
+          format: "uuid",
+          description: "Optional authorized branch UUID.",
+        },
+        limit: { type: "integer", minimum: 1, maximum: 100 },
+      },
+    },
+    permission: "orders.read",
+    risk: "read_only",
+    rpc: "admin_assistant_product_performance",
+    contextKey: "product_performance",
+    args: (input) => ({
+      p_from: input.from ?? null,
+      p_until: input.until ?? null,
+      p_branch_id: input.branch_id ?? null,
+      p_limit: input.limit ?? 20,
+    }),
+  },
+  {
+    name: "get_product_stock",
+    description:
+      "Read tracked menu-product stock and availability in one authorized branch. Use only product IDs returned by get_product_performance; stock permission and branch scope are checked again by the server.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        product_ids: {
+          type: "array",
+          minItems: 1,
+          maxItems: 30,
+          items: { type: "string", format: "uuid" },
+          description: "Product IDs from the prior product performance result.",
+        },
+        branch_id: { type: "string", format: "uuid" },
+      },
+      required: ["product_ids", "branch_id"],
+    },
+    permission: "inventory.read",
+    risk: "read_only",
+    rpc: "admin_assistant_product_stock",
+    requiresContext: "product_performance",
+    beforeExecute: (input, context) => {
+      const report = context.product_performance as
+        | Record<string, unknown>
+        | undefined;
+      const products = Array.isArray(report?.products) ? report.products : [];
+      const resolvedIds = new Set(
+        products.flatMap((row) =>
+          row && typeof row === "object" &&
+            typeof (row as Record<string, unknown>).product_id === "string"
+            ? [(row as Record<string, unknown>).product_id as string]
+            : []
+        ),
+      );
+      const requested = input.product_ids as string[];
+      return requested.every((id) => resolvedIds.has(id))
+        ? undefined
+        : "products_must_be_resolved_from_performance_report";
+    },
+    args: (input) => ({
+      p_product_ids: input.product_ids,
+      p_branch_id: input.branch_id,
+    }),
+  },
+  {
+    name: "search_categories",
+    description:
+      "Search the authenticated administrator's editable category directory by Arabic or English name. Use this instead of product catalog search for category-only access. Results are bounded and partial results must not be used for writes.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        query: { type: "string", minLength: 2, maxLength: 120 },
+        limit: { type: "integer", minimum: 1, maximum: 50 },
+      },
+      required: ["query"],
+    },
+    permission: "catalog.category.write",
+    risk: "read_only",
+    rpc: "admin_assistant_category_directory",
+    contextKey: "category_search",
+    args: (input) => ({
+      p_search: input.query,
+      p_limit: input.limit ?? 30,
+      p_category_id: null,
     }),
   },
   {
@@ -59,6 +1169,7 @@ export const ADMIN_AGENT_TOOLS: AgentTool[] = [
         },
         branch_id: {
           type: "string",
+          format: "uuid",
           description: "Optional branch UUID; server checks scope.",
         },
       },
@@ -67,6 +1178,7 @@ export const ADMIN_AGENT_TOOLS: AgentTool[] = [
     permission: "catalog.product.write",
     risk: "read_only",
     rpc: "admin_catalog_snapshot",
+    contextKey: "catalog_search",
     args: (input) => ({
       p_branch_id: input.branch_id ?? null,
       p_limit: 12,
@@ -75,14 +1187,743 @@ export const ADMIN_AGENT_TOOLS: AgentTool[] = [
     }),
   },
   {
+    name: "get_product_options",
+    description:
+      "Read the active modifier groups and selectable values effective for an exact product returned by search_catalog. Includes required selection rules, defaults, and each value's price delta. The server uses the same option-scope resolver as checkout.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        product_id: {
+          type: "string",
+          format: "uuid",
+          description: "Exact product UUID returned by search_catalog.",
+        },
+      },
+      required: ["product_id"],
+    },
+    permission: "catalog.product.write",
+    risk: "read_only",
+    rpc: "admin_assistant_product_options",
+    requiresContext: "catalog_search",
+    contextKey: "product_options",
+    beforeExecute: (input, context) => {
+      const catalog = context.catalog_search as
+        | Record<string, unknown>
+        | undefined;
+      const products = Array.isArray(catalog?.products) ? catalog.products : [];
+      if (
+        typeof catalog?.total === "number" && catalog.total > products.length
+      ) {
+        return "catalog_search_incomplete_narrow_the_search";
+      }
+      return products.some((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).id === input.product_id
+        )
+        ? undefined
+        : "product_must_be_resolved_from_catalog_search";
+    },
+    args: (input) => ({ p_product_id: input.product_id }),
+  },
+  {
+    name: "prepare_option_price_override",
+    description:
+      "Prepare a confirmation preview to change the price delta of one option value for one exact product returned by get_product_options. This affects that product only; other products and the shared group default remain unchanged. Do not use this for group-wide price changes.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        product_id: { type: "string", format: "uuid" },
+        value_id: { type: "string", format: "uuid" },
+        price_delta: { type: "number", minimum: -1000000, maximum: 1000000 },
+      },
+      required: ["product_id", "value_id", "price_delta"],
+    },
+    permission: "catalog.product.write",
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_option_price_override",
+    requiresContext: "product_options",
+    beforeExecute: (input, context) => {
+      const options = context.product_options as
+        | Record<string, unknown>
+        | undefined;
+      const product = options?.product && typeof options.product === "object"
+        ? options.product as Record<string, unknown>
+        : undefined;
+      const groups = Array.isArray(options?.groups) ? options.groups : [];
+      if (options?.truncated === true) {
+        return "product_option_results_truncated_refine_or_review_product_options";
+      }
+      if (product?.id !== input.product_id) {
+        return "product_must_be_resolved_from_current_option_lookup";
+      }
+      const foundValue = groups.some((rawGroup) =>
+        rawGroup && typeof rawGroup === "object" &&
+        Array.isArray((rawGroup as Record<string, unknown>).values) &&
+        ((rawGroup as Record<string, unknown>).values as unknown[]).some(
+          (rawValue) =>
+            rawValue && typeof rawValue === "object" &&
+            (rawValue as Record<string, unknown>).id === input.value_id,
+        )
+      );
+      return foundValue
+        ? undefined
+        : "option_value_must_be_resolved_from_product_options";
+    },
+    args: (input) => ({
+      p_product_id: input.product_id,
+      p_value_id: input.value_id,
+      p_price_delta: input.price_delta,
+    }),
+    makeConfirmation: (result, input, _executionInput, context) => {
+      const options = context.product_options as
+        | Record<string, unknown>
+        | undefined;
+      const product = options?.product && typeof options.product === "object"
+        ? options.product as Record<string, unknown>
+        : {};
+      const groups = Array.isArray(options?.groups) ? options.groups : [];
+      let group: Record<string, unknown> = {};
+      let value: Record<string, unknown> = {};
+      for (const rawGroup of groups) {
+        if (!rawGroup || typeof rawGroup !== "object") continue;
+        const candidate = rawGroup as Record<string, unknown>;
+        const values = Array.isArray(candidate.values) ? candidate.values : [];
+        const match = values.find((rawValue) =>
+          rawValue && typeof rawValue === "object" &&
+          (rawValue as Record<string, unknown>).id === input.value_id
+        );
+        if (match && typeof match === "object") {
+          group = candidate;
+          value = match as Record<string, unknown>;
+          break;
+        }
+      }
+      const preview = result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {};
+      return {
+        ...Object.fromEntries(
+          ["preview_id", "expires_at"].filter((key) => key in preview).map((
+            key,
+          ) => [key, preview[key]]),
+        ),
+        before: preview.before,
+        proposal: {
+          operation: "prepare_option_price_override",
+          product_id: input.product_id,
+          product_name_ar: preview.product_name_ar ?? product.name_ar ?? "",
+          product_name_en: preview.product_name_en ?? product.name_en ?? "",
+          value_id: input.value_id,
+          value_name_ar: preview.value_name_ar ?? value.name_ar ?? "",
+          value_name_en: preview.value_name_en ?? value.name_en ?? "",
+          group_id: preview.group_id ?? group.id,
+          group_name_ar: preview.group_name_ar ?? group.name_ar ?? "",
+          group_name_en: preview.group_name_en ?? group.name_en ?? "",
+          price_delta: input.price_delta,
+          scope: "this product only",
+        },
+      };
+    },
+  },
+  {
     name: "list_authorized_branches",
     description:
-      "List branches visible to the authenticated administrator, including their IDs and active status.",
+      "List only branches the authenticated administrator can manage, including IDs, names, codes, active status and daily opening/closing times. Also returns deterministic managed-branch counts and active delivery-zone coverage; for branch order totals use get_order_metrics. The directory reports truncation.",
     parameters: { type: "object", additionalProperties: false, properties: {} },
     permission: "settings.write",
     risk: "read_only",
-    rpc: "admin_branches",
+    rpc: "admin_assistant_managed_branches",
     args: () => ({}),
+  },
+  {
+    name: "search_delivery_zones",
+    description:
+      "Search delivery zones by Arabic or English name for branches the current administrator manages. Returns fee rules, minimum order, estimated time, active status, approximate coverage type and radius. Polygon coordinates and exact customer locations are never returned. Requires settings.write.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        query: { type: "string", minLength: 2, maxLength: 120 },
+        branch_id: { type: "string", format: "uuid" },
+        limit: { type: "integer", minimum: 1, maximum: 50 },
+      },
+      required: ["query"],
+    },
+    permission: "settings.write",
+    risk: "read_only",
+    rpc: "admin_assistant_delivery_zone_directory",
+    contextKey: "delivery_zone_search",
+    args: (input) => ({
+      p_search: input.query,
+      p_branch_id: input.branch_id ?? null,
+      p_limit: input.limit ?? 30,
+    }),
+    normalizeResult: (result) => {
+      if (!result || typeof result !== "object" || Array.isArray(result)) {
+        return { zones: [], total: 0, truncated: false };
+      }
+      const value = result as Record<string, unknown>;
+      const rawZones = Array.isArray(value.zones) ? value.zones : [];
+      const zones = rawZones.slice(0, 50).flatMap((raw) => {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+        const row = raw as Record<string, unknown>;
+        if (typeof row.id !== "string") return [];
+        return [{
+          id: row.id,
+          name_ar: typeof row.name_ar === "string" ? row.name_ar : "",
+          name_en: typeof row.name_en === "string" ? row.name_en : "",
+          delivery_fee: row.delivery_fee,
+          min_order_amount: row.min_order_amount,
+          estimated_minutes: row.estimated_minutes,
+          fee_method: row.fee_method,
+          fee_per_km: row.fee_per_km,
+          max_delivery_fee: row.max_delivery_fee,
+          free_delivery_over: row.free_delivery_over,
+          is_active: row.is_active === true,
+          coverage_type: row.coverage_type,
+          radius_km: row.radius_km,
+          branch_ids: Array.isArray(row.branch_ids)
+            ? row.branch_ids.slice(0, 20)
+            : [],
+          branch_names: Array.isArray(row.branch_names)
+            ? row.branch_names.slice(0, 20)
+            : [],
+        }];
+      });
+      return {
+        zones,
+        total: typeof value.total === "number" ? value.total : zones.length,
+        limit: typeof value.limit === "number" ? value.limit : zones.length,
+        truncated: value.truncated === true,
+        branch_id: typeof value.branch_id === "string" ? value.branch_id : null,
+      };
+    },
+  },
+  {
+    name: "list_managed_product_branches",
+    description:
+      "List only branches the current administrator can manage for catalog pricing. Use this to resolve a branch before preparing branch-specific product pricing changes.",
+    parameters: { type: "object", additionalProperties: false, properties: {} },
+    permission: "catalog.product.write",
+    risk: "read_only",
+    rpc: "admin_assistant_managed_product_branches",
+    contextKey: "managed_product_branches",
+    args: () => ({}),
+  },
+  {
+    name: "list_managed_settings_branches",
+    description:
+      "List at most 50 branches the authenticated staff member may manage under settings.write. Use this to resolve a branch before reading its pickup schedule. An incomplete directory must be refined in the branch editor.",
+    parameters: { type: "object", additionalProperties: false, properties: {} },
+    permission: "settings.write",
+    risk: "read_only",
+    rpc: "admin_assistant_managed_settings_branches",
+    contextKey: "managed_settings_branches",
+    args: () => ({}),
+    normalizeResult: (raw) => {
+      const value = raw && typeof raw === "object"
+        ? raw as Record<string, unknown>
+        : {};
+      return {
+        total: value.total,
+        complete: value.complete === true,
+        branches: projectRows(value.branches, [
+          "id",
+          "code",
+          "name_ar",
+          "name_en",
+          "is_active",
+        ], 50),
+      };
+    },
+  },
+  {
+    name: "get_branch_pickup_schedule",
+    description:
+      "Read weekly pickup windows and the next 31 days of exceptions for one exact branch returned by list_managed_settings_branches. Requires settings.write and managed branch scope. This is a read only schedule, not a claim that pickup slots are currently available.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: { branch_id: { type: "string", format: "uuid" } },
+      required: ["branch_id"],
+    },
+    permission: "settings.write",
+    risk: "read_only",
+    rpc: "admin_assistant_pickup_schedule",
+    requiresContext: "managed_settings_branches",
+    args: (input) => ({ p_branch_id: input.branch_id }),
+    normalizeResult: (raw) => {
+      const value = raw && typeof raw === "object"
+        ? raw as Record<string, unknown>
+        : {};
+      return {
+        branch_id: value.branch_id,
+        branch_name_ar: value.branch_name_ar,
+        branch_name_en: value.branch_name_en,
+        time_zone: value.time_zone,
+        windows_total: value.windows_total,
+        windows_complete: value.windows_complete === true,
+        windows: projectRows(value.windows, [
+          "weekday",
+          "opens_at",
+          "closes_at",
+          "slot_minutes",
+          "capacity",
+          "prep_minutes",
+          "enabled",
+        ], 50),
+        exceptions: projectRows(value.exceptions, [
+          "date",
+          "closed",
+          "opens_at",
+          "closes_at",
+          "slot_minutes",
+          "capacity",
+        ], 31),
+      };
+    },
+    beforeExecute: (input, context) => {
+      const directory = context.managed_settings_branches as
+        | Record<string, unknown>
+        | undefined;
+      if (directory?.complete !== true) return "branch_directory_incomplete";
+      const branches = Array.isArray(directory.branches)
+        ? directory.branches
+        : [];
+      return branches.some((item) =>
+          item && typeof item === "object" &&
+          (item as Record<string, unknown>).id === input.branch_id
+        )
+        ? undefined
+        : "branch_must_be_resolved_from_authorized_directory";
+    },
+  },
+  {
+    name: "prepare_delivery_zone_update",
+    description:
+      "Prepare a confirmation-gated update to the name, delivery fee rule, minimum order, ETA, active state, priority, or description of one exact delivery zone returned by search_delivery_zones. The requested branch must be listed for that zone. Geometry and other branches are preserved. Do not execute without explicit confirmation.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        zone_id: { type: "string", format: "uuid" },
+        branch_id: { type: "string", format: "uuid" },
+        changes: {
+          type: "object",
+          additionalProperties: false,
+          minProperties: 1,
+          properties: {
+            name_ar: { type: "string", minLength: 1, maxLength: 120 },
+            name_en: { type: "string", minLength: 1, maxLength: 120 },
+            delivery_fee: { type: "number", minimum: 0, maximum: 1000000 },
+            min_order_amount: { type: "number", minimum: 0, maximum: 1000000 },
+            estimated_minutes: { type: ["integer", "null"], minimum: 1 },
+            fee_method: { type: "string", enum: ["fixed", "per_km", "free"] },
+            fee_per_km: {
+              type: ["number", "null"],
+              minimum: 0,
+              maximum: 1000000,
+            },
+            max_delivery_fee: {
+              type: ["number", "null"],
+              minimum: 0,
+              maximum: 1000000,
+            },
+            free_delivery_over: {
+              type: ["number", "null"],
+              minimum: 0,
+              maximum: 1000000,
+            },
+            is_active: { type: "boolean" },
+            priority: { type: "integer", minimum: 0, maximum: 1000 },
+            description: { type: ["string", "null"], maxLength: 500 },
+          },
+        },
+      },
+      required: ["zone_id", "branch_id", "changes"],
+    },
+    permission: "settings.write",
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_delivery_zone_update",
+    requiresContext: "delivery_zone_search",
+    makeConfirmation: (result, input) => {
+      const source = result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {};
+      const sourceProposal =
+        source.proposal && typeof source.proposal === "object"
+          ? source.proposal as Record<string, unknown>
+          : {};
+      return {
+        ...source,
+        proposal: {
+          ...sourceProposal,
+          operation: "prepare_delivery_zone_update",
+          zone_id: input.zone_id,
+          branch_id: input.branch_id,
+          changes: sourceProposal.changes ?? input.changes,
+        },
+      };
+    },
+    beforeExecute: (input, context) => {
+      const result = context.delivery_zone_search as
+        | Record<string, unknown>
+        | undefined;
+      const zones = Array.isArray(result?.zones) ? result.zones : [];
+      if (
+        result?.truncated === true ||
+        (typeof result?.total === "number" && result.total > zones.length)
+      ) return "delivery_zone_search_incomplete_refine_query";
+      const zone = zones.find((item) =>
+        item && typeof item === "object" &&
+        (item as Record<string, unknown>).id === input.zone_id
+      ) as Record<string, unknown> | undefined;
+      if (!zone) return "delivery_zone_must_be_resolved_from_search";
+      if (
+        !Array.isArray(zone.branch_ids) ||
+        !zone.branch_ids.includes(input.branch_id)
+      ) return "delivery_zone_branch_must_be_resolved_from_search";
+      const changes = input.changes;
+      return changes && typeof changes === "object" &&
+          !Array.isArray(changes) && Object.keys(changes).length > 0
+        ? undefined
+        : "provide_delivery_zone_changes";
+    },
+    args: (input) => ({
+      p_zone_id: input.zone_id,
+      p_branch_id: input.branch_id,
+      p_changes: input.changes,
+    }),
+  },
+  {
+    name: "prepare_branch_discount",
+    description:
+      "Prepare a confirmation-gated branch-specific discount change for an exact product returned by search_catalog and a branch returned by list_managed_product_branches. This updates only discount fields, preserves branch price and availability, and keeps existing discount dates unless the user changes or explicitly clears them. Never execute without explicit user confirmation.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        product_id: { type: "string", format: "uuid" },
+        branch_id: { type: "string", format: "uuid" },
+        discount_percentage: { type: "number", minimum: 0, maximum: 100 },
+        clear_discount: { type: "boolean" },
+        discount_starts_at: { type: "string", format: "date-time" },
+        discount_ends_at: { type: "string", format: "date-time" },
+        clear_discount_starts_at: { type: "boolean" },
+        clear_discount_ends_at: { type: "boolean" },
+        use_general_discount: { type: "boolean" },
+      },
+      required: ["product_id", "branch_id", "use_general_discount"],
+    },
+    permission: "catalog.product.write",
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_branch_discount",
+    requiresContext: "catalog_search",
+    beforeExecute: (input, context) => {
+      const catalog = context.catalog_search as
+        | Record<string, unknown>
+        | undefined;
+      const products = Array.isArray(catalog?.products) ? catalog.products : [];
+      if (
+        typeof catalog?.total === "number" && catalog.total > products.length
+      ) {
+        return "catalog_search_incomplete_narrow_the_search";
+      }
+      if (
+        !products.some((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).id === input.product_id
+        )
+      ) return "product_must_be_resolved_from_catalog_search";
+
+      const branches = context.managed_product_branches;
+      if (
+        !Array.isArray(branches) ||
+        !branches.some((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).id === input.branch_id
+        )
+      ) return "branch_must_be_resolved_from_managed_branches";
+      const clear = input.clear_discount === true;
+      if (clear === (typeof input.discount_percentage === "number")) {
+        return "provide_discount_percentage_or_clear_discount";
+      }
+      if (
+        (input.clear_discount_starts_at === true &&
+          typeof input.discount_starts_at === "string") ||
+        (input.clear_discount_ends_at === true &&
+          typeof input.discount_ends_at === "string")
+      ) return "cannot_set_and_clear_the_same_discount_date";
+      if (
+        typeof input.discount_starts_at === "string" &&
+        typeof input.discount_ends_at === "string" &&
+        Date.parse(input.discount_ends_at) <=
+          Date.parse(input.discount_starts_at)
+      ) return "discount_end_must_follow_start";
+      return undefined;
+    },
+    args: (input) => ({
+      p_product_id: input.product_id,
+      p_branch_id: input.branch_id,
+      p_discount_percentage: input.clear_discount === true
+        ? null
+        : input.discount_percentage,
+      p_discount_starts_at: input.discount_starts_at ?? null,
+      p_discount_ends_at: input.discount_ends_at ?? null,
+      p_use_general_discount: input.use_general_discount,
+      p_clear_discount_starts_at: input.clear_discount_starts_at === true,
+      p_clear_discount_ends_at: input.clear_discount_ends_at === true,
+    }),
+    makeConfirmation: (result, input, _executionInput, context) => {
+      const branches = context.managed_product_branches;
+      const branch = Array.isArray(branches)
+        ? branches.find((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).id === input.branch_id
+        ) as Record<string, unknown> | undefined
+        : undefined;
+      const products =
+        (context.catalog_search as Record<string, unknown> | undefined)
+          ?.products;
+      const product = Array.isArray(products)
+        ? products.find((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).id === input.product_id
+        ) as Record<string, unknown> | undefined
+        : undefined;
+      const preview = result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {};
+      return {
+        ...Object.fromEntries(
+          ["preview_id", "expires_at"].filter((key) => key in preview).map((
+            key,
+          ) => [key, preview[key]]),
+        ),
+        before: preview.before,
+        proposal: {
+          operation: "prepare_branch_discount",
+          product_id: input.product_id,
+          product_name: product?.name_ar ?? product?.name_en ?? "",
+          branch_id: input.branch_id,
+          branch_name_ar: branch?.name_ar ?? "",
+          branch_name_en: branch?.name_en ?? "",
+          discount_percentage: input.clear_discount === true
+            ? null
+            : input.discount_percentage,
+          discount_starts_at:
+            (preview.proposal as Record<string, unknown> | undefined)
+              ?.discount_starts_at ?? null,
+          discount_ends_at:
+            (preview.proposal as Record<string, unknown> | undefined)
+              ?.discount_ends_at ?? null,
+          use_general_discount: input.use_general_discount,
+        },
+      };
+    },
+  },
+  {
+    name: "prepare_branch_availability",
+    description:
+      "Prepare a confirmation-gated availability change for one exact product found by search_catalog at one branch returned by list_managed_product_branches. This changes availability at that branch only. Do not use it to change global product activation or inventory stock.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        product_id: { type: "string", format: "uuid" },
+        branch_id: { type: "string", format: "uuid" },
+        is_available: { type: "boolean" },
+      },
+      required: ["product_id", "branch_id", "is_available"],
+    },
+    permission: "catalog.product.write",
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_branch_availability",
+    requiresContext: "catalog_search",
+    beforeExecute: (input, context) => {
+      const catalog = context.catalog_search as
+        | Record<string, unknown>
+        | undefined;
+      const products = Array.isArray(catalog?.products) ? catalog.products : [];
+      if (
+        typeof catalog?.total === "number" && catalog.total > products.length
+      ) {
+        return "catalog_search_incomplete_narrow_the_search";
+      }
+      if (
+        !products.some((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).id === input.product_id
+        )
+      ) {
+        return "product_must_be_resolved_from_catalog_search";
+      }
+      const branches = context.managed_product_branches;
+      if (
+        !Array.isArray(branches) ||
+        !branches.some((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).id === input.branch_id
+        )
+      ) return "branch_must_be_resolved_from_managed_branches";
+      if (typeof input.is_available !== "boolean") {
+        return "branch_availability_must_be_boolean";
+      }
+      return undefined;
+    },
+    args: (input) => ({
+      p_product_id: input.product_id,
+      p_branch_id: input.branch_id,
+      p_is_available: input.is_available,
+    }),
+    makeConfirmation: (result, input, _executionInput, context) => {
+      const preview = result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {};
+      const products =
+        (context.catalog_search as Record<string, unknown> | undefined)
+          ?.products;
+      const product = Array.isArray(products)
+        ? products.find((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).id === input.product_id
+        ) as Record<string, unknown> | undefined
+        : undefined;
+      const branches = context.managed_product_branches;
+      const branch = Array.isArray(branches)
+        ? branches.find((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).id === input.branch_id
+        ) as Record<string, unknown> | undefined
+        : undefined;
+      return {
+        preview_id: preview.preview_id,
+        expires_at: preview.expires_at,
+        before: preview.before,
+        proposal: {
+          operation: "prepare_branch_availability",
+          product_id: input.product_id,
+          product_name_ar: product?.name_ar ?? "",
+          product_name_en: product?.name_en ?? "",
+          branch_id: input.branch_id,
+          branch_name_ar: branch?.name_ar ?? preview.branch_name_ar ?? "",
+          branch_name_en: branch?.name_en ?? preview.branch_name_en ?? "",
+          is_available: input.is_available,
+          scope: "this branch only",
+        },
+      };
+    },
+  },
+  {
+    name: "prepare_branch_product_price",
+    description:
+      "Prepare a confirmation-gated branch-specific product price override for one exact product from search_catalog and branch from list_managed_product_branches. Provide price_override for a numeric price, or clear_override true to restore the product's base price. Changes only the selected branch and never changes discounts, availability, or global base price.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        product_id: { type: "string", format: "uuid" },
+        branch_id: { type: "string", format: "uuid" },
+        price_override: { type: "number", minimum: 0, maximum: 1000000 },
+        clear_override: { type: "boolean" },
+      },
+      required: ["product_id", "branch_id"],
+    },
+    permission: "catalog.product.write",
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_branch_price",
+    requiresContext: "catalog_search",
+    beforeExecute: (input, context) => {
+      const catalog = context.catalog_search as
+        | Record<string, unknown>
+        | undefined;
+      const products = Array.isArray(catalog?.products) ? catalog.products : [];
+      if (
+        typeof catalog?.total === "number" && catalog.total > products.length
+      ) {
+        return "catalog_search_incomplete_narrow_the_search";
+      }
+      const product = products.find((row) =>
+        row && typeof row === "object" &&
+        (row as Record<string, unknown>).id === input.product_id
+      ) as Record<string, unknown> | undefined;
+      if (!product) return "product_must_be_resolved_from_catalog_search";
+      if (product.is_active === false) {
+        return "product_must_be_active_for_branch_pricing";
+      }
+      const branches = context.managed_product_branches;
+      if (
+        !Array.isArray(branches) ||
+        !branches.some((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).id === input.branch_id
+        )
+      ) return "branch_must_be_resolved_from_managed_branches";
+      const clearing = input.clear_override === true;
+      if (clearing === (typeof input.price_override === "number")) {
+        return "provide_price_override_or_clear_override";
+      }
+      if (
+        typeof input.price_override === "number" &&
+        Math.abs(
+            input.price_override * 100 - Math.round(input.price_override * 100),
+          ) > 1e-7
+      ) {
+        return "branch_price_supports_at_most_two_decimal_places";
+      }
+      return undefined;
+    },
+    args: (input) => ({
+      p_product_id: input.product_id,
+      p_branch_id: input.branch_id,
+      p_price_override: input.clear_override === true
+        ? null
+        : input.price_override,
+      p_clear_override: input.clear_override === true,
+    }),
+    makeConfirmation: (result, input, _executionInput, context) => {
+      const preview = result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {};
+      const products =
+        (context.catalog_search as Record<string, unknown> | undefined)
+          ?.products;
+      const product = Array.isArray(products)
+        ? products.find((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).id === input.product_id
+        ) as Record<string, unknown> | undefined
+        : undefined;
+      const branches = context.managed_product_branches;
+      const branch = Array.isArray(branches)
+        ? branches.find((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).id === input.branch_id
+        ) as Record<string, unknown> | undefined
+        : undefined;
+      return {
+        preview_id: preview.preview_id,
+        expires_at: preview.expires_at,
+        before: preview.before,
+        proposal: {
+          operation: "prepare_branch_product_price",
+          product_id: input.product_id,
+          product_name_ar: product?.name_ar ?? "",
+          product_name_en: product?.name_en ?? "",
+          branch_id: input.branch_id,
+          branch_name_ar: branch?.name_ar ?? preview.branch_name_ar ?? "",
+          branch_name_en: branch?.name_en ?? preview.branch_name_en ?? "",
+          base_price: preview.base_price,
+          price_override: input.clear_override === true
+            ? null
+            : input.price_override,
+          effective_price: preview.effective_price,
+          scope: "this branch only",
+        },
+      };
+    },
   },
   {
     name: "prepare_product_creation",
@@ -94,9 +1935,10 @@ export const ADMIN_AGENT_TOOLS: AgentTool[] = [
       properties: {
         name_ar: { type: "string", minLength: 1, maxLength: 160 },
         name_en: { type: "string", maxLength: 160 },
-        base_price: { type: "number", minimum: 0 },
+        base_price: { type: "number", minimum: 0, maximum: 1000000 },
         category_id: {
           type: "string",
+          format: "uuid",
           description: "Category UUID from search_catalog results.",
         },
         description_ar: { type: "string", maxLength: 2000 },
@@ -107,6 +1949,33 @@ export const ADMIN_AGENT_TOOLS: AgentTool[] = [
     permission: "catalog.product.write",
     risk: "write_preview",
     rpc: "admin_assistant_prepare_product",
+    requiresContext: "catalog_search",
+    beforeExecute: (input, context) => {
+      const catalog = context.catalog_search as
+        | Record<string, unknown>
+        | undefined;
+      const products = Array.isArray(catalog?.products) ? catalog.products : [];
+      if (
+        typeof catalog?.total === "number" && catalog.total > products.length
+      ) return "catalog_search_incomplete_narrow_the_search";
+      const names = [input.name_ar, input.name_en]
+        .map(normalizeProductName).filter(Boolean);
+      return products.some((row) => {
+          if (!row || typeof row !== "object") return false;
+          const product = row as Record<string, unknown>;
+          return names.includes(normalizeProductName(product.name_ar)) ||
+            names.includes(normalizeProductName(product.name_en));
+        })
+        ? "possible_duplicate_product_found"
+        : undefined;
+    },
+    makeConfirmation: (result, input, _executionInput, context) => ({
+      ...(result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {}),
+      proposal: { operation: "prepare_product_creation", ...input },
+      resolved_category_name: selectedCategoryName(input.category_id, context),
+    }),
     args: (input) => ({
       p_product_id: null,
       p_branch_id: null,
@@ -133,16 +2002,366 @@ export const ADMIN_AGENT_TOOLS: AgentTool[] = [
     }),
   },
   {
+    name: "prepare_product_update",
+    description:
+      "Prepare an update preview for a product found by search_catalog. Supply the exact product_id from search results and only the fields the user requested to change. The server merges the patch with the verified current product record. This does not save until the user confirms.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        product_id: {
+          type: "string",
+          format: "uuid",
+          description: "Exact product UUID from search_catalog.",
+        },
+        changes: {
+          type: "object",
+          minProperties: 1,
+          additionalProperties: false,
+          properties: {
+            name_ar: { type: "string", minLength: 1, maxLength: 160 },
+            name_en: { type: "string", maxLength: 160 },
+            base_price: { type: "number", minimum: 0, maximum: 1000000 },
+            category_id: { type: "string", format: "uuid" },
+            is_active: { type: "boolean" },
+            description_ar: { type: "string", maxLength: 2000 },
+            description_en: { type: "string", maxLength: 2000 },
+          },
+          required: [],
+        },
+      },
+      required: ["product_id", "changes"],
+    },
+    permission: "catalog.product.write",
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_product",
+    requiresContext: "catalog_search",
+    beforeExecute: (input, context) => {
+      const catalog = context.catalog_search as
+        | Record<string, unknown>
+        | undefined;
+      const products = Array.isArray(catalog?.products) ? catalog.products : [];
+      const matches = products.filter((row) =>
+        !!row && typeof row === "object" &&
+        (row as Record<string, unknown>).id === input.product_id
+      );
+      return matches.length === 1
+        ? undefined
+        : "product_not_uniquely_resolved_by_search";
+    },
+    prepareInput: (input, context) => {
+      const catalog = context.catalog_search as Record<string, unknown>;
+      const products = catalog.products as Array<Record<string, unknown>>;
+      const current = products.find((row) => row.id === input.product_id)!;
+      return { ...input, __current_product: current };
+    },
+    makeConfirmation: (result, input, executionInput, context) => {
+      const current = executionInput.__current_product as Record<
+        string,
+        unknown
+      >;
+      const changes = input.changes as Record<string, unknown>;
+      const categoryId = changes.category_id;
+      return {
+        ...(result && typeof result === "object"
+          ? result as Record<string, unknown>
+          : {}),
+        proposal: {
+          operation: "prepare_product_update",
+          product_id: input.product_id,
+          changes,
+          lookup_name: current.name_ar,
+          before: Object.fromEntries(
+            Object.keys(changes).map((key) => [key, current[key]]),
+          ),
+          before_category_name: current.category_name_ar ??
+            current.category_name_en,
+        },
+        resolved_category_name: categoryId === undefined
+          ? current.category_name_ar ?? current.category_name_en ?? null
+          : selectedCategoryName(categoryId, context),
+      };
+    },
+    args: (input) => {
+      const current = input.__current_product as Record<string, unknown>;
+      const changes = input.changes as Record<string, unknown>;
+      const payload = { ...current, ...changes };
+      delete payload.id;
+      delete payload.category_name_ar;
+      delete payload.category_name_en;
+      delete payload.stock_quantity;
+      return {
+        p_product_id: input.product_id,
+        p_branch_id: null,
+        p_payload: payload,
+      };
+    },
+  },
+  {
+    name: "prepare_category_update",
+    description:
+      "Prepare changes to one exact category returned by search_categories. Only send fields the user requested; omitted fields are preserved. This is confirmation-gated and never changes category activation.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        category_id: { type: "string", format: "uuid" },
+        changes: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            name_ar: { type: "string", minLength: 1, maxLength: 120 },
+            name_en: { type: "string", minLength: 1, maxLength: 120 },
+            description_ar: { type: "string", maxLength: 1000 },
+            description_en: { type: "string", maxLength: 1000 },
+          },
+          minProperties: 1,
+        },
+      },
+      required: ["category_id", "changes"],
+    },
+    permission: "catalog.category.write",
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_category",
+    requiresContext: "category_search",
+    beforeExecute: (input, context) => {
+      const result = context.category_search as Record<string, unknown>;
+      const categories = Array.isArray(result.categories)
+        ? result.categories
+        : [];
+      if (
+        result.truncated === true ||
+        (typeof result.total === "number" && result.total > categories.length)
+      ) {
+        return "category_search_incomplete_refine_query";
+      }
+      const category = categories.find((row) =>
+        row && typeof row === "object" &&
+        (row as Record<string, unknown>).id === input.category_id
+      ) as Record<string, unknown> | undefined;
+      if (!category) return "category_must_be_resolved_from_category_search";
+      const changes = input.changes as Record<string, unknown>;
+      if (
+        !changes || typeof changes !== "object" ||
+        Object.keys(changes).length === 0
+      ) {
+        return "provide_at_least_one_category_change";
+      }
+      for (
+        const key of ["name_ar", "name_en", "description_ar", "description_en"]
+      ) {
+        if (
+          key in changes && typeof changes[key] === "string" &&
+          changes[key].length > (key.startsWith("description") ? 1000 : 120)
+        ) {
+          return "category_field_too_long";
+        }
+      }
+      if (
+        ("name_ar" in changes && !(changes["name_ar"] as string).trim()) ||
+        ("name_en" in changes && !(changes["name_en"] as string).trim())
+      ) {
+        return "category_name_cannot_be_empty";
+      }
+      return undefined;
+    },
+    prepareInput: (input, context) => {
+      const result = context.category_search as Record<string, unknown>;
+      const categories = Array.isArray(result.categories)
+        ? result.categories
+        : [];
+      const category = categories.find((row) =>
+        row && typeof row === "object" &&
+        (row as Record<string, unknown>).id === input.category_id
+      ) as Record<string, unknown>;
+      const changes = input.changes as Record<string, unknown>;
+      const fields = ["name_ar", "name_en", "description_ar", "description_en"];
+      const payload = Object.fromEntries(fields.map((field) => {
+        const value = field in changes ? changes[field] : category[field];
+        return [
+          field,
+          field.startsWith("name_") && typeof value === "string"
+            ? value.trim()
+            : typeof value === "string"
+            ? value.trim()
+            : "",
+        ];
+      }));
+      return { category_id: input.category_id, payload, changes };
+    },
+    args: (input) => ({
+      p_category_id: input.category_id,
+      p_payload: input.payload,
+    }),
+    makeConfirmation: (result, input, executionInput) => {
+      const preview = result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {};
+      const oldValues =
+        preview.old_values && typeof preview.old_values === "object"
+          ? preview.old_values as Record<string, unknown>
+          : {};
+      const payload = executionInput.payload as Record<string, unknown>;
+      const expectedFields: Record<string, unknown> = {
+        ...payload,
+        description_ar: payload.description_ar === ""
+          ? null
+          : payload.description_ar,
+        description_en: payload.description_en === ""
+          ? null
+          : payload.description_en,
+      };
+      return {
+        preview_id: preview.preview_id,
+        expires_at: preview.expires_at,
+        before: oldValues,
+        proposal: {
+          operation: "prepare_category_update",
+          category_id: input.category_id,
+          changes: input.changes,
+          expected_fields: expectedFields,
+          name_ar: expectedFields.name_ar,
+          name_en: expectedFields.name_en,
+        },
+      };
+    },
+  },
+  {
+    name: "prepare_category_state",
+    description:
+      "Prepare a confirmation-gated activation or deactivation for one exact category returned by search_categories. This changes category visibility state only and never edits category names or product availability.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        category_id: { type: "string", format: "uuid" },
+        is_active: { type: "boolean" },
+      },
+      required: ["category_id", "is_active"],
+    },
+    permission: "catalog.category.write",
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_category_state",
+    requiresContext: "category_search",
+    beforeExecute: (input, context) => {
+      const result = context.category_search as Record<string, unknown>;
+      const categories = Array.isArray(result.categories)
+        ? result.categories
+        : [];
+      if (
+        result.truncated === true ||
+        (typeof result.total === "number" && result.total > categories.length)
+      ) {
+        return "category_search_incomplete_refine_query";
+      }
+      const category = categories.find((row) =>
+        row && typeof row === "object" &&
+        (row as Record<string, unknown>).id === input.category_id
+      ) as Record<string, unknown> | undefined;
+      if (!category) return "category_must_be_resolved_from_category_search";
+      if (category.is_active === input.is_active) {
+        return "category_already_in_requested_state";
+      }
+      return undefined;
+    },
+    args: (input) => ({
+      p_category_id: input.category_id,
+      p_is_active: input.is_active,
+    }),
+    makeConfirmation: (result, input, _executionInput, context) => {
+      const preview = result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {};
+      const categories = (context.category_search as Record<string, unknown>)
+        ?.categories;
+      const category = Array.isArray(categories)
+        ? categories.find((row) =>
+          row && typeof row === "object" &&
+          (row as Record<string, unknown>).id === input.category_id
+        ) as Record<string, unknown> | undefined
+        : undefined;
+      return {
+        preview_id: preview.preview_id,
+        expires_at: preview.expires_at,
+        proposal: {
+          operation: "prepare_category_state",
+          category_id: input.category_id,
+          name_ar: category?.name_ar ?? preview.name_ar ?? "",
+          name_en: category?.name_en ?? preview.name_en ?? "",
+          before_is_active: preview.before_is_active,
+          is_active: input.is_active,
+        },
+      };
+    },
+  },
+  {
+    name: "prepare_category_creation",
+    description:
+      "Prepare a new category preview using the existing category business operation. Search the catalog first to check for duplicate category names. This does not save until the user confirms.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        name_ar: { type: "string", minLength: 1, maxLength: 120 },
+        name_en: { type: "string", minLength: 1, maxLength: 120 },
+        description_ar: { type: "string", maxLength: 1000 },
+        description_en: { type: "string", maxLength: 1000 },
+      },
+      required: ["name_ar", "name_en"],
+    },
+    permission: "catalog.category.write",
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_category",
+    requiresContext: "catalog_search",
+    beforeExecute: (input, context) => {
+      const catalog = context.catalog_search as Record<string, unknown>;
+      const categories = Array.isArray(catalog.categories)
+        ? catalog.categories
+        : [];
+      const names = [input.name_ar, input.name_en].map(normalizeProductName)
+        .filter(Boolean);
+      return categories.some((row) => {
+          if (!row || typeof row !== "object") return false;
+          const category = row as Record<string, unknown>;
+          return names.includes(normalizeProductName(category.name_ar)) ||
+            names.includes(normalizeProductName(category.name_en));
+        })
+        ? "possible_duplicate_category_found"
+        : undefined;
+    },
+    makeConfirmation: (result, input) => ({
+      ...(result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {}),
+      proposal: {
+        operation: "prepare_category_creation",
+        ...input,
+        description_ar: input.description_ar ?? null,
+        description_en: input.description_en ?? null,
+      },
+    }),
+    args: (input) => ({
+      p_category_id: null,
+      p_payload: {
+        name_ar: input.name_ar,
+        name_en: input.name_en,
+        description_ar: input.description_ar ?? null,
+        description_en: input.description_en ?? null,
+      },
+    }),
+  },
+  {
     name: "get_payment_metrics",
     description: "Read authorized aggregate payment metrics for a time window.",
     parameters: {
       type: "object",
       additionalProperties: false,
       properties: {
-        from: { type: "string" },
-        until: { type: "string" },
+        from: { type: "string", format: "date-time" },
+        until: { type: "string", format: "date-time" },
         branch_id: {
           type: "string",
+          format: "uuid",
           description: "Optional branch UUID; server checks scope.",
         },
       },
@@ -166,6 +2385,7 @@ export const ADMIN_AGENT_TOOLS: AgentTool[] = [
       properties: {
         branch_id: {
           type: "string",
+          format: "uuid",
           description: "Optional branch UUID; server checks scope.",
         },
       },
@@ -174,6 +2394,174 @@ export const ADMIN_AGENT_TOOLS: AgentTool[] = [
     risk: "read_only",
     rpc: "admin_assistant_dining_summary",
     args: (input) => ({ p_branch_id: input.branch_id ?? null }),
+  },
+  {
+    name: "list_kitchen_branches",
+    description:
+      "List branches on the authenticated kitchen board, including IDs, names and active status. Use this directory to resolve a requested branch before kitchen metrics.",
+    parameters: { type: "object", additionalProperties: false, properties: {} },
+    permission: "kitchen.read",
+    risk: "read_only",
+    rpc: "admin_kitchen_filters",
+    contextKey: "kitchen_branches",
+    args: () => ({}),
+    normalizeResult: (result) => {
+      const source = result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {};
+      const raw = Array.isArray(source.branches) ? source.branches : [];
+      return {
+        complete: raw.length <= 100,
+        branches: raw.slice(0, 100).flatMap((value) => {
+          if (!value || typeof value !== "object") return [];
+          const row = value as Record<string, unknown>;
+          if (typeof row.id !== "string") return [];
+          return [{
+            id: row.id,
+            code: typeof row.code === "string" ? row.code : "",
+            name_ar: typeof row.name_ar === "string" ? row.name_ar : "",
+            name_en: typeof row.name_en === "string" ? row.name_en : "",
+            is_active: row.is_active === true,
+          }];
+        }),
+      };
+    },
+  },
+  {
+    name: "get_kitchen_board",
+    description:
+      "Read up to 30 current kitchen tickets with order numbers, queue status, timestamps and item/ready counts, optionally for one managed branch. Customer names, notes, item options and internal ticket IDs are omitted. This is a live board, not historical analysis.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        branch_id: {
+          type: "string",
+          format: "uuid",
+          description: "Optional branch UUID from list_kitchen_branches.",
+        },
+        limit: { type: "integer", minimum: 1, maximum: 30 },
+      },
+    },
+    permission: "kitchen.read",
+    risk: "read_only",
+    rpc: "admin_kitchen_board",
+    args: (input) => ({
+      p_branch_id: input.branch_id ?? null,
+      p_search: null,
+      p_limit: input.limit ?? 20,
+    }),
+    beforeExecute: (input, context) => {
+      if (input.branch_id === undefined) return undefined;
+      const directory = context.kitchen_branches as
+        | { branches?: Array<{ id?: string }> }
+        | undefined;
+      return directory?.branches?.some((row) => row.id === input.branch_id)
+        ? undefined
+        : "branch_not_in_kitchen_directory";
+    },
+  },
+  {
+    name: "prepare_kitchen_ticket_status",
+    description:
+      "Prepare a confirmation-gated forward kitchen transition for one exact order number: queued to preparing, preparing to ready, or ready to completed. The action can also change the linked order and its kitchen item statuses. The server checks kitchen.read, kitchen.manage, branch scope, session, transition and current state. Never execute without explicit confirmation; recalls and item-level changes are not supported by this tool.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        order_number: { type: "string", minLength: 2, maxLength: 80 },
+        target_status: {
+          type: "string",
+          enum: ["preparing", "ready", "completed"],
+        },
+      },
+      required: ["order_number", "target_status"],
+    },
+    permission: "kitchen.manage",
+    additionalPermissions: ["kitchen.read"],
+    risk: "write_preview",
+    rpc: "admin_assistant_prepare_kitchen_ticket_status",
+    args: (input) => ({
+      p_order_number: input.order_number,
+      p_target_status: input.target_status,
+    }),
+    makeConfirmation: (result, input) => ({
+      ...(result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {}),
+      proposal: {
+        operation: "prepare_kitchen_ticket_status",
+        order_number: result && typeof result === "object" &&
+            typeof (result as Record<string, unknown>).order_number === "string"
+          ? (result as Record<string, unknown>).order_number
+          : input.order_number,
+        target_status: input.target_status,
+      },
+    }),
+  },
+  {
+    name: "get_kitchen_metrics",
+    description:
+      "Read the authorized kitchen queue: queued, preparing, ready, late, completed today, oldest wait and average preparation minutes. Optionally scope to one managed branch. These are live queue metrics, not a historical trend.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        branch_id: {
+          type: "string",
+          format: "uuid",
+          description:
+            "Optional branch UUID; the kitchen RPC checks branch scope.",
+        },
+      },
+    },
+    permission: "kitchen.read",
+    risk: "read_only",
+    rpc: "admin_kitchen_metrics",
+    args: (input) => ({ p_branch_id: input.branch_id ?? null }),
+    beforeExecute: (input, context) => {
+      if (input.branch_id === undefined) return undefined;
+      const directory = context.kitchen_branches as
+        | { branches?: Array<{ id?: string }> }
+        | undefined;
+      return directory?.branches?.some((row) => row.id === input.branch_id)
+        ? undefined
+        : "branch_not_in_kitchen_directory";
+    },
+  },
+  {
+    name: "get_review_metrics",
+    description:
+      "Read authorized product-review totals, average rating, low ratings, publication state and 1-to-5 rating distribution. This is a global review summary with no branch filter.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {},
+    },
+    permission: "reviews.moderate",
+    risk: "read_only",
+    rpc: "admin_review_metrics",
+    args: () => ({}),
+  },
+  {
+    name: "get_product_review_performance",
+    description:
+      "Read bounded per-product review counts, low ratings, average rating, publication and verified-purchase counts. Optional literal product-name search. This is global across branches and contains no review text or customer identity.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        query: { type: "string", minLength: 2, maxLength: 120 },
+        limit: { type: "integer", minimum: 1, maximum: 20 },
+      },
+    },
+    permission: "reviews.moderate",
+    risk: "read_only",
+    rpc: "admin_assistant_product_review_performance",
+    args: (input) => ({
+      p_search: input.query ?? null,
+      p_limit: input.limit ?? 10,
+    }),
   },
   {
     name: "get_inventory_movement_metrics",
@@ -185,6 +2573,7 @@ export const ADMIN_AGENT_TOOLS: AgentTool[] = [
       properties: {
         branch_id: {
           type: "string",
+          format: "uuid",
           description: "Optional branch UUID; server checks scope.",
         },
         period: { type: "string", enum: ["today", "week", "month"] },
@@ -198,6 +2587,61 @@ export const ADMIN_AGENT_TOOLS: AgentTool[] = [
       p_period: input.period ?? null,
     }),
   },
+  {
+    name: "get_inventory_metrics",
+    description:
+      "Read authorized raw-material inventory totals, low/out-of-stock counts, stock value, and latest movement time.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        branch_id: {
+          type: "string",
+          format: "uuid",
+          description: "Optional authorized branch UUID.",
+        },
+      },
+    },
+    permission: "inventory.read",
+    risk: "read_only",
+    rpc: "admin_inventory_metrics",
+    args: (input) => ({ p_branch_id: input.branch_id ?? null }),
+  },
+  {
+    name: "search_inventory_materials",
+    description:
+      "Search authorized raw-material inventory by name, SKU, or category. Results include branch-scoped quantity and stock status; server enforces inventory permission and branch scope.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        query: { type: "string", minLength: 2, maxLength: 120 },
+        category: { type: "string", minLength: 1, maxLength: 80 },
+        status: { type: "string", enum: ["ok", "low", "out"] },
+        branch_id: { type: "string", format: "uuid" },
+        limit: { type: "integer", minimum: 1, maximum: 50 },
+      },
+    },
+    permission: "inventory.read",
+    risk: "read_only",
+    rpc: "admin_inventory_directory",
+    args: (input) => ({
+      p_search: input.query ?? null,
+      p_category: input.category ?? null,
+      p_status: input.status ?? null,
+      p_branch_id: input.branch_id ?? null,
+      p_limit: input.limit ?? 20,
+      p_offset: 0,
+    }),
+  },
+];
+
+/** The admin profile discovers only reviewed capabilities registered here. */
+export const ADMIN_CAPABILITY_REGISTRY = createCapabilityRegistry(
+  ADMIN_AGENT_TOOL_DEFINITIONS,
+);
+export const ADMIN_AGENT_TOOLS: AgentTool[] = [
+  ...ADMIN_CAPABILITY_REGISTRY.all(),
 ];
 
 export type ToolCall = { id: string; name: string; arguments: string };
@@ -221,11 +2665,1201 @@ export type AgentDeps = {
     tool: AgentTool,
     input: Record<string, unknown>,
   ) => Promise<unknown>;
+  /** Model-selected write preview schemas. Reads remain available for replanning. */
+  selectWriteTools?: (
+    messages: AgentMessage[],
+    candidates: AgentTool[],
+  ) => Promise<{ names: string[]; usage?: unknown }>;
   maxIterations?: number;
   maxToolCalls?: number;
   toolTimeoutMs?: number;
-  onUsage?: (usage: unknown) => Promise<void>;
+  onUsage?: (usage: unknown, latencyMs: number) => Promise<void>;
+  /** Bounded prior-turn record references; tool RPCs must reauthorize each use. */
+  initialContext?: AgentContext;
+  /** Optional reviewed profile registry; defaults to the admin profile. */
+  registry?: CapabilityRegistry<AgentTool>;
 };
+
+export type AgentResultCard = {
+  tool: string;
+  component: "metrics" | "records" | "catalog";
+  data: Record<string, unknown>;
+};
+
+/** Only these prior-turn references may continue; they are hints, not authority. */
+export function sanitizeAgentContinuationContext(
+  value: unknown,
+): AgentContext | null {
+  if (value === undefined) return {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const source = value as Record<string, unknown>;
+  const allowedKeys = new Set([
+    "order_search",
+    "customer_search",
+    "product_performance",
+    "catalog_search",
+    "category_search",
+    "banner_directory",
+    "audience_segment_directory",
+    "delivery_zone_search",
+    "managed_product_branches",
+    "managed_settings_branches",
+    "product_options",
+  ]);
+  if (Object.keys(source).some((key) => !allowedKeys.has(key))) return null;
+  const output: AgentContext = {};
+  const validUuid = (id: unknown) =>
+    typeof id === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+      .test(id);
+  const text = (raw: unknown, max: number) =>
+    typeof raw === "string" &&
+    raw.trim().length > 0 && raw.length <= max &&
+    !/[\u0000-\u001f\u007f]/.test(raw);
+  const rowsFor = (
+    raw: unknown,
+    key:
+      | "rows"
+      | "products"
+      | "categories"
+      | "zones"
+      | "banners"
+      | "segments"
+      | "branches",
+    max: number,
+  ) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const rows = (raw as Record<string, unknown>)[key];
+    if (!Array.isArray(rows) || rows.length > max) return null;
+    return rows;
+  };
+  if (source.order_search !== undefined) {
+    const rows = rowsFor(source.order_search, "rows", 25);
+    if (!rows) return null;
+    const safeRows: Record<string, unknown>[] = [];
+    for (const row of rows) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+      const item = row as Record<string, unknown>;
+      if (!text(item.order_number, 80)) return null;
+      safeRows.push({
+        order_number: item.order_number,
+        ...(text(item.status, 40) ? { status: item.status } : {}),
+      });
+    }
+    output.order_search = { rows: safeRows };
+  }
+  if (source.customer_search !== undefined) {
+    const rows = rowsFor(source.customer_search, "rows", 50);
+    if (!rows) return null;
+    const safeRows: Record<string, unknown>[] = [];
+    for (const row of rows) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+      const item = row as Record<string, unknown>;
+      if (!validUuid(item.id) || !text(item.full_name, 120)) return null;
+      safeRows.push({ id: item.id, full_name: item.full_name });
+    }
+    output.customer_search = { rows: safeRows };
+  }
+  if (source.product_performance !== undefined) {
+    const products = rowsFor(source.product_performance, "products", 30);
+    if (!products) return null;
+    const safeProducts: Record<string, unknown>[] = [];
+    for (const row of products) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+      const item = row as Record<string, unknown>;
+      if (!validUuid(item.product_id)) return null;
+      safeProducts.push({
+        product_id: item.product_id,
+        ...(text(item.name_ar, 160) ? { name_ar: item.name_ar } : {}),
+        ...(text(item.name_en, 160) ? { name_en: item.name_en } : {}),
+      });
+    }
+    output.product_performance = { products: safeProducts };
+  }
+  if (source.catalog_search !== undefined) {
+    const products = rowsFor(source.catalog_search, "products", 100);
+    if (!products) return null;
+    const total = (source.catalog_search as Record<string, unknown>).total;
+    if (
+      total !== null && total !== undefined &&
+      (typeof total !== "number" || !Number.isInteger(total) || total < 0)
+    ) {
+      return null;
+    }
+    const safeProducts: Record<string, unknown>[] = [];
+    for (const row of products) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+      const item = row as Record<string, unknown>;
+      if (!validUuid(item.id)) return null;
+      safeProducts.push({
+        id: item.id,
+        ...(text(item.name_ar, 160) ? { name_ar: item.name_ar } : {}),
+        ...(text(item.name_en, 160) ? { name_en: item.name_en } : {}),
+        ...(text(item.sku, 80) ? { sku: item.sku } : {}),
+      });
+    }
+    output.catalog_search = { total: total ?? null, products: safeProducts };
+  }
+  if (source.category_search !== undefined) {
+    if (
+      !source.category_search || typeof source.category_search !== "object" ||
+      Array.isArray(source.category_search)
+    ) return null;
+    const categoryResult = source.category_search as Record<string, unknown>;
+    const categories = rowsFor(source.category_search, "categories", 50);
+    const total = categoryResult.total;
+    if (
+      !categories || typeof total !== "number" || !Number.isInteger(total) ||
+      total < 0 || typeof categoryResult.truncated !== "boolean"
+    ) return null;
+    const safeCategories: Record<string, unknown>[] = [];
+    for (const row of categories) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+      const item = row as Record<string, unknown>;
+      if (
+        !validUuid(item.id) || !text(item.name_ar, 120) ||
+        !text(item.name_en, 120) || typeof item.is_active !== "boolean"
+      ) return null;
+      const safeDescription = (raw: unknown): string | null | undefined =>
+        raw === null ? null : typeof raw === "string" && raw.length <= 1000 &&
+            !/[\u0000-\u001f\u007f]/.test(raw)
+          ? raw
+          : undefined;
+      const descriptionAr = safeDescription(item.description_ar);
+      const descriptionEn = safeDescription(item.description_en);
+      if (descriptionAr === undefined || descriptionEn === undefined) {
+        return null;
+      }
+      safeCategories.push({
+        id: item.id,
+        name_ar: item.name_ar,
+        name_en: item.name_en,
+        description_ar: descriptionAr,
+        description_en: descriptionEn,
+        is_active: item.is_active,
+      });
+    }
+    output.category_search = {
+      categories: safeCategories,
+      total,
+      truncated: categoryResult.truncated,
+    };
+  }
+  if (source.delivery_zone_search !== undefined) {
+    const zoneResult = source.delivery_zone_search;
+    if (
+      !zoneResult || typeof zoneResult !== "object" || Array.isArray(zoneResult)
+    ) {
+      return null;
+    }
+    const result = zoneResult as Record<string, unknown>;
+    const zones = rowsFor(zoneResult, "zones", 50);
+    if (
+      !zones || typeof result.total !== "number" ||
+      !Number.isInteger(result.total) ||
+      result.total < 0 || typeof result.truncated !== "boolean"
+    ) return null;
+    const safeZones: Record<string, unknown>[] = [];
+    for (const row of zones) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+      const item = row as Record<string, unknown>;
+      if (
+        !validUuid(item.id) || !text(item.name_ar, 120) ||
+        !text(item.name_en, 120)
+      ) {
+        return null;
+      }
+      if (
+        !Array.isArray(item.branch_ids) || item.branch_ids.length > 20 ||
+        item.branch_ids.some((id) => !validUuid(id))
+      ) return null;
+      safeZones.push({
+        id: item.id,
+        name_ar: item.name_ar,
+        name_en: item.name_en,
+        branch_ids: item.branch_ids,
+      });
+    }
+    output.delivery_zone_search = {
+      zones: safeZones,
+      total: result.total,
+      truncated: result.truncated,
+    };
+  }
+  if (source.banner_directory !== undefined) {
+    const bannerResult = source.banner_directory;
+    if (
+      !bannerResult || typeof bannerResult !== "object" ||
+      Array.isArray(bannerResult)
+    ) {
+      return null;
+    }
+    const result = bannerResult as Record<string, unknown>;
+    const banners = rowsFor(bannerResult, "banners", 50);
+    if (
+      !banners || typeof result.total !== "number" ||
+      !Number.isInteger(result.total) ||
+      result.total < 0 || typeof result.truncated !== "boolean"
+    ) return null;
+    const safeBanners: Record<string, unknown>[] = [];
+    for (const row of banners) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+      const item = row as Record<string, unknown>;
+      if (
+        !validUuid(item.id) || !text(item.title_ar, 160) ||
+        !text(item.title_en, 160) ||
+        typeof item.is_published !== "boolean"
+      ) return null;
+      safeBanners.push({
+        id: item.id,
+        title_ar: item.title_ar,
+        title_en: item.title_en,
+        is_published: item.is_published,
+      });
+    }
+    output.banner_directory = {
+      banners: safeBanners,
+      total: result.total,
+      truncated: result.truncated,
+      complete: !result.truncated,
+    };
+  }
+  if (source.audience_segment_directory !== undefined) {
+    const segmentResult = source.audience_segment_directory;
+    if (
+      !segmentResult || typeof segmentResult !== "object" ||
+      Array.isArray(segmentResult)
+    ) {
+      return null;
+    }
+    const result = segmentResult as Record<string, unknown>;
+    const segments = rowsFor(segmentResult, "segments", 50);
+    if (
+      !segments || typeof result.total !== "number" ||
+      !Number.isInteger(result.total) ||
+      result.total < 0 || typeof result.truncated !== "boolean"
+    ) return null;
+    const safeSegments: Record<string, unknown>[] = [];
+    for (const row of segments) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+      const item = row as Record<string, unknown>;
+      if (!validUuid(item.id) || !text(item.name, 120)) return null;
+      if (
+        item.description !== null &&
+        (typeof item.description !== "string" || item.description.length > 1000)
+      ) {
+        return null;
+      }
+      safeSegments.push({
+        id: item.id,
+        name: item.name,
+        description: item.description ?? null,
+        ...(text(item.segment_type, 20)
+          ? { segment_type: item.segment_type }
+          : {}),
+      });
+    }
+    output.audience_segment_directory = {
+      segments: safeSegments,
+      total: result.total,
+      truncated: result.truncated,
+      complete: !result.truncated,
+    };
+  }
+  if (source.managed_product_branches !== undefined) {
+    const branches = source.managed_product_branches;
+    if (!Array.isArray(branches) || branches.length > 100) return null;
+    const safeBranches: Record<string, unknown>[] = [];
+    for (const row of branches) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+      const item = row as Record<string, unknown>;
+      if (!validUuid(item.id) || typeof item.is_active !== "boolean") {
+        return null;
+      }
+      safeBranches.push({
+        id: item.id,
+        ...(text(item.code, 40) ? { code: item.code } : {}),
+        ...(text(item.name_ar, 160) ? { name_ar: item.name_ar } : {}),
+        ...(text(item.name_en, 160) ? { name_en: item.name_en } : {}),
+        is_active: item.is_active,
+      });
+    }
+    output.managed_product_branches = safeBranches;
+  }
+  if (source.managed_settings_branches !== undefined) {
+    const sourceDirectory = source.managed_settings_branches;
+    const branches = rowsFor(sourceDirectory, "branches", 50);
+    const directory = sourceDirectory as Record<string, unknown>;
+    if (!branches || typeof directory.complete !== "boolean") return null;
+    const safeBranches: Record<string, unknown>[] = [];
+    for (const row of branches) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+      const item = row as Record<string, unknown>;
+      if (!validUuid(item.id)) return null;
+      safeBranches.push({
+        id: item.id,
+        ...(text(item.code, 40) ? { code: item.code } : {}),
+        ...(text(item.name_ar, 160) ? { name_ar: item.name_ar } : {}),
+        ...(text(item.name_en, 160) ? { name_en: item.name_en } : {}),
+      });
+    }
+    output.managed_settings_branches = {
+      branches: safeBranches,
+      complete: directory.complete,
+    };
+  }
+  if (source.product_options !== undefined) {
+    const options = source.product_options;
+    if (!options || typeof options !== "object" || Array.isArray(options)) {
+      return null;
+    }
+    const optionResult = options as Record<string, unknown>;
+    const product = optionResult.product;
+    const groups = optionResult.groups;
+    if (
+      !product || typeof product !== "object" || Array.isArray(product) ||
+      !groups || !Array.isArray(groups) || groups.length > 20
+    ) return null;
+    const productRow = product as Record<string, unknown>;
+    if (!validUuid(productRow.id)) return null;
+    let valueCount = 0;
+    const safeGroups: Record<string, unknown>[] = [];
+    for (const rawGroup of groups) {
+      if (
+        !rawGroup || typeof rawGroup !== "object" || Array.isArray(rawGroup)
+      ) {
+        return null;
+      }
+      const group = rawGroup as Record<string, unknown>;
+      if (!validUuid(group.id) || !Array.isArray(group.values)) return null;
+      valueCount += group.values.length;
+      if (valueCount > 100) return null;
+      const safeValues: Record<string, unknown>[] = [];
+      for (const rawValue of group.values) {
+        if (
+          !rawValue || typeof rawValue !== "object" || Array.isArray(rawValue)
+        ) {
+          return null;
+        }
+        const option = rawValue as Record<string, unknown>;
+        if (!validUuid(option.id)) return null;
+        safeValues.push({
+          id: option.id,
+          ...(text(option.name_ar, 160) ? { name_ar: option.name_ar } : {}),
+          ...(text(option.name_en, 160) ? { name_en: option.name_en } : {}),
+          ...(typeof option.price_delta === "number"
+            ? { price_delta: option.price_delta }
+            : {}),
+          ...(typeof option.is_price_override === "boolean"
+            ? { is_price_override: option.is_price_override }
+            : {}),
+          ...(typeof option.is_default === "boolean"
+            ? { is_default: option.is_default }
+            : {}),
+        });
+      }
+      safeGroups.push({
+        id: group.id,
+        ...(text(group.code, 80) ? { code: group.code } : {}),
+        ...(text(group.name_ar, 160) ? { name_ar: group.name_ar } : {}),
+        ...(text(group.name_en, 160) ? { name_en: group.name_en } : {}),
+        ...(text(group.selection_type, 20)
+          ? { selection_type: group.selection_type }
+          : {}),
+        ...(typeof group.min_select === "number"
+          ? { min_select: group.min_select }
+          : {}),
+        ...(typeof group.max_select === "number" || group.max_select === null
+          ? { max_select: group.max_select }
+          : {}),
+        ...(typeof group.is_required === "boolean"
+          ? { is_required: group.is_required }
+          : {}),
+        values: safeValues,
+      });
+    }
+    output.product_options = {
+      product: {
+        id: productRow.id,
+        ...(text(productRow.name_ar, 160)
+          ? { name_ar: productRow.name_ar }
+          : {}),
+        ...(text(productRow.name_en, 160)
+          ? { name_en: productRow.name_en }
+          : {}),
+      },
+      groups: safeGroups,
+      group_count: safeGroups.length,
+      value_count: valueCount,
+      truncated: optionResult.truncated === true,
+    };
+  }
+  if (JSON.stringify(output).length > 12000) return null;
+  return output;
+}
+
+function projectRows(
+  value: unknown,
+  fields: string[],
+  limit = 8,
+): Record<string, unknown>[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, limit).map((row) => {
+    if (!row || typeof row !== "object") return {};
+    const record = row as Record<string, unknown>;
+    return Object.fromEntries(
+      fields.filter((field) => field in record)
+        .map((field) => [field, record[field]]),
+    );
+  });
+}
+
+/** Converts successful, authorized reads into bounded display data. */
+export function buildAgentResultCard(
+  tool: string,
+  result: unknown,
+): AgentResultCard | undefined {
+  if (tool === "get_kitchen_board") {
+    const source = result && typeof result === "object"
+      ? result as Record<string, unknown>
+      : {};
+    return {
+      tool,
+      component: "records",
+      data: {
+        total: source.total,
+        truncated: source.truncated === true,
+        rows: projectRows(source.rows, [
+          "order_number",
+          "status",
+          "branch_name_ar",
+          "branch_name_en",
+          "placed_at",
+          "started_at",
+          "ready_at",
+          "item_count",
+          "ready_count",
+        ], 30),
+      },
+    };
+  }
+  if (tool === "list_kitchen_branches") {
+    const source = result && typeof result === "object"
+      ? result as Record<string, unknown>
+      : {};
+    return {
+      tool,
+      component: "records",
+      data: {
+        complete: source.complete === true,
+        rows: projectRows(source.branches, [
+          "code",
+          "name_ar",
+          "name_en",
+          "is_active",
+        ], 100),
+      },
+    };
+  }
+  if (tool === "get_product_review_performance") {
+    const source = result && typeof result === "object"
+      ? result as Record<string, unknown>
+      : {};
+    return {
+      tool,
+      component: "records",
+      data: {
+        metrics: { truncated: source.truncated === true },
+        rows: projectRows(source.products, [
+          "name_ar",
+          "name_en",
+          "review_count",
+          "average_rating",
+          "low_ratings",
+          "published",
+          "hidden",
+          "verified",
+          "last_review_at",
+        ], 20),
+      },
+    };
+  }
+  if (tool === "list_managed_product_branches") {
+    return {
+      tool,
+      component: "records",
+      data: {
+        rows: projectRows(result, [
+          "code",
+          "name_ar",
+          "name_en",
+          "is_active",
+        ], 100),
+      },
+    };
+  }
+  if (tool === "list_managed_settings_branches") {
+    const source = result && typeof result === "object"
+      ? result as Record<string, unknown>
+      : {};
+    return {
+      tool,
+      component: "records",
+      data: {
+        total: source.total,
+        complete: source.complete === true,
+        rows: projectRows(source.branches, [
+          "code",
+          "name_ar",
+          "name_en",
+          "is_active",
+        ], 50),
+      },
+    };
+  }
+  if (tool === "get_branch_pickup_schedule") {
+    const source = result && typeof result === "object"
+      ? result as Record<string, unknown>
+      : {};
+    return {
+      tool,
+      component: "records",
+      data: {
+        metrics: {
+          branch_name_ar: source.branch_name_ar,
+          branch_name_en: source.branch_name_en,
+          time_zone: source.time_zone,
+          windows_total: source.windows_total,
+          windows_complete: source.windows_complete,
+        },
+        rows: [
+          ...projectRows(source.windows, [
+            "weekday",
+            "opens_at",
+            "closes_at",
+            "slot_minutes",
+            "capacity",
+            "prep_minutes",
+            "enabled",
+          ], 50),
+          ...projectRows(source.exceptions, [
+            "date",
+            "closed",
+            "opens_at",
+            "closes_at",
+            "slot_minutes",
+            "capacity",
+          ], 31),
+        ].slice(0, 50),
+      },
+    };
+  }
+  if (tool === "list_authorized_branches") {
+    const source = result && typeof result === "object"
+      ? result as Record<string, unknown>
+      : {};
+    const rawMetrics = source.metrics && typeof source.metrics === "object"
+      ? source.metrics as Record<string, unknown>
+      : {};
+    return {
+      tool,
+      component: "records",
+      data: {
+        truncated: source.truncated === true,
+        metrics: Object.fromEntries(
+          [
+            "total",
+            "active",
+            "inactive",
+            "without_location",
+            "active_zones_covered",
+          ].filter((field) =>
+            typeof rawMetrics[field] === "number" &&
+            Number.isFinite(rawMetrics[field] as number)
+          ).map((field) => [field, rawMetrics[field]]),
+        ),
+        rows: projectRows(source.branches, [
+          "code",
+          "name_ar",
+          "name_en",
+          "is_active",
+          "opens_at",
+          "closes_at",
+        ], 100),
+      },
+    };
+  }
+  if (tool === "search_categories") {
+    const source = result && typeof result === "object"
+      ? result as Record<string, unknown>
+      : {};
+    return {
+      tool,
+      component: "records",
+      data: {
+        total: typeof source.total === "number" ? source.total : null,
+        truncated: source.truncated === true,
+        rows: projectRows(source.categories, [
+          "id",
+          "name_ar",
+          "name_en",
+          "is_active",
+        ], 50),
+      },
+    };
+  }
+  if (tool === "search_banners") {
+    const source = result && typeof result === "object"
+      ? result as Record<string, unknown>
+      : {};
+    return {
+      tool,
+      component: "records",
+      data: {
+        total: typeof source.total === "number" ? source.total : null,
+        truncated: source.truncated === true,
+        rows: projectRows(source.banners, [
+          "title_ar",
+          "title_en",
+          "subtitle_ar",
+          "subtitle_en",
+          "display_location",
+          "target_type",
+          "is_published",
+          "starts_at",
+          "ends_at",
+          "sort_order",
+          "linked_product_count",
+          "linked_category_count",
+        ], 50),
+      },
+    };
+  }
+  if (tool === "search_audience_segments") {
+    const source = result && typeof result === "object"
+      ? result as Record<string, unknown>
+      : {};
+    return {
+      tool,
+      component: "records",
+      data: {
+        total: typeof source.total === "number" ? source.total : null,
+        truncated: source.truncated === true,
+        rows: projectRows(source.segments, [
+          "name",
+          "description",
+          "segment_type",
+          "condition_count",
+          "updated_at",
+        ], 50),
+      },
+    };
+  }
+  if (tool === "search_delivery_zones") {
+    const source = result && typeof result === "object"
+      ? result as Record<string, unknown>
+      : {};
+    return {
+      tool,
+      component: "records",
+      data: {
+        total: typeof source.total === "number" ? source.total : null,
+        truncated: source.truncated === true,
+        rows: projectRows(source.zones, [
+          "name_ar",
+          "name_en",
+          "delivery_fee",
+          "min_order_amount",
+          "estimated_minutes",
+          "fee_method",
+          "fee_per_km",
+          "max_delivery_fee",
+          "free_delivery_over",
+          "is_active",
+          "coverage_type",
+          "radius_km",
+          "branch_names",
+        ], 50),
+      },
+    };
+  }
+  if (tool === "list_coupons_for_draft") {
+    const source = result && typeof result === "object"
+      ? result as Record<string, unknown>
+      : {};
+    return {
+      tool,
+      component: "records",
+      data: {
+        total: source.total ?? null,
+        truncated: source.truncated === true,
+        rows: projectRows(source.rows, [
+          "code",
+          "title_ar",
+          "title_en",
+          "is_active",
+        ], 20),
+      },
+    };
+  }
+  if (!result || typeof result !== "object") return undefined;
+  const source = result as Record<string, unknown>;
+  const scalarMetrics = (fields: string[]) =>
+    Object.fromEntries(
+      fields.filter((field) => {
+        const value = source[field];
+        return typeof value === "string" || typeof value === "number" ||
+          typeof value === "boolean";
+      }).map((field) => [field, source[field]]),
+    );
+  const metricFields: Record<string, string[]> = {
+    get_order_metrics: [
+      "from",
+      "until",
+      "orders",
+      "cancelled_orders",
+      "completed_orders",
+      "average_completed_minutes",
+    ],
+    get_payment_metrics: ["from", "until", "transactions"],
+    get_dining_summary: [
+      "tables",
+      "available",
+      "occupied",
+      "reserved",
+      "reservations_today",
+      "upcoming",
+    ],
+    get_kitchen_metrics: [
+      "queued",
+      "preparing",
+      "ready",
+      "active",
+      "completed_today",
+      "late",
+      "oldest_wait_minutes",
+      "avg_prep_minutes",
+    ],
+    get_review_metrics: [
+      "total",
+      "published",
+      "hidden",
+      "average_rating",
+      "low_ratings",
+      "verified",
+      "this_month",
+    ],
+    get_inventory_metrics: [
+      "total",
+      "out",
+      "low",
+      "stock_value",
+      "categories",
+      "branches",
+      "latest_movement_at",
+    ],
+    get_inventory_movement_metrics: [
+      "total",
+      "receipts",
+      "issues",
+      "waste",
+      "counts",
+      "received_value",
+      "issued_value",
+      "waste_value",
+      "latest_at",
+    ],
+    get_coupon_report: [
+      "redemptions",
+      "coupon_count",
+      "unique_customers",
+      "discount_given",
+      "truncated",
+    ],
+    get_customer_metrics: [
+      "from",
+      "until",
+      "comparison_from",
+      "comparison_until",
+      "branch_id",
+      "active_customers",
+      "repeat_customers",
+      "orders",
+      "comparison_active_customers",
+      "comparison_repeat_customers",
+      "comparison_orders",
+    ],
+    get_loyalty_overview: [
+      "members",
+      "members_with_points",
+      "points_outstanding",
+      "points_earned",
+      "points_redeemed",
+      "redemptions",
+      "active_rewards",
+      "total_rewards",
+      "out_of_stock_rewards",
+      "transactions",
+      "rule_active",
+    ],
+    get_abandoned_cart_metrics: [
+      "eligible_carts",
+      "stale_carts",
+      "min_age_hours",
+    ],
+    get_subscription_metrics: [
+      "total",
+      "active",
+      "expiring_30_days",
+      "expired",
+      "cancelled",
+      "pending_payment",
+      "auto_renew_active",
+      "created_30_days",
+      "unused_cups_active",
+    ],
+    get_marketing_campaign_metrics: [
+      "campaigns_total",
+      "draft",
+      "pending_review",
+      "approved",
+      "scheduled",
+      "processing",
+      "completed",
+      "failed",
+      "cancelled",
+      "recipient_total",
+      "sent_total",
+      "failed_delivery_total",
+      "unknown_delivery_total",
+    ],
+    get_notification_metrics: [
+      "total",
+      "unread",
+      "today",
+      "this_month",
+      "admin_sent",
+      "admin_sent_month",
+      "campaigns",
+      "order_status",
+      "promo",
+      "system",
+      "loyalty",
+      "subscription",
+      "customers_total",
+      "push_enabled_customers",
+      "reachable_customers",
+      "devices_total",
+      "push_sent_30d",
+      "push_failed_30d",
+      "push_skipped_30d",
+      "push_invalid_token_30d",
+      "push_success_rate",
+    ],
+    get_financial_reconciliation: [
+      "from",
+      "until",
+      "paid_count",
+      "paid_total",
+      "missing_invoice_count",
+      "invoice_not_ready_count",
+      "invoice_failed_count",
+      "duplicate_invoice_order_count",
+      "payment_invoice_mismatch_count",
+      "refund_requested_amount",
+      "refund_confirmed_amount",
+      "refund_pending_count",
+      "refund_failed_count",
+      "refund_over_reserved_count",
+      "remaining_refundable_balance",
+      "credit_note_amount",
+      "credit_note_vat",
+      "debit_note_amount",
+      "debit_note_vat",
+      "invoice_gross",
+      "invoice_taxable_base",
+      "invoice_vat",
+      "net_taxable_sales",
+      "net_vat",
+    ],
+  };
+  const fields = metricFields[tool];
+  if (fields) {
+    const metrics = scalarMetrics(fields);
+    if (
+      tool === "get_review_metrics" && source.distribution &&
+      typeof source.distribution === "object"
+    ) {
+      const distribution = source.distribution as Record<string, unknown>;
+      for (const rating of ["1", "2", "3", "4", "5"]) {
+        const count = distribution[rating];
+        if (typeof count === "number" && Number.isFinite(count)) {
+          metrics[`rating_${rating}`] = count;
+        }
+      }
+    }
+    const rows = tool === "get_coupon_report"
+      ? projectRows(source.rows, [
+        "code",
+        "title_ar",
+        "title_en",
+        "discount_type",
+        "discount_value",
+        "redemptions_count",
+        "unique_customers",
+        "discount_given",
+        "last_redeemed_at",
+      ], 8)
+      : tool === "get_payment_metrics"
+      ? projectRows(source.captured_by_currency, [
+        "currency_code",
+        "captured_transactions",
+        "captured_transaction_amount",
+      ], 8)
+      : tool === "get_order_metrics"
+      ? projectRows(source.branch_comparison, [
+        "branch_name_ar",
+        "branch_name_en",
+        "currency_code",
+        "orders",
+        "order_total",
+      ], 8)
+      : tool === "get_customer_metrics"
+      ? projectRows(source.spend_by_currency, [
+        "currency_code",
+        "current_spend",
+        "comparison_spend",
+      ], 8)
+      : tool === "get_abandoned_cart_metrics"
+      ? projectRows(source.branches, [
+        "branch_name_ar",
+        "branch_name_en",
+        "eligible_carts",
+        "stale_carts",
+      ], 20)
+      : tool === "get_marketing_campaign_metrics"
+      ? projectRows(source.campaigns, [
+        "name",
+        "channel",
+        "purpose",
+        "status",
+        "scheduled_for",
+        "updated_at",
+        "recipient_total",
+        "sent_total",
+        "failed_total",
+        "unknown_total",
+      ], 20)
+      : [];
+    return {
+      tool,
+      component: rows.length > 0 ? "records" : "metrics",
+      data: { metrics, rows },
+    };
+  }
+  if (tool === "search_orders") {
+    return {
+      tool,
+      component: "records",
+      data: {
+        truncated: source.truncated === true,
+        rows: projectRows(source.rows, [
+          "order_number",
+          "status",
+          "payment_status",
+          "fulfillment_type",
+          "grand_total",
+          "currency_code",
+          "placed_at",
+          "branch_name_ar",
+          "branch_name_en",
+        ], 8),
+      },
+    };
+  }
+  if (tool === "search_customers") {
+    return {
+      tool,
+      component: "records",
+      data: {
+        truncated: source.truncated === true,
+        rows: projectRows(source.rows, [
+          "full_name",
+          "orders_count",
+          "total_spent",
+          "last_order_at",
+        ], 8),
+      },
+    };
+  }
+  if (tool === "get_customer_orders") {
+    return {
+      tool,
+      component: "records",
+      data: {
+        rows: projectRows(result, [
+          "status",
+          "grand_total",
+          "placed_at",
+          "branch_name_ar",
+          "branch_name_en",
+        ], 8),
+      },
+    };
+  }
+  if (tool === "get_product_performance") {
+    return {
+      tool,
+      component: "records",
+      data: {
+        from: source.from ?? null,
+        until: source.until ?? null,
+        products: projectRows(source.products, [
+          "name_ar",
+          "name_en",
+          "sku",
+          "currency_code",
+          "units_sold",
+          "orders",
+          "line_sales",
+        ], 12),
+        totals_by_currency: projectRows(source.totals_by_currency, [
+          "currency_code",
+          "line_sales",
+          "units_sold",
+          "product_rows",
+        ], 8),
+      },
+    };
+  }
+  if (tool === "get_product_stock") {
+    return {
+      tool,
+      component: "records",
+      data: {
+        metrics: source.branch && typeof source.branch === "object"
+          ? {
+            branch_name_ar:
+              (source.branch as Record<string, unknown>).name_ar ?? null,
+            branch_name_en:
+              (source.branch as Record<string, unknown>).name_en ?? null,
+          }
+          : {},
+        rows: projectRows(source.products, [
+          "name_ar",
+          "name_en",
+          "sku",
+          "is_active",
+          "tracked",
+          "stock_basis",
+          "quantity_on_hand",
+          "quantity_reserved",
+          "available_quantity",
+          "reorder_level",
+          "status",
+        ], 30),
+      },
+    };
+  }
+  if (tool === "search_inventory_materials") {
+    return {
+      tool,
+      component: "records",
+      data: {
+        total: typeof source.total === "number" ? source.total : null,
+        rows: projectRows(source.rows, [
+          "sku",
+          "name_ar",
+          "name_en",
+          "category",
+          "unit",
+          "unit_cost",
+          "reorder_level",
+          "quantity_on_hand",
+          "stock_value",
+          "status",
+        ], 8),
+      },
+    };
+  }
+  if (tool === "search_catalog") {
+    return {
+      tool,
+      component: "catalog",
+      data: {
+        total: typeof source.total === "number" ? source.total : null,
+        products: projectRows(source.products, [
+          "name_ar",
+          "name_en",
+          "base_price",
+          "compare_at_price",
+          "category_name_ar",
+          "category_name_en",
+          "is_active",
+          "is_featured",
+          "sku",
+        ], 8),
+        categories: projectRows(source.categories, ["name_ar", "name_en"], 8),
+      },
+    };
+  }
+  if (tool === "get_product_options") {
+    const product = source.product && typeof source.product === "object"
+      ? source.product as Record<string, unknown>
+      : {};
+    const groups = Array.isArray(source.groups) ? source.groups : [];
+    const rows: Record<string, unknown>[] = [];
+    for (const rawGroup of groups) {
+      if (!rawGroup || typeof rawGroup !== "object") continue;
+      const group = rawGroup as Record<string, unknown>;
+      const values = Array.isArray(group.values) ? group.values : [];
+      if (values.length === 0) {
+        rows.push({
+          option_group_ar: group.name_ar,
+          option_group_en: group.name_en,
+          selection_type: group.selection_type,
+          is_required: group.is_required,
+          min_select: group.min_select,
+          max_select: group.max_select,
+        });
+        continue;
+      }
+      for (const rawValue of values) {
+        if (!rawValue || typeof rawValue !== "object") continue;
+        const value = rawValue as Record<string, unknown>;
+        rows.push({
+          option_group_ar: group.name_ar,
+          option_group_en: group.name_en,
+          selection_type: group.selection_type,
+          is_required: group.is_required,
+          name_ar: value.name_ar,
+          name_en: value.name_en,
+          price_delta: value.price_delta,
+          is_price_override: value.is_price_override,
+          is_default: value.is_default,
+        });
+        if (rows.length >= 100) break;
+      }
+      if (rows.length >= 100) break;
+    }
+    return {
+      tool,
+      component: "records",
+      data: {
+        metrics: {
+          product_name_ar: product.name_ar ?? null,
+          product_name_en: product.name_en ?? null,
+          base_price: product.base_price ?? null,
+          group_count: source.group_count ?? groups.length,
+          value_count: source.value_count ?? null,
+          truncated: source.truncated === true || rows.length > 8,
+        },
+        rows: rows.slice(0, 8),
+      },
+    };
+  }
+  return undefined;
+}
 
 export function selectOpenRouterProvider<T extends { name: string }>(
   providers: T[],
@@ -283,6 +3917,7 @@ export function parseOpenAiToolReply(payload: unknown): ToolModelReply {
 export function parseToolArguments(
   raw: string,
   toolName?: string,
+  registry: CapabilityRegistry<AgentTool> = ADMIN_CAPABILITY_REGISTRY,
 ): Record<string, unknown> {
   let parsed: unknown;
   try {
@@ -294,52 +3929,26 @@ export function parseToolArguments(
     throw new Error("invalid_tool_arguments");
   }
   const input = parsed as Record<string, unknown>;
-  const fieldsByTool: Record<string, string[]> = {
-    get_order_metrics: ["from", "until", "branch_id"],
-    get_payment_metrics: ["from", "until", "branch_id"],
-    get_dining_summary: ["branch_id"],
-    get_inventory_movement_metrics: ["branch_id", "period"],
-    search_catalog: ["query", "branch_id"],
-    list_authorized_branches: [],
-    prepare_product_creation: [
-      "name_ar",
-      "name_en",
-      "base_price",
-      "category_id",
-      "description_ar",
-      "description_en",
-    ],
-  };
-  const allowed = new Set(
-    toolName ? fieldsByTool[toolName] ?? [] : [
-      "from",
-      "until",
-      "branch_id",
-      "period",
-      "query",
-      "name_ar",
-      "name_en",
-      "base_price",
-      "category_id",
-      "description_ar",
-      "description_en",
-    ],
-  );
-  if (toolName && !fieldsByTool[toolName]) throw new Error("unknown_tool");
-  if (Object.keys(input).some((key) => !allowed.has(key))) {
-    throw new Error("unknown_tool_argument");
-  }
-  const requiredByTool: Record<string, string[]> = {
-    search_catalog: ["query"],
-    prepare_product_creation: ["name_ar", "base_price"],
-  };
-  if (
-    (requiredByTool[toolName ?? ""] ?? []).some((key) =>
-      input[key] === undefined
+  const tool = toolName ? registry.find(toolName) : undefined;
+  if (toolName && !tool) throw new Error("unknown_tool");
+  if (tool) validateSchemaValue(input, tool.parameters, "arguments");
+  else if (
+    Object.keys(input).some((key) =>
+      ![
+        "from",
+        "until",
+        "branch_id",
+        "period",
+        "query",
+        "name_ar",
+        "name_en",
+        "base_price",
+        "category_id",
+        "description_ar",
+        "description_en",
+      ].includes(key)
     )
-  ) {
-    throw new Error("missing_tool_argument");
-  }
+  ) throw new Error("unknown_tool_argument");
   for (const key of ["from", "until"]) {
     if (
       input[key] !== undefined &&
@@ -353,49 +3962,139 @@ export function parseToolArguments(
       Date.parse(input.until as string) - Date.parse(input.from as string) >
         366 * 86400000)
   ) throw new Error("invalid_time_window");
-  if (
-    input.branch_id !== undefined &&
-    (typeof input.branch_id !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-        .test(input.branch_id))
-  ) throw new Error("invalid_branch_id");
-  if (
-    input.period !== undefined &&
-    !["today", "week", "month"].includes(String(input.period))
-  ) throw new Error("invalid_period");
-  if (
-    input.query !== undefined &&
-    (typeof input.query !== "string" || input.query.trim().length < 2 ||
-      input.query.length > 120)
-  ) throw new Error("invalid_query");
-  for (
-    const key of [
-      "name_ar",
-      "name_en",
-      "description_ar",
-      "description_en",
-    ] as const
-  ) {
-    const max = key.startsWith("description") ? 2000 : 160;
-    if (
-      input[key] !== undefined &&
-      (typeof input[key] !== "string" || input[key].length > max ||
-        (key === "name_ar" && !input[key].trim()))
-    ) throw new Error("invalid_product_field");
-  }
-  if (
-    input.base_price !== undefined &&
-    (typeof input.base_price !== "number" ||
-      !Number.isFinite(input.base_price) || input.base_price < 0 ||
-      input.base_price > 1000000)
-  ) throw new Error("invalid_product_price");
-  if (
-    input.category_id !== undefined &&
-    (typeof input.category_id !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-        .test(input.category_id))
-  ) throw new Error("invalid_category_id");
   return input;
+}
+
+function validateSchemaValue(
+  value: unknown,
+  schemaValue: unknown,
+  path: string,
+): void {
+  if (!schemaValue || typeof schemaValue !== "object") {
+    throw new Error("invalid_tool_schema");
+  }
+  const schema = schemaValue as Record<string, unknown>;
+  if (Array.isArray(schema.enum) && !schema.enum.includes(value)) {
+    throw new Error(`invalid_${path}`);
+  }
+  const acceptedTypes = Array.isArray(schema.type)
+    ? schema.type
+    : [schema.type];
+  if (acceptedTypes.includes("null") && value === null) return;
+  const matchedType = acceptedTypes.find((type) =>
+    type === "object"
+      ? !!value && typeof value === "object" && !Array.isArray(value)
+      : type === "array"
+      ? Array.isArray(value)
+      : type === "integer"
+      ? typeof value === "number" && Number.isInteger(value)
+      : type === "number"
+      ? typeof value === "number" && Number.isFinite(value)
+      : type === "string"
+      ? typeof value === "string"
+      : type === "boolean"
+      ? typeof value === "boolean"
+      : false
+  );
+  if (matchedType === undefined) throw new Error(`invalid_${path}`);
+  switch (matchedType) {
+    case "object": {
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
+        throw new Error(`invalid_${path}`);
+      }
+      const record = value as Record<string, unknown>;
+      const properties =
+        schema.properties && typeof schema.properties === "object"
+          ? schema.properties as Record<string, unknown>
+          : {};
+      for (
+        const required of Array.isArray(schema.required) ? schema.required : []
+      ) {
+        if (typeof required === "string" && record[required] === undefined) {
+          throw new Error(`missing_${required}`);
+        }
+      }
+      if (
+        typeof schema.minProperties === "number" &&
+        Object.keys(record).length < schema.minProperties
+      ) throw new Error(`invalid_${path}`);
+      if (
+        typeof schema.maxProperties === "number" &&
+        Object.keys(record).length > schema.maxProperties
+      ) throw new Error(`invalid_${path}`);
+      for (const [key, child] of Object.entries(record)) {
+        const childSchema = properties[key];
+        if (!childSchema) {
+          if (schema.additionalProperties === false) {
+            throw new Error(`unknown_${path}_${key}`);
+          }
+          continue;
+        }
+        validateSchemaValue(child, childSchema, `${path}_${key}`);
+      }
+      break;
+    }
+    case "string": {
+      if (typeof value !== "string") throw new Error(`invalid_${path}`);
+      if (
+        typeof schema.minLength === "number" &&
+        value.trim().length < schema.minLength
+      ) throw new Error(`invalid_${path}`);
+      if (
+        typeof schema.maxLength === "number" && value.length > schema.maxLength
+      ) throw new Error(`invalid_${path}`);
+      if (
+        schema.format === "uuid" &&
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+          .test(value)
+      ) throw new Error(`invalid_${path}`);
+      if (
+        schema.format === "date-time" &&
+        (!value.includes("T") || !Number.isFinite(Date.parse(value)))
+      ) throw new Error(`invalid_${path}`);
+      break;
+    }
+    case "number":
+    case "integer": {
+      if (
+        typeof value !== "number" || !Number.isFinite(value) ||
+        (matchedType === "integer" && !Number.isInteger(value))
+      ) throw new Error(`invalid_${path}`);
+      if (typeof schema.minimum === "number" && value < schema.minimum) {
+        throw new Error(`invalid_${path}`);
+      }
+      if (typeof schema.maximum === "number" && value > schema.maximum) {
+        throw new Error(`invalid_${path}`);
+      }
+      break;
+    }
+    case "boolean":
+      if (typeof value !== "boolean") throw new Error(`invalid_${path}`);
+      break;
+    case "array": {
+      if (!Array.isArray(value)) throw new Error(`invalid_${path}`);
+      if (
+        typeof schema.minItems === "number" && value.length < schema.minItems
+      ) {
+        throw new Error(`invalid_${path}`);
+      }
+      if (
+        typeof schema.maxItems === "number" && value.length > schema.maxItems
+      ) {
+        throw new Error(`invalid_${path}`);
+      }
+      if (schema.items !== undefined) {
+        value.forEach((item, index) =>
+          validateSchemaValue(item, schema.items, `${path}_${index}`)
+        );
+      }
+      break;
+    }
+    case undefined:
+      break;
+    default:
+      throw new Error("unsupported_tool_schema");
+  }
 }
 
 function normalizeProductName(value: unknown): string {
@@ -406,8 +4105,61 @@ function normalizeProductName(value: unknown): string {
     : "";
 }
 
-/** Bounded sequential tool loop. Every output is returned to the model as untrusted data. */
-export async function runAdminAgent(messages: AgentMessage[], deps: AgentDeps) {
+function selectedCategoryName(
+  categoryId: unknown,
+  context: AgentContext,
+): unknown {
+  if (typeof categoryId !== "string") return null;
+  const catalog = context.catalog_search as Record<string, unknown> | undefined;
+  const categories = Array.isArray(catalog?.categories)
+    ? catalog.categories
+    : [];
+  const category = categories.find((row) =>
+    !!row && typeof row === "object" &&
+    (row as Record<string, unknown>).id === categoryId
+  ) as Record<string, unknown> | undefined;
+  return category?.name_ar ?? category?.name_en ?? null;
+}
+
+/** Bounded profile-neutral capability loop. Tool outputs are always untrusted. */
+export async function runCapabilityAgent(
+  messages: AgentMessage[],
+  deps: AgentDeps,
+) {
+  const capabilities: CapabilityRegistry<AgentTool> = deps.registry ??
+    ADMIN_CAPABILITY_REGISTRY;
+  let tools = [...capabilities.all()];
+  if (deps.selectWriteTools) {
+    const writeCandidates = tools.filter((tool) =>
+      tool.risk === "write_preview"
+    );
+    const started = performance.now();
+    try {
+      const selected = await deps.selectWriteTools(messages, writeCandidates);
+      try {
+        await deps.onUsage?.(
+          selected.usage,
+          Math.max(0, Math.round(performance.now() - started)),
+        );
+      } catch {
+        // Usage telemetry cannot change the available business capabilities.
+      }
+      if (
+        !Array.isArray(selected.names) || selected.names.length > 16 ||
+        selected.names.some((name) =>
+          typeof name !== "string" ||
+          !writeCandidates.some((tool) => tool.name === name)
+        )
+      ) throw new Error("invalid_capability_selection");
+      const selectedNames = new Set(selected.names);
+      tools = tools.filter((tool) =>
+        tool.risk === "read_only" || selectedNames.has(tool.name)
+      );
+    } catch {
+      // The reviewed full registry preserves availability when the planner
+      // cannot return a trustworthy selection. RPC permissions remain final.
+    }
+  }
   const maxIterations = Math.max(1, Math.min(deps.maxIterations ?? 4, 6));
   const maxToolCalls = Math.max(1, Math.min(deps.maxToolCalls ?? 6, 8));
   const toolTimeoutMs = Math.max(
@@ -415,44 +4167,124 @@ export async function runAdminAgent(messages: AgentMessage[], deps: AgentDeps) {
     Math.min(deps.toolTimeoutMs ?? 8000, 15000),
   );
   const trace: Array<{ tool: string; ok: boolean }> = [];
-  let catalogSearchResults: Record<string, unknown> | null = null;
+  const resultCards: AgentResultCard[] = [];
+  const initialContext = sanitizeAgentContinuationContext(deps.initialContext);
+  if (!initialContext) throw new Error("invalid_agent_continuation_context");
+  const context: AgentContext = { ...initialContext };
+  const continuationContext = () =>
+    sanitizeAgentContinuationContext(context) ?? {};
+  const interrupted = (reason: string, iterations: number) => {
+    trace.push({ tool: reason, ok: false });
+    const hasSuccess = trace.some((entry) => entry.ok);
+    const lastUser = [...messages].reverse().find((message) =>
+      message.role === "user"
+    );
+    const arabic = /[\u0600-\u06ff]/.test(lastUser?.content ?? "");
+    return {
+      text: hasSuccess
+        ? arabic
+          ? "اكتمل جزء من الطلب فقط. راجع النتائج المؤكدة أدناه ثم تابع الخطوات المتبقية."
+          : "Only part of the request completed. Review the confirmed results below, then continue the remaining steps."
+        : arabic
+        ? "تعذر إكمال الطلب. راجع سبب التوقف ثم أعد المحاولة."
+        : "The request could not be completed. Review the stopping reason, then retry.",
+      trace,
+      resultCards,
+      continuationContext: continuationContext(),
+      iterations,
+      state: hasSuccess ? "partially_completed" : "blocked",
+      pendingConfirmation: undefined,
+    };
+  };
   let callCount = 0;
   for (let iteration = 0; iteration < maxIterations; iteration++) {
-    const reply = await deps.ask(messages, ADMIN_AGENT_TOOLS);
-    await deps.onUsage?.(reply.usage);
+    const providerStartedAt = performance.now();
+    let reply: Awaited<ReturnType<AgentDeps["ask"]>>;
+    try {
+      reply = await deps.ask(messages, tools);
+    } catch (error) {
+      if (trace.length === 0) throw error;
+      return interrupted("provider_unavailable", iteration + 1);
+    }
+    try {
+      await deps.onUsage?.(
+        reply.usage,
+        Math.max(0, Math.round(performance.now() - providerStartedAt)),
+      );
+    } catch {
+      // Telemetry must never turn a successful model reply into a failed task.
+    }
     if (!reply.calls?.length) {
       const text = reply.text?.trim();
       if (!text) throw new Error("empty_agent_response");
-      return { text, trace, iterations: iteration + 1 };
+      const hasFailure = trace.some((entry) => !entry.ok);
+      const hasSuccess = trace.some((entry) => entry.ok);
+      const lastUserMessage = [...messages].reverse().find((message) =>
+        message.role === "user"
+      );
+      const arabic = /[\u0600-\u06ff]/.test(lastUserMessage?.content ?? "");
+      // A final model answer cannot certify a failed tool call. Keep the
+      // verified result cards and trace, but replace potentially false prose.
+      const safeText = hasFailure
+        ? hasSuccess
+          ? arabic
+            ? "اكتمل جزء من الطلب فقط. راجع النتائج الناجحة والخطوات التي فشلت أدناه قبل المتابعة."
+            : "Only part of the request completed. Review the successful results and failed steps below before continuing."
+          : arabic
+          ? "تعذر إكمال الطلب. راجع الخطوات التي فشلت أدناه ثم أعد المحاولة."
+          : "The request could not be completed. Review the failed steps below, then retry."
+        : text;
+      return {
+        text: safeText,
+        trace,
+        resultCards,
+        continuationContext: continuationContext(),
+        iterations: iteration + 1,
+        state: hasFailure
+          ? hasSuccess ? "partially_completed" : "blocked"
+          : "completed",
+      };
     }
+    if (reply.calls.length > maxToolCalls - callCount) {
+      return interrupted("tool_call_limit", iteration + 1);
+    }
+    const callIds = reply.calls.map((call) => call.id);
+    if (new Set(callIds).size !== callIds.length || callIds.some((id) => !id)) {
+      throw new Error("invalid_tool_call_ids");
+    }
+    callCount += reply.calls.length;
     const assistantCalls = reply.calls.map((call) => ({
       id: call.id,
       type: "function",
       function: { name: call.name, arguments: call.arguments },
     }));
     const writePreviewCalls = reply.calls.filter((call) =>
-      ADMIN_AGENT_TOOLS.some((tool) =>
+      tools.some((tool) =>
         tool.name === call.name && tool.risk === "write_preview"
       )
     );
     if (writePreviewCalls.length > 1) {
       throw new Error("multiple_write_previews_not_allowed");
     }
+    const selectedSchemaMiss = reply.calls.some((call) =>
+      capabilities.find(call.name) !== undefined &&
+      !tools.some((tool) => tool.name === call.name)
+    );
     messages.push({
       role: "assistant",
       content: "",
       tool_calls: assistantCalls,
     });
-    const callIds = reply.calls.map((call) => call.id);
-    if (new Set(callIds).size !== callIds.length || callIds.some((id) => !id)) {
-      throw new Error("invalid_tool_call_ids");
-    }
-    callCount += reply.calls.length;
-    if (callCount > maxToolCalls) throw new Error("tool_call_limit");
-    const outcomes = await Promise.all(reply.calls.map(async (call) => {
-      const tool = ADMIN_AGENT_TOOLS.find((candidate) =>
-        candidate.name === call.name
-      );
+    const outcomes: Array<{
+      id: string;
+      name: string;
+      ok: boolean;
+      content: Record<string, unknown>;
+      result?: unknown;
+      pending?: Record<string, unknown>;
+      contextKey?: string;
+    }> = await Promise.all(reply.calls.map(async (call) => {
+      const tool = tools.find((item) => item.name === call.name);
       if (!tool) {
         return {
           id: call.id,
@@ -463,41 +4295,33 @@ export async function runAdminAgent(messages: AgentMessage[], deps: AgentDeps) {
       }
       try {
         if (
-          tool.risk === "write_preview" &&
-          !trace.some((entry) => entry.tool === "search_catalog" && entry.ok)
+          tool.requiresContext && context[tool.requiresContext] === undefined
         ) {
           return {
             id: call.id,
             name: call.name,
             ok: false,
-            content: { error: "search_catalog_before_preview_required" },
+            content: { error: "required_context_not_available" },
           };
         }
-        const input = parseToolArguments(call.arguments, tool.name);
-        if (tool.name === "prepare_product_creation") {
-          const products = Array.isArray(catalogSearchResults?.products)
-            ? catalogSearchResults.products
-            : [];
-          const names = [input.name_ar, input.name_en]
-            .map(normalizeProductName).filter(Boolean);
-          const duplicate = products.some((row) => {
-            if (!row || typeof row !== "object") return false;
-            const product = row as Record<string, unknown>;
-            return names.includes(normalizeProductName(product.name_ar)) ||
-              names.includes(normalizeProductName(product.name_en));
-          });
-          if (duplicate) {
-            return {
-              id: call.id,
-              name: tool.name,
-              ok: false,
-              content: { error: "possible_duplicate_product_found" },
-            };
-          }
+        const input = parseToolArguments(
+          call.arguments,
+          tool.name,
+          capabilities,
+        );
+        const blockedReason = tool.beforeExecute?.(input, context);
+        if (blockedReason) {
+          return {
+            id: call.id,
+            name: tool.name,
+            ok: false,
+            content: { error: blockedReason },
+          };
         }
+        const executionInput = tool.prepareInput?.(input, context) ?? input;
         let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-        const result = await Promise.race([
-          deps.execute(tool, input),
+        const rawResult = await Promise.race([
+          deps.execute(tool, executionInput),
           new Promise<never>((_, reject) => {
             timeoutHandle = setTimeout(
               () => reject(new Error("tool_timeout")),
@@ -507,27 +4331,21 @@ export async function runAdminAgent(messages: AgentMessage[], deps: AgentDeps) {
         ]).finally(() => {
           if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
         });
+        const result = tool.normalizeResult?.(rawResult) ?? rawResult;
         if (tool.risk === "write_preview") {
-          const categories = Array.isArray(catalogSearchResults?.categories)
-            ? catalogSearchResults.categories
-            : [];
-          const selectedCategory = categories.find((row) =>
-            !!row && typeof row === "object" &&
-            (row as Record<string, unknown>).id === input.category_id
-          ) as Record<string, unknown> | undefined;
           return {
             id: call.id,
             name: tool.name,
             ok: true,
             content: { pending_confirmation: true },
-            pending: {
-              ...(result && typeof result === "object"
-                ? result as Record<string, unknown>
-                : {}),
-              proposal: input,
-              resolved_category_name: selectedCategory?.name_ar ??
-                selectedCategory?.name_en ?? null,
-            },
+            pending:
+              tool.makeConfirmation?.(result, input, executionInput, context) ??
+                {
+                  ...(result && typeof result === "object"
+                    ? result as Record<string, unknown>
+                    : {}),
+                  proposal: input,
+                },
           };
         }
         return {
@@ -536,6 +4354,7 @@ export async function runAdminAgent(messages: AgentMessage[], deps: AgentDeps) {
           ok: true,
           content: { verified_rpc_result: result },
           result,
+          contextKey: tool.contextKey,
         };
       } catch (error) {
         const code = error instanceof Error ? error.message : "tool_failed";
@@ -550,11 +4369,19 @@ export async function runAdminAgent(messages: AgentMessage[], deps: AgentDeps) {
     const pending = outcomes.find((outcome) => outcome.pending !== undefined);
     for (const outcome of outcomes) {
       trace.push({ tool: outcome.name, ok: outcome.ok });
+      const completedTool = capabilities.find(outcome.name);
       if (
-        outcome.name === "search_catalog" && outcome.ok && outcome.result &&
-        typeof outcome.result === "object"
+        outcome.ok && completedTool?.risk === "read_only" &&
+        outcome.result !== undefined
       ) {
-        catalogSearchResults = outcome.result as Record<string, unknown>;
+        const card = buildAgentResultCard(outcome.name, outcome.result);
+        if (card) {
+          resultCards.push(card);
+          if (resultCards.length > 6) resultCards.shift();
+        }
+      }
+      if (outcome.contextKey && outcome.ok && outcome.result !== undefined) {
+        context[outcome.contextKey] = outcome.result;
       }
       messages.push({
         role: "tool",
@@ -564,15 +4391,26 @@ export async function runAdminAgent(messages: AgentMessage[], deps: AgentDeps) {
     }
     if (pending) {
       return {
-        text: "A product preview is ready and requires explicit confirmation.",
+        text:
+          "A business action preview is ready and requires explicit confirmation.",
         trace,
+        resultCards,
         iterations: iteration + 1,
         pendingConfirmation: pending.pending,
+        continuationContext: continuationContext(),
       };
     }
+    if (selectedSchemaMiss) {
+      // Never execute a call whose schema was not supplied to this model turn.
+      // Offer the full reviewed registry for the next bounded replanning turn.
+      tools = [...capabilities.all()];
+    }
   }
-  throw new Error("agent_iteration_limit");
+  return interrupted("agent_iteration_limit", maxIterations);
 }
+
+/** Backwards-compatible name for the administration agent integration. */
+export const runAdminAgent = runCapabilityAgent;
 
 export function createCallerRpc(
   client: {
@@ -590,7 +4428,166 @@ export function createCallerRpc(
       );
     }
     let safeData: unknown = data;
-    if (tool.name === "search_catalog" && data && typeof data === "object") {
+    if (tool.name === "get_kitchen_board") {
+      const source = data && typeof data === "object"
+        ? data as Record<string, unknown>
+        : {};
+      const rows = Array.isArray(source.rows) ? source.rows : [];
+      const total = typeof source.total === "number" &&
+          Number.isFinite(source.total) && source.total >= 0
+        ? source.total
+        : 0;
+      safeData = {
+        total,
+        truncated: total > rows.length || rows.length > 30,
+        rows: projectRows(rows, [
+          "order_number",
+          "status",
+          "branch_name_ar",
+          "branch_name_en",
+          "placed_at",
+          "started_at",
+          "ready_at",
+          "item_count",
+          "ready_count",
+        ], 30),
+      };
+    } else if (
+      (tool.name === "get_kitchen_metrics" ||
+        tool.name === "get_review_metrics") &&
+      data && typeof data === "object"
+    ) {
+      const source = data as Record<string, unknown>;
+      const fields = tool.name === "get_kitchen_metrics"
+        ? [
+          "queued",
+          "preparing",
+          "ready",
+          "active",
+          "completed_today",
+          "late",
+          "oldest_wait_minutes",
+          "avg_prep_minutes",
+        ]
+        : [
+          "total",
+          "published",
+          "hidden",
+          "average_rating",
+          "low_ratings",
+          "verified",
+          "this_month",
+        ];
+      const projected = Object.fromEntries(
+        fields.filter((field) =>
+          typeof source[field] === "number" &&
+          Number.isFinite(source[field] as number)
+        ).map((field) => [field, source[field]]),
+      );
+      if (
+        tool.name === "get_review_metrics" && source.distribution &&
+        typeof source.distribution === "object"
+      ) {
+        const distribution = source.distribution as Record<string, unknown>;
+        projected.distribution = Object.fromEntries(
+          ["1", "2", "3", "4", "5"].filter((rating) =>
+            typeof distribution[rating] === "number" &&
+            Number.isFinite(distribution[rating] as number)
+          ).map((rating) => [rating, distribution[rating]]),
+        );
+      }
+      safeData = projected;
+    } else if (
+      tool.name === "get_product_review_performance" &&
+      data && typeof data === "object"
+    ) {
+      const source = data as Record<string, unknown>;
+      const products = Array.isArray(source.products)
+        ? source.products.slice(0, 20)
+        : [];
+      safeData = {
+        truncated: source.truncated === true,
+        products: products.map((value) => {
+          if (!value || typeof value !== "object") return {};
+          const row = value as Record<string, unknown>;
+          return Object.fromEntries(
+            [
+              "product_id",
+              "name_ar",
+              "name_en",
+              "review_count",
+              "average_rating",
+              "low_ratings",
+              "published",
+              "hidden",
+              "verified",
+              "last_review_at",
+            ].filter((field) => field in row).map((
+              field,
+            ) => [field, row[field]]),
+          );
+        }),
+      };
+    } else if (
+      tool.name === "get_product_options" && data && typeof data === "object"
+    ) {
+      const source = data as Record<string, unknown>;
+      const rawProduct = source.product && typeof source.product === "object"
+        ? source.product as Record<string, unknown>
+        : {};
+      const rawGroups = Array.isArray(source.groups) ? source.groups : [];
+      let remainingValues = 100;
+      let truncated = rawGroups.length > 20;
+      const groups = rawGroups.slice(0, 20).map((rawGroup) => {
+        if (!rawGroup || typeof rawGroup !== "object") return {};
+        const group = rawGroup as Record<string, unknown>;
+        const values = Array.isArray(group.values) ? group.values : [];
+        const allowedValues = values.slice(0, remainingValues);
+        if (allowedValues.length < values.length) truncated = true;
+        remainingValues -= allowedValues.length;
+        return {
+          id: group.id,
+          code: group.code,
+          name_ar: group.name_ar,
+          name_en: group.name_en,
+          selection_type: group.selection_type,
+          min_select: group.min_select,
+          max_select: group.max_select,
+          is_required: group.is_required,
+          sort_order: group.sort_order,
+          values: allowedValues.map((rawValue) => {
+            if (!rawValue || typeof rawValue !== "object") return {};
+            const value = rawValue as Record<string, unknown>;
+            return {
+              id: value.id,
+              name_ar: value.name_ar,
+              name_en: value.name_en,
+              short_label: value.short_label,
+              price_delta: value.price_delta,
+              is_price_override: value.is_price_override,
+              is_default: value.is_default,
+              sort_order: value.sort_order,
+            };
+          }),
+        };
+      });
+      safeData = {
+        product: {
+          id: rawProduct.id,
+          name_ar: rawProduct.name_ar,
+          name_en: rawProduct.name_en,
+          base_price: rawProduct.base_price,
+          category_name_ar: rawProduct.category_name_ar,
+          category_name_en: rawProduct.category_name_en,
+        },
+        groups,
+        group_count: source.group_count ?? groups.length,
+        value_count: source.value_count ?? null,
+        truncated,
+      };
+    } else if (
+      tool.name === "search_catalog" && data && typeof data === "object"
+    ) {
       const source = data as Record<string, unknown>;
       const projectRows = (value: unknown, fields: string[]) =>
         Array.isArray(value)
@@ -611,11 +4608,23 @@ export function createCallerRpc(
           "name_ar",
           "name_en",
           "sku",
+          "slug",
           "base_price",
+          "compare_at_price",
           "is_active",
           "category_id",
+          "description_ar",
+          "description_en",
           "category_name_ar",
           "category_name_en",
+          "image_url",
+          "is_featured",
+          "prep_minutes",
+          "discount_percentage",
+          "discount_starts_at",
+          "discount_ends_at",
+          "calories",
+          "allergens",
         ]).slice(0, 12),
         categories: projectRows(source.categories, [
           "id",
@@ -623,17 +4632,300 @@ export function createCallerRpc(
           "name_en",
         ]),
       };
+    } else if (
+      tool.name === "search_categories" && data && typeof data === "object"
+    ) {
+      const source = data as Record<string, unknown>;
+      const rawRows = Array.isArray(source.categories) ? source.categories : [];
+      safeData = {
+        total: typeof source.total === "number" ? source.total : 0,
+        truncated: source.truncated === true,
+        categories: rawRows.slice(0, 50).map((row) => {
+          if (!row || typeof row !== "object") return {};
+          const category = row as Record<string, unknown>;
+          return Object.fromEntries(
+            [
+              "id",
+              "name_ar",
+              "name_en",
+              "description_ar",
+              "description_en",
+              "is_active",
+            ].filter((field) => field in category).map((
+              field,
+            ) => [field, category[field]]),
+          );
+        }),
+      };
+    } else if (
+      tool.name === "search_delivery_zones" && data && typeof data === "object"
+    ) {
+      const source = data as Record<string, unknown>;
+      const rawRows = Array.isArray(source.zones) ? source.zones : [];
+      safeData = {
+        total: typeof source.total === "number" ? source.total : 0,
+        truncated: source.truncated === true,
+        zones: rawRows.slice(0, 50).flatMap((raw) => {
+          if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+          const zone = raw as Record<string, unknown>;
+          return Object.fromEntries(
+            [
+              "id",
+              "name_ar",
+              "name_en",
+              "delivery_fee",
+              "min_order_amount",
+              "estimated_minutes",
+              "fee_method",
+              "fee_per_km",
+              "max_delivery_fee",
+              "free_delivery_over",
+              "is_active",
+              "coverage_type",
+              "radius_km",
+              "branch_ids",
+              "branch_names",
+            ].filter((field) => field in zone).map((
+              field,
+            ) => [field, zone[field]]),
+          );
+        }),
+      };
+    } else if (
+      tool.name === "search_orders" && data && typeof data === "object"
+    ) {
+      const source = data as Record<string, unknown>;
+      const rows = Array.isArray(source.rows) ? source.rows : [];
+      safeData = {
+        truncated: source.truncated === true,
+        rows: rows.slice(0, 25).map((row) => {
+          if (!row || typeof row !== "object") return {};
+          const record = row as Record<string, unknown>;
+          return Object.fromEntries(
+            [
+              "order_number",
+              "status",
+              "payment_status",
+              "fulfillment_type",
+              "grand_total",
+              "currency_code",
+              "placed_at",
+              "branch_name_ar",
+              "branch_name_en",
+              "customer_name",
+              "items",
+            ].filter((field) => field in record)
+              .map((field) => [field, record[field]]),
+          );
+        }),
+      };
+    } else if (
+      tool.name === "search_inventory_materials" && data &&
+      typeof data === "object"
+    ) {
+      const source = data as Record<string, unknown>;
+      const rows = Array.isArray(source.rows) ? source.rows : [];
+      safeData = {
+        total: source.total ?? null,
+        rows: rows.slice(0, 50).map((row) => {
+          if (!row || typeof row !== "object") return {};
+          const record = row as Record<string, unknown>;
+          return Object.fromEntries(
+            [
+              "id",
+              "sku",
+              "name_ar",
+              "name_en",
+              "category",
+              "unit",
+              "unit_cost",
+              "reorder_level",
+              "quantity_on_hand",
+              "stock_value",
+              "last_movement_at",
+              "status",
+            ].filter((field) => field in record)
+              .map((field) => [field, record[field]]),
+          );
+        }),
+      };
     } else if (tool.name === "list_authorized_branches") {
-      const branches = Array.isArray(data) ? data : [];
-      safeData = branches.slice(0, 100).map((row) => {
-        if (!row || typeof row !== "object") return {};
-        const record = row as Record<string, unknown>;
-        return Object.fromEntries(
-          ["id", "name_ar", "name_en", "is_active"]
-            .filter((field) => field in record)
-            .map((field) => [field, record[field]]),
-        );
-      });
+      const source = data && typeof data === "object"
+        ? data as Record<string, unknown>
+        : {};
+      const branches = Array.isArray(source.branches) ? source.branches : [];
+      const rawMetrics = source.metrics && typeof source.metrics === "object"
+        ? source.metrics as Record<string, unknown>
+        : {};
+      safeData = {
+        truncated: source.truncated === true || branches.length > 100,
+        metrics: Object.fromEntries(
+          [
+            "total",
+            "active",
+            "inactive",
+            "without_location",
+            "active_zones_covered",
+          ].filter((field) =>
+            typeof rawMetrics[field] === "number" &&
+            Number.isFinite(rawMetrics[field] as number)
+          ).map((field) => [field, rawMetrics[field]]),
+        ),
+        branches: branches.slice(0, 100).map((row) => {
+          if (!row || typeof row !== "object") return {};
+          const record = row as Record<string, unknown>;
+          return Object.fromEntries(
+            [
+              "id",
+              "code",
+              "name_ar",
+              "name_en",
+              "is_active",
+              "opens_at",
+              "closes_at",
+            ]
+              .filter((field) => field in record)
+              .map((field) => [field, record[field]]),
+          );
+        }),
+      };
+    } else if (
+      tool.name === "get_customer_metrics" && data && typeof data === "object"
+    ) {
+      const source = data as Record<string, unknown>;
+      const fields = [
+        "from",
+        "until",
+        "comparison_from",
+        "comparison_until",
+        "branch_id",
+        "active_customers",
+        "repeat_customers",
+        "orders",
+        "comparison_active_customers",
+        "comparison_repeat_customers",
+        "comparison_orders",
+        "spend_by_currency",
+      ];
+      safeData = Object.fromEntries(
+        fields.filter((field) => field in source)
+          .map((field) => [
+            field,
+            field === "spend_by_currency"
+              ? projectRows(source[field], [
+                "currency_code",
+                "current_spend",
+                "comparison_spend",
+              ], 8)
+              : source[field],
+          ]),
+      );
+    } else if (
+      tool.name === "get_loyalty_overview" && data && typeof data === "object"
+    ) {
+      const source = data as Record<string, unknown>;
+      const metrics = source.metrics && typeof source.metrics === "object"
+        ? source.metrics as Record<string, unknown>
+        : {};
+      const fields = [
+        "members",
+        "members_with_points",
+        "points_outstanding",
+        "points_earned",
+        "points_redeemed",
+        "redemptions",
+        "active_rewards",
+        "total_rewards",
+        "out_of_stock_rewards",
+      ];
+      safeData = Object.fromEntries([
+        ...fields.filter((field) => field in metrics).map((
+          field,
+        ) => [field, metrics[field]]),
+        ["transactions", metrics.transactions],
+        [
+          "rule_active",
+          source.rule && typeof source.rule === "object"
+            ? (source.rule as Record<string, unknown>).is_current === true
+            : false,
+        ],
+      ]);
+    } else if (
+      tool.name === "get_abandoned_cart_metrics" && data &&
+      typeof data === "object"
+    ) {
+      const source = data as Record<string, unknown>;
+      const fields = ["eligible_carts", "stale_carts", "min_age_hours"];
+      safeData = {
+        ...Object.fromEntries(
+          fields.filter((field) => field in source)
+            .map((field) => [field, source[field]]),
+        ),
+        branches: projectRows(source.branches, [
+          "branch_name_ar",
+          "branch_name_en",
+          "eligible_carts",
+          "stale_carts",
+        ], 20),
+      };
+    } else if (
+      tool.name === "get_subscription_metrics" && data &&
+      typeof data === "object"
+    ) {
+      const source = data as Record<string, unknown>;
+      const fields = [
+        "total",
+        "active",
+        "expiring_30_days",
+        "expired",
+        "cancelled",
+        "pending_payment",
+        "auto_renew_active",
+        "created_30_days",
+        "unused_cups_active",
+      ];
+      safeData = Object.fromEntries(
+        fields.filter((field) => field in source)
+          .map((field) => [field, source[field]]),
+      );
+    } else if (
+      tool.name === "get_marketing_campaign_metrics" && data &&
+      typeof data === "object"
+    ) {
+      const source = data as Record<string, unknown>;
+      const fields = [
+        "campaigns_total",
+        "draft",
+        "pending_review",
+        "approved",
+        "scheduled",
+        "processing",
+        "completed",
+        "failed",
+        "cancelled",
+        "recipient_total",
+        "sent_total",
+        "failed_delivery_total",
+        "unknown_delivery_total",
+      ];
+      safeData = {
+        ...Object.fromEntries(
+          fields.filter((field) => field in source)
+            .map((field) => [field, source[field]]),
+        ),
+        campaigns: projectRows(source.campaigns, [
+          "name",
+          "channel",
+          "purpose",
+          "status",
+          "scheduled_for",
+          "updated_at",
+          "recipient_total",
+          "sent_total",
+          "failed_total",
+          "unknown_total",
+        ], 20),
+      };
     }
     if (JSON.stringify(safeData).length > 24000) {
       throw new Error("tool_result_too_large");

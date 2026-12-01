@@ -227,7 +227,8 @@ class S {
   static String get orderRefundAndCancelConfirm => _ar
       ? 'سيُعاد كامل المبلغ عبر Moyasar، وبعد تأكيد الاسترداد سيُلغى الطلب ويُعاد المخزون. هل تريد المتابعة؟'
       : 'The full payment will be refunded through Moyasar. After confirmation, the order will be cancelled and stock restored. Continue?';
-  static String get orderRefundConfirmAction => _ar ? 'تأكيد الاسترداد' : 'Confirm refund';
+  static String get orderRefundConfirmAction =>
+      _ar ? 'تأكيد الاسترداد' : 'Confirm refund';
   static String get orderRefundFailed => _ar
       ? 'تعذر تأكيد الاسترداد أو إلغاء الطلب. راجع سجل الاسترداد قبل إعادة المحاولة.'
       : 'The refund or cancellation could not be confirmed. Check the refund record before retrying.';
@@ -3708,6 +3709,11 @@ class S {
       ? 'عند إيقافه، تستخدم لوحة الإدارة المزودات العامة المضبوطة على الخادم.'
       : 'When off, admin responses use server-configured shared providers.';
   static String get aiKnowledgeTestKey => _ar ? 'اختبار المفتاح' : 'Test key';
+  static String get aiKnowledgeTestTools =>
+      _ar ? 'اختبار استدعاء الأدوات' : 'Test tool calling';
+  static String get aiKnowledgeToolTestSucceeded => _ar
+      ? 'أعاد النموذج استدعاء أداة أصليًا. لم تُنفذ أي عملية تجارية.'
+      : 'The model returned a native tool call. No business action was executed.';
   static String get aiKnowledgeKeyTestSucceeded => _ar
       ? 'المفتاح اتصل بالمزود بنجاح.'
       : 'The key connected to the provider successfully.';
@@ -3734,6 +3740,14 @@ class S {
         return _ar
             ? 'وصلت لحد الاستخدام المسموح عند المزود. جرّب بعد قليل.'
             : 'The provider usage limit was reached. Try again shortly.';
+      case 'provider_test_rate_limited':
+        return _ar
+            ? 'وصلت لحد اختبارات المساعد المسموح به. جرّب لاحقًا.'
+            : 'The assistant test limit was reached. Try again later.';
+      case 'provider_test_quota_unavailable':
+        return _ar
+            ? 'تعذر التحقق من حد الاختبارات الآن. جرّب بعد قليل.'
+            : 'The test usage limit could not be checked. Try again shortly.';
       case 'provider_timeout':
         return _ar
             ? 'المزود تأخر في الرد. جرّب مرة تانية.'
@@ -3751,6 +3765,10 @@ class S {
         return _ar
             ? 'إعدادات المزود غير صالحة. الرابط لازم يكون https عام.'
             : 'The provider settings are invalid. The URL must be a public https address.';
+      case 'native_tool_calling_unavailable':
+        return _ar
+            ? 'لم يُرجع النموذج استدعاء أداة أصليًا. اختر نموذجًا يدعم الأدوات أو راجع إعدادات المزود.'
+            : 'The model did not return a native tool call. Choose a tool-capable model or review provider settings.';
       default:
         return aiKnowledgeKeyTestFailed;
     }

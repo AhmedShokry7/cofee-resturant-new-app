@@ -60,11 +60,15 @@ declare
   v_preview jsonb;
   v_result jsonb;
   v_token text;
+  v_receipt jsonb;
+  v_receipt_replay jsonb;
   v_events_before integer;
   v_audits_before integer;
   v_events_after integer;
   v_audits_after integer;
 begin
+  perform public.admin_ai_conversation_save('order-receipt-test', 'Order receipt',
+    '[{"role":"user","text":"Update order"}]'::jsonb);
   v_preview := public.admin_assistant_order_action_preview('AI-ORDER-275-STATUS', 'status', 'preparing', null);
   if v_preview->>'old_status' <> 'confirmed' or v_preview->>'new_status' <> 'preparing' then
     raise exception 'FAIL: status preview did not include the expected before/after values: %', v_preview;
@@ -81,6 +85,19 @@ begin
   v_result := public.admin_assistant_order_action_execute(v_token);
   if v_result->>'new_status' <> 'preparing' or not (v_result->>'ok')::boolean then
     raise exception 'FAIL: approved status update did not complete: %', v_result;
+  end if;
+  v_receipt := public.admin_ai_order_execution_receipt_capture(
+    'order-receipt-test', 'order_status', v_token);
+  if v_receipt->>'record' <> 'AI-ORDER-275-STATUS'
+     or v_receipt->>'status' <> 'preparing'
+     or v_receipt->>'task_id' is null then
+    raise exception 'FAIL: saved order receipt is incorrect: %', v_receipt;
+  end if;
+  v_receipt_replay := public.admin_ai_order_execution_receipt_capture(
+    'order-receipt-test', 'order_status', v_token);
+  if v_receipt_replay->>'id' is distinct from v_receipt->>'id'
+     or v_receipt_replay->>'task_id' is distinct from v_receipt->>'task_id' then
+    raise exception 'FAIL: order receipt and task capture were not replay safe';
   end if;
   v_events_before := pg_temp.assistant_order_event_count('97f40000-0000-4000-8000-000000000001', 'assistant.order.status');
   v_audits_before := pg_temp.assistant_order_audit_count('97f40000-0000-4000-8000-000000000001', 'order.status.update');
@@ -116,6 +133,14 @@ begin
   if v_result->>'new_status' <> 'cancelled' then
     raise exception 'FAIL: cancellation did not complete: %', v_result;
   end if;
+  v_receipt := public.admin_ai_order_execution_receipt_capture(
+    'order-receipt-test', 'order_cancel', v_token);
+  if v_receipt->>'record' <> 'AI-ORDER-275-CANCEL'
+     or v_receipt->>'status' <> 'cancelled'
+     or v_receipt->>'task_id' is null then
+    raise exception 'FAIL: saved cancellation receipt is incorrect: %', v_receipt;
+  end if;
+  perform set_config('test.assistant_order_capture_token', v_token, true);
 
   begin
     perform public.admin_assistant_order_action_preview('AI-ORDER-275-PAID', 'cancel', null, 'customer requested');
@@ -157,12 +182,51 @@ end $$;
 
 select set_config('request.jwt.claims', '{"sub":"97f20000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}', true);
 do $$ begin
+  perform public.admin_ai_conversation_save('other-order-receipt-test', 'Other receipt',
+    '[{"role":"user","text":"Hello"}]'::jsonb);
+  begin
+    perform public.admin_ai_order_execution_receipt_capture(
+      'other-order-receipt-test', 'order_cancel',
+      current_setting('test.assistant_order_capture_token'));
+    raise exception 'FAIL: another user captured an order receipt';
+  exception when others then
+    if sqlstate <> '42501' then raise; end if;
+  end;
   begin
     perform public.admin_assistant_order_action_preview('AI-ORDER-275-STATUS', 'status', 'preparing', null);
     raise exception 'FAIL: read-only role created a status preview';
   exception when others then
     if sqlstate <> '42501' then raise; end if;
   end;
+end $$;
+
+reset role;
+do $$
+begin
+  if exists (select 1 from public.admin_ai_execution_receipts r
+    where r.source_token_hash = current_setting('test.assistant_order_capture_token')) then
+    raise exception 'FAIL: approval token was stored without hashing';
+  end if;
+  if (select count(*) from public.admin_ai_execution_receipts r
+      where r.source_operation in ('order_status', 'order_cancel')) <> 2 then
+    raise exception 'FAIL: expected two durable order receipts';
+  end if;
+end $$;
+
+delete from identity.role_permissions rp
+using identity.roles r, identity.permissions p
+where rp.role_id = r.id and rp.permission_id = p.id
+  and r.code = 'assistant_order_admin' and p.code = 'orders.status.update';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"97f20000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+do $$
+declare v_receipts jsonb;
+begin
+  v_receipts := public.admin_ai_execution_receipts_list('order-receipt-test');
+  if jsonb_array_length(v_receipts) <> 1
+     or v_receipts->0->>'status' <> 'cancelled' then
+    raise exception 'FAIL: revoked status permission still exposed its receipt: %', v_receipts;
+  end if;
 end $$;
 
 rollback;

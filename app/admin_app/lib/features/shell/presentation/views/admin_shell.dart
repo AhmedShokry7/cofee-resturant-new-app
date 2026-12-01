@@ -94,6 +94,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   final TextEditingController _searchTextController = TextEditingController();
   final AdminSearchController _searchController = AdminSearchController();
   late final AdminNavCubit _navCubit;
+  late final AdminAssistantCubit _assistantCubit;
 
   /// The destinations a visit built already, in the order they were opened.
   ///
@@ -104,6 +105,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   final Set<String> _visitedIds = <String>{};
 
   bool _assistantOpen = false;
+  bool _assistantExpanded = false;
 
   /// The page a destination built last, and the locale it was built under.
   /// A cached page is reused untouched while its locale stands, so counter
@@ -114,6 +116,15 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _navCubit = AdminNavCubit();
+    final availableDestinations = _destinations;
+    if (availableDestinations.isNotEmpty &&
+        !availableDestinations.any(
+          (destination) => destination.id == _selectedId,
+        )) {
+      _selectedId = availableDestinations.first.id;
+    }
+    _assistantCubit = AdminAssistantCubit(session: widget.session);
+    _assistantCubit.setPageContext(_selectedId);
     WidgetsBinding.instance.addObserver(this);
     _navCubit.start(
       watchOrders: widget.session.hasPermission('orders.read'),
@@ -130,6 +141,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _navCubit.close();
+    _assistantCubit.close();
     _searchTextController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -171,7 +183,6 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
     setState(() {
       if (id != _selectedId) {
         _selectedId = id;
-        _assistantOpen = false;
         // The kept-alive page shows again: its state survives, and the fresh
         // widget makes it rebind the search of the shell inside
         // `didUpdateWidget` — no remount, no refetch.
@@ -182,6 +193,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       _searchController.clear();
       _searchTextController.clear();
     });
+    _assistantCubit.setPageContext(id);
     _navCubit.refresh();
   }
 
@@ -193,6 +205,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
     if (!_canSelect('orders')) return;
     _select('orders');
     _searchController.update(orderNumber);
+    _assistantCubit.setPageContext('orders', selectedRecord: orderNumber);
   }
 
   /// يفتح قسم المنتجات مفلترًا باسم المنتج الذي اختاره المشرف من لوحة التحكم.
@@ -200,6 +213,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
     if (!_canSelect('products')) return;
     _select('products');
     _searchController.update(query);
+    _assistantCubit.setPageContext('products', selectedRecord: query);
   }
 
   /// يفتح حوار أحجام مشروب واحد وإضافاته من أي بطاقة منتج.
@@ -517,7 +531,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           ? ''
           : destination?.label ?? S.noAccessTitle,
       // بلا قسم لا شيء يُبحث، فيتراجع شريط الأدوات عن حقل البحث.
-      searchHint: destination?.searchHint ?? '',
+      searchHint: destination?.section == null ? '' : destination!.searchHint,
       badges: <String, int>{
         if (counts.unreadOrders > 0) 'orders': counts.unreadOrders,
         if (counts.unreadKitchen > 0) 'kitchen': counts.unreadKitchen,
@@ -573,8 +587,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         data: data,
         content: content,
         collapseSidebar:
-            _selected?.immersive == true &&
-            width < _immersiveMinWidth,
+            _selected?.immersive == true && width < _immersiveMinWidth,
         fullWidthContent: _selected?.immersive == true,
       );
     } else {
@@ -595,32 +608,42 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       fit: StackFit.expand,
       children: [
         layout,
-        if (_assistantOpen && _selected?.id == 'dashboard')
+        if (_assistantOpen)
           PositionedDirectional(
+            start: _assistantExpanded ? 16 : null,
             end: 16,
-            bottom: 78 + keyboardInset,
+            top: _assistantExpanded ? 16 : null,
+            bottom: _assistantExpanded ? 16 : 78 + keyboardInset,
             child: SizedBox(
-              width: panelWidth,
-              height: panelHeight,
-              child: BlocProvider(
-                create: (_) => AdminAssistantCubit(session: widget.session),
+              width: _assistantExpanded ? null : panelWidth,
+              height: _assistantExpanded ? null : panelHeight,
+              child: BlocProvider.value(
+                value: _assistantCubit,
                 child: AdminAssistantPanel(
                   session: widget.session,
-                  onClose: () => setState(() => _assistantOpen = false),
+                  isExpanded: _assistantExpanded,
+                  onExpand: () =>
+                      setState(() => _assistantExpanded = !_assistantExpanded),
+                  onClose: () => setState(() {
+                    _assistantOpen = false;
+                    _assistantExpanded = false;
+                  }),
                 ),
               ),
             ),
           ),
-        if (_selected?.id == 'dashboard')
-          PositionedDirectional(
-            end: 20,
-            bottom: 20,
-            child: AssistantLauncherButton(
-              tooltip: S.adminAssistantOpen,
-              hints: S.adminAssistantHints,
-              onPressed: () => setState(() => _assistantOpen = !_assistantOpen),
-            ),
+        PositionedDirectional(
+          end: 20,
+          bottom: 20,
+          child: AssistantLauncherButton(
+            tooltip: S.adminAssistantOpen,
+            hints: S.adminAssistantHints,
+            onPressed: () => setState(() {
+              _assistantOpen = !_assistantOpen;
+              if (!_assistantOpen) _assistantExpanded = false;
+            }),
           ),
+        ),
       ],
     );
   }
@@ -633,9 +656,19 @@ class _NoAccessPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPageFrame(
-      child: AdminEmptyState(
-        icon: AppIcons.blocked,
-        message: S.noAccessMessage,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              S.noAccessTitle,
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AdminEmptyState(icon: AppIcons.blocked, message: S.noAccessMessage),
+          ],
+        ),
       ),
     );
   }

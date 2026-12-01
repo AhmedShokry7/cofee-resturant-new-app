@@ -9,6 +9,71 @@ class AiProviderKeyTestException implements Exception {
   final String code;
 }
 
+/// Counts only the task traces retained in the caller's 30 latest conversations.
+/// The conversation RPC enforces staff ownership before returning any rows.
+class AiActivitySummary {
+  const AiActivitySummary({
+    required this.conversations,
+    required this.completed,
+    required this.partial,
+    required this.blocked,
+    required this.pending,
+    required this.toolSteps,
+    required this.failedSteps,
+  });
+
+  final int conversations;
+  final int completed;
+  final int partial;
+  final int blocked;
+  final int pending;
+  final int toolSteps;
+  final int failedSteps;
+
+  static AiActivitySummary fromConversations(List<dynamic> rows) {
+    var completed = 0;
+    var partial = 0;
+    var blocked = 0;
+    var pending = 0;
+    var steps = 0;
+    var failed = 0;
+    for (final row in rows) {
+      if (row is! Map || row['messages'] is! List) continue;
+      for (final message in row['messages'] as List) {
+        if (message is! Map || message['role'] != 'assistant') continue;
+        final task = message['task'];
+        if (task is! Map) continue;
+        switch (task['state']) {
+          case 'completed':
+            completed++;
+          case 'partially_completed':
+            partial++;
+          case 'blocked':
+            blocked++;
+          case 'pending_confirmation':
+            pending++;
+        }
+        final executions = task['executions'];
+        if (executions is! List) continue;
+        for (final execution in executions) {
+          if (execution is! Map || execution['ok'] is! bool) continue;
+          steps++;
+          if (execution['ok'] == false) failed++;
+        }
+      }
+    }
+    return AiActivitySummary(
+      conversations: rows.length,
+      completed: completed,
+      partial: partial,
+      blocked: blocked,
+      pending: pending,
+      toolSteps: steps,
+      failedSteps: failed,
+    );
+  }
+}
+
 /// Admin-only RPC boundary for assistant configuration and shop knowledge.
 /// Provider credentials are write-only: the database returns a configured
 /// flag, never the secret itself.
@@ -34,6 +99,54 @@ class AiKnowledgeRepository {
         .whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList(growable: false);
+  }
+
+  Future<AiActivitySummary> loadActivitySummary() async {
+    final raw = await _db.rpc('admin_ai_conversations_list');
+    if (raw is! List) throw const FormatException('Invalid conversation list');
+    return AiActivitySummary.fromConversations(raw);
+  }
+
+  Future<Map<String, dynamic>> loadCapabilities() async {
+    final FunctionResponse response = await _db.functions.invoke(
+      'ai-assistant',
+      body: const <String, dynamic>{'action': 'list_admin_capabilities'},
+    );
+    if (response.status < 200 ||
+        response.status >= 300 ||
+        response.data is! Map) {
+      throw const FormatException('Assistant capabilities unavailable');
+    }
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> loadEvaluationCases() async {
+    final FunctionResponse response = await _db.functions.invoke(
+      'ai-assistant',
+      body: const <String, dynamic>{'action': 'list_admin_evaluation_cases'},
+    );
+    if (response.status < 200 ||
+        response.status >= 300 ||
+        response.data is! Map) {
+      throw const FormatException('Assistant evaluation fixtures unavailable');
+    }
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> validateEvaluationCase(String caseId) async {
+    final FunctionResponse response = await _db.functions.invoke(
+      'ai-assistant',
+      body: <String, dynamic>{
+        'action': 'validate_admin_evaluation_case',
+        'caseId': caseId,
+      },
+    );
+    if (response.status < 200 ||
+        response.status >= 300 ||
+        response.data is! Map) {
+      throw const FormatException('Evaluation fixture validation failed');
+    }
+    return Map<String, dynamic>.from(response.data as Map);
   }
 
   Future<List<Map<String, dynamic>>> loadArticles({
@@ -102,20 +215,36 @@ class AiKnowledgeRepository {
     required String baseUrl,
     String? apiKey,
   }) async {
+    return _invokeProviderTest(<String, dynamic>{
+      'action': 'test_provider_key',
+      'channel': channel,
+      'provider': provider,
+      'model': model,
+      'baseUrl': baseUrl,
+      if (apiKey != null && apiKey.trim().isNotEmpty) 'apiKey': apiKey.trim(),
+    });
+  }
+
+  Future<Map<String, dynamic>> testAdminToolCalling({
+    required String provider,
+    required String model,
+    required String baseUrl,
+    String? apiKey,
+  }) => _invokeProviderTest(<String, dynamic>{
+    'action': 'test_admin_tool_calling',
+    'channel': 'admin',
+    'provider': provider,
+    'model': model,
+    'baseUrl': baseUrl,
+    if (apiKey != null && apiKey.trim().isNotEmpty) 'apiKey': apiKey.trim(),
+  });
+
+  Future<Map<String, dynamic>> _invokeProviderTest(
+    Map<String, dynamic> body,
+  ) async {
     final FunctionResponse response;
     try {
-      response = await _db.functions.invoke(
-        'ai-assistant',
-        body: <String, dynamic>{
-          'action': 'test_provider_key',
-          'channel': channel,
-          'provider': provider,
-          'model': model,
-          'baseUrl': baseUrl,
-          if (apiKey != null && apiKey.trim().isNotEmpty)
-            'apiKey': apiKey.trim(),
-        },
-      );
+      response = await _db.functions.invoke('ai-assistant', body: body);
     } on FunctionException catch (error) {
       final details = error.details;
       final code = details is Map ? details['error'] : null;

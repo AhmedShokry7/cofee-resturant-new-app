@@ -10,15 +10,15 @@ import {
   assertEquals,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
+  type AssistantDeps,
   buildRequestBody,
   consumeQuota,
+  type Diagnostic,
   handleRequest,
+  type Provider,
   providerTestFailure,
   toGeminiRequest,
   webSourcesFrom,
-  type AssistantDeps,
-  type Diagnostic,
-  type Provider,
 } from "./handler.ts";
 
 const BRANCH = "branch";
@@ -36,6 +36,7 @@ type Overrides = {
   env?: Record<string, string>;
   rpc?: AssistantDeps["rpc"];
   askProvider?: AssistantDeps["askProvider"];
+  askProviderTools?: AssistantDeps["askProviderTools"];
   resolveUser?: AssistantDeps["resolveUser"];
   now?: () => Date;
   quotaTimeoutMs?: number;
@@ -46,6 +47,7 @@ type Overrides = {
   recordKnowledgeGap?: AssistantDeps["recordKnowledgeGap"];
   loadRuntimeConfig?: AssistantDeps["loadRuntimeConfig"];
   authorizeAdminTest?: AssistantDeps["authorizeAdminTest"];
+  authorizeAdminAssistant?: AssistantDeps["authorizeAdminAssistant"];
   recordUsage?: AssistantDeps["recordUsage"];
 };
 
@@ -59,12 +61,10 @@ function deps(overrides: Overrides = {}) {
     // An override replaces the whole environment, so a test can remove a
     // variable instead of inheriting it.
     env: (name) =>
-      overrides.env
-        ? overrides.env[name]
-        : ({
-          SUPABASE_URL: "https://project.test",
-          SUPABASE_SERVICE_ROLE_KEY: "service-key",
-        } as Record<string, string>)[name],
+      overrides.env ? overrides.env[name] : ({
+        SUPABASE_URL: "https://project.test",
+        SUPABASE_SERVICE_ROLE_KEY: "service-key",
+      } as Record<string, string>)[name],
     now: overrides.now ?? (() => new Date("2026-10-20T12:00:00.000Z")),
     resolveUser: overrides.resolveUser ?? (async () => null),
     rpc: overrides.rpc ??
@@ -73,6 +73,7 @@ function deps(overrides: Overrides = {}) {
     recordKnowledgeGap: overrides.recordKnowledgeGap,
     loadRuntimeConfig: overrides.loadRuntimeConfig,
     authorizeAdminTest: overrides.authorizeAdminTest,
+    authorizeAdminAssistant: overrides.authorizeAdminAssistant,
     remember: overrides.remember ??
       (async (input) => {
         remembered.push({
@@ -86,6 +87,7 @@ function deps(overrides: Overrides = {}) {
         providerCalls++;
         return { text: "hello" };
       }),
+    askProviderTools: overrides.askProviderTools,
     // No search by default: a test that wants it says so, and every other test
     // proves the ordinary answer does not depend on it.
     searchWeb: overrides.searchWeb ??
@@ -179,16 +181,26 @@ Deno.test("a request at the limit is allowed and the next one is refused", async
   const atLimit = deps({
     rpc: async () => ({ data: [{ allowed: true, remaining: 0 }] }),
   });
-  const allowed = await consumeQuota(atLimit.deps, { kind: "guest", key: "guest:h" });
+  const allowed = await consumeQuota(atLimit.deps, {
+    kind: "guest",
+    key: "guest:h",
+  });
   assertEquals(allowed.kind, "allow");
   assertEquals(allowed.kind === "allow" ? allowed.remaining : -1, 0);
 
   const overLimit = deps({
     rpc: async () => ({
-      data: [{ allowed: false, remaining: 0, reset_at: "2026-10-20T13:00:00.000Z" }],
+      data: [{
+        allowed: false,
+        remaining: 0,
+        reset_at: "2026-10-20T13:00:00.000Z",
+      }],
     }),
   });
-  const denied = await consumeQuota(overLimit.deps, { kind: "guest", key: "guest:h" });
+  const denied = await consumeQuota(overLimit.deps, {
+    kind: "guest",
+    key: "guest:h",
+  });
   assertEquals(denied.kind, "deny");
   assertEquals(denied.kind === "deny" ? denied.remaining : -1, 0);
 });
@@ -196,7 +208,11 @@ Deno.test("a request at the limit is allowed and the next one is refused", async
 Deno.test("a refused request answers 429 with the window the counter reported", async () => {
   const { deps: d, diagnostics } = deps({
     rpc: async () => ({
-      data: [{ allowed: false, remaining: 0, reset_at: "2026-10-20T12:30:00.000Z" }],
+      data: [{
+        allowed: false,
+        remaining: 0,
+        reset_at: "2026-10-20T12:30:00.000Z",
+      }],
     }),
   });
 
@@ -250,7 +266,11 @@ Deno.test("a missing configuration fails closed", async () => {
 
   const response = await handleRequest(postRequest(), d);
   assertEquals(response.status, 503);
-  assertEquals(providerCalls(), 0, "a provider request went out without a limiter");
+  assertEquals(
+    providerCalls(),
+    0,
+    "a provider request went out without a limiter",
+  );
   assertEquals(diagnostics[0]?.reason, "missing_env");
 });
 
@@ -341,7 +361,10 @@ Deno.test("the diagnostics never carry an address, a key or a message", async ()
   await handleRequest(
     postRequest(
       { messages: [{ role: "user", content: "my card number is 4111" }] },
-      { "x-forwarded-for": "203.0.113.9", authorization: "Bearer eyJhbGciOi.test" },
+      {
+        "x-forwarded-for": "203.0.113.9",
+        authorization: "Bearer eyJhbGciOi.test",
+      },
     ),
     d,
   );
@@ -356,7 +379,10 @@ Deno.test("the diagnostics never carry an address, a key or a message", async ()
 
 Deno.test("the client is not told which provider failed", async () => {
   const { deps: d } = deps({
-    askProvider: async () => ({ error: "Provider configured failed with 429", status: 502 }),
+    askProvider: async () => ({
+      error: "Provider configured failed with 429",
+      status: 502,
+    }),
   });
 
   const response = await handleRequest(postRequest(), d);
@@ -371,31 +397,43 @@ Deno.test("a successful provider reply records only its reported usage", async (
   const recorded: Array<{
     provider: string;
     model: string;
-    usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number };
+    usage?: {
+      promptTokens?: number;
+      completionTokens?: number;
+      totalTokens?: number;
+    };
+    latencyMs?: number;
   }> = [];
   const { deps: d } = deps({
     askProvider: async () => ({
       text: "hello",
       usage: { promptTokens: 12, completionTokens: 8, totalTokens: 20 },
     }),
-    recordUsage: async (providerName, model, usage) => {
-      recorded.push({ provider: providerName, model, usage });
+    recordUsage: async (providerName, model, usage, latencyMs) => {
+      recorded.push({ provider: providerName, model, usage, latencyMs });
     },
   });
 
   const response = await handleRequest(postRequest(), d);
   assertEquals(response.status, 200);
-  assertEquals(recorded, [{
-    provider: "configured",
-    model: "test-model",
-    usage: { promptTokens: 12, completionTokens: 8, totalTokens: 20 },
-  }]);
+  assertEquals(recorded.length, 1);
+  assertEquals(recorded[0].provider, "configured");
+  assertEquals(recorded[0].model, "test-model");
+  assertEquals(recorded[0].usage, {
+    promptTokens: 12,
+    completionTokens: 8,
+    totalTokens: 20,
+  });
+  assert(typeof recorded[0].latencyMs === "number");
+  assert(recorded[0].latencyMs! >= 0);
 });
 
 Deno.test("a usage telemetry failure never blocks the assistant answer", async () => {
   const { deps: d } = deps({
     askProvider: async () => ({ text: "hello", usage: { totalTokens: 2 } }),
-    recordUsage: async () => { throw new Error("telemetry offline"); },
+    recordUsage: async () => {
+      throw new Error("telemetry offline");
+    },
   });
 
   const response = await handleRequest(postRequest(), d);
@@ -494,6 +532,7 @@ Deno.test("a selected channel key does not hand off to another provider after fa
 Deno.test("provider key test requires settings permission and never returns provider text", async () => {
   const { deps: d } = deps({
     authorizeAdminTest: async () => true,
+    resolveUser: async () => ({ id: "staff-user-1" }),
     askProvider: async (provider, messages) => {
       assertEquals(provider.apiKey, "one-time-key");
       assertEquals(messages, [{ role: "user", content: "Reply with OK." }]);
@@ -510,7 +549,11 @@ Deno.test("provider key test requires settings permission and never returns prov
     d,
   );
   assertEquals(response.status, 200);
-  assertEquals(await response.json(), { ok: true, provider: "gemini", model: "test-model" });
+  assertEquals(await response.json(), {
+    ok: true,
+    provider: "gemini",
+    model: "test-model",
+  });
 });
 
 Deno.test("provider key test is refused without settings permission", async () => {
@@ -518,12 +561,223 @@ Deno.test("provider key test is refused without settings permission", async () =
     authorizeAdminTest: async () => false,
   });
   const response = await handleRequest(
-    postRequest({ action: "test_provider_key", provider: "gemini", model: "m", apiKey: "secret" },
-      { authorization: "Bearer a.b.c" }),
+    postRequest({
+      action: "test_provider_key",
+      provider: "gemini",
+      model: "m",
+      apiKey: "secret",
+    }, { authorization: "Bearer a.b.c" }),
     d,
   );
   assertEquals(response.status, 401);
   assertEquals(providerCalls(), 0);
+});
+
+Deno.test("admin tool test requires a real native call without executing business tools", async () => {
+  let calls = 0;
+  const { deps: d } = deps({
+    authorizeAdminTest: async () => true,
+    resolveUser: async () => ({ id: "staff-user-1" }),
+    askProviderTools: async (selected, messages, tools, choice, maxTokens) => {
+      calls++;
+      assertEquals(selected.apiKey, "one-time-key");
+      assertEquals(messages.length, 1);
+      assertEquals(tools.map((tool) => tool.name), ["diagnostic_ping"]);
+      assertEquals(choice, "auto");
+      assertEquals(maxTokens, 64);
+      return {
+        calls: [{ id: "test-1", name: "diagnostic_ping", arguments: "{}" }],
+        usage: { promptTokens: 5, completionTokens: 2 },
+      };
+    },
+  });
+  const response = await handleRequest(
+    postRequest({
+      action: "test_admin_tool_calling",
+      channel: "customer",
+      provider: "openrouter",
+      model: "gemini-3-flash",
+      apiKey: "one-time-key",
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  const result = await response.json();
+  assertEquals(response.status, 200);
+  assertEquals(result.ok, true);
+  assertEquals(result.supportsNativeTools, true);
+  assertEquals(result.model, "google/gemini-3-flash");
+  assertEquals(typeof result.latencyMs, "number");
+  assertEquals(result.apiKey, undefined);
+  assertEquals(calls, 1);
+});
+
+Deno.test("admin tool test reports text-only models and refuses unauthorized callers", async () => {
+  let calls = 0;
+  const { deps: d } = deps({
+    authorizeAdminTest: async () => true,
+    resolveUser: async () => ({ id: "staff-user-1" }),
+    askProviderTools: async () => {
+      calls++;
+      return { text: "I can do that." };
+    },
+  });
+  const request = () =>
+    postRequest({
+      action: "test_admin_tool_calling",
+      provider: "gemini",
+      model: "test-model",
+      apiKey: "one-time-key",
+    }, { authorization: "Bearer a.b.c" });
+  const response = await handleRequest(request(), d);
+  assertEquals(response.status, 200);
+  assertEquals(
+    (await response.json()).error,
+    "native_tool_calling_unavailable",
+  );
+  assertEquals(calls, 1);
+  const denied = await handleRequest(
+    request(),
+    deps({
+      authorizeAdminTest: async () => false,
+      askProviderTools: async () => {
+        calls++;
+        return { text: "unreachable" };
+      },
+    }).deps,
+  );
+  assertEquals(denied.status, 401);
+  assertEquals(calls, 1);
+});
+
+Deno.test("provider diagnostics fail closed before a paid call when quota is denied", async () => {
+  let calls = 0;
+  const { deps: d } = deps({
+    authorizeAdminTest: async () => true,
+    resolveUser: async () => ({ id: "staff-user-1" }),
+    rpc: async () => ({ data: [{ allowed: false, remaining: 0 }] }),
+    askProviderTools: async () => {
+      calls++;
+      return { text: "unreachable" };
+    },
+  });
+  const response = await handleRequest(
+    postRequest({
+      action: "test_admin_tool_calling",
+      provider: "gemini",
+      model: "test-model",
+      apiKey: "one-time-key",
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  assertEquals(response.status, 429);
+  assertEquals(calls, 0);
+});
+
+Deno.test("tool diagnostic labels provider rejection without exposing response text", async () => {
+  const { deps: d } = deps({
+    authorizeAdminTest: async () => true,
+    resolveUser: async () => ({ id: "staff-user-1" }),
+    askProviderTools: async () => {
+      throw new Error("provider_http_400");
+    },
+  });
+  const response = await handleRequest(
+    postRequest({
+      action: "test_admin_tool_calling",
+      provider: "gemini",
+      model: "test-model",
+      apiKey: "one-time-key",
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  assertEquals(response.status, 502);
+  assertEquals(await response.json(), {
+    ok: false,
+    error: "provider_settings_rejected",
+  });
+});
+
+Deno.test("capability registry is available only to settings administrators", async () => {
+  const denied = await handleRequest(
+    postRequest({ action: "list_admin_capabilities" }, {
+      authorization: "Bearer a.b.c",
+    }),
+    deps({ authorizeAdminTest: async () => false }).deps,
+  );
+  assertEquals(denied.status, 401);
+
+  const allowed = await handleRequest(
+    postRequest({ action: "list_admin_capabilities" }, {
+      authorization: "Bearer a.b.c",
+    }),
+    deps({ authorizeAdminTest: async () => true }).deps,
+  );
+  assertEquals(allowed.status, 200);
+  const data = await allowed.json();
+  assertEquals(data.total, data.capabilities.length);
+  assertEquals(
+    data.capabilities.some((item: Record<string, unknown>) =>
+      item.name === "get_product_stock"
+    ),
+    true,
+  );
+  assertEquals(data.confirmationGated > 0, true);
+  const targetedDraft = data.capabilities.find((
+    item: Record<string, unknown>,
+  ) => item.name === "prepare_targeted_campaign_draft");
+  const untargetedDraft = data.capabilities.find((
+    item: Record<string, unknown>,
+  ) => item.name === "prepare_campaign_draft");
+  assertEquals(targetedDraft.additionalPermissions, [
+    "marketing.audience.read",
+  ]);
+  assertEquals(untargetedDraft.additionalPermissions, []);
+});
+
+Deno.test("evaluation fixtures are settings-gated and explicitly marked non-live", async () => {
+  const { deps: deniedDeps, providerCalls } = deps({
+    authorizeAdminTest: async () => false,
+  });
+  const denied = await handleRequest(
+    postRequest({ action: "list_admin_evaluation_cases" }, {
+      authorization: "Bearer a.b.c",
+    }),
+    deniedDeps,
+  );
+  assertEquals(denied.status, 401);
+  assertEquals(providerCalls(), 0);
+
+  const { deps: allowedDeps, providerCalls: allowedProviderCalls } = deps({
+    authorizeAdminTest: async () => true,
+  });
+  const allowed = await handleRequest(
+    postRequest({ action: "list_admin_evaluation_cases" }, {
+      authorization: "Bearer a.b.c",
+    }),
+    allowedDeps,
+  );
+  assertEquals(allowed.status, 200);
+  const payload = await allowed.json();
+  assert(payload.count >= 200);
+  assertEquals(payload.count, payload.cases.length);
+  assertEquals(payload.source, "fixture");
+  assertEquals(payload.liveModelEvaluated, false);
+  assertEquals(payload.liveDatabaseEvaluated, false);
+  assertEquals(allowedProviderCalls(), 0);
+
+  const validation = await handleRequest(
+    postRequest({
+      action: "validate_admin_evaluation_case",
+      caseId: "sales_then_stock_1",
+    }, { authorization: "Bearer a.b.c" }),
+    allowedDeps,
+  );
+  assertEquals(validation.status, 200);
+  const validationResult = await validation.json();
+  assertEquals(validationResult.valid, true);
+  assertEquals(validationResult.mode, "fixture_validation");
+  assertEquals(validationResult.liveModelEvaluated, false);
+  assertEquals(validationResult.checks.length, 4);
 });
 
 Deno.test("a signed-in customer is counted under their id", async () => {
@@ -576,6 +830,23 @@ Deno.test("admin chat mode requires an authenticated session", async () => {
   assertEquals(providerCalls(), 0);
 });
 
+Deno.test("admin agent rejects malformed continuation context", async () => {
+  const { deps: d, providerCalls } = deps({
+    resolveUser: async () => ({ id: "staff-123" }),
+    authorizeAdminAssistant: async () => true,
+  });
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      messages: [{ role: "user", content: "continue" }],
+      agentContext: { catalog_search: { rows: [] } },
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  assertEquals(response.status, 400);
+  assertEquals(providerCalls(), 0);
+});
+
 Deno.test("admin chat uses the admin key without customer context or learning", async () => {
   let recallCalls = 0;
   let rememberCalls = 0;
@@ -584,6 +855,7 @@ Deno.test("admin chat uses the admin key without customer context or learning", 
   let modelMessages: Array<{ role: string; content: string }> = [];
   const { deps: d } = deps({
     resolveUser: async () => ({ id: "staff-123" }),
+    authorizeAdminAssistant: async () => true,
     loadRuntimeConfig: async () => ({
       enabled: true,
       provider: "groq",
@@ -658,6 +930,31 @@ Deno.test("admin chat uses the admin key without customer context or learning", 
   );
 });
 
+Deno.test("a signed-in customer cannot select either administration assistant profile", async () => {
+  for (const assistantMode of ["admin_chat", "admin_agent"]) {
+    let runtimeConfigRead = false;
+    const { deps: d, providerCalls } = deps({
+      resolveUser: async () => ({ id: "customer-123" }),
+      authorizeAdminAssistant: async () => false,
+      loadRuntimeConfig: async () => {
+        runtimeConfigRead = true;
+        return null;
+      },
+    });
+    const response = await handleRequest(
+      postRequest({
+        assistantMode,
+        messages: [{ role: "user", content: "show internal business data" }],
+        agentContext: { catalog_search: { rows: [] } },
+      }, { authorization: "Bearer a.b.c" }),
+      d,
+    );
+    assertEquals(response.status, 403);
+    assertEquals(providerCalls(), 0);
+    assertEquals(runtimeConfigRead, false);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // The memory
 //
@@ -675,7 +972,10 @@ Deno.test("a remembered question is answered without the provider", async () => 
 
   const response = await handleRequest(
     postRequest(
-      { messages: [{ role: "user", content: "ايه الطقس" }], questionKey: "ايه الطقس" },
+      {
+        messages: [{ role: "user", content: "ايه الطقس" }],
+        questionKey: "ايه الطقس",
+      },
     ),
     d,
   );
@@ -698,7 +998,10 @@ Deno.test("a remembered question does not spend the provider's quota", async () 
 
   const response = await handleRequest(
     postRequest(
-      { messages: [{ role: "user", content: "ايه الطقس" }], questionKey: "ايه الطقس" },
+      {
+        messages: [{ role: "user", content: "ايه الطقس" }],
+        questionKey: "ايه الطقس",
+      },
     ),
     d,
   );
@@ -713,7 +1016,10 @@ Deno.test("the answer the provider gave is remembered", async () => {
 
   const response = await handleRequest(
     postRequest(
-      { messages: [{ role: "user", content: "ايه الطقس" }], questionKey: "ايه الطقس" },
+      {
+        messages: [{ role: "user", content: "ايه الطقس" }],
+        questionKey: "ايه الطقس",
+      },
     ),
     d,
   );
@@ -755,7 +1061,10 @@ Deno.test("a failing memory does not stop the answer", async () => {
 
   const response = await handleRequest(
     postRequest(
-      { messages: [{ role: "user", content: "ايه الطقس" }], questionKey: "ايه الطقس" },
+      {
+        messages: [{ role: "user", content: "ايه الطقس" }],
+        questionKey: "ايه الطقس",
+      },
     ),
     d,
   );
@@ -910,7 +1219,11 @@ Deno.test("a signed-in customer who allowed it gets the web answer with its page
   assertEquals(body.topic, "web");
   assertEquals(body.sources.length, 1);
   assertEquals(body.sources[0].uri, "https://shop.test/hours");
-  assertEquals(providerCalls(), 0, "a searched answer does not also ask a provider");
+  assertEquals(
+    providerCalls(),
+    0,
+    "a searched answer does not also ask a provider",
+  );
 });
 
 Deno.test("customer web search receives the selected customer Gemini key", async () => {
@@ -938,7 +1251,10 @@ Deno.test("customer web search receives the selected customer Gemini key", async
   });
   const response = await handleRequest(
     postRequest(
-      { messages: [{ role: "user", content: "search the web" }], webSearch: true },
+      {
+        messages: [{ role: "user", content: "search the web" }],
+        webSearch: true,
+      },
       { authorization: "Bearer a.b.c" },
     ),
     d,
@@ -972,7 +1288,10 @@ Deno.test("a customer key for another provider is not reused for Gemini search",
   });
   const response = await handleRequest(
     postRequest(
-      { messages: [{ role: "user", content: "search the web" }], webSearch: true },
+      {
+        messages: [{ role: "user", content: "search the web" }],
+        webSearch: true,
+      },
       { authorization: "Bearer a.b.c" },
     ),
     d,
@@ -988,7 +1307,10 @@ Deno.test("a guest is not given the search tool, whatever the body claims", asyn
   });
 
   const response = await handleRequest(
-    postRequest({ messages: [{ role: "user", content: "ابحث لي" }], webSearch: true }),
+    postRequest({
+      messages: [{ role: "user", content: "ابحث لي" }],
+      webSearch: true,
+    }),
     d,
   );
   assertEquals(response.status, 200);
@@ -1043,7 +1365,9 @@ Deno.test("when there is no search provider the ordinary answer is used", async 
   const body = await response.json();
   assertEquals(body.text, "hello");
   assert(
-    diagnostics.some((entry) => entry.event === "assistant_web_search_unconfigured"),
+    diagnostics.some((entry) =>
+      entry.event === "assistant_web_search_unconfigured"
+    ),
     "the shop is told search did not exist",
   );
 });
@@ -1081,7 +1405,11 @@ Deno.test("an answer built from one customer never touches the shared cache", as
     d,
   );
   const body = await response.json();
-  assertEquals(providerCalls(), 1, "the remembered answer is not this customer's");
+  assertEquals(
+    providerCalls(),
+    1,
+    "the remembered answer is not this customer's",
+  );
   assertEquals(body.text, "hello");
   assertEquals(remembered, [], "and this answer is not the next customer's");
 });
@@ -1094,7 +1422,10 @@ Deno.test("the search request is the conversation in the shape Gemini takes", ()
     { role: "user", content: "الموكا بكام؟" },
   ]);
   const json = JSON.stringify(body);
-  assert(json.includes("systemInstruction"), "the shop's rules are not a user turn");
+  assert(
+    json.includes("systemInstruction"),
+    "the shop's rules are not a user turn",
+  );
   assert(json.includes("google_search"), "without the tool there is no search");
   assertEquals((body.contents as unknown[]).length, 3);
 });
@@ -1117,17 +1448,49 @@ Deno.test("only a real link is offered as a source", () => {
     "https://a.test/1",
     "https://b.test/2",
   ]);
-  assertEquals(sources[1].title, "https://b.test/2", "a page with no title is named by its address");
+  assertEquals(
+    sources[1].title,
+    "https://b.test/2",
+    "a page with no title is named by its address",
+  );
 });
 
 Deno.test("a provider key test names the real reason it failed", () => {
-  assertEquals(providerTestFailure({ status: 401, failure: "upstream_http_error" }).error, "provider_rejected_key");
-  assertEquals(providerTestFailure({ status: 403, failure: "upstream_http_error" }).error, "provider_rejected_key");
-  assertEquals(providerTestFailure({ status: 404, failure: "upstream_http_error" }).error, "provider_model_unavailable");
-  assertEquals(providerTestFailure({ status: 429, failure: "upstream_http_error" }).status, 429);
-  const outage = providerTestFailure({ status: 503, failure: "upstream_http_error" });
-  assertEquals(outage.error, "provider_unavailable", "a 503 is an outage, not a bad key");
-  assertEquals(providerTestFailure({ failure: "timeout" }).error, "provider_timeout");
-  assertEquals(providerTestFailure({ failure: "network_error" }).error, "provider_unreachable");
-  assertEquals(providerTestFailure({ failure: "empty_response", status: 200 }).error, "provider_empty_response");
+  assertEquals(
+    providerTestFailure({ status: 401, failure: "upstream_http_error" }).error,
+    "provider_rejected_key",
+  );
+  assertEquals(
+    providerTestFailure({ status: 403, failure: "upstream_http_error" }).error,
+    "provider_rejected_key",
+  );
+  assertEquals(
+    providerTestFailure({ status: 404, failure: "upstream_http_error" }).error,
+    "provider_model_unavailable",
+  );
+  assertEquals(
+    providerTestFailure({ status: 429, failure: "upstream_http_error" }).status,
+    429,
+  );
+  const outage = providerTestFailure({
+    status: 503,
+    failure: "upstream_http_error",
+  });
+  assertEquals(
+    outage.error,
+    "provider_unavailable",
+    "a 503 is an outage, not a bad key",
+  );
+  assertEquals(
+    providerTestFailure({ failure: "timeout" }).error,
+    "provider_timeout",
+  );
+  assertEquals(
+    providerTestFailure({ failure: "network_error" }).error,
+    "provider_unreachable",
+  );
+  assertEquals(
+    providerTestFailure({ failure: "empty_response", status: 200 }).error,
+    "provider_empty_response",
+  );
 });

@@ -1,0 +1,820 @@
+{
+  "method": "literal Dart .rpc names compared to agent registry rpc names",
+  "limits": [
+    "Exact name match does not prove permission, branch, or argument coverage.",
+    "A different agent wrapper may cover a business operation indirectly.",
+    "Dynamic RPC names and direct .from table access need manual review."
+  ],
+  "business_feature_count": 31,
+  "business_literal_rpc_pairs": 194,
+  "business_exact_registry_rpc_pairs": 11,
+  "business_dynamic_rpc_sites": 7,
+  "business_direct_table_names": 17,
+  "features": {
+    "admin_assistant": {
+      "literal_rpcs": [
+        "admin_ai_conversation_delete",
+        "admin_ai_conversation_save",
+        "admin_ai_conversation_task_capture",
+        "admin_ai_conversation_tasks_list",
+        "admin_ai_conversations_list",
+        "admin_ai_execution_receipt_capture",
+        "admin_ai_execution_receipts_list",
+        "admin_ai_order_execution_receipt_capture",
+        "admin_assistant_cancel_action",
+        "admin_assistant_category_directory",
+        "admin_assistant_coupon_report",
+        "admin_assistant_customer_directory",
+        "admin_assistant_customer_orders",
+        "admin_assistant_execute_banner_state",
+        "admin_assistant_execute_branch_availability",
+        "admin_assistant_execute_branch_discount",
+        "admin_assistant_execute_branch_price",
+        "admin_assistant_execute_catalog_action",
+        "admin_assistant_execute_category_state",
+        "admin_assistant_execute_delivery_zone_update",
+        "admin_assistant_execute_kitchen_ticket_status",
+        "admin_assistant_execute_option_price_override",
+        "admin_assistant_order_action_execute",
+        "admin_assistant_order_action_preview",
+        "admin_assistant_order_search",
+        "admin_assistant_pos_order_execute",
+        "admin_assistant_pos_order_preview",
+        "admin_catalog_snapshot",
+        "admin_coupons",
+        "admin_dashboard_metrics",
+        "admin_inventory_directory",
+        "admin_inventory_metrics",
+        "assistant_search_knowledge"
+      ],
+      "exact_registry_rpc_matches": [
+        "admin_assistant_category_directory",
+        "admin_assistant_coupon_report",
+        "admin_assistant_customer_directory",
+        "admin_assistant_customer_orders",
+        "admin_assistant_order_action_preview",
+        "admin_assistant_order_search",
+        "admin_catalog_snapshot",
+        "admin_coupons",
+        "admin_inventory_directory",
+        "admin_inventory_metrics"
+      ],
+      "unmatched_literal_rpcs": [
+        "admin_ai_conversation_delete",
+        "admin_ai_conversation_save",
+        "admin_ai_conversation_task_capture",
+        "admin_ai_conversation_tasks_list",
+        "admin_ai_conversations_list",
+        "admin_ai_execution_receipt_capture",
+        "admin_ai_execution_receipts_list",
+        "admin_ai_order_execution_receipt_capture",
+        "admin_assistant_cancel_action",
+        "admin_assistant_execute_banner_state",
+        "admin_assistant_execute_branch_availability",
+        "admin_assistant_execute_branch_discount",
+        "admin_assistant_execute_branch_price",
+        "admin_assistant_execute_catalog_action",
+        "admin_assistant_execute_category_state",
+        "admin_assistant_execute_delivery_zone_update",
+        "admin_assistant_execute_kitchen_ticket_status",
+        "admin_assistant_execute_option_price_override",
+        "admin_assistant_order_action_execute",
+        "admin_assistant_pos_order_execute",
+        "admin_assistant_pos_order_preview",
+        "admin_dashboard_metrics",
+        "assistant_search_knowledge"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 4
+    },
+    "ai_knowledge": {
+      "literal_rpcs": [
+        "admin_ai_assistant_config",
+        "admin_ai_assistant_save_config",
+        "admin_ai_assistant_usage",
+        "admin_ai_conversations_list",
+        "admin_ai_knowledge_articles",
+        "admin_ai_knowledge_delete_article",
+        "admin_ai_knowledge_save_article",
+        "admin_ai_knowledge_search_published",
+        "admin_ai_knowledge_version_get",
+        "admin_ai_knowledge_version_history",
+        "admin_ai_knowledge_version_list",
+        "admin_ai_knowledge_version_save_draft",
+        "admin_ai_knowledge_version_transition",
+        "admin_ai_reply_example_delete",
+        "admin_ai_reply_example_save",
+        "admin_ai_reply_examples"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_ai_assistant_config",
+        "admin_ai_assistant_save_config",
+        "admin_ai_assistant_usage",
+        "admin_ai_conversations_list",
+        "admin_ai_knowledge_articles",
+        "admin_ai_knowledge_delete_article",
+        "admin_ai_knowledge_save_article",
+        "admin_ai_knowledge_search_published",
+        "admin_ai_knowledge_version_get",
+        "admin_ai_knowledge_version_history",
+        "admin_ai_knowledge_version_list",
+        "admin_ai_knowledge_version_save_draft",
+        "admin_ai_knowledge_version_transition",
+        "admin_ai_reply_example_delete",
+        "admin_ai_reply_example_save",
+        "admin_ai_reply_examples"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "appearance": {
+      "literal_rpcs": [],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "audit": {
+      "literal_rpcs": [
+        "admin_audit_directory",
+        "admin_audit_metrics"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_audit_directory",
+        "admin_audit_metrics"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "auth": {
+      "literal_rpcs": [
+        "admin_accept_invitation",
+        "admin_get_my_staff_record",
+        "admin_invitation_lookup"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_accept_invitation",
+        "admin_get_my_staff_record",
+        "admin_invitation_lookup"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "banners": {
+      "literal_rpcs": [],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [],
+      "direct_table_names": [
+        "banner_categories",
+        "banner_products",
+        "banners"
+      ],
+      "dynamic_rpc_sites": 0
+    },
+    "branches": {
+      "literal_rpcs": [
+        "admin_branch_metrics",
+        "admin_branches",
+        "admin_get_reservation_cancellation_policy",
+        "admin_pickup_schedule",
+        "admin_save_branch",
+        "admin_save_pickup_exception",
+        "admin_save_pickup_window",
+        "admin_set_branch_time_zone",
+        "admin_set_reservation_cancellation_policy"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_branch_metrics",
+        "admin_branches",
+        "admin_get_reservation_cancellation_policy",
+        "admin_pickup_schedule",
+        "admin_save_branch",
+        "admin_save_pickup_exception",
+        "admin_save_pickup_window",
+        "admin_set_branch_time_zone",
+        "admin_set_reservation_cancellation_policy"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 2
+    },
+    "bundles": {
+      "literal_rpcs": [
+        "admin_delete_bundle"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_delete_bundle"
+      ],
+      "direct_table_names": [
+        "bundle_items",
+        "bundles",
+        "products"
+      ],
+      "dynamic_rpc_sites": 0
+    },
+    "carts": {
+      "literal_rpcs": [
+        "admin_abandoned_carts"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_abandoned_carts"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "catalog": {
+      "literal_rpcs": [
+        "admin_catalog_snapshot",
+        "admin_create_category",
+        "admin_delete_category",
+        "admin_delete_product",
+        "admin_save_product",
+        "admin_set_category_active",
+        "admin_set_category_image",
+        "admin_set_primary_product_image",
+        "admin_set_product_featured",
+        "admin_update_category"
+      ],
+      "exact_registry_rpc_matches": [
+        "admin_catalog_snapshot"
+      ],
+      "unmatched_literal_rpcs": [
+        "admin_create_category",
+        "admin_delete_category",
+        "admin_delete_product",
+        "admin_save_product",
+        "admin_set_category_active",
+        "admin_set_category_image",
+        "admin_set_primary_product_image",
+        "admin_set_product_featured",
+        "admin_update_category"
+      ],
+      "direct_table_names": [
+        "branch_product_pricing",
+        "branches",
+        "categories",
+        "product_images"
+      ],
+      "dynamic_rpc_sites": 0
+    },
+    "coupons": {
+      "literal_rpcs": [
+        "admin_coupon_metrics",
+        "admin_coupon_targets",
+        "admin_coupons",
+        "admin_delete_coupon",
+        "admin_save_coupon",
+        "admin_set_coupon_active"
+      ],
+      "exact_registry_rpc_matches": [
+        "admin_coupons"
+      ],
+      "unmatched_literal_rpcs": [
+        "admin_coupon_metrics",
+        "admin_coupon_targets",
+        "admin_delete_coupon",
+        "admin_save_coupon",
+        "admin_set_coupon_active"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "customers": {
+      "literal_rpcs": [
+        "admin_customer_details",
+        "admin_customer_metrics",
+        "admin_customers",
+        "admin_update_customer"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_customer_details",
+        "admin_customer_metrics",
+        "admin_customers",
+        "admin_update_customer"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "dashboard": {
+      "literal_rpcs": [
+        "admin_dashboard_metrics",
+        "admin_set_revenue_target"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_dashboard_metrics",
+        "admin_set_revenue_target"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "delivery_zones": {
+      "literal_rpcs": [
+        "admin_delete_branch_delivery_zone",
+        "admin_save_branch_delivery_zone"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_delete_branch_delivery_zone",
+        "admin_save_branch_delivery_zone"
+      ],
+      "direct_table_names": [
+        "delivery_zone_branches",
+        "delivery_zones"
+      ],
+      "dynamic_rpc_sites": 0
+    },
+    "email_design": {
+      "literal_rpcs": [
+        "admin_email_design_get",
+        "admin_email_design_save"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_email_design_get",
+        "admin_email_design_save"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "hr": {
+      "literal_rpcs": [
+        "admin_hr_adjustments",
+        "admin_hr_advances",
+        "admin_hr_approve_payroll",
+        "admin_hr_attendance",
+        "admin_hr_attendance_corrections",
+        "admin_hr_cancel_advance",
+        "admin_hr_cancel_payroll_run",
+        "admin_hr_close_payroll_period",
+        "admin_hr_create_adjustment",
+        "admin_hr_dashboard",
+        "admin_hr_disburse_advance",
+        "admin_hr_discrepancies",
+        "admin_hr_employee",
+        "admin_hr_employees",
+        "admin_hr_generate_payroll",
+        "admin_hr_leave_requests",
+        "admin_hr_offboarding_cases",
+        "admin_hr_pay_payroll",
+        "admin_hr_payroll_correction",
+        "admin_hr_payroll_run",
+        "admin_hr_payroll_runs",
+        "admin_hr_preview_payroll",
+        "admin_hr_reference",
+        "admin_hr_reverse_adjustment",
+        "admin_hr_review_adjustment",
+        "admin_hr_review_advance",
+        "admin_hr_review_attendance_correction",
+        "admin_hr_review_discrepancy",
+        "admin_hr_review_leave",
+        "admin_hr_save_leave_type",
+        "admin_hr_save_schedule",
+        "admin_hr_schedules",
+        "admin_hr_set_compensation",
+        "admin_hr_set_leave_balance",
+        "admin_hr_set_schedule_status",
+        "admin_hr_update_settings"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_hr_adjustments",
+        "admin_hr_advances",
+        "admin_hr_approve_payroll",
+        "admin_hr_attendance",
+        "admin_hr_attendance_corrections",
+        "admin_hr_cancel_advance",
+        "admin_hr_cancel_payroll_run",
+        "admin_hr_close_payroll_period",
+        "admin_hr_create_adjustment",
+        "admin_hr_dashboard",
+        "admin_hr_disburse_advance",
+        "admin_hr_discrepancies",
+        "admin_hr_employee",
+        "admin_hr_employees",
+        "admin_hr_generate_payroll",
+        "admin_hr_leave_requests",
+        "admin_hr_offboarding_cases",
+        "admin_hr_pay_payroll",
+        "admin_hr_payroll_correction",
+        "admin_hr_payroll_run",
+        "admin_hr_payroll_runs",
+        "admin_hr_preview_payroll",
+        "admin_hr_reference",
+        "admin_hr_reverse_adjustment",
+        "admin_hr_review_adjustment",
+        "admin_hr_review_advance",
+        "admin_hr_review_attendance_correction",
+        "admin_hr_review_discrepancy",
+        "admin_hr_review_leave",
+        "admin_hr_save_leave_type",
+        "admin_hr_save_schedule",
+        "admin_hr_schedules",
+        "admin_hr_set_compensation",
+        "admin_hr_set_leave_balance",
+        "admin_hr_set_schedule_status",
+        "admin_hr_update_settings"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 1
+    },
+    "inventory": {
+      "literal_rpcs": [
+        "admin_delete_inventory_material",
+        "admin_inventory_directory",
+        "admin_inventory_filters",
+        "admin_inventory_material_options",
+        "admin_inventory_metrics",
+        "admin_record_inventory_movement",
+        "admin_save_inventory_material",
+        "admin_stock_movement_directory",
+        "admin_stock_movement_metrics"
+      ],
+      "exact_registry_rpc_matches": [
+        "admin_inventory_directory",
+        "admin_inventory_metrics",
+        "admin_stock_movement_metrics"
+      ],
+      "unmatched_literal_rpcs": [
+        "admin_delete_inventory_material",
+        "admin_inventory_filters",
+        "admin_inventory_material_options",
+        "admin_record_inventory_movement",
+        "admin_save_inventory_material",
+        "admin_stock_movement_directory"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 1
+    },
+    "kitchen": {
+      "literal_rpcs": [
+        "admin_kitchen_board",
+        "admin_kitchen_filters",
+        "admin_kitchen_metrics",
+        "admin_mark_kitchen_tickets_viewed"
+      ],
+      "exact_registry_rpc_matches": [
+        "admin_kitchen_board",
+        "admin_kitchen_filters",
+        "admin_kitchen_metrics"
+      ],
+      "unmatched_literal_rpcs": [
+        "admin_mark_kitchen_tickets_viewed"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 1
+    },
+    "loyalty": {
+      "literal_rpcs": [
+        "admin_delete_loyalty_reward",
+        "admin_loyalty_members",
+        "admin_loyalty_overview",
+        "admin_loyalty_reward_targets",
+        "admin_loyalty_rewards",
+        "admin_loyalty_transactions",
+        "admin_save_loyalty_reward",
+        "admin_save_loyalty_rule",
+        "admin_set_loyalty_reward_active"
+      ],
+      "exact_registry_rpc_matches": [
+        "admin_loyalty_overview"
+      ],
+      "unmatched_literal_rpcs": [
+        "admin_delete_loyalty_reward",
+        "admin_loyalty_members",
+        "admin_loyalty_reward_targets",
+        "admin_loyalty_rewards",
+        "admin_loyalty_transactions",
+        "admin_save_loyalty_reward",
+        "admin_save_loyalty_rule",
+        "admin_set_loyalty_reward_active"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "notifications": {
+      "literal_rpcs": [
+        "admin_delete_notification",
+        "admin_delete_notifications",
+        "admin_notification_audience",
+        "admin_notification_customers",
+        "admin_notification_ids_for_delete",
+        "admin_notification_metrics",
+        "admin_notifications_filtered",
+        "admin_push_health",
+        "admin_resend_notification",
+        "admin_send_notification",
+        "admin_set_notification_read"
+      ],
+      "exact_registry_rpc_matches": [
+        "admin_notification_metrics"
+      ],
+      "unmatched_literal_rpcs": [
+        "admin_delete_notification",
+        "admin_delete_notifications",
+        "admin_notification_audience",
+        "admin_notification_customers",
+        "admin_notification_ids_for_delete",
+        "admin_notifications_filtered",
+        "admin_push_health",
+        "admin_resend_notification",
+        "admin_send_notification",
+        "admin_set_notification_read"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "option_groups": {
+      "literal_rpcs": [],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [],
+      "direct_table_names": [
+        "option_group_categories",
+        "option_groups",
+        "option_values",
+        "product_option_groups",
+        "product_option_value_pricing"
+      ],
+      "dynamic_rpc_sites": 0
+    },
+    "orders": {
+      "literal_rpcs": [
+        "admin_add_order_item",
+        "admin_mark_order_viewed",
+        "admin_order_pickup_schedules",
+        "admin_order_status_matrix",
+        "admin_orders",
+        "admin_remove_order_item",
+        "admin_update_order_status",
+        "admin_update_payment_status",
+        "customer_order_issues",
+        "reply_order_issue"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_add_order_item",
+        "admin_mark_order_viewed",
+        "admin_order_pickup_schedules",
+        "admin_order_status_matrix",
+        "admin_orders",
+        "admin_remove_order_item",
+        "admin_update_order_status",
+        "admin_update_payment_status",
+        "customer_order_issues",
+        "reply_order_issue"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "payments": {
+      "literal_rpcs": [
+        "admin_branches",
+        "admin_financial_reconciliation",
+        "admin_invoice_history",
+        "admin_order_invoice",
+        "admin_payments",
+        "admin_save_tax_configuration",
+        "admin_tax_configuration",
+        "admin_tax_report"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_branches",
+        "admin_financial_reconciliation",
+        "admin_invoice_history",
+        "admin_order_invoice",
+        "admin_payments",
+        "admin_save_tax_configuration",
+        "admin_tax_configuration",
+        "admin_tax_report"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "pos": {
+      "literal_rpcs": [
+        "admin_pos_cashiers",
+        "admin_pos_catalog",
+        "admin_pos_close_shift",
+        "admin_pos_customer_create",
+        "admin_pos_customers",
+        "admin_pos_open_shift",
+        "admin_pos_place_table_order",
+        "admin_pos_record_cash_movement",
+        "admin_pos_seat_reservation",
+        "admin_pos_shift",
+        "admin_pos_shift_detail",
+        "admin_pos_shifts",
+        "admin_pos_tables"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_pos_cashiers",
+        "admin_pos_catalog",
+        "admin_pos_close_shift",
+        "admin_pos_customer_create",
+        "admin_pos_customers",
+        "admin_pos_open_shift",
+        "admin_pos_place_table_order",
+        "admin_pos_record_cash_movement",
+        "admin_pos_seat_reservation",
+        "admin_pos_shift",
+        "admin_pos_shift_detail",
+        "admin_pos_shifts",
+        "admin_pos_tables"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "reviews": {
+      "literal_rpcs": [
+        "admin_delete_review",
+        "admin_review_metrics",
+        "admin_reviews",
+        "admin_set_review_published"
+      ],
+      "exact_registry_rpc_matches": [
+        "admin_review_metrics"
+      ],
+      "unmatched_literal_rpcs": [
+        "admin_delete_review",
+        "admin_reviews",
+        "admin_set_review_published"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "roles": {
+      "literal_rpcs": [
+        "admin_create_role",
+        "admin_permissions",
+        "admin_roles",
+        "admin_set_role_permission",
+        "admin_update_role"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_create_role",
+        "admin_permissions",
+        "admin_roles",
+        "admin_set_role_permission",
+        "admin_update_role"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "shell": {
+      "literal_rpcs": [
+        "admin_nav_counts",
+        "admin_notifications"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_nav_counts",
+        "admin_notifications"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "staff": {
+      "literal_rpcs": [
+        "admin_cancel_invitation",
+        "admin_delete_staff_invitation",
+        "admin_list_account_deletion_requests",
+        "admin_permissions",
+        "admin_reject_account_deletion",
+        "admin_set_staff_permission",
+        "admin_staff",
+        "admin_staff_invitations",
+        "admin_staff_invite_options"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_cancel_invitation",
+        "admin_delete_staff_invitation",
+        "admin_list_account_deletion_requests",
+        "admin_permissions",
+        "admin_reject_account_deletion",
+        "admin_set_staff_permission",
+        "admin_staff",
+        "admin_staff_invitations",
+        "admin_staff_invite_options"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 1
+    },
+    "startup": {
+      "literal_rpcs": [],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "subscription_plans_admin": {
+      "literal_rpcs": [
+        "admin_save_subscription_plan",
+        "admin_set_subscription_plan_active",
+        "admin_set_subscription_plan_image",
+        "admin_subscription_plan_images",
+        "admin_subscription_plans",
+        "admin_subscription_product_options"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_save_subscription_plan",
+        "admin_set_subscription_plan_active",
+        "admin_set_subscription_plan_image",
+        "admin_subscription_plan_images",
+        "admin_subscription_plans",
+        "admin_subscription_product_options"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "subscriptions_admin": {
+      "literal_rpcs": [
+        "admin_cancel_subscription",
+        "admin_create_paid_subscription",
+        "admin_remove_subscription",
+        "admin_subscription_customers",
+        "admin_subscription_payment_methods",
+        "admin_subscription_plans",
+        "admin_subscription_usage",
+        "admin_subscriptions"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_cancel_subscription",
+        "admin_create_paid_subscription",
+        "admin_remove_subscription",
+        "admin_subscription_customers",
+        "admin_subscription_payment_methods",
+        "admin_subscription_plans",
+        "admin_subscription_usage",
+        "admin_subscriptions"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "tables": {
+      "literal_rpcs": [
+        "admin_delete_customer_event_request",
+        "admin_delete_dining_table",
+        "admin_dining_overview",
+        "admin_list_customer_event_requests",
+        "admin_list_dining_table_images",
+        "admin_list_dining_table_layout",
+        "admin_offer_customer_event_request_options",
+        "admin_reject_customer_event_request",
+        "admin_save_dining_reservation",
+        "admin_save_dining_table",
+        "admin_set_dining_reservation_status",
+        "admin_set_dining_table_active",
+        "admin_set_dining_table_image",
+        "admin_set_dining_table_layout_position"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_delete_customer_event_request",
+        "admin_delete_dining_table",
+        "admin_dining_overview",
+        "admin_list_customer_event_requests",
+        "admin_list_dining_table_images",
+        "admin_list_dining_table_layout",
+        "admin_offer_customer_event_request_options",
+        "admin_reject_customer_event_request",
+        "admin_save_dining_reservation",
+        "admin_save_dining_table",
+        "admin_set_dining_reservation_status",
+        "admin_set_dining_table_active",
+        "admin_set_dining_table_image",
+        "admin_set_dining_table_layout_position"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 0
+    },
+    "visual_editor": {
+      "literal_rpcs": [
+        "admin_image_assets_banners",
+        "admin_image_assets_bundles",
+        "admin_image_assets_catalog",
+        "admin_image_assets_product_images"
+      ],
+      "exact_registry_rpc_matches": [],
+      "unmatched_literal_rpcs": [
+        "admin_image_assets_banners",
+        "admin_image_assets_bundles",
+        "admin_image_assets_catalog",
+        "admin_image_assets_product_images"
+      ],
+      "direct_table_names": [],
+      "dynamic_rpc_sites": 1
+    }
+  }
+}

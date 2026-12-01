@@ -18,6 +18,8 @@ class AdminDonutChart extends StatelessWidget {
     this.strokeWidth = AppDimensions.donutThickness,
     this.centerValue,
     this.centerLabel,
+    this.centerValueFontSize = 18,
+    this.centerLabelFontSize = 9,
   });
 
   /// القطع المعروضة؛ تُفصل بفجوة صغيرة وتُحسب نسبها من مجموع قيمها.
@@ -34,6 +36,12 @@ class AdminDonutChart extends StatelessWidget {
 
   /// التسمية الصغيرة تحت الرقم المركزي.
   final String? centerLabel;
+
+  /// حجم رقم المركز، قابل للتناسب مع قطر الرسم عند تكبيره.
+  final double centerValueFontSize;
+
+  /// حجم تسمية المركز، قابل للتناسب مع قطر الرسم عند تكبيره.
+  final double centerLabelFontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +66,12 @@ class AdminDonutChart extends StatelessWidget {
               builder: (context, progress, _) => _ring(trackColor, progress),
             ),
           if (centerValue != null)
-            AdminDonutCentre(value: centerValue!, label: centerLabel),
+            AdminDonutCentre(
+              value: centerValue!,
+              label: centerLabel,
+              valueFontSize: centerValueFontSize,
+              labelFontSize: centerLabelFontSize,
+            ),
         ],
       ),
     );

@@ -30,7 +30,7 @@ List<AdminDestination> get contentDestinations => <AdminDestination>[
     id: 'appearance',
     label: S.appearance,
     icon: AppIcons.paintBrush,
-    searchHint: S.searchAppearanceHint,
+    searchHint: '',
     section: S.sectionContent,
     tables: const <String>[],
   ),

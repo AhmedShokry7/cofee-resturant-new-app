@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/auth/admin_session.dart';
+import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/features/admin_assistant/data/admin_assistant_catalog_action_router.dart';
 import 'package:admin_app/features/admin_assistant/data/admin_assistant_repository.dart';
 
 class AdminAssistantMessage {
@@ -8,35 +12,167 @@ class AdminAssistantMessage {
     required this.role,
     required this.text,
     this.actionPreview,
+    this.taskProgress,
+    this.executionReceipt,
   });
 
   final String role;
   final String text;
   final Map<String, dynamic>? actionPreview;
+  final AdminAssistantTaskProgress? taskProgress;
+  final Map<String, dynamic>? executionReceipt;
   bool get isUser => role == 'user';
 
   Map<String, String> toPromptMessage() => {'role': role, 'content': text};
 }
 
+class AdminAssistantTaskStep {
+  const AdminAssistantTaskStep({required this.tool, required this.succeeded});
+
+  final String tool;
+  final bool succeeded;
+}
+
+class AdminAssistantTaskProgress {
+  const AdminAssistantTaskProgress({
+    required this.state,
+    required this.iterations,
+    required this.executions,
+    this.results = const [],
+    this.taskId,
+  });
+
+  final String state;
+  final int iterations;
+  final List<AdminAssistantTaskStep> executions;
+  final List<AdminAssistantResultCard> results;
+
+  /// Server ID for a client-reported conversation trace, not an execution receipt.
+  final String? taskId;
+
+  factory AdminAssistantTaskProgress.fromJson(Map<String, dynamic> json) {
+    final rows = json['executions'];
+    final executions = rows is List
+        ? rows
+              .whereType<Map>()
+              .map(Map<String, dynamic>.from)
+              .where((row) => row['tool'] is String && row['ok'] is bool)
+              .map((row) {
+                final tool = row['tool'] as String;
+                return AdminAssistantTaskStep(
+                  tool: tool.length <= 80 ? tool : tool.substring(0, 80),
+                  succeeded: row['ok'] as bool,
+                );
+              })
+              .take(8)
+              .toList(growable: false)
+        : const <AdminAssistantTaskStep>[];
+    final state = json['state'];
+    final rawCards = json['results'];
+    final results = rawCards is List
+        ? rawCards
+              .whereType<Map>()
+              .map(Map<String, dynamic>.from)
+              .where(
+                (row) =>
+                    row['tool'] is String &&
+                    const {
+                      'metrics',
+                      'records',
+                      'catalog',
+                    }.contains(row['component']) &&
+                    row['data'] is Map,
+              )
+              .take(6)
+              .map(
+                (row) => AdminAssistantResultCard(
+                  tool: (row['tool'] as String).length <= 80
+                      ? row['tool'] as String
+                      : (row['tool'] as String).substring(0, 80),
+                  component: row['component'] as String,
+                  data: Map<String, dynamic>.from(row['data'] as Map),
+                ),
+              )
+              .toList(growable: false)
+        : const <AdminAssistantResultCard>[];
+    return AdminAssistantTaskProgress(
+      state: state is String ? state : 'completed',
+      iterations: json['iterations'] is int
+          ? (json['iterations'] as int).clamp(0, 3).toInt()
+          : 0,
+      executions: executions,
+      results: results,
+      taskId: json['task_id'] is String ? json['task_id'] as String : null,
+    );
+  }
+}
+
+class AdminAssistantResultCard {
+  const AdminAssistantResultCard({
+    required this.tool,
+    required this.component,
+    required this.data,
+  });
+
+  final String tool;
+  final String component;
+  final Map<String, dynamic> data;
+}
+
+class AdminAssistantConversation {
+  const AdminAssistantConversation({
+    required this.id,
+    required this.title,
+    required this.messages,
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String title;
+  final List<AdminAssistantMessage> messages;
+  final DateTime updatedAt;
+}
+
 class AdminAssistantState {
   const AdminAssistantState({
     this.messages = const [],
+    this.conversations = const [],
+    this.activeConversationId = 'conversation-1',
     this.isSending = false,
+    this.hasPendingConfirmation = false,
+    this.historyUnavailable = false,
+    this.executionReceipts = const [],
     this.failure = AdminAssistantFailure.none,
   });
 
   final List<AdminAssistantMessage> messages;
+  final List<AdminAssistantConversation> conversations;
+  final String activeConversationId;
   final bool isSending;
+  final bool hasPendingConfirmation;
+  final bool historyUnavailable;
+  final List<Map<String, dynamic>> executionReceipts;
   final AdminAssistantFailure failure;
   bool get hasError => failure != AdminAssistantFailure.none;
 
   AdminAssistantState copyWith({
     List<AdminAssistantMessage>? messages,
+    List<AdminAssistantConversation>? conversations,
+    String? activeConversationId,
     bool? isSending,
+    bool? hasPendingConfirmation,
+    bool? historyUnavailable,
+    List<Map<String, dynamic>>? executionReceipts,
     AdminAssistantFailure? failure,
   }) => AdminAssistantState(
     messages: messages ?? this.messages,
+    conversations: conversations ?? this.conversations,
+    activeConversationId: activeConversationId ?? this.activeConversationId,
     isSending: isSending ?? this.isSending,
+    hasPendingConfirmation:
+        hasPendingConfirmation ?? this.hasPendingConfirmation,
+    historyUnavailable: historyUnavailable ?? this.historyUnavailable,
+    executionReceipts: executionReceipts ?? this.executionReceipts,
     failure: failure ?? this.failure,
   );
 }
@@ -48,27 +184,477 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
     AdminAssistantRepository? repository,
     AdminSession? session,
   }) : _repository = repository ?? AdminAssistantRepository(session: session),
-       super(const AdminAssistantState());
+       super(const AdminAssistantState()) {
+    _restoreConversations();
+  }
 
   final AdminAssistantRepository _repository;
+  int _conversationSequence = 1;
+  Future<void> _persistenceQueue = Future<void>.value();
+  bool _isDeletingConversation = false;
+  bool _isCapturingReceipt = false;
+  String? _pageContext;
+  Map<String, dynamic> _agentContext = const {};
+  final Map<String, Map<String, dynamic>> _conversationAgentContexts = {};
+
+  void setPageContext(String pageId, {String? selectedRecord}) {
+    if (!RegExp(r'^[a-z][a-z0-9_-]{0,63}$').hasMatch(pageId)) return;
+    final safeRecord = selectedRecord
+        ?.replaceAll(RegExp(r'[\u0000-\u001f\u007f]'), ' ')
+        .trim();
+    final recordReference = safeRecord == null || safeRecord.length <= 80
+        ? safeRecord
+        : safeRecord.substring(0, 80);
+    _pageContext = safeRecord == null || safeRecord.isEmpty
+        ? 'page=$pageId'
+        : 'page=$pageId; selected record reference=$recordReference';
+  }
+
+  Future<void> _restoreConversations() async {
+    List<Map<String, dynamic>> rows;
+    try {
+      rows = await _repository.loadConversations();
+    } on AdminAssistantHistoryUnavailableException {
+      if (!isClosed) emit(state.copyWith(historyUnavailable: true));
+      return;
+    }
+    if (!isClosed && state.historyUnavailable) {
+      emit(state.copyWith(historyUnavailable: false));
+    }
+    if (isClosed || rows.isEmpty) return;
+    final restored = <AdminAssistantConversation>[];
+    for (final row in rows.take(30)) {
+      final id = row['id'];
+      final rawMessages = row['messages'];
+      if (id is! String || rawMessages is! List) continue;
+      final messages = rawMessages
+          .whereType<Map>()
+          .map((raw) {
+            final message = Map<String, dynamic>.from(raw);
+            return AdminAssistantMessage(
+              role: message['role'] is String
+                  ? message['role'] as String
+                  : 'assistant',
+              text: message['text'] is String ? message['text'] as String : '',
+              taskProgress: message['task'] is Map
+                  ? AdminAssistantTaskProgress.fromJson(
+                      Map<String, dynamic>.from(message['task'] as Map),
+                    )
+                  : null,
+            );
+          })
+          .where(
+            (message) =>
+                const {'user', 'assistant'}.contains(message.role) &&
+                message.text.isNotEmpty,
+          )
+          .take(100)
+          .toList(growable: false);
+      final updated =
+          DateTime.tryParse('${row['updated_at'] ?? ''}') ?? DateTime.now();
+      restored.add(
+        AdminAssistantConversation(
+          id: id,
+          title: row['title'] is String
+              ? row['title'] as String
+              : 'New conversation',
+          messages: List.unmodifiable(messages),
+          updatedAt: updated,
+        ),
+      );
+    }
+    if (restored.isEmpty || isClosed) return;
+    final existing = state.messages.isEmpty
+        ? state.conversations
+        : _upsertConversation(
+            state.conversations,
+            state.activeConversationId,
+            state.messages,
+          );
+    final seenIds = existing.map((item) => item.id).toSet();
+    final merged = [
+      ...existing,
+      ...restored.where((item) => !seenIds.contains(item.id)),
+    ].take(30).toList(growable: false);
+    final preserveActive =
+        state.messages.isNotEmpty ||
+        state.activeConversationId != 'conversation-1';
+    final numericIds = merged.map(
+      (conversation) =>
+          int.tryParse(
+            conversation.id.startsWith('conversation-')
+                ? conversation.id.substring('conversation-'.length)
+                : '',
+          ) ??
+          1,
+    );
+    _conversationSequence = numericIds.fold<int>(
+      1,
+      (maxId, id) => id > maxId ? id : maxId,
+    );
+    emit(
+      state.copyWith(
+        conversations: merged,
+        messages: preserveActive ? state.messages : merged.first.messages,
+        activeConversationId: preserveActive
+            ? state.activeConversationId
+            : merged.first.id,
+      ),
+    );
+    await _loadExecutionReceipts(state.activeConversationId);
+    await _loadConversationTasks(state.activeConversationId);
+  }
+
+  Future<void> retryConversationRestore() => _restoreConversations();
+
+  Future<void> _loadExecutionReceipts(String conversationId) async {
+    final rows = await _repository.loadExecutionReceipts(conversationId);
+    if (isClosed || state.activeConversationId != conversationId) return;
+    emit(
+      state.copyWith(executionReceipts: rows.take(30).toList(growable: false)),
+    );
+  }
+
+  Future<void> _loadConversationTasks(String conversationId) async {
+    final rows = await _repository.loadConversationTasks(conversationId);
+    if (isClosed ||
+        state.activeConversationId != conversationId ||
+        rows.isEmpty) {
+      return;
+    }
+    final ids = <int, String>{};
+    for (final row in rows) {
+      if (row['message_ordinal'] is int &&
+          row['id'] is String &&
+          row['provenance'] == 'client_conversation_trace') {
+        ids[row['message_ordinal'] as int] = row['id'] as String;
+      }
+    }
+    final updated = [...state.messages];
+    var changed = false;
+    for (var index = 0; index < updated.length; index++) {
+      final progress = updated[index].taskProgress;
+      final taskId = ids[index + 1];
+      if (progress == null || taskId == null || progress.taskId == taskId) {
+        continue;
+      }
+      final message = updated[index];
+      updated[index] = AdminAssistantMessage(
+        role: message.role,
+        text: message.text,
+        actionPreview: message.actionPreview,
+        executionReceipt: message.executionReceipt,
+        taskProgress: AdminAssistantTaskProgress(
+          state: progress.state,
+          iterations: progress.iterations,
+          executions: progress.executions,
+          results: progress.results,
+          taskId: taskId,
+        ),
+      );
+      changed = true;
+    }
+    if (changed) {
+      emit(
+        state.copyWith(
+          messages: updated,
+          conversations: _upsertConversation(
+            state.conversations,
+            conversationId,
+            updated,
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Retries only receipt capture. The confirmed business action is never run
+  /// again; the server rechecks its consumed preview and returns the same ID.
+  Future<bool> retryExecutionReceipt(Map<String, dynamic> receipt) async {
+    if (isClosed ||
+        _isCapturingReceipt ||
+        state.isSending ||
+        receipt['id'] is String ||
+        (receipt['source_preview_id'] is! String &&
+            receipt['source_approval_token'] is! String)) {
+      return false;
+    }
+    final conversationId = state.activeConversationId;
+    final index = state.messages.indexWhere(
+      (message) => identical(message.executionReceipt, receipt),
+    );
+    if (index < 0) return false;
+    _isCapturingReceipt = true;
+    try {
+      _persistConversation(conversationId, state.messages);
+      await _persistenceQueue;
+      final saved = await _repository.captureExecutionReceipt(
+        conversationId: conversationId,
+        receipt: receipt,
+      );
+      if (saved == null ||
+          isClosed ||
+          state.activeConversationId != conversationId) {
+        return false;
+      }
+      final messages = [...state.messages];
+      final old = messages[index];
+      if (!identical(old.executionReceipt, receipt)) return false;
+      messages[index] = AdminAssistantMessage(
+        role: old.role,
+        text: old.text,
+        actionPreview: old.actionPreview,
+        taskProgress: old.taskProgress,
+        executionReceipt: saved,
+      );
+      emit(
+        state.copyWith(
+          messages: messages,
+          conversations: _upsertConversation(
+            state.conversations,
+            conversationId,
+            messages,
+          ),
+        ),
+      );
+      unawaited(_loadExecutionReceipts(conversationId));
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _isCapturingReceipt = false;
+    }
+  }
+
+  void _persistConversation(String id, List<AdminAssistantMessage> messages) {
+    if (messages.isEmpty) return;
+    final title =
+        messages.where((message) => message.isUser).firstOrNull?.text ??
+        'New conversation';
+    final snapshot = messages
+        .map(
+          (message) => <String, dynamic>{
+            'role': message.role,
+            'text': message.text,
+            if (message.taskProgress case final progress?)
+              'task': {
+                'state': progress.state,
+                'iterations': progress.iterations,
+                'executions': [
+                  for (final step in progress.executions)
+                    {'tool': step.tool, 'ok': step.succeeded},
+                ],
+              },
+          },
+        )
+        .toList(growable: false);
+    final lastMessage = messages.last;
+    _persistenceQueue = _persistenceQueue.then((_) async {
+      final saved = await _repository.saveConversation(
+        id: id,
+        title: title.length > 48 ? '${title.substring(0, 48)}…' : title,
+        messages: snapshot,
+      );
+      if (!saved || lastMessage.taskProgress == null) return;
+      final taskId = await _repository.captureConversationTask(
+        conversationId: id,
+        messageOrdinal: messages.length,
+      );
+      if (taskId == null || isClosed || state.activeConversationId != id) {
+        return;
+      }
+      final index = state.messages.indexWhere(
+        (message) => identical(message, lastMessage),
+      );
+      if (index < 0) return;
+      final current = state.messages[index];
+      final progress = current.taskProgress;
+      if (progress == null || progress.taskId == taskId) return;
+      final updated = [...state.messages];
+      updated[index] = AdminAssistantMessage(
+        role: current.role,
+        text: current.text,
+        actionPreview: current.actionPreview,
+        executionReceipt: current.executionReceipt,
+        taskProgress: AdminAssistantTaskProgress(
+          state: progress.state,
+          iterations: progress.iterations,
+          executions: progress.executions,
+          results: progress.results,
+          taskId: taskId,
+        ),
+      );
+      emit(
+        state.copyWith(
+          messages: updated,
+          conversations: _upsertConversation(state.conversations, id, updated),
+        ),
+      );
+    });
+  }
+
+  bool newConversation() {
+    if (_isDeletingConversation ||
+        _isCapturingReceipt ||
+        state.isSending ||
+        state.hasPendingConfirmation) {
+      return false;
+    }
+    final conversations = _upsertConversation(
+      state.conversations,
+      state.activeConversationId,
+      state.messages,
+    );
+    _conversationAgentContexts[state.activeConversationId] = _agentContext;
+    _agentContext = const {};
+    _conversationSequence++;
+    final id = 'conversation-$_conversationSequence';
+    emit(
+      state.copyWith(
+        messages: const [],
+        conversations: conversations,
+        activeConversationId: id,
+        executionReceipts: const [],
+        failure: AdminAssistantFailure.none,
+      ),
+    );
+    _persistConversation(state.activeConversationId, state.messages);
+    return true;
+  }
+
+  bool selectConversation(String id) {
+    if (_isDeletingConversation ||
+        _isCapturingReceipt ||
+        state.isSending ||
+        state.hasPendingConfirmation ||
+        id == state.activeConversationId) {
+      return false;
+    }
+    final conversations = _upsertConversation(
+      state.conversations,
+      state.activeConversationId,
+      state.messages,
+    );
+    _conversationAgentContexts[state.activeConversationId] = _agentContext;
+    final selected = conversations.where((item) => item.id == id).firstOrNull;
+    if (selected == null) {
+      return false;
+    }
+    _agentContext = _conversationAgentContexts[id] ?? const {};
+    emit(
+      state.copyWith(
+        messages: selected.messages,
+        conversations: conversations,
+        activeConversationId: id,
+        executionReceipts: const [],
+        failure: AdminAssistantFailure.none,
+      ),
+    );
+    _persistConversation(state.activeConversationId, state.messages);
+    unawaited(_loadExecutionReceipts(id));
+    unawaited(_loadConversationTasks(id));
+    return true;
+  }
+
+  Future<bool> deleteConversation(String id) async {
+    if (_isDeletingConversation ||
+        _isCapturingReceipt ||
+        state.isSending ||
+        state.hasPendingConfirmation) {
+      return false;
+    }
+    if (!state.conversations.any((item) => item.id == id)) return false;
+    _isDeletingConversation = true;
+    try {
+      await _persistenceQueue;
+      if (!await _repository.deleteConversation(id) || isClosed) return false;
+      final remaining = state.conversations
+          .where((item) => item.id != id)
+          .toList(growable: false);
+      _conversationAgentContexts.remove(id);
+      if (id == state.activeConversationId) {
+        _conversationSequence++;
+        _agentContext = const {};
+        emit(
+          state.copyWith(
+            messages: const [],
+            conversations: remaining,
+            activeConversationId: 'conversation-$_conversationSequence',
+            executionReceipts: const [],
+            failure: AdminAssistantFailure.none,
+          ),
+        );
+      } else {
+        emit(state.copyWith(conversations: remaining));
+      }
+      return true;
+    } finally {
+      _isDeletingConversation = false;
+    }
+  }
 
   Future<void> send(String raw) async {
     final query = raw.trim();
-    if (query.isEmpty || state.isSending || query.length > 4000) return;
+    if (query.isEmpty ||
+        _isDeletingConversation ||
+        _isCapturingReceipt ||
+        state.isSending ||
+        query.length > 4000) {
+      return;
+    }
+
+    final normalized = AdminAssistantCatalogActionParser.normalize(query);
+    if (state.messages.any(
+          (message) =>
+              message.taskProgress?.state == 'pending_confirmation' &&
+              message.actionPreview == null,
+        ) &&
+        !_repository.hasPendingAction &&
+        (AdminAssistantCatalogActionParser.isConfirm(normalized) ||
+            AdminAssistantCatalogActionParser.isCancel(normalized))) {
+      final pendingMessages = [
+        ...state.messages,
+        AdminAssistantMessage(role: 'user', text: query),
+      ];
+      final boundedMessages = pendingMessages.length <= 100
+          ? pendingMessages
+          : pendingMessages.sublist(pendingMessages.length - 100);
+      _appendReply(
+        boundedMessages,
+        AppLocale.instance.isArabic
+            ? 'المعاينة السابقة غير متاحة للتأكيد بعد استعادة المحادثة. اطلب معاينة جديدة ثم راجعها قبل الموافقة.'
+            : 'The earlier preview cannot be confirmed after restoring this conversation. Request and review a fresh preview before approving.',
+        taskProgress: const AdminAssistantTaskProgress(
+          state: 'blocked',
+          iterations: 0,
+          executions: [],
+        ),
+      );
+      return;
+    }
 
     final priorMessages = state.messages;
     final userMessage = AdminAssistantMessage(role: 'user', text: query);
-    final pendingMessages = [...priorMessages, userMessage];
+    final appendedMessages = [...priorMessages, userMessage];
+    final pendingMessages = appendedMessages.length <= 100
+        ? appendedMessages
+        : appendedMessages.sublist(appendedMessages.length - 100);
     final recentMessages = priorMessages.length <= 12
         ? priorMessages
         : priorMessages.sublist(priorMessages.length - 12);
     emit(
       state.copyWith(
         messages: pendingMessages,
+        conversations: _upsertConversation(
+          state.conversations,
+          state.activeConversationId,
+          pendingMessages,
+        ),
         isSending: true,
         failure: AdminAssistantFailure.none,
       ),
     );
+    _persistConversation(state.activeConversationId, pendingMessages);
 
     try {
       final answer = await _repository.reply(
@@ -76,18 +662,47 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
             .map((message) => message.toPromptMessage())
             .toList(growable: false),
         query: query,
+        pageContext: _pageContext,
+        agentContext: _agentContext,
       );
       if (isClosed) return;
+      final continuation = _repository.takeAgentContext();
+      if (continuation != null) {
+        _agentContext = continuation;
+        _conversationAgentContexts[state.activeConversationId] = continuation;
+      }
+      final receipt = _repository.takeExecutionReceipt();
+      Map<String, dynamic>? serverReceipt;
+      if (receipt != null &&
+          (receipt['source_preview_id'] is String ||
+              receipt['source_approval_token'] is String)) {
+        await _persistenceQueue;
+        serverReceipt = await _repository.captureExecutionReceipt(
+          conversationId: state.activeConversationId,
+          receipt: receipt,
+        );
+        if (isClosed) return;
+      }
       _appendReply(
         pendingMessages,
         answer,
         actionPreview: _repository.takeActionPreview(),
+        taskProgress: _takeTaskProgress(),
+        executionReceipt: serverReceipt ?? receipt,
       );
+      if (serverReceipt != null) {
+        unawaited(_loadExecutionReceipts(state.activeConversationId));
+      }
     } on AdminAssistantSessionException {
       if (isClosed) return;
       emit(
         state.copyWith(
           isSending: false,
+          conversations: _upsertConversation(
+            state.conversations,
+            state.activeConversationId,
+            state.messages,
+          ),
           failure: AdminAssistantFailure.session,
         ),
       );
@@ -120,6 +735,11 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
       emit(
         state.copyWith(
           isSending: false,
+          conversations: _upsertConversation(
+            state.conversations,
+            state.activeConversationId,
+            state.messages,
+          ),
           failure: AdminAssistantFailure.network,
         ),
       );
@@ -130,20 +750,64 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
     List<AdminAssistantMessage> pendingMessages,
     String answer, {
     Map<String, dynamic>? actionPreview,
+    AdminAssistantTaskProgress? taskProgress,
+    Map<String, dynamic>? executionReceipt,
   }) {
+    final messages = [
+      ...pendingMessages,
+      AdminAssistantMessage(
+        role: 'assistant',
+        text: answer,
+        actionPreview: actionPreview,
+        taskProgress: taskProgress,
+        executionReceipt: executionReceipt,
+      ),
+    ];
     emit(
       state.copyWith(
-        messages: [
-          ...pendingMessages,
-          AdminAssistantMessage(
-            role: 'assistant',
-            text: answer,
-            actionPreview: actionPreview,
-          ),
-        ],
+        messages: messages,
+        conversations: _upsertConversation(
+          state.conversations,
+          state.activeConversationId,
+          messages,
+        ),
         isSending: false,
+        hasPendingConfirmation:
+            _repository.hasPendingAction || actionPreview != null,
         failure: AdminAssistantFailure.none,
       ),
     );
+    _persistConversation(state.activeConversationId, messages);
+  }
+
+  AdminAssistantTaskProgress? _takeTaskProgress() {
+    final value = _repository.takeTaskProgress();
+    return value == null ? null : AdminAssistantTaskProgress.fromJson(value);
+  }
+
+  List<AdminAssistantConversation> _upsertConversation(
+    List<AdminAssistantConversation> current,
+    String id,
+    List<AdminAssistantMessage> messages,
+  ) {
+    if (messages.isEmpty) {
+      return current.where((item) => item.id != id).toList(growable: false);
+    }
+    final firstUserMessage = messages.where((item) => item.isUser).firstOrNull;
+    final title = firstUserMessage == null
+        ? 'New conversation'
+        : (firstUserMessage.text.length > 48
+              ? '${firstUserMessage.text.substring(0, 48)}…'
+              : firstUserMessage.text);
+    final retainedMessages = messages.length <= 100
+        ? messages
+        : messages.sublist(messages.length - 100);
+    final entry = AdminAssistantConversation(
+      id: id,
+      title: title,
+      messages: List.unmodifiable(retainedMessages),
+      updatedAt: DateTime.now(),
+    );
+    return [entry, ...current.where((item) => item.id != id).take(29)];
   }
 }

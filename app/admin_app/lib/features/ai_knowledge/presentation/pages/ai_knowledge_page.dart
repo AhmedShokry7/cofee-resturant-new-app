@@ -38,7 +38,8 @@ class AiKnowledgePage extends StatefulWidget {
 class _AiKnowledgePageState extends State<AiKnowledgePage> {
   late final AiKnowledgeRepository _repository;
 
-  /// 0 = settings, 1 = knowledge articles, 2 = reply behavior.
+  /// 0 = settings, 1 = articles, 2 = replies, 3 = capabilities,
+  /// 4 = evaluation, 5 = monitoring.
   int _section = 0;
   final _customerModel = TextEditingController();
   final _adminModel = TextEditingController();
@@ -67,6 +68,22 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
   List<Map<String, dynamic>> _examples = const [];
   List<Map<String, dynamic>> _usage = const [];
   bool _usageAvailable = true;
+  AiActivitySummary? _activity;
+  bool _activityLoading = false;
+  bool _activityUnavailable = false;
+  List<Map<String, dynamic>> _capabilities = const [];
+  bool _capabilitiesLoading = false;
+  bool _capabilitiesAvailable = true;
+  String _capabilitySearch = '';
+  List<Map<String, dynamic>> _evaluationCases = const [];
+  bool _evaluationLoading = false;
+  bool _evaluationAvailable = true;
+  String _evaluationDomain = 'all';
+  String _evaluationLanguage = 'all';
+  String? _selectedEvaluationCaseId;
+  int _evaluationPage = 0;
+  bool _evaluationValidating = false;
+  Map<String, dynamic>? _evaluationValidation;
 
   @override
   void initState() {
@@ -114,6 +131,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
       if (!mounted) return;
       _applyConfig(config);
       await Future.wait([_loadArticles(), _loadExamples(), _loadUsage()]);
+      if (_section == 5 && mounted) await _loadActivity();
     } catch (error) {
       if (mounted) setState(() => _error = adminErrorMessage(error));
     } finally {
@@ -192,6 +210,113 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
           _usageAvailable = false;
         });
       }
+    }
+  }
+
+  Future<void> _loadActivity() async {
+    if (_activityLoading) return;
+    setState(() => _activityLoading = true);
+    try {
+      final activity = await _repository.loadActivitySummary();
+      if (mounted) {
+        setState(() {
+          _activity = activity;
+          _activityUnavailable = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _activity = null;
+          _activityUnavailable = true;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _activityLoading = false);
+    }
+  }
+
+  Future<void> _loadCapabilities({bool force = false}) async {
+    if (!widget.canManage ||
+        _capabilitiesLoading ||
+        (!force && _capabilities.isNotEmpty)) {
+      return;
+    }
+    setState(() {
+      _capabilitiesLoading = true;
+      _capabilitiesAvailable = true;
+    });
+    try {
+      final payload = await _repository.loadCapabilities();
+      final rows = payload['capabilities'];
+      if (!mounted) return;
+      setState(() {
+        _capabilities = rows is List
+            ? rows
+                  .whereType<Map>()
+                  .map(Map<String, dynamic>.from)
+                  .toList(growable: false)
+            : const [];
+        _capabilitiesAvailable = rows is List;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _capabilitiesAvailable = false);
+    } finally {
+      if (mounted) setState(() => _capabilitiesLoading = false);
+    }
+  }
+
+  Future<void> _loadEvaluationCases({bool force = false}) async {
+    if (!widget.canManage ||
+        _evaluationLoading ||
+        (!force && _evaluationCases.isNotEmpty)) {
+      return;
+    }
+    setState(() {
+      _evaluationLoading = true;
+      _evaluationAvailable = true;
+    });
+    try {
+      final payload = await _repository.loadEvaluationCases();
+      final rows = payload['cases'];
+      if (!mounted) return;
+      setState(() {
+        _evaluationCases = rows is List
+            ? rows
+                  .whereType<Map>()
+                  .map(Map<String, dynamic>.from)
+                  .toList(growable: false)
+            : const [];
+        _evaluationAvailable =
+            rows is List &&
+            payload['source'] == 'fixture' &&
+            payload['liveModelEvaluated'] == false &&
+            payload['liveDatabaseEvaluated'] == false;
+        _selectedEvaluationCaseId = _evaluationCases.isEmpty
+            ? null
+            : _evaluationCases.first['id'] as String?;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _evaluationAvailable = false);
+    } finally {
+      if (mounted) setState(() => _evaluationLoading = false);
+    }
+  }
+
+  Future<void> _validateSelectedEvaluationCase() async {
+    final caseId = _selectedEvaluationCaseId;
+    if (caseId == null || _evaluationValidating) return;
+    setState(() {
+      _evaluationValidating = true;
+      _evaluationValidation = null;
+    });
+    try {
+      final result = await _repository.validateEvaluationCase(caseId);
+      if (mounted) setState(() => _evaluationValidation = result);
+    } catch (_) {
+      if (mounted) setState(() => _evaluationValidation = {'valid': false});
+    } finally {
+      if (mounted) setState(() => _evaluationValidating = false);
     }
   }
 
@@ -569,6 +694,27 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
     (S.aiKnowledgeSettingsTab, S.aiKnowledgeSettingsHint, AppIcons.settings01),
     (S.aiKnowledgeArticlesTab, S.aiKnowledgeArticlesNavHint, AppIcons.note01),
     (S.aiKnowledgeRepliesTab, S.aiKnowledgeRepliesNavHint, AppIcons.comment01),
+    (
+      AppLocale.instance.isArabic ? 'القدرات والصلاحيات' : 'Capabilities',
+      AppLocale.instance.isArabic
+          ? 'الأدوات المسجلة ومستوى المخاطر'
+          : 'Registered tools and risk levels',
+      AppIcons.shield01,
+    ),
+    (
+      AppLocale.instance.isArabic ? 'مختبر التقييم' : 'Evaluation Lab',
+      AppLocale.instance.isArabic
+          ? 'استعراض حالات التقييم المعلّمة'
+          : 'Browse labeled evaluation cases',
+      AppIcons.chartLineData01,
+    ),
+    (
+      AppLocale.instance.isArabic ? 'المراقبة' : 'Monitoring',
+      AppLocale.instance.isArabic
+          ? 'النشاط المحفوظ واستخدام النموذج'
+          : 'Saved activity and model usage',
+      AppIcons.chartLineData01,
+    ),
   ];
 
   Widget _desktopNavigation() {
@@ -598,13 +744,16 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
     );
   }
 
-  Widget _mobileNavigation() => Row(
-    children: [
-      for (var i = 0; i < _navigationItems.length; i++) ...[
-        if (i > 0) const SizedBox(width: AppSpacing.xs),
-        Expanded(child: _navigationButton(i, compact: true)),
+  Widget _mobileNavigation() => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (var i = 0; i < _navigationItems.length; i++) ...[
+          if (i > 0) const SizedBox(width: AppSpacing.xs),
+          SizedBox(width: 112, child: _navigationButton(i, compact: true)),
+        ],
       ],
-    ],
+    ),
   );
 
   Widget _navigationButton(int index, {required bool compact}) {
@@ -618,7 +767,12 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          onTap: () => setState(() => _section = index),
+          onTap: () {
+            setState(() => _section = index);
+            if (index == 3) _loadCapabilities();
+            if (index == 4) _loadEvaluationCases();
+            if (index == 5) _loadActivity();
+          },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             padding: EdgeInsets.symmetric(
@@ -718,8 +872,503 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
   Widget _currentSection() => switch (_section) {
     1 => _knowledgeSection(),
     2 => _repliesSection(),
+    3 => _capabilitySection(),
+    4 => _evaluationSection(),
+    5 => _monitoringSection(),
     _ => _settingsSection(),
   };
+
+  String _evaluationLanguageLabel(String language, bool arabic) =>
+      switch (language) {
+        'en' => 'English',
+        'ar_msa' => arabic ? 'العربية الفصحى' : 'Arabic · MSA',
+        'ar_saudi' => arabic ? 'اللهجة السعودية' : 'Arabic · Saudi',
+        'ar_egyptian' => arabic ? 'اللهجة المصرية' : 'Arabic · Egyptian',
+        'mixed' => arabic ? 'عربي وإنجليزي' : 'Mixed Arabic and English',
+        'typo' => arabic ? 'أخطاء إملائية' : 'Typo tolerant',
+        _ => language,
+      };
+
+  Widget _evaluationSection() {
+    final arabic = AppLocale.instance.isArabic;
+    final domains =
+        _evaluationCases
+            .map((item) => _text(item['domain'], 'other'))
+            .toSet()
+            .toList()
+          ..sort();
+    final filtered = _evaluationCases
+        .where(
+          (item) =>
+              (_evaluationDomain == 'all' ||
+                  item['domain'] == _evaluationDomain) &&
+              (_evaluationLanguage == 'all' ||
+                  item['language'] == _evaluationLanguage),
+        )
+        .toList(growable: false);
+    const pageSize = 12;
+    final pageCount = filtered.isEmpty
+        ? 0
+        : (filtered.length / pageSize).ceil();
+    final page = _evaluationPage.clamp(0, pageCount == 0 ? 0 : pageCount - 1);
+    final pageCases = filtered.skip(page * pageSize).take(pageSize).toList();
+    final selected = filtered
+        .where((item) => item['id'] == _selectedEvaluationCaseId)
+        .firstOrNull;
+    final multiStep = _evaluationCases
+        .where((item) => item['multiStep'] == true)
+        .length;
+    final unsupported = _evaluationCases
+        .where((item) => item['expectedOutcome'] == 'unsupported')
+        .length;
+    final partial = _evaluationCases
+        .where((item) => item['expectedOutcome'] == 'partially_supported')
+        .length;
+    final languages =
+        _evaluationCases
+            .map((item) => _text(item['language'], ''))
+            .toSet()
+            .toList()
+          ..sort();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AdminSectionCard(
+          title: arabic ? 'حالات التقييم' : 'Evaluation fixtures',
+          subtitle: arabic
+              ? 'حالات مرجعية لاستكشاف التغطية. لا يُستدعى النموذج ولا تُقرأ بيانات الأعمال؛ يتحقق الخادم من الصلاحية.'
+              : 'Labeled reference cases. Browsing does not call a model or read business data; access is checked by the server.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_evaluationLoading)
+                const Center(child: CircularProgressIndicator())
+              else if (!_evaluationAvailable)
+                Text(
+                  arabic
+                      ? 'تعذّر تحميل حالات التقييم. يلزم اتصال الخدمة وصلاحية settings.write.'
+                      : 'Evaluation fixtures could not be loaded. Service access and settings.write permission are required.',
+                )
+              else if (_evaluationCases.isEmpty)
+                Text(
+                  arabic
+                      ? 'لا توجد حالات تقييم.'
+                      : 'No evaluation fixtures are available.',
+                )
+              else ...[
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    _usageMetric(
+                      arabic ? 'الحالات' : 'Fixtures',
+                      _evaluationCases.length,
+                    ),
+                    _usageMetric(
+                      arabic ? 'متعددة الخطوات' : 'Multi-step',
+                      multiStep,
+                    ),
+                    _usageMetric(
+                      arabic ? 'غير مدعومة بالكامل' : 'Unsupported',
+                      unsupported,
+                    ),
+                    _usageMetric(arabic ? 'مدعومة جزئيًا' : 'Partial', partial),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    SizedBox(
+                      width: 200,
+                      child: DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: _evaluationDomain,
+                        decoration: InputDecoration(
+                          labelText: arabic ? 'المجال' : 'Domain',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'all',
+                            child: Text(arabic ? 'كل المجالات' : 'All domains'),
+                          ),
+                          for (final domain in domains)
+                            DropdownMenuItem(
+                              value: domain,
+                              child: Text(domain),
+                            ),
+                        ],
+                        onChanged: (value) => setState(() {
+                          _evaluationDomain = value ?? 'all';
+                          _evaluationPage = 0;
+                        }),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 200,
+                      child: DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: _evaluationLanguage,
+                        decoration: InputDecoration(
+                          labelText: arabic ? 'اللغة' : 'Language',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'all',
+                            child: Text(arabic ? 'كل اللغات' : 'All languages'),
+                          ),
+                          for (final language in languages)
+                            DropdownMenuItem(
+                              value: language,
+                              child: Text(
+                                _evaluationLanguageLabel(language, arabic),
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) => setState(() {
+                          _evaluationLanguage = value ?? 'all';
+                          _evaluationPage = 0;
+                        }),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: arabic ? 'تحديث الحالات' : 'Refresh fixtures',
+                      onPressed: _evaluationLoading
+                          ? null
+                          : () => _loadEvaluationCases(force: true),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                for (final item in pageCases)
+                  Material(
+                    color: Colors.transparent,
+                    child: ListTile(
+                      selected: item['id'] == _selectedEvaluationCaseId,
+                      title: Text(
+                        item['messages'] is List &&
+                                (item['messages'] as List).isNotEmpty
+                            ? _text(
+                                ((item['messages'] as List).last
+                                    as Map)['content'],
+                                '',
+                              )
+                            : _text(item['id'], ''),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${item['domain']} · ${_evaluationLanguageLabel(_text(item['language'], ''), arabic)}',
+                      ),
+                      trailing: item['multiStep'] == true
+                          ? const Icon(Icons.account_tree_outlined, size: 18)
+                          : const Icon(Icons.chat_bubble_outline, size: 18),
+                      onTap: () => setState(() {
+                        _selectedEvaluationCaseId = _text(item['id'], '');
+                        _evaluationValidation = null;
+                      }),
+                    ),
+                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: arabic ? 'السابق' : 'Previous page',
+                      onPressed: page > 0
+                          ? () => setState(() => _evaluationPage = page - 1)
+                          : null,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Text(pageCount == 0 ? '0 / 0' : '${page + 1} / $pageCount'),
+                    IconButton(
+                      tooltip: arabic ? 'التالي' : 'Next page',
+                      onPressed: page + 1 < pageCount
+                          ? () => setState(() => _evaluationPage = page + 1)
+                          : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (selected != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          AdminSectionCard(
+            title: '${arabic ? 'الحالة' : 'Case'} · ${selected['id']}',
+            subtitle: arabic ? 'التوقعات المرجعية' : 'Reference expectations',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final message
+                    in (selected['messages'] as List).whereType<Map>())
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                    child: Text('${message['role']}: ${message['content']}'),
+                  ),
+                const Divider(),
+                Text(arabic ? 'الأدوات المتوقعة' : 'Expected capabilities'),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  children: [
+                    for (final name
+                        in (selected['expectedCapabilities'] as List)
+                            .whereType<String>())
+                      Chip(label: Text(name)),
+                    if ((selected['expectedCapabilities'] as List).isEmpty)
+                      Chip(
+                        label: Text(
+                          arabic ? 'لا توجد أداة مسجلة' : 'No registered tool',
+                        ),
+                      ),
+                  ],
+                ),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  children: [
+                    Chip(
+                      label: Text(
+                        arabic
+                            ? 'استيضاح: ${selected['expectedClarification'] == true ? 'نعم' : 'لا'}'
+                            : 'Clarification: ${selected['expectedClarification'] == true ? 'yes' : 'no'}',
+                      ),
+                    ),
+                    Chip(
+                      label: Text(
+                        arabic
+                            ? 'يتطلب موافقة: ${selected['expectedConfirmation'] == true ? 'نعم' : 'لا'}'
+                            : 'Approval required: ${selected['expectedConfirmation'] == true ? 'yes' : 'no'}',
+                      ),
+                    ),
+                    Chip(
+                      label: Text(
+                        _text(selected['expectedOutcome'], 'unknown'),
+                      ),
+                    ),
+                  ],
+                ),
+                if ((selected['expectedUnsupportedDomains'] as List?)
+                        ?.isNotEmpty ==
+                    true)
+                  Text(
+                    '${arabic ? 'غير مدعوم' : 'Unsupported scope'}: ${(selected['expectedUnsupportedDomains'] as List).join(', ')}',
+                  ),
+                const SizedBox(height: AppSpacing.sm),
+                OutlinedButton.icon(
+                  onPressed: _evaluationValidating
+                      ? null
+                      : _validateSelectedEvaluationCase,
+                  icon: _evaluationValidating
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.fact_check_outlined),
+                  label: Text(
+                    arabic
+                        ? 'التحقق من سلامة الحالة'
+                        : 'Validate fixture integrity',
+                  ),
+                ),
+                if (_evaluationValidation != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    _evaluationValidation!['valid'] == true
+                        ? (arabic
+                              ? 'الحالة متوافقة مع سجل الأدوات'
+                              : 'Fixture matches the capability registry')
+                        : (arabic
+                              ? 'تعذّر اعتماد سلامة الحالة'
+                              : 'Fixture integrity check failed'),
+                  ),
+                  for (final check
+                      in (_evaluationValidation!['checks'] as List? ?? const [])
+                          .whereType<Map>())
+                    Text(
+                      '${check['passed'] == true ? '✓' : '×'} ${check['check']}: ${check['detail']}',
+                    ),
+                  Text(
+                    arabic
+                        ? 'فحص بنيوي فقط؛ لم يتم استدعاء نموذج أو بيانات تشغيل.'
+                        : 'Structural check only; no model or operational data was called.',
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _capabilitySection() {
+    final arabic = AppLocale.instance.isArabic;
+    final query = _capabilitySearch.trim().toLowerCase();
+    final visible = _capabilities
+        .where((item) {
+          if (query.isEmpty) return true;
+          return [
+            item['name'],
+            item['description'],
+            item['domain'],
+            item['permission'],
+          ].whereType<String>().any(
+            (value) => value.toLowerCase().contains(query),
+          );
+        })
+        .toList(growable: false);
+    final reads = _capabilities
+        .where((item) => item['risk'] == 'read_only')
+        .length;
+    final approvals = _capabilities
+        .where((item) => item['risk'] == 'write_preview')
+        .length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AdminSectionCard(
+          title: arabic ? 'سجل قدرات المساعد' : 'Registered agent capabilities',
+          subtitle: arabic
+              ? 'بيانات مباشرة من سجل الأدوات في الخادم. تُعاد مراجعة الصلاحيات عند كل تنفيذ.'
+              : 'Live metadata from the server registry. Permissions are checked again for every execution.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_capabilitiesLoading)
+                const Center(child: CircularProgressIndicator())
+              else if (!_capabilitiesAvailable)
+                Text(
+                  arabic
+                      ? 'تعذّر تحميل سجل القدرات. تحقق من اتصال الخدمة وصلاحية settings.write.'
+                      : 'Could not load the capability registry. Check service connectivity and settings.write access.',
+                )
+              else if (_capabilities.isEmpty)
+                Text(
+                  arabic ? 'لا توجد أدوات مسجلة.' : 'No tools are registered.',
+                )
+              else ...[
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    _usageMetric(
+                      arabic ? 'إجمالي الأدوات' : 'Registered',
+                      _capabilities.length,
+                    ),
+                    _usageMetric(arabic ? 'للقراءة' : 'Read only', reads),
+                    _usageMetric(
+                      arabic ? 'بموافقة' : 'Approval gated',
+                      approvals,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        onChanged: (value) =>
+                            setState(() => _capabilitySearch = value),
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search),
+                          hintText: arabic
+                              ? 'ابحث بالأداة أو الصلاحية'
+                              : 'Search tools or permissions',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: arabic ? 'تحديث السجل' : 'Refresh registry',
+                      onPressed: _capabilitiesLoading
+                          ? null
+                          : () => _loadCapabilities(force: true),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (_capabilitiesAvailable && !_capabilitiesLoading)
+          for (final capability in visible) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _capabilityCard(capability, arabic),
+          ],
+      ],
+    );
+  }
+
+  Widget _capabilityCard(Map<String, dynamic> capability, bool arabic) {
+    final name = _text(capability['name'], 'unknown');
+    final permission = _text(capability['permission'], 'unknown');
+    final additionalPermissions = capability['additionalPermissions'] is List
+        ? (capability['additionalPermissions'] as List)
+              .whereType<String>()
+              .toSet()
+        : <String>{};
+    final risk = _text(capability['risk'], 'unknown');
+    final domain = _text(capability['domain'], 'other');
+    final description = _text(capability['description'], '');
+    final parameterSchema = capability['parameters'];
+    final parameterMap = parameterSchema is Map
+        ? Map<String, dynamic>.from(parameterSchema)
+        : const <String, dynamic>{};
+    final properties = parameterMap['properties'];
+    final propertyMap = properties is Map
+        ? Map<String, dynamic>.from(properties)
+        : const <String, dynamic>{};
+    final requiredValues = parameterMap['required'];
+    final requiredFields = requiredValues is List
+        ? requiredValues.whereType<String>().toSet()
+        : const <String>{};
+    final riskLabel = risk == 'read_only'
+        ? (arabic ? 'قراءة فقط' : 'Read only')
+        : risk == 'write_preview'
+        ? (arabic ? 'يتطلب موافقة' : 'Approval required')
+        : risk;
+    return AdminSectionCard(
+      title: name,
+      subtitle: description,
+      child: Wrap(
+        spacing: AppSpacing.xs,
+        runSpacing: AppSpacing.xs,
+        children: [
+          Chip(label: Text(domain)),
+          Chip(label: Text(permission)),
+          for (final extraPermission in additionalPermissions.where(
+            (value) => value != permission,
+          ))
+            Chip(label: Text(extraPermission)),
+          Chip(label: Text(riskLabel)),
+          for (final field in propertyMap.keys)
+            Chip(
+              label: Text(
+                '${arabic ? 'مدخل' : 'Input'}: $field${requiredFields.contains(field) ? '*' : ''}',
+              ),
+            ),
+          if (capability['requiresContext'] is String)
+            Chip(
+              label: Text(
+                arabic
+                    ? 'يتطلب سياق: ${capability['requiresContext']}'
+                    : 'Needs context: ${capability['requiresContext']}',
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _settingsSection() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -731,8 +1380,6 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
       ),
       const SizedBox(height: AppSpacing.lg),
       _keysCard(),
-      const SizedBox(height: AppSpacing.lg),
-      _usageCard(),
       const SizedBox(height: AppSpacing.lg),
       _saveBar(),
     ],
@@ -936,6 +1583,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
     final theme = Theme.of(context);
     final customer = channel == 'customer';
     final result = _keyTests[channel];
+    final toolResult = _keyTests['admin_tools'];
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -1061,6 +1709,26 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
               ),
             ],
           ),
+          if (!customer) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: toolResult == null
+                      ? const SizedBox.shrink()
+                      : _keyResultLine(toolResult),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                TextButton.icon(
+                  onPressed: widget.canManage && !_busy
+                      ? () => _testAdminToolCalling(controller)
+                      : null,
+                  icon: const Icon(AppIcons.shield01, size: 16),
+                  label: Text(S.aiKnowledgeTestTools),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -1295,6 +1963,97 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
     if (suggested.isNotEmpty) model.text = suggested.first;
   });
 
+  Widget _monitoringSection() {
+    final arabic = AppLocale.instance.isArabic;
+    final activity = _activity;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AdminSectionCard(
+          title: arabic ? 'نشاط المساعد الإداري' : 'Admin assistant activity',
+          subtitle: arabic
+              ? 'آخر 30 محادثة محفوظة لك فقط؛ تُحسب آثار المهام المحتفظ بها، وليس كل نشاط المؤسسة.'
+              : 'Your 30 most recent saved conversations only. Counts use retained task traces, not organization-wide activity.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_activityLoading)
+                const LinearProgressIndicator()
+              else if (_activityUnavailable)
+                Text(
+                  arabic
+                      ? 'تعذر تحميل النشاط المحفوظ. تحقق من اتصال قاعدة البيانات ثم أعد المحاولة.'
+                      : 'Saved activity is unavailable. Check the database connection and retry.',
+                  style: _usageBodyStyle(),
+                )
+              else if (activity == null || activity.conversations == 0)
+                Text(
+                  arabic
+                      ? 'لا توجد محادثات محفوظة لك في العينة الحالية.'
+                      : 'No saved conversations in your current sample.',
+                  style: _usageBodyStyle(),
+                )
+              else ...[
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    _usageMetric(
+                      arabic ? 'محادثات' : 'Conversations',
+                      activity.conversations,
+                    ),
+                    _usageMetric(
+                      arabic ? 'مهام مكتملة' : 'Completed tasks',
+                      activity.completed,
+                    ),
+                    _usageMetric(
+                      arabic ? 'مهام جزئية' : 'Partial tasks',
+                      activity.partial,
+                    ),
+                    _usageMetric(
+                      arabic ? 'مهام متوقفة' : 'Blocked tasks',
+                      activity.blocked,
+                    ),
+                    _usageMetric(
+                      arabic ? 'بانتظار الموافقة' : 'Pending approval',
+                      activity.pending,
+                    ),
+                    _usageMetric(
+                      arabic ? 'خطوات أدوات' : 'Tool steps',
+                      activity.toolSteps,
+                    ),
+                    _usageMetric(
+                      arabic ? 'خطوات فاشلة' : 'Failed steps',
+                      activity.failedSteps,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  arabic
+                      ? 'حالة انتظار الموافقة تعكس آخر أثر محفوظ فقط؛ قد تكون الموافقة منتهية أو غير قابلة للاستئناف.'
+                      : 'Pending approval reflects the last saved trace only; the approval may have expired or be unrecoverable.',
+                  style: _usageBodyStyle(),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _activityLoading ? null : _loadActivity,
+                  icon: const Icon(AppIcons.refresh, size: 16),
+                  label: Text(arabic ? 'تحديث النشاط' : 'Refresh activity'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _usageCard(),
+      ],
+    );
+  }
+
   Widget _usageCard() {
     final requestCount = _usage.fold<int>(
       0,
@@ -1316,6 +2075,15 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
       0,
       (sum, row) => sum + _integer(row['total_tokens'], 0),
     );
+    final latencySamples = _usage.fold<int>(
+      0,
+      (sum, row) => sum + _integer(row['latency_sample_count'], 0),
+    );
+    final latencyTotalMs = _usage.fold<int>(
+      0,
+      (sum, row) => sum + _integer(row['latency_total_ms'], 0),
+    );
+    final arabic = AppLocale.instance.isArabic;
 
     return AdminSectionCard(
       title: S.aiUsageTitle,
@@ -1337,6 +2105,13 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                 _usageMetric(S.aiUsagePromptTokens, promptTokens),
                 _usageMetric(S.aiUsageCompletionTokens, completionTokens),
                 _usageMetric(S.aiUsageTotalTokens, totalTokens),
+                if (latencySamples > 0)
+                  _usageMetric(
+                    arabic
+                        ? 'متوسط زمن النموذج (مللي ثانية)'
+                        : 'Mean provider latency (ms)',
+                    (latencyTotalMs / latencySamples).round(),
+                  ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -1348,11 +2123,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                   fontWeight: AppFontWeights.semiBold,
                 ),
               ),
-              Text(
-                '${S.aiUsageRequests}: ${_number(row['request_count'])}  ·  '
-                '${S.aiUsageTotalTokens}: ${_number(row['total_tokens'])}',
-                style: _usageBodyStyle(),
-              ),
+              Text(_usageRowDescription(row, arabic), style: _usageBodyStyle()),
               const SizedBox(height: AppSpacing.sm),
             ],
           ],
@@ -1372,6 +2143,22 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
         ],
       ),
     );
+  }
+
+  String _usageRowDescription(Map<String, dynamic> row, bool arabic) {
+    final details = StringBuffer(
+      '${S.aiUsageRequests}: ${_number(row['request_count'])}  ·  '
+      '${S.aiUsageTotalTokens}: ${_number(row['total_tokens'])}',
+    );
+    final samples = _integer(row['latency_sample_count'], 0);
+    if (samples > 0) {
+      final mean = (_integer(row['latency_total_ms'], 0) / samples).round();
+      details.write(
+        '  ·  ${arabic ? 'متوسط زمن النموذج' : 'Mean provider latency'}: '
+        '${_number(mean)} ms',
+      );
+    }
+    return details.toString();
   }
 
   Widget _usageMetric(String label, int value) => Container(
@@ -1458,6 +2245,42 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
     if (!mounted) return;
     setState(() {
       _keyTests[channel] = outcome;
+      _busy = false;
+    });
+  }
+
+  Future<void> _testAdminToolCalling(
+    TextEditingController keyController,
+  ) async {
+    if (!widget.canManage || _busy) return;
+    setState(() {
+      _busy = true;
+      _keyTests.remove('admin_tools');
+    });
+    _KeyTestResult outcome;
+    try {
+      final result = await _repository.testAdminToolCalling(
+        provider: _adminProvider,
+        model: _adminModel.text.trim(),
+        baseUrl: _adminBaseUrl.text.trim(),
+        apiKey: keyController.text.trim().isEmpty
+            ? null
+            : keyController.text.trim(),
+      );
+      outcome = result['supportsNativeTools'] == true
+          ? _KeyTestResult(true, S.aiKnowledgeToolTestSucceeded)
+          : _KeyTestResult(
+              false,
+              S.aiKnowledgeKeyTestReason('native_tool_calling_unavailable'),
+            );
+    } on AiProviderKeyTestException catch (error) {
+      outcome = _KeyTestResult(false, S.aiKnowledgeKeyTestReason(error.code));
+    } catch (_) {
+      outcome = _KeyTestResult(false, S.aiKnowledgeKeyTestFailed);
+    }
+    if (!mounted) return;
+    setState(() {
+      _keyTests['admin_tools'] = outcome;
       _busy = false;
     });
   }

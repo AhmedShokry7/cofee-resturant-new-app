@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -41,26 +43,58 @@ class DashboardChannelsCard extends StatelessWidget {
               icon: AppIcons.deliveryTruck01,
               message: S.dashboardChannelsEmpty,
             )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(child: _ring(total)),
-                const SizedBox(height: AppSizes.px12),
-                for (final (index, slice) in metrics.channels.indexed)
-                  DashboardChannelLegendRow(
-                    slice: slice,
-                    color: dashboardChannelColor(index),
-                    share: metrics.shareOf(slice.revenue, total),
-                    channelLabel: fulfillmentLabel(slice.channel),
-                  ),
-              ],
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final legend = _legend(total);
+                if (!constraints.hasBoundedHeight) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(child: _ring(total, AppDimensions.donutSize)),
+                      const SizedBox(height: AppSizes.px12),
+                      ...legend,
+                    ],
+                  );
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, chartConstraints) {
+                          final size = math.min(
+                            260.0,
+                            math.min(
+                              chartConstraints.maxWidth,
+                              chartConstraints.maxHeight,
+                            ),
+                          );
+                          return Center(child: _ring(total, size));
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: AppSizes.px12),
+                    ...legend,
+                  ],
+                );
+              },
             ),
     );
   }
 
-  /// الرقم في الفتحة مختصرًا: «٢٤ ألف» تُقارَن، ومبلغ كامل بخمس خانات لا
-  /// يسعها فتحة قطرها مئة وخمسون.
-  Widget _ring(double total) => AdminDonutChart(
+  List<Widget> _legend(double total) => [
+    for (final (index, slice) in metrics.channels.indexed)
+      DashboardChannelLegendRow(
+        slice: slice,
+        color: dashboardChannelColor(index),
+        share: metrics.shareOf(slice.revenue, total),
+        channelLabel: fulfillmentLabel(slice.channel),
+      ),
+  ];
+
+  /// يكبر الرسم مع ارتفاع البطاقة ويحافظ على سماكة الحلقة ونص المركز متناسبين.
+  Widget _ring(double total, double size) => AdminDonutChart(
     slices: [
       for (final (index, slice) in metrics.channels.indexed)
         AdminDonutSlice(
@@ -69,7 +103,11 @@ class DashboardChannelsCard extends StatelessWidget {
           color: dashboardChannelColor(index),
         ),
     ],
+    size: size,
+    strokeWidth: size * AppDimensions.donutThickness / AppDimensions.donutSize,
     centerValue: dashboardAxisValue(total),
     centerLabel: S.dashboardSalesLegend,
+    centerValueFontSize: 18 * size / AppDimensions.donutSize,
+    centerLabelFontSize: 9 * size / AppDimensions.donutSize,
   );
 }

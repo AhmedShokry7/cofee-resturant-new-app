@@ -1,4 +1,5 @@
 import 'package:admin_app/features/admin_assistant/data/admin_assistant_catalog_action_router.dart';
+import 'package:admin_app/features/admin_assistant/data/admin_assistant_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -96,5 +97,33 @@ void main() {
         isNull,
       );
     });
+  });
+
+  test('catalog receipt accepts saved rows and rejects mismatched actions', () {
+    const recordId = '123e4567-e89b-42d3-a456-426614174000';
+    expect(
+      AdminAssistantRepository.acceptsCatalogActionResult(
+        {'operation': 'prepare_category_creation'},
+        {'id': recordId, 'action_type': 'catalog.category.save'},
+        recordId,
+      ),
+      isTrue,
+    );
+    expect(
+      AdminAssistantRepository.acceptsCatalogActionResult(
+        {'operation': 'prepare_product_update'},
+        {'id': recordId, 'action_type': 'catalog.category.save'},
+        recordId,
+      ),
+      isFalse,
+    );
+    expect(
+      AdminAssistantRepository.acceptsCatalogActionResult(
+        {'operation': 'prepare_coupon_creation'},
+        {'id': recordId, 'action_type': 'marketing.coupon.save', 'ok': false},
+        recordId,
+      ),
+      isFalse,
+    );
   });
 }

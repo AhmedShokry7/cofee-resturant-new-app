@@ -9,6 +9,8 @@ import 'package:admin_app/features/shell/presentation/models/admin_destinations.
 import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/features/shell/presentation/models/admin_shell_layout_data.dart';
 import 'package:admin_app/features/admin_assistant/presentation/widgets/assistant_launcher_button.dart';
+import 'package:admin_app/features/admin_assistant/presentation/widgets/admin_assistant_panel.dart';
+import 'package:admin_app/features/appearance/presentation/pages/appearance_page.dart';
 import 'package:admin_app/features/catalog/presentation/pages/product_page.dart';
 import 'package:admin_app/features/branches/presentation/pages/delivery_zones_page.dart';
 import 'package:admin_app/features/shell/presentation/views/admin_shell.dart';
@@ -321,7 +323,7 @@ void main() {
     },
   );
 
-  testWidgets('the assistant launcher is only shown on the dashboard', (
+  testWidgets('the assistant stays available across admin pages', (
     tester,
   ) async {
     _setViewport(tester, 1600);
@@ -336,7 +338,17 @@ void main() {
     await tester.tap(_sidebarItem(S.products));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AssistantLauncherButton), findsNothing);
+    expect(find.byType(AssistantLauncherButton), findsOneWidget);
+    tester
+        .widget<AssistantLauncherButton>(find.byType(AssistantLauncherButton))
+        .onPressed();
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminAssistantPanel), findsOneWidget);
+
+    await tester.tap(_sidebarItem(S.dashboard));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminAssistantPanel), findsOneWidget);
   });
 
   testWidgets('shell switches layout with the viewport width', (tester) async {
@@ -388,27 +400,34 @@ void main() {
     expect(find.byType(AdminSidebar), findsOneWidget);
   });
 
-  testWidgets('an account with no permission keeps the frame and signs out', (
-    tester,
-  ) async {
-    _setViewport(tester, 1280);
-    AppLocale.instance.debugSet(AppLanguage.english);
-    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+  testWidgets(
+    'an account without business permissions keeps the local appearance page and sign out',
+    (tester) async {
+      _setViewport(tester, 1280);
+      AppLocale.instance.debugSet(AppLanguage.english);
+      addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
 
-    await tester.pumpWidget(
-      MaterialApp(home: AdminShell(session: _sessionWithoutAccess())),
-    );
-    await tester.pump();
+      await tester.pumpWidget(
+        MaterialApp(home: AdminShell(session: _sessionWithoutAccess())),
+      );
+      await tester.pumpAndSettle();
 
-    expect(tester.takeException(), isNull);
-    // No destination is listed, yet the shell still paints its frame.
-    expect(find.byType(AdminSidebar), findsOneWidget);
-    expect(find.byType(AdminSidebarItem), findsNothing);
-    expect(find.text(S.noAccessTitle), findsOneWidget);
-    expect(find.text(S.noAccessMessage), findsOneWidget);
-    // A search box that filters nothing is not offered.
-    expect(find.byType(TextField), findsNothing);
-    // Sign out stays reachable, otherwise the account is locked in a dead page.
-    expect(find.text('Sign out'), findsOneWidget);
-  });
+      expect(tester.takeException(), isNull);
+      // Appearance is a local UI preference and remains available without
+      // business permissions, even when there are no business nav items.
+      expect(find.byType(AdminSidebar), findsOneWidget);
+      expect(find.byType(AdminSidebarItem), findsNothing);
+      expect(find.byType(AppearancePage), findsOneWidget);
+      // A search box that filters nothing is not offered.
+      expect(
+        find.descendant(
+          of: find.byType(AdminAppBar),
+          matching: find.byType(TextField),
+        ),
+        findsNothing,
+      );
+      // Sign out stays reachable, otherwise the account is locked in a dead page.
+      expect(find.text('Sign out'), findsOneWidget);
+    },
+  );
 }
