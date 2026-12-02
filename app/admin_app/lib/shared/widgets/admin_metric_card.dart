@@ -43,7 +43,11 @@ class AdminMetricCard extends StatelessWidget {
     this.caption,
     this.isMoney = false,
     this.captionIsMoney = false,
-  });
+    this.compact = false,
+  }) : assert(
+         !compact || changeLabel == null,
+         'A compact metric card has no room for a change badge.',
+       );
 
   final String label;
   final String value;
@@ -63,18 +67,85 @@ class AdminMetricCard extends StatelessWidget {
   /// Same mark for [caption], whose amount is the last thing on the line.
   final bool captionIsMoney;
 
+  /// Short form for dense rows: the icon sits beside the value instead of
+  /// above it, which saves the badge row's height on tablets.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final grey = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
+    final valueRow = Row(
+      children: [
+        Flexible(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: dark ? AppColor.darkText : AppColor.adminHeading,
+              fontSize: AppFontSizes.size21,
+              fontWeight: AppFontWeights.bold,
+              height: 1.5,
+            ),
+          ),
+        ),
+        if (isMoney) ...[
+          const SizedBox(width: AppSizes.px4),
+          CurrencyIcon(
+            size: AppFontSizes.size21 - 1,
+            color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
+          ),
+        ],
+      ],
+    );
+    final labelText = Text(
+      label,
+      textAlign: TextAlign.start,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
+        fontSize: AppFontSizes.size9,
+        fontWeight: AppFontWeights.regular,
+        height: 1.5,
+      ),
+    );
+    final captionRow = caption == null
+        ? null
+        : Row(
+            children: [
+              Flexible(
+                child: Text(
+                  caption!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: grey,
+                    fontSize: AppFontSizes.size8_5,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+              if (captionIsMoney) ...[
+                const SizedBox(width: AppSizes.px4),
+                CurrencyIcon(size: 10, color: grey),
+              ],
+            ],
+          );
+    final chip = _IconChip(
+      icon: icon,
+      iconColor: iconColor,
+      iconBackground: iconBackground,
+    );
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 105),
+      constraints: BoxConstraints(minHeight: compact ? 0 : 105),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(
+        padding: EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
-          vertical: AppSpacing.lg,
+          vertical: compact ? AppSpacing.md : AppSpacing.lg,
         ),
         decoration: ShapeDecoration(
           color: theme.colorScheme.surface,
@@ -96,78 +167,59 @@ class AdminMetricCard extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _MetricBadge(
-              label: changeLabel,
-              positive: isPositive,
-              icon: icon,
-              iconColor: iconColor,
-              iconBackground: iconBackground,
-            ),
-            const SizedBox(height: AppSizes.px8),
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: dark ? AppColor.darkText : AppColor.adminHeading,
-                      fontSize: AppFontSizes.size21,
-                      fontWeight: AppFontWeights.bold,
-                      height: 1.5,
-                    ),
+          children: compact
+              ? [
+                  Row(
+                    children: [
+                      chip,
+                      const SizedBox(width: AppSizes.px8),
+                      Expanded(child: valueRow),
+                    ],
                   ),
-                ),
-                if (isMoney) ...[
-                  const SizedBox(width: AppSizes.px4),
-                  CurrencyIcon(
-                    size: AppFontSizes.size21 - 1,
-                    color: dark
-                        ? AppColor.darkTextSecondary
-                        : AppColor.adminMuted,
+                  const SizedBox(height: AppSizes.px2),
+                  labelText,
+                  ?captionRow,
+                ]
+              : [
+                  _MetricBadge(
+                    label: changeLabel,
+                    positive: isPositive,
+                    chip: chip,
                   ),
+                  const SizedBox(height: AppSizes.px8),
+                  valueRow,
+                  const SizedBox(height: AppSizes.px1),
+                  labelText,
+                  ?captionRow,
                 ],
-              ],
-            ),
-            const SizedBox(height: AppSizes.px1),
-            Text(
-              label,
-              textAlign: TextAlign.start,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
-                fontSize: AppFontSizes.size9,
-                fontWeight: AppFontWeights.regular,
-                height: 1.5,
-              ),
-            ),
-            if (caption != null)
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      caption!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: grey,
-                        fontSize: AppFontSizes.size8_5,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                  if (captionIsMoney) ...[
-                    const SizedBox(width: AppSizes.px4),
-                    CurrencyIcon(size: 10, color: grey),
-                  ],
-                ],
-              ),
-          ],
         ),
       ),
+    );
+  }
+}
+
+class _IconChip extends StatelessWidget {
+  const _IconChip({
+    required this.icon,
+    required this.iconColor,
+    required this.iconBackground,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBackground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 33,
+      height: 33,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: iconBackground,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Icon(icon, size: 19, color: iconColor),
     );
   }
 }
@@ -176,16 +228,12 @@ class _MetricBadge extends StatelessWidget {
   const _MetricBadge({
     required this.label,
     required this.positive,
-    required this.icon,
-    required this.iconColor,
-    required this.iconBackground,
+    required this.chip,
   });
 
   final String? label;
   final bool positive;
-  final IconData icon;
-  final Color iconColor;
-  final Color iconBackground;
+  final Widget chip;
 
   @override
   Widget build(BuildContext context) {
@@ -244,16 +292,7 @@ class _MetricBadge extends StatelessWidget {
           else
             const SizedBox.shrink(),
           const SizedBox(width: AppSizes.px6),
-          Container(
-            width: 33,
-            height: 33,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: iconBackground,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Icon(icon, size: 19, color: iconColor),
-          ),
+          chip,
         ],
       ),
     );

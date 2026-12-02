@@ -38,6 +38,7 @@ enum PosCheckoutOutcome {
   shiftRequired,
   paymentMissing,
   paymentInvalid,
+  cashShort,
   tableUnavailable,
   permissionDenied,
   stockUnavailable,
@@ -697,8 +698,11 @@ class PosCubit extends Cubit<PosState> {
     if (state.shiftMissing) return PosCheckoutOutcome.shiftRequired;
     final payment = state.selectedPaymentMethod;
     if (!state.paymentReady || payment == null) {
-      return state.paymentMode == PosPaymentMode.split
-          ? PosCheckoutOutcome.paymentInvalid
+      if (state.paymentMode == PosPaymentMode.split) {
+        return PosCheckoutOutcome.paymentInvalid;
+      }
+      return state.paymentMode == PosPaymentMode.cash && state.cashMethod != null
+          ? PosCheckoutOutcome.cashShort
           : PosCheckoutOutcome.paymentMissing;
     }
 

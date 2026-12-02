@@ -54,6 +54,7 @@ class AdminKitchenCubit extends Cubit<AdminKitchenState> {
   Timer? _searchTimer;
   int _requestId = 0;
   bool _liveStarted = false;
+  bool _isShown = true;
   bool _liveRefreshInFlight = false;
   bool _liveRefreshPending = false;
 
@@ -81,6 +82,15 @@ class AdminKitchenCubit extends Cubit<AdminKitchenState> {
     } finally {
       _liveRefreshInFlight = false;
     }
+  }
+
+  /// The shell keeps a left page mounted, so the board learns when it is hidden.
+  /// A hidden board keeps its data fresh but stamps nothing; showing it again
+  /// stamps the tickets it already holds, since they are now on screen.
+  void setShown(bool shown) {
+    if (isClosed || shown == _isShown) return;
+    _isShown = shown;
+    if (shown) _stampShownTickets(state.tickets);
   }
 
   void startLiveUpdates() {
@@ -258,7 +268,7 @@ class AdminKitchenCubit extends Cubit<AdminKitchenState> {
         clearLoadFailure: true,
       ),
     );
-    _stampShownTickets(board.tickets);
+    if (_isShown) _stampShownTickets(board.tickets);
   }
 
   /// The board is the kitchen display: a ticket it renders has been shown, so

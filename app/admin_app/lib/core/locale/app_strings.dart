@@ -5045,6 +5045,9 @@ class S {
       _ar ? 'لم تُطبع الفاتورة الضريبية' : 'Tax invoice not printed';
   static String get posPaymentRequired =>
       _ar ? 'اختر طريقة الدفع أولًا.' : 'Choose a payment method first.';
+  static String get posCashShortMessage => _ar
+      ? 'أدخل المبلغ المستلم من العميل ليغطي الإجمالي قبل تأكيد الطلب.'
+      : 'Enter the cash received to cover the total before confirming.';
   static String get posBranchMissing => _ar
       ? 'لا يوجد فرع متاح لنقطة البيع.'
       : 'No branch is available for the point of sale.';

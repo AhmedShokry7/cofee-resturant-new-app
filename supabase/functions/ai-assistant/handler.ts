@@ -506,6 +506,14 @@ function resolveProviders(
   return providers;
 }
 
+/** Keep zero-budget deployments on a pinned OpenRouter free model only. */
+export function freeInferenceProviders(providers: Provider[]): Provider[] {
+  return providers.filter((provider) =>
+    provider.name.trim().toLowerCase() === "openrouter" &&
+    provider.model.trim().toLowerCase().endsWith(":free")
+  );
+}
+
 function providerFromAdminConfig(
   config: AssistantRuntimeConfig | null,
   channel: "customer" | "admin" = "customer",
@@ -1403,18 +1411,22 @@ export async function handleRequest(
   req: Request,
   deps: AssistantDeps = defaultDeps(),
 ): Promise<Response> {
+  const freeOnly = deps.env("AI_FREE_ONLY")?.trim().toLowerCase() === "true";
   // A health check: which providers are configured, without their keys.
   if (req.method === "GET") {
     const config = await deps.loadRuntimeConfig?.() ?? null;
     const configured = providerFromAdminConfig(config, "customer");
     const selected = config?.use_customer_key === true;
-    const healthProviders = !config || config.enabled
+    const candidates = !config || config.enabled
       ? selected
         ? configured ? [configured] : []
         : configured
         ? [configured]
         : deps.providers()
       : [];
+    const healthProviders = freeOnly
+      ? freeInferenceProviders(candidates)
+      : candidates;
     const providers = healthProviders.map((provider) => ({
       name: provider.name,
       baseUrl: provider.baseUrl,
@@ -1846,11 +1858,16 @@ export async function handleRequest(
     ? runtimeConfig?.use_admin_key === true
     : runtimeConfig?.use_customer_key === true;
   const channelProvider = providerFromAdminConfig(runtimeConfig, channel);
-  const providers = runtimeConfig && !runtimeConfig.enabled
+  const configuredProviders = runtimeConfig && !runtimeConfig.enabled
     ? []
     : channelKeySelected
     ? channelProvider ? [channelProvider] : []
     : deps.providers();
+  const providers = freeOnly
+    ? freeInferenceProviders(configuredProviders).length > 0
+      ? freeInferenceProviders(configuredProviders)
+      : freeInferenceProviders(deps.providers())
+    : configuredProviders;
   if (providers.length === 0) {
     if (!adminChat && runtimeConfig?.fallback_reply?.trim()) {
       return jsonResponse(
@@ -1869,7 +1886,9 @@ export async function handleRequest(
   }
 
   if (adminAgent) {
-    const selectedAdminProvider =
+    const selectedAdminProvider = freeOnly
+      ? "openrouter"
+      :
       (runtimeConfig?.admin_provider ?? runtimeConfig?.provider ?? "").trim()
         .toLowerCase();
     const agentProvider = selectOpenRouterProvider(

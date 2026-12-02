@@ -1563,6 +1563,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
         children: [
           Expanded(
             child: TextField(
+              key: const ValueKey('admin_assistant_message_input'),
               controller: _input,
               minLines: 1,
               maxLines: 4,
@@ -1586,6 +1587,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
           const SizedBox(width: AppSpacing.sm),
           BlocBuilder<AdminAssistantCubit, AdminAssistantState>(
             builder: (context, state) => IconButton.filled(
+              key: const ValueKey('admin_assistant_send_button'),
               tooltip: S.adminAssistantSend,
               onPressed: state.isSending ? null : _send,
               icon: state.isSending

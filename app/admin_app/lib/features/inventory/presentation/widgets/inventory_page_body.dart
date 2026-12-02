@@ -17,7 +17,6 @@ import 'package:admin_app/shared/widgets/admin_page_header.dart';
 import 'package:admin_app/shared/widgets/admin_read_only_hint.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
 import 'package:admin_app/shared/widgets/admin_toolbar.dart';
-import 'package:admin_app/shared/widgets/custom_btn.dart';
 
 class InventoryPageBody extends StatelessWidget {
   const InventoryPageBody({
@@ -124,14 +123,11 @@ class InventoryPageBody extends StatelessWidget {
               subtitle: S.inventorySubtitle,
               actions: [
                 if (canAdjust)
-                  CustomBtn(
+                  AdminToolbarButton(
                     key: const Key('inventory-record-movement'),
-                    text: S.stockMovementAction,
+                    label: S.stockMovementAction,
+                    icon: AppIcons.exchange01,
                     onPressed: onRecordMovement,
-                    variant: BtnVariant.secondary,
-                    leadingIcon: const Icon(AppIcons.exchange01, size: 18),
-                    height: 42,
-                    borderRadius: AppRadius.pill,
                   ),
                 if (canEdit)
                   AdminToolbarButton(

@@ -20,11 +20,15 @@ class KitchenPage extends StatefulWidget {
     required this.searchController,
     this.cubit,
     this.canManage = false,
+    this.isShown = true,
   });
 
   final AdminSearchController searchController;
   final AdminKitchenCubit? cubit;
   final bool canManage;
+
+  /// Whether the board is the page on screen; a hidden board stamps no tickets.
+  final bool isShown;
 
   @override
   State<KitchenPage> createState() => _KitchenPageState();
@@ -41,6 +45,7 @@ class _KitchenPageState extends State<KitchenPage> with WidgetsBindingObserver {
     super.initState();
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? AdminKitchenCubit();
+    _cubit.setShown(widget.isShown);
     _searchText = TextEditingController(text: _cubit.state.search);
     widget.searchController.bind(_onShellSearch);
     if (_ownsCubit) {
@@ -61,6 +66,9 @@ class _KitchenPageState extends State<KitchenPage> with WidgetsBindingObserver {
   void didUpdateWidget(KitchenPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     widget.searchController.bind(_onShellSearch);
+    if (widget.isShown != oldWidget.isShown) {
+      _cubit.setShown(widget.isShown);
+    }
   }
 
   @override

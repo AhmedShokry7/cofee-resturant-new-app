@@ -386,6 +386,28 @@ void main() {
       ]);
     });
 
+    test('a hidden board stamps nothing until it is shown', () async {
+      final repository = _FakeKitchenRepository()
+        ..tickets = <AdminKitchenTicket>[
+          _ticket('t1', KitchenTicketStatus.queued),
+        ];
+      final cubit = AdminKitchenCubit(
+        repository: repository,
+        realtimeFeed: _SilentKitchenFeed(),
+      );
+      addTearDown(cubit.close);
+
+      cubit.setShown(false);
+      await cubit.load();
+      await cubit.refreshLive();
+      expect(repository.viewedBatches, isEmpty);
+
+      cubit.setShown(true);
+      expect(repository.viewedBatches, <List<String>>[
+        <String>['t1'],
+      ]);
+    });
+
     test('stamps nothing when the board fails', () async {
       final repository = _FakeKitchenRepository()..failBoard = true;
       final cubit = AdminKitchenCubit(

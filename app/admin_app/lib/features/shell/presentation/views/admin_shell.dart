@@ -182,6 +182,8 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   void _select(String id) {
     setState(() {
       if (id != _selectedId) {
+        // The page that is leaving is rebuilt too, so it learns it is hidden.
+        _pageCache.remove(_selectedId);
         _selectedId = id;
         // The kept-alive page shows again: its state survives, and the fresh
         // widget makes it rebind the search of the shell inside
@@ -378,6 +380,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         );
       case 'kitchen':
         return KitchenPage(
+          isShown: destination.id == _selectedId,
           searchController: _searchController,
           canManage:
               widget.session.hasPermission('kitchen.manage') ||

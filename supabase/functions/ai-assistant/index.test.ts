@@ -14,6 +14,7 @@ import {
   buildRequestBody,
   consumeQuota,
   type Diagnostic,
+  freeInferenceProviders,
   handleRequest,
   type Provider,
   providerTestFailure,
@@ -31,6 +32,28 @@ function provider(): Provider {
     model: "test-model",
   };
 }
+
+Deno.test("free inference mode retains only pinned OpenRouter free models", () => {
+  const providers: Provider[] = [
+    { name: "gemini", baseUrl: "https://g.test/v1", apiKey: "x", model: "paid" },
+    {
+      name: "openrouter",
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "x",
+      model: "nvidia/nemotron-3.5-lightning:free",
+    },
+    {
+      name: "openrouter",
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "x",
+      model: "openrouter/free",
+    },
+  ];
+  assertEquals(
+    freeInferenceProviders(providers).map((entry) => entry.model),
+    ["nvidia/nemotron-3.5-lightning:free"],
+  );
+});
 
 type Overrides = {
   env?: Record<string, string>;

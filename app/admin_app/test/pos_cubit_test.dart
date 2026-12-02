@@ -850,6 +850,7 @@ void main() {
         PosCheckoutFailure.tableUnavailable,
       );
 
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.tableUnavailable);
       expect(cubit.state.selectedTableId, isNull);
       expect(cubit.state.cart, hasLength(1));
@@ -877,6 +878,7 @@ void main() {
 
       cubit.addToCart(cubit.state.productById('p-latte')!);
       expect(cubit.state.checkoutBlocker, PosCheckoutBlocker.shiftMissing);
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.shiftRequired);
       expect(repository.orderCalls, 0);
 
@@ -892,8 +894,10 @@ void main() {
       expect(cubit.state.shift?.openingFloat, 150);
       expect(cubit.state.shiftMissing, isFalse);
       expect(cubit.state.isOpeningShift, isFalse);
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(cubit.state.checkoutBlocker, isNull);
 
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
       expect(repository.orderCalls, 1);
       await _settle();
@@ -940,7 +944,9 @@ void main() {
       expect(cubit.state.isLoadingShift, isFalse);
 
       cubit.addToCart(cubit.state.productById('p-latte')!);
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(cubit.state.checkoutBlocker, isNull);
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
       expect(repository.orderCalls, 1);
       await _settle();
@@ -958,6 +964,7 @@ void main() {
           PosCheckoutFailure.shiftRequired,
         );
 
+        cubit.setCashReceived(cubit.state.cartTotal);
         expect(await cubit.placeOrder(), PosCheckoutOutcome.shiftRequired);
         expect(cubit.state.shift, isNull);
         expect(cubit.state.shiftKnown, isTrue);
@@ -966,6 +973,7 @@ void main() {
         expect(cubit.state.isPlacingOrder, isFalse);
         expect(repository.orderCalls, 1);
 
+        cubit.setCashReceived(cubit.state.cartTotal);
         expect(await cubit.placeOrder(), PosCheckoutOutcome.shiftRequired);
         expect(repository.orderCalls, 1);
 
@@ -973,6 +981,7 @@ void main() {
         await cubit.openShift(openingFloat: 50);
 
         expect(cubit.state.shiftMissing, isFalse);
+        cubit.setCashReceived(cubit.state.cartTotal);
         expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
         expect(repository.orderCalls, 2);
         await _settle();
@@ -1467,10 +1476,12 @@ void main() {
       expect(cubit.state.cartSummary.tax, 10.5);
       expect(cubit.state.cartSummary.total, 80.5);
       expect(cubit.state.cartSummary.quantity, 3);
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(cubit.state.checkoutBlocker, isNull);
       expect(cubit.state.canCheckout, isTrue);
 
       cubit.selectTable(cubit.state.tableById('t-2'));
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(cubit.state.checkoutBlocker, isNull);
       expect(cubit.state.canCheckout, isTrue);
     });
@@ -1730,12 +1741,16 @@ void main() {
         PosCheckoutFailure.failed,
       );
 
+      cubit.setCashReceived(cubit.state.cartTotal);
       await cubit.placeOrder();
       cubit.selectCustomer(walkIn);
+      cubit.setCashReceived(cubit.state.cartTotal);
       await cubit.placeOrder();
       cubit.selectCustomer(walkIn);
+      cubit.setCashReceived(cubit.state.cartTotal);
       await cubit.placeOrder();
       cubit.selectCustomer(null);
+      cubit.setCashReceived(cubit.state.cartTotal);
       await cubit.placeOrder();
 
       expect(repository.keys, ['key-1', 'key-2', 'key-2', 'key-3']);
@@ -1751,6 +1766,7 @@ void main() {
       cubit.selectCustomer(walkIn);
 
       repository.orderGate = Completer<void>();
+      cubit.setCashReceived(cubit.state.cartTotal);
       final pending = cubit.placeOrder();
       await Future<void>.delayed(Duration.zero);
 
@@ -1776,6 +1792,7 @@ void main() {
         PosCheckoutFailure.customerUnavailable,
       );
 
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.customerUnavailable);
       expect(cubit.state.customer!.id, 'c-walk');
       expect(cubit.state.cart, hasLength(1));
@@ -1783,6 +1800,7 @@ void main() {
 
       cubit.selectCustomer(null);
       repository.checkoutError = null;
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
       expect(repository.keys, ['key-1', 'key-2']);
       expect(repository.lastCustomerId, isNull);
@@ -1866,11 +1884,13 @@ void main() {
         await cubit.load();
 
         expect(cubit.state.selectedPaymentMethod, isNull);
+        cubit.setCashReceived(cubit.state.cartTotal);
         expect(await cubit.placeOrder(), PosCheckoutOutcome.emptyCart);
 
         cubit.addToCart(cubit.state.productById('p-latte')!);
         expect(cubit.state.canCheckout, isFalse);
         expect(cubit.state.checkoutBlocker, PosCheckoutBlocker.paymentMissing);
+        cubit.setCashReceived(cubit.state.cartTotal);
         expect(await cubit.placeOrder(), PosCheckoutOutcome.paymentMissing);
 
         cubit.selectPaymentMode(PosPaymentMode.cash);
@@ -1879,12 +1899,33 @@ void main() {
       },
     );
 
+    test('a cash sale waits for an amount that covers the total', () async {
+      final repository = _FakePosRepository();
+      final cubit = _createCubit(repository);
+      await cubit.load();
+
+      cubit.addToCart(cubit.state.productById('p-latte')!);
+      expect(cubit.state.checkoutBlocker, PosCheckoutBlocker.cashShort);
+      expect(await cubit.placeOrder(), PosCheckoutOutcome.cashShort);
+      expect(repository.orderCalls, 0);
+
+      cubit.setCashReceived(cubit.state.cartTotal - 1);
+      expect(await cubit.placeOrder(), PosCheckoutOutcome.cashShort);
+      expect(repository.orderCalls, 0);
+
+      cubit.setCashReceived(cubit.state.cartTotal);
+      expect(cubit.state.checkoutBlocker, isNull);
+      expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
+      expect(repository.orderCalls, 1);
+    });
+
     test('a table is optional and a sale can still be assigned one', () async {
       final repository = _FakePosRepository();
       final cubit = _createCubit(repository);
       await cubit.load();
 
       cubit.addToCart(cubit.state.productById('p-latte')!);
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(cubit.state.checkoutBlocker, isNull);
       expect(cubit.state.canCheckout, isTrue);
 
@@ -1892,6 +1933,7 @@ void main() {
       expect(cubit.state.selectedTableId, isNull);
       expect(cubit.state.canCheckout, isTrue);
 
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
       expect(repository.orderCalls, 1);
       expect(repository.lastTableId, isNull);
@@ -1901,8 +1943,10 @@ void main() {
       cubit.addToCart(cubit.state.productById('p-latte')!);
       _selectFirstTable(cubit);
       expect(cubit.state.selectedTable?.name, 'طاولة 1');
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(cubit.state.canCheckout, isTrue);
 
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
       expect(repository.lastTableId, 't-1');
       expect(repository.lastFulfillment, 'dine_in');
@@ -1919,6 +1963,7 @@ void main() {
         final key = cubit.state.cart.single.key;
 
         repository.orderGate = Completer<void>();
+        cubit.setCashReceived(cubit.state.cartTotal);
         final pending = cubit.placeOrder();
         await Future<void>.delayed(Duration.zero);
 
@@ -1928,6 +1973,7 @@ void main() {
         expect(cubit.incrementLine(key), isFalse);
         expect(cubit.removeLine(key), isFalse);
         expect(cubit.clearCart(), isFalse);
+        cubit.setCashReceived(cubit.state.cartTotal);
         expect(await cubit.placeOrder(), PosCheckoutOutcome.busy);
         expect(repository.orderCalls, 1);
 
@@ -1973,6 +2019,7 @@ void main() {
 
       for (final entry in cases.entries) {
         repository.checkoutError = PosCheckoutException(entry.key, 'nope');
+        cubit.setCashReceived(cubit.state.cartTotal);
         expect(await cubit.placeOrder(), entry.value);
         expect(cubit.state.cart, hasLength(1));
         expect(cubit.state.isPlacingOrder, isFalse);
@@ -1983,6 +2030,7 @@ void main() {
       expect(repository.keys.toSet(), {'key-1'});
 
       repository.checkoutError = null;
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
       expect(repository.keys.last, 'key-1');
       expect(cubit.state.cart, isEmpty);
@@ -1999,10 +2047,12 @@ void main() {
       repository.checkoutError = const PosCheckoutException(
         PosCheckoutFailure.conflict,
       );
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.conflict);
       expect(repository.keys, ['key-1']);
 
       repository.checkoutError = null;
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
       expect(repository.keys, ['key-1', 'key-2']);
       await _settle();
@@ -2018,11 +2068,13 @@ void main() {
       repository.checkoutError = const PosCheckoutException(
         PosCheckoutFailure.failed,
       );
+      cubit.setCashReceived(cubit.state.cartTotal);
       await cubit.placeOrder();
       expect(repository.keys, ['key-1']);
 
       cubit.incrementLine(cubit.state.cart.single.key);
       repository.checkoutError = null;
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
       expect(repository.keys, ['key-1', 'key-2']);
       await _settle();
@@ -2046,6 +2098,7 @@ void main() {
         expect(cubit.state.paymentMode, PosPaymentMode.split);
         expect(cubit.state.paymentReady, isFalse);
         expect(cubit.state.checkoutBlocker, PosCheckoutBlocker.paymentInvalid);
+        cubit.setCashReceived(cubit.state.cartTotal);
         expect(await cubit.placeOrder(), PosCheckoutOutcome.paymentInvalid);
         expect(repository.orderCalls, 0);
 
@@ -2059,6 +2112,7 @@ void main() {
         expect(cubit.state.splitCashAmount, 100);
         expect(cubit.state.splitCardAmount, 0);
         expect(cubit.state.paymentReady, isFalse);
+        cubit.setCashReceived(cubit.state.cartTotal);
         expect(await cubit.placeOrder(), PosCheckoutOutcome.paymentInvalid);
         expect(repository.orderCalls, 0);
 
@@ -2068,6 +2122,7 @@ void main() {
         expect(cubit.state.selectedPaymentMethod?.id, 'pay-card');
         expect(cubit.state.paymentReady, isTrue);
 
+        cubit.setCashReceived(cubit.state.cartTotal);
         expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
         expect(repository.lastPaymentMethodId, 'pay-card');
         expect(repository.lastPayments, [
@@ -2092,6 +2147,7 @@ void main() {
       expect(cubit.state.splitCashAmount, 23);
       expect(cubit.state.splitCardAmount, 23);
       expect(cubit.state.selectedPaymentMethod?.id, 'pay-cash');
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
       expect(repository.lastPaymentMethodId, 'pay-cash');
       expect(repository.lastPayments, [
@@ -2132,6 +2188,7 @@ void main() {
 
       cubit.setSplitCard(20);
       expect(cubit.state.paymentReady, isTrue);
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
       expect(repository.lastPayments, [
         {'method_id': 'pay-cash', 'amount': 26.0},
@@ -2155,6 +2212,7 @@ void main() {
       expect(cubit.state.canSplitPayment, isFalse);
       expect(cubit.state.selectedPaymentMethod?.id, 'pay-cash');
 
+      cubit.setCashReceived(cubit.state.cartTotal);
       expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
       expect(repository.lastPayments, isNull);
       await _settle();

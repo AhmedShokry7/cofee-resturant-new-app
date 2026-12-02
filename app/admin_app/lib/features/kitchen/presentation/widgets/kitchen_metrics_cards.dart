@@ -66,6 +66,9 @@ class KitchenMetricsCards extends StatelessWidget {
             : 4;
         const spacing = 13.0;
         final cardWidth = (width - spacing * (columns - 1)) / columns;
+        // Below the desktop shell the page scrolls, so the cards stay short
+        // by putting the icon beside the value instead of above it.
+        final compact = viewportWidth < AppBreakpoints.adminDesktopShell;
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
@@ -80,6 +83,7 @@ class KitchenMetricsCards extends StatelessWidget {
                   icon: card.icon,
                   iconBackground: card.iconBackground,
                   iconColor: card.iconColor,
+                  compact: compact,
                 ),
               ),
           ],

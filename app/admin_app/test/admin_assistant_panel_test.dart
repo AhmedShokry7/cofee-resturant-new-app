@@ -803,8 +803,13 @@ void main() {
     );
 
     expect(find.textContaining('المنتجات والطلبات'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'اكتب وصفًا للمشروب');
-    await tester.tap(find.byTooltip('إرسال'));
+    await tester.enterText(
+      find.byKey(const ValueKey('admin_assistant_message_input')),
+      'اكتب وصفًا للمشروب',
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('admin_assistant_send_button')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('اكتب وصفًا للمشروب'), findsOneWidget);

@@ -34,6 +34,11 @@ verify_jwt = true
 [functions.admin-ai-agent]
 verify_jwt = true
 
+# The legacy assistant endpoint performs its own JWT/session authorization in
+# the shared handler. Preserve its existing gateway setting when redeploying.
+[functions.ai-assistant]
+verify_jwt = false
+
 [functions.send-email]
 # The function exposes existing secret-verified webhook/auth-hook routes and
 # verifies the caller JWT itself for /send-invitation.
