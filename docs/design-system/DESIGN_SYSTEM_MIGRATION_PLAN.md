@@ -1,30 +1,39 @@
-# Design system migration plan
+# Design System V2 — Review-Only Migration Plan
 
-No production design changes have been made. This is a sequenced plan for after review and approval.
+**No production changes were made.** This plan is staged so product decisions precede runtime edits.
 
-| Phase | Work | Impact | Exit evidence |
-|---|---|---|---|
-| 0. Resolve evidence | Confirm exact token usage/resolution, color compositing, per-class component geometry, units, current AppBreakpoints and shadow recipes. | Low; audit only | Revised CSVs with unresolved flags reduced and source locations retained. |
-| 1. Semantics | Add semantic aliases for states, spacing and component roles while preserving current numeric output. Keep brand colors/font. | Low visual / medium source | Token mapping and static checks; no screenshot diffs expected. |
-| 2. Accessibility base | Add 48 logical px hit regions, focus roles and reduced-motion behavior; solve contrast pairs before palette edits. | Medium; buttons/icons/fields/navigation/motion | Keyboard, screen reader, touch-area and light/dark contrast validation. |
-| 3. Shared controls | Align buttons, fields, search, OTP, chips, dialogs/sheets/snackbar to approved dimension matrix. | High, staged by component | Arabic/English screenshots, state matrix, large text and keyboard validation. |
-| 4. Commerce components | Product/category cards, banner, cart quantity, checkout, loyalty and subscriptions. Preserve business behavior. | High, feature-by-feature | Product/checkout route before/after review; no behavior regression. |
-| 5. Responsive and RTL | Verify min 320 logical px, orientations, folds/tablets, max content, safe areas, keyboard, Arabic mixed content. | Medium/high | Route matrix across locale, size classes, text scale and input states. |
-| 6. Enforcement | Enable token lints with reviewed exceptions; remove baselines only when resolved. | Medium tooling | Deterministic analyzer/CI output and documented allowed exceptions. |
+## Stage 0 — Resolve decisions
 
-## Proposed deltas and scope
+1. Approve or replace the proposed blue light/dark family, including dark `#93B4FF` versus source runtime green `#267660`.
+2. Approve the published-theme contrast gate and determine how published values are inspected in the runtime environment.
+3. Approve or revise shared component sizes after reviewing the proposed matrix and route screenshots.
 
-| Current | Proposed | Delta | Migration scope |
-|---|---|---:|---|
-| 44 logical px min target | 48 logical px | +4 | all interactive wrappers, especially icon-only controls |
-| 40 px compact button | 44 px visual minimum; hit area 48 | +4 / +8 target | auth, commerce, compact actions; inspect constraints |
-| 50 px tab bar token | 64 px container + safe inset | +14 | primary bottom nav; high visual risk |
-| 10 px essential label use | 12 px | +2 | navigation/status/compact metadata; text scale check |
-| radii 14/18/12 | semantic 12/16/16 | −2/−2/+4 | control/field/card roles; high screenshot review |
-| 1.5 focus border | 2 px | +0.5 | fields and focusable outlines |
-| spacing extras | role map; add 40/80 and retain documented exceptions | usage-dependent | hundreds candidate sites; migrate in component batches |
-| no verified reduced motion | OS preference policy | n/a | loop, page, loading, carousel and feedback motions |
+Do not implement dependent color migrations until these choices are recorded.
 
-## Risk controls
+## Stage 1 — Build a non-breaking semantic layer
 
-Preserve existing primary/secondary brand primitives and IBM Plex Sans Arabic. Avoid blanket replacement of equal-valued tokens or odd measurements. Each visual delta must be approved against affected rendered states. Keep payment, authentication, backend, database, navigation, business logic, localization content and state behavior unchanged.
+Add semantic theme roles for both appearances while preserving existing getters/aliases. Add approved text, on-action, surface, border, state, focus and overlay roles. Contrast-test every semantic foreground/background pair and block unsafe published overrides. Keep database/theme schema compatibility.
+
+## Stage 2 — Shared foundations
+
+Introduce spacing scale `0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80`, typography roles, radii, borders, icon sizes, elevation recipes, motion intents and responsive roles. Preserve source values as compatibility aliases while callsites migrate. Do not bulk-round feature geometry.
+
+## Stage 3 — Shared components
+
+Migrate button and field families, search/OTP, app bars/navigation/checkout bar, back/category controls, cards and feedback surfaces. Keep visual size separate from the48px hit region. Preserve callbacks, validation, loading, disabled, navigation, analytics, persistence and focus behavior.
+
+## Stage 4 — Commerce flows
+
+Migrate product grid/strip, image/hero/banner, quantity/cart, checkout, order, loyalty and subscription geometry. Respect dynamic text, RTL, safe areas, keyboard, image focal points, and intrinsic content height. Use staged route-by-route screenshot review.
+
+## Stage 5 — Motion and accessibility verification
+
+Extend reduced-motion preference to all nonessential motion. Validate semantics, keyboard/focus, status/error communication, 4.5:1 text and 3:1 necessary non-text contrast, 48px native hit regions, OS text scaling, small 320px viewport, 600/840/1200 breakpoints, safe areas, keyboard, landscape and RTL.
+
+## Rollback and compatibility
+
+Keep old aliases until migrated callsites are measured. Ship semantic roles in a reversible step; keep theme publisher schema and existing route behavior. If a route loses required content, hit area, contrast, localization, or transaction/action behavior, revert that component family and correct the token mapping before proceeding.
+
+## Completion evidence
+
+Before production release, record approved brand decision, published theme contrast-gate result, route capture review, accessibility checks, and source-to-token mapping. Testing/build execution is outside this documentation-only pass.

@@ -1,34 +1,35 @@
-# Current design system specification
+# Current Design System — Source-Backed Runtime Specification
 
-Generated from current Flutter source and existing audit evidence. See [CURRENT_DESIGN_TOKENS.csv](CURRENT_DESIGN_TOKENS.csv) for the full declaration and deduplicated source candidate inventory and [COMPONENT_DIMENSIONS_MATRIX.csv](COMPONENT_DIMENSIONS_MATRIX.csv) for every widget declaration and dimension token.
+This report records checked-in source defaults and state-dependent behavior. It does not infer the live published theme stored outside this checkout. Dimensions are Flutter logical pixels unless noted.
 
-## Coverage and limits
+## Color and runtime behavior
 
-The AST audit parsed 516 Dart files, extracted 249 tokens (44 color declarations), identified 410 widget classes, 838 resolved static constants, 423 unresolved constants, 96 inherited-theme reads, 148 responsive sites, 51 motion sites and 15 same-value groups. It reported 110 token-lint findings (all baselined) and 875 overlapping unreviewed candidates. Zero manually confirmed violations means full manual/runtime confirmation was not completed; it is not a pass.
+- Light primary fallback: `#1D4ED8`; light hover/deep: `#2563EB` / `#1E40AF` (`lib/core/theme/app_color.dart:11-25`). The mutable light primary can be replaced by the published design theme (`lib/features/design/data/design_applier.dart:20-24`).
+- Dark primary: `#267660`. The getter returns this value when dark mode is active; the design applier setter changes only light storage. Source contains no rationale for the blue/green split. The actual published primary is unavailable in this checkout.
+- Light canvas/card: `#FFFFFF`; surface: `#F9F9F9`; border: `#E6E6E6`; default secondary text: `#797979`. Dark canvas: `#111827`; card/surface: `#1B2432`; primary text: `#F2F4F7`; secondary text: `#AAB3C0`; border: `#3A3A3A`.
+- Source status values include success `#22C55E` / deep `#15803D`, error `#DC2626` / deep `#B91C1C`, unread `#FF3B30`; light skeleton `#E9E9E9` / `#F7F7F7` and dark skeleton surfaces.
+- Input text is interpolated 35% from the active border toward black (`app_color.dart:84`): approximately `#969696` light and `#262626` dark. Computed contrast on the field surfaces is about 2.71:1 and 1.03:1. Secondary `#797979` on white is 4.35:1; on `#F5F5F5` it is 3.99:1. Each is below 4.5:1 for normal text.
+- `CustomBtn` blends 18% white into the active primary endpoint. The dark green endpoint is approximately `#4D8F7D`, giving white text about 3.79:1.
+- Scrim alpha is `0x8A` (54.12%); soft/medium/strong shadows use `0x14` (7.84%), `0x1F` (12.16%), `0x4D` (30.20%); photo scrim `0x59` (34.90%); subtle overlay `0x11` (6.67%).
 
-AST parsing does not resolve imports/types or effective inherited ThemeData. Per-widget geometry, actual rendered states, alpha compositing and exact reference counts cannot be tied to every component by existing evidence; they remain UNRESOLVED.
+## Type and foundations
 
-## Current numerical foundations
+- Typeface: IBM Plex Sans Arabic; weights 400, 500, 600, 700. Size inventory: 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 26, 28, 32, 36, 40 px. Line-height presets: 1.0, 1.15, 1.3, 1.4, 1.5, 1.75. Source: `lib/core/theme/typography.dart`.
+- Spacing includes core 0, 2, 4, 8, 12, 16, 24, 32, 48, 64 and contextual 3, 5, 6, 10, 14, 18, 20 px.
+- Radius aliases: 0, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 30, 32, 999 px. Current elevation aliases include 0, 1.5, 6.
+- Responsive classes: compact <600; medium 600–839; expanded 840–1199; large ≥1200. Content max width 1024; reading width 720; page inset 16 compact/24 otherwise. Product grid min width150, max240, max4 columns, grid child aspect width:height0.60.
 
-| Family | Current values | Status |
-|---|---|---|
-| Brand | Light primary #1D4ED8; end #2563EB; deep #1E40AF; dark primary #267660; secondary #033A58. | Runtime mutable role exists. |
-| Surface/text | Light background/card #FFFFFF; surface #F9F9F9; border #E6E6E6; text #000000/#797979. Dark background #111827; surface/card #1B2432; border #3A3A3A; text #F2F4F7/#AAB3C0. | 44 color declarations total; pairwise contrast not fully audited; #797979 on #FFFFFF computes 4.35:1 and fails WCAG AA for normal text. |
-| Status | Success #22C55E/deep #15803D; error #DC2626/deep #B91C1C; unread #FF3B30. | Warning/info semantic roles missing from canonical spec. |
-| Typography | IBM Plex Sans Arabic; weights 400/500/600/700; sizes 10,11,12,13,14,15,16,18,20,22,24,26,28,32,36,40; line ratios 1,1.15,1.3,1.4,1.5,1.75; tracking 0,.2,.8,1,2. | TextTheme display 40/36/32; headline 28/24/20; title 20/16/14; body 16/14/12; label 14/12/10. |
-| Spacing | AppSpacing 0,2,4,8,12,16,24,32,48,64 plus measured 3,5,6,10,14,18,20. | Flutter logical px; extra values need role review. |
-| Sizes/icons | AppSizes holds named values 1–520 and many one-offs; AppIconSize 12,14,16,20,18,20,24,32,40,48; 88 icon aliases. | Glyph size distinct from hit size. |
-| Shape/border | Radius 0,4,6,8,10,12,14,16,18,20,22,24,30,32,999. Component radii field 18/control 14/card 12/image 8/badge 6. Border 1; active 1.5. | Semantic overlaps do not prove duplication defects. |
-| Elevation | 0,1.5,6; five runtime shadow recipes; alpha levels 8%,12.2%,30.2%. | Runtime blur/offset/spread. |
-| Dimensions | Button 52; small button 40; min target 44; social 56; search 46; tab bar 50; product card 180×284/aspect .60; image 76; category 56; banner 216; product hero 300. | Full declarations listed in CSV; consumers not fully cross-resolved. |
-| Motion | Entrance 300ms/easeOutCubic; state 200ms; dot 220ms; page 280ms; holds 5000/2500/3000ms. | 51 sites, 29 expression keys; reduced-motion/haptics policy unverified. |
-| Responsive | compact/medium/expanded/large; generic 1/2/3 columns; page padding 16 compact / 24 otherwise. | 148 sites; keyboard/orientation/text-scale behavior unverified. |
-| Direction | Arabic RTL and English LTR; 14 fixed-direction and one physical-inset candidate. | Route-wide RTL not verified. |
+## Shared geometry
 
-ThemeClass maps light and dark themes for buttons, fields, cards, dialogs, sheets, chips, lists, snackbars, progress, checkbox, radio and switch. State contrast, focus appearance, semantics, keyboard traversal and per-component geometry remain incomplete.
+- `CustomBtn`: 52 default, 40 compact, horizontal inset16, radius14; 16/600 text; gradient to 18% white.
+- `CustomTextFormField`: intrinsic height; radius18; horizontal inset18, vertical16; resting border1, focus1.5; input16/600, hint14/600, helper12/400 up to3 lines; icon20.
+- `SearchPill` / `SearchTextField`: intrinsic height; inset16×12; icon20; input16/400, hint14/400; capsule radius999.
+- OTP: default6 digits, width46 each, intrinsic height, radius12, text18/600, vertical inset12, spread with `spaceBetween`.
+- Back control: visual circle40, touch44. Category circle actual diameter68, 80-wide slot, label12/500 up to2 lines. Product favorite visual28; add-to-cart visual36.
+- Product grid uses whole-card width:height ratio0.60, max width240, min width150, gutters12. Product strip wrapper is180×284 (ratio0.634). These are separate contexts; neither ratio describes the product image. Grid image expands into remaining card area. Cart thumbnail76×76; detail hero height300.
+- Home banner height216; source uses fill fitting and creative assets are noted as 16:9 in tokens. Quantity buttons include30×30 cart controls and an approximately26 px detail control.
+- Main navigation is `MainBottomBar` with Flutter `BottomNavigationBar`; `PrimaryBottomBar` is the sticky checkout action bar: padding16 + button52 + divider1 =85 px content before host safe inset.
+- Source shadows: tile black alpha31/255, blur4, spread0, offset(0,4); floating alpha31/255, blur10, offset(0,4); sheet alpha31/255, blur16, offset(0,4); lifted alpha20/255, blur16, offset(0,-4); focus accent alpha0.07, blur12, offset(0,3).
+- Reduced-motion handling is partial: add-to-cart, shimmer, and category marquee consult the platform preference; there is no universal motion policy.
 
-
-## Responsive source dimensions
-
-`AppBreakpoints` declares compact below 600 logical px, medium at 600, expanded at 840, large at 1200; content max width 1024, reading column 720, grid minimum tile width 160 and max 5 columns; product grid minimum width 150, max 4 columns and card max width 240. Generic `ResponsiveMetrics` content columns are 1/2/3. Source: `lib/core/theme/tokens.dart:461-494` and `lib/core/theme/responsive.dart`. Keyboard, orientation, font scaling and min viewport limits remain unresolved.
-
+The adjacent token and component inventories hold the exhaustive source records. Proposed replacements, calculated contrast pairs, benchmarks, and migration implications are in the V2 reports. No application behavior or runtime appearance was changed in this report pass.
