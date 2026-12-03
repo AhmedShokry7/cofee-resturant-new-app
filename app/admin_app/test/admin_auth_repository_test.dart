@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -14,6 +15,7 @@ import 'package:admin_app/features/auth/data/repositories/supabase_auth_reposito
 /// repository uses.
 class _RecordingClient extends http.BaseClient {
   final List<String> rpcCalls = <String>[];
+  bool failStaffLookup = false;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -39,6 +41,7 @@ class _RecordingClient extends http.BaseClient {
 
     if (path.startsWith('/rest/v1/rpc/')) {
       rpcCalls.add(path.substring('/rest/v1/rpc/'.length));
+      if (failStaffLookup) throw const SocketException('network unavailable');
       return _json(<String, dynamic>{
         'staff_id': 's1',
         'full_name': 'Manager',
@@ -126,6 +129,42 @@ void main() {
     expect(session.hasPermission('admin.staff.write'), isFalse);
     expect(session.canManageAllBranches, isFalse);
   });
+
+  test(
+    'session restoration preserves local session during network failure',
+    () async {
+      final httpClient = _RecordingClient();
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'publishable-test-key',
+        httpClient: httpClient,
+      );
+      addTearDown(client.dispose);
+      final repository = SupabaseAuthRepository(client);
+      await repository.signIn(
+        email: 'manager@example.com',
+        password: 'correct-password',
+      );
+      final restoredSession = client.auth.currentSession;
+      expect(restoredSession, isNotNull);
+
+      httpClient.failStaffLookup = true;
+      final result = await repository.restoreSession();
+
+      expect(
+        result.fold((failure) => failure, (_) => null),
+        isA<UnknownFailure>(),
+      );
+      expect(
+        client.auth.currentSession?.accessToken,
+        restoredSession?.accessToken,
+      );
+      expect(httpClient.rpcCalls, <String>[
+        'admin_get_my_staff_record',
+        'admin_get_my_staff_record',
+      ]);
+    },
+  );
 
   test('a rejected sign-in reports invalid credentials', () async {
     final httpClient = _RejectingClient();

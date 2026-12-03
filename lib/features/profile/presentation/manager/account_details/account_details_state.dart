@@ -14,6 +14,7 @@ class AccountDetailsState {
     this.isLoading = false,
     this.isSaving = false,
     this.isChangingPassword = false,
+    this.phoneVerificationPending = false,
     this.error,
   });
 
@@ -29,6 +30,8 @@ class AccountDetailsState {
   final bool isSaving;
 
   final bool isChangingPassword;
+
+  final bool phoneVerificationPending;
 
   /// Why the last operation failed.
   ///
@@ -47,6 +50,7 @@ class AccountDetailsState {
     bool? isLoading,
     bool? isSaving,
     bool? isChangingPassword,
+    bool? phoneVerificationPending,
     AppCopy? error,
     bool clearError = false,
   }) {
@@ -58,6 +62,8 @@ class AccountDetailsState {
       isLoading: isLoading ?? this.isLoading,
       isSaving: isSaving ?? this.isSaving,
       isChangingPassword: isChangingPassword ?? this.isChangingPassword,
+      phoneVerificationPending:
+          phoneVerificationPending ?? this.phoneVerificationPending,
       error: clearError ? null : (error ?? this.error),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:admin_app/core/error/failure.dart';
 import 'package:admin_app/core/usecase/use_case.dart';
 import 'package:admin_app/features/auth/domain/usecases/check_session.dart';
 import 'package:admin_app/features/auth/domain/usecases/sign_in.dart';
@@ -33,7 +34,19 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     // الحالة الابتدائية هي نفسها حالة الفحص، فلا داعي لإعادة إرسالها.
     if (state is! AuthChecking) emit(const AuthChecking());
-    final result = await _checkSession(const NoParams());
+    var result = await _checkSession(const NoParams());
+    for (var retry = 0; retry < 2; retry++) {
+      final shouldRetry = result.fold(
+        (failure) =>
+            failure is UnknownFailure &&
+            failure.detail == 'session_validation_unavailable',
+        (_) => false,
+      );
+      if (!shouldRetry) break;
+      await Future<void>.delayed(Duration(milliseconds: 250 * (retry + 1)));
+      if (emit.isDone) return;
+      result = await _checkSession(const NoParams());
+    }
     if (emit.isDone) return;
     result.fold(
       (failure) => emit(AuthSignedOut(failure: failure)),

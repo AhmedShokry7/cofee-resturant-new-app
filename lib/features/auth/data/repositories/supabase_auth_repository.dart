@@ -97,6 +97,15 @@ class SupabaseAuthRepository
     if (lowerMessage.contains('email not confirmed')) {
       return 'email not confirmed';
     }
+    if (lowerCode.contains('phone_exists') ||
+        lowerMessage.contains('phone already') ||
+        lowerMessage.contains('phone number already') ||
+        lowerMessage.contains('phone is already') ||
+        lowerMessage.contains('uq_profiles_verified_phone') ||
+        (lowerMessage.contains('duplicate key') &&
+            lowerMessage.contains('phone'))) {
+      return 'phone_exists';
+    }
     if (lowerMessage.contains('already') &&
         (lowerMessage.contains('registered') ||
             lowerMessage.contains('exists'))) {
@@ -119,12 +128,12 @@ class SupabaseAuthRepository
       id: user.id,
       name: name,
       email: user.email,
-      // The account's own number first: for a phone sign-in it is the value the
-      // provider confirmed, while `user_metadata.phone` is only what a signup
-      // form chose to send.
+      // A phone becomes part of the account only after Supabase confirms it.
+      // Signup metadata is customer supplied text and must never masquerade as
+      // a verified phone identity.
       phone: user.phoneConfirmedAt != null
           ? user.phone
-          : metadata?['phone']?.toString(),
+          : null,
       phoneVerified: user.phoneConfirmedAt != null,
     );
   }
@@ -384,6 +393,10 @@ class SupabaseAuthRepository
     _guard;
     final user = _client.auth.currentUser;
     if (user == null) throw const AuthException('Not signed in.');
+    if (phone != null &&
+        (user.phoneConfirmedAt == null || phone.trim() != user.phone)) {
+      throw const AuthException('phone verification required');
+    }
     await _client.auth.updateUser(
       UserAttributes(data: <String, dynamic>{'full_name': fullName.trim()}),
     );
@@ -449,10 +462,14 @@ class SupabaseAuthRepository
         id: cached.id,
         name: cached.name,
         email: user.email,
-        phone: user.phoneConfirmedAt != null
+        phone: user.phoneConfirmedAt != null &&
+                cached.phoneVerified &&
+                cached.phone == user.phone
             ? user.phone
-            : user.userMetadata?['phone']?.toString(),
-        phoneVerified: user.phoneConfirmedAt != null,
+            : null,
+        phoneVerified: user.phoneConfirmedAt != null &&
+            cached.phoneVerified &&
+            cached.phone == user.phone,
       );
     }
     final domain = _toDomain(user);

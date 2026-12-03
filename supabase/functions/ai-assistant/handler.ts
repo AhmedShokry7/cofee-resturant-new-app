@@ -41,9 +41,13 @@ import {
   ADMIN_CAPABILITY_REGISTRY,
   type AgentMessage,
   type AgentTool,
+  buildExplicitCatalogSearchPlan,
+  buildExplicitProductCreationPlan,
+  buildSalesInventoryRecoveryPlan,
   canonicalizeOpenRouterModel,
   createCallerRpc,
   parseOpenAiToolReply,
+  parseStructuredToolPlan,
   runAdminAgent,
   sanitizeAgentContinuationContext,
   selectOpenRouterProvider,
@@ -53,10 +57,6 @@ import {
   validateEvaluationFixture,
 } from "./evaluation.ts";
 import { buildAdminAgentSystemPrompt } from "./admin-agent-prompt.ts";
-import {
-  buildWriteDiscoveryRequest,
-  parseWriteDiscoveryReply,
-} from "./capability-discovery.ts";
 
 const MAX_MESSAGES = 20;
 const MAX_CONTENT_CHARS = 4000;
@@ -64,7 +64,7 @@ const MAX_TOTAL_CHARS = 12000;
 // Reasoning Flash models can exceed 15s even for short Arabic replies. The
 // app-side timeout must be longer than this or it abandons the API first.
 const REQUEST_TIMEOUT_MS = 30000;
-const AGENT_PROVIDER_TIMEOUT_MS = 20000;
+const AGENT_PROVIDER_TIMEOUT_MS = 15000;
 /** How long the counter may take before the request is treated as a failure. */
 const QUOTA_TIMEOUT_MS = 3000;
 
@@ -123,11 +123,38 @@ type ProviderAnswer =
  */
 export type Diagnostic = {
   event: string;
+  correlationId?: string;
   category?: string;
   reason?: QuotaFailureReason;
   status?: number;
   provider?: string;
   providerFailure?: string;
+  requestedModelId?: string;
+  resolvedModelId?: string;
+  endpoint?: string;
+  phase?: "native_tool_call" | "structured_plan";
+  tool?: string;
+  toolOk?: boolean;
+  toolFailure?: string;
+  reused?: boolean;
+  latencyMs?: number;
+  finishReason?: string;
+  toolCallCount?: number;
+  responseValid?: boolean;
+  providerResponseShape?: string;
+  structuredOutputValid?: boolean;
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+  reportedCostUsd?: number;
+  retryAfterSeconds?: number;
+  executionPath?:
+    | "model_native_plan"
+    | "model_structured_plan"
+    | "model_text"
+    | "failure";
+  recoveryReason?: string;
+  planningSources?: string[];
   limit?: number;
   remaining?: number;
 };
@@ -852,12 +879,16 @@ async function askProvider(
 }
 
 /** OpenAI-compatible native function calling, restricted to reviewed admin tools. */
-async function askProviderWithTools(
+export async function askProviderWithTools(
   provider: Provider,
   messages: AgentMessage[],
   tools: Pick<AgentTool, "name" | "description" | "parameters">[],
   toolChoice: "auto" | "required" = "auto",
-  maxTokens = 700,
+  maxTokens = 450,
+  observer?: {
+    phase: "native_tool_call" | "structured_plan";
+    onDiagnostic: (entry: Diagnostic) => void;
+  },
 ): Promise<
   {
     text?: string;
@@ -865,6 +896,32 @@ async function askProviderWithTools(
     usage?: unknown;
   }
 > {
+  const startedAt = performance.now();
+  const endpoint = (() => {
+    try {
+      return `${new URL(provider.baseUrl).origin}/chat/completions`;
+    } catch {
+      return "invalid_endpoint";
+    }
+  })();
+  let status: number | undefined;
+  const report = (entry: Omit<Diagnostic, "event" | "category">) => {
+    if (!observer) return;
+    try {
+      observer.onDiagnostic({
+        event: "assistant_model_request",
+        category: "inference",
+        provider: provider.name,
+        requestedModelId: provider.model.slice(0, 160),
+        endpoint,
+        phase: observer.phase,
+        latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
+        ...entry,
+      });
+    } catch {
+      // Diagnostic logging must not change provider execution.
+    }
+  };
   const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort(),
@@ -880,26 +937,254 @@ async function askProviderWithTools(
       body: JSON.stringify({
         model: provider.model,
         messages,
-        tools: tools.map((tool) => ({
-          type: "function",
-          function: {
-            name: tool.name,
-            description: tool.description,
-            parameters: tool.parameters,
-          },
-        })),
-        tool_choice: toolChoice,
-        parallel_tool_calls: true,
+        ...(tools.length
+          ? {
+            tools: tools.map((tool) => ({
+              type: "function",
+              function: {
+                name: tool.name,
+                description: tool.description,
+                parameters: tool.parameters,
+              },
+            })),
+          }
+          : {}),
+        ...(tools.length
+          ? { tool_choice: toolChoice, parallel_tool_calls: true }
+          : {}),
         temperature: 0.1,
         max_tokens: maxTokens,
       }),
       signal: controller.signal,
     });
-    if (!response.ok) throw new Error(`provider_http_${response.status}`);
-    return parseOpenAiToolReply(await response.json().catch(() => null));
+    status = response.status;
+    if (!response.ok) {
+      const failure = new Error(`provider_http_${response.status}`) as Error & {
+        retryAfterSeconds?: number;
+      };
+      const retryAfter = Number(response.headers.get("retry-after"));
+      if (
+        response.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0
+      ) {
+        failure.retryAfterSeconds = Math.min(3600, Math.ceil(retryAfter));
+      }
+      report({
+        status,
+        executionPath: "failure",
+        responseValid: false,
+        ...(failure.retryAfterSeconds
+          ? { retryAfterSeconds: failure.retryAfterSeconds }
+          : {}),
+        providerFailure: response.status === 429
+          ? "provider_rate_limited"
+          : `provider_http_${response.status}`,
+      });
+      throw failure;
+    }
+    const responseText = await response.text().catch(() => null);
+    let body: unknown = null;
+    let invalidJson = responseText === null;
+    if (responseText !== null) {
+      try {
+        body = JSON.parse(responseText);
+      } catch {
+        invalidJson = true;
+      }
+    }
+    const root = body && typeof body === "object"
+      ? body as Record<string, unknown>
+      : {};
+    const choice = Array.isArray(root.choices) && root.choices[0] &&
+        typeof root.choices[0] === "object"
+      ? root.choices[0] as Record<string, unknown>
+      : {};
+    const finishReason = typeof choice.finish_reason === "string"
+      ? choice.finish_reason.slice(0, 48)
+      : undefined;
+    // Some reasoning models return content=null when their private reasoning
+    // exhausts max_tokens. Classify finish_reason before parsing content so the
+    // actual truncation is not mislabeled as a malformed provider envelope.
+    if (finishReason === "length") {
+      const usage = root.usage && typeof root.usage === "object"
+        ? root.usage as Record<string, unknown>
+        : {};
+      const costDetails =
+        usage.cost_details && typeof usage.cost_details === "object"
+          ? usage.cost_details as Record<string, unknown>
+          : {};
+      const finite = (value: unknown) =>
+        typeof value === "number" && Number.isFinite(value) && value >= 0
+          ? value
+          : undefined;
+      const resolvedModelId = typeof root.model === "string"
+        ? root.model.slice(0, 160)
+        : undefined;
+      report({
+        status,
+        ...(resolvedModelId ? { resolvedModelId } : {}),
+        ...(finishReason ? { finishReason } : {}),
+        toolCallCount: 0,
+        responseValid: false,
+        providerFailure: "provider_output_truncated",
+        providerResponseShape: describeOpenAiToolResponseShape(body),
+        ...(finite(usage.prompt_tokens) !== undefined
+          ? { promptTokens: finite(usage.prompt_tokens) }
+          : {}),
+        ...(finite(usage.completion_tokens) !== undefined
+          ? { completionTokens: finite(usage.completion_tokens) }
+          : {}),
+        ...(finite(usage.total_tokens) !== undefined
+          ? { totalTokens: finite(usage.total_tokens) }
+          : {}),
+        ...((finite(usage.cost) ??
+            finite(costDetails.upstream_inference_cost)) !== undefined
+          ? {
+            reportedCostUsd: finite(usage.cost) ??
+              finite(costDetails.upstream_inference_cost),
+          }
+          : {}),
+        executionPath: "failure",
+      });
+      throw new Error("provider_output_truncated");
+    }
+    try {
+      const reply = parseOpenAiToolReply(body);
+      const usage = root.usage && typeof root.usage === "object"
+        ? root.usage as Record<string, unknown>
+        : {};
+      const costDetails =
+        usage.cost_details && typeof usage.cost_details === "object"
+          ? usage.cost_details as Record<string, unknown>
+          : {};
+      const finite = (value: unknown) =>
+        typeof value === "number" && Number.isFinite(value) && value >= 0
+          ? value
+          : undefined;
+      const resolvedModelId = typeof root.model === "string"
+        ? root.model.slice(0, 160)
+        : undefined;
+      const toolCallCount = reply.calls?.length ?? 0;
+      report({
+        status,
+        ...(resolvedModelId ? { resolvedModelId } : {}),
+        ...(finishReason ? { finishReason } : {}),
+        toolCallCount,
+        responseValid: true,
+        ...(finite(usage.prompt_tokens) !== undefined
+          ? { promptTokens: finite(usage.prompt_tokens) }
+          : {}),
+        ...(finite(usage.completion_tokens) !== undefined
+          ? { completionTokens: finite(usage.completion_tokens) }
+          : {}),
+        ...(finite(usage.total_tokens) !== undefined
+          ? { totalTokens: finite(usage.total_tokens) }
+          : {}),
+        ...((finite(usage.cost) ??
+            finite(costDetails.upstream_inference_cost)) !== undefined
+          ? {
+            reportedCostUsd: finite(usage.cost) ??
+              finite(costDetails.upstream_inference_cost),
+          }
+          : {}),
+        executionPath: toolCallCount > 0 ? "model_native_plan" : "model_text",
+      });
+      return reply;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "provider_output_truncated") throw error;
+      report({
+        status,
+        executionPath: "failure",
+        responseValid: false,
+        ...(message === "invalid_provider_response"
+          ? {
+            providerResponseShape: invalidJson
+              ? describeInvalidProviderBody(responseText, response.headers)
+              : describeOpenAiToolResponseShape(body),
+          }
+          : {}),
+        providerFailure: [
+            "invalid_provider_response",
+            "invalid_provider_tool_call",
+            "invalid_tool_call_ids",
+          ].includes(message)
+          ? message
+          : "invalid_provider_response",
+      });
+      throw error;
+    }
+  } catch (error) {
+    if (status === undefined) {
+      const isTimeout = error instanceof Error &&
+        (error.name === "AbortError" || error.message.includes("AbortError"));
+      report({
+        executionPath: "failure",
+        responseValid: false,
+        providerFailure: isTimeout
+          ? "provider_timeout"
+          : "provider_network_error",
+      });
+    }
+    throw error;
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/** Content-free envelope fingerprint used only to classify malformed replies. */
+function describeOpenAiToolResponseShape(payload: unknown): string {
+  const kind = (value: unknown): string =>
+    value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return `root=${kind(payload)}`;
+  }
+  const root = payload as Record<string, unknown>;
+  const choices = root.choices;
+  const firstChoice = Array.isArray(choices) ? choices[0] : undefined;
+  const choice = firstChoice && typeof firstChoice === "object"
+    ? firstChoice as Record<string, unknown>
+    : undefined;
+  const message = choice?.message;
+  const messageObject = message && typeof message === "object"
+    ? message as Record<string, unknown>
+    : undefined;
+  const toolCalls = messageObject?.tool_calls;
+  const finish = choice?.finish_reason;
+  const safeFinish = typeof finish === "string" &&
+      ["stop", "tool_calls", "length", "content_filter"].includes(finish)
+    ? finish
+    : finish === undefined
+    ? "missing"
+    : "other";
+  return [
+    "root=object",
+    `choices=${kind(choices)}${
+      Array.isArray(choices) ? `:${choices.length}` : ""
+    }`,
+    `choice=${kind(firstChoice)}`,
+    `message=${kind(message)}`,
+    `content=${kind(messageObject?.content)}`,
+    `tool_calls=${kind(toolCalls)}${
+      Array.isArray(toolCalls) ? `:${toolCalls.length}` : ""
+    }`,
+    `finish=${safeFinish}`,
+  ].join(";");
+}
+
+/** Privacy-safe fingerprint for a body that could not be parsed as JSON. */
+function describeInvalidProviderBody(
+  body: string | null,
+  headers: Headers,
+): string {
+  const rawType = headers.get("content-type")?.split(";", 1)[0].trim()
+    .toLowerCase();
+  const contentType = rawType && /^[a-z0-9.+/-]{1,64}$/.test(rawType)
+    ? rawType
+    : "unknown";
+  const bodyBytes = body === null
+    ? "unreadable"
+    : new TextEncoder().encode(body).length;
+  return `root=invalid_json;content_type=${contentType};body_bytes=${bodyBytes}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1407,9 +1692,107 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 // The handler
 // ---------------------------------------------------------------------------
 
-export async function handleRequest(
+export function handleRequest(
   req: Request,
   deps: AssistantDeps = defaultDeps(),
+  requestCorrelationId: string = crypto.randomUUID(),
+): Promise<Response> {
+  return handleCorrelatedRequest(req, deps, requestCorrelationId);
+}
+
+async function handleCorrelatedRequest(
+  req: Request,
+  deps: AssistantDeps,
+  correlationId: string,
+): Promise<Response> {
+  let response: Response;
+  try {
+    response = await handleRequestInternal(req, deps, correlationId);
+  } catch {
+    try {
+      deps.log({
+        event: "assistant_request_rejected",
+        correlationId,
+        category: "request",
+        status: 500,
+        providerFailure: "handler_internal_error",
+      });
+    } catch {
+      // Logging is best-effort and never changes request handling.
+    }
+    response = jsonResponse({ errorCode: "handler_internal_error" }, 500);
+  }
+
+  const headers = new Headers(response.headers);
+  headers.set("X-Correlation-ID", correlationId);
+  const bodyText = await response.text();
+  let outputBody: unknown;
+  try {
+    outputBody = JSON.parse(bodyText);
+  } catch {
+    return new Response(bodyText, { status: response.status, headers });
+  }
+
+  if (response.status >= 400) {
+    const record = outputBody && typeof outputBody === "object" &&
+        !Array.isArray(outputBody)
+      ? outputBody as Record<string, unknown>
+      : {};
+    const code = safeRequestErrorCode(record, response.status);
+    outputBody = { ...record, errorCode: code, correlationId };
+    try {
+      deps.log({
+        event: "assistant_request_rejected",
+        correlationId,
+        category: "request",
+        status: response.status,
+        providerFailure: code,
+      });
+    } catch {
+      // Rejection telemetry is content-free and best-effort.
+    }
+  } else if (
+    outputBody && typeof outputBody === "object" &&
+    !Array.isArray(outputBody) &&
+    "correlationId" in outputBody
+  ) {
+    outputBody = { ...outputBody, correlationId };
+  }
+  return new Response(JSON.stringify(outputBody), {
+    status: response.status,
+    headers,
+  });
+}
+
+function safeRequestErrorCode(
+  body: Record<string, unknown>,
+  status: number,
+): string {
+  const existing = body.errorCode;
+  if (typeof existing === "string" && /^[a-z][a-z0-9_]{1,79}$/.test(existing)) {
+    return existing;
+  }
+  const error = typeof body.error === "string" ? body.error : "";
+  if (/^messages must be a non-empty array of at most \d+$/.test(error)) {
+    return "invalid_messages";
+  }
+  const known: Record<string, string> = {
+    "Invalid JSON": "invalid_json",
+    "Method not allowed": "method_not_allowed",
+    "Unauthorized": "authentication_required",
+    "Invalid message shape or size": "invalid_message_shape_or_size",
+    "Request too large": "request_too_large",
+    "Invalid agent continuation context": "invalid_agent_continuation_context",
+  };
+  if (known[error]) return known[error];
+  if (/^[a-z][a-z0-9_]{1,79}$/.test(error)) return error;
+  return status === 400 ? "request_validation_failed" : "request_rejected";
+}
+
+async function handleRequestInternal(
+  req: Request,
+  deps: AssistantDeps,
+  requestCorrelationId: string,
 ): Promise<Response> {
   const freeOnly = deps.env("AI_FREE_ONLY")?.trim().toLowerCase() === "true";
   // A health check: which providers are configured, without their keys.
@@ -1737,6 +2120,10 @@ export async function handleRequest(
   // Admin conversations are isolated from customer memory and web search.
   const adminAgent = body?.assistantMode === "admin_agent";
   const adminChat = body?.assistantMode === "admin_chat" || adminAgent;
+  const diagnosticMode = body?.diagnosticMode === true;
+  if (diagnosticMode && !adminAgent) {
+    return jsonResponse({ error: "diagnostic_requires_admin_agent" }, 400);
+  }
 
   // Authentication is optional: a guest is answered, but a token that is
   // present has to be a real one. The function is deployed with
@@ -1757,6 +2144,22 @@ export async function handleRequest(
     return jsonResponse({
       error: "Administration assistant access is restricted to active staff.",
     }, 403);
+  }
+  if (diagnosticMode && !await deps.authorizeAdminTest?.(req)) {
+    return jsonResponse({
+      error: "diagnostic_permission_denied",
+      errorCode: "diagnostic_permission_denied",
+    }, 403);
+  }
+  const diagnosticCorrelationId = diagnosticMode
+    ? requestCorrelationId
+    : undefined;
+  if (diagnosticMode && !freeOnly) {
+    return jsonResponse({
+      error: "free_inference_only_not_enforced",
+      errorCode: "free_inference_only_not_enforced",
+      correlationId: diagnosticCorrelationId,
+    }, 503);
   }
   const rawAgentContext = adminAgent ? body?.agentContext : undefined;
   const agentContext = sanitizeAgentContinuationContext(rawAgentContext);
@@ -1821,12 +2224,21 @@ export async function handleRequest(
     deps.log({
       event: "assistant_rate_limit_unavailable",
       category: "limiter",
+      ...(diagnosticCorrelationId
+        ? { correlationId: diagnosticCorrelationId }
+        : {}),
       reason: quota.reason,
     });
     return jsonResponse(
       {
         error:
           "The assistant is temporarily unavailable. Please try again shortly.",
+        ...(diagnosticMode
+          ? {
+            errorCode: "assistant_quota_unavailable",
+            correlationId: diagnosticCorrelationId,
+          }
+          : {}),
       },
       503,
     );
@@ -1837,6 +2249,9 @@ export async function handleRequest(
     deps.log({
       event: "assistant_rate_limited",
       category: "limiter",
+      ...(diagnosticCorrelationId
+        ? { correlationId: diagnosticCorrelationId }
+        : {}),
       limit: limitFor(identity),
       remaining: 0,
       status: 429,
@@ -1846,6 +2261,12 @@ export async function handleRequest(
         // The window is one hour, so the answer says so instead of guessing.
         error:
           "Too many questions. The assistant answers again in about an hour.",
+        ...(diagnosticMode
+          ? {
+            errorCode: "assistant_quota_rate_limited",
+            correlationId: diagnosticCorrelationId,
+          }
+          : {}),
         remaining: 0,
         ...(retryAfter === null ? {} : { retryAfterSeconds: retryAfter }),
       },
@@ -1882,14 +2303,21 @@ export async function handleRequest(
         200,
       );
     }
-    return jsonResponse({ error: "LLM provider is not configured" }, 503);
+    return jsonResponse({
+      error: "LLM provider is not configured",
+      ...(diagnosticMode
+        ? {
+          errorCode: "free_provider_unavailable",
+          correlationId: diagnosticCorrelationId,
+        }
+        : {}),
+    }, 503);
   }
 
   if (adminAgent) {
     const selectedAdminProvider = freeOnly
       ? "openrouter"
-      :
-      (runtimeConfig?.admin_provider ?? runtimeConfig?.provider ?? "").trim()
+      : (runtimeConfig?.admin_provider ?? runtimeConfig?.provider ?? "").trim()
         .toLowerCase();
     const agentProvider = selectOpenRouterProvider(
       providers,
@@ -1900,12 +2328,32 @@ export async function handleRequest(
         error: !token
           ? "Unauthorized"
           : "OpenRouter must be explicitly selected and configured for admin tool calling",
+        ...(diagnosticMode
+          ? {
+            errorCode: !token
+              ? "authentication_failed"
+              : "free_provider_unavailable",
+            correlationId: diagnosticCorrelationId,
+          }
+          : {}),
       }, !token ? 401 : 503);
+    }
+    if (diagnosticMode && !agentProvider.model.endsWith(":free")) {
+      return jsonResponse({
+        error: "free_diagnostic_model_unavailable",
+        errorCode: "free_diagnostic_model_unavailable",
+        correlationId: diagnosticCorrelationId,
+      }, 503);
     }
     const conversation: AgentMessage[] = [
       {
         role: "system",
-        content: buildAdminAgentSystemPrompt(agentContext ?? {}),
+        content: buildAdminAgentSystemPrompt(
+          agentContext ?? {},
+          [...rawMessages].reverse().find((message: Message) =>
+            message.role === "user"
+          )?.content ?? "",
+        ),
       },
       ...rawMessages.filter((message: Message) =>
         message.role === "user" || message.role === "assistant"
@@ -1915,6 +2363,16 @@ export async function handleRequest(
           content: message.content,
         })),
     ];
+    const correlationId = diagnosticCorrelationId;
+    const inferenceDiagnostics: Diagnostic[] = [];
+    const logInferenceDiagnostic = (entry: Diagnostic) => {
+      const correlated = {
+        ...entry,
+        ...(correlationId ? { correlationId } : {}),
+      };
+      inferenceDiagnostics.push(correlated);
+      deps.log(correlated);
+    };
     const supabaseUrl = deps.env("SUPABASE_URL") ?? "";
     const anonKey = deps.env("SUPABASE_ANON_KEY") ??
       deps.env("SUPABASE_PUBLISHABLE_KEY") ?? "";
@@ -1927,31 +2385,127 @@ export async function handleRequest(
         auth: { persistSession: false },
       });
       const result = await runAdminAgent(conversation, {
-        selectWriteTools: async (messages, candidates) => {
-          const request = buildWriteDiscoveryRequest(messages, candidates);
-          const selection =
-            await (deps.askProviderTools ?? askProviderWithTools)(
-              agentProvider,
-              request.messages,
-              request.tools,
-              "required",
-              256,
-            );
-          return {
-            names: parseWriteDiscoveryReply(selection, candidates),
-            usage: selection.usage,
-          };
-        },
-        ask: (messages, tools) =>
+        ask: (messages, tools, requestOptions) =>
           (deps.askProviderTools ?? askProviderWithTools)(
             agentProvider,
             messages,
             tools,
+            requestOptions?.toolChoice ?? "auto",
+            // A real catalog tool reply can contain a long list of verified
+            // fields. Keep diagnostic output bounded, but leave enough room
+            // for reasoning models to finish a concise answer after using it.
+            // The selected free reasoning model can spend most of a 512-token
+            // ceiling on internal reasoning and return content=null. Keep a
+            // bounded but usable output budget after intent-specific schema
+            // selection has reduced the request context.
+            diagnosticMode ? 768 : 640,
+            {
+              phase: "native_tool_call",
+              onDiagnostic: logInferenceDiagnostic,
+            },
           ),
+        askStructuredPlan: async (messages, tools) => {
+          const userText = [...messages].reverse().find((message) =>
+            message.role === "user"
+          )?.content ?? "";
+          const normalizedIntent = userText.toLowerCase().normalize("NFKC");
+          const productIntent = /product|catalog|منتج|المنتج|الكتالوج/.test(
+            normalizedIntent,
+          );
+          const salesIntent = /sale|sales|performance|مبيعات|المبيعات|أداء|اداء/
+            .test(normalizedIntent);
+          const stockIntent = /stock|inventory|مخزون|المخزون|رصيد/.test(
+            normalizedIntent,
+          );
+          const createIntent =
+            /create|add|new|preview|إنشاء|انشئ|أضف|اضف|معاينة|جهز/.test(
+              normalizedIntent,
+            );
+          const wantedNames = new Set<string>();
+          if (productIntent) wantedNames.add("search_catalog");
+          if (productIntent && createIntent) {
+            wantedNames.add("prepare_product_creation");
+          }
+          if (salesIntent) wantedNames.add("get_product_performance");
+          if (stockIntent || (salesIntent && productIntent)) {
+            wantedNames.add("get_product_stock");
+            wantedNames.add("list_authorized_branches");
+          }
+          const recoveryTools = tools.filter((tool) =>
+            wantedNames.has(tool.name)
+          );
+          const selectedTools = recoveryTools.length
+            ? recoveryTools
+            : tools.filter((tool) => tool.risk === "read_only").slice(0, 8);
+          const allowed = selectedTools.map((tool) => ({
+            name: tool.name,
+            parameters: tool.parameters,
+          }));
+          const request = [
+            {
+              role: "system" as const,
+              content:
+                `You are a safe admin assistant. Use verified tool calls for facts. Return only JSON matching {"version":1,"calls":[{"tool":"name","arguments":{}}]}. Use only the schemas below, and sequence dependent reads before writes. Never guess IDs or missing values. ${
+                  JSON.stringify(allowed)
+                }`,
+            },
+            ...messages.filter((message) =>
+              message.role === "user" || message.role === "tool"
+            ).slice(-8),
+          ];
+          const reply = await (deps.askProviderTools ?? askProviderWithTools)(
+            agentProvider,
+            request,
+            [],
+            "auto",
+            diagnosticMode ? 768 : 384,
+            {
+              phase: "structured_plan",
+              onDiagnostic: logInferenceDiagnostic,
+            },
+          );
+          // Validate here too, before the planner result reaches the execution loop.
+          try {
+            const calls = parseStructuredToolPlan(reply.text, selectedTools, 4);
+            logInferenceDiagnostic({
+              event: "assistant_structured_plan_validation",
+              category: "inference",
+              provider: agentProvider.name,
+              requestedModelId: agentProvider.model.slice(0, 160),
+              structuredOutputValid: true,
+              toolCallCount: calls.length,
+              executionPath: "model_structured_plan",
+            });
+          } catch (error) {
+            const code = error instanceof Error ? error.message : "";
+            logInferenceDiagnostic({
+              event: "assistant_structured_plan_validation",
+              category: "inference",
+              provider: agentProvider.name,
+              requestedModelId: agentProvider.model.slice(0, 160),
+              structuredOutputValid: false,
+              providerFailure:
+                ["invalid_structured_plan", "invalid_tool_arguments"].includes(
+                    code,
+                  )
+                  ? code
+                  : "invalid_structured_plan",
+              executionPath: "failure",
+            });
+            throw error;
+          }
+          return reply;
+        },
+        deterministicPlan: (messages, tools, context) =>
+          buildExplicitProductCreationPlan(messages, tools, context) ??
+            buildExplicitCatalogSearchPlan(messages, tools) ??
+            buildSalesInventoryRecoveryPlan(messages, tools, context),
         execute: createCallerRpc(callerClient),
-        maxIterations: 3,
-        maxToolCalls: 4,
+        maxIterations: 5,
+        maxToolCalls: 6,
+        maxInferenceTimeMs: diagnosticMode ? 30000 : 60000,
         toolTimeoutMs: 8000,
+        readOnlyDiagnostic: diagnosticMode,
         initialContext: agentContext ?? {},
         onUsage: async (usage, latencyMs) => {
           const normalized = usage && typeof usage === "object"
@@ -1973,12 +2527,145 @@ export async function handleRequest(
             });
           }
         },
+        onToolOutcome: (entry) =>
+          logInferenceDiagnostic({
+            event: "assistant_agent_tool",
+            category: "agent_tool",
+            tool: entry.tool,
+            toolOk: entry.ok,
+            ...(entry.reused ? { reused: true } : {}),
+            latencyMs: entry.latencyMs,
+            ...(entry.failureReason
+              ? { toolFailure: entry.failureReason }
+              : {}),
+          }),
       });
+      const deterministicRecovery = result.planningSources.includes(
+        "deterministic_recovery",
+      );
+      const lastInference = inferenceDiagnostics.at(-1);
+      const recoveryReason = !deterministicRecovery
+        ? undefined
+        : lastInference?.providerFailure ??
+          (inferenceDiagnostics.some((entry) =>
+              entry.event === "assistant_structured_plan_validation" &&
+              entry.structuredOutputValid === true &&
+              entry.toolCallCount === 0
+            )
+            ? "structured_plan_empty"
+            : inferenceDiagnostics.some((entry) =>
+                entry.phase === "native_tool_call" &&
+                entry.executionPath === "model_text"
+              )
+            ? "model_omitted_tool_call"
+            : inferenceDiagnostics.some((entry) =>
+                entry.event === "assistant_structured_plan_validation" &&
+                entry.structuredOutputValid === false
+              )
+            ? "invalid_structured_plan"
+            : "deterministic_recovery_unclassified");
+      const modelRequests = inferenceDiagnostics.filter((entry) =>
+        entry.event === "assistant_model_request"
+      );
+      const structuredValidations = inferenceDiagnostics.filter((entry) =>
+        entry.event === "assistant_structured_plan_validation"
+      );
+      const sumUsage = (
+        key: "promptTokens" | "completionTokens" | "totalTokens",
+      ) => {
+        const samples = modelRequests
+          .map((entry) => entry[key])
+          .filter((value): value is number =>
+            typeof value === "number" && Number.isFinite(value) && value >= 0
+          );
+        return samples.length
+          ? samples.reduce((sum, value) => sum + value, 0)
+          : undefined;
+      };
+      const reportedCosts = modelRequests
+        .map((entry) => entry.reportedCostUsd)
+        .filter((value): value is number =>
+          typeof value === "number" && Number.isFinite(value) && value >= 0
+        );
+      const diagnosticSummary = diagnosticMode
+        ? {
+          correlationId,
+          freeOnlyEnforced: freeOnly,
+          inferenceCount: modelRequests.length,
+          provider: agentProvider.name,
+          requestedModelId: agentProvider.model,
+          ...(modelRequests.at(-1)?.resolvedModelId
+            ? { resolvedModelId: modelRequests.at(-1)?.resolvedModelId }
+            : {}),
+          statuses: modelRequests
+            .map((entry) => entry.status)
+            .filter((status): status is number => typeof status === "number"),
+          latencyMs: modelRequests.reduce(
+            (sum, entry) => sum + (entry.latencyMs ?? 0),
+            0,
+          ),
+          providerFailures: [
+            ...new Set(
+              modelRequests
+                .map((entry) => entry.providerFailure)
+                .filter((failure): failure is string =>
+                  typeof failure === "string"
+                ),
+            ),
+          ],
+          finishReasons: modelRequests
+            .map((entry) => entry.finishReason)
+            .filter((reason): reason is string => typeof reason === "string"),
+          providerResponseShapes: [
+            ...new Set(
+              modelRequests
+                .map((entry) => entry.providerResponseShape)
+                .filter((shape): shape is string => typeof shape === "string"),
+            ),
+          ],
+          responseValid: modelRequests.length > 0 &&
+            modelRequests.every((entry) => entry.responseValid === true),
+          nativeToolCallCount: modelRequests
+            .filter((entry) => entry.phase === "native_tool_call")
+            .reduce((sum, entry) => sum + (entry.toolCallCount ?? 0), 0),
+          structuredPlanAttempted: structuredValidations.length > 0 ||
+            modelRequests.some((entry) => entry.phase === "structured_plan"),
+          ...(structuredValidations.length
+            ? {
+              structuredPlanValid: structuredValidations.at(-1)
+                ?.structuredOutputValid === true,
+            }
+            : {}),
+          ...(sumUsage("promptTokens") !== undefined
+            ? { promptTokens: sumUsage("promptTokens") }
+            : {}),
+          ...(sumUsage("completionTokens") !== undefined
+            ? { completionTokens: sumUsage("completionTokens") }
+            : {}),
+          ...(sumUsage("totalTokens") !== undefined
+            ? { totalTokens: sumUsage("totalTokens") }
+            : {}),
+          ...(reportedCosts.length
+            ? {
+              reportedCostUsd: reportedCosts.reduce(
+                (sum, value) => sum + value,
+                0,
+              ),
+            }
+            : {}),
+          ...(recoveryReason ? { recoveryReason } : {}),
+          planningSources: result.planningSources,
+          selectedTools: result.trace.map((entry) => entry.tool).slice(0, 4),
+        }
+        : undefined;
       deps.log({
         event: "admin_agent_completed",
         category: "agent",
+        ...(correlationId ? { correlationId } : {}),
         provider: agentProvider.name,
         status: 200,
+        planningSources: result.planningSources,
+        ...(recoveryReason ? { recoveryReason } : {}),
       });
       return jsonResponse({
         text: result.text,
@@ -1991,8 +2678,18 @@ export async function handleRequest(
             : result.state,
           iterations: result.iterations,
           executions: result.trace,
+          planningSources: result.planningSources,
+          ...(recoveryReason ? { recoveryReason } : {}),
+          ...(typeof (result as { retryAfterSeconds?: unknown })
+              .retryAfterSeconds === "number"
+            ? {
+              retryAfterSeconds: (result as { retryAfterSeconds: number })
+                .retryAfterSeconds,
+            }
+            : {}),
           results: result.resultCards,
           agentContext: result.continuationContext,
+          ...(diagnosticSummary ? { diagnostics: diagnosticSummary } : {}),
           ...(result.pendingConfirmation
             ? { confirmation: result.pendingConfirmation }
             : {}),
@@ -2000,16 +2697,44 @@ export async function handleRequest(
       }, 200);
     } catch (error) {
       const code = error instanceof Error ? error.message : "agent_failed";
+      const knownFailures = new Set([
+        "agent_failed",
+        "agent_iteration_limit",
+        "empty_agent_response",
+        "invalid_agent_continuation_context",
+        "invalid_capability_selection",
+        "invalid_provider_response",
+        "invalid_provider_tool_call",
+        "invalid_tool_call_ids",
+        "multiple_write_previews_not_allowed",
+        "tool_call_limit",
+      ]);
+      const safeFailureCode =
+        /^provider_http_(400|401|403|408|409|413|429|500|502|503|504)$/.test(
+            code,
+          )
+          ? code
+          : knownFailures.has(code)
+          ? code
+          : "agent_internal_error";
       deps.log({
         event: "admin_agent_failed",
         category: "agent",
+        ...(correlationId ? { correlationId } : {}),
         provider: agentProvider.name,
+        providerFailure: safeFailureCode,
         status: 502,
       });
       return jsonResponse({
         error: code === "agent_iteration_limit" || code === "tool_call_limit"
           ? "The request exceeded the safe execution limit. Narrow the question and try again."
           : "The business agent could not complete this request safely.",
+        ...(diagnosticMode
+          ? {
+            errorCode: safeFailureCode,
+            ...(correlationId ? { correlationId } : {}),
+          }
+          : {}),
       }, 502);
     }
   }

@@ -1467,6 +1467,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
               runSpacing: AppSpacing.xs,
               children: [
                 FilledButton.tonal(
+                  key: const ValueKey('admin_assistant_confirm_action'),
                   onPressed: state.isSending
                       ? null
                       : () => _sendText(
@@ -1475,6 +1476,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                   child: Text('${preview['confirm_label'] ?? labels.$7}'),
                 ),
                 TextButton(
+                  key: const ValueKey('admin_assistant_cancel_action'),
                   onPressed: state.isSending
                       ? null
                       : () => _sendText(isArabic ? 'إلغاء' : 'cancel'),

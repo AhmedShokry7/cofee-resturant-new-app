@@ -1121,9 +1121,17 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
         ),
       );
       const requested = input.product_ids as string[];
-      return requested.every((id) => resolvedIds.has(id))
+      if (!requested.every((id) => resolvedIds.has(id))) {
+        return "products_must_be_resolved_from_performance_report";
+      }
+      const branches = context.managed_product_branches;
+      return Array.isArray(branches) &&
+          branches.some((branch) =>
+            branch && typeof branch === "object" &&
+            (branch as Record<string, unknown>).id === input.branch_id
+          )
         ? undefined
-        : "products_must_be_resolved_from_performance_report";
+        : "branch_must_be_resolved_from_managed_branch_directory";
     },
     args: (input) => ({
       p_product_ids: input.product_ids,
@@ -1404,8 +1412,19 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
   {
     name: "list_managed_product_branches",
     description:
-      "List only branches the current administrator can manage for catalog pricing. Use this to resolve a branch before preparing branch-specific product pricing changes.",
-    parameters: { type: "object", additionalProperties: false, properties: {} },
+      "List only branches the current administrator can manage. Use the returned branch IDs for product stock reads and branch-specific actions. Optional product_id is contextual only and does not filter or widen the authorized branch list.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        product_id: {
+          type: "string",
+          format: "uuid",
+          description:
+            "Optional product context; does not filter the authorized branch directory.",
+        },
+      },
+    },
     permission: "catalog.product.write",
     risk: "read_only",
     rpc: "admin_assistant_managed_product_branches",
@@ -2660,6 +2679,7 @@ export type AgentDeps = {
   ask: (
     messages: AgentMessage[],
     tools: AgentTool[],
+    options?: { toolChoice?: "auto" | "required" },
   ) => Promise<ToolModelReply>;
   execute: (
     tool: AgentTool,
@@ -2670,10 +2690,31 @@ export type AgentDeps = {
     messages: AgentMessage[],
     candidates: AgentTool[],
   ) => Promise<{ names: string[]; usage?: unknown }>;
+  /** Low-token JSON-only recovery path for providers with broken tool calling. */
+  askStructuredPlan?: (
+    messages: AgentMessage[],
+    tools: AgentTool[],
+  ) => Promise<ToolModelReply>;
+  /** Deterministic recovery for fully explicit, confirmation-gated workflows. */
+  deterministicPlan?: (
+    messages: AgentMessage[],
+    tools: AgentTool[],
+    context: AgentContext,
+  ) => ToolCall[] | null | Promise<ToolCall[] | null>;
+  maxInferenceTimeMs?: number;
   maxIterations?: number;
   maxToolCalls?: number;
   toolTimeoutMs?: number;
+  readOnlyDiagnostic?: boolean;
   onUsage?: (usage: unknown, latencyMs: number) => Promise<void>;
+  /** Content-free, correlation-safe measurements for each registered tool call. */
+  onToolOutcome?: (entry: {
+    tool: string;
+    ok: boolean;
+    reused?: boolean;
+    latencyMs: number;
+    failureReason?: string;
+  }) => void;
   /** Bounded prior-turn record references; tool RPCs must reauthorize each use. */
   initialContext?: AgentContext;
   /** Optional reviewed profile registry; defaults to the admin profile. */
@@ -3112,6 +3153,54 @@ function projectRows(
         .map((field) => [field, record[field]]),
     );
   });
+}
+
+/** Keep catalog facts useful for planning, but omit wide descriptive fields. */
+function compactModelToolReply(tool: string, content: unknown): unknown {
+  if (tool !== "search_catalog" || !content || typeof content !== "object") {
+    return content;
+  }
+  const envelope = content as Record<string, unknown>;
+  const source = envelope.verified_rpc_result;
+  if (!source || typeof source !== "object") return content;
+  const result = source as Record<string, unknown>;
+  return {
+    verified_rpc_result: {
+      total: typeof result.total === "number" ? result.total : null,
+      truncated: result.truncated === true,
+      products: projectRows(result.products, [
+        "product_id",
+        "id",
+        "name_ar",
+        "name_en",
+        "sku",
+        "base_price",
+        "category_id",
+        "category_name_ar",
+        "category_name_en",
+        "is_active",
+        "is_featured",
+      ], 5),
+      categories: projectRows(
+        result.categories,
+        ["id", "name_ar", "name_en"],
+        5,
+      ),
+    },
+  };
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return `{${
+      Object.keys(record).sort().map((key) =>
+        `${JSON.stringify(key)}:${stableJson(record[key])}`
+      ).join(",")
+    }}`;
+  }
+  return JSON.stringify(value) ?? "null";
 }
 
 /** Converts successful, authorized reads into bounded display data. */
@@ -3886,15 +3975,33 @@ export function parseOpenAiToolReply(payload: unknown): ToolModelReply {
   }
   const root = payload as Record<string, any>;
   const message = root?.choices?.[0]?.message;
-  if (
-    !message ||
-    (typeof message.content !== "string" && !Array.isArray(message.tool_calls))
-  ) throw new Error("invalid_provider_response");
+  if (!message || typeof message !== "object") {
+    throw new Error("invalid_provider_response");
+  }
+  const normalizedText = typeof message.content === "string"
+    ? message.content
+    : Array.isArray(message.content)
+    ? message.content.map((part: any) =>
+      part && typeof part.text === "string" ? part.text : ""
+    ).filter(Boolean).join("\n")
+    : undefined;
+  if (normalizedText === undefined && !Array.isArray(message.tool_calls)) {
+    throw new Error("invalid_provider_response");
+  }
   const calls: ToolCall[] = Array.isArray(message.tool_calls)
-    ? message.tool_calls.map((call: any) => ({
-      id: String(call?.id ?? ""),
-      name: String(call?.function?.name ?? ""),
-      arguments: String(call?.function?.arguments ?? ""),
+    ? message.tool_calls.map((call: any, index: number) => ({
+      id: typeof call?.id === "string" && call.id.trim()
+        ? call.id.trim()
+        : `provider_call_${index + 1}`,
+      name: typeof call?.function?.name === "string"
+        ? call.function.name.trim()
+        : "",
+      arguments: typeof call?.function?.arguments === "string"
+        ? call.function.arguments
+        : call?.function?.arguments &&
+            typeof call.function.arguments === "object"
+        ? JSON.stringify(call.function.arguments)
+        : "",
     }))
     : [];
   if (calls.some((call) => !call.id || !call.name || !call.arguments)) {
@@ -3908,10 +4015,339 @@ export function parseOpenAiToolReply(payload: unknown): ToolModelReply {
     }
     : undefined;
   return {
-    text: typeof message.content === "string" ? message.content : undefined,
+    text: normalizedText,
     calls,
     usage,
   };
+}
+
+/** Parse an OpenAI compatible JSON-only plan and validate it against supplied tools. */
+export function parseStructuredToolPlan(
+  text: string | undefined,
+  tools: AgentTool[],
+  maxCalls: number,
+): ToolCall[] {
+  const source = text?.trim().replace(/^```(?:json)?\s*/i, "").replace(
+    /\s*```$/,
+    "",
+  );
+  if (!source || source.length > 12000) {
+    throw new Error("invalid_structured_plan");
+  }
+  let plan: unknown;
+  try {
+    plan = JSON.parse(source);
+  } catch {
+    throw new Error("invalid_structured_plan");
+  }
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) {
+    throw new Error("invalid_structured_plan");
+  }
+  const root = plan as Record<string, unknown>;
+  if (
+    root.version !== 1 ||
+    Object.keys(root).some((key) => !["version", "calls"].includes(key)) ||
+    !Array.isArray(root.calls) || root.calls.length > maxCalls
+  ) {
+    throw new Error("invalid_structured_plan");
+  }
+  return root.calls.map((entry, index) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      throw new Error("invalid_structured_plan");
+    }
+    const item = entry as Record<string, unknown>;
+    if (
+      Object.keys(item).some((key) => !["tool", "arguments"].includes(key)) ||
+      typeof item.tool !== "string" || !tools.some((tool) =>
+        tool.name === item.tool
+      ) || !item.arguments || typeof item.arguments !== "object" ||
+      Array.isArray(item.arguments)
+    ) throw new Error("invalid_structured_plan");
+    const args = item.arguments as Record<string, unknown>;
+    parseToolArguments(JSON.stringify(args), item.tool);
+    return {
+      id: `recovery_${index + 1}`,
+      name: item.tool,
+      arguments: JSON.stringify(args),
+    };
+  });
+}
+
+/** Recover only an explicit bilingual product preview using verified catalog data. */
+export function buildExplicitProductCreationPlan(
+  messages: AgentMessage[],
+  tools: AgentTool[],
+  context: AgentContext,
+): ToolCall[] | null {
+  const request =
+    [...messages].reverse().find((message) => message.role === "user")
+      ?.content ?? "";
+  if (
+    !/(?:create|new|إنشاء|انشئ|أنشئ)/i.test(request) ||
+    !/(?:product|منتج|المنتج)/i.test(request) ||
+    !/(?:preview|معاينة|جهز)/i.test(request)
+  ) return null;
+  const quoted = [...request.matchAll(/["“]([^"”]{1,160})["”]/g)].map((match) =>
+    match[1].trim()
+  );
+  const nameAr = quoted.find((value) => /[\u0600-\u06ff]/.test(value));
+  const nameEn = quoted.find((value) => /[A-Za-z]/.test(value));
+  const priceText = /(?:بسعر|price(?:\s+of)?|for)\s*([0-9]+(?:\.[0-9]+)?)/i
+    .exec(request)?.[1];
+  const categoryName = /(?:ضمن فئة|في فئة|category)\s*["“]([^"”]{2,120})["”]/i
+    .exec(request)?.[1]?.trim();
+  if (!nameAr || !nameEn || !priceText || !categoryName) return null;
+  const search = tools.find((tool) => tool.name === "search_catalog");
+  const preview = tools.find((tool) =>
+    tool.name === "prepare_product_creation"
+  );
+  if (!search || !preview) return null;
+  const catalog =
+    context.catalog_search && typeof context.catalog_search === "object"
+      ? context.catalog_search as Record<string, unknown>
+      : undefined;
+  if (!catalog) {
+    return [{
+      id: "local_product_catalog_search",
+      name: search.name,
+      arguments: JSON.stringify({ query: nameEn }),
+    }];
+  }
+  const normalize = (value: unknown) =>
+    typeof value === "string"
+      ? value.toLowerCase().normalize("NFKC").replace(
+        /[\u064B-\u065F\u0670\u0640]/g,
+        "",
+      ).replace(/\s+/g, " ").trim()
+      : "";
+  const categories = Array.isArray(catalog.categories)
+    ? catalog.categories
+    : [];
+  const matches = categories.filter((value) => {
+    if (!value || typeof value !== "object") return false;
+    const row = value as Record<string, unknown>;
+    const target = normalize(categoryName);
+    return normalize(row.name_ar) === target ||
+      normalize(row.name_en) === target;
+  }) as Array<Record<string, unknown>>;
+  if (matches.length !== 1 || typeof matches[0].id !== "string") return null;
+  const args = {
+    name_ar: nameAr,
+    name_en: nameEn,
+    base_price: Number(priceText),
+    category_id: matches[0].id,
+  };
+  parseToolArguments(JSON.stringify(args), preview.name);
+  return [{
+    id: "local_product_creation_preview",
+    name: preview.name,
+    arguments: JSON.stringify(args),
+  }];
+}
+
+/** Deterministic catalog lookup for clear English and Arabic search requests. */
+export function buildExplicitCatalogSearchPlan(
+  messages: AgentMessage[],
+  tools: AgentTool[],
+): ToolCall[] | null {
+  if (
+    messages.some((message) =>
+      message.role === "tool" && message.tool_call_id === "local_catalog_search"
+    )
+  ) return null;
+  const request =
+    [...messages].reverse().find((message) => message.role === "user")
+      ?.content ?? "";
+  const match =
+    /(?:ابحث عن(?: المنتج)?|تحقق من عدم وجود(?: المنتج)?|search(?: for)?(?: product)?|find(?: product)?|look up)\s+(.+?)(?:\s+(?:في الكتالوج|بالكتالوج|catalog|in the catalog)|[.؟!?،]|$)/i
+      .exec(request);
+  const query = match?.[1]?.replace(/["“”']/g, "").trim();
+  const search = tools.find((tool) => tool.name === "search_catalog");
+  if (!search || !query || query.length < 2 || query.length > 120) return null;
+  return [{
+    id: "local_catalog_search",
+    name: search.name,
+    arguments: JSON.stringify({ query }),
+  }];
+}
+
+/** Model-free recovery starts with authorized sales/branch reads, then stock reads. */
+export function buildSalesInventoryRecoveryPlan(
+  messages: AgentMessage[],
+  tools: AgentTool[],
+  context: AgentContext,
+): ToolCall[] | null {
+  const request =
+    [...messages].reverse().find((message) => message.role === "user")
+      ?.content ?? "";
+  if (
+    !/(?:sales?|مبيعات|المبيعات)/i.test(request) ||
+    !/(?:stock|inventory|مخزون|المخزون|رصيد)/i.test(request)
+  ) return null;
+  const searchText =
+    /(?:sales?\s+(?:of\s+)?|مبيعات\s+|مبيعات المنتج\s+|أداء مبيعات\s+)(.+?)(?:\s+(?:and|with|stock|inventory|ومخزون|والمخزون|مخزون|في|بالفرع|بفرع)|$)/i
+      .exec(request)?.[1]?.trim();
+  if (!searchText) return null;
+  const currentLocalTools = new Set(
+    messages.filter((message) => message.role === "tool").map((message) =>
+      message.tool_call_id
+    ),
+  );
+  const performance = context.product_performance as
+    | Record<string, unknown>
+    | undefined;
+  const branches = context.managed_product_branches;
+  const performanceTool = tools.find((tool) =>
+    tool.name === "get_product_performance"
+  );
+  const branchTool = tools.find((tool) =>
+    tool.name === "list_managed_product_branches"
+  );
+  const stockTool = tools.find((tool) => tool.name === "get_product_stock");
+  if (
+    !currentLocalTools.has("local_sales_performance") &&
+    (!performance || !currentLocalTools.has("local_sales_branches"))
+  ) {
+    const calls: ToolCall[] = [];
+    if (!currentLocalTools.has("local_sales_performance") && performanceTool) {
+      calls.push({
+        id: "local_sales_performance",
+        name: performanceTool.name,
+        arguments: "{}",
+      });
+    }
+    if (!currentLocalTools.has("local_sales_branches") && branchTool) {
+      calls.push({
+        id: "local_sales_branches",
+        name: branchTool.name,
+        arguments: "{}",
+      });
+    }
+    return calls.length ? calls : null;
+  }
+  const rows = Array.isArray(performance?.products) ? performance.products : [];
+  const normalize = (value: unknown) =>
+    normalizeProductName(value).replace(/[أإآ]/g, "ا").replace(/ى/g, "ي");
+  const exactMatches = rows.filter((row) =>
+    row && typeof row === "object" && [
+      (row as Record<string, unknown>).name_ar,
+      (row as Record<string, unknown>).name_en,
+    ].some((name) => normalize(name) === normalize(searchText))
+  );
+  if (
+    exactMatches.length !== 1 ||
+    typeof (exactMatches[0] as Record<string, unknown>).product_id !== "string"
+  ) return null;
+  const productId = (exactMatches[0] as Record<string, unknown>)
+    .product_id as string;
+  const branchRows = Array.isArray(branches) ? branches : [];
+  if (
+    branchRows.length < 1 || branchRows.length > 2 || !stockTool ||
+    !currentLocalTools.has("local_sales_performance") ||
+    !currentLocalTools.has("local_sales_branches")
+  ) return null;
+  if (
+    branchRows.some((branch) =>
+      !branch || typeof branch !== "object" ||
+      typeof (branch as Record<string, unknown>).id !== "string"
+    )
+  ) return null;
+  if (
+    messages.some((message) =>
+      message.role === "tool" && typeof message.tool_call_id === "string" &&
+      message.tool_call_id.startsWith("local_stock_")
+    )
+  ) return null;
+  return branchRows.map((branch, index) => ({
+    id: `local_stock_${index + 1}`,
+    name: stockTool.name,
+    arguments: JSON.stringify({
+      product_ids: [productId],
+      branch_id: (branch as Record<string, unknown>).id,
+    }),
+  }));
+}
+
+/** Conservative, data-only summary when a provider fails after verified reads. */
+export function summarizeSalesInventoryResults(
+  messages: AgentMessage[],
+  context: AgentContext,
+  cards: AgentResultCard[],
+): string | null {
+  const request =
+    [...messages].reverse().find((message) => message.role === "user")
+      ?.content ?? "";
+  const productName =
+    /(?:sales?\s+(?:of\s+)?|أداء مبيعات\s+|مبيعات\s+)(.+?)(?:\s+(?:and|with|stock|inventory|ومخزون|والمخزون|مخزون|في|بالفرع)|$)/i
+      .exec(request)?.[1]?.trim();
+  if (!productName) return null;
+  const normalize = (value: unknown) =>
+    normalizeProductName(value).replace(/[أإآ]/g, "ا").replace(/ى/g, "ي");
+  const performance = context.product_performance &&
+      typeof context.product_performance === "object"
+    ? context.product_performance as Record<string, unknown>
+    : {};
+  const products = Array.isArray(performance.products)
+    ? performance.products
+    : [];
+  const matches = products.filter((row) =>
+    row && typeof row === "object" && [
+      (row as Record<string, unknown>).name_ar,
+      (row as Record<string, unknown>).name_en,
+    ].some((name) => normalize(name) === normalize(productName))
+  ) as Array<Record<string, unknown>>;
+  if (matches.length !== 1) return null;
+  const product = matches[0];
+  const stockCards = cards.filter((card) => card.tool === "get_product_stock");
+  if (stockCards.length === 0) return null;
+  const stockLines = stockCards.map((card) => {
+    const branch = card.data.metrics && typeof card.data.metrics === "object"
+      ? card.data.metrics as Record<string, unknown>
+      : {};
+    const rows = Array.isArray(card.data.rows) ? card.data.rows : [];
+    const stock = rows.find((row) =>
+      row && typeof row === "object" && [
+        (row as Record<string, unknown>).name_ar,
+        (row as Record<string, unknown>).name_en,
+      ].some((name) => normalize(name) === normalize(productName))
+    ) as Record<string, unknown> | undefined;
+    const label = String(
+      branch.branch_name_ar ?? branch.branch_name_en ?? "authorized branch",
+    );
+    if (!stock || stock.tracked !== true) return `${label}: untracked`;
+    const available = stock.available_quantity;
+    return typeof available === "number" && Number.isFinite(available)
+      ? `${label}: ${available} available`
+      : `${label}: tracked, availability not returned`;
+  });
+  const sales = typeof product.line_sales === "number" &&
+      Number.isFinite(product.line_sales)
+    ? `${product.line_sales} ${
+      String(product.currency_code ?? "currency units")
+    }`
+    : "sales total not returned";
+  const units = typeof product.units_sold === "number" &&
+      Number.isFinite(product.units_sold)
+    ? `${product.units_sold} units sold`
+    : "units sold not returned";
+  const from = typeof performance.from === "string"
+    ? performance.from
+    : "the returned period";
+  const until = typeof performance.until === "string"
+    ? performance.until
+    : "the returned period";
+  const arabic = /[\u0600-\u06ff]/.test(request);
+  return arabic
+    ? `للمنتج ${
+      String(product.name_ar ?? product.name_en ?? productName)
+    } خلال الفترة ${from} إلى ${until}: ${units}، ومبيعات الأسطر ${sales}. المخزون الحالي حسب الفروع المصرح بها: ${
+      stockLines.join("؛ ")
+    }.`
+    : `For ${
+      String(product.name_en ?? product.name_ar ?? productName)
+    } from ${from} to ${until}: ${units}; line sales ${sales}. Current stock by authorized branch: ${
+      stockLines.join("; ")
+    }.`;
 }
 
 export function parseToolArguments(
@@ -4121,6 +4557,97 @@ function selectedCategoryName(
   return category?.name_ar ?? category?.name_en ?? null;
 }
 
+/** Keep the model's choice within a small, intent-relevant set of reviewed tools. */
+export function relevantAdminTools(
+  tools: AgentTool[],
+  userText: string,
+): AgentTool[] {
+  const text = userText.toLowerCase().normalize("NFKC");
+  const has = (pattern: RegExp) => pattern.test(text);
+  const names = new Set<string>();
+  const combinedSalesStock = has(/(?:sales?|مبيعات|المبيعات)/) &&
+    has(/(?:stock|inventory|مخزون|المخزون|رصيد)/);
+  const explicitBranchSalesComparison =
+    /(?:\b(?:compare|comparison|rank).{0,40}\bbranches?\b|\bbranches?\b.{0,40}\b(?:compare|comparison|rank)\b|(?:قارن|مقارنة|ترتيب).{0,30}الفروع|الفروع.{0,30}(?:قارن|مقارنة|ترتيب))/i
+      .test(text);
+  // This objective needs only one sales read, the authorized branch directory,
+  // and stock reads. Avoid exposing unrelated order/material/catalog schemas.
+  if (combinedSalesStock && !explicitBranchSalesComparison) {
+    const needed = new Set([
+      "get_product_performance",
+      "get_product_stock",
+      "list_managed_product_branches",
+    ]);
+    return tools.filter((tool) => needed.has(tool.name));
+  }
+  const deliveryZoneIntent = has(
+    /(?:delivery|zone|minimum order|توصيل|منطقة|حد الطلب الأدنى)/,
+  );
+  if (deliveryZoneIntent) {
+    names.add("search_delivery_zones");
+    names.add("prepare_delivery_zone_update");
+  }
+  if (has(/(?:product|catalog|منتج|المنتج|الكتالوج)/)) {
+    if (!combinedSalesStock) names.add("search_catalog");
+    if (has(/(?:sales?|performance|مبيعات|أداء|اداء)/)) {
+      names.add("get_product_performance");
+    }
+    if (has(/(?:stock|inventory|مخزون|المخزون|رصيد)/)) {
+      names.add("get_product_stock");
+      names.add("list_managed_product_branches");
+      names.add("get_product_performance");
+    }
+    if (has(/(?:create|new|preview|prepare|إنشاء|انشئ|أنشئ|معاينة|جهز)/)) {
+      names.add("prepare_product_creation");
+    }
+    if (has(/(?:update|edit|change|تعديل|تحديث|عدل|غيّر|غير)/)) {
+      names.add("prepare_product_update");
+    }
+    if (has(/(?:category|categories|تصنيف|فئة|فئات)/)) {
+      names.add("search_categories");
+    }
+  }
+  if (has(/(?:customer|customers|عميل|عميل|العملاء)/)) {
+    names.add("search_customers");
+    names.add("get_customer_metrics");
+    names.add("get_customer_orders");
+  }
+  if (has(/(?:order|orders|طلب|الطلبات|الطلب)/) && !deliveryZoneIntent) {
+    names.add("search_orders");
+    names.add("get_order_metrics");
+    names.add("search_customers");
+    names.add("get_customer_orders");
+    if (has(/(?:cancel|status|حالة|إلغاء)/)) names.add("prepare_order_action");
+  }
+  if (has(/(?:sales?|مبيعات|المبيعات|revenue|إيرادات|ايرادات)/)) {
+    names.add("get_product_performance");
+    names.add("get_order_metrics");
+  }
+  if (has(/(?:inventory|stock|مخزون|المخزون|جرد)/)) {
+    names.add("search_inventory_materials");
+    names.add("get_product_stock");
+    names.add("get_product_performance");
+    names.add("list_managed_product_branches");
+  }
+  if (combinedSalesStock) {
+    names.add("get_product_performance");
+    names.add("get_product_stock");
+    names.add("list_managed_product_branches");
+  }
+  if (has(/(?:payment|payments|دفع|مدفوعات)/)) names.add("get_payment_metrics");
+  if (has(/(?:finance|financial|reconciliation|مالية|مالي|تسوية)/)) {
+    names.add("get_financial_reconciliation");
+  }
+  if (has(/(?:report|تقرير|تقارير)/)) {
+    names.add("get_order_metrics");
+    names.add("get_product_performance");
+    names.add("get_customer_metrics");
+  }
+  if (names.size === 0) return tools;
+  const selected = tools.filter((tool) => names.has(tool.name));
+  return selected.length ? selected : tools;
+}
+
 /** Bounded profile-neutral capability loop. Tool outputs are always untrusted. */
 export async function runCapabilityAgent(
   messages: AgentMessage[],
@@ -4129,7 +4656,31 @@ export async function runCapabilityAgent(
   const capabilities: CapabilityRegistry<AgentTool> = deps.registry ??
     ADMIN_CAPABILITY_REGISTRY;
   let tools = [...capabilities.all()];
-  if (deps.selectWriteTools) {
+  const latestUserText =
+    [...messages].reverse().find((message) => message.role === "user")
+      ?.content ?? "";
+  const explicitWriteIntent =
+    /(?:\b(?:create|add|new|update|edit|change|delete|remove|publish|unpublish|preview|activate|prepare|draft|set|enable|disable|adjust|override|schedule)\b|(?:إنشاء|انشئ|أضف|اضف|إضافة|تعديل|حدّث|حدث|احذف|حذف|انشر|إلغاء النشر|معاينة|جهز|فعّل|فعل|أنشئ|عدل|اضبط))/i
+      .test(latestUserText);
+  const requiresLiveData =
+    /(?:\b(?:search|find|look up|report|analy[sz]e|performance|sales?|revenue|stock|inventory|customer|order|how many|show me)\b|(?:مبيعات|المبيعات|مخزون|المخزون|ابحث|تحقق من عدم وجود|كم|عدد|تقرير|حلل|أداء|اداء|وريني|اعرض))/i
+      .test(latestUserText);
+  const combinedSalesInventoryIntent =
+    /(?:\b(?:sales?|revenue)\b|(?:مبيعات|المبيعات))/i.test(latestUserText) &&
+    /(?:\b(?:stock|inventory)\b|(?:مخزون|المخزون|رصيد))/i.test(latestUserText);
+  const explicitBranchSalesComparison =
+    /(?:\b(?:compare|comparison|rank).{0,40}\bbranches?\b|\bbranches?\b.{0,40}\b(?:compare|comparison|rank)\b|(?:قارن|مقارنة|ترتيب).{0,30}الفروع|الفروع.{0,30}(?:قارن|مقارنة|ترتيب))/i
+      .test(latestUserText);
+  tools = relevantAdminTools(tools, latestUserText);
+  if (deps.readOnlyDiagnostic) {
+    tools = tools.filter((tool) => tool.risk === "read_only");
+  }
+  if (!explicitWriteIntent) {
+    tools = tools.filter((tool) => tool.risk === "read_only");
+  }
+  const explicitProductCreate = /product|منتج|المنتج/i.test(latestUserText) &&
+    /create|new|إنشاء|انشئ|أنشئ/i.test(latestUserText);
+  if (explicitWriteIntent && deps.selectWriteTools && !explicitProductCreate) {
     const writeCandidates = tools.filter((tool) =>
       tool.risk === "write_preview"
     );
@@ -4166,16 +4717,40 @@ export async function runCapabilityAgent(
     1000,
     Math.min(deps.toolTimeoutMs ?? 8000, 15000),
   );
-  const trace: Array<{ tool: string; ok: boolean }> = [];
+  const trace: Array<{ tool: string; ok: boolean; reused?: boolean }> = [];
   const resultCards: AgentResultCard[] = [];
+  const completedReadTools = new Set<string>();
+  type CachedRead = {
+    name: string;
+    ok: boolean;
+    content: Record<string, unknown>;
+    result?: unknown;
+    contextKey?: string;
+  };
+  type ToolOutcome = CachedRead & {
+    id: string;
+    pending?: Record<string, unknown>;
+    reused?: boolean;
+    latencyMs?: number;
+  };
+  const readResultCache = new Map<string, CachedRead>();
+  const readResultInFlight = new Map<string, Promise<ToolOutcome>>();
   const initialContext = sanitizeAgentContinuationContext(deps.initialContext);
   if (!initialContext) throw new Error("invalid_agent_continuation_context");
   const context: AgentContext = { ...initialContext };
+  const planningSources = new Set<string>();
+  const inferenceStartedAt = performance.now();
+  const maxInferenceTimeMs = Math.max(
+    5000,
+    Math.min(deps.maxInferenceTimeMs ?? 60000, 90000),
+  );
+  let providerRetryAfterSeconds: number | undefined;
   const continuationContext = () =>
     sanitizeAgentContinuationContext(context) ?? {};
   const interrupted = (reason: string, iterations: number) => {
     trace.push({ tool: reason, ok: false });
     const hasSuccess = trace.some((entry) => entry.ok);
+    const hadPriorFailure = trace.slice(0, -1).some((entry) => !entry.ok);
     const lastUser = [...messages].reverse().find((message) =>
       message.role === "user"
     );
@@ -4185,6 +4760,10 @@ export async function runCapabilityAgent(
         ? arabic
           ? "اكتمل جزء من الطلب فقط. راجع النتائج المؤكدة أدناه ثم تابع الخطوات المتبقية."
           : "Only part of the request completed. Review the confirmed results below, then continue the remaining steps."
+        : hadPriorFailure
+        ? arabic
+          ? "تعذر إكمال الطلب. راجع الخطوات التي فشلت أدناه ثم أعد المحاولة."
+          : "The request could not be completed. Review the failed steps below, then retry."
         : arabic
         ? "تعذر إكمال الطلب. راجع سبب التوقف ثم أعد المحاولة."
         : "The request could not be completed. Review the stopping reason, then retry.",
@@ -4194,17 +4773,173 @@ export async function runCapabilityAgent(
       iterations,
       state: hasSuccess ? "partially_completed" : "blocked",
       pendingConfirmation: undefined,
+      planningSources: [...planningSources],
+      ...(providerRetryAfterSeconds
+        ? { retryAfterSeconds: providerRetryAfterSeconds }
+        : {}),
     };
   };
   let callCount = 0;
+  let deterministicRecoveryMode = false;
   for (let iteration = 0; iteration < maxIterations; iteration++) {
+    if (
+      !deterministicRecoveryMode &&
+      performance.now() - inferenceStartedAt >= maxInferenceTimeMs
+    ) {
+      return interrupted("inference_time_limit", iteration + 1);
+    }
+    if (iteration > 0 && !deterministicRecoveryMode) {
+      const verified = [...completedReadTools].sort();
+      const failed = [
+        ...new Set(
+          trace.filter((entry) => !entry.ok).map((entry) => entry.tool),
+        ),
+      ].sort();
+      const crossDomainNextStep = combinedSalesInventoryIntent &&
+          !explicitBranchSalesComparison &&
+          completedReadTools.has("list_managed_product_branches") &&
+          !completedReadTools.has("get_product_performance")
+        ? " The authorized branch directory is already verified. Do not request it again; perform the single overall get_product_performance read before stock."
+        : combinedSalesInventoryIntent &&
+            !explicitBranchSalesComparison &&
+            completedReadTools.has("get_product_performance") &&
+            !completedReadTools.has("get_product_stock")
+        ? " This combined request already has its sales performance result. Do not call get_product_performance again; use its verified product IDs and the authorized branch directory to call get_product_stock."
+        : "";
+      messages.push({
+        role: "system",
+        content: `Execution progress: verified read tools: ${
+          verified.join(", ") || "none"
+        }; failed steps: ${
+          failed.join(", ") || "none"
+        }. Existing tool results remain in this conversation. Do not repeat a read with the same arguments; reuse its verified result. Continue only for evidence still missing, or answer when the requested evidence is sufficient. Never infer a business fact from an incomplete tool result.${crossDomainNextStep}`,
+      });
+    }
     const providerStartedAt = performance.now();
     let reply: Awaited<ReturnType<AgentDeps["ask"]>>;
     try {
-      reply = await deps.ask(messages, tools);
+      const deterministicCalls = deterministicRecoveryMode
+        ? await deps.deterministicPlan?.(messages, tools, context)
+        : null;
+      if (deterministicCalls?.length) {
+        reply = { calls: deterministicCalls };
+      } else if (deterministicRecoveryMode) {
+        const lastUser = [...messages].reverse().find((message) =>
+          message.role === "user"
+        );
+        const arabic = /[\u0600-\u06ff]/.test(lastUser?.content ?? "");
+        const verifiedRead = trace.some((entry) => entry.ok);
+        if (verifiedRead) {
+          return {
+            text: arabic
+              ? summarizeSalesInventoryResults(
+                messages,
+                context,
+                resultCards,
+              ) ??
+                "اكتمل الاستعلام باستخدام بيانات النظام الحالية. راجع النتائج المؤكدة أدناه."
+              : summarizeSalesInventoryResults(
+                messages,
+                context,
+                resultCards,
+              ) ??
+                "The request completed using current business data. Review the verified results below.",
+            trace,
+            resultCards,
+            continuationContext: continuationContext(),
+            iterations: iteration + 1,
+            state: "completed",
+            planningSources: [...planningSources],
+          };
+        }
+        return interrupted("deterministic_plan_unavailable", iteration + 1);
+      } else {
+        const combinedEvidenceComplete =
+          completedReadTools.has("get_product_performance") &&
+          completedReadTools.has("get_product_stock");
+        reply = await deps.ask(messages, tools, {
+          toolChoice: combinedSalesInventoryIntent && !combinedEvidenceComplete
+            ? "required"
+            : "auto",
+        });
+      }
     } catch (error) {
-      if (trace.length === 0) throw error;
-      return interrupted("provider_unavailable", iteration + 1);
+      const code = error instanceof Error ? error.message : "";
+      const retry = (error as { retryAfterSeconds?: unknown })
+        ?.retryAfterSeconds;
+      if (typeof retry === "number" && Number.isFinite(retry) && retry > 0) {
+        providerRetryAfterSeconds = Math.min(3600, Math.ceil(retry));
+      }
+      if (code === "provider_output_truncated") {
+        return interrupted(code, iteration + 1);
+      }
+      // Rate limits and connectivity failures are never retried. The structured
+      // path is only for malformed/native-tool-call responses and is schema checked.
+      if (
+        deps.askStructuredPlan &&
+        performance.now() - inferenceStartedAt < maxInferenceTimeMs &&
+        (code === "invalid_provider_response" ||
+          code === "invalid_provider_tool_call")
+      ) {
+        try {
+          const recovered = await deps.askStructuredPlan(messages, tools);
+          const calls = parseStructuredToolPlan(
+            recovered.text,
+            tools,
+            maxToolCalls - callCount,
+          );
+          if (requiresLiveData && calls.length === 0) {
+            return interrupted("live_tool_selection_missing", iteration + 1);
+          }
+          reply = { calls, usage: recovered.usage };
+          planningSources.add("structured_model");
+        } catch (localFailure) {
+          const retry = (localFailure as { retryAfterSeconds?: unknown })
+            ?.retryAfterSeconds;
+          if (
+            typeof retry === "number" && Number.isFinite(retry) && retry > 0
+          ) providerRetryAfterSeconds = Math.min(3600, Math.ceil(retry));
+          const deterministicCalls = await deps.deterministicPlan?.(
+            messages,
+            tools,
+            context,
+          );
+          if (deterministicCalls?.length) {
+            deterministicRecoveryMode = true;
+            planningSources.add("deterministic_recovery");
+            reply = { calls: deterministicCalls };
+          } else {
+            const failureMessage = localFailure instanceof Error
+              ? localFailure.message
+              : "";
+            const failureCode = failureMessage === "provider_http_429"
+              ? "provider_rate_limited"
+              : trace.length === 0
+              ? "invalid_structured_plan"
+              : "provider_unavailable";
+            return interrupted(failureCode, iteration + 1);
+          }
+        }
+      } else {
+        if (code === "provider_http_429") {
+          const deterministicCalls = await deps.deterministicPlan?.(
+            messages,
+            tools,
+            context,
+          );
+          if (deterministicCalls?.length) {
+            deterministicRecoveryMode = true;
+            planningSources.add("deterministic_recovery");
+            reply = { calls: deterministicCalls };
+          } else {
+            return interrupted("provider_rate_limited", iteration + 1);
+          }
+        } else if (trace.length === 0) {
+          return interrupted("provider_unavailable", iteration + 1);
+        } else {
+          return interrupted("provider_unavailable", iteration + 1);
+        }
+      }
     }
     try {
       await deps.onUsage?.(
@@ -4214,36 +4949,157 @@ export async function runCapabilityAgent(
     } catch {
       // Telemetry must never turn a successful model reply into a failed task.
     }
+    if (reply.calls?.length && !deterministicRecoveryMode) {
+      planningSources.add("native_tool_call");
+    }
+    if (
+      !reply.calls?.length && requiresLiveData && !trace.some((entry) =>
+        entry.ok
+      ) && !/[?؟]/.test(reply.text ?? "")
+    ) {
+      if (
+        !deps.askStructuredPlan ||
+        performance.now() - inferenceStartedAt >= maxInferenceTimeMs
+      ) {
+        const localCalls = await deps.deterministicPlan?.(
+          messages,
+          tools,
+          context,
+        );
+        if (localCalls?.length) {
+          deterministicRecoveryMode = true;
+          planningSources.add("deterministic_recovery");
+          reply = { calls: localCalls };
+        } else {
+          return interrupted("live_tool_selection_missing", iteration + 1);
+        }
+      } else {
+        try {
+          const recovered = await deps.askStructuredPlan(messages, tools);
+          const calls = parseStructuredToolPlan(
+            recovered.text,
+            tools,
+            maxToolCalls - callCount,
+          );
+          if (!calls.length) {
+            const localCalls = await deps.deterministicPlan?.(
+              messages,
+              tools,
+              context,
+            );
+            if (localCalls?.length) {
+              deterministicRecoveryMode = true;
+              planningSources.add("deterministic_recovery");
+              reply = { calls: localCalls };
+            } else {
+              return interrupted("live_tool_selection_missing", iteration + 1);
+            }
+          } else {
+            reply = { calls, usage: recovered.usage };
+            planningSources.add("structured_model");
+          }
+        } catch (error) {
+          const retry = (error as { retryAfterSeconds?: unknown })
+            ?.retryAfterSeconds;
+          if (
+            typeof retry === "number" && Number.isFinite(retry) && retry > 0
+          ) providerRetryAfterSeconds = Math.min(3600, Math.ceil(retry));
+          const localCalls = await deps.deterministicPlan?.(
+            messages,
+            tools,
+            context,
+          );
+          if (localCalls?.length) {
+            deterministicRecoveryMode = true;
+            planningSources.add("deterministic_recovery");
+            reply = { calls: localCalls };
+          } else {
+            return interrupted(
+              error instanceof Error && error.message === "provider_http_429"
+                ? "provider_rate_limited"
+                : "live_tool_selection_missing",
+              iteration + 1,
+            );
+          }
+        }
+      }
+    }
     if (!reply.calls?.length) {
       const text = reply.text?.trim();
-      if (!text) throw new Error("empty_agent_response");
-      const hasFailure = trace.some((entry) => !entry.ok);
-      const hasSuccess = trace.some((entry) => entry.ok);
-      const lastUserMessage = [...messages].reverse().find((message) =>
-        message.role === "user"
-      );
-      const arabic = /[\u0600-\u06ff]/.test(lastUserMessage?.content ?? "");
-      // A final model answer cannot certify a failed tool call. Keep the
-      // verified result cards and trace, but replace potentially false prose.
-      const safeText = hasFailure
-        ? hasSuccess
-          ? arabic
-            ? "اكتمل جزء من الطلب فقط. راجع النتائج الناجحة والخطوات التي فشلت أدناه قبل المتابعة."
-            : "Only part of the request completed. Review the successful results and failed steps below before continuing."
-          : arabic
-          ? "تعذر إكمال الطلب. راجع الخطوات التي فشلت أدناه ثم أعد المحاولة."
-          : "The request could not be completed. Review the failed steps below, then retry."
-        : text;
-      return {
-        text: safeText,
-        trace,
-        resultCards,
-        continuationContext: continuationContext(),
-        iterations: iteration + 1,
-        state: hasFailure
-          ? hasSuccess ? "partially_completed" : "blocked"
-          : "completed",
-      };
+      if (!text && deps.askStructuredPlan) {
+        try {
+          const recovered = await deps.askStructuredPlan(messages, tools);
+          const calls = parseStructuredToolPlan(
+            recovered.text,
+            tools,
+            maxToolCalls - callCount,
+          );
+          if (calls.length) {
+            reply = { calls, usage: recovered.usage };
+          }
+        } catch {
+          return interrupted("invalid_structured_plan", iteration + 1);
+        }
+      }
+      if (!reply.calls?.length && !text) {
+        return interrupted("empty_agent_response", iteration + 1);
+      }
+      if (!reply.calls?.length) {
+        if (
+          combinedSalesInventoryIntent &&
+          (!completedReadTools.has("get_product_performance") ||
+            !completedReadTools.has("get_product_stock"))
+        ) {
+          const missing = [
+            !completedReadTools.has("get_product_performance")
+              ? "get_product_performance"
+              : "",
+            !completedReadTools.has("get_product_stock")
+              ? "get_product_stock"
+              : "",
+          ].filter(Boolean);
+          messages.push({
+            role: "system",
+            content:
+              `Do not answer yet: this combined request still lacks verified results from ${
+                missing.join(" and ")
+              }. Make a tool call now using only verified IDs and authorized branch results. Never invent the missing data.`,
+          });
+          if (iteration + 1 < maxIterations) continue;
+          return interrupted(
+            "required_sales_inventory_evidence_missing",
+            iteration + 1,
+          );
+        }
+        const hasFailure = trace.some((entry) => !entry.ok);
+        const hasSuccess = trace.some((entry) => entry.ok);
+        const lastUserMessage = [...messages].reverse().find((message) =>
+          message.role === "user"
+        );
+        const arabic = /[\u0600-\u06ff]/.test(lastUserMessage?.content ?? "");
+        // A final model answer cannot certify a failed tool call. Keep the
+        // verified result cards and trace, but replace potentially false prose.
+        const safeText = hasFailure
+          ? hasSuccess
+            ? arabic
+              ? "اكتمل جزء من الطلب فقط. راجع النتائج الناجحة والخطوات التي فشلت أدناه قبل المتابعة."
+              : "Only part of the request completed. Review the successful results and failed steps below before continuing."
+            : arabic
+            ? "تعذر إكمال الطلب. راجع الخطوات التي فشلت أدناه ثم أعد المحاولة."
+            : "The request could not be completed. Review the failed steps below, then retry."
+          : (text ?? "");
+        return {
+          text: safeText,
+          trace,
+          resultCards,
+          continuationContext: continuationContext(),
+          iterations: iteration + 1,
+          state: hasFailure
+            ? hasSuccess ? "partially_completed" : "blocked"
+            : "completed",
+          planningSources: [...planningSources],
+        };
+      }
     }
     if (reply.calls.length > maxToolCalls - callCount) {
       return interrupted("tool_call_limit", iteration + 1);
@@ -4275,15 +5131,7 @@ export async function runCapabilityAgent(
       content: "",
       tool_calls: assistantCalls,
     });
-    const outcomes: Array<{
-      id: string;
-      name: string;
-      ok: boolean;
-      content: Record<string, unknown>;
-      result?: unknown;
-      pending?: Record<string, unknown>;
-      contextKey?: string;
-    }> = await Promise.all(reply.calls.map(async (call) => {
+    const executeToolCall = async (call: ToolCall): Promise<ToolOutcome> => {
       const tool = tools.find((item) => item.name === call.name);
       if (!tool) {
         return {
@@ -4319,6 +5167,60 @@ export async function runCapabilityAgent(
           };
         }
         const executionInput = tool.prepareInput?.(input, context) ?? input;
+        const readKey = tool.risk === "read_only"
+          ? combinedSalesInventoryIntent && !explicitBranchSalesComparison &&
+              (tool.name === "get_product_performance" ||
+                tool.name === "list_managed_product_branches")
+            ? `combined_sales:${tool.name}`
+            : `${tool.name}:${stableJson(executionInput)}`
+          : undefined;
+        if (readKey) {
+          const cached = readResultCache.get(readKey);
+          if (cached) return { ...cached, id: call.id, reused: true };
+          const inFlight = readResultInFlight.get(readKey);
+          if (inFlight) {
+            const prior = await inFlight;
+            return { ...prior, id: call.id, reused: true };
+          }
+          const pendingRead = executePreparedTool(
+            call,
+            tool,
+            input,
+            executionInput,
+          );
+          readResultInFlight.set(readKey, pendingRead);
+          try {
+            const outcome = await pendingRead;
+            const {
+              id: _id,
+              pending: _pending,
+              reused: _reused,
+              ...cachedOutcome
+            } = outcome;
+            readResultCache.set(readKey, cachedOutcome);
+            return outcome;
+          } finally {
+            readResultInFlight.delete(readKey);
+          }
+        }
+        return await executePreparedTool(call, tool, input, executionInput);
+      } catch (error) {
+        const code = error instanceof Error ? error.message : "tool_failed";
+        return {
+          id: call.id,
+          name: tool.name,
+          ok: false,
+          content: { error: code },
+        };
+      }
+    };
+    const executePreparedTool = async (
+      call: ToolCall,
+      tool: AgentTool,
+      input: Record<string, unknown>,
+      executionInput: Record<string, unknown>,
+    ): Promise<ToolOutcome> => {
+      try {
         let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
         const rawResult = await Promise.race([
           deps.execute(tool, executionInput),
@@ -4365,19 +5267,49 @@ export async function runCapabilityAgent(
           content: { error: code },
         };
       }
+    };
+    const outcomes = await Promise.all(reply.calls.map(async (call) => {
+      const startedAt = performance.now();
+      return {
+        ...await executeToolCall(call),
+        latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
+      };
     }));
     const pending = outcomes.find((outcome) => outcome.pending !== undefined);
     for (const outcome of outcomes) {
-      trace.push({ tool: outcome.name, ok: outcome.ok });
+      const failureReason = !outcome.ok &&
+          typeof outcome.content.error === "string" &&
+          /^[a-z0-9_]{1,80}$/i.test(outcome.content.error)
+        ? outcome.content.error
+        : undefined;
+      try {
+        deps.onToolOutcome?.({
+          tool: outcome.name,
+          ok: outcome.ok,
+          ...(outcome.reused ? { reused: true } : {}),
+          latencyMs: outcome.latencyMs ?? 0,
+          ...(failureReason ? { failureReason } : {}),
+        });
+      } catch {
+        // Diagnostics must never change tool execution or its outcome.
+      }
+      trace.push({
+        tool: outcome.name,
+        ok: outcome.ok,
+        ...(outcome.reused ? { reused: true } : {}),
+      });
       const completedTool = capabilities.find(outcome.name);
       if (
         outcome.ok && completedTool?.risk === "read_only" &&
         outcome.result !== undefined
       ) {
-        const card = buildAgentResultCard(outcome.name, outcome.result);
-        if (card) {
-          resultCards.push(card);
-          if (resultCards.length > 6) resultCards.shift();
+        completedReadTools.add(outcome.name);
+        if (!outcome.reused) {
+          const card = buildAgentResultCard(outcome.name, outcome.result);
+          if (card) {
+            resultCards.push(card);
+            if (resultCards.length > 6) resultCards.shift();
+          }
         }
       }
       if (outcome.contextKey && outcome.ok && outcome.result !== undefined) {
@@ -4386,8 +5318,19 @@ export async function runCapabilityAgent(
       messages.push({
         role: "tool",
         tool_call_id: outcome.id,
-        content: JSON.stringify(outcome.content),
+        content: JSON.stringify(
+          compactModelToolReply(outcome.name, outcome.content),
+        ),
       });
+    }
+    if (
+      combinedSalesInventoryIntent && !explicitBranchSalesComparison
+    ) {
+      tools = tools.filter((tool) =>
+        !(completedReadTools.has(tool.name) &&
+          (tool.name === "get_product_performance" ||
+            tool.name === "list_managed_product_branches"))
+      );
     }
     if (pending) {
       return {
@@ -4397,6 +5340,7 @@ export async function runCapabilityAgent(
         resultCards,
         iterations: iteration + 1,
         pendingConfirmation: pending.pending,
+        planningSources: [...planningSources],
         continuationContext: continuationContext(),
       };
     }
@@ -4404,6 +5348,21 @@ export async function runCapabilityAgent(
       // Never execute a call whose schema was not supplied to this model turn.
       // Offer the full reviewed registry for the next bounded replanning turn.
       tools = [...capabilities.all()];
+      if (combinedSalesInventoryIntent && !explicitBranchSalesComparison) {
+        tools = tools.filter((tool) =>
+          !(completedReadTools.has(tool.name) &&
+            (tool.name === "get_product_performance" ||
+              tool.name === "list_managed_product_branches"))
+        );
+      }
+    }
+  }
+  if (combinedSalesInventoryIntent) {
+    if (!completedReadTools.has("get_product_performance")) {
+      return interrupted("required_sales_evidence_missing", maxIterations);
+    }
+    if (!completedReadTools.has("get_product_stock")) {
+      return interrupted("required_inventory_read_missing", maxIterations);
     }
   }
   return interrupted("agent_iteration_limit", maxIterations);

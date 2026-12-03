@@ -18,7 +18,9 @@ void main() {
       fail('Pass --dart-define=RUN_LIVE_ADMIN_ASSISTANT_TEST=true explicitly.');
     }
 
+    final testFlutterErrorHandler = FlutterError.onError;
     await admin_app.main();
+    FlutterError.onError = testFlutterErrorHandler;
     await _pumpUntil(
       tester,
       () => SupabaseService.isReady,
@@ -28,8 +30,7 @@ void main() {
     expect(
       SupabaseService.isSignedIn,
       isTrue,
-      reason:
-          'The integration runner did not restore the already-authorized admin session.',
+      reason: 'The integration runner did not restore the already-authorized admin session.',
     );
 
     final launcher = find.byKey(const ValueKey('assistant_launcher_image'));
@@ -40,10 +41,8 @@ void main() {
       'The admin dashboard or assistant launcher did not render.',
     );
     await tester.tap(launcher);
-    await tester.pump();
-    final input = find.byKey(
-      const ValueKey('admin_assistant_message_input'),
-    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final input = find.byKey(const ValueKey('admin_assistant_message_input'));
     await _pumpUntil(
       tester,
       () => input.evaluate().isNotEmpty,
@@ -52,11 +51,7 @@ void main() {
     );
     final cubit = tester.element(input).read<AdminAssistantCubit>();
 
-    final productSearch = await _ask(
-      tester,
-      cubit,
-      'ابحث عن امريكانو',
-    );
+    final productSearch = await _ask(tester, cubit, 'ابحث عن امريكانو');
     expect(_tools(productSearch), contains('search_catalog'));
     expect(productSearch.text.toLowerCase(), contains('americano'));
 
@@ -67,7 +62,10 @@ void main() {
     );
     expect(_tools(crossDomain), contains('get_product_performance'));
     expect(_tools(crossDomain), contains('get_product_stock'));
-    expect(crossDomain.taskProgress?.executions.every((s) => s.succeeded), true);
+    expect(
+      crossDomain.taskProgress?.executions.every((s) => s.succeeded),
+      true,
+    );
 
     final suffix = DateTime.now().microsecondsSinceEpoch.toString();
     final createArabic = 'اختبار الوكيل $suffix غير مخصص للبيع';
@@ -87,7 +85,9 @@ void main() {
     await tester.tap(find.text('تأكيد الحفظ'));
     await tester.pump();
     await _waitForReply(tester, cubit, beforeConfirm);
-    final execution = cubit.state.messages.lastWhere((message) => !message.isUser);
+    final execution = cubit.state.messages.lastWhere(
+      (message) => !message.isUser,
+    );
     expect(execution.executionReceipt, isNotNull);
     expect(execution.text, contains('تم التنفيذ والتحقق'));
 
@@ -145,7 +145,7 @@ void main() {
     // persistence rather than the previous in-memory conversation state.
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
-    await tester.pumpWidget(const AdminApp());
+    await tester.pumpWidget(const admin_app.AdminApp());
     await _pumpUntil(
       tester,
       () => SupabaseService.isSignedIn,
@@ -156,7 +156,8 @@ void main() {
     await tester.pump();
     await _pumpUntil(
       tester,
-      () => find.byKey(const ValueKey('admin_assistant_message_input'))
+      () => find
+          .byKey(const ValueKey('admin_assistant_message_input'))
           .evaluate()
           .isNotEmpty,
       const Duration(seconds: 20),
@@ -180,12 +181,20 @@ Future<AdminAssistantMessage> _ask(
   AdminAssistantCubit cubit,
   String request,
 ) async {
+  await _pumpUntil(
+    tester,
+    () => !cubit.state.isSending,
+    const Duration(seconds: 30),
+    'Assistant remained busy before a new request.',
+  );
   final input = find.byKey(const ValueKey('admin_assistant_message_input'));
   final before = cubit.state.messages.length;
+  await tester.ensureVisible(input);
   await tester.enterText(input, request);
-  await tester.tap(
-    find.byKey(const ValueKey('admin_assistant_send_button')),
-  );
+  await tester.pump(const Duration(milliseconds: 100));
+  // Submitting through the field avoids a transient hit-test race with the
+  // send button while the Cubit rebuilds the composer.
+  await tester.testTextInput.receiveAction(TextInputAction.send);
   await tester.pump();
   return _waitForReply(tester, cubit, before);
 }

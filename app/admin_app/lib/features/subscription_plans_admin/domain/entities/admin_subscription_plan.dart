@@ -188,6 +188,7 @@ class AdminSubscriptionPlanDraft {
     required this.autoRenewSupported,
     this.productScope = 'all',
     this.productIds = const <String>[],
+    this.productQuantities = const <String, int>{},
     required this.isActive,
     required this.isForSale,
   });
@@ -210,6 +211,7 @@ class AdminSubscriptionPlanDraft {
   final bool autoRenewSupported;
   final String productScope;
   final List<String> productIds;
+  final Map<String, int> productQuantities;
   final bool isActive;
   final bool isForSale;
 
@@ -235,6 +237,9 @@ class AdminSubscriptionPlanDraft {
       productIds: plan.products
           .map((product) => product.id)
           .toList(growable: false),
+      productQuantities: {
+        for (final product in plan.products) product.id: product.quantity,
+      },
       isActive: plan.isActive,
       isForSale: plan.isForSale,
     );
@@ -257,6 +262,7 @@ class AdminSubscriptionPlanDraft {
       'auto_renew_supported': autoRenewSupported,
       'product_scope': productScope,
       'product_ids': productIds,
+      'product_quantities': productQuantities,
       'is_active': isActive,
       'is_for_sale': isForSale,
     };

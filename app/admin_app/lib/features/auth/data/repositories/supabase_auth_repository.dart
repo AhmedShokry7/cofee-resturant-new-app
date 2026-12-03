@@ -58,7 +58,7 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<Result<AdminSession?>> restoreSession() async {
-    if (!SupabaseService.isReady) {
+    if (!SupabaseService.isReady && _client == null) {
       return const Success<AdminSession?>(null);
     }
 
@@ -69,10 +69,17 @@ class SupabaseAuthRepository implements AuthRepository {
 
     try {
       return Success<AdminSession?>(await _loadStaffRecord());
-    } catch (_) {
-      // جلسة Auth موجودة لكن سجل الموظف غير صالح: تُغلق بهدوء، وهو السلوك
-      // نفسه الذي كان متبعًا قبل الفصل بين الطبقات.
-      await supabase.auth.signOut();
+    } catch (error) {
+      // انقطاع الشبكة لا يثبت أن الجلسة أو سجل الموظف غير صالحين. أبقِ
+      // الجلسة المحلية كي يمكن إعادة التحقق عند عودة الاتصال، لكن لا تُصدر
+      // جلسة موظف ولا تسمح بفتح لوحة الإدارة دون تحقق ناجح.
+      if (_isNetworkFailure(error)) {
+        return const ResultFailure<AdminSession?>(
+          UnknownFailure('session_validation_unavailable'),
+        );
+      }
+      // السجل المرفوض يُبطل محليًا؛ لا تعتمد عملية الإبطال على الشبكة.
+      await supabase.auth.signOut(scope: SignOutScope.local);
       return const Success<AdminSession?>(null);
     }
   }
@@ -278,10 +285,7 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<AdminSession> _loadStaffRecord() async {
     // الدالة التي تنشئها سلسلة الترحيلات وتمنحها للموظف المسجّل.
     final raw = await _supabase.rpc('admin_get_my_staff_record');
-    final displayable = await AdminAvatarLinks.signTree(
-      raw,
-      client: _supabase,
-    );
+    final displayable = await AdminAvatarLinks.signTree(raw, client: _supabase);
     return AdminSessionModel.fromRpc(displayable).toEntity();
   }
 

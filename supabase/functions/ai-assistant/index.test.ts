@@ -10,6 +10,7 @@ import {
   assertEquals,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
+  askProviderWithTools,
   type AssistantDeps,
   buildRequestBody,
   consumeQuota,
@@ -33,9 +34,302 @@ function provider(): Provider {
   };
 }
 
+Deno.test("tool model telemetry records safe routing, validation and usage", async () => {
+  const originalFetch = globalThis.fetch;
+  const diagnostics: Diagnostic[] = [];
+  const privateValue = "SENSITIVE_PRIVATE_TEST_VALUE";
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        model: "resolved-test-model",
+        choices: [{
+          finish_reason: "tool_calls",
+          message: {
+            tool_calls: [{
+              id: "call_1",
+              type: "function",
+              function: {
+                name: "search_catalog",
+                arguments: JSON.stringify({ query: privateValue }),
+              },
+            }],
+          },
+        }],
+        usage: {
+          prompt_tokens: 11,
+          completion_tokens: 7,
+          total_tokens: 18,
+          cost: 0,
+        },
+      }),
+      { status: 200 },
+    )) as typeof fetch;
+  try {
+    const reply = await askProviderWithTools(
+      provider(),
+      [{ role: "user", content: privateValue }],
+      [{ name: "search_catalog", description: "search", parameters: {} }],
+      "auto",
+      64,
+      {
+        phase: "native_tool_call",
+        onDiagnostic: (entry) => diagnostics.push(entry),
+      },
+    );
+    assertEquals(reply.calls?.length, 1);
+    assertEquals(diagnostics.length, 1);
+    assertEquals(diagnostics[0].requestedModelId, "test-model");
+    assertEquals(diagnostics[0].resolvedModelId, "resolved-test-model");
+    assertEquals(
+      diagnostics[0].endpoint,
+      "https://provider.test/chat/completions",
+    );
+    assertEquals(diagnostics[0].status, 200);
+    assertEquals(diagnostics[0].finishReason, "tool_calls");
+    assertEquals(diagnostics[0].toolCallCount, 1);
+    assertEquals(diagnostics[0].responseValid, true);
+    assertEquals(diagnostics[0].promptTokens, 11);
+    assertEquals(diagnostics[0].completionTokens, 7);
+    assertEquals(diagnostics[0].totalTokens, 18);
+    assertEquals(diagnostics[0].reportedCostUsd, 0);
+    assertEquals(diagnostics[0].executionPath, "model_native_plan");
+    assertEquals(JSON.stringify(diagnostics).includes(privateValue), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+Deno.test("tool model telemetry records 429 without response-body leakage", async () => {
+  const originalFetch = globalThis.fetch;
+  const diagnostics: Diagnostic[] = [];
+  globalThis.fetch = (async () =>
+    new Response("private provider response", {
+      status: 429,
+      headers: { "retry-after": "12" },
+    })) as typeof fetch;
+  try {
+    let failure = "";
+    try {
+      await askProviderWithTools(
+        provider(),
+        [{ role: "user", content: "private prompt" }],
+        [],
+        "auto",
+        64,
+        {
+          phase: "structured_plan",
+          onDiagnostic: (entry) => diagnostics.push(entry),
+        },
+      );
+    } catch (error) {
+      failure = error instanceof Error ? error.message : "";
+    }
+    assertEquals(failure, "provider_http_429");
+    assertEquals(diagnostics.length, 1);
+    assertEquals(diagnostics[0].status, 429);
+    assertEquals(diagnostics[0].providerFailure, "provider_rate_limited");
+    assertEquals(diagnostics[0].retryAfterSeconds, 12);
+    assertEquals(diagnostics[0].executionPath, "failure");
+    const diagnosticText = JSON.stringify(diagnostics);
+    assertEquals(diagnosticText.includes("private provider response"), false);
+    assertEquals(diagnosticText.includes("private prompt"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+Deno.test("tool model telemetry identifies malformed provider envelopes", async () => {
+  const originalFetch = globalThis.fetch;
+  const diagnostics: Diagnostic[] = [];
+  globalThis.fetch =
+    (async () =>
+      new Response(JSON.stringify({ private_detail: "omit-me", choices: [] }), {
+        status: 200,
+      })) as typeof fetch;
+  try {
+    let failure = "";
+    try {
+      await askProviderWithTools(
+        provider(),
+        [{ role: "user", content: "private prompt" }],
+        [],
+        "auto",
+        64,
+        {
+          phase: "native_tool_call",
+          onDiagnostic: (entry) => diagnostics.push(entry),
+        },
+      );
+    } catch (error) {
+      failure = error instanceof Error ? error.message : "";
+    }
+    assertEquals(failure, "invalid_provider_response");
+    assertEquals(diagnostics.length, 1);
+    assertEquals(diagnostics[0].status, 200);
+    assertEquals(diagnostics[0].responseValid, false);
+    assertEquals(
+      diagnostics[0].providerFailure,
+      "invalid_provider_response",
+    );
+    assertEquals(diagnostics[0].executionPath, "failure");
+    assertEquals(
+      diagnostics[0].providerResponseShape,
+      "root=object;choices=array:0;choice=undefined;message=undefined;content=undefined;tool_calls=undefined;finish=missing",
+    );
+    assertEquals(JSON.stringify(diagnostics).includes("omit-me"), false);
+    assertEquals(JSON.stringify(diagnostics).includes("private prompt"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+Deno.test("tool model telemetry fingerprints invalid JSON without recording its body", async () => {
+  const originalFetch = globalThis.fetch;
+  const diagnostics: Diagnostic[] = [];
+  globalThis.fetch = (async () =>
+    new Response("private provider HTML body", {
+      status: 200,
+      headers: { "content-type": "text/html; charset=utf-8" },
+    })) as typeof fetch;
+  try {
+    let failure = "";
+    try {
+      await askProviderWithTools(
+        provider(),
+        [{ role: "user", content: "private prompt" }],
+        [],
+        "auto",
+        64,
+        {
+          phase: "native_tool_call",
+          onDiagnostic: (entry) => diagnostics.push(entry),
+        },
+      );
+    } catch (error) {
+      failure = error instanceof Error ? error.message : "";
+    }
+    assertEquals(failure, "invalid_provider_response");
+    assertEquals(diagnostics[0].providerFailure, "invalid_provider_response");
+    assertEquals(
+      diagnostics[0].providerResponseShape,
+      "root=invalid_json;content_type=text/html;body_bytes=26",
+    );
+    assertEquals(
+      JSON.stringify(diagnostics).includes("private provider HTML body"),
+      false,
+    );
+    assertEquals(JSON.stringify(diagnostics).includes("private prompt"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+Deno.test("tool model treats a length-truncated final answer as a failure", async () => {
+  const originalFetch = globalThis.fetch;
+  const diagnostics: Diagnostic[] = [];
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        model: "nvidia/nemotron-3.5-lightning:free",
+        choices: [{
+          finish_reason: "length",
+          message: { role: "assistant", content: "A partial answer" },
+        }],
+        usage: {
+          prompt_tokens: 900,
+          completion_tokens: 256,
+          total_tokens: 1156,
+        },
+      }),
+      { status: 200 },
+    )) as typeof fetch;
+  try {
+    let failure = "";
+    try {
+      await askProviderWithTools(
+        provider(),
+        [{ role: "user", content: "private prompt" }],
+        [],
+        "auto",
+        256,
+        {
+          phase: "native_tool_call",
+          onDiagnostic: (entry) => diagnostics.push(entry),
+        },
+      );
+    } catch (error) {
+      failure = error instanceof Error ? error.message : "";
+    }
+    assertEquals(failure, "provider_output_truncated");
+    assertEquals(diagnostics.length, 1);
+    assertEquals(diagnostics[0].responseValid, false);
+    assertEquals(diagnostics[0].providerFailure, "provider_output_truncated");
+    assertEquals(diagnostics[0].finishReason, "length");
+    assertEquals(diagnostics[0].completionTokens, 256);
+    assertEquals(diagnostics[0].executionPath, "failure");
+    assertEquals(JSON.stringify(diagnostics).includes("partial answer"), false);
+    assertEquals(JSON.stringify(diagnostics).includes("private prompt"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+Deno.test("tool model classifies null-content length truncation before envelope parsing", async () => {
+  const originalFetch = globalThis.fetch;
+  const diagnostics: Diagnostic[] = [];
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        model: "nvidia/nemotron-3.5-lightning:free",
+        choices: [{
+          finish_reason: "length",
+          message: { role: "assistant", content: null },
+        }],
+        usage: {
+          prompt_tokens: 5000,
+          completion_tokens: 768,
+          total_tokens: 5768,
+        },
+      }),
+      { status: 200 },
+    )) as typeof fetch;
+  try {
+    let failure = "";
+    try {
+      await askProviderWithTools(
+        provider(),
+        [{ role: "user", content: "private prompt" }],
+        [],
+        "auto",
+        768,
+        {
+          phase: "native_tool_call",
+          onDiagnostic: (entry) => diagnostics.push(entry),
+        },
+      );
+    } catch (error) {
+      failure = error instanceof Error ? error.message : "";
+    }
+    assertEquals(failure, "provider_output_truncated");
+    assertEquals(diagnostics[0].providerFailure, "provider_output_truncated");
+    assertEquals(
+      diagnostics[0].providerResponseShape?.includes("content=null"),
+      true,
+    );
+    assertEquals(JSON.stringify(diagnostics).includes("private prompt"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 Deno.test("free inference mode retains only pinned OpenRouter free models", () => {
   const providers: Provider[] = [
-    { name: "gemini", baseUrl: "https://g.test/v1", apiKey: "x", model: "paid" },
+    {
+      name: "gemini",
+      baseUrl: "https://g.test/v1",
+      apiKey: "x",
+      model: "paid",
+    },
     {
       name: "openrouter",
       baseUrl: "https://openrouter.ai/api/v1",
@@ -714,10 +1008,45 @@ Deno.test("tool diagnostic labels provider rejection without exposing response t
     d,
   );
   assertEquals(response.status, 502);
-  assertEquals(await response.json(), {
-    ok: false,
-    error: "provider_settings_rejected",
-  });
+  const body = await response.json();
+  assertEquals(body.ok, false);
+  assertEquals(body.error, "provider_settings_rejected");
+  assertEquals(body.errorCode, "provider_settings_rejected");
+  assertEquals(
+    response.headers.get("x-correlation-id"),
+    body.correlationId,
+  );
+});
+
+Deno.test("early request rejection has safe code and correlation telemetry", async () => {
+  const { deps: d, diagnostics } = deps();
+  const privateValue = "PRIVATE_INVALID_REQUEST_MARKER";
+  const response = await handleRequest(
+    postRequest({
+      messages: [{
+        role: "user",
+        content: "",
+        unrecognized: privateValue,
+      }],
+      assistantMode: "admin_agent",
+      diagnosticMode: true,
+    }),
+    d,
+  );
+  const body = await response.json();
+  assertEquals(response.status, 400);
+  assertEquals(body.errorCode, "invalid_message_shape_or_size");
+  assertEquals(response.headers.get("x-correlation-id"), body.correlationId);
+  assertEquals(typeof body.correlationId, "string");
+  assertEquals(diagnostics.length, 1);
+  assertEquals(diagnostics[0].event, "assistant_request_rejected");
+  assertEquals(diagnostics[0].correlationId, body.correlationId);
+  assertEquals(diagnostics[0].status, 400);
+  assertEquals(
+    diagnostics[0].providerFailure,
+    "invalid_message_shape_or_size",
+  );
+  assertEquals(JSON.stringify(diagnostics).includes(privateValue), false);
 });
 
 Deno.test("capability registry is available only to settings administrators", async () => {
@@ -850,6 +1179,60 @@ Deno.test("admin chat mode requires an authenticated session", async () => {
     d,
   );
   assertEquals(response.status, 401);
+  assertEquals(providerCalls(), 0);
+});
+
+Deno.test("live diagnostics require settings permission before inference", async () => {
+  const { deps: d, providerCalls } = deps({
+    resolveUser: async () => ({ id: "staff-123" }),
+    authorizeAdminAssistant: async () => true,
+    authorizeAdminTest: async () => false,
+    env: {
+      AI_FREE_ONLY: "true",
+      SUPABASE_URL: "https://project.test",
+      SUPABASE_SERVICE_ROLE_KEY: "service-key",
+    },
+  });
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      diagnosticMode: true,
+      messages: [{ role: "user", content: "ابحث عن أمريكانو" }],
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  assertEquals(response.status, 403);
+  assertEquals(
+    (await response.json()).errorCode,
+    "diagnostic_permission_denied",
+  );
+  assertEquals(providerCalls(), 0);
+});
+
+Deno.test("live diagnostics refuse inference when free-only routing is off", async () => {
+  const { deps: d, providerCalls } = deps({
+    resolveUser: async () => ({ id: "staff-123" }),
+    authorizeAdminAssistant: async () => true,
+    authorizeAdminTest: async () => true,
+    env: {
+      AI_FREE_ONLY: "false",
+      SUPABASE_URL: "https://project.test",
+      SUPABASE_SERVICE_ROLE_KEY: "service-key",
+    },
+  });
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      diagnosticMode: true,
+      messages: [{ role: "user", content: "ابحث عن أمريكانو" }],
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  assertEquals(response.status, 503);
+  assertEquals(
+    (await response.json()).errorCode,
+    "free_inference_only_not_enforced",
+  );
   assertEquals(providerCalls(), 0);
 });
 

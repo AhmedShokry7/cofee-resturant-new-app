@@ -1710,8 +1710,8 @@ class S {
   static String get subscriptionPlanRolloverLabel =>
       _ar ? 'حد ترحيل الأكواب' : 'Rollover cap';
   static String get subscriptionPlanPriceHelp => _ar
-      ? 'المبلغ الذي يدفعه العميل للاشتراك في هذه الباقة، بعملة الباقة.'
-      : 'The amount charged to subscribe to this plan, in the plan currency.';
+      ? 'السعر المقترح يُحسب من أسعار المنتجات وكمياتها، ويمكنك تعديله يدويًا.'
+      : 'The suggested price is calculated from product prices and quantities. You can edit it.';
   static String get subscriptionPlanDurationHelp => _ar
       ? 'مدة كل دورة اشتراك بالأيام. تحدد تاريخ نهاية الدورة.'
       : 'Length of each subscription cycle in days. This determines the cycle end date.';
@@ -1847,6 +1847,12 @@ class S {
       _ar ? 'غير نشط' : 'Inactive';
   static String get subscriptionPlanProductRemove =>
       _ar ? 'إزالة من الباقة' : 'Remove from plan';
+  static String get subscriptionPlanProductQuantity =>
+      _ar ? 'الكمية (كوب/طبق)' : 'Quantity (cups/dishes)';
+  static String get subscriptionPlanDecreaseQuantity =>
+      _ar ? 'تقليل الكمية' : 'Decrease quantity';
+  static String get subscriptionPlanIncreaseQuantity =>
+      _ar ? 'زيادة الكمية' : 'Increase quantity';
 
   // ---------- Loyalty ----------
   static String get loyaltyDescription => _ar

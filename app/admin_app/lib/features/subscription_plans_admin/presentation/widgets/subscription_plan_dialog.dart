@@ -11,6 +11,7 @@ import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
+import 'package:admin_app/core/utils/formatters.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/subscription_plans_admin/domain/entities/admin_subscription_plan_product.dart';
 import 'package:admin_app/features/subscription_plans_admin/domain/entities/admin_subscription_plan.dart';
@@ -817,38 +818,18 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
             else
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.sm),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                child: Column(
                   children: [
                     for (final product in selected)
-                      InputChip(
-                        label: Text(
-                          product.nameFor(AppLocale.instance.language),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        labelStyle: TextStyle(
-                          fontSize: AppFontSizes.size10,
-                          height: AppTextHeights.line1_5,
-                          color: adminBodyColor(theme),
-                        ),
-                        onDeleted: _saving
-                            ? null
-                            : () => setState(
-                                () => _selectedProducts.remove(product.id),
-                              ),
-                        deleteIcon: const Icon(AppIcons.cancel01, size: 14),
-                        deleteButtonTooltipMessage:
-                            S.subscriptionPlanProductRemove,
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          6,
-                          0,
-                          0,
-                          0,
-                        ),
+                      _SelectedPlanProductRow(
+                        product: product,
+                        enabled: !_saving,
+                        onQuantityChanged: (quantity) =>
+                            _changeProductQuantity(product, quantity),
+                        onRemove: () => setState(() {
+                          _selectedProducts.remove(product.id);
+                          _updateSuggestedPrice();
+                        }),
                       ),
                   ],
                 ),
@@ -869,15 +850,52 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
       initialSelection: _selectedProducts.keys.toSet(),
     );
     if (result == null || !mounted) return;
+    final previousQuantities = {
+      for (final product in _selectedProducts.values)
+        product.id: product.quantity,
+    };
     final byId = {for (final product in options) product.id: product};
+    var selectionChanged = previousQuantities.length != result.length;
+    if (!selectionChanged) {
+      selectionChanged = result.any(
+        (id) => !previousQuantities.containsKey(id),
+      );
+    }
     setState(() {
       _selectedProducts.removeWhere((id, _) => byId.containsKey(id));
       for (final id in result) {
         final product = byId[id];
-        if (product != null) _selectedProducts[id] = product;
+        if (product != null) {
+          final quantity = _selectedProducts[id]?.quantity ?? 1;
+          _selectedProducts[id] = product.copyWith(quantity: quantity);
+        }
       }
+      if (selectionChanged) _updateSuggestedPrice();
       _error = null;
     });
+  }
+
+  void _changeProductQuantity(
+    AdminSubscriptionPlanProduct product,
+    int quantity,
+  ) {
+    if (quantity < 1 || _saving) return;
+    setState(() {
+      _selectedProducts[product.id] = product.copyWith(quantity: quantity);
+      _updateSuggestedPrice();
+    });
+  }
+
+  void _updateSuggestedPrice() {
+    if (_selectedProducts.isEmpty) {
+      _price.text = '0';
+      return;
+    }
+    final total = _selectedProducts.values.fold<double>(
+      0,
+      (sum, product) => sum + product.basePrice * product.quantity,
+    );
+    _price.text = _formatInitialAmount(total);
   }
 
   Widget _scopePanel(AdminSubscriptionPlan plan) {
@@ -997,6 +1015,12 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
       productIds: _productScope == 'selected'
           ? _selectedProducts.keys.toList(growable: false)
           : const <String>[],
+      productQuantities: _productScope == 'selected'
+          ? {
+              for (final product in _selectedProducts.values)
+                product.id: product.quantity,
+            }
+          : const <String, int>{},
       isActive: _isActive,
       isForSale: _isForSale,
     );
@@ -1164,6 +1188,95 @@ class _DialogFooter extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SelectedPlanProductRow extends StatelessWidget {
+  const _SelectedPlanProductRow({
+    required this.product,
+    required this.enabled,
+    required this.onQuantityChanged,
+    required this.onRemove,
+  });
+
+  final AdminSubscriptionPlanProduct product;
+  final bool enabled;
+  final ValueChanged<int> onQuantityChanged;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  product.nameFor(AppLocale.instance.language),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: adminBodyColor(theme),
+                    fontSize: AppFontSizes.size10_5,
+                    fontWeight: AppFontWeights.semiBold,
+                    height: AppTextHeights.line1_5,
+                  ),
+                ),
+                Text(
+                  '${formatAmount(product.basePrice)} × ${localizeDigits('${product.quantity}')} = ${formatAmount(product.basePrice * product.quantity)}',
+                  style: TextStyle(
+                    color: adminMutedColor(theme),
+                    fontSize: AppFontSizes.size9_5,
+                    height: AppTextHeights.line1_5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: S.subscriptionPlanDecreaseQuantity,
+            visualDensity: VisualDensity.compact,
+            onPressed: enabled && product.quantity > 1
+                ? () => onQuantityChanged(product.quantity - 1)
+                : null,
+            icon: const Icon(Icons.remove_circle_outline, size: 19),
+          ),
+          Text(
+            S.subscriptionPlanProductQuantity,
+            style: TextStyle(
+              color: adminMutedColor(theme),
+              fontSize: AppFontSizes.size9,
+            ),
+          ),
+          Text(
+            localizeDigits('${product.quantity}'),
+            style: TextStyle(
+              color: adminBodyColor(theme),
+              fontSize: AppFontSizes.size10_5,
+              fontWeight: AppFontWeights.semiBold,
+            ),
+          ),
+          IconButton(
+            tooltip: S.subscriptionPlanIncreaseQuantity,
+            visualDensity: VisualDensity.compact,
+            onPressed: enabled && product.quantity < 999
+                ? () => onQuantityChanged(product.quantity + 1)
+                : null,
+            icon: const Icon(Icons.add_circle_outline, size: 19),
+          ),
+          IconButton(
+            tooltip: S.subscriptionPlanProductRemove,
+            visualDensity: VisualDensity.compact,
+            onPressed: enabled ? onRemove : null,
+            icon: const Icon(AppIcons.cancel01, size: 16),
           ),
         ],
       ),

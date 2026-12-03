@@ -59,6 +59,10 @@ class AppRouteGenerator {
       SeeAllProductsPage.routeName when arguments is SeeAllProductsArgs =>
         SeeAllProductsPage(args: arguments),
       OtpPage.routeName when arguments is String => OtpPage(phone: arguments),
+      OtpPage.routeName when arguments is OtpPageArgs => OtpPage(
+        phone: arguments.phone,
+        isPhoneChange: arguments.isPhoneChange,
+      ),
       EmailOtpPage.routeName when arguments is String => EmailOtpPage(
         email: arguments,
       ),

@@ -40,6 +40,9 @@ class AdminAssistantTaskProgress {
     required this.executions,
     this.results = const [],
     this.taskId,
+    this.planningSources = const [],
+    this.retryAfterSeconds,
+    this.recoveryReason,
   });
 
   final String state;
@@ -49,6 +52,9 @@ class AdminAssistantTaskProgress {
 
   /// Server ID for a client-reported conversation trace, not an execution receipt.
   final String? taskId;
+  final List<String> planningSources;
+  final int? retryAfterSeconds;
+  final String? recoveryReason;
 
   factory AdminAssistantTaskProgress.fromJson(Map<String, dynamic> json) {
     final rows = json['executions'];
@@ -103,6 +109,33 @@ class AdminAssistantTaskProgress {
       executions: executions,
       results: results,
       taskId: json['task_id'] is String ? json['task_id'] as String : null,
+      planningSources: json['planningSources'] is List
+          ? (json['planningSources'] as List)
+                .whereType<String>()
+                .where((value) => const {
+                  'native_tool_call',
+                  'structured_model',
+                  'deterministic_recovery',
+                }.contains(value))
+                .take(3)
+                .toList(growable: false)
+          : const [],
+      retryAfterSeconds: json['retryAfterSeconds'] is int
+          ? (json['retryAfterSeconds'] as int).clamp(1, 3600).toInt()
+          : null,
+      recoveryReason: const {
+        'provider_rate_limited',
+        'provider_timeout',
+        'provider_network_error',
+        'invalid_provider_response',
+        'invalid_provider_tool_call',
+        'invalid_structured_plan',
+        'structured_plan_empty',
+        'model_omitted_tool_call',
+        'deterministic_recovery_unclassified',
+      }.contains(json['recoveryReason'])
+          ? json['recoveryReason'] as String
+          : null,
     );
   }
 }
@@ -350,6 +383,9 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
           executions: progress.executions,
           results: progress.results,
           taskId: taskId,
+          planningSources: progress.planningSources,
+          retryAfterSeconds: progress.retryAfterSeconds,
+          recoveryReason: progress.recoveryReason,
         ),
       );
       changed = true;
@@ -444,6 +480,11 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
                   for (final step in progress.executions)
                     {'tool': step.tool, 'ok': step.succeeded},
                 ],
+                'planningSources': progress.planningSources,
+                if (progress.retryAfterSeconds != null)
+                  'retryAfterSeconds': progress.retryAfterSeconds,
+                if (progress.recoveryReason != null)
+                  'recoveryReason': progress.recoveryReason,
               },
           },
         )
@@ -481,6 +522,9 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
           iterations: progress.iterations,
           executions: progress.executions,
           results: progress.results,
+          planningSources: progress.planningSources,
+          retryAfterSeconds: progress.retryAfterSeconds,
+          recoveryReason: progress.recoveryReason,
           taskId: taskId,
         ),
       );

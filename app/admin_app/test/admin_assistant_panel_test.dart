@@ -807,9 +807,7 @@ void main() {
       find.byKey(const ValueKey('admin_assistant_message_input')),
       'اكتب وصفًا للمشروب',
     );
-    await tester.tap(
-      find.byKey(const ValueKey('admin_assistant_send_button')),
-    );
+    await tester.tap(find.byKey(const ValueKey('admin_assistant_send_button')));
     await tester.pumpAndSettle();
 
     expect(find.text('اكتب وصفًا للمشروب'), findsOneWidget);
@@ -1393,8 +1391,16 @@ void main() {
         'expires_at': 'بعد خمس دقائق',
         'changes': [
           {'label': 'الفرع', 'before': '', 'after': 'جدة'},
-          {'label': 'حالة التذكرة', 'before': 'قيد الانتظار', 'after': 'قيد التحضير'},
-          {'label': 'حالة الطلب المرتبط', 'before': 'قيد الانتظار', 'after': 'قيد التحضير'},
+          {
+            'label': 'حالة التذكرة',
+            'before': 'قيد الانتظار',
+            'after': 'قيد التحضير',
+          },
+          {
+            'label': 'حالة الطلب المرتبط',
+            'before': 'قيد الانتظار',
+            'after': 'قيد التحضير',
+          },
           {'label': 'عناصر التذكرة', 'before': 2, 'after': 'قد تتغير حالتها'},
         ],
       }),

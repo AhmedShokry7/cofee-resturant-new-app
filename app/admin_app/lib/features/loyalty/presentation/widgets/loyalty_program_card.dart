@@ -60,7 +60,7 @@ class LoyaltyProgramCard extends StatelessWidget {
           final stats = Wrap(
             spacing: 26,
             runSpacing: 6,
-            alignment: WrapAlignment.end,
+            alignment: WrapAlignment.spaceBetween,
             children: _stats(current),
           );
           if (constraints.maxWidth < 640) {
@@ -81,7 +81,7 @@ class LoyaltyProgramCard extends StatelessWidget {
             children: [
               Expanded(flex: 2, child: header),
               const SizedBox(width: AppSizes.px16),
-              Flexible(flex: 3, child: stats),
+              Expanded(flex: 3, child: stats),
             ],
           );
         },
@@ -194,7 +194,12 @@ class _Header extends StatelessWidget {
               tooltip: S.loyaltyProgramEditTooltip,
               onPressed: onEdit,
               style: IconButton.styleFrom(
-                fixedSize: const Size(30, 30),
+                fixedSize: const Size(32, 32),
+                backgroundColor: adminFlagBackground(
+                  theme,
+                  AppColor.adminAccent,
+                  AppColor.adminAccentSurface,
+                ),
                 padding: EdgeInsets.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 foregroundColor: AppColor.adminAccent,
@@ -206,17 +211,25 @@ class _Header extends StatelessWidget {
               key: const Key('loyalty-program-edit'),
               onPressed: onEdit,
               style: TextButton.styleFrom(
-                minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                visualDensity: VisualDensity.compact,
+                minimumSize: const Size(0, 34),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                foregroundColor: AppColor.adminAccent,
+                shape: const StadiumBorder(),
+                backgroundColor: adminFlagBackground(
+                  theme,
+                  AppColor.adminAccent,
+                  AppColor.adminAccentSurface,
+                ),
+                foregroundColor: adminFlagForeground(
+                  theme,
+                  AppColor.adminAccent,
+                ),
                 textStyle: const TextStyle(
-                  fontSize: AppFontSizes.size10,
-                  fontWeight: AppFontWeights.semiBold,
+                  fontSize: AppFontSizes.size11,
+                  fontWeight: AppFontWeights.bold,
                 ),
               ),
-              icon: const Icon(AppIcons.edit01, size: 15),
+              icon: const Icon(AppIcons.edit01, size: 16),
               label: Text(
                 current == null ? S.loyaltyProgramSetup : S.loyaltyProgramEdit,
                 maxLines: 1,

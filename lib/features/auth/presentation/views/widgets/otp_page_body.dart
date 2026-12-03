@@ -15,9 +15,10 @@ import 'package:new_coffee/shared/widgets/auth_message_dialog.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 class OtpPageBody extends StatefulWidget {
-  const OtpPageBody({super.key, required this.phone});
+  const OtpPageBody({super.key, required this.phone, this.isPhoneChange = false});
 
   final String phone;
+  final bool isPhoneChange;
 
   @override
   State<OtpPageBody> createState() => _OtpPageBodyState();
@@ -42,10 +43,17 @@ class _OtpPageBodyState extends State<OtpPageBody> {
       );
       return;
     }
-    context.read<PhoneAuthCubit>().verifyCode(
-      phone: widget.phone,
-      code: _code.code,
-    );
+    if (widget.isPhoneChange) {
+      context.read<PhoneAuthCubit>().verifyChangeCode(
+        phone: widget.phone,
+        code: _code.code,
+      );
+    } else {
+      context.read<PhoneAuthCubit>().verifyCode(
+        phone: widget.phone,
+        code: _code.code,
+      );
+    }
   }
 
   void _resend() {
@@ -56,13 +64,21 @@ class _OtpPageBodyState extends State<OtpPageBody> {
     _code.clear();
     _code.focusNodes.first.requestFocus();
     setState(() {});
-    context.read<PhoneAuthCubit>().sendCode(phone: widget.phone);
+    if (widget.isPhoneChange) {
+      context.read<PhoneAuthCubit>().resendChangeCode(phone: widget.phone);
+    } else {
+      context.read<PhoneAuthCubit>().sendCode(phone: widget.phone);
+    }
   }
 
   /// The [PhoneAuthCubit] already wrote and confirmed the session marker, so
   /// this only performs the handover: the customer who signed in by phone
   /// starts a fresh stack at the store.
   void _onAuthenticated() {
+    if (widget.isPhoneChange) {
+      Navigator.of(context).pop(true);
+      return;
+    }
     Navigator.of(context)
         .pushNamedAndRemoveUntil(MainPage.routeName, (route) => false);
   }

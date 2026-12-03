@@ -1,5 +1,6 @@
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
+import 'package:admin_app/core/auth/admin_session.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
@@ -8,6 +9,7 @@ import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/ai_knowledge/data/ai_knowledge_repository.dart';
+import 'package:admin_app/features/ai_knowledge/presentation/widgets/live_ai_diagnostics_workspace.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
@@ -24,11 +26,13 @@ class AiKnowledgePage extends StatefulWidget {
     super.key,
     required this.searchController,
     required this.canManage,
+    this.session,
     this.repository,
   });
 
   final AdminSearchController searchController;
   final bool canManage;
+  final AdminSession? session;
   final AiKnowledgeRepository? repository;
 
   @override
@@ -39,7 +43,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
   late final AiKnowledgeRepository _repository;
 
   /// 0 = settings, 1 = articles, 2 = replies, 3 = capabilities,
-  /// 4 = evaluation, 5 = monitoring.
+  /// 4 = evaluation, 5 = monitoring, 6 = live diagnostics.
   int _section = 0;
   final _customerModel = TextEditingController();
   final _adminModel = TextEditingController();
@@ -715,6 +719,13 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
           : 'Saved activity and model usage',
       AppIcons.chartLineData01,
     ),
+    (
+      AppLocale.instance.isArabic ? 'تشخيص حي' : 'Live diagnostics',
+      AppLocale.instance.isArabic
+          ? 'تشغيل فعلي آمن للمساعد والنموذج'
+          : 'Safe real assistant and model runs',
+      AppIcons.chartLineData01,
+    ),
   ];
 
   Widget _desktopNavigation() {
@@ -875,6 +886,10 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
     3 => _capabilitySection(),
     4 => _evaluationSection(),
     5 => _monitoringSection(),
+    6 => LiveAiDiagnosticsWorkspace(
+      canManage: widget.canManage,
+      session: widget.session,
+    ),
     _ => _settingsSection(),
   };
 

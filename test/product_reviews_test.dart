@@ -175,7 +175,7 @@ void main() {
       expect(find.text('very good'), findsOneWidget);
     });
 
-    testWidgets('no reviews shows the empty state, not a blank gap', (
+    testWidgets('no reviews hides the customer reviews section', (
       tester,
     ) async {
       await _pumpSection(
@@ -183,7 +183,8 @@ void main() {
         _FakeReviews(summary: const ProductReviewSummary(), reviews: const []),
       );
 
-      expect(find.text(S.noReviewsYet), findsOneWidget);
+      expect(find.text(S.customerReviews), findsNothing);
+      expect(find.text(S.noReviewsYet), findsNothing);
       expect(find.text(S.reviewsCount(0)), findsNothing);
     });
   });

@@ -24,13 +24,19 @@ const _session = AdminSession(
 
 /// مستودع مصطنع يعيد نتيجة محددة ويسجل ما استقبله من البلوك.
 class _FakeAuthRepository implements AuthRepository {
-  _FakeAuthRepository({this.storedSession, this.signInFailure});
+  _FakeAuthRepository({
+    this.storedSession,
+    this.signInFailure,
+    this.restoreFailuresBeforeSuccess = 0,
+  });
 
   final AdminSession? storedSession;
   final Failure? signInFailure;
+  final int restoreFailuresBeforeSuccess;
 
   int signInCalls = 0;
   int signOutCalls = 0;
+  int restoreCalls = 0;
   String? lastEmail;
   String? lastPassword;
 
@@ -50,6 +56,12 @@ class _FakeAuthRepository implements AuthRepository {
 
   @override
   Future<Result<AdminSession?>> restoreSession() async {
+    restoreCalls++;
+    if (restoreCalls <= restoreFailuresBeforeSuccess) {
+      return const ResultFailure<AdminSession?>(
+        UnknownFailure('session_validation_unavailable'),
+      );
+    }
     return Success<AdminSession?>(storedSession);
   }
 
@@ -113,6 +125,28 @@ void main() {
     bloc.add(const AuthSessionCheckRequested());
     await expectation;
   });
+
+  test(
+    'a saved session is retried after a temporary network failure',
+    () async {
+      final repository = _FakeAuthRepository(
+        storedSession: _session,
+        restoreFailuresBeforeSuccess: 2,
+      );
+      final bloc = _bloc(repository);
+      addTearDown(bloc.close);
+
+      final expectation = expectLater(
+        bloc.stream,
+        emits(const AuthSignedIn(_session)),
+      );
+      bloc.add(const AuthSessionCheckRequested());
+      await expectation;
+
+      expect(repository.restoreCalls, 3);
+      expect(repository.signOutCalls, 0);
+    },
+  );
 
   test('a submitted sign-in becomes an active session', () async {
     final repository = _FakeAuthRepository();

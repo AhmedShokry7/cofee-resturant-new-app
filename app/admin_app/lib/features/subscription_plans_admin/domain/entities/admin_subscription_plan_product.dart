@@ -9,6 +9,7 @@ class AdminSubscriptionPlanProduct {
     this.sku = '',
     this.imageUrl,
     this.basePrice = 0,
+    this.quantity = 1,
     this.isActive = true,
     this.categoryNameAr,
     this.categoryNameEn,
@@ -20,6 +21,7 @@ class AdminSubscriptionPlanProduct {
   final String sku;
   final String? imageUrl;
   final double basePrice;
+  final int quantity;
   final bool isActive;
   final String? categoryNameAr;
   final String? categoryNameEn;
@@ -32,6 +34,20 @@ class AdminSubscriptionPlanProduct {
     final code = sku.trim();
     return code.isEmpty ? id : code;
   }
+
+  AdminSubscriptionPlanProduct copyWith({int? quantity}) =>
+      AdminSubscriptionPlanProduct(
+        id: id,
+        nameAr: nameAr,
+        nameEn: nameEn,
+        sku: sku,
+        imageUrl: imageUrl,
+        basePrice: basePrice,
+        quantity: quantity ?? this.quantity,
+        isActive: isActive,
+        categoryNameAr: categoryNameAr,
+        categoryNameEn: categoryNameEn,
+      );
 
   String categoryNameFor(AppLanguage language) {
     final name = language.isArabic
@@ -52,6 +68,7 @@ class AdminSubscriptionPlanProduct {
       sku: '${json['sku'] ?? ''}',
       imageUrl: json['image_url'] as String?,
       basePrice: (json['base_price'] as num?)?.toDouble() ?? 0,
+      quantity: (json['quantity'] as num?)?.toInt() ?? 1,
       isActive: json['is_active'] != false,
       categoryNameAr: json['category_name_ar'] as String?,
       categoryNameEn: json['category_name_en'] as String?,

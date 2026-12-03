@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/features/auth/presentation/views/otp_page.dart';
+import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/features/profile/presentation/manager/account_details/account_details_cubit.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/change_password_dialog.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/edit_profile_form.dart';
@@ -64,6 +66,17 @@ class _EditProfileViewState extends State<EditProfileView> {
       lastName: _lastNameController.text.trim(),
       phone: _phoneController.text.trim(),
     );
+    if (!saved && cubit.state.phoneVerificationPending && mounted) {
+      final phone = AuthFormRules.e164Of(_phoneController.text) ?? '';
+      final verified = await navigator.pushNamed<bool>(
+        OtpPage.routeName,
+        arguments: OtpPageArgs.phoneChange(phone),
+      );
+      if (verified != true || !mounted) return;
+      navigator.pop();
+      messenger.showSnackBar(SnackBar(content: Text(S.profileUpdated)));
+      return;
+    }
     if (!saved || !mounted) return;
     navigator.pop();
     messenger.showSnackBar(SnackBar(content: Text(S.profileUpdated)));

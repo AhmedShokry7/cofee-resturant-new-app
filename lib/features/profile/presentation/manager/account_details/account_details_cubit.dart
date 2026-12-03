@@ -76,12 +76,38 @@ class AccountDetailsCubit extends Cubit<AccountDetailsState> {
       emit(state.copyWith(isSaving: false, error: AppCopy.validPhoneNumber));
       return false;
     }
-    emit(state.copyWith(isSaving: true, clearError: true));
+    emit(
+      state.copyWith(
+        isSaving: true,
+        phoneVerificationPending: false,
+        clearError: true,
+      ),
+    );
     final fullName = '$firstName ${lastName ?? ''}'.trim();
     try {
+      final currentPhone = AuthFormRules.e164Of(state.phone);
+      if (e164Phone != currentPhone) {
+        // Save the name independently. A phone number only belongs to this
+        // account after Supabase verifies it, so never write it to profiles
+        // from this form.
+        await _repository.updateProfile(fullName: fullName);
+        final identityRepository = _repository as PhoneIdentityRepository?;
+        if (identityRepository == null) {
+          throw StateError('Phone verification is unavailable.');
+        }
+        await identityRepository.sendPhoneChangeCode(phone: e164Phone);
+        if (isClosed) return false;
+        emit(
+          state.copyWith(
+            isSaving: false,
+            phoneVerificationPending: true,
+            clearError: true,
+          ),
+        );
+        return false;
+      }
       final updated = await _repository.updateProfile(
         fullName: fullName,
-        phone: e164Phone,
       );
       if (isClosed) return false;
       final draft = _draftOf(updated);
@@ -93,6 +119,7 @@ class AccountDetailsCubit extends Cubit<AccountDetailsState> {
           phone: draft.phone,
           email: draft.email,
           clearEmail: draft.email == null,
+          phoneVerificationPending: false,
         ),
       );
       return true;
@@ -101,7 +128,12 @@ class AccountDetailsCubit extends Cubit<AccountDetailsState> {
       final failure = error.toString().toLowerCase();
       final copy = failure.contains('uq_profiles_verified_phone') ||
               failure.contains('phone already') ||
-              failure.contains('phone_exists')
+              failure.contains('phone_exists') ||
+              failure.contains('already registered') ||
+              (failure.contains('duplicate key') &&
+                  failure.contains('phone')) ||
+              (failure.contains('unique constraint') &&
+                  failure.contains('phone'))
           ? AppCopy.authPhoneInUse
           : AppCopy.profileUpdateFailed;
       emit(state.copyWith(isSaving: false, error: copy));

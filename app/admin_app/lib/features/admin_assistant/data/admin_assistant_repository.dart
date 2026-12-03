@@ -265,6 +265,7 @@ class AdminAssistantRepository {
     required String query,
     String? pageContext,
     Map<String, dynamic>? agentContext,
+    bool diagnosticMode = false,
   }) async {
     _lastActionPreview = null;
     _lastTaskProgress = null;
@@ -273,15 +274,17 @@ class AdminAssistantRepository {
     if (_db.auth.currentSession == null) {
       throw const AdminAssistantSessionException();
     }
-    final pendingConfirmation = _agentPendingConfirmation;
-    if (pendingConfirmation != null) {
-      return _resolveAgentConfirmation(query, pendingConfirmation);
+    if (!diagnosticMode) {
+      final pendingConfirmation = _agentPendingConfirmation;
+      if (pendingConfirmation != null) {
+        return _resolveAgentConfirmation(query, pendingConfirmation);
+      }
+      if (_orderAction.hasPendingAction) {
+        return (await _orderAction.handle(query))!;
+      }
+      final orderActionReply = await _orderAction.handle(query);
+      if (orderActionReply != null) return orderActionReply;
     }
-    if (_orderAction.hasPendingAction) {
-      return (await _orderAction.handle(query))!;
-    }
-    final orderActionReply = await _orderAction.handle(query);
-    if (orderActionReply != null) return orderActionReply;
     final contextualQuery = AdminAssistantOfflineResponder.contextualizeQuery(
       query,
       history,
@@ -325,6 +328,7 @@ class AdminAssistantRepository {
             body: <String, dynamic>{
               'messages': messages,
               'assistantMode': 'admin_agent',
+              if (diagnosticMode) 'diagnosticMode': true,
               // Keep admin chat out of shared learned answers, customer memory,
               // web search, and the unanswered customer queue.
               'learn': false,
@@ -374,6 +378,36 @@ class AdminAssistantRepository {
                 ? (task['iterations'] as int).clamp(0, 3)
                 : 0,
             'executions': executions,
+            'planningSources': task['planningSources'] is List
+                ? (task['planningSources'] as List)
+                      .whereType<String>()
+                      .where(
+                        (source) => const {
+                          'native_tool_call',
+                          'structured_model',
+                          'deterministic_recovery',
+                        }.contains(source),
+                      )
+                      .take(3)
+                      .toList(growable: false)
+                : const <String>[],
+            if (task['retryAfterSeconds'] is int)
+              'retryAfterSeconds': (task['retryAfterSeconds'] as int).clamp(
+                1,
+                3600,
+              ),
+            if (const {
+              'provider_rate_limited',
+              'provider_timeout',
+              'provider_network_error',
+              'invalid_provider_response',
+              'invalid_provider_tool_call',
+              'invalid_structured_plan',
+              'structured_plan_empty',
+              'model_omitted_tool_call',
+              'deterministic_recovery_unclassified',
+            }.contains(task['recoveryReason']))
+              'recoveryReason': task['recoveryReason'],
             'results': task['results'] is List
                 ? (task['results'] as List)
                       .whereType<Map>()
@@ -391,6 +425,10 @@ class AdminAssistantRepository {
                       .take(6)
                       .toList(growable: false)
                 : const <Map<String, dynamic>>[],
+            if (task['diagnostics'] is Map)
+              'diagnostics': Map<String, dynamic>.from(
+                task['diagnostics'] as Map,
+              ),
           };
         }
       }
@@ -413,11 +451,13 @@ class AdminAssistantRepository {
       }
       return text.trim();
     } on FunctionException catch (error) {
+      if (diagnosticMode) rethrow;
       if (error.status == 502 || error.status == 503) {
         return groundedFallback();
       }
       return groundedFallback();
     } catch (_) {
+      if (diagnosticMode) rethrow;
       return groundedFallback();
     }
   }

@@ -512,6 +512,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         return AiKnowledgePage(
           searchController: _searchController,
           canManage: widget.session.hasPermission('settings.write'),
+          session: widget.session,
         );
       default:
         return AdminFeaturePlaceholder(destination: destination);

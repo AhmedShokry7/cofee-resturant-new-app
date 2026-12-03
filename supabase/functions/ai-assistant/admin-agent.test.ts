@@ -3,14 +3,45 @@ import {
   ADMIN_CAPABILITY_REGISTRY,
   type AgentTool,
   buildAgentResultCard,
+  buildExplicitCatalogSearchPlan,
+  buildExplicitProductCreationPlan,
   canonicalizeOpenRouterModel,
   createCallerRpc,
   parseOpenAiToolReply,
+  parseStructuredToolPlan,
   parseToolArguments,
+  relevantAdminTools,
   runAdminAgent,
   sanitizeAgentContinuationContext,
   selectOpenRouterProvider,
 } from "./admin-agent.ts";
+import { buildAdminAgentSystemPrompt } from "./admin-agent-prompt.ts";
+
+Deno.test("combined sales and stock prompt plans one sales read before scoped stock reads", () => {
+  const prompt = buildAdminAgentSystemPrompt(
+    {},
+    "حلل مبيعات أمريكانو ومخزونه الحالي في الفروع المصرح بها",
+  );
+  assert(prompt.includes("fetch product performance once"));
+  assert(prompt.includes("do not repeat the sales query once per branch"));
+  assert(
+    prompt.includes(
+      "Do not claim a combined analysis until both domains returned data",
+    ),
+  );
+});
+
+Deno.test("combined sales and inventory presents only the three necessary read schemas", () => {
+  const selected = relevantAdminTools(
+    [...ADMIN_CAPABILITY_REGISTRY.all()],
+    "حلل مبيعات أمريكانو ومخزونه الحالي من بيانات النظام",
+  ).map((tool) => tool.name).sort();
+  assertEquals(selected, [
+    "get_product_performance",
+    "get_product_stock",
+    "list_managed_product_branches",
+  ]);
+});
 
 Deno.test("continuation context accepts only bounded record references", () => {
   const context = sanitizeAgentContinuationContext({
@@ -1205,14 +1236,26 @@ Deno.test("product stock follow-up validates a product ID from the prior report"
   assertEquals(
     stock.beforeExecute?.(parsed, {
       product_performance: { products: [{ product_id: productId }] },
+      managed_product_branches: [{ id: branchId, is_active: true }],
     }),
     undefined,
   );
   assertEquals(
     stock.beforeExecute?.({ ...parsed, product_ids: [branchId] }, {
       product_performance: { products: [{ product_id: productId }] },
+      managed_product_branches: [{ id: branchId, is_active: true }],
     }),
     "products_must_be_resolved_from_performance_report",
+  );
+  assertEquals(
+    stock.beforeExecute?.(parsed, {
+      product_performance: { products: [{ product_id: productId }] },
+      managed_product_branches: [{
+        id: "323e4567-e89b-42d3-a456-426614174000",
+        is_active: true,
+      }],
+    }),
+    "branch_must_be_resolved_from_managed_branch_directory",
   );
   let tooManyRejected = false;
   try {
@@ -1234,11 +1277,18 @@ Deno.test("agent can use a product performance result in a dependent stock read"
   const branchId = "223e4567-e89b-42d3-a456-426614174000";
   const replies = [
     {
-      calls: [{
-        id: "call-1",
-        name: "get_product_performance",
-        arguments: "{}",
-      }],
+      calls: [
+        {
+          id: "call-1",
+          name: "get_product_performance",
+          arguments: "{}",
+        },
+        {
+          id: "call-branches",
+          name: "list_managed_product_branches",
+          arguments: "{}",
+        },
+      ],
     },
     {
       calls: [{
@@ -1260,19 +1310,180 @@ Deno.test("agent can use a product performance result in a dependent stock read"
     ask: async () => replies.shift() ?? { text: "done" },
     execute: async (tool) => {
       executed.push(tool.name);
-      return tool.name === "get_product_performance"
-        ? { products: [{ product_id: productId, units_sold: 1 }] }
-        : {
-          branch: { name_en: "Central" },
-          products: [{ name_en: "Latte", tracked: false }],
-        };
+      if (tool.name === "get_product_performance") {
+        return { products: [{ product_id: productId, units_sold: 1 }] };
+      }
+      if (tool.name === "list_managed_product_branches") {
+        return [{ id: branchId, name_en: "Central", is_active: true }];
+      }
+      return {
+        branch: { name_en: "Central" },
+        products: [{ name_en: "Latte", tracked: false }],
+      };
     },
   });
-  assertEquals(executed, ["get_product_performance", "get_product_stock"]);
+  assertEquals(executed, [
+    "get_product_performance",
+    "list_managed_product_branches",
+    "get_product_stock",
+  ]);
   assertEquals(result.trace, [
     { tool: "get_product_performance", ok: true },
+    { tool: "list_managed_product_branches", ok: true },
     { tool: "get_product_stock", ok: true },
   ]);
+});
+
+Deno.test("combined sales and inventory advances to stock after one verified sales read", async () => {
+  const productId = "123e4567-e89b-42d3-a456-426614174000";
+  const branchId = "223e4567-e89b-42d3-a456-426614174000";
+  const deliveredTools: string[][] = [];
+  const toolChoices: Array<"auto" | "required" | undefined> = [];
+  const executedTools: string[] = [];
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Analyze product sales and inventory",
+  }], {
+    ask: async (_messages, tools, options) => {
+      deliveredTools.push(tools.map((tool) => tool.name));
+      toolChoices.push(options?.toolChoice);
+      if (deliveredTools.length === 1) {
+        return {
+          calls: [{
+            id: "sales",
+            name: "get_product_performance",
+            arguments: JSON.stringify({ limit: 5 }),
+          }, {
+            id: "duplicate-sales",
+            name: "get_product_performance",
+            arguments: JSON.stringify({ limit: 20 }),
+          }, {
+            id: "branches",
+            name: "list_managed_product_branches",
+            arguments: JSON.stringify({ product_id: productId }),
+          }],
+        };
+      }
+      if (deliveredTools.length === 2) {
+        return { text: "The sales read is complete." };
+      }
+      if (deliveredTools.length === 3) {
+        return {
+          calls: [{
+            id: "stock",
+            name: "get_product_stock",
+            arguments: JSON.stringify({
+              product_ids: [productId],
+              branch_id: branchId,
+            }),
+          }],
+        };
+      }
+      return { text: "Sales and inventory were both checked." };
+    },
+    execute: async (tool) => {
+      executedTools.push(tool.name);
+      if (tool.name === "get_product_performance") {
+        return { products: [{ product_id: productId, units_sold: 4 }] };
+      }
+      if (tool.name === "list_managed_product_branches") {
+        return [{ id: branchId, name_en: "Central", is_active: true }];
+      }
+      return {
+        branch: { id: branchId, name_en: "Central" },
+        products: [{ product_id: productId, tracked: true, quantity: 7 }],
+      };
+    },
+  });
+  assertEquals(result.state, "completed");
+  assertEquals(result.trace.map((entry) => entry.tool), [
+    "get_product_performance",
+    "get_product_performance",
+    "list_managed_product_branches",
+    "get_product_stock",
+  ]);
+  assertEquals(result.trace[1].reused, true);
+  assertEquals(executedTools, [
+    "get_product_performance",
+    "list_managed_product_branches",
+    "get_product_stock",
+  ]);
+  assert(deliveredTools[2].includes("get_product_stock"));
+  assert(!deliveredTools[2].includes("get_product_performance"));
+  assertEquals(toolChoices, ["required", "required", "required", "auto"]);
+});
+
+Deno.test("combined planning reuses one branch directory then requires each missing domain", async () => {
+  const productId = "123e4567-e89b-42d3-a456-426614174000";
+  const branchId = "223e4567-e89b-42d3-a456-426614174000";
+  const toolsByTurn: string[][] = [];
+  const choices: Array<"auto" | "required" | undefined> = [];
+  const executions: string[] = [];
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Analyze product sales and inventory",
+  }], {
+    ask: async (_messages, tools, options) => {
+      toolsByTurn.push(tools.map((tool) => tool.name));
+      choices.push(options?.toolChoice);
+      if (toolsByTurn.length === 1) {
+        return {
+          calls: [
+            {
+              id: "branches",
+              name: "list_managed_product_branches",
+              arguments: "{}",
+            },
+            {
+              id: "branches-again",
+              name: "list_managed_product_branches",
+              arguments: "{}",
+            },
+          ],
+        };
+      }
+      if (toolsByTurn.length === 2) {
+        return {
+          calls: [{
+            id: "sales",
+            name: "get_product_performance",
+            arguments: "{}",
+          }],
+        };
+      }
+      if (toolsByTurn.length === 3) {
+        return {
+          calls: [{
+            id: "stock",
+            name: "get_product_stock",
+            arguments: JSON.stringify({
+              product_ids: [productId],
+              branch_id: branchId,
+            }),
+          }],
+        };
+      }
+      return { text: "Both authorized domains were read and correlated." };
+    },
+    execute: async (tool) => {
+      executions.push(tool.name);
+      if (tool.name === "list_managed_product_branches") {
+        return [{ id: branchId, name_en: "Central", is_active: true }];
+      }
+      return tool.name === "get_product_performance"
+        ? { products: [{ product_id: productId, units_sold: 4 }] }
+        : { products: [{ product_id: productId, tracked: true, quantity: 7 }] };
+    },
+  });
+  assertEquals(result.state, "completed");
+  assertEquals(executions, [
+    "list_managed_product_branches",
+    "get_product_performance",
+    "get_product_stock",
+  ]);
+  assertEquals(result.trace[1].reused, true);
+  assert(!toolsByTurn[1].includes("list_managed_product_branches"));
+  assertEquals(choices, ["required", "required", "required", "auto"]);
 });
 
 Deno.test("order, customer and coupon reads map to scoped assistant RPCs", () => {
@@ -1673,6 +1884,160 @@ Deno.test("provider response parser validates tool calls and usage", () => {
     malformed = true;
   }
   assert(malformed);
+  assertEquals(
+    parseOpenAiToolReply({
+      choices: [{ message: { content: [{ type: "text", text: "hello" }] } }],
+    }).text,
+    "hello",
+  );
+});
+
+Deno.test("structured recovery plan is strict and limited to supplied schemas", () => {
+  const search = ADMIN_AGENT_TOOLS.find((tool) =>
+    tool.name === "search_catalog"
+  )!;
+  const calls = parseStructuredToolPlan(
+    '{"version":1,"calls":[{"tool":"search_catalog","arguments":{"query":"لاتيه"}}]}',
+    [search],
+    2,
+  );
+  assertEquals(calls[0].name, "search_catalog");
+  let rejected = false;
+  try {
+    parseStructuredToolPlan(
+      '{"version":1,"calls":[{"tool":"prepare_product_creation","arguments":{"name_ar":"x"}}]}',
+      [search],
+      2,
+    );
+  } catch {
+    rejected = true;
+  }
+  assert(rejected);
+});
+
+Deno.test("malformed native tool response recovers only through validated structured plan", async () => {
+  let executed = "";
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "ابحث عن لاتيه",
+  }], {
+    ask: async () => {
+      throw new Error("invalid_provider_response");
+    },
+    askStructuredPlan: async () => ({
+      text:
+        '{"version":1,"calls":[{"tool":"search_catalog","arguments":{"query":"لاتيه"}}]}',
+    }),
+    execute: async (tool) => {
+      executed = tool.name;
+      return { products: [], categories: [] };
+    },
+  });
+  assertEquals(executed, "search_catalog");
+  assertEquals(result.trace[0], { tool: "search_catalog", ok: true });
+});
+
+Deno.test("explicit product preview recovery resolves category from verified catalog data", () => {
+  const tools = ADMIN_AGENT_TOOLS.filter((tool) =>
+    ["search_catalog", "prepare_product_creation"].includes(tool.name)
+  );
+  const messages = [{
+    role: "user" as const,
+    content:
+      'جهز معاينة فقط لإنشاء منتج اختبار باسم "AI_TEST_ONLY_123" والاسم العربي "اختبار الوكيل 123"، بسعر 1 ريال، ضمن فئة "اختبار مرحلي 1.3 (غير نشط)".',
+  }];
+  const search = buildExplicitProductCreationPlan(messages, tools, {});
+  assertEquals(search?.[0].name, "search_catalog");
+  const preview = buildExplicitProductCreationPlan(messages, tools, {
+    catalog_search: {
+      products: [],
+      categories: [{
+        id: "123e4567-e89b-42d3-a456-426614174000",
+        name_ar: "اختبار مرحلي 1.3 (غير نشط)",
+        name_en: "PHASE 1.3 TEST ONLY - INACTIVE",
+      }],
+    },
+  });
+  assertEquals(preview?.[0].name, "prepare_product_creation");
+  assertEquals(
+    JSON.parse(preview![0].arguments).category_id,
+    "123e4567-e89b-42d3-a456-426614174000",
+  );
+});
+
+Deno.test("deterministic Arabic catalog search extracts only the requested search term", () => {
+  const search = ADMIN_AGENT_TOOLS.filter((tool) =>
+    tool.name === "search_catalog"
+  );
+  const result = buildExplicitCatalogSearchPlan([
+    {
+      role: "user",
+      content: "تحقق من عدم وجود المنتج AI_TEST_CANCEL_ONLY_123 في الكتالوج",
+    },
+  ], search);
+  assertEquals(JSON.parse(result![0].arguments), {
+    query: "AI_TEST_CANCEL_ONLY_123",
+  });
+  assertEquals(
+    buildExplicitCatalogSearchPlan([
+      { role: "user", content: "help me think about products" },
+    ], search),
+    null,
+  );
+});
+
+Deno.test("rate limit is not retried through the structured recovery path", async () => {
+  let fallbacks = 0;
+  const result = await runAdminAgent(
+    [{ role: "user", content: "Show sales" }],
+    {
+      ask: async () => {
+        throw new Error("provider_http_429");
+      },
+      askStructuredPlan: async () => {
+        fallbacks++;
+        return { text: "{}" };
+      },
+      execute: async () => null,
+    },
+  );
+  assertEquals(fallbacks, 0);
+  assertEquals(result.state, "blocked");
+  assertEquals(result.trace[0], { tool: "provider_rate_limited", ok: false });
+});
+
+Deno.test("explicit product preview can recover deterministically after rate limit", async () => {
+  const tools = ADMIN_AGENT_TOOLS.filter((tool) =>
+    ["search_catalog", "prepare_product_creation"].includes(tool.name)
+  );
+  const messages = [{
+    role: "user" as const,
+    content:
+      'جهز معاينة فقط لإنشاء منتج اختبار باسم "AI_TEST_ONLY_123" والاسم العربي "اختبار الوكيل 123"، بسعر 1 ريال، ضمن فئة "اختبار مرحلي 1.3 (غير نشط)".',
+  }];
+  const result = await runAdminAgent(messages, {
+    ask: async () => {
+      throw new Error("provider_http_429");
+    },
+    deterministicPlan: (history, offered, context) =>
+      buildExplicitProductCreationPlan(history, offered, context),
+    execute: async (tool) =>
+      tool.name === "search_catalog"
+        ? {
+          total: 0,
+          products: [],
+          categories: [{
+            id: "123e4567-e89b-42d3-a456-426614174000",
+            name_ar: "اختبار مرحلي 1.3 (غير نشط)",
+          }],
+        }
+        : { preview_id: "preview-only" },
+  });
+  assertEquals(result.pendingConfirmation !== undefined, true);
+  assertEquals(result.trace.map((entry) => entry.tool), [
+    "search_catalog",
+    "prepare_product_creation",
+  ]);
 });
 
 Deno.test("RPC execution uses only the registered procedure and mapped arguments", async () => {
@@ -2239,6 +2604,161 @@ Deno.test("provider failure after a read preserves its result as partial work", 
   assert(!JSON.stringify(result).includes("upstream secret"));
 });
 
+Deno.test("catalog tool context is compact while the verified card remains intact", async () => {
+  let asks = 0;
+  let compactReply = "";
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Find Americano in the product catalog",
+  }], {
+    ask: async (messages) => {
+      if (++asks === 1) {
+        return {
+          calls: [{
+            id: "catalog-1",
+            name: "search_catalog",
+            arguments: JSON.stringify({ query: "Americano" }),
+          }],
+        };
+      }
+      compactReply = messages.find((message) =>
+        message.role === "tool"
+      )?.content ?? "";
+      return { text: "I found the matching product." };
+    },
+    execute: async () => ({
+      total: 1,
+      truncated: false,
+      products: [{
+        product_id: "product-123",
+        name_en: "Americano",
+        base_price: 12,
+        category_name_en: "Coffee",
+        description_en:
+          "private long description that should not enter reasoning context",
+      }],
+    }),
+  });
+  assertEquals(result.state, "completed");
+  assert(compactReply.includes("product-123"));
+  assert(compactReply.includes("Americano"));
+  assert(!compactReply.includes("private long description"));
+  const cardData = result.resultCards[0].data as {
+    products: Array<Record<string, unknown>>;
+  };
+  assertEquals(cardData.products[0].name_en, "Americano");
+});
+
+Deno.test("truncated provider final answer cannot claim completed work", async () => {
+  let asks = 0;
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Summarize orders",
+  }], {
+    ask: async () => {
+      if (++asks === 1) {
+        return {
+          calls: [{ id: "read-1", name: "get_order_metrics", arguments: "{}" }],
+        };
+      }
+      throw new Error("provider_output_truncated");
+    },
+    execute: async () => ({ orders: 7 }),
+  });
+  assertEquals(result.state, "partially_completed");
+  assertEquals(result.trace, [
+    { tool: "get_order_metrics", ok: true },
+    { tool: "provider_output_truncated", ok: false },
+  ]);
+  assertEquals(result.resultCards[0].data.metrics, { orders: 7 });
+  assert(result.text.startsWith("Only part of the request completed."));
+});
+
+Deno.test("agent reuses duplicate read results and exposes bounded execution progress", async () => {
+  let asks = 0;
+  let executions = 0;
+  let progressVisible = false;
+  const repeated = {
+    id: "catalog-a",
+    name: "search_catalog",
+    arguments: JSON.stringify({ query: "Americano" }),
+  };
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Find Americano in the catalog",
+  }], {
+    ask: async (messages) => {
+      asks++;
+      if (asks === 1) {
+        return { calls: [repeated, { ...repeated, id: "catalog-b" }] };
+      }
+      if (asks === 2) {
+        progressVisible = messages.some((message) =>
+          message.role === "system" &&
+          message.content.includes("verified read tools: search_catalog") &&
+          message.content.includes(
+            "Do not repeat a read with the same arguments",
+          )
+        );
+        return { calls: [{ ...repeated, id: "catalog-c" }] };
+      }
+      return { text: "I found the authorized catalog result." };
+    },
+    execute: async () => {
+      executions++;
+      return {
+        total: 1,
+        products: [{ id: "product-1", name_en: "Americano", base_price: 12 }],
+      };
+    },
+  });
+  assertEquals(result.state, "completed");
+  assertEquals(executions, 1);
+  assertEquals(progressVisible, true);
+  assertEquals(result.resultCards.length, 1);
+  assertEquals(result.trace, [
+    { tool: "search_catalog", ok: true },
+    { tool: "search_catalog", ok: true, reused: true },
+    { tool: "search_catalog", ok: true, reused: true },
+  ]);
+});
+
+Deno.test("combined sales and inventory cannot complete without both read domains", async () => {
+  let asks = 0;
+  let requiredAfterPrematureAnswer = false;
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Analyze Americano sales and current inventory",
+  }], {
+    ask: async (_messages, _tools, options) => {
+      asks++;
+      if (asks === 2) {
+        requiredAfterPrematureAnswer = options?.toolChoice === "required";
+      }
+      return asks === 1
+        ? {
+          calls: [{
+            id: "sales",
+            name: "get_product_performance",
+            arguments: "{}",
+          }],
+        }
+        : { text: "Sales and inventory are both confirmed." };
+    },
+    execute: async () => ({
+      products: [{ name_en: "Americano", units_sold: 3 }],
+    }),
+    maxIterations: 2,
+  });
+  assertEquals(result.state, "partially_completed");
+  assertEquals(result.trace.at(-1), {
+    tool: "required_sales_inventory_evidence_missing",
+    ok: false,
+  });
+  assertEquals(requiredAfterPrematureAnswer, true);
+  assert(result.text.startsWith("Only part of the request completed."));
+});
+
 Deno.test("planning limit keeps successful reads and refuses completion claims", async () => {
   const result = await runAdminAgent([{
     role: "user",
@@ -2322,7 +2842,7 @@ Deno.test("model-selected write schemas keep reads and replan an omitted write",
   assert(!shownTools[0].includes("prepare_product_creation"));
   assert(shownTools[1].includes("prepare_product_creation"));
   assertEquals(executed, false);
-  assertEquals(reportedUsage, true);
+  assertEquals(reportedUsage, false);
   assertEquals(result.state, "blocked");
   assertEquals(result.trace[0], {
     tool: "prepare_product_creation",
@@ -2332,7 +2852,7 @@ Deno.test("model-selected write schemas keep reads and replan an omitted write",
 
 Deno.test("invalid write selection falls back to the reviewed full registry", async () => {
   let shownTools: string[] = [];
-  await runAdminAgent([{ role: "user", content: "Help" }], {
+  await runAdminAgent([{ role: "user", content: "Prepare a product" }], {
     selectWriteTools: async () => ({ names: ["run_sql"] }),
     ask: async (_messages, tools) => {
       shownTools = tools.map((tool) => tool.name);
@@ -3584,7 +4104,10 @@ Deno.test("independent registered read calls execute concurrently", async () => 
   let active = 0;
   let maximumActive = 0;
   let asks = 0;
-  await runAdminAgent([{ role: "user", content: "Compare sales and orders" }], {
+  await runAdminAgent([{
+    role: "user",
+    content: "Compare order and payment metrics",
+  }], {
     ask: async () =>
       ++asks === 1
         ? {
@@ -3644,4 +4167,41 @@ Deno.test("agent stops at the configured execution bound", async () => {
     ok: false,
   });
   assertEquals(attempts, 1);
+});
+
+Deno.test("read-only diagnostics never expose write-preview tools", async () => {
+  let offered: AgentTool[] = [];
+  let executed: string | undefined;
+  const result = await runAdminAgent(
+    [{ role: "user", content: "Create a product named Test" }],
+    {
+      readOnlyDiagnostic: true,
+      maxIterations: 1,
+      ask: async (_messages, tools) => {
+        offered = tools;
+        const search = tools.find((tool) => tool.name === "search_catalog");
+        if (!search) throw new Error("search_catalog_missing");
+        return {
+          calls: [
+            {
+              id: "diagnostic-read",
+              name: search.name,
+              arguments: JSON.stringify({ query: "Test" }),
+            },
+          ],
+        };
+      },
+      execute: async (tool) => {
+        executed = tool.name;
+        return { products: [] };
+      },
+    },
+  );
+  assertEquals(offered.length > 0, true);
+  assertEquals(offered.every((tool) => tool.risk === "read_only"), true);
+  assertEquals(executed, "search_catalog");
+  assertEquals(
+    result.trace.some((step) => step.tool.includes("prepare_")),
+    false,
+  );
 });

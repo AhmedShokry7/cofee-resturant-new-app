@@ -38,6 +38,12 @@ class _ProductReviewsView extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<ProductReviewsCubit, ProductReviewsState>(
       builder: (context, state) {
+        // Don't reserve space for reviews when the product has none.
+        if (state.status == ProductReviewsStatus.ready &&
+            state.summary.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
         final isArabic = AppLocale.instance.isArabic;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,8 +77,6 @@ class _ProductReviewsView extends StatelessWidget {
                 message: S.reviewsLoadFailed,
                 onRetry: () => context.read<ProductReviewsCubit>().load(),
               ),
-              ProductReviewsStatus.ready when state.summary.isEmpty =>
-                const _EmptyReviews(),
               ProductReviewsStatus.ready => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -349,45 +353,6 @@ class _LoadMore extends StatelessWidget {
       message: state.loadMoreFailed ? S.reviewsLoadFailed : null,
       actionLabel: state.loadMoreFailed ? S.retry : S.loadMore,
       onRetry: () => context.read<ProductReviewsCubit>().loadMore(),
-    );
-  }
-}
-
-class _EmptyReviews extends StatelessWidget {
-  const _EmptyReviews();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColor.cardSurface,
-        borderRadius: BorderRadius.circular(AppRadius.r16),
-        border: Border.all(color: AppColor.borderColor),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            AppIcons.star,
-            size: AppSizes.px26,
-            color: AppColor.lightGreyColor,
-          ),
-          SizedBox(height: AppSpacing.xs),
-          Text(
-            S.noReviewsYet,
-            style: AppFonts.semiBold14(context),
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: AppSizes.px2),
-          Text(
-            S.noReviewsHint,
-            style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
     );
   }
 }

@@ -7,11 +7,12 @@ import 'package:new_coffee/features/auth/presentation/views/widgets/otp_page_bod
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
 
 class OtpPage extends StatelessWidget {
-  const OtpPage({super.key, required this.phone});
+  const OtpPage({super.key, required this.phone, this.isPhoneChange = false});
 
   static const routeName = "otpRoute";
 
   final String phone;
+  final bool isPhoneChange;
 
   @override
   Widget build(BuildContext context) {
@@ -19,8 +20,15 @@ class OtpPage extends StatelessWidget {
       appBar: AppBar(leading: const AppBackButton()),
       body: BlocProvider(
         create: (context) => PhoneAuthCubit(context.read<AuthRepository>()),
-        child: OtpPageBody(phone: phone),
+        child: OtpPageBody(phone: phone, isPhoneChange: isPhoneChange),
       ),
     );
   }
+}
+
+class OtpPageArgs {
+  const OtpPageArgs.phoneChange(this.phone) : isPhoneChange = true;
+
+  final String phone;
+  final bool isPhoneChange;
 }

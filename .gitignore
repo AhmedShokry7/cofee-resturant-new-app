@@ -78,6 +78,8 @@ android/key.properties
 # Scratch output from analyze/test runs
 tool_output/
 .tmp/
+**/.dart-analysis-state/
+.tool-appdata/
 
 # Local verification tools (for example an isolated Supabase CLI binary).
 .tools/
