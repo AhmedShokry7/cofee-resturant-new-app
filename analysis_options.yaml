@@ -9,6 +9,9 @@
 # packages, and plugins designed to encourage good coding practices.
 include: package:flutter_lints/flutter.yaml
 
+plugins:
+  design_token_lints: ^0.4.0
+
 analyzer:
   exclude:
     - build/**

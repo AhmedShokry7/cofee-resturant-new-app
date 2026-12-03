@@ -108,9 +108,10 @@ class _LiveAiDiagnosticsWorkspaceState
       final sources = task['planningSources'] is List
           ? (task['planningSources'] as List).whereType<String>().toList()
           : const <String>[];
-      final providerFailures = (diagnostics['providerFailures'] as List?)
-          ?.whereType<String>()
-          .toList(growable: false) ??
+      final providerFailures =
+          (diagnostics['providerFailures'] as List?)
+              ?.whereType<String>()
+              .toList(growable: false) ??
           const <String>[];
       if (providerFailures.contains('provider_output_truncated')) {
         throw _DiagnosticFailure(
@@ -182,7 +183,16 @@ class _LiveAiDiagnosticsWorkspaceState
       });
     } on FunctionException catch (failure) {
       if (!mounted) return;
-      setState(() => _error = _classifyFunctionFailure(failure));
+      final code = _classifyFunctionFailure(failure);
+      setState(() {
+        _error = code;
+        if (_telemetry['providerPolicies'] is List) {
+          _reply = AppLocale.instance.isArabic
+              ? 'لم يُرسل أي طلب استدلال: لا يوجد مسار مجاني مستوفٍ لشروط الخصوصية حاليًا.'
+              : 'No inference was sent: no zero-cost route currently satisfies its privacy requirements.';
+          _task = const <String, dynamic>{};
+        }
+      });
     } on AuthException {
       if (!mounted) return;
       setState(() {
@@ -296,6 +306,9 @@ class _LiveAiDiagnosticsWorkspaceState
         : null;
     if (details is Map && details['correlationId'] is String) {
       _telemetry = {'correlationId': details['correlationId']};
+    }
+    if (details is Map && details['diagnostics'] is Map) {
+      _telemetry = Map<String, dynamic>.from(details['diagnostics'] as Map);
     }
     const allowed = {
       'diagnostic_permission_denied',
@@ -556,7 +569,20 @@ class _LiveAiDiagnosticsWorkspaceState
             .join(', ') ??
         '';
     final metrics = <String>[
+      if (_telemetry['configuredRoutes'] is List)
+        'Configured routes: ${(_telemetry['configuredRoutes'] as List).whereType<Map>().map((row) => '${row['provider']}/${row['model']}').join(', ')}',
+      if (_telemetry['effectiveRuntimeRoute'] is Map)
+        'Effective route: ${(_telemetry['effectiveRuntimeRoute'] as Map)['provider']}/${(_telemetry['effectiveRuntimeRoute'] as Map)['model']}',
+      if (_telemetry['privacyProtectionStatus'] is String)
+        'Privacy protection: ${_telemetry['privacyProtectionStatus']}',
+      if (_telemetry['providerPolicies'] is List)
+        'Provider policy status: ${(_telemetry['providerPolicies'] as List).whereType<Map>().map((row) => '${row['provider']}: ${row['status']}${row['acknowledgmentRecorded'] == false || row['businessDataAcknowledgmentRecorded'] == false || (row['acknowledgmentsRecorded'] is List && (row['acknowledgmentsRecorded'] as List).contains(false)) ? ' (acknowledgment required)' : ''}').join(', ')}',
       '${_telemetry['provider'] ?? 'provider unknown'} · $model',
+      if (_telemetry['providerRoutesTried'] is List &&
+          (_telemetry['providerRoutesTried'] as List).isNotEmpty)
+        'Routes tried: ${(_telemetry['providerRoutesTried'] as List).whereType<String>().join(', ')}',
+      if (_telemetry['providerAvailability'] is List)
+        'Route status: ${(_telemetry['providerAvailability'] as List).whereType<Map>().map((row) => '${row['provider']}/${row['model']}: ${row['available'] == true ? 'available' : 'cooldown ${row['cooldownSeconds'] ?? '?'}s'}').join(', ')}',
       '${_telemetry['inferenceCount'] ?? 0} requests · ${_telemetry['latencyMs'] ?? 0} ms',
       if (_telemetry['totalTokens'] is num)
         '${_telemetry['totalTokens']} tokens',

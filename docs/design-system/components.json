@@ -1,0 +1,2462 @@
+[
+  {
+    "name": "AnimatedAddToCartButton",
+    "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
+    "line": 110,
+    "area": "shared"
+  },
+  {
+    "name": "AnimatedAddToCartIconButton",
+    "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
+    "line": 157,
+    "area": "shared"
+  },
+  {
+    "name": "_AddToCartButtonVisual",
+    "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
+    "line": 204,
+    "area": "shared"
+  },
+  {
+    "name": "_AddingIcon",
+    "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
+    "line": 341,
+    "area": "shared"
+  },
+  {
+    "name": "AppBackButton",
+    "file": "lib/shared/widgets/app_back_button.dart",
+    "line": 15,
+    "area": "shared"
+  },
+  {
+    "name": "AppIcon",
+    "file": "lib/shared/widgets/app_icon.dart",
+    "line": 11,
+    "area": "shared"
+  },
+  {
+    "name": "AuthGuard",
+    "file": "lib/shared/widgets/auth_guard.dart",
+    "line": 13,
+    "area": "shared"
+  },
+  {
+    "name": "AuthRequiredView",
+    "file": "lib/shared/widgets/auth_guard.dart",
+    "line": 29,
+    "area": "shared"
+  },
+  {
+    "name": "AuthMessageDialog",
+    "file": "lib/shared/widgets/auth_message_dialog.dart",
+    "line": 12,
+    "area": "shared"
+  },
+  {
+    "name": "CurrencyIcon",
+    "file": "lib/shared/widgets/currency_icon.dart",
+    "line": 14,
+    "area": "shared"
+  },
+  {
+    "name": "CustomBtn",
+    "file": "lib/shared/widgets/custom_btn.dart",
+    "line": 10,
+    "area": "shared"
+  },
+  {
+    "name": "CustomTextButton",
+    "file": "lib/shared/widgets/custom_btn.dart",
+    "line": 210,
+    "area": "shared"
+  },
+  {
+    "name": "CustomFilledButton",
+    "file": "lib/shared/widgets/custom_btn.dart",
+    "line": 274,
+    "area": "shared"
+  },
+  {
+    "name": "CustomOutlinedButton",
+    "file": "lib/shared/widgets/custom_btn.dart",
+    "line": 369,
+    "area": "shared"
+  },
+  {
+    "name": "CustomIconButton",
+    "file": "lib/shared/widgets/custom_btn.dart",
+    "line": 432,
+    "area": "shared"
+  },
+  {
+    "name": "CustomTextFormField",
+    "file": "lib/shared/widgets/custom_text_form_field.dart",
+    "line": 11,
+    "area": "shared"
+  },
+  {
+    "name": "DbImage",
+    "file": "lib/shared/widgets/db_image.dart",
+    "line": 17,
+    "area": "shared"
+  },
+  {
+    "name": "_UnavailableDbImage",
+    "file": "lib/shared/widgets/db_image.dart",
+    "line": 140,
+    "area": "shared"
+  },
+  {
+    "name": "DbNetworkImage",
+    "file": "lib/shared/widgets/db_image_network.dart",
+    "line": 22,
+    "area": "shared"
+  },
+  {
+    "name": "_UnavailableDbImage",
+    "file": "lib/shared/widgets/db_image_network_cached_impl.dart",
+    "line": 53,
+    "area": "shared"
+  },
+  {
+    "name": "DesignPageSectionsAbove",
+    "file": "lib/shared/widgets/design_page_sections.dart",
+    "line": 19,
+    "area": "shared"
+  },
+  {
+    "name": "DesignPageSectionsInline",
+    "file": "lib/shared/widgets/design_page_sections.dart",
+    "line": 122,
+    "area": "shared"
+  },
+  {
+    "name": "DesignText",
+    "file": "lib/shared/widgets/design_text.dart",
+    "line": 9,
+    "area": "shared"
+  },
+  {
+    "name": "EmptyState",
+    "file": "lib/shared/widgets/empty_state.dart",
+    "line": 9,
+    "area": "shared"
+  },
+  {
+    "name": "LabeledValueRow",
+    "file": "lib/shared/widgets/labeled_value_row.dart",
+    "line": 10,
+    "area": "shared"
+  },
+  {
+    "name": "PageTitle",
+    "file": "lib/shared/widgets/page_title.dart",
+    "line": 7,
+    "area": "shared"
+  },
+  {
+    "name": "PriceLabel",
+    "file": "lib/shared/widgets/price_label.dart",
+    "line": 14,
+    "area": "shared"
+  },
+  {
+    "name": "PrimaryBottomBar",
+    "file": "lib/shared/widgets/primary_bottom_bar.dart",
+    "line": 9,
+    "area": "shared"
+  },
+  {
+    "name": "RefreshOnReturn",
+    "file": "lib/shared/widgets/refresh_on_return.dart",
+    "line": 7,
+    "area": "shared"
+  },
+  {
+    "name": "SearchTextField",
+    "file": "lib/shared/widgets/search_text_field.dart",
+    "line": 10,
+    "area": "shared"
+  },
+  {
+    "name": "SelectionRadio",
+    "file": "lib/shared/widgets/selection_radio.dart",
+    "line": 6,
+    "area": "shared"
+  },
+  {
+    "name": "SheetHandle",
+    "file": "lib/shared/widgets/sheet_handle.dart",
+    "line": 10,
+    "area": "shared"
+  },
+  {
+    "name": "ProductCardSkeleton",
+    "file": "lib/shared/widgets/shimmer/catalog_skeletons.dart",
+    "line": 16,
+    "area": "shared"
+  },
+  {
+    "name": "ProductsGridSkeleton",
+    "file": "lib/shared/widgets/shimmer/catalog_skeletons.dart",
+    "line": 98,
+    "area": "shared"
+  },
+  {
+    "name": "ProductsCarouselSkeleton",
+    "file": "lib/shared/widgets/shimmer/catalog_skeletons.dart",
+    "line": 132,
+    "area": "shared"
+  },
+  {
+    "name": "BundleCardSkeleton",
+    "file": "lib/shared/widgets/shimmer/catalog_skeletons.dart",
+    "line": 191,
+    "area": "shared"
+  },
+  {
+    "name": "BundlesCarouselSkeleton",
+    "file": "lib/shared/widgets/shimmer/catalog_skeletons.dart",
+    "line": 236,
+    "area": "shared"
+  },
+  {
+    "name": "BundleListTileSkeleton",
+    "file": "lib/shared/widgets/shimmer/catalog_skeletons.dart",
+    "line": 272,
+    "area": "shared"
+  },
+  {
+    "name": "BundleListSkeleton",
+    "file": "lib/shared/widgets/shimmer/catalog_skeletons.dart",
+    "line": 315,
+    "area": "shared"
+  },
+  {
+    "name": "CategoryTabsSkeleton",
+    "file": "lib/shared/widgets/shimmer/catalog_skeletons.dart",
+    "line": 333,
+    "area": "shared"
+  },
+  {
+    "name": "CategoryCircleItemSkeleton",
+    "file": "lib/shared/widgets/shimmer/catalog_skeletons.dart",
+    "line": 369,
+    "area": "shared"
+  },
+  {
+    "name": "HomeCategoriesSkeleton",
+    "file": "lib/shared/widgets/shimmer/catalog_skeletons.dart",
+    "line": 392,
+    "area": "shared"
+  },
+  {
+    "name": "BannerSkeleton",
+    "file": "lib/shared/widgets/shimmer/catalog_skeletons.dart",
+    "line": 443,
+    "area": "shared"
+  },
+  {
+    "name": "ProductDetailsSkeleton",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 13,
+    "area": "shared"
+  },
+  {
+    "name": "BundleDetailsSkeleton",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 162,
+    "area": "shared"
+  },
+  {
+    "name": "OrderCardSkeleton",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 249,
+    "area": "shared"
+  },
+  {
+    "name": "OrdersSkeleton",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 296,
+    "area": "shared"
+  },
+  {
+    "name": "CartLinesSkeleton",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 318,
+    "area": "shared"
+  },
+  {
+    "name": "_CartLineTileSkeleton",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 336,
+    "area": "shared"
+  },
+  {
+    "name": "NotificationTileSkeleton",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 386,
+    "area": "shared"
+  },
+  {
+    "name": "NotificationsSkeleton",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 440,
+    "area": "shared"
+  },
+  {
+    "name": "CouponCardSkeleton",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 458,
+    "area": "shared"
+  },
+  {
+    "name": "CouponsLoadingView",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 517,
+    "area": "shared"
+  },
+  {
+    "name": "RewardCardSkeleton",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 540,
+    "area": "shared"
+  },
+  {
+    "name": "LoyaltyLoadingView",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 587,
+    "area": "shared"
+  },
+  {
+    "name": "TrackTimelineSkeleton",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 636,
+    "area": "shared"
+  },
+  {
+    "name": "FaqLoadingView",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 679,
+    "area": "shared"
+  },
+  {
+    "name": "PolicyLoadingView",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 721,
+    "area": "shared"
+  },
+  {
+    "name": "CategoriesLoadingView",
+    "file": "lib/shared/widgets/shimmer/page_skeletons.dart",
+    "line": 753,
+    "area": "shared"
+  },
+  {
+    "name": "Shimmer",
+    "file": "lib/shared/widgets/shimmer/shimmer.dart",
+    "line": 36,
+    "area": "shared"
+  },
+  {
+    "name": "ShimmerBox",
+    "file": "lib/shared/widgets/shimmer/shimmer.dart",
+    "line": 117,
+    "area": "shared"
+  },
+  {
+    "name": "ShimmerLine",
+    "file": "lib/shared/widgets/shimmer/shimmer.dart",
+    "line": 152,
+    "area": "shared"
+  },
+  {
+    "name": "ShimmerCircle",
+    "file": "lib/shared/widgets/shimmer/shimmer.dart",
+    "line": 183,
+    "area": "shared"
+  },
+  {
+    "name": "SkipBtn",
+    "file": "lib/shared/widgets/skip_btn.dart",
+    "line": 21,
+    "area": "shared"
+  },
+  {
+    "name": "AddressesPage",
+    "file": "lib/features/addresses/presentation/views/addresses_page.dart",
+    "line": 22,
+    "area": "addresses"
+  },
+  {
+    "name": "_AddressesView",
+    "file": "lib/features/addresses/presentation/views/addresses_page.dart",
+    "line": 45,
+    "area": "addresses"
+  },
+  {
+    "name": "_AddAddressButton",
+    "file": "lib/features/addresses/presentation/views/addresses_page.dart",
+    "line": 171,
+    "area": "addresses"
+  },
+  {
+    "name": "AddressFormPage",
+    "file": "lib/features/addresses/presentation/views/address_form_page.dart",
+    "line": 15,
+    "area": "addresses"
+  },
+  {
+    "name": "AddressFormBody",
+    "file": "lib/features/addresses/presentation/views/widgets/address_form_body.dart",
+    "line": 21,
+    "area": "addresses"
+  },
+  {
+    "name": "AssistantMemoryPage",
+    "file": "lib/features/assistant/presentation/views/assistant_memory_page.dart",
+    "line": 24,
+    "area": "assistant"
+  },
+  {
+    "name": "_AssistantMemoryView",
+    "file": "lib/features/assistant/presentation/views/assistant_memory_page.dart",
+    "line": 44,
+    "area": "assistant"
+  },
+  {
+    "name": "AssistantPage",
+    "file": "lib/features/assistant/presentation/views/assistant_page.dart",
+    "line": 54,
+    "area": "assistant"
+  },
+  {
+    "name": "_AssistantView",
+    "file": "lib/features/assistant/presentation/views/assistant_page.dart",
+    "line": 123,
+    "area": "assistant"
+  },
+  {
+    "name": "_AssistantConversationSavedNotice",
+    "file": "lib/features/assistant/presentation/views/assistant_page.dart",
+    "line": 298,
+    "area": "assistant"
+  },
+  {
+    "name": "AssistantActionChip",
+    "file": "lib/features/assistant/presentation/views/widgets/assistant_action_chip.dart",
+    "line": 15,
+    "area": "assistant"
+  },
+  {
+    "name": "AssistantMessageBubble",
+    "file": "lib/features/assistant/presentation/views/widgets/assistant_bubbles.dart",
+    "line": 15,
+    "area": "assistant"
+  },
+  {
+    "name": "AssistantTypingBubble",
+    "file": "lib/features/assistant/presentation/views/widgets/assistant_bubbles.dart",
+    "line": 37,
+    "area": "assistant"
+  },
+  {
+    "name": "_AssistantBubbleShell",
+    "file": "lib/features/assistant/presentation/views/widgets/assistant_bubbles.dart",
+    "line": 50,
+    "area": "assistant"
+  },
+  {
+    "name": "AssistantFeedbackRow",
+    "file": "lib/features/assistant/presentation/views/widgets/assistant_feedback_row.dart",
+    "line": 16,
+    "area": "assistant"
+  },
+  {
+    "name": "AssistantHistoryDrawer",
+    "file": "lib/features/assistant/presentation/views/widgets/assistant_history_drawer.dart",
+    "line": 18,
+    "area": "assistant"
+  },
+  {
+    "name": "AssistantChatRow",
+    "file": "lib/features/assistant/presentation/views/widgets/assistant_history_drawer.dart",
+    "line": 122,
+    "area": "assistant"
+  },
+  {
+    "name": "AssistantInputBar",
+    "file": "lib/features/assistant/presentation/views/widgets/assistant_input_bar.dart",
+    "line": 13,
+    "area": "assistant"
+  },
+  {
+    "name": "AssistantMemoryRow",
+    "file": "lib/features/assistant/presentation/views/widgets/assistant_memory_row.dart",
+    "line": 12,
+    "area": "assistant"
+  },
+  {
+    "name": "AssistantProductList",
+    "file": "lib/features/assistant/presentation/views/widgets/assistant_product_list.dart",
+    "line": 22,
+    "area": "assistant"
+  },
+  {
+    "name": "AssistantFab",
+    "file": "lib/features/assistant/presentation/widgets/assistant_fab.dart",
+    "line": 22,
+    "area": "assistant"
+  },
+  {
+    "name": "_AssistantFabView",
+    "file": "lib/features/assistant/presentation/widgets/assistant_fab.dart",
+    "line": 38,
+    "area": "assistant"
+  },
+  {
+    "name": "AssistantSourceList",
+    "file": "lib/features/assistant/presentation/widgets/assistant_sources.dart",
+    "line": 21,
+    "area": "assistant"
+  },
+  {
+    "name": "AuthPage",
+    "file": "lib/features/auth/presentation/views/auth_page.dart",
+    "line": 12,
+    "area": "auth"
+  },
+  {
+    "name": "EmailAuthPage",
+    "file": "lib/features/auth/presentation/views/email_auth_page.dart",
+    "line": 11,
+    "area": "auth"
+  },
+  {
+    "name": "EmailOtpPage",
+    "file": "lib/features/auth/presentation/views/email_otp_page.dart",
+    "line": 11,
+    "area": "auth"
+  },
+  {
+    "name": "ForgetPasswordPage",
+    "file": "lib/features/auth/presentation/views/forget_password_page.dart",
+    "line": 9,
+    "area": "auth"
+  },
+  {
+    "name": "OtpPage",
+    "file": "lib/features/auth/presentation/views/otp_page.dart",
+    "line": 9,
+    "area": "auth"
+  },
+  {
+    "name": "PhoneAuthPage",
+    "file": "lib/features/auth/presentation/views/phone_auth_page.dart",
+    "line": 10,
+    "area": "auth"
+  },
+  {
+    "name": "ResetPasswordPage",
+    "file": "lib/features/auth/presentation/views/reset_password_page.dart",
+    "line": 9,
+    "area": "auth"
+  },
+  {
+    "name": "SignUpPage",
+    "file": "lib/features/auth/presentation/views/sign_up_page.dart",
+    "line": 8,
+    "area": "auth"
+  },
+  {
+    "name": "AuthSocialLogin",
+    "file": "lib/features/auth/presentation/views/widgets/auth_social_login.dart",
+    "line": 14,
+    "area": "auth"
+  },
+  {
+    "name": "_ChoiceTile",
+    "file": "lib/features/auth/presentation/views/widgets/auth_social_login.dart",
+    "line": 68,
+    "area": "auth"
+  },
+  {
+    "name": "AuthSwitchPrompt",
+    "file": "lib/features/auth/presentation/views/widgets/auth_switch_prompt.dart",
+    "line": 7,
+    "area": "auth"
+  },
+  {
+    "name": "EmailAuthPageBody",
+    "file": "lib/features/auth/presentation/views/widgets/email_auth_page_body.dart",
+    "line": 19,
+    "area": "auth"
+  },
+  {
+    "name": "EmailOtpPageBody",
+    "file": "lib/features/auth/presentation/views/widgets/email_otp_page_body.dart",
+    "line": 17,
+    "area": "auth"
+  },
+  {
+    "name": "ForgetPasswordPageBody",
+    "file": "lib/features/auth/presentation/views/widgets/forget_password_page_body.dart",
+    "line": 21,
+    "area": "auth"
+  },
+  {
+    "name": "LoginPageBody",
+    "file": "lib/features/auth/presentation/views/widgets/login_page_body.dart",
+    "line": 25,
+    "area": "auth"
+  },
+  {
+    "name": "OtpCodeInput",
+    "file": "lib/features/auth/presentation/views/widgets/otp_code_input.dart",
+    "line": 64,
+    "area": "auth"
+  },
+  {
+    "name": "OtpPageBody",
+    "file": "lib/features/auth/presentation/views/widgets/otp_page_body.dart",
+    "line": 17,
+    "area": "auth"
+  },
+  {
+    "name": "PhoneAuthPageBody",
+    "file": "lib/features/auth/presentation/views/widgets/phone_auth_page_body.dart",
+    "line": 20,
+    "area": "auth"
+  },
+  {
+    "name": "ResetPasswordPageBody",
+    "file": "lib/features/auth/presentation/views/widgets/reset_password_page_body.dart",
+    "line": 18,
+    "area": "auth"
+  },
+  {
+    "name": "SignUpPageBody",
+    "file": "lib/features/auth/presentation/views/widgets/sign_up_page_body.dart",
+    "line": 24,
+    "area": "auth"
+  },
+  {
+    "name": "BranchSelector",
+    "file": "lib/features/branch/presentation/views/widgets/branch_selector.dart",
+    "line": 17,
+    "area": "branch"
+  },
+  {
+    "name": "BundleDetailsPage",
+    "file": "lib/features/bundles/presentation/views/bundle_details_page.dart",
+    "line": 20,
+    "area": "bundles"
+  },
+  {
+    "name": "_BundleDetailsBody",
+    "file": "lib/features/bundles/presentation/views/bundle_details_page.dart",
+    "line": 109,
+    "area": "bundles"
+  },
+  {
+    "name": "_PriceRow",
+    "file": "lib/features/bundles/presentation/views/bundle_details_page.dart",
+    "line": 215,
+    "area": "bundles"
+  },
+  {
+    "name": "BundleListTile",
+    "file": "lib/features/bundles/presentation/views/widgets/bundle_list_tile.dart",
+    "line": 15,
+    "area": "bundles"
+  },
+  {
+    "name": "CartPage",
+    "file": "lib/features/cart/presentation/views/cart_page.dart",
+    "line": 25,
+    "area": "cart"
+  },
+  {
+    "name": "_CartSummary",
+    "file": "lib/features/cart/presentation/views/cart_page.dart",
+    "line": 197,
+    "area": "cart"
+  },
+  {
+    "name": "_SummaryRow",
+    "file": "lib/features/cart/presentation/views/cart_page.dart",
+    "line": 239,
+    "area": "cart"
+  },
+  {
+    "name": "CategoriesPage",
+    "file": "lib/features/categories/presentation/views/categories_page.dart",
+    "line": 26,
+    "area": "categories"
+  },
+  {
+    "name": "AllCategoriesView",
+    "file": "lib/features/categories/presentation/views/widgets/all_categories_view.dart",
+    "line": 21,
+    "area": "categories"
+  },
+  {
+    "name": "CategoryBody",
+    "file": "lib/features/categories/presentation/views/widgets/category_body.dart",
+    "line": 25,
+    "area": "categories"
+  },
+  {
+    "name": "_BundlesList",
+    "file": "lib/features/categories/presentation/views/widgets/category_body.dart",
+    "line": 121,
+    "area": "categories"
+  },
+  {
+    "name": "CategoryScopedHeader",
+    "file": "lib/features/categories/presentation/views/widgets/category_scoped_header.dart",
+    "line": 12,
+    "area": "categories"
+  },
+  {
+    "name": "CategoryTabs",
+    "file": "lib/features/categories/presentation/views/widgets/category_tabs.dart",
+    "line": 17,
+    "area": "categories"
+  },
+  {
+    "name": "AddAddressPage",
+    "file": "lib/features/checkout/presentation/views/add_address_page.dart",
+    "line": 15,
+    "area": "checkout"
+  },
+  {
+    "name": "CheckoutPage",
+    "file": "lib/features/checkout/presentation/views/checkout_page.dart",
+    "line": 15,
+    "area": "checkout"
+  },
+  {
+    "name": "EReceiptPage",
+    "file": "lib/features/checkout/presentation/views/e_receipt_page.dart",
+    "line": 20,
+    "area": "checkout"
+  },
+  {
+    "name": "_ReceiptCard",
+    "file": "lib/features/checkout/presentation/views/e_receipt_page.dart",
+    "line": 87,
+    "area": "checkout"
+  },
+  {
+    "name": "_InfoCard",
+    "file": "lib/features/checkout/presentation/views/e_receipt_page.dart",
+    "line": 275,
+    "area": "checkout"
+  },
+  {
+    "name": "PaymentMethodPage",
+    "file": "lib/features/checkout/presentation/views/payment_method_page.dart",
+    "line": 11,
+    "area": "checkout"
+  },
+  {
+    "name": "PaymentSuccessPage",
+    "file": "lib/features/checkout/presentation/views/payment_success_page.dart",
+    "line": 16,
+    "area": "checkout"
+  },
+  {
+    "name": "ShippingAddressesPage",
+    "file": "lib/features/checkout/presentation/views/shipping_addresses_page.dart",
+    "line": 11,
+    "area": "checkout"
+  },
+  {
+    "name": "AddressTile",
+    "file": "lib/features/checkout/presentation/views/widgets/address_tile.dart",
+    "line": 21,
+    "area": "checkout"
+  },
+  {
+    "name": "_LinkButton",
+    "file": "lib/features/checkout/presentation/views/widgets/address_tile.dart",
+    "line": 162,
+    "area": "checkout"
+  },
+  {
+    "name": "CheckoutBottomBar",
+    "file": "lib/features/checkout/presentation/views/widgets/checkout_bottom_bar.dart",
+    "line": 9,
+    "area": "checkout"
+  },
+  {
+    "name": "CheckoutPageBody",
+    "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
+    "line": 23,
+    "area": "checkout"
+  },
+  {
+    "name": "_DeliveryAddressSection",
+    "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
+    "line": 114,
+    "area": "checkout"
+  },
+  {
+    "name": "_CouponSection",
+    "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
+    "line": 138,
+    "area": "checkout"
+  },
+  {
+    "name": "_AppliedCouponRow",
+    "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
+    "line": 201,
+    "area": "checkout"
+  },
+  {
+    "name": "_PickupSchedulePicker",
+    "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
+    "line": 246,
+    "area": "checkout"
+  },
+  {
+    "name": "_OrderSummary",
+    "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
+    "line": 359,
+    "area": "checkout"
+  },
+  {
+    "name": "CouponBreakdown",
+    "file": "lib/features/checkout/presentation/views/widgets/coupon_breakdown.dart",
+    "line": 21,
+    "area": "checkout"
+  },
+  {
+    "name": "_LineRow",
+    "file": "lib/features/checkout/presentation/views/widgets/coupon_breakdown.dart",
+    "line": 115,
+    "area": "checkout"
+  },
+  {
+    "name": "DeliveryFulfillmentSection",
+    "file": "lib/features/checkout/presentation/views/widgets/delivery_fulfillment_section.dart",
+    "line": 20,
+    "area": "checkout"
+  },
+  {
+    "name": "_ZoneResolvingRow",
+    "file": "lib/features/checkout/presentation/views/widgets/delivery_fulfillment_section.dart",
+    "line": 156,
+    "area": "checkout"
+  },
+  {
+    "name": "_FulfillmentOption",
+    "file": "lib/features/checkout/presentation/views/widgets/delivery_fulfillment_section.dart",
+    "line": 181,
+    "area": "checkout"
+  },
+  {
+    "name": "ResolvedZoneCard",
+    "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
+    "line": 23,
+    "area": "checkout"
+  },
+  {
+    "name": "OutOfZoneNotice",
+    "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
+    "line": 89,
+    "area": "checkout"
+  },
+  {
+    "name": "OrderItemCard",
+    "file": "lib/features/checkout/presentation/views/widgets/order_item_card.dart",
+    "line": 11,
+    "area": "checkout"
+  },
+  {
+    "name": "PaymentMethodBottomBar",
+    "file": "lib/features/checkout/presentation/views/widgets/payment_method_bottom_bar.dart",
+    "line": 16,
+    "area": "checkout"
+  },
+  {
+    "name": "PaymentMethodPageBody",
+    "file": "lib/features/checkout/presentation/views/widgets/payment_method_page_body.dart",
+    "line": 21,
+    "area": "checkout"
+  },
+  {
+    "name": "_SavedCardRow",
+    "file": "lib/features/checkout/presentation/views/widgets/payment_method_page_body.dart",
+    "line": 147,
+    "area": "checkout"
+  },
+  {
+    "name": "_PayableTotal",
+    "file": "lib/features/checkout/presentation/views/widgets/payment_method_page_body.dart",
+    "line": 248,
+    "area": "checkout"
+  },
+  {
+    "name": "PaymentOptionTile",
+    "file": "lib/features/checkout/presentation/views/widgets/payment_option_tile.dart",
+    "line": 10,
+    "area": "checkout"
+  },
+  {
+    "name": "PromoCodeField",
+    "file": "lib/features/checkout/presentation/views/widgets/promo_code_field.dart",
+    "line": 19,
+    "area": "checkout"
+  },
+  {
+    "name": "ShippingAddressesBottomBar",
+    "file": "lib/features/checkout/presentation/views/widgets/shipping_addresses_bottom_bar.dart",
+    "line": 6,
+    "area": "checkout"
+  },
+  {
+    "name": "ShippingAddressesPageBody",
+    "file": "lib/features/checkout/presentation/views/widgets/shipping_addresses_page_body.dart",
+    "line": 12,
+    "area": "checkout"
+  },
+  {
+    "name": "_AddAddressButton",
+    "file": "lib/features/checkout/presentation/views/widgets/shipping_addresses_page_body.dart",
+    "line": 60,
+    "area": "checkout"
+  },
+  {
+    "name": "ShippingAddressSection",
+    "file": "lib/features/checkout/presentation/views/widgets/shipping_address_section.dart",
+    "line": 12,
+    "area": "checkout"
+  },
+  {
+    "name": "HelpPage",
+    "file": "lib/features/content/presentation/views/help_page.dart",
+    "line": 9,
+    "area": "content"
+  },
+  {
+    "name": "PrivacyPolicyPage",
+    "file": "lib/features/content/presentation/views/privacy_policy_page.dart",
+    "line": 9,
+    "area": "content"
+  },
+  {
+    "name": "ContentFailureView",
+    "file": "lib/features/content/presentation/views/widgets/content_failure_view.dart",
+    "line": 11,
+    "area": "content"
+  },
+  {
+    "name": "ContentPageShell",
+    "file": "lib/features/content/presentation/views/widgets/content_page_shell.dart",
+    "line": 11,
+    "area": "content"
+  },
+  {
+    "name": "FaqsList",
+    "file": "lib/features/content/presentation/views/widgets/faqs_list.dart",
+    "line": 10,
+    "area": "content"
+  },
+  {
+    "name": "FaqsView",
+    "file": "lib/features/content/presentation/views/widgets/faqs_view.dart",
+    "line": 11,
+    "area": "content"
+  },
+  {
+    "name": "FaqCard",
+    "file": "lib/features/content/presentation/views/widgets/faq_card.dart",
+    "line": 9,
+    "area": "content"
+  },
+  {
+    "name": "LegalDocumentView",
+    "file": "lib/features/content/presentation/views/widgets/legal_document_view.dart",
+    "line": 13,
+    "area": "content"
+  },
+  {
+    "name": "CouponPage",
+    "file": "lib/features/coupon/presentation/views/coupon_page.dart",
+    "line": 20,
+    "area": "coupon"
+  },
+  {
+    "name": "_CouponsView",
+    "file": "lib/features/coupon/presentation/views/coupon_page.dart",
+    "line": 35,
+    "area": "coupon"
+  },
+  {
+    "name": "_OutdatedNotice",
+    "file": "lib/features/coupon/presentation/views/coupon_page.dart",
+    "line": 107,
+    "area": "coupon"
+  },
+  {
+    "name": "CouponCard",
+    "file": "lib/features/coupon/presentation/views/widgets/coupon_card.dart",
+    "line": 11,
+    "area": "coupon"
+  },
+  {
+    "name": "_StatusChip",
+    "file": "lib/features/coupon/presentation/views/widgets/coupon_card.dart",
+    "line": 202,
+    "area": "coupon"
+  },
+  {
+    "name": "BundleProductImageStrip",
+    "file": "lib/features/customer_bundles/presentation/views/bundle_product_image_strip.dart",
+    "line": 9,
+    "area": "customer_bundles"
+  },
+  {
+    "name": "CustomerBundleEditorPage",
+    "file": "lib/features/customer_bundles/presentation/views/customer_bundle_editor_page.dart",
+    "line": 19,
+    "area": "customer_bundles"
+  },
+  {
+    "name": "HomePersonalBundlesSection",
+    "file": "lib/features/customer_bundles/presentation/views/home_personal_bundles_section.dart",
+    "line": 27,
+    "area": "customer_bundles"
+  },
+  {
+    "name": "_PersonalBundleCard",
+    "file": "lib/features/customer_bundles/presentation/views/home_personal_bundles_section.dart",
+    "line": 190,
+    "area": "customer_bundles"
+  },
+  {
+    "name": "MyBundlesPage",
+    "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
+    "line": 20,
+    "area": "customer_bundles"
+  },
+  {
+    "name": "_MyBundlesView",
+    "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
+    "line": 35,
+    "area": "customer_bundles"
+  },
+  {
+    "name": "EventReminderHomeSection",
+    "file": "lib/features/customer_reservations/presentation/views/event_reminder_home_section.dart",
+    "line": 12,
+    "area": "customer_reservations"
+  },
+  {
+    "name": "EventRequestFormPage",
+    "file": "lib/features/customer_reservations/presentation/views/event_request_form_page.dart",
+    "line": 18,
+    "area": "customer_reservations"
+  },
+  {
+    "name": "MyReservationsPage",
+    "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+    "line": 24,
+    "area": "customer_reservations"
+  },
+  {
+    "name": "_MyReservationsView",
+    "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+    "line": 40,
+    "area": "customer_reservations"
+  },
+  {
+    "name": "_ReservationsOverview",
+    "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+    "line": 858,
+    "area": "customer_reservations"
+  },
+  {
+    "name": "_OverviewCount",
+    "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+    "line": 906,
+    "area": "customer_reservations"
+  },
+  {
+    "name": "_ReservationsSectionTitle",
+    "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+    "line": 931,
+    "area": "customer_reservations"
+  },
+  {
+    "name": "_ReservationIcon",
+    "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+    "line": 978,
+    "area": "customer_reservations"
+  },
+  {
+    "name": "_ReservationFact",
+    "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+    "line": 994,
+    "area": "customer_reservations"
+  },
+  {
+    "name": "_EventSpaceOptionCard",
+    "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+    "line": 1014,
+    "area": "customer_reservations"
+  },
+  {
+    "name": "_StatusPill",
+    "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+    "line": 1087,
+    "area": "customer_reservations"
+  },
+  {
+    "name": "ReservationFormPage",
+    "file": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
+    "line": 17,
+    "area": "customer_reservations"
+  },
+  {
+    "name": "ReservationSpaceSelectionPage",
+    "file": "lib/features/customer_reservations/presentation/views/reservation_space_selection_page.dart",
+    "line": 13,
+    "area": "customer_reservations"
+  },
+  {
+    "name": "FavoritesPage",
+    "file": "lib/features/favorites/presentation/views/favorites_page.dart",
+    "line": 12,
+    "area": "favorites"
+  },
+  {
+    "name": "BannerDetailsPage",
+    "file": "lib/features/home/presentation/views/banner_details_page.dart",
+    "line": 17,
+    "area": "home"
+  },
+  {
+    "name": "_BannerDetailsView",
+    "file": "lib/features/home/presentation/views/banner_details_page.dart",
+    "line": 37,
+    "area": "home"
+  },
+  {
+    "name": "HomePage",
+    "file": "lib/features/home/presentation/views/home_page.dart",
+    "line": 8,
+    "area": "home"
+  },
+  {
+    "name": "SeeAllProductsPage",
+    "file": "lib/features/home/presentation/views/see_all_products_page.dart",
+    "line": 25,
+    "area": "home"
+  },
+  {
+    "name": "BannerDots",
+    "file": "lib/features/home/presentation/views/widgets/banner_dots.dart",
+    "line": 7,
+    "area": "home"
+  },
+  {
+    "name": "BannerImage",
+    "file": "lib/features/home/presentation/views/widgets/banner_image.dart",
+    "line": 7,
+    "area": "home"
+  },
+  {
+    "name": "CategoryCircleItem",
+    "file": "lib/features/home/presentation/views/widgets/category_circle_item.dart",
+    "line": 16,
+    "area": "home"
+  },
+  {
+    "name": "CategoryMarquee",
+    "file": "lib/features/home/presentation/views/widgets/category_marquee.dart",
+    "line": 19,
+    "area": "home"
+  },
+  {
+    "name": "_DesignText",
+    "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+    "line": 157,
+    "area": "home"
+  },
+  {
+    "name": "_DesignHeading",
+    "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+    "line": 187,
+    "area": "home"
+  },
+  {
+    "name": "_DesignButton",
+    "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+    "line": 231,
+    "area": "home"
+  },
+  {
+    "name": "_DesignImage",
+    "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+    "line": 289,
+    "area": "home"
+  },
+  {
+    "name": "_DesignDivider",
+    "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+    "line": 357,
+    "area": "home"
+  },
+  {
+    "name": "_DesignSpacer",
+    "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+    "line": 375,
+    "area": "home"
+  },
+  {
+    "name": "_DesignProductGrid",
+    "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+    "line": 390,
+    "area": "home"
+  },
+  {
+    "name": "_DesignRow",
+    "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+    "line": 468,
+    "area": "home"
+  },
+  {
+    "name": "_DesignColumn",
+    "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+    "line": 522,
+    "area": "home"
+  },
+  {
+    "name": "DesignSectionChrome",
+    "file": "lib/features/home/presentation/views/widgets/design_section_chrome.dart",
+    "line": 19,
+    "area": "home"
+  },
+  {
+    "name": "HomeBannerSection",
+    "file": "lib/features/home/presentation/views/widgets/home_banner_section.dart",
+    "line": 15,
+    "area": "home"
+  },
+  {
+    "name": "_BannerCarousel",
+    "file": "lib/features/home/presentation/views/widgets/home_banner_section.dart",
+    "line": 64,
+    "area": "home"
+  },
+  {
+    "name": "HomeBundlesSection",
+    "file": "lib/features/home/presentation/views/widgets/home_bundles_section.dart",
+    "line": 20,
+    "area": "home"
+  },
+  {
+    "name": "_BundleCard",
+    "file": "lib/features/home/presentation/views/widgets/home_bundles_section.dart",
+    "line": 61,
+    "area": "home"
+  },
+  {
+    "name": "HomeCategoriesSection",
+    "file": "lib/features/home/presentation/views/widgets/home_categories_section.dart",
+    "line": 15,
+    "area": "home"
+  },
+  {
+    "name": "HomeHeader",
+    "file": "lib/features/home/presentation/views/widgets/home_header.dart",
+    "line": 18,
+    "area": "home"
+  },
+  {
+    "name": "_LoyaltyPillCount",
+    "file": "lib/features/home/presentation/views/widgets/home_header.dart",
+    "line": 147,
+    "area": "home"
+  },
+  {
+    "name": "_NotificationBell",
+    "file": "lib/features/home/presentation/views/widgets/home_header.dart",
+    "line": 195,
+    "area": "home"
+  },
+  {
+    "name": "HomeLoadingView",
+    "file": "lib/features/home/presentation/views/widgets/home_loading_view.dart",
+    "line": 16,
+    "area": "home"
+  },
+  {
+    "name": "_PersonalBundlesSkeleton",
+    "file": "lib/features/home/presentation/views/widgets/home_loading_view.dart",
+    "line": 60,
+    "area": "home"
+  },
+  {
+    "name": "HomePageBody",
+    "file": "lib/features/home/presentation/views/widgets/home_page_body.dart",
+    "line": 28,
+    "area": "home"
+  },
+  {
+    "name": "HomePopularSection",
+    "file": "lib/features/home/presentation/views/widgets/home_popular_section.dart",
+    "line": 12,
+    "area": "home"
+  },
+  {
+    "name": "HomeProductsCarousel",
+    "file": "lib/features/home/presentation/views/widgets/home_products_carousel.dart",
+    "line": 13,
+    "area": "home"
+  },
+  {
+    "name": "HomeRecommendationsSection",
+    "file": "lib/features/home/presentation/views/widgets/home_recommendations_section.dart",
+    "line": 10,
+    "area": "home"
+  },
+  {
+    "name": "HomeSearchBar",
+    "file": "lib/features/home/presentation/views/widgets/home_search_bar.dart",
+    "line": 12,
+    "area": "home"
+  },
+  {
+    "name": "HomeSection",
+    "file": "lib/features/home/presentation/views/widgets/home_section.dart",
+    "line": 12,
+    "area": "home"
+  },
+  {
+    "name": "HomeSectionLink",
+    "file": "lib/features/home/presentation/views/widgets/home_section_link.dart",
+    "line": 8,
+    "area": "home"
+  },
+  {
+    "name": "HomeSectionTitle",
+    "file": "lib/features/home/presentation/views/widgets/home_section_title.dart",
+    "line": 6,
+    "area": "home"
+  },
+  {
+    "name": "HomeSingleBannerSection",
+    "file": "lib/features/home/presentation/views/widgets/home_single_banner_section.dart",
+    "line": 15,
+    "area": "home"
+  },
+  {
+    "name": "LocationPicker",
+    "file": "lib/features/location/presentation/widgets/location_picker.dart",
+    "line": 46,
+    "area": "location"
+  },
+  {
+    "name": "LoyaltyHistoryPage",
+    "file": "lib/features/loyalty/presentation/views/loyalty_history_page.dart",
+    "line": 16,
+    "area": "loyalty"
+  },
+  {
+    "name": "_HistoryEntry",
+    "file": "lib/features/loyalty/presentation/views/loyalty_history_page.dart",
+    "line": 84,
+    "area": "loyalty"
+  },
+  {
+    "name": "LoyaltyPage",
+    "file": "lib/features/loyalty/presentation/views/loyalty_page.dart",
+    "line": 21,
+    "area": "loyalty"
+  },
+  {
+    "name": "_SectionHeading",
+    "file": "lib/features/loyalty/presentation/views/loyalty_page.dart",
+    "line": 263,
+    "area": "loyalty"
+  },
+  {
+    "name": "_BalanceCard",
+    "file": "lib/features/loyalty/presentation/views/loyalty_page.dart",
+    "line": 293,
+    "area": "loyalty"
+  },
+  {
+    "name": "_HistoryTile",
+    "file": "lib/features/loyalty/presentation/views/loyalty_page.dart",
+    "line": 364,
+    "area": "loyalty"
+  },
+  {
+    "name": "LoyaltyRewardsPage",
+    "file": "lib/features/loyalty/presentation/views/loyalty_rewards_page.dart",
+    "line": 16,
+    "area": "loyalty"
+  },
+  {
+    "name": "_RewardList",
+    "file": "lib/features/loyalty/presentation/views/loyalty_rewards_page.dart",
+    "line": 106,
+    "area": "loyalty"
+  },
+  {
+    "name": "RewardCard",
+    "file": "lib/features/loyalty/presentation/views/widgets/reward_card.dart",
+    "line": 12,
+    "area": "loyalty"
+  },
+  {
+    "name": "_RewardThumb",
+    "file": "lib/features/loyalty/presentation/views/widgets/reward_card.dart",
+    "line": 127,
+    "area": "loyalty"
+  },
+  {
+    "name": "_RewardTypeBadge",
+    "file": "lib/features/loyalty/presentation/views/widgets/reward_card.dart",
+    "line": 156,
+    "area": "loyalty"
+  },
+  {
+    "name": "MainPage",
+    "file": "lib/features/main/presentation/views/main_page.dart",
+    "line": 9,
+    "area": "main"
+  },
+  {
+    "name": "CartTabIcon",
+    "file": "lib/features/main/presentation/views/widgets/cart_tab_icon.dart",
+    "line": 9,
+    "area": "main"
+  },
+  {
+    "name": "MainBottomBar",
+    "file": "lib/features/main/presentation/views/widgets/main_bottom_bar.dart",
+    "line": 8,
+    "area": "main"
+  },
+  {
+    "name": "MainScaffold",
+    "file": "lib/features/main/presentation/views/widgets/main_scaffold.dart",
+    "line": 18,
+    "area": "main"
+  },
+  {
+    "name": "ProductDetailsPage",
+    "file": "lib/features/menu/presentation/views/product_details_page.dart",
+    "line": 20,
+    "area": "menu"
+  },
+  {
+    "name": "_FadingBarBackground",
+    "file": "lib/features/menu/presentation/views/product_details_page.dart",
+    "line": 143,
+    "area": "menu"
+  },
+  {
+    "name": "_FadingTitle",
+    "file": "lib/features/menu/presentation/views/product_details_page.dart",
+    "line": 185,
+    "area": "menu"
+  },
+  {
+    "name": "_HeaderIconButton",
+    "file": "lib/features/menu/presentation/views/product_details_page.dart",
+    "line": 224,
+    "area": "menu"
+  },
+  {
+    "name": "CupIcon",
+    "file": "lib/features/menu/presentation/views/widgets/cup_icon.dart",
+    "line": 11,
+    "area": "menu"
+  },
+  {
+    "name": "ProductsGridView",
+    "file": "lib/features/menu/presentation/views/widgets/products_grid_view.dart",
+    "line": 8,
+    "area": "menu"
+  },
+  {
+    "name": "ProductCard",
+    "file": "lib/features/menu/presentation/views/widgets/product_card.dart",
+    "line": 25,
+    "area": "menu"
+  },
+  {
+    "name": "_QuantityStepper",
+    "file": "lib/features/menu/presentation/views/widgets/product_card.dart",
+    "line": 319,
+    "area": "menu"
+  },
+  {
+    "name": "_StepButton",
+    "file": "lib/features/menu/presentation/views/widgets/product_card.dart",
+    "line": 346,
+    "area": "menu"
+  },
+  {
+    "name": "ProductDescription",
+    "file": "lib/features/menu/presentation/views/widgets/product_description.dart",
+    "line": 10,
+    "area": "menu"
+  },
+  {
+    "name": "ProductDetailsBody",
+    "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
+    "line": 28,
+    "area": "menu"
+  },
+  {
+    "name": "_CollapsingHero",
+    "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
+    "line": 108,
+    "area": "menu"
+  },
+  {
+    "name": "_DetailsSheet",
+    "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
+    "line": 155,
+    "area": "menu"
+  },
+  {
+    "name": "_UnavailableBanner",
+    "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
+    "line": 318,
+    "area": "menu"
+  },
+  {
+    "name": "_OptionGroupSection",
+    "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
+    "line": 352,
+    "area": "menu"
+  },
+  {
+    "name": "_ValueChip",
+    "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
+    "line": 452,
+    "area": "menu"
+  },
+  {
+    "name": "_ValueTile",
+    "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
+    "line": 528,
+    "area": "menu"
+  },
+  {
+    "name": "ProductDetailsBottomBar",
+    "file": "lib/features/menu/presentation/views/widgets/product_details_bottom_bar.dart",
+    "line": 13,
+    "area": "menu"
+  },
+  {
+    "name": "ProductFavoriteButton",
+    "file": "lib/features/menu/presentation/views/widgets/product_favorite_button.dart",
+    "line": 10,
+    "area": "menu"
+  },
+  {
+    "name": "ProductImageView",
+    "file": "lib/features/menu/presentation/views/widgets/product_image.dart",
+    "line": 10,
+    "area": "menu"
+  },
+  {
+    "name": "ProductPrice",
+    "file": "lib/features/menu/presentation/views/widgets/product_price.dart",
+    "line": 10,
+    "area": "menu"
+  },
+  {
+    "name": "ProductOldPrice",
+    "file": "lib/features/menu/presentation/views/widgets/product_price.dart",
+    "line": 55,
+    "area": "menu"
+  },
+  {
+    "name": "ProductReviewsSection",
+    "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
+    "line": 15,
+    "area": "menu"
+  },
+  {
+    "name": "_ProductReviewsView",
+    "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
+    "line": 34,
+    "area": "menu"
+  },
+  {
+    "name": "_SummaryCard",
+    "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
+    "line": 99,
+    "area": "menu"
+  },
+  {
+    "name": "_StarBar",
+    "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
+    "line": 154,
+    "area": "menu"
+  },
+  {
+    "name": "_StarRow",
+    "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
+    "line": 204,
+    "area": "menu"
+  },
+  {
+    "name": "_ReviewTile",
+    "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
+    "line": 228,
+    "area": "menu"
+  },
+  {
+    "name": "_VerifiedBadge",
+    "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
+    "line": 303,
+    "area": "menu"
+  },
+  {
+    "name": "_LoadMore",
+    "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
+    "line": 337,
+    "area": "menu"
+  },
+  {
+    "name": "_MessageRow",
+    "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
+    "line": 360,
+    "area": "menu"
+  },
+  {
+    "name": "QuantityStepper",
+    "file": "lib/features/menu/presentation/views/widgets/quantity_stepper.dart",
+    "line": 14,
+    "area": "menu"
+  },
+  {
+    "name": "NotificationsPage",
+    "file": "lib/features/notifications/presentation/views/notifications_page.dart",
+    "line": 18,
+    "area": "notifications"
+  },
+  {
+    "name": "NotificationSettingsPage",
+    "file": "lib/features/notifications/presentation/views/notification_settings_page.dart",
+    "line": 13,
+    "area": "notifications"
+  },
+  {
+    "name": "NotificationsPageBody",
+    "file": "lib/features/notifications/presentation/views/widgets/notifications_page_body.dart",
+    "line": 21,
+    "area": "notifications"
+  },
+  {
+    "name": "_Refreshable",
+    "file": "lib/features/notifications/presentation/views/widgets/notifications_page_body.dart",
+    "line": 154,
+    "area": "notifications"
+  },
+  {
+    "name": "_ShowMore",
+    "file": "lib/features/notifications/presentation/views/widgets/notifications_page_body.dart",
+    "line": 173,
+    "area": "notifications"
+  },
+  {
+    "name": "NotificationDayHeader",
+    "file": "lib/features/notifications/presentation/views/widgets/notification_day_header.dart",
+    "line": 10,
+    "area": "notifications"
+  },
+  {
+    "name": "NotificationPreferencesPanel",
+    "file": "lib/features/notifications/presentation/views/widgets/notification_preferences_sheet.dart",
+    "line": 34,
+    "area": "notifications"
+  },
+  {
+    "name": "_PushSwitchRow",
+    "file": "lib/features/notifications/presentation/views/widgets/notification_preferences_sheet.dart",
+    "line": 80,
+    "area": "notifications"
+  },
+  {
+    "name": "_EmailSwitchRow",
+    "file": "lib/features/notifications/presentation/views/widgets/notification_preferences_sheet.dart",
+    "line": 102,
+    "area": "notifications"
+  },
+  {
+    "name": "_PreferenceRow",
+    "file": "lib/features/notifications/presentation/views/widgets/notification_preferences_sheet.dart",
+    "line": 130,
+    "area": "notifications"
+  },
+  {
+    "name": "NotificationPushBanner",
+    "file": "lib/features/notifications/presentation/views/widgets/notification_push_banner.dart",
+    "line": 23,
+    "area": "notifications"
+  },
+  {
+    "name": "NotificationPushToggle",
+    "file": "lib/features/notifications/presentation/views/widgets/notification_push_switch.dart",
+    "line": 37,
+    "area": "notifications"
+  },
+  {
+    "name": "NotificationTile",
+    "file": "lib/features/notifications/presentation/views/widgets/notification_tile.dart",
+    "line": 17,
+    "area": "notifications"
+  },
+  {
+    "name": "_Lead",
+    "file": "lib/features/notifications/presentation/views/widgets/notification_tile.dart",
+    "line": 171,
+    "area": "notifications"
+  },
+  {
+    "name": "OnBoardingView",
+    "file": "lib/features/on_boarding/presentation/views/on_boarding_view.dart",
+    "line": 18,
+    "area": "on_boarding"
+  },
+  {
+    "name": "OnBoardingBackBtn",
+    "file": "lib/features/on_boarding/presentation/views/widgets/on_boarding_back_btn.dart",
+    "line": 9,
+    "area": "on_boarding"
+  },
+  {
+    "name": "OnBoardingButtonsAndSliderDots",
+    "file": "lib/features/on_boarding/presentation/views/widgets/on_boarding_buttons_and_slider_dots.dart",
+    "line": 13,
+    "area": "on_boarding"
+  },
+  {
+    "name": "OnBoardingCircleButton",
+    "file": "lib/features/on_boarding/presentation/views/widgets/on_boarding_circle_button.dart",
+    "line": 7,
+    "area": "on_boarding"
+  },
+  {
+    "name": "OnBoardingDots",
+    "file": "lib/features/on_boarding/presentation/views/widgets/on_boarding_dots.dart",
+    "line": 8,
+    "area": "on_boarding"
+  },
+  {
+    "name": "OnBoardingNextBtn",
+    "file": "lib/features/on_boarding/presentation/views/widgets/on_boarding_next_btn.dart",
+    "line": 9,
+    "area": "on_boarding"
+  },
+  {
+    "name": "OnBoardingPageViewData",
+    "file": "lib/features/on_boarding/presentation/views/widgets/on_boarding_page_view_data.dart",
+    "line": 11,
+    "area": "on_boarding"
+  },
+  {
+    "name": "OnBoardingSlide",
+    "file": "lib/features/on_boarding/presentation/views/widgets/on_boarding_slide.dart",
+    "line": 10,
+    "area": "on_boarding"
+  },
+  {
+    "name": "OnBoardingViewBody",
+    "file": "lib/features/on_boarding/presentation/views/widgets/on_boarding_view_body.dart",
+    "line": 14,
+    "area": "on_boarding"
+  },
+  {
+    "name": "LeaveReviewPage",
+    "file": "lib/features/orders/presentation/views/leave_review_page.dart",
+    "line": 10,
+    "area": "orders"
+  },
+  {
+    "name": "OrdersPage",
+    "file": "lib/features/orders/presentation/views/orders_page.dart",
+    "line": 12,
+    "area": "orders"
+  },
+  {
+    "name": "OrderDetailsByIdPage",
+    "file": "lib/features/orders/presentation/views/order_details_by_id_page.dart",
+    "line": 15,
+    "area": "orders"
+  },
+  {
+    "name": "OrderDetailsPage",
+    "file": "lib/features/orders/presentation/views/order_details_page.dart",
+    "line": 10,
+    "area": "orders"
+  },
+  {
+    "name": "TrackOrderPage",
+    "file": "lib/features/orders/presentation/views/track_order_page.dart",
+    "line": 10,
+    "area": "orders"
+  },
+  {
+    "name": "LeaveReviewView",
+    "file": "lib/features/orders/presentation/views/widgets/leave_review_view.dart",
+    "line": 19,
+    "area": "orders"
+  },
+  {
+    "name": "OrdersPageBody",
+    "file": "lib/features/orders/presentation/views/widgets/orders_page_body.dart",
+    "line": 17,
+    "area": "orders"
+  },
+  {
+    "name": "_SignInRequired",
+    "file": "lib/features/orders/presentation/views/widgets/orders_page_body.dart",
+    "line": 74,
+    "area": "orders"
+  },
+  {
+    "name": "_OrdersError",
+    "file": "lib/features/orders/presentation/views/widgets/orders_page_body.dart",
+    "line": 103,
+    "area": "orders"
+  },
+  {
+    "name": "OrdersTabs",
+    "file": "lib/features/orders/presentation/views/widgets/orders_tabs.dart",
+    "line": 10,
+    "area": "orders"
+  },
+  {
+    "name": "OrderActionBottomBar",
+    "file": "lib/features/orders/presentation/views/widgets/order_action_bottom_bar.dart",
+    "line": 8,
+    "area": "orders"
+  },
+  {
+    "name": "OrderCard",
+    "file": "lib/features/orders/presentation/views/widgets/order_card.dart",
+    "line": 31,
+    "area": "orders"
+  },
+  {
+    "name": "_PillButton",
+    "file": "lib/features/orders/presentation/views/widgets/order_card.dart",
+    "line": 441,
+    "area": "orders"
+  },
+  {
+    "name": "OrderDetailsByIdBody",
+    "file": "lib/features/orders/presentation/views/widgets/order_details_by_id_body.dart",
+    "line": 20,
+    "area": "orders"
+  },
+  {
+    "name": "OrderDetailsView",
+    "file": "lib/features/orders/presentation/views/widgets/order_details_view.dart",
+    "line": 31,
+    "area": "orders"
+  },
+  {
+    "name": "_InvoiceCard",
+    "file": "lib/features/orders/presentation/views/widgets/order_details_view.dart",
+    "line": 162,
+    "area": "orders"
+  },
+  {
+    "name": "_LineTile",
+    "file": "lib/features/orders/presentation/views/widgets/order_details_view.dart",
+    "line": 193,
+    "area": "orders"
+  },
+  {
+    "name": "_DiscountRow",
+    "file": "lib/features/orders/presentation/views/widgets/order_details_view.dart",
+    "line": 258,
+    "area": "orders"
+  },
+  {
+    "name": "_DetailRow",
+    "file": "lib/features/orders/presentation/views/widgets/order_details_view.dart",
+    "line": 298,
+    "area": "orders"
+  },
+  {
+    "name": "_BottomAction",
+    "file": "lib/features/orders/presentation/views/widgets/order_details_view.dart",
+    "line": 330,
+    "area": "orders"
+  },
+  {
+    "name": "OrderInvoiceCard",
+    "file": "lib/features/orders/presentation/views/widgets/order_invoice_card.dart",
+    "line": 20,
+    "area": "orders"
+  },
+  {
+    "name": "_InvoicePanel",
+    "file": "lib/features/orders/presentation/views/widgets/order_invoice_card.dart",
+    "line": 160,
+    "area": "orders"
+  },
+  {
+    "name": "_InvoiceAmount",
+    "file": "lib/features/orders/presentation/views/widgets/order_invoice_card.dart",
+    "line": 211,
+    "area": "orders"
+  },
+  {
+    "name": "OrderIssuePanel",
+    "file": "lib/features/orders/presentation/views/widgets/order_issue_panel.dart",
+    "line": 10,
+    "area": "orders"
+  },
+  {
+    "name": "OrderStatusBadge",
+    "file": "lib/features/orders/presentation/views/widgets/order_status_badge.dart",
+    "line": 13,
+    "area": "orders"
+  },
+  {
+    "name": "OrderStatusTimeline",
+    "file": "lib/features/orders/presentation/views/widgets/order_status_timeline.dart",
+    "line": 9,
+    "area": "orders"
+  },
+  {
+    "name": "_StepRow",
+    "file": "lib/features/orders/presentation/views/widgets/order_status_timeline.dart",
+    "line": 29,
+    "area": "orders"
+  },
+  {
+    "name": "StarRating",
+    "file": "lib/features/orders/presentation/views/widgets/star_rating.dart",
+    "line": 8,
+    "area": "orders"
+  },
+  {
+    "name": "TrackOrderPageBody",
+    "file": "lib/features/orders/presentation/views/widgets/track_order_page_body.dart",
+    "line": 20,
+    "area": "orders"
+  },
+  {
+    "name": "_TrackOrderView",
+    "file": "lib/features/orders/presentation/views/widgets/track_order_page_body.dart",
+    "line": 41,
+    "area": "orders"
+  },
+  {
+    "name": "_EstimatedArrival",
+    "file": "lib/features/orders/presentation/views/widgets/track_order_page_body.dart",
+    "line": 120,
+    "area": "orders"
+  },
+  {
+    "name": "TrackOrderView",
+    "file": "lib/features/orders/presentation/views/widgets/track_order_view.dart",
+    "line": 15,
+    "area": "orders"
+  },
+  {
+    "name": "AddCardPage",
+    "file": "lib/features/payment/presentation/views/add_card_page.dart",
+    "line": 26,
+    "area": "payment"
+  },
+  {
+    "name": "_UnavailableNotice",
+    "file": "lib/features/payment/presentation/views/add_card_page.dart",
+    "line": 259,
+    "area": "payment"
+  },
+  {
+    "name": "CardPaymentPage",
+    "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+    "line": 37,
+    "area": "payment"
+  },
+  {
+    "name": "_CardPaymentView",
+    "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+    "line": 342,
+    "area": "payment"
+  },
+  {
+    "name": "_MoyasarCardEntry",
+    "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+    "line": 546,
+    "area": "payment"
+  },
+  {
+    "name": "_CardThreeDsPage",
+    "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+    "line": 781,
+    "area": "payment"
+  },
+  {
+    "name": "_StcPayCheckout",
+    "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+    "line": 839,
+    "area": "payment"
+  },
+  {
+    "name": "_SavedCardPaymentNotice",
+    "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+    "line": 1267,
+    "area": "payment"
+  },
+  {
+    "name": "SavedCardsPage",
+    "file": "lib/features/payment/presentation/views/saved_cards_page.dart",
+    "line": 19,
+    "area": "payment"
+  },
+  {
+    "name": "_SavedCardsView",
+    "file": "lib/features/payment/presentation/views/saved_cards_page.dart",
+    "line": 64,
+    "area": "payment"
+  },
+  {
+    "name": "_ReadFailedBanner",
+    "file": "lib/features/payment/presentation/views/saved_cards_page.dart",
+    "line": 166,
+    "area": "payment"
+  },
+  {
+    "name": "AddCardTile",
+    "file": "lib/features/payment/presentation/views/widgets/add_card_tile.dart",
+    "line": 9,
+    "area": "payment"
+  },
+  {
+    "name": "CardPreview",
+    "file": "lib/features/payment/presentation/views/widgets/card_preview.dart",
+    "line": 10,
+    "area": "payment"
+  },
+  {
+    "name": "_CardField",
+    "file": "lib/features/payment/presentation/views/widgets/card_preview.dart",
+    "line": 101,
+    "area": "payment"
+  },
+  {
+    "name": "SavedCardTile",
+    "file": "lib/features/payment/presentation/views/widgets/saved_card_tile.dart",
+    "line": 10,
+    "area": "payment"
+  },
+  {
+    "name": "_TrailingAction",
+    "file": "lib/features/payment/presentation/views/widgets/saved_card_tile.dart",
+    "line": 119,
+    "area": "payment"
+  },
+  {
+    "name": "_DefaultBadge",
+    "file": "lib/features/payment/presentation/views/widgets/saved_card_tile.dart",
+    "line": 154,
+    "area": "payment"
+  },
+  {
+    "name": "MyProductSubscriptionsPage",
+    "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
+    "line": 27,
+    "area": "product_subscriptions"
+  },
+  {
+    "name": "_ProductSubscriptionsView",
+    "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
+    "line": 50,
+    "area": "product_subscriptions"
+  },
+  {
+    "name": "ProductSubscriptionFormPage",
+    "file": "lib/features/product_subscriptions/presentation/views/product_subscription_form_page.dart",
+    "line": 16,
+    "area": "product_subscriptions"
+  },
+  {
+    "name": "ProductSubscriptionSummaryCard",
+    "file": "lib/features/product_subscriptions/presentation/views/product_subscription_summary_card.dart",
+    "line": 8,
+    "area": "product_subscriptions"
+  },
+  {
+    "name": "EditProfilePage",
+    "file": "lib/features/profile/presentation/views/edit_profile_page.dart",
+    "line": 11,
+    "area": "profile"
+  },
+  {
+    "name": "SettingsPage",
+    "file": "lib/features/profile/presentation/views/profile_page.dart",
+    "line": 14,
+    "area": "profile"
+  },
+  {
+    "name": "AccountDeletionTile",
+    "file": "lib/features/profile/presentation/views/widgets/account_deletion_tile.dart",
+    "line": 9,
+    "area": "profile"
+  },
+  {
+    "name": "_ChangePasswordDialog",
+    "file": "lib/features/profile/presentation/views/widgets/change_password_dialog.dart",
+    "line": 30,
+    "area": "profile"
+  },
+  {
+    "name": "EditProfileForm",
+    "file": "lib/features/profile/presentation/views/widgets/edit_profile_form.dart",
+    "line": 17,
+    "area": "profile"
+  },
+  {
+    "name": "EditProfileView",
+    "file": "lib/features/profile/presentation/views/widgets/edit_profile_view.dart",
+    "line": 20,
+    "area": "profile"
+  },
+  {
+    "name": "_LogoutSheet",
+    "file": "lib/features/profile/presentation/views/widgets/logout_bottom_sheet.dart",
+    "line": 24,
+    "area": "profile"
+  },
+  {
+    "name": "ProfileAvatar",
+    "file": "lib/features/profile/presentation/views/widgets/profile_avatar.dart",
+    "line": 22,
+    "area": "profile"
+  },
+  {
+    "name": "_ImageSourceSheet",
+    "file": "lib/features/profile/presentation/views/widgets/profile_image_source_sheet.dart",
+    "line": 41,
+    "area": "profile"
+  },
+  {
+    "name": "_SourceTile",
+    "file": "lib/features/profile/presentation/views/widgets/profile_image_source_sheet.dart",
+    "line": 78,
+    "area": "profile"
+  },
+  {
+    "name": "ProfileMenuTile",
+    "file": "lib/features/profile/presentation/views/widgets/profile_menu_tile.dart",
+    "line": 8,
+    "area": "profile"
+  },
+  {
+    "name": "SettingsHeader",
+    "file": "lib/features/profile/presentation/views/widgets/settings_header.dart",
+    "line": 17,
+    "area": "profile"
+  },
+  {
+    "name": "_ProfilePhotoButton",
+    "file": "lib/features/profile/presentation/views/widgets/settings_header.dart",
+    "line": 43,
+    "area": "profile"
+  },
+  {
+    "name": "_LanguageOption",
+    "file": "lib/features/profile/presentation/views/widgets/settings_language_dialog.dart",
+    "line": 50,
+    "area": "profile"
+  },
+  {
+    "name": "SettingsView",
+    "file": "lib/features/profile/presentation/views/widgets/settings_view.dart",
+    "line": 39,
+    "area": "profile"
+  },
+  {
+    "name": "_SettingsEntries",
+    "file": "lib/features/profile/presentation/views/widgets/settings_view.dart",
+    "line": 73,
+    "area": "profile"
+  },
+  {
+    "name": "SearchPage",
+    "file": "lib/features/search/presentation/views/search_page.dart",
+    "line": 18,
+    "area": "search"
+  },
+  {
+    "name": "_SearchView",
+    "file": "lib/features/search/presentation/views/search_page.dart",
+    "line": 35,
+    "area": "search"
+  },
+  {
+    "name": "SearchFilterSheet",
+    "file": "lib/features/search/presentation/views/widgets/search_filter_sheet.dart",
+    "line": 28,
+    "area": "search"
+  },
+  {
+    "name": "_ChoiceChip",
+    "file": "lib/features/search/presentation/views/widgets/search_filter_sheet.dart",
+    "line": 201,
+    "area": "search"
+  },
+  {
+    "name": "SplashView",
+    "file": "lib/features/splash/presentation/views/splash_view.dart",
+    "line": 16,
+    "area": "splash"
+  },
+  {
+    "name": "SplashBrandMark",
+    "file": "lib/features/splash/presentation/views/widgets/splash_brand_mark.dart",
+    "line": 13,
+    "area": "splash"
+  },
+  {
+    "name": "CashierSubscriptionConsumePage",
+    "file": "lib/features/subscriptions/presentation/views/cashier_subscription_consume_page.dart",
+    "line": 16,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_ConsumeForm",
+    "file": "lib/features/subscriptions/presentation/views/cashier_subscription_consume_page.dart",
+    "line": 55,
+    "area": "subscriptions"
+  },
+  {
+    "name": "MySubscriptionsPage",
+    "file": "lib/features/subscriptions/presentation/views/my_subscriptions_page.dart",
+    "line": 19,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_SectionTitle",
+    "file": "lib/features/subscriptions/presentation/views/my_subscriptions_page.dart",
+    "line": 219,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_EmptySubscriptionSection",
+    "file": "lib/features/subscriptions/presentation/views/my_subscriptions_page.dart",
+    "line": 237,
+    "area": "subscriptions"
+  },
+  {
+    "name": "SubscriptionDetailsPage",
+    "file": "lib/features/subscriptions/presentation/views/subscription_details_page.dart",
+    "line": 26,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_SubscriptionDetailsView",
+    "file": "lib/features/subscriptions/presentation/views/subscription_details_page.dart",
+    "line": 66,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_MySubscriptionsOverview",
+    "file": "lib/features/subscriptions/presentation/views/subscription_details_page.dart",
+    "line": 169,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_SubscriptionBody",
+    "file": "lib/features/subscriptions/presentation/views/subscription_details_page.dart",
+    "line": 274,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_SubscriptionSummary",
+    "file": "lib/features/subscriptions/presentation/views/subscription_details_page.dart",
+    "line": 554,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_SubscriptionFacts",
+    "file": "lib/features/subscriptions/presentation/views/subscription_details_page.dart",
+    "line": 609,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_StaleNotice",
+    "file": "lib/features/subscriptions/presentation/views/subscription_details_page.dart",
+    "line": 691,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_UsageHistory",
+    "file": "lib/features/subscriptions/presentation/views/subscription_details_page.dart",
+    "line": 737,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_UsageRow",
+    "file": "lib/features/subscriptions/presentation/views/subscription_details_page.dart",
+    "line": 781,
+    "area": "subscriptions"
+  },
+  {
+    "name": "SubscriptionPlansPage",
+    "file": "lib/features/subscriptions/presentation/views/subscription_plans_page.dart",
+    "line": 18,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_SubscriptionPlansView",
+    "file": "lib/features/subscriptions/presentation/views/subscription_plans_page.dart",
+    "line": 63,
+    "area": "subscriptions"
+  },
+  {
+    "name": "SubscriptionPlanDetailsPage",
+    "file": "lib/features/subscriptions/presentation/views/subscription_plan_details_page.dart",
+    "line": 18,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_PlanDetailsView",
+    "file": "lib/features/subscriptions/presentation/views/subscription_plan_details_page.dart",
+    "line": 42,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_IncludedProducts",
+    "file": "lib/features/subscriptions/presentation/views/subscription_plan_details_page.dart",
+    "line": 159,
+    "area": "subscriptions"
+  },
+  {
+    "name": "SubscriptionPreorderPage",
+    "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
+    "line": 21,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_BalanceSummary",
+    "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
+    "line": 368,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_ProductSelectionTile",
+    "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
+    "line": 397,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_ReviewSummary",
+    "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
+    "line": 462,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_SuccessContent",
+    "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
+    "line": 511,
+    "area": "subscriptions"
+  },
+  {
+    "name": "_LoadFailure",
+    "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
+    "line": 553,
+    "area": "subscriptions"
+  },
+  {
+    "name": "SubscriptionDetailRow",
+    "file": "lib/features/subscriptions/presentation/views/widgets/subscription_detail_row.dart",
+    "line": 7,
+    "area": "subscriptions"
+  },
+  {
+    "name": "SubscriptionPlanCard",
+    "file": "lib/features/subscriptions/presentation/views/widgets/subscription_plan_card.dart",
+    "line": 16,
+    "area": "subscriptions"
+  },
+  {
+    "name": "SubscriptionPlanImage",
+    "file": "lib/features/subscriptions/presentation/views/widgets/subscription_plan_image.dart",
+    "line": 15,
+    "area": "subscriptions"
+  },
+  {
+    "name": "SubscriptionPreorderHistorySection",
+    "file": "lib/features/subscriptions/presentation/views/widgets/subscription_preorder_history_section.dart",
+    "line": 11,
+    "area": "subscriptions"
+  },
+  {
+    "name": "WelcomePage",
+    "file": "lib/features/welcome/presentation/views/welcome_view.dart",
+    "line": 17,
+    "area": "welcome"
+  },
+  {
+    "name": "WavyContainer",
+    "file": "lib/features/welcome/presentation/views/widgets/wavy_container.dart",
+    "line": 10,
+    "area": "welcome"
+  },
+  {
+    "name": "WelcomeHeroImage",
+    "file": "lib/features/welcome/presentation/views/widgets/welcome_hero_image.dart",
+    "line": 11,
+    "area": "welcome"
+  },
+  {
+    "name": "WelcomePageBody",
+    "file": "lib/features/welcome/presentation/views/widgets/welcome_page_body.dart",
+    "line": 14,
+    "area": "welcome"
+  },
+  {
+    "name": "WelcomePanelContent",
+    "file": "lib/features/welcome/presentation/views/widgets/welcome_panel_content.dart",
+    "line": 19,
+    "area": "welcome"
+  },
+  {
+    "name": "_WelcomeSection",
+    "file": "lib/features/welcome/presentation/views/widgets/welcome_panel_content.dart",
+    "line": 119,
+    "area": "welcome"
+  },
+  {
+    "name": "_WelcomeCta",
+    "file": "lib/features/welcome/presentation/views/widgets/welcome_panel_content.dart",
+    "line": 131,
+    "area": "welcome"
+  },
+  {
+    "name": "WelcomeViewTextBody",
+    "file": "lib/features/welcome/presentation/views/widgets/welcome_view_text_body.dart",
+    "line": 16,
+    "area": "welcome"
+  },
+  {
+    "name": "WelcomeViewTextTitle",
+    "file": "lib/features/welcome/presentation/views/widgets/welcome_view_text_title.dart",
+    "line": 16,
+    "area": "welcome"
+  }
+]

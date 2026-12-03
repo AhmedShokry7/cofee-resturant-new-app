@@ -1,0 +1,135 @@
+{
+  "schema": "ghem-sohob-design-audit/1",
+  "generated_at_utc": "2026-12-03T12:14:04.991Z",
+  "scope": "lib/ and assets/; source inventory only; no app runtime or screenshot verification",
+  "counts": {
+    "dart_files": 516,
+    "feature_areas": 31,
+    "page_and_view_files": 74,
+    "named_routes_in_page_view_files": 52,
+    "source_files_parsed_by_dart_ast": 516,
+    "registered_route_classes_in_static_and_argument_dispatch": 51,
+    "visually_verified_screens": 0,
+    "customer_screen_screenshots_captured": 0,
+    "component_preview_states_visually_inspected": 7,
+    "widget_classes_in_component_scope": 410,
+    "design_tokens_extracted": 249,
+    "color_tokens_extracted": 44,
+    "asset_files": 16,
+    "lexical_candidates": 345,
+    "design_token_lint_findings": 110,
+    "linter_baseline_accepted": 110,
+    "dart_ast_candidate_records": 419,
+    "ast_resolved_static_constants": 838,
+    "ast_unresolved_static_constants": 423,
+    "ast_duplicate_token_value_groups": 15,
+    "documented_exceptions": 0,
+    "confirmed_violations": 0,
+    "unreviewed_candidate_records": 874,
+    "design_token_coverage_percent": null
+  },
+  "audit_categories": {
+    "asset path": 1,
+    "fixed text direction": 14,
+    "gradient": 3,
+    "icon size literal": 4,
+    "inline color": 1,
+    "opacity method": 55,
+    "radius literal": 14,
+    "semantic typography / inline TextStyle": 14,
+    "semantic typography override": 294,
+    "user-facing string candidate": 19
+  },
+  "ast_coverage": {
+    "semantic_typography_aliases": 69,
+    "runtime_shadow_definitions": 5,
+    "icon_alias_definitions": 88,
+    "icon_size_token_definitions": 10,
+    "font_weight_definitions": 4,
+    "line_height_definitions": 6,
+    "gradients": 3,
+    "opacity_sites": 55,
+    "animation_duration_and_curve_sites": 51,
+    "user_facing_string_candidates": 19,
+    "asset_path_constants": 10,
+    "inline_component_styling_sites": 294,
+    "local_theme_override_candidates": 0,
+    "inherited_theme_read_sites": 96,
+    "responsive_dimension_sites": 148,
+    "fixed_direction_candidates": 14,
+    "physical_rtl_candidates": 0,
+    "duplicate_token_value_groups": 15,
+    "component_implementation_families": 8,
+    "possible_duplicate_component_names": 2
+  },
+  "motion_specifications": [
+    {
+      "token": "MotionTokens.entrance",
+      "file": "lib/core/theme/motion_tokens.dart",
+      "line": 10,
+      "expression": "Duration(milliseconds: 300)"
+    },
+    {
+      "token": "MotionTokens.entranceCurve",
+      "file": "lib/core/theme/motion_tokens.dart",
+      "line": 13,
+      "expression": "Curves.easeOutCubic"
+    },
+    {
+      "token": "MotionTokens.stateChange",
+      "file": "lib/core/theme/motion_tokens.dart",
+      "line": 19,
+      "expression": "Duration(milliseconds: 200)"
+    },
+    {
+      "token": "MotionTokens.dotMorph",
+      "file": "lib/core/theme/motion_tokens.dart",
+      "line": 24,
+      "expression": "Duration(milliseconds: 220)"
+    },
+    {
+      "token": "MotionTokens.pageSlide",
+      "file": "lib/core/theme/motion_tokens.dart",
+      "line": 31,
+      "expression": "Duration(milliseconds: 280)"
+    },
+    {
+      "token": "MotionTokens.carouselHold",
+      "file": "lib/core/theme/motion_tokens.dart",
+      "line": 37,
+      "expression": "Duration(seconds: 5)"
+    },
+    {
+      "token": "MotionTokens.marqueeResumeHold",
+      "file": "lib/core/theme/motion_tokens.dart",
+      "line": 45,
+      "expression": "Duration(milliseconds: 2500)"
+    },
+    {
+      "token": "MotionTokens.messageHold",
+      "file": "lib/core/theme/motion_tokens.dart",
+      "line": 53,
+      "expression": "Duration(seconds: 3)"
+    }
+  ],
+  "measurement_notes": {
+    "page_and_view_files": "Source-level screen candidates, not runtime reachable-screen count.",
+    "registered_route_classes": "Unique route classes found in AppRoutes and AppRouteGenerator; does not prove runtime reachability.",
+    "visually_verified_screens": "No customer application screen has yet been visually verified.",
+    "confirmed_violations": "No candidate has completed manual and runtime confirmation; zero is not a clean bill of health.",
+    "unreviewed_candidate_records": "AST, lexical, and Design Token Lints records; sources can overlap and are not unique defects.",
+    "design_token_coverage": "Omitted because current linter coverage has not been verified as limited to first-party app source and unsupported categories."
+  },
+  "languages": [
+    "Arabic",
+    "English"
+  ],
+  "localization_sources": [
+    "lib/core/locale/app_strings.dart",
+    "lib/core/locale/app_copy.dart"
+  ],
+  "visual_verification": {
+    "customer_screens_performed": false,
+    "reason": "The live browser walkthrough covered isolated Widgetbook components only; customer route reachability requires app startup/session/data access and has not been verified."
+  }
+}

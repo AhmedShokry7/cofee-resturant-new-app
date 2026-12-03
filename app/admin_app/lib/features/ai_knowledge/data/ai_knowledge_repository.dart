@@ -101,6 +101,37 @@ class AiKnowledgeRepository {
         .toList(growable: false);
   }
 
+  /// Durable, content-free provider status and the latest actor-attributed
+  /// policy acknowledgments. The RPC enforces settings.write server-side.
+  Future<Map<String, dynamic>> loadProviderControlStatus() async {
+    final raw = await _db.rpc('admin_ai_provider_control_status');
+    if (raw is! Map) {
+      throw const FormatException('Invalid provider control status');
+    }
+    return Map<String, dynamic>.from(raw);
+  }
+
+  Future<void> recordProviderPolicyAcknowledgment({
+    required String provider,
+    required String model,
+    required String policyVersion,
+    required String termsUrl,
+    required String dataClassification,
+    required bool acknowledged,
+  }) async {
+    await _db.rpc(
+      'admin_ai_record_provider_policy_acknowledgment',
+      params: <String, dynamic>{
+        'p_provider': provider,
+        'p_model': model,
+        'p_policy_version': policyVersion,
+        'p_terms_url': termsUrl,
+        'p_data_classification': dataClassification,
+        'p_acknowledged': acknowledged,
+      },
+    );
+  }
+
   Future<AiActivitySummary> loadActivitySummary() async {
     final raw = await _db.rpc('admin_ai_conversations_list');
     if (raw is! List) throw const FormatException('Invalid conversation list');

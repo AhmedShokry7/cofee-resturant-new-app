@@ -13,15 +13,42 @@ import {
   askProviderWithTools,
   type AssistantDeps,
   buildRequestBody,
+  classifyAgentRecoveryReason,
   consumeQuota,
   type Diagnostic,
+  executeWithProviderFailover,
+  freeBusinessInferenceProviders,
   freeInferenceProviders,
   handleRequest,
+  isZeroCostBusinessRoute,
+  isZeroCostToolRoute,
   type Provider,
+  providerPrivacyStatus,
   providerTestFailure,
   toGeminiRequest,
   webSourcesFrom,
 } from "./handler.ts";
+
+Deno.test("deterministic recovery reports the correlated provider rejection", () => {
+  assertEquals(
+    classifyAgentRecoveryReason(
+      ["deterministic_recovery"],
+      [{
+        event: "assistant_model_request",
+        providerFailure: "provider_rate_limited",
+        status: 429,
+      }],
+    ),
+    "provider_rate_limited",
+  );
+  assertEquals(
+    classifyAgentRecoveryReason(
+      ["native_tool_call"],
+      [{ event: "assistant_model_request", status: 429 }],
+    ),
+    undefined,
+  );
+});
 
 const BRANCH = "branch";
 
@@ -322,7 +349,7 @@ Deno.test("tool model classifies null-content length truncation before envelope 
   }
 });
 
-Deno.test("free inference mode retains only pinned OpenRouter free models", () => {
+Deno.test("free inference admits only reviewed, zero-cost tool routes", () => {
   const providers: Provider[] = [
     {
       name: "gemini",
@@ -342,11 +369,100 @@ Deno.test("free inference mode retains only pinned OpenRouter free models", () =
       apiKey: "x",
       model: "openrouter/free",
     },
+    {
+      name: "openrouter",
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "x",
+      model: "nvidia/nemotron-3.5-lightning",
+    },
   ];
   assertEquals(
-    freeInferenceProviders(providers).map((entry) => entry.model),
-    ["nvidia/nemotron-3.5-lightning:free"],
+    freeInferenceProviders(providers, () => undefined).map((entry) =>
+      entry.model
+    ),
+    [],
   );
+  const openRouterAck = (name: string) =>
+    name === "OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED" ? "true" : undefined;
+  assertEquals(
+    freeInferenceProviders(providers, openRouterAck).map((entry) =>
+      entry.model
+    ),
+    ["nvidia/nemotron-3.5-lightning:free", "openrouter/free"],
+  );
+  const gemini: Provider = {
+    name: "gemini",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    apiKey: "test-only",
+    model: "gemini-3.8-flash",
+  };
+  assertEquals(isZeroCostToolRoute(gemini), false);
+  assertEquals(
+    isZeroCostToolRoute(
+      gemini,
+      (name) =>
+        name === "GEMINI_FREE_TIER_CONFIRMED" ||
+          name === "GEMINI_FREE_DATA_USE_ACKNOWLEDGED"
+          ? "true"
+          : undefined,
+    ),
+    true,
+  );
+  assertEquals(
+    isZeroCostToolRoute({ ...gemini, model: "gemini-3.5-flash" }, () => "true"),
+    false,
+  );
+  assertEquals(
+    isZeroCostToolRoute({
+      ...gemini,
+      name: "groq",
+      model: "openai/gpt-oss-120b",
+    }, () => "true"),
+    false,
+  );
+});
+
+Deno.test("provider failover cools a rejected route and stays bounded", async () => {
+  const first: Provider = {
+    name: "openrouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    apiKey: "test-only",
+    model: "test-failover-one:free",
+  };
+  const second: Provider = {
+    name: "openrouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    apiKey: "test-only",
+    model: "test-failover-two:free",
+  };
+  let attempts = 0;
+  const result = await executeWithProviderFailover(
+    [first, second],
+    async (p) => {
+      attempts++;
+      if (p === first) {
+        throw Object.assign(new Error("provider_http_429"), {
+          retryAfterSeconds: 120,
+        });
+      }
+      return "success";
+    },
+  );
+  assertEquals(attempts, 2);
+  assertEquals(result.provider, second);
+  assertEquals(result.value, "success");
+  let unavailable = false;
+  try {
+    await executeWithProviderFailover([first], async () => {
+      attempts++;
+      return "unexpected";
+    });
+  } catch (error) {
+    unavailable = error instanceof Error &&
+      error.message === "all_zero_cost_provider_routes_temporarily_unavailable";
+  }
+  assertEquals(unavailable, true);
+  assertEquals(attempts, 2);
 });
 
 type Overrides = {
@@ -365,6 +481,8 @@ type Overrides = {
   loadRuntimeConfig?: AssistantDeps["loadRuntimeConfig"];
   authorizeAdminTest?: AssistantDeps["authorizeAdminTest"];
   authorizeAdminAssistant?: AssistantDeps["authorizeAdminAssistant"];
+  isBusinessProviderPolicyApproved?:
+    AssistantDeps["isBusinessProviderPolicyApproved"];
   recordUsage?: AssistantDeps["recordUsage"];
 };
 
@@ -391,6 +509,11 @@ function deps(overrides: Overrides = {}) {
     loadRuntimeConfig: overrides.loadRuntimeConfig,
     authorizeAdminTest: overrides.authorizeAdminTest,
     authorizeAdminAssistant: overrides.authorizeAdminAssistant,
+    // Unit handler tests use an explicitly in-memory approval fixture. The
+    // deployed default performs the service-role lookup and fails closed.
+    isBusinessProviderPolicyApproved:
+      overrides.isBusinessProviderPolicyApproved ??
+        (async () => true),
     remember: overrides.remember ??
       (async (input) => {
         remembered.push({
@@ -1236,6 +1359,78 @@ Deno.test("live diagnostics refuse inference when free-only routing is off", asy
   assertEquals(providerCalls(), 0);
 });
 
+Deno.test("admin inference fails closed without a durable route-specific policy acknowledgment", async () => {
+  const { deps: d, providerCalls } = deps({
+    resolveUser: async () => ({ id: "staff-test" }),
+    authorizeAdminAssistant: async () => true,
+    authorizeAdminTest: async () => true,
+    isBusinessProviderPolicyApproved: async () => false,
+    providers: () => [{
+      ...provider(),
+      name: "openrouter",
+      model: "test/model:free",
+    }],
+    env: {
+      AI_FREE_ONLY: "true",
+      OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED: "true",
+      OPENROUTER_FREE_BUSINESS_DATA_USE_ACKNOWLEDGED: "true",
+      SUPABASE_URL: "https://project.test",
+      SUPABASE_SERVICE_ROLE_KEY: "service-key",
+    },
+  });
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      messages: [{ role: "user", content: "Summarize sales" }],
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  assertEquals(response.status, 503);
+  assertEquals(providerCalls(), 0);
+});
+
+Deno.test("admin agent never uses provider keys stored in runtime config", async () => {
+  const { deps: d, providerCalls } = deps({
+    resolveUser: async () => ({ id: "owner-user" }),
+    authorizeAdminAssistant: async () => true,
+    env: {
+      AI_FREE_ONLY: "true",
+      GEMINI_FREE_TIER_CONFIRMED: "true",
+      GEMINI_FREE_DATA_USE_ACKNOWLEDGED: "true",
+      SUPABASE_URL: "https://project.test",
+      SUPABASE_SERVICE_ROLE_KEY: "service-key",
+    },
+    providers: () => [],
+    loadRuntimeConfig: async () => ({
+      enabled: true,
+      provider: "gemini",
+      model: "gemini-3.8-flash",
+      base_url: "",
+      system_prompt: "",
+      tone: "professional",
+      max_reply_chars: 700,
+      fallback_reply: "",
+      admin_provider: "gemini",
+      admin_model: "gemini-3.8-flash",
+      admin_api_key: "database-only-test-key",
+      use_admin_key: true,
+    }),
+  });
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      messages: [{ role: "user", content: "Search products" }],
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  assertEquals(response.status, 503);
+  assertEquals(
+    (await response.json()).error,
+    "No verified zero-cost tool-capable provider is available",
+  );
+  assertEquals(providerCalls(), 0);
+});
+
 Deno.test("admin agent rejects malformed continuation context", async () => {
   const { deps: d, providerCalls } = deps({
     resolveUser: async () => ({ id: "staff-123" }),
@@ -1898,5 +2093,82 @@ Deno.test("a provider key test names the real reason it failed", () => {
   assertEquals(
     providerTestFailure({ failure: "empty_response", status: 200 }).error,
     "provider_empty_response",
+  );
+});
+
+Deno.test("provider privacy status fails closed without explicit acknowledgments", () => {
+  const providers: Provider[] = [
+    {
+      name: "gemini",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+      apiKey: "test-only",
+      model: "gemini-3.8-flash",
+    },
+    {
+      name: "groq",
+      baseUrl: "https://api.groq.com/openai/v1",
+      apiKey: "test-only",
+      model: "openai/gpt-oss-120b",
+    },
+  ];
+  const status = providerPrivacyStatus(providers, () => undefined);
+  const gemini = status.find((entry) => entry.provider === "gemini");
+  const groq = status.find((entry) => entry.provider === "groq");
+  assertEquals(gemini?.freeOnlyEligible, false);
+  assertEquals(
+    gemini?.status,
+    "acknowledgment_or_free_entitlement_required",
+  );
+  assertEquals(groq?.freeOnlyEligible, false);
+  assertEquals(groq?.status, "acknowledgment_or_free_entitlement_required");
+  assertEquals(JSON.stringify(status).includes("test-only"), false);
+});
+
+Deno.test("business-data routes require explicit data classification approval", () => {
+  const gemini: Provider = {
+    name: "gemini",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    apiKey: "test-only",
+    model: "gemini-3.8-flash",
+  };
+  const generalTerms = (name: string) =>
+    name === "GEMINI_FREE_TIER_CONFIRMED" ||
+      name === "GEMINI_FREE_DATA_USE_ACKNOWLEDGED"
+      ? "true"
+      : undefined;
+  assertEquals(freeInferenceProviders([gemini], generalTerms).length, 1);
+  assertEquals(
+    freeBusinessInferenceProviders([gemini], generalTerms).length,
+    0,
+  );
+  assertEquals(
+    freeBusinessInferenceProviders(
+      [gemini],
+      (name) =>
+        name === "GEMINI_BUSINESS_DATA_CONFIRMED_NONCONFIDENTIAL" ||
+          generalTerms(name) === "true"
+          ? "true"
+          : undefined,
+    ).length,
+    1,
+  );
+  const router: Provider = {
+    name: "openrouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    apiKey: "test-only",
+    model: "openrouter/free",
+  };
+  const routerAcknowledgments = (name: string) =>
+    name === "OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED" ||
+      name === "OPENROUTER_FREE_BUSINESS_DATA_USE_ACKNOWLEDGED"
+      ? "true"
+      : undefined;
+  assertEquals(isZeroCostBusinessRoute(router, routerAcknowledgments), false);
+  assertEquals(
+    isZeroCostBusinessRoute({
+      ...router,
+      model: "nvidia/nemotron-3.5-lightning:free",
+    }, routerAcknowledgments),
+    true,
   );
 });

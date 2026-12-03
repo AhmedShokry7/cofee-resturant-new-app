@@ -1,0 +1,19 @@
+# The existing customer design-system sources; do not point this at guessed
+# names or exempt ordinary feature UI. Values are extracted from the classes
+# themselves by the plugin.
+design_system:
+  paths:
+    - lib/core/theme/**
+tokens:
+  color:
+    class: AppColor
+    file: lib/core/theme/app_color.dart
+  spacing:
+    class: AppSpacing
+    file: lib/core/theme/tokens.dart
+  radius:
+    class: AppRadius
+    file: lib/core/theme/tokens.dart
+  elevation:
+    class: AppElevation
+    file: lib/core/theme/tokens.dart

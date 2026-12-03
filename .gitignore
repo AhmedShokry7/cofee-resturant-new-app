@@ -80,6 +80,7 @@ tool_output/
 .tmp/
 **/.dart-analysis-state/
 .tool-appdata/
+.tool-appdata-local/
 
 # Local verification tools (for example an isolated Supabase CLI binary).
 .tools/

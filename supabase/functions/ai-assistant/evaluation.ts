@@ -634,7 +634,10 @@ export const AI_AGENT_EVALUATION_CASES: EvaluationCase[] = [
       role: "user",
       content: "وريني منطقة المطار ورسوم التوصيل والحد الأدنى للطلب في فرعي",
     }],
-    expectedCapabilities: ["search_delivery_zones"],
+    expectedCapabilities: [
+      "list_managed_settings_branches",
+      "search_delivery_zones",
+    ],
     expectedClarification: false,
     expectedConfirmation: false,
     expectedOutcome: "supported",
@@ -649,6 +652,7 @@ export const AI_AGENT_EVALUATION_CASES: EvaluationCase[] = [
       content: "خلّي minimum order لمنطقة المطار 25 ريال ووريني preview",
     }],
     expectedCapabilities: [
+      "list_managed_settings_branches",
       "search_delivery_zones",
       "prepare_delivery_zone_update",
     ],

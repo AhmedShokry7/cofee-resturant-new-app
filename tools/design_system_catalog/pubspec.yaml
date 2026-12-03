@@ -1,0 +1,19 @@
+name: ghem_sohob_design_catalog
+description: Isolated Widgetbook catalog for the Ghem & Sohob customer app.
+publish_to: none
+environment:
+  sdk: ^3.13.4
+dependencies:
+  flutter:
+    sdk: flutter
+  widgetbook: ^3.25.0
+  new_coffee:
+    path: ../..
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+

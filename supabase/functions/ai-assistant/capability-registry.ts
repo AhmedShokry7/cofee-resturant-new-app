@@ -17,7 +17,22 @@ export type BusinessCapability<
   normalizeResult?: (result: unknown) => unknown;
   domain?: string;
   contextKey?: string;
+  /** A compact evidence key made available after a successful execution. */
+  evidenceKey?: string;
+  /** Bilingual terms used only to narrow which schemas the model sees. */
+  intentKeywords?: string[];
   requiresContext?: string;
+  /** Additional verified result keys needed before this capability is offered. */
+  requiresContexts?: string[];
+  /** Argument fields that must resolve against prior authorized tool output. */
+  entityReferences?: Record<string, {
+    entity: string;
+    contextKey: string;
+    rowsPath?: string;
+    idField: string;
+    labelFields: string[];
+    many?: boolean;
+  }>;
   beforeExecute?: (
     input: Record<string, unknown>,
     context: Context,

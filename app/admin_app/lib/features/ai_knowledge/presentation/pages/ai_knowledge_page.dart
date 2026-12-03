@@ -88,6 +88,11 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
   int _evaluationPage = 0;
   bool _evaluationValidating = false;
   Map<String, dynamic>? _evaluationValidation;
+  Map<String, dynamic>? _providerControlStatus;
+  bool _providerControlUnavailable = false;
+  bool _providerPolicyReviewed = false;
+  bool _providerPolicySaving = false;
+  String _providerDataClassification = 'synthetic_only';
 
   @override
   void initState() {
@@ -134,7 +139,12 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
       final config = await _repository.loadConfig();
       if (!mounted) return;
       _applyConfig(config);
-      await Future.wait([_loadArticles(), _loadExamples(), _loadUsage()]);
+      await Future.wait([
+        _loadArticles(),
+        _loadExamples(),
+        _loadUsage(),
+        _loadProviderControlStatus(),
+      ]);
       if (_section == 5 && mounted) await _loadActivity();
     } catch (error) {
       if (mounted) setState(() => _error = adminErrorMessage(error));
@@ -214,6 +224,64 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
           _usageAvailable = false;
         });
       }
+    }
+  }
+
+  Future<void> _loadProviderControlStatus() async {
+    try {
+      final result = await _repository.loadProviderControlStatus();
+      if (mounted) {
+        setState(() {
+          _providerControlStatus = result;
+          _providerControlUnavailable = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _providerControlUnavailable = true);
+    }
+  }
+
+  Future<void> _recordProviderPolicyAcknowledgment({
+    required bool acknowledged,
+  }) async {
+    if (!widget.canManage || _providerPolicySaving) return;
+    final provider = _adminProvider.toLowerCase();
+    final model = _adminModel.text.trim();
+    final termsUrl = switch (provider) {
+      'gemini' => 'https://aistudio.google.com/docs/terms',
+      'openrouter' => 'https://openrouter.ai/Providers',
+      _ => '',
+    };
+    if (termsUrl.isEmpty ||
+        model.isEmpty ||
+        (acknowledged && !_providerPolicyReviewed)) {
+      return;
+    }
+    setState(() => _providerPolicySaving = true);
+    try {
+      await _repository.recordProviderPolicyAcknowledgment(
+        provider: provider,
+        model: model,
+        policyVersion: provider == 'gemini'
+            ? 'google_terms_2026-03-23'
+            : 'openrouter_terms_reviewed_2026-12-03',
+        termsUrl: termsUrl,
+        dataClassification: _providerDataClassification,
+        acknowledged: true,
+      );
+      if (mounted) {
+        setState(() => _providerPolicyReviewed = false);
+        await _loadProviderControlStatus();
+        _notice(
+          AppLocale.instance.isArabic
+              ? 'تم تسجيل الإقرار بهوية المسؤول.'
+              : 'Acknowledgment recorded with administrator identity.',
+        );
+      }
+    } catch (error) {
+      if (mounted) _showError(error);
+    } finally {
+      if (mounted) setState(() => _providerPolicySaving = false);
     }
   }
 
@@ -330,8 +398,6 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
       _busy = true;
       _error = null;
     });
-    final pendingCustomerKey = _customerApiKey.text.trim();
-    final pendingAdminKey = _adminApiKey.text.trim();
     try {
       await _repository.saveConfig(
         customerProvider: _customerProvider,
@@ -345,13 +411,11 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
         maxReplyChars: _maxReplyChars,
         fallbackReply: _fallback.text.trim(),
         enabled: _enabled,
-        customerApiKey: pendingCustomerKey.isEmpty ? null : pendingCustomerKey,
-        adminApiKey: pendingAdminKey.isEmpty ? null : pendingAdminKey,
-        useCustomerKey: _useCustomerKey,
-        useAdminKey: _useAdminKey,
+        customerApiKey: null,
+        adminApiKey: null,
+        useCustomerKey: false,
+        useAdminKey: false,
       );
-      _customerApiKey.clear();
-      _adminApiKey.clear();
       await _load();
       if (mounted) _notice(S.aiKnowledgeSaved);
     } catch (error) {
@@ -1466,7 +1530,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    '${_optionLabel(provider)} · ${model.text.trim().isEmpty ? S.aiKnowledgeModel : model.text.trim()}',
+                    '${AppLocale.instance.isArabic ? 'الإعداد المحفوظ' : 'Saved setting'} · ${_optionLabel(provider)} · ${model.text.trim().isEmpty ? S.aiKnowledgeModel : model.text.trim()}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1477,6 +1541,16 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            AppLocale.instance.isArabic
+                ? 'قد يفرض وضع المجانية مسارًا مختلفًا وقت التشغيل. راجع المزود والطراز الفعليين في التشخيص الحي.'
+                : 'Free-only runtime policy may select a different route. Check the effective provider and model in Live Diagnostics.',
+            style: TextStyle(
+              color: adminMutedColor(theme),
+              fontSize: AppFontSizes.size12,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -1531,7 +1605,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
   ];
 
   static List<String> _suggestedModels(String provider) => switch (provider) {
-    'gemini' => const ['gemini-3.8-flash', 'gemini-3.5-flash'],
+    'gemini' => const ['gemini-3.8-flash'],
     'groq' => const ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
     'openrouter' => const ['openrouter/free'],
     'openai' => const ['gpt-4o-mini'],
@@ -1549,42 +1623,149 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
 
   Widget _keysCard() => AdminSectionCard(
     title: S.aiKnowledgeKeysTitle,
-    subtitle: S.aiKnowledgeKeySecurityNote,
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        final customerKey = _channelKeyPanel(
-          channel: 'customer',
-          controller: _customerApiKey,
-          hasKey: _hasCustomerKey,
-          useKey: _useCustomerKey,
-          onUseChanged: (value) => setState(() => _useCustomerKey = value),
-        );
-        final adminKey = _channelKeyPanel(
-          channel: 'admin',
-          controller: _adminApiKey,
-          hasKey: _hasAdminKey,
-          useKey: _useAdminKey,
-          onUseChanged: (value) => setState(() => _useAdminKey = value),
-        );
-        if (constraints.maxWidth < 760) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              customerKey,
-              const SizedBox(height: AppSpacing.md),
-              adminKey,
+    subtitle: AppLocale.instance.isArabic
+        ? 'بيانات اعتماد المزود تُدار حصريًا كأسرار لخدمات Supabase الخلفية.'
+        : 'Provider credentials are managed only as Supabase server-side secrets.',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppLocale.instance.isArabic
+              ? 'لا تُدخل مفاتيح API في التطبيق. تُدار الأسرار من إعدادات Edge Functions في Supabase. راجع حالة الخصوصية والمسار الفعلي في التشخيص الحي.'
+              : 'Do not enter API keys in the app. Manage secrets in Supabase Edge Function settings. Check privacy status and the effective route in Live Diagnostics.',
+          style: TextStyle(
+            color: adminMutedColor(Theme.of(context)),
+            fontSize: AppFontSizes.size12,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          AppLocale.instance.isArabic
+              ? 'شروط Gemini المجاني تسمح باستخدام المحتوى لتحسين منتجات Google وتمنع إرسال البيانات الحساسة أو السرية أو الشخصية. راجع ai.google.dev/gemini-api/docs/pricing و aistudio.google.com/docs/terms. يتطلب مسار الإدارة تأكيد المالك أن بيانات الأعمال المرسلة غير سرية عبر GEMINI_BUSINESS_DATA_CONFIRMED_NONCONFIDENTIAL إضافة إلى موافقتي المجانية. لا تفعّله إذا لم يكن هذا التصنيف صحيحًا. لا يُسمح لمسار OpenRouter العام openrouter/free ببيانات الإدارة؛ استخدم طراز :free محددًا فقط بعد مراجعة openrouter.ai/Providers وضبط OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED و OPENROUTER_FREE_BUSINESS_DATA_USE_ACKNOWLEDGED. لا تُسجّل الموافقات تلقائيًا.'
+              : 'Gemini Free terms allow content use to improve Google products and prohibit submitting sensitive, confidential, or personal information. Review ai.google.dev/gemini-api/docs/pricing and aistudio.google.com/docs/terms. Admin routing also requires the owner to confirm the sent business data is non-confidential with GEMINI_BUSINESS_DATA_CONFIRMED_NONCONFIDENTIAL, in addition to the two Free-tier acknowledgments. Do not enable it if that classification is not accurate. The generic OpenRouter route openrouter/free is excluded for admin business data; use a specific :free model only after reviewing openrouter.ai/Providers and setting OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED and OPENROUTER_FREE_BUSINESS_DATA_USE_ACKNOWLEDGED. No acknowledgment is recorded automatically.',
+          style: TextStyle(
+            color: adminMutedColor(Theme.of(context)),
+            fontSize: AppFontSizes.size12,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          AppLocale.instance.isArabic
+              ? 'الإقرارات المسجلة ومصدرها'
+              : 'Recorded acknowledgments and their source',
+          style: TextStyle(
+            color: adminHeadingColor(Theme.of(context)),
+            fontWeight: AppFontWeights.semiBold,
+          ),
+        ),
+        if (_providerControlUnavailable)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              AppLocale.instance.isArabic
+                  ? 'سجل الموافقات غير متاح. لم يتم تسجيل أي موافقة.'
+                  : 'Acknowledgment history is unavailable. No approval was recorded.',
+              style: TextStyle(color: adminMutedColor(Theme.of(context))),
+            ),
+          )
+        else if (_providerControlStatus case final status?)
+          for (final row
+              in (status['acknowledgments'] as List? ?? const [])
+                  .whereType<Map>())
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Text(
+                '${row['provider']}/${row['model']} · ${row['acknowledged'] == true ? 'acknowledged' : 'revoked'} · ${row['data_classification']} · actor-attributed · ${row['recorded_at']}',
+                style: TextStyle(color: adminMutedColor(Theme.of(context))),
+              ),
+            ),
+        if (_providerControlStatus?['requests'] is List)
+          for (final row
+              in (_providerControlStatus!['requests'] as List)
+                  .whereType<Map>()
+                  .take(5))
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Text(
+                'Request ${row['correlation_id'] ?? 'unmatched'} · ${row['provider']}/${row['model']} · ${row['outcome']} · ${row['latency_ms'] ?? '?'} ms · ${row['prompt_tokens'] ?? 0}+${row['completion_tokens'] ?? 0} tokens · \$${row['reported_cost_usd'] ?? 'unknown'} · ${row['runtime_version'] ?? 'runtime unknown'}',
+                style: TextStyle(color: adminMutedColor(Theme.of(context))),
+              ),
+            ),
+        if (widget.canManage &&
+            (_adminProvider == 'gemini' || _adminProvider == 'openrouter')) ...[
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _providerPolicyReviewed,
+            onChanged: (value) =>
+                setState(() => _providerPolicyReviewed = value ?? false),
+            title: Text(
+              AppLocale.instance.isArabic
+                  ? 'راجعت الشروط أعلاه وأُقرّ بها لهذا المزود والطراز.'
+                  : 'I reviewed and acknowledge the terms above for this provider and model.',
+            ),
+          ),
+          DropdownButtonFormField<String>(
+            initialValue: _providerDataClassification,
+            decoration: InputDecoration(
+              labelText: AppLocale.instance.isArabic
+                  ? 'تصنيف البيانات المسموح'
+                  : 'Data classification allowed',
+            ),
+            items: [
+              DropdownMenuItem(
+                value: 'synthetic_only',
+                child: Text(
+                  AppLocale.instance.isArabic
+                      ? 'بيانات اصطناعية فقط'
+                      : 'Synthetic data only',
+                ),
+              ),
+              DropdownMenuItem(
+                value: 'aggregated_nonconfidential',
+                child: Text(
+                  AppLocale.instance.isArabic
+                      ? 'مجاميع غير سرية فقط'
+                      : 'Non-confidential aggregates only',
+                ),
+              ),
             ],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: customerKey),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(child: adminKey),
-          ],
-        );
-      },
+            onChanged: (value) => setState(
+              () => _providerDataClassification = value ?? 'synthetic_only',
+            ),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: _providerPolicySaving || !_providerPolicyReviewed
+                  ? null
+                  : () =>
+                        _recordProviderPolicyAcknowledgment(acknowledged: true),
+              icon: _providerPolicySaving
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(AppIcons.checkmarkCircle01),
+              label: Text(
+                AppLocale.instance.isArabic
+                    ? 'تسجيل الإقرار'
+                    : 'Record acknowledgment',
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: _providerPolicySaving
+                ? null
+                : () =>
+                      _recordProviderPolicyAcknowledgment(acknowledged: false),
+            child: Text(
+              AppLocale.instance.isArabic
+                  ? 'سحب الإقرار'
+                  : 'Withdraw acknowledgment',
+            ),
+          ),
+        ],
+      ],
     ),
   );
 

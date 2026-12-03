@@ -3,10 +3,10 @@
 // Server-side proxy to an OpenAI-compatible LLM provider. The provider API key
 // is read from function secrets and never exposed to the Flutter client.
 //
-// Several free providers are supported. The first one that answers wins; if it
-// is rate-limited (429) or down (5xx), the next one is tried. That is what
-// makes the assistant reliable on a free tier: one provider running out of its
-// daily quota does not take the feature down.
+// All admin-agent routes pass a model/provider-specific zero-cost allowlist.
+// Eligible routes are tried once each (at most two per inference call) and
+// temporarily cooled after failure; no paid or account-rotation fallback is
+// permitted.
 //
 // Guests are welcome: the assistant answers a customer who is not signed in.
 // The function is therefore deployed with --no-verify-jwt and does its own
@@ -21,9 +21,9 @@
 //
 // Secrets (set them with `supabase secrets set`):
 //   LLM_BASE_URL / LLM_API_KEY / LLM_MODEL  - any OpenAI-compatible endpoint
-//   GROQ_API_KEY        (+ GROQ_MODEL)      - Groq, free tier, open weights
-//   OPENROUTER_API_KEY (+ OPENROUTER_MODEL) - OpenRouter free models
-//   GEMINI_API_KEY     (+ GEMINI_MODEL)     - Google AI Studio free tier
+//   GROQ_API_KEY / GEMINI_API_KEY / OPENROUTER_API_KEY - provider credentials
+// Gemini routing additionally requires the server-only free-tier and data-use
+// acknowledgements; model/API key configuration alone does not opt it in.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getUserFromRequest } from "../_shared/moyasar.ts";
@@ -50,7 +50,6 @@ import {
   parseStructuredToolPlan,
   runAdminAgent,
   sanitizeAgentContinuationContext,
-  selectOpenRouterProvider,
 } from "./admin-agent.ts";
 import {
   AI_AGENT_EVALUATION_CASES,
@@ -158,6 +157,38 @@ export type Diagnostic = {
   limit?: number;
   remaining?: number;
 };
+
+/** Prefer a specific provider failure whenever deterministic recovery follows it. */
+export function classifyAgentRecoveryReason(
+  planningSources: string[],
+  diagnostics: Diagnostic[],
+): string | undefined {
+  if (!planningSources.includes("deterministic_recovery")) return undefined;
+  const providerFailure = [...diagnostics].reverse().find((entry) =>
+    typeof entry.providerFailure === "string" &&
+    entry.providerFailure.length > 0
+  )?.providerFailure;
+  if (providerFailure) return providerFailure;
+  if (
+    diagnostics.some((entry) =>
+      entry.event === "assistant_structured_plan_validation" &&
+      entry.structuredOutputValid === true && entry.toolCallCount === 0
+    )
+  ) return "structured_plan_empty";
+  if (
+    diagnostics.some((entry) =>
+      entry.phase === "native_tool_call" &&
+      entry.executionPath === "model_text"
+    )
+  ) return "model_omitted_tool_call";
+  if (
+    diagnostics.some((entry) =>
+      entry.event === "assistant_structured_plan_validation" &&
+      entry.structuredOutputValid === false
+    )
+  ) return "invalid_structured_plan";
+  return "deterministic_recovery_unclassified";
+}
 
 // ---------------------------------------------------------------------------
 // NATURAL CONVERSATION PATTERN RETRIEVAL (Layer 1 Enhancement)
@@ -533,12 +564,253 @@ function resolveProviders(
   return providers;
 }
 
-/** Keep zero-budget deployments on a pinned OpenRouter free model only. */
-export function freeInferenceProviders(providers: Provider[]): Provider[] {
-  return providers.filter((provider) =>
-    provider.name.trim().toLowerCase() === "openrouter" &&
-    provider.model.trim().toLowerCase().endsWith(":free")
+/** Reviewed provider/model capabilities admitted by the zero-cost policy.
+ * Gemini remains disabled until the owner confirms free-tier billing and its
+ * data-use term (free-tier prompts may improve Google products). */
+export const ZERO_COST_TOOL_ROUTES = {
+  openrouter: { nativeTools: true, structuredPlans: true },
+  gemini: {
+    models: ["gemini-3.8-flash"],
+    nativeTools: true,
+    structuredPlans: true,
+  },
+} as const;
+
+/** Reviewed provider policy metadata; credentials and customer data never enter this registry. */
+export const AI_PROVIDER_PRIVACY_REGISTRY = {
+  openrouter: {
+    provider: "OpenRouter",
+    models: [
+      "provider-specific :free models; generic openrouter/free excluded",
+    ],
+    nativeTools: true,
+    structuredPlans: true,
+    freeTier: "free-only routes; quota and availability vary",
+    dataUse: "upstream provider varies; review route-specific terms",
+    requiredAcknowledgment: "OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED",
+    businessDataAcknowledgment:
+      "OPENROUTER_FREE_BUSINESS_DATA_USE_ACKNOWLEDGED",
+    documentation: "https://openrouter.ai/Providers",
+    policyVersion: "openrouter_terms_reviewed_2026-12-03",
+  },
+  gemini: {
+    provider: "Google Gemini",
+    models: ["gemini-3.8-flash"],
+    nativeTools: true,
+    structuredPlans: true,
+    freeTier: "Gemini API Free tier; project quota applies",
+    dataUse:
+      "Free-tier content may be used to improve Google products; do not submit sensitive, confidential, or personal information",
+    requiredAcknowledgments: [
+      "GEMINI_FREE_TIER_CONFIRMED",
+      "GEMINI_FREE_DATA_USE_ACKNOWLEDGED",
+      "GEMINI_BUSINESS_DATA_CONFIRMED_NONCONFIDENTIAL",
+    ],
+    documentation: "https://ai.google.dev/gemini-api/docs/pricing",
+    policyVersion: "google_terms_2026-03-23",
+  },
+  groq: {
+    provider: "Groq",
+    models: ["tool-capable models require account/model entitlement check"],
+    nativeTools: true,
+    structuredPlans: "model dependent",
+    freeTier: "not verified for an eligible zero-cost tool route",
+    dataUse: "requires provider terms review before enablement",
+    documentation: "https://console.groq.com/docs/models",
+  },
+  cerebras: {
+    provider: "Cerebras",
+    models: ["zai-glm-4.7 reviewed; no Free tier listed"],
+    nativeTools: "model dependent",
+    structuredPlans: "model dependent",
+    freeTier: "not verified",
+    dataUse: "requires provider terms review before enablement",
+    documentation: "https://inference-docs.cerebras.ai/models/zai-glm-47",
+  },
+  ollama: {
+    provider: "Ollama local",
+    models: ["administrator-managed local models"],
+    nativeTools: "model dependent",
+    structuredPlans: "model dependent",
+    freeTier: "local inference; no hosted Edge Function connection configured",
+    dataUse: "local runtime policy applies",
+    documentation: "https://docs.ollama.com/capabilities/tool-calling",
+  },
+} as const;
+
+export function providerPrivacyStatus(
+  providers: Provider[],
+  env: (name: string) => string | undefined,
+) {
+  return Object.entries(AI_PROVIDER_PRIVACY_REGISTRY).map(([key, policy]) => {
+    const configured = providers.filter((provider) =>
+      provider.name.trim().toLowerCase() === key
+    );
+    const freeEligible = configured.filter((provider) =>
+      isZeroCostToolRoute(provider, env)
+    );
+    const eligible = configured.filter((provider) =>
+      isZeroCostBusinessRoute(provider, env)
+    );
+    const available = eligible.filter((provider) =>
+      providerCooldownRemaining(provider) === 0
+    );
+    return {
+      provider: key,
+      displayName: policy.provider,
+      configuredModels: configured.map((provider) => provider.model),
+      freeOnlyEligible: eligible.length > 0,
+      status: available.length > 0
+        ? "available"
+        : eligible.length > 0
+        ? "cooldown"
+        : freeEligible.length > 0
+        ? "business_data_policy_acknowledgment_required"
+        : configured.length > 0
+        ? "acknowledgment_or_free_entitlement_required"
+        : "not_configured",
+      dataUse: policy.dataUse,
+      documentation: policy.documentation,
+      policyVersion: "policyVersion" in policy ? policy.policyVersion : null,
+      ...("requiredAcknowledgment" in policy
+        ? {
+          acknowledgmentRecorded: env(policy.requiredAcknowledgment) ===
+            "true",
+        }
+        : {}),
+      ...("businessDataAcknowledgment" in policy
+        ? {
+          businessDataAcknowledgmentRecorded:
+            env(policy.businessDataAcknowledgment) === "true",
+        }
+        : {}),
+      ...("requiredAcknowledgments" in policy
+        ? {
+          acknowledgmentsRecorded: policy.requiredAcknowledgments.map(
+            (name) => env(name) === "true",
+          ),
+        }
+        : {}),
+    };
+  });
+}
+
+export function isZeroCostBusinessRoute(
+  provider: Provider,
+  env: (name: string) => string | undefined = () => undefined,
+): boolean {
+  if (!isZeroCostToolRoute(provider, env)) return false;
+  const name = provider.name.trim().toLowerCase();
+  if (name === "openrouter") {
+    return provider.model.trim().toLowerCase() !== "openrouter/free" &&
+      isZeroCostOpenRouterModel(provider.model) &&
+      env("OPENROUTER_FREE_BUSINESS_DATA_USE_ACKNOWLEDGED")
+          ?.trim().toLowerCase() === "true";
+  }
+  if (name === "gemini") {
+    return env("GEMINI_BUSINESS_DATA_CONFIRMED_NONCONFIDENTIAL")
+      ?.trim().toLowerCase() === "true";
+  }
+  return false;
+}
+
+export function isZeroCostOpenRouterModel(model: string): boolean {
+  const normalized = model.trim().toLowerCase();
+  return normalized === "openrouter/free" || normalized.endsWith(":free");
+}
+
+export function isZeroCostToolRoute(
+  provider: Provider,
+  env: (name: string) => string | undefined = () => undefined,
+): boolean {
+  const name = provider.name.trim().toLowerCase();
+  const model = provider.model.trim().toLowerCase();
+  if (name === "openrouter") {
+    return isZeroCostOpenRouterModel(model) &&
+      env("OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED")?.trim().toLowerCase() ===
+        "true";
+  }
+  if (name === "gemini") {
+    return ZERO_COST_TOOL_ROUTES.gemini.models.includes(
+      model as typeof ZERO_COST_TOOL_ROUTES.gemini.models[number],
+    ) && env("GEMINI_FREE_TIER_CONFIRMED")?.trim().toLowerCase() === "true" &&
+      env("GEMINI_FREE_DATA_USE_ACKNOWLEDGED")?.trim().toLowerCase() ===
+        "true";
+  }
+  // Groq's published tool-capable models have token prices and its Free plan
+  // is account/model dependent. The reviewed Cerebras GLM 4.7 model has no
+  // free tier. An API key or free account alone does not prove $0 access.
+  return false;
+}
+
+export function freeInferenceProviders(
+  providers: Provider[],
+  env: (name: string) => string | undefined = () => undefined,
+): Provider[] {
+  return providers.filter((provider) => isZeroCostToolRoute(provider, env));
+}
+
+export function freeBusinessInferenceProviders(
+  providers: Provider[],
+  env: (name: string) => string | undefined = () => undefined,
+): Provider[] {
+  return providers.filter((provider) => isZeroCostBusinessRoute(provider, env));
+}
+
+const PROVIDER_COOLDOWN_MS = 60_000;
+const providerCooldownUntil = new Map<string, number>();
+
+function providerRouteKey(provider: Provider): string {
+  return `${provider.name.trim().toLowerCase()}:${provider.model.trim().toLowerCase()}`;
+}
+
+function providerCooldownRemaining(
+  provider: Provider,
+  now = Date.now(),
+): number {
+  const until = providerCooldownUntil.get(providerRouteKey(provider)) ?? 0;
+  if (until <= now) {
+    providerCooldownUntil.delete(providerRouteKey(provider));
+    return 0;
+  }
+  return until - now;
+}
+
+function coolProvider(provider: Provider, error: unknown): void {
+  const retryAfterSeconds = (error as { retryAfterSeconds?: number } | null)
+    ?.retryAfterSeconds;
+  const duration = retryAfterSeconds
+    ? Math.max(PROVIDER_COOLDOWN_MS, retryAfterSeconds * 1000)
+    : PROVIDER_COOLDOWN_MS;
+  providerCooldownUntil.set(
+    providerRouteKey(provider),
+    Date.now() + Math.min(duration, 60 * 60 * 1000),
   );
+}
+
+/** Execute once on each available route, with a hard maximum of two routes. */
+export async function executeWithProviderFailover<T>(
+  providers: Provider[],
+  execute: (provider: Provider) => Promise<T>,
+): Promise<{ provider: Provider; value: T }> {
+  const available = providers.filter((provider) =>
+    providerCooldownRemaining(provider) === 0
+  ).slice(0, 2);
+  if (!available.length) {
+    throw new Error("all_zero_cost_provider_routes_temporarily_unavailable");
+  }
+  let lastError: unknown;
+  for (const provider of available) {
+    try {
+      return { provider, value: await execute(provider) };
+    } catch (error) {
+      lastError = error;
+      coolProvider(provider, error);
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("all_zero_cost_provider_routes_temporarily_unavailable");
 }
 
 function providerFromAdminConfig(
@@ -1276,6 +1548,11 @@ export type AssistantDeps = {
   authorizeAdminTest?: (req: Request) => Promise<boolean>;
   /** Active staff gate for both admin chat and the tool-using admin agent. */
   authorizeAdminAssistant?: (req: Request) => Promise<boolean>;
+  isBusinessProviderPolicyApproved?: (
+    provider: string,
+    model: string,
+    policyVersion: string,
+  ) => Promise<boolean>;
   askProvider: (
     provider: Provider,
     messages: Message[],
@@ -1290,6 +1567,18 @@ export type AssistantDeps = {
     usage?: ProviderUsage,
     latencyMs?: number,
   ) => Promise<void>;
+  /** Content-free durable request history; persisted asynchronously, never blocking replies. */
+  recordProviderRequest?: (entry: {
+    correlationId?: string;
+    provider: string;
+    model: string;
+    outcome: "succeeded" | "failed" | "rate_limited" | "unavailable";
+    latencyMs?: number;
+    promptTokens?: number;
+    completionTokens?: number;
+    reportedCostUsd?: number;
+    runtimeVersion: string;
+  }) => Promise<void>;
 };
 
 function defaultDeps(): AssistantDeps {
@@ -1370,6 +1659,31 @@ function defaultDeps(): AssistantDeps {
         return false;
       }
     },
+    isBusinessProviderPolicyApproved: async (
+      provider,
+      model,
+      policyVersion,
+    ) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      if (!supabaseUrl || !serviceKey) return false;
+      try {
+        const supabase = createClient(supabaseUrl, serviceKey, {
+          auth: { persistSession: false },
+        });
+        const { data, error } = await supabase.rpc(
+          "admin_ai_provider_business_route_approved",
+          {
+            p_provider: provider,
+            p_model: model,
+            p_policy_version: policyVersion,
+          },
+        );
+        return !error && data === true;
+      } catch {
+        return false;
+      }
+    },
     askProvider,
     askProviderTools: askProviderWithTools,
     recordUsage: async (provider, model, usage, latencyMs) => {
@@ -1396,6 +1710,25 @@ function defaultDeps(): AssistantDeps {
           p_latency_ms: latencyMs,
         });
       }
+    },
+    recordProviderRequest: async (entry) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      if (!supabaseUrl || !serviceKey) return;
+      const supabase = createClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false },
+      });
+      await supabase.rpc("admin_ai_record_provider_request", {
+        p_correlation_id: entry.correlationId ?? null,
+        p_provider: entry.provider,
+        p_model: entry.model,
+        p_outcome: entry.outcome,
+        p_latency_ms: entry.latencyMs ?? null,
+        p_prompt_tokens: entry.promptTokens ?? null,
+        p_completion_tokens: entry.completionTokens ?? null,
+        p_reported_cost_usd: entry.reportedCostUsd ?? null,
+        p_runtime_version: entry.runtimeVersion,
+      });
     },
     searchWeb: (messages, selectedProvider) =>
       searchGeminiWeb((name) => Deno.env.get(name), messages, selectedProvider),
@@ -1794,6 +2127,7 @@ async function handleRequestInternal(
   deps: AssistantDeps,
   requestCorrelationId: string,
 ): Promise<Response> {
+  const providerStatusWrites: Promise<void>[] = [];
   const freeOnly = deps.env("AI_FREE_ONLY")?.trim().toLowerCase() === "true";
   // A health check: which providers are configured, without their keys.
   if (req.method === "GET") {
@@ -1808,7 +2142,7 @@ async function handleRequestInternal(
         : deps.providers()
       : [];
     const healthProviders = freeOnly
-      ? freeInferenceProviders(candidates)
+      ? freeInferenceProviders(candidates, deps.env)
       : candidates;
     const providers = healthProviders.map((provider) => ({
       name: provider.name,
@@ -2279,15 +2613,20 @@ async function handleRequestInternal(
     ? runtimeConfig?.use_admin_key === true
     : runtimeConfig?.use_customer_key === true;
   const channelProvider = providerFromAdminConfig(runtimeConfig, channel);
-  const configuredProviders = runtimeConfig && !runtimeConfig.enabled
+  // The tool-using admin agent accepts credentials only from Edge Function
+  // secrets. Legacy per-channel DB credentials remain confined to the older
+  // chat path and can never create an admin-agent inference route.
+  const configuredProviders = adminAgent
+    ? deps.providers()
+    : runtimeConfig && !runtimeConfig.enabled
     ? []
     : channelKeySelected
     ? channelProvider ? [channelProvider] : []
     : deps.providers();
   const providers = freeOnly
-    ? freeInferenceProviders(configuredProviders).length > 0
-      ? freeInferenceProviders(configuredProviders)
-      : freeInferenceProviders(deps.providers())
+    ? freeInferenceProviders(configuredProviders, deps.env).length > 0
+      ? freeInferenceProviders(configuredProviders, deps.env)
+      : freeInferenceProviders(deps.providers(), deps.env)
     : configuredProviders;
   if (providers.length === 0) {
     if (!adminChat && runtimeConfig?.fallback_reply?.trim()) {
@@ -2304,41 +2643,97 @@ async function handleRequestInternal(
       );
     }
     return jsonResponse({
-      error: "LLM provider is not configured",
+      error: adminAgent
+        ? "No verified zero-cost tool-capable provider is available"
+        : "LLM provider is not configured",
       ...(diagnosticMode
         ? {
           errorCode: "free_provider_unavailable",
           correlationId: diagnosticCorrelationId,
+          diagnostics: {
+            correlationId: diagnosticCorrelationId,
+            runtimeFunction: "admin-ai-agent",
+            runtimeVersion: deps.env("DENO_DEPLOYMENT_ID") ?? "unreported",
+            freeOnlyEnforced: freeOnly,
+            privacyProtectionStatus: "active",
+            configuredRoutes: deps.providers().map((provider) => ({
+              provider: provider.name,
+              model: provider.model,
+            })),
+            effectiveRuntimeRoute: null,
+            inferenceCount: 0,
+            latencyMs: 0,
+            providerFailures: ["free_provider_unavailable"],
+            providerPolicies: providerPrivacyStatus(
+              deps.providers(),
+              deps.env,
+            ),
+          },
         }
         : {}),
     }, 503);
   }
 
   if (adminAgent) {
-    const selectedAdminProvider = freeOnly
-      ? "openrouter"
-      : (runtimeConfig?.admin_provider ?? runtimeConfig?.provider ?? "").trim()
-        .toLowerCase();
-    const agentProvider = selectOpenRouterProvider(
-      providers,
-      selectedAdminProvider,
+    const registryPolicyVersion = (providerName: string) => {
+      const policy = AI_PROVIDER_PRIVACY_REGISTRY[
+        providerName.toLowerCase() as keyof typeof AI_PROVIDER_PRIVACY_REGISTRY
+      ];
+      return "policyVersion" in policy ? policy.policyVersion : "";
+    };
+    const eligibleBusinessRoutes = freeOnly
+      ? freeBusinessInferenceProviders(providers, deps.env)
+      : [];
+    const agentProviders = await Promise.all(eligibleBusinessRoutes.map(
+      async (provider) =>
+        await deps.isBusinessProviderPolicyApproved?.(
+            provider.name,
+            provider.model,
+            registryPolicyVersion(provider.name),
+          )
+          ? provider
+          : null,
+    )).then((routes) =>
+      routes.filter((provider): provider is Provider => provider !== null)
     );
-    if (!agentProvider || !token) {
+    const agentProvider = agentProviders[0] ?? null;
+    if (!freeOnly || !agentProvider || !token) {
       return jsonResponse({
         error: !token
           ? "Unauthorized"
-          : "OpenRouter must be explicitly selected and configured for admin tool calling",
+          : "No verified zero-cost tool-capable provider is available",
         ...(diagnosticMode
           ? {
             errorCode: !token
               ? "authentication_failed"
               : "free_provider_unavailable",
             correlationId: diagnosticCorrelationId,
+            diagnostics: {
+              correlationId: diagnosticCorrelationId,
+              runtimeFunction: "admin-ai-agent",
+              runtimeVersion: deps.env("DENO_DEPLOYMENT_ID") ?? "unreported",
+              freeOnlyEnforced: freeOnly,
+              privacyProtectionStatus: "active",
+              configuredRoutes: deps.providers().map((provider) => ({
+                provider: provider.name,
+                model: provider.model,
+              })),
+              effectiveRuntimeRoute: null,
+              inferenceCount: 0,
+              latencyMs: 0,
+              providerFailures: [
+                !token ? "authentication_failed" : "free_provider_unavailable",
+              ],
+              providerPolicies: providerPrivacyStatus(
+                deps.providers(),
+                deps.env,
+              ),
+            },
           }
           : {}),
       }, !token ? 401 : 503);
     }
-    if (diagnosticMode && !agentProvider.model.endsWith(":free")) {
+    if (diagnosticMode && !isZeroCostBusinessRoute(agentProvider, deps.env)) {
       return jsonResponse({
         error: "free_diagnostic_model_unavailable",
         errorCode: "free_diagnostic_model_unavailable",
@@ -2365,6 +2760,43 @@ async function handleRequestInternal(
     ];
     const correlationId = diagnosticCorrelationId;
     const inferenceDiagnostics: Diagnostic[] = [];
+    let lastUsedProvider = agentProvider;
+    const askWithProviderFailover = async (
+      messages: AgentMessage[],
+      tools: Pick<AgentTool, "name" | "description" | "parameters">[],
+      toolChoice: "auto" | "required",
+      maxTokens: number,
+      phase: "native_tool_call" | "structured_plan",
+    ) => {
+      const attempt = (provider: Provider) => {
+        lastUsedProvider = provider;
+        return (deps.askProviderTools ?? askProviderWithTools)(
+          provider,
+          messages,
+          tools,
+          toolChoice,
+          maxTokens,
+          { phase, onDiagnostic: logInferenceDiagnostic },
+        ).catch((error) => {
+          logInferenceDiagnostic({
+            event: "assistant_provider_route_cooldown",
+            category: "inference",
+            provider: provider.name,
+            requestedModelId: provider.model.slice(0, 160),
+            providerFailure: error instanceof Error
+              ? error.message.slice(0, 80)
+              : "provider_request_failed",
+            executionPath: "failure",
+          });
+          throw error;
+        });
+      };
+      const { value } = await executeWithProviderFailover(
+        agentProviders,
+        attempt,
+      );
+      return value;
+    };
     const logInferenceDiagnostic = (entry: Diagnostic) => {
       const correlated = {
         ...entry,
@@ -2372,6 +2804,39 @@ async function handleRequestInternal(
       };
       inferenceDiagnostics.push(correlated);
       deps.log(correlated);
+      if (correlated.event === "assistant_model_request") {
+        const providerFailure = correlated.providerFailure;
+        const status = correlated.status;
+        const outcome =
+          status === 429 || providerFailure === "provider_rate_limited"
+            ? "rate_limited"
+            : typeof status !== "number"
+            ? "unavailable"
+            : status >= 200 && status < 300 && correlated.responseValid === true
+            ? "succeeded"
+            : "failed";
+        const write = deps.recordProviderRequest?.({
+          correlationId,
+          provider: lastUsedProvider.name,
+          model: lastUsedProvider.model,
+          outcome,
+          ...(typeof correlated.latencyMs === "number"
+            ? { latencyMs: correlated.latencyMs }
+            : {}),
+          ...(typeof correlated.promptTokens === "number"
+            ? { promptTokens: correlated.promptTokens }
+            : {}),
+          ...(typeof correlated.completionTokens === "number"
+            ? { completionTokens: correlated.completionTokens }
+            : {}),
+          ...(typeof correlated.reportedCostUsd === "number"
+            ? { reportedCostUsd: correlated.reportedCostUsd }
+            : {}),
+          runtimeVersion: deps.env("DENO_DEPLOYMENT_ID") ??
+            "unreported",
+        });
+        if (write) providerStatusWrites.push(write.catch(() => {}));
+      }
     };
     const supabaseUrl = deps.env("SUPABASE_URL") ?? "";
     const anonKey = deps.env("SUPABASE_ANON_KEY") ??
@@ -2386,8 +2851,7 @@ async function handleRequestInternal(
       });
       const result = await runAdminAgent(conversation, {
         ask: (messages, tools, requestOptions) =>
-          (deps.askProviderTools ?? askProviderWithTools)(
-            agentProvider,
+          askWithProviderFailover(
             messages,
             tools,
             requestOptions?.toolChoice ?? "auto",
@@ -2399,70 +2863,39 @@ async function handleRequestInternal(
             // bounded but usable output budget after intent-specific schema
             // selection has reduced the request context.
             diagnosticMode ? 768 : 640,
-            {
-              phase: "native_tool_call",
-              onDiagnostic: logInferenceDiagnostic,
-            },
+            "native_tool_call",
           ),
         askStructuredPlan: async (messages, tools) => {
-          const userText = [...messages].reverse().find((message) =>
-            message.role === "user"
-          )?.content ?? "";
-          const normalizedIntent = userText.toLowerCase().normalize("NFKC");
-          const productIntent = /product|catalog|منتج|المنتج|الكتالوج/.test(
-            normalizedIntent,
+          const selectedTools = tools.filter((tool) =>
+            !diagnosticMode || tool.risk === "read_only"
           );
-          const salesIntent = /sale|sales|performance|مبيعات|المبيعات|أداء|اداء/
-            .test(normalizedIntent);
-          const stockIntent = /stock|inventory|مخزون|المخزون|رصيد/.test(
-            normalizedIntent,
-          );
-          const createIntent =
-            /create|add|new|preview|إنشاء|انشئ|أضف|اضف|معاينة|جهز/.test(
-              normalizedIntent,
-            );
-          const wantedNames = new Set<string>();
-          if (productIntent) wantedNames.add("search_catalog");
-          if (productIntent && createIntent) {
-            wantedNames.add("prepare_product_creation");
-          }
-          if (salesIntent) wantedNames.add("get_product_performance");
-          if (stockIntent || (salesIntent && productIntent)) {
-            wantedNames.add("get_product_stock");
-            wantedNames.add("list_authorized_branches");
-          }
-          const recoveryTools = tools.filter((tool) =>
-            wantedNames.has(tool.name)
-          );
-          const selectedTools = recoveryTools.length
-            ? recoveryTools
-            : tools.filter((tool) => tool.risk === "read_only").slice(0, 8);
           const allowed = selectedTools.map((tool) => ({
             name: tool.name,
             parameters: tool.parameters,
+            dependencies: [
+              ...(tool.requiresContext ? [tool.requiresContext] : []),
+              ...(tool.requiresContexts ?? []),
+            ],
+            evidenceKey: tool.evidenceKey,
+            contextKey: tool.contextKey,
+            risk: tool.risk,
           }));
           const request = [
             {
               role: "system" as const,
               content:
-                `You are a safe admin assistant. Use verified tool calls for facts. Return only JSON matching {"version":1,"calls":[{"tool":"name","arguments":{}}]}. Use only the schemas below, and sequence dependent reads before writes. Never guess IDs or missing values. ${
+                `You are a safe administrative task planner. Infer the user's objective from the conversation and create a compact dependency-aware execution plan using only the reviewed capabilities below. Return only JSON matching {"version":2,"objective":"...","requiredEvidence":["evidence_key"],"tasks":[{"id":"step_id","tool":"capability_name","arguments":{},"dependsOn":["step_id"],"requiresEvidence":["evidence_key"]}]}. Use independent authorized reads when useful; declare dependencies for any read requiring prior verified context. Never invent identifiers or unsupported arguments. If a required value cannot be resolved from current evidence, return an empty tasks array and ask one concise clarification question in objective. Capabilities: ${
                   JSON.stringify(allowed)
                 }`,
             },
-            ...messages.filter((message) =>
-              message.role === "user" || message.role === "tool"
-            ).slice(-8),
+            ...messages,
           ];
-          const reply = await (deps.askProviderTools ?? askProviderWithTools)(
-            agentProvider,
+          const reply = await askWithProviderFailover(
             request,
             [],
             "auto",
             diagnosticMode ? 768 : 384,
-            {
-              phase: "structured_plan",
-              onDiagnostic: logInferenceDiagnostic,
-            },
+            "structured_plan",
           );
           // Validate here too, before the planner result reaches the execution loop.
           try {
@@ -2470,8 +2903,8 @@ async function handleRequestInternal(
             logInferenceDiagnostic({
               event: "assistant_structured_plan_validation",
               category: "inference",
-              provider: agentProvider.name,
-              requestedModelId: agentProvider.model.slice(0, 160),
+              provider: lastUsedProvider.name,
+              requestedModelId: lastUsedProvider.model.slice(0, 160),
               structuredOutputValid: true,
               toolCallCount: calls.length,
               executionPath: "model_structured_plan",
@@ -2481,8 +2914,8 @@ async function handleRequestInternal(
             logInferenceDiagnostic({
               event: "assistant_structured_plan_validation",
               category: "inference",
-              provider: agentProvider.name,
-              requestedModelId: agentProvider.model.slice(0, 160),
+              provider: lastUsedProvider.name,
+              requestedModelId: lastUsedProvider.model.slice(0, 160),
               structuredOutputValid: false,
               providerFailure:
                 ["invalid_structured_plan", "invalid_tool_arguments"].includes(
@@ -2513,8 +2946,8 @@ async function handleRequestInternal(
             : undefined;
           try {
             await deps.recordUsage?.(
-              agentProvider.name,
-              agentProvider.model,
+              lastUsedProvider.name,
+              lastUsedProvider.model,
               normalized,
               latencyMs,
             );
@@ -2522,7 +2955,7 @@ async function handleRequestInternal(
             deps.log({
               event: "assistant_usage_record_failed",
               category: "usage",
-              provider: agentProvider.name,
+              provider: lastUsedProvider.name,
               status: 500,
             });
           }
@@ -2540,30 +2973,10 @@ async function handleRequestInternal(
               : {}),
           }),
       });
-      const deterministicRecovery = result.planningSources.includes(
-        "deterministic_recovery",
+      const recoveryReason = classifyAgentRecoveryReason(
+        result.planningSources,
+        inferenceDiagnostics,
       );
-      const lastInference = inferenceDiagnostics.at(-1);
-      const recoveryReason = !deterministicRecovery
-        ? undefined
-        : lastInference?.providerFailure ??
-          (inferenceDiagnostics.some((entry) =>
-              entry.event === "assistant_structured_plan_validation" &&
-              entry.structuredOutputValid === true &&
-              entry.toolCallCount === 0
-            )
-            ? "structured_plan_empty"
-            : inferenceDiagnostics.some((entry) =>
-                entry.phase === "native_tool_call" &&
-                entry.executionPath === "model_text"
-              )
-            ? "model_omitted_tool_call"
-            : inferenceDiagnostics.some((entry) =>
-                entry.event === "assistant_structured_plan_validation" &&
-                entry.structuredOutputValid === false
-              )
-            ? "invalid_structured_plan"
-            : "deterministic_recovery_unclassified");
       const modelRequests = inferenceDiagnostics.filter((entry) =>
         entry.event === "assistant_model_request"
       );
@@ -2590,10 +3003,44 @@ async function handleRequestInternal(
       const diagnosticSummary = diagnosticMode
         ? {
           correlationId,
+          runtimeFunction: "admin-ai-agent",
+          runtimeVersion: deps.env("DENO_DEPLOYMENT_ID") ??
+            "unreported",
           freeOnlyEnforced: freeOnly,
+          privacyProtectionStatus: "active",
+          providerPolicies: providerPrivacyStatus(
+            deps.providers(),
+            deps.env,
+          ),
+          configuredRoutes: deps.providers().map((provider) => ({
+            provider: provider.name,
+            model: provider.model,
+          })),
+          effectiveRuntimeRoute: {
+            provider: lastUsedProvider.name,
+            model: lastUsedProvider.model,
+          },
           inferenceCount: modelRequests.length,
-          provider: agentProvider.name,
-          requestedModelId: agentProvider.model,
+          provider: lastUsedProvider.name,
+          requestedModelId: lastUsedProvider.model,
+          providerRoutesTried: [
+            ...new Set(
+              modelRequests.map((entry) => entry.provider).filter((
+                value,
+              ): value is string => typeof value === "string"),
+            ),
+          ],
+          providerAvailability: agentProviders.map((provider) => {
+            const cooldownMs = providerCooldownRemaining(provider);
+            return {
+              provider: provider.name,
+              model: provider.model,
+              available: cooldownMs === 0,
+              ...(cooldownMs > 0
+                ? { cooldownSeconds: Math.ceil(cooldownMs / 1000) }
+                : {}),
+            };
+          }),
           ...(modelRequests.at(-1)?.resolvedModelId
             ? { resolvedModelId: modelRequests.at(-1)?.resolvedModelId }
             : {}),
@@ -2624,7 +3071,7 @@ async function handleRequestInternal(
             ),
           ],
           responseValid: modelRequests.length > 0 &&
-            modelRequests.every((entry) => entry.responseValid === true),
+            modelRequests.at(-1)?.responseValid === true,
           nativeToolCallCount: modelRequests
             .filter((entry) => entry.phase === "native_tool_call")
             .reduce((sum, entry) => sum + (entry.toolCallCount ?? 0), 0),
@@ -2662,16 +3109,17 @@ async function handleRequestInternal(
         event: "admin_agent_completed",
         category: "agent",
         ...(correlationId ? { correlationId } : {}),
-        provider: agentProvider.name,
+        provider: lastUsedProvider.name,
         status: 200,
         planningSources: result.planningSources,
         ...(recoveryReason ? { recoveryReason } : {}),
       });
+      await Promise.allSettled(providerStatusWrites);
       return jsonResponse({
         text: result.text,
         topic: "admin_agent",
-        provider: agentProvider.name,
-        model: agentProvider.model,
+        provider: lastUsedProvider.name,
+        model: lastUsedProvider.model,
         task: {
           state: result.pendingConfirmation
             ? "pending_confirmation"
@@ -2698,6 +3146,7 @@ async function handleRequestInternal(
     } catch (error) {
       const code = error instanceof Error ? error.message : "agent_failed";
       const knownFailures = new Set([
+        "all_zero_cost_provider_routes_temporarily_unavailable",
         "agent_failed",
         "agent_iteration_limit",
         "empty_agent_response",
@@ -2721,10 +3170,11 @@ async function handleRequestInternal(
         event: "admin_agent_failed",
         category: "agent",
         ...(correlationId ? { correlationId } : {}),
-        provider: agentProvider.name,
+        provider: lastUsedProvider.name,
         providerFailure: safeFailureCode,
         status: 502,
       });
+      await Promise.allSettled(providerStatusWrites);
       return jsonResponse({
         error: code === "agent_iteration_limit" || code === "tool_call_limit"
           ? "The request exceeded the safe execution limit. Narrow the question and try again."

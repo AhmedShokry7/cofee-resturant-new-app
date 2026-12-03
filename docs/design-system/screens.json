@@ -1,0 +1,957 @@
+[
+  {
+    "feature": "addresses",
+    "file": "lib/features/addresses/presentation/views/address_form_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "AddressFormPage"
+    ],
+    "route_name": "addressFormRoute",
+    "route_name_line": 18,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "addresses",
+    "file": "lib/features/addresses/presentation/views/addresses_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "AddressesPage",
+      "_AddressesView",
+      "_AddAddressButton"
+    ],
+    "route_name": "addressesRoute",
+    "route_name_line": 25,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "assistant",
+    "file": "lib/features/assistant/presentation/views/assistant_memory_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "AssistantMemoryPage",
+      "_AssistantMemoryView"
+    ],
+    "route_name": "assistantMemoryRoute",
+    "route_name_line": 27,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "assistant",
+    "file": "lib/features/assistant/presentation/views/assistant_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "AssistantPage",
+      "_AssistantView",
+      "_AssistantConversationSavedNotice"
+    ],
+    "route_name": "assistantRoute",
+    "route_name_line": 57,
+    "route_registered": true,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "auth",
+    "file": "lib/features/auth/presentation/views/auth_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "AuthPage"
+    ],
+    "route_name": "authRoute",
+    "route_name_line": 15,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "auth",
+    "file": "lib/features/auth/presentation/views/email_auth_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "EmailAuthPage"
+    ],
+    "route_name": "emailAuthRoute",
+    "route_name_line": 14,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "auth",
+    "file": "lib/features/auth/presentation/views/email_otp_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "EmailOtpPage"
+    ],
+    "route_name": "emailOtpRoute",
+    "route_name_line": 18,
+    "route_registered": true,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "auth",
+    "file": "lib/features/auth/presentation/views/forget_password_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "ForgetPasswordPage"
+    ],
+    "route_name": "forgetPasswordRoute",
+    "route_name_line": 12,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "auth",
+    "file": "lib/features/auth/presentation/views/otp_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "OtpPage"
+    ],
+    "route_name": "otpRoute",
+    "route_name_line": 12,
+    "route_registered": true,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "auth",
+    "file": "lib/features/auth/presentation/views/phone_auth_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "PhoneAuthPage"
+    ],
+    "route_name": "phoneAuthRoute",
+    "route_name_line": 13,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "auth",
+    "file": "lib/features/auth/presentation/views/reset_password_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "ResetPasswordPage"
+    ],
+    "route_name": "resetPasswordRoute",
+    "route_name_line": 12,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "auth",
+    "file": "lib/features/auth/presentation/views/sign_up_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "SignUpPage"
+    ],
+    "route_name": "signUpRoute",
+    "route_name_line": 11,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "bundles",
+    "file": "lib/features/bundles/presentation/views/bundle_details_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "BundleDetailsPage",
+      "_BundleDetailsBody",
+      "_PriceRow"
+    ],
+    "route_name": "bundleDetailsRoute",
+    "route_name_line": 23,
+    "route_registered": true,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "cart",
+    "file": "lib/features/cart/presentation/views/cart_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "CartPage",
+      "_CartSummary",
+      "_SummaryRow"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "categories",
+    "file": "lib/features/categories/presentation/views/categories_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "CategoriesPage"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "categories",
+    "file": "lib/features/categories/presentation/views/widgets/all_categories_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "AllCategoriesView"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "checkout",
+    "file": "lib/features/checkout/presentation/views/add_address_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "AddAddressPage"
+    ],
+    "route_name": "addAddressRoute",
+    "route_name_line": 18,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "checkout",
+    "file": "lib/features/checkout/presentation/views/checkout_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "CheckoutPage"
+    ],
+    "route_name": "checkoutRoute",
+    "route_name_line": 18,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "checkout",
+    "file": "lib/features/checkout/presentation/views/e_receipt_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "EReceiptPage",
+      "_ReceiptCard",
+      "_InfoCard"
+    ],
+    "route_name": "eReceiptRoute",
+    "route_name_line": 23,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "checkout",
+    "file": "lib/features/checkout/presentation/views/payment_method_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "PaymentMethodPage"
+    ],
+    "route_name": "paymentMethodRoute",
+    "route_name_line": 14,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "checkout",
+    "file": "lib/features/checkout/presentation/views/payment_success_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "PaymentSuccessPage"
+    ],
+    "route_name": "paymentSuccessRoute",
+    "route_name_line": 19,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "checkout",
+    "file": "lib/features/checkout/presentation/views/shipping_addresses_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "ShippingAddressesPage"
+    ],
+    "route_name": "shippingAddressesRoute",
+    "route_name_line": 14,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "content",
+    "file": "lib/features/content/presentation/views/help_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "HelpPage"
+    ],
+    "route_name": "helpRoute",
+    "route_name_line": 12,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "content",
+    "file": "lib/features/content/presentation/views/privacy_policy_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "PrivacyPolicyPage"
+    ],
+    "route_name": "privacyPolicyRoute",
+    "route_name_line": 12,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "content",
+    "file": "lib/features/content/presentation/views/widgets/content_failure_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "ContentFailureView"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "content",
+    "file": "lib/features/content/presentation/views/widgets/faqs_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "FaqsView"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "content",
+    "file": "lib/features/content/presentation/views/widgets/legal_document_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "LegalDocumentView"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "coupon",
+    "file": "lib/features/coupon/presentation/views/coupon_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "CouponPage",
+      "_CouponsView",
+      "_OutdatedNotice"
+    ],
+    "route_name": "couponRoute",
+    "route_name_line": 23,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "customer_bundles",
+    "file": "lib/features/customer_bundles/presentation/views/customer_bundle_editor_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "CustomerBundleEditorPage"
+    ],
+    "route_name": "/customer-bundle-editor",
+    "route_name_line": 21,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "customer_bundles",
+    "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "MyBundlesPage",
+      "_MyBundlesView"
+    ],
+    "route_name": "/my-bundles",
+    "route_name_line": 22,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "customer_reservations",
+    "file": "lib/features/customer_reservations/presentation/views/event_request_form_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "EventRequestFormPage"
+    ],
+    "route_name": "/event-request-form",
+    "route_name_line": 20,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "customer_reservations",
+    "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "MyReservationsPage",
+      "_MyReservationsView",
+      "_ReservationsOverview",
+      "_OverviewCount",
+      "_ReservationsSectionTitle",
+      "_ReservationIcon",
+      "_ReservationFact",
+      "_EventSpaceOptionCard",
+      "_StatusPill"
+    ],
+    "route_name": "/my-reservations",
+    "route_name_line": 26,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "customer_reservations",
+    "file": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "ReservationFormPage"
+    ],
+    "route_name": "/reservation-form",
+    "route_name_line": 19,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "customer_reservations",
+    "file": "lib/features/customer_reservations/presentation/views/reservation_space_selection_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "ReservationSpaceSelectionPage"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "favorites",
+    "file": "lib/features/favorites/presentation/views/favorites_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "FavoritesPage"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "home",
+    "file": "lib/features/home/presentation/views/banner_details_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "BannerDetailsPage",
+      "_BannerDetailsView"
+    ],
+    "route_name": "bannerDetailsRoute",
+    "route_name_line": 20,
+    "route_registered": true,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "home",
+    "file": "lib/features/home/presentation/views/home_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "HomePage"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "home",
+    "file": "lib/features/home/presentation/views/see_all_products_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "SeeAllProductsPage"
+    ],
+    "route_name": "seeAllProductsRoute",
+    "route_name_line": 28,
+    "route_registered": true,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "home",
+    "file": "lib/features/home/presentation/views/widgets/home_loading_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "HomeLoadingView",
+      "_PersonalBundlesSkeleton"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "loyalty",
+    "file": "lib/features/loyalty/presentation/views/loyalty_history_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "LoyaltyHistoryPage",
+      "_HistoryEntry"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "loyalty",
+    "file": "lib/features/loyalty/presentation/views/loyalty_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "LoyaltyPage",
+      "_SectionHeading",
+      "_BalanceCard",
+      "_HistoryTile"
+    ],
+    "route_name": "loyaltyRoute",
+    "route_name_line": 24,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "loyalty",
+    "file": "lib/features/loyalty/presentation/views/loyalty_rewards_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "LoyaltyRewardsPage",
+      "_RewardList"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "main",
+    "file": "lib/features/main/presentation/views/main_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "MainPage"
+    ],
+    "route_name": "mainRoute",
+    "route_name_line": 15,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "menu",
+    "file": "lib/features/menu/presentation/views/product_details_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "ProductDetailsPage",
+      "_FadingBarBackground",
+      "_FadingTitle",
+      "_HeaderIconButton"
+    ],
+    "route_name": "productDetailsRoute",
+    "route_name_line": 23,
+    "route_registered": true,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "menu",
+    "file": "lib/features/menu/presentation/views/widgets/products_grid_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "ProductsGridView"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "notifications",
+    "file": "lib/features/notifications/presentation/views/notification_settings_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "NotificationSettingsPage"
+    ],
+    "route_name": "notificationSettingsRoute",
+    "route_name_line": 16,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "notifications",
+    "file": "lib/features/notifications/presentation/views/notifications_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "NotificationsPage"
+    ],
+    "route_name": "notificationsRoute",
+    "route_name_line": 21,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "on_boarding",
+    "file": "lib/features/on_boarding/presentation/views/on_boarding_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "OnBoardingView"
+    ],
+    "route_name": "onBoardingView",
+    "route_name_line": 21,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "orders",
+    "file": "lib/features/orders/presentation/views/leave_review_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "LeaveReviewPage"
+    ],
+    "route_name": "leaveReviewRoute",
+    "route_name_line": 13,
+    "route_registered": true,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "orders",
+    "file": "lib/features/orders/presentation/views/order_details_by_id_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "OrderDetailsByIdPage"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "orders",
+    "file": "lib/features/orders/presentation/views/order_details_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "OrderDetailsPage"
+    ],
+    "route_name": "orderDetailsRoute",
+    "route_name_line": 13,
+    "route_registered": true,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "orders",
+    "file": "lib/features/orders/presentation/views/orders_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "OrdersPage"
+    ],
+    "route_name": "ordersRoute",
+    "route_name_line": 15,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "orders",
+    "file": "lib/features/orders/presentation/views/track_order_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "TrackOrderPage"
+    ],
+    "route_name": "trackOrderRoute",
+    "route_name_line": 13,
+    "route_registered": true,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "orders",
+    "file": "lib/features/orders/presentation/views/widgets/leave_review_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "LeaveReviewView"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "orders",
+    "file": "lib/features/orders/presentation/views/widgets/order_details_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "OrderDetailsView",
+      "_InvoiceCard",
+      "_LineTile",
+      "_DiscountRow",
+      "_DetailRow",
+      "_BottomAction"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "orders",
+    "file": "lib/features/orders/presentation/views/widgets/track_order_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "TrackOrderView"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "payment",
+    "file": "lib/features/payment/presentation/views/add_card_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "AddCardPage",
+      "_UnavailableNotice"
+    ],
+    "route_name": "addCardRoute",
+    "route_name_line": 29,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "payment",
+    "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "CardPaymentPage",
+      "_CardPaymentView",
+      "_MoyasarCardEntry",
+      "_CardThreeDsPage",
+      "_StcPayCheckout",
+      "_SavedCardPaymentNotice"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "payment",
+    "file": "lib/features/payment/presentation/views/saved_cards_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "SavedCardsPage",
+      "_SavedCardsView",
+      "_ReadFailedBanner"
+    ],
+    "route_name": "savedCardsRoute",
+    "route_name_line": 22,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "product_subscriptions",
+    "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "MyProductSubscriptionsPage",
+      "_ProductSubscriptionsView"
+    ],
+    "route_name": "/my-product-subscriptions",
+    "route_name_line": 35,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "product_subscriptions",
+    "file": "lib/features/product_subscriptions/presentation/views/product_subscription_form_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "ProductSubscriptionFormPage"
+    ],
+    "route_name": "/product-subscription-form",
+    "route_name_line": 18,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "profile",
+    "file": "lib/features/profile/presentation/views/edit_profile_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "EditProfilePage"
+    ],
+    "route_name": "editProfileRoute",
+    "route_name_line": 14,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "profile",
+    "file": "lib/features/profile/presentation/views/profile_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "SettingsPage"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "profile",
+    "file": "lib/features/profile/presentation/views/widgets/edit_profile_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "EditProfileView"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "profile",
+    "file": "lib/features/profile/presentation/views/widgets/settings_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "SettingsView",
+      "_SettingsEntries"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "search",
+    "file": "lib/features/search/presentation/views/search_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "SearchPage",
+      "_SearchView"
+    ],
+    "route_name": "searchRoute",
+    "route_name_line": 21,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "splash",
+    "file": "lib/features/splash/presentation/views/splash_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "SplashView"
+    ],
+    "route_name": "/splash",
+    "route_name_line": 19,
+    "route_registered": true,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "subscriptions",
+    "file": "lib/features/subscriptions/presentation/views/cashier_subscription_consume_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "CashierSubscriptionConsumePage",
+      "_ConsumeForm"
+    ],
+    "route_name": "/cashier-subscription-consume",
+    "route_name_line": 19,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "subscriptions",
+    "file": "lib/features/subscriptions/presentation/views/my_subscriptions_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "MySubscriptionsPage",
+      "_SectionTitle",
+      "_EmptySubscriptionSection"
+    ],
+    "route_name": "/my-subscriptions",
+    "route_name_line": 22,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "subscriptions",
+    "file": "lib/features/subscriptions/presentation/views/subscription_details_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "SubscriptionDetailsPage",
+      "_SubscriptionDetailsView",
+      "_MySubscriptionsOverview",
+      "_SubscriptionBody",
+      "_SubscriptionSummary",
+      "_SubscriptionFacts",
+      "_StaleNotice",
+      "_UsageHistory",
+      "_UsageRow"
+    ],
+    "route_name": "/subscription-details",
+    "route_name_line": 31,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "subscriptions",
+    "file": "lib/features/subscriptions/presentation/views/subscription_plan_details_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "SubscriptionPlanDetailsPage",
+      "_PlanDetailsView",
+      "_IncludedProducts"
+    ],
+    "route_name": "/subscription-plan-details",
+    "route_name_line": 23,
+    "route_registered": true,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "subscriptions",
+    "file": "lib/features/subscriptions/presentation/views/subscription_plans_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "SubscriptionPlansPage",
+      "_SubscriptionPlansView"
+    ],
+    "route_name": "/subscriptions",
+    "route_name_line": 21,
+    "route_registered": false,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "subscriptions",
+    "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
+    "line": 1,
+    "widget_classes": [
+      "SubscriptionPreorderPage",
+      "_BalanceSummary",
+      "_ProductSelectionTile",
+      "_ReviewSummary",
+      "_SuccessContent",
+      "_LoadFailure"
+    ],
+    "route_name": null,
+    "route_name_line": null,
+    "route_registered": null,
+    "visual_verification": "not run"
+  },
+  {
+    "feature": "welcome",
+    "file": "lib/features/welcome/presentation/views/welcome_view.dart",
+    "line": 1,
+    "widget_classes": [
+      "WelcomePage"
+    ],
+    "route_name": "welcomeView",
+    "route_name_line": 20,
+    "route_registered": false,
+    "visual_verification": "not run"
+  }
+]

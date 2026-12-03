@@ -7,15 +7,233 @@ import {
   buildExplicitProductCreationPlan,
   canonicalizeOpenRouterModel,
   createCallerRpc,
+  createProviderPrivacyContext,
+  getAvailableAgentTools,
   parseOpenAiToolReply,
   parseStructuredToolPlan,
   parseToolArguments,
+  protectProviderValue,
   relevantAdminTools,
+  resolveProviderOpaqueReferences,
+  resolveVerifiedEntityReferences,
   runAdminAgent,
   sanitizeAgentContinuationContext,
   selectOpenRouterProvider,
 } from "./admin-agent.ts";
 import { buildAdminAgentSystemPrompt } from "./admin-agent-prompt.ts";
+import {
+  createSyntheticDiagnosticRegistry,
+  executeSyntheticDiagnosticTool,
+  SYNTHETIC_ADMIN_DIAGNOSTIC_DATA,
+} from "./test-fixtures/synthetic-business.ts";
+
+Deno.test("synthetic diagnostic dataset is clearly isolated and complete", () => {
+  assertEquals(
+    SYNTHETIC_ADMIN_DIAGNOSTIC_DATA.dataset,
+    "SYNTHETIC_ONLY_DO_NOT_PERSIST",
+  );
+  for (
+    const domain of [
+      "branches",
+      "categories",
+      "products",
+      "inventory",
+      "sales",
+      "customers",
+      "orders",
+      "coupons",
+      "subscriptions",
+    ] as const
+  ) {
+    assertEquals(SYNTHETIC_ADMIN_DIAGNOSTIC_DATA[domain].length > 0, true);
+  }
+  assertEquals(
+    JSON.stringify(SYNTHETIC_ADMIN_DIAGNOSTIC_DATA).includes("@"),
+    false,
+  );
+});
+
+Deno.test("production orchestrator executes a model-planned synthetic cross-domain read", async () => {
+  const registry = createSyntheticDiagnosticRegistry();
+  const selected: string[] = [];
+  const datasetsSeen: string[] = [];
+  let turn = 0;
+  const result = await runAdminAgent([{
+    role: "user",
+    content:
+      "Analyze Synthetic Saffron Latte sales and inventory for November 2026.",
+  }], {
+    registry,
+    readOnlyDiagnostic: true,
+    maxIterations: 4,
+    maxToolCalls: 4,
+    ask: async (_messages, offeredTools) => {
+      turn++;
+      if (turn === 1) {
+        const search = offeredTools.find((tool) =>
+          tool.name === "synthetic_search_products"
+        );
+        if (!search) throw new Error("synthetic_search_not_offered");
+        selected.push(search.name);
+        return {
+          calls: [{
+            id: "model-search-product",
+            name: search.name,
+            arguments: JSON.stringify({ query: "Saffron Latte" }),
+          }],
+        };
+      }
+      if (turn === 2) {
+        const product = "123e4567-e89b-42d3-a456-426614174001";
+        const calls = [
+          {
+            name: "synthetic_get_sales",
+            arguments: { product_id: product, period: "2026-11" },
+          },
+          {
+            name: "synthetic_get_inventory",
+            arguments: { product_id: product },
+          },
+        ].filter(({ name }) => offeredTools.some((tool) => tool.name === name));
+        selected.push(...calls.map(({ name }) => name));
+        return {
+          calls: calls.map(({ name, arguments: args }) => ({
+            id: `model-${name}`,
+            name,
+            arguments: JSON.stringify(args),
+          })),
+        };
+      }
+      return {
+        text:
+          "Synthetic evidence: Riyadh sold 52 units and has 8 on hand; Jeddah sold 19 and has 41. Review Riyadh replenishment first.",
+      };
+    },
+    execute: async (tool, input) => {
+      const data = await executeSyntheticDiagnosticTool(tool, input);
+      if (
+        data && typeof data === "object" &&
+        typeof (data as Record<string, unknown>).dataset === "string"
+      ) {
+        datasetsSeen.push((data as Record<string, unknown>).dataset as string);
+      }
+      return data;
+    },
+  });
+  assertEquals(result.state, "completed");
+  assertEquals(selected, [
+    "synthetic_search_products",
+    "synthetic_get_sales",
+    "synthetic_get_inventory",
+  ]);
+  assertEquals(result.trace.map((entry) => entry.ok), [true, true, true]);
+  assertEquals(turn, 3);
+  assertEquals(result.text.includes("52 units"), true);
+  assertEquals(datasetsSeen.length, 3);
+  assertEquals(
+    datasetsSeen.every((name) => name === "SYNTHETIC_ONLY_DO_NOT_PERSIST"),
+    true,
+  );
+});
+
+Deno.test("provider privacy redacts PII and aliases authorized entity identifiers", () => {
+  const privacy = createProviderPrivacyContext();
+  const businessRow = {
+    product_id: "123e4567-e89b-42d3-a456-426614174000",
+    customer: {
+      name: "Mona Example",
+      email: "mona@example.test",
+      phone: "+966 50 123 4567",
+      address: "12 Example Street",
+    },
+    payment: { card_number: "4111 1111 1111 1111" },
+    sales: 120.5,
+    from: "2026-12-03",
+  };
+  const protectedResult = protectProviderValue(businessRow, privacy, {
+    registerEntityIds: true,
+  }) as Record<string, unknown>;
+  const opaqueId = protectedResult.product_id as string;
+  if (opaqueId === businessRow.product_id || !/^\w{8}-/.test(opaqueId)) {
+    throw new Error("authorized_entity_id_was_not_opaqued");
+  }
+  const customer = protectedResult.customer as Record<string, unknown>;
+  if (
+    customer.name !== "[redacted]" || customer.email !== "[redacted]" ||
+    customer.phone !== "[redacted]" || customer.address !== "[redacted]" ||
+    protectedResult.payment !== "[redacted]" ||
+    protectedResult.sales !== 120.5 ||
+    protectedResult.from !== "2026-12-03"
+  ) throw new Error("privacy_projection_did_not_preserve_safe_business_facts");
+  const restored = resolveProviderOpaqueReferences(
+    { product_id: opaqueId },
+    privacy,
+  ) as Record<string, unknown>;
+  if (restored.product_id !== businessRow.product_id) {
+    throw new Error("opaque_reference_did_not_resolve_to_authorized_record");
+  }
+});
+
+Deno.test("provider privacy redacts unverified identifiers and PII in text", () => {
+  const privacy = createProviderPrivacyContext();
+  const untrusted = protectProviderValue(
+    "Search customer 323e4567-e89b-42d3-a456-426614174000, a@example.test, +966 50 123 4567, deliver to 12 King Road, شارع الملك فهد، please",
+    privacy,
+  ) as string;
+  if (
+    untrusted.includes("323e4567-e89b-42d3-a456-426614174000") ||
+    untrusted.includes("a@example.test") || untrusted.includes("+966 50") ||
+    untrusted.includes("12 King Road") ||
+    untrusted.includes("شارع الملك فهد")
+  ) throw new Error("provider_bound_text_retained_sensitive_data");
+  if (privacy.opaqueToActual.size !== 0) {
+    throw new Error("untrusted_identifier_was_registered_as_authorized");
+  }
+  let rejected = false;
+  try {
+    resolveProviderOpaqueReferences(
+      { product_id: "323e4567-e89b-42d3-a456-426614174000" },
+      privacy,
+    );
+  } catch (error) {
+    rejected = error instanceof Error &&
+      error.message === "unverified_entity_reference";
+  }
+  if (!rejected) throw new Error("invented_entity_reference_was_accepted");
+});
+
+Deno.test("agent sanitizes prior customer context before provider requests", async () => {
+  const privateId = "123e4567-e89b-42d3-a456-426614174000";
+  let providerRequest = "";
+  await runAdminAgent([{
+    role: "user",
+    content: "Continue with that customer",
+  }], {
+    initialContext: {
+      customer_search: {
+        rows: [{
+          id: privateId,
+          full_name: "Mona Example",
+        }],
+      },
+    },
+    ask: async (messages) => {
+      providerRequest = JSON.stringify(messages);
+      return { text: "I need more information to continue." };
+    },
+    execute: async () => {
+      throw new Error("unexpected_tool_execution");
+    },
+  });
+  if (
+    providerRequest.includes(privateId) ||
+    providerRequest.includes("Mona Example") ||
+    !/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i
+      .test(providerRequest)
+  ) {
+    throw new Error("provider_request_exposed_or_lost_private_context");
+  }
+});
 
 Deno.test("combined sales and stock prompt plans one sales read before scoped stock reads", () => {
   const prompt = buildAdminAgentSystemPrompt(
@@ -1272,6 +1490,72 @@ Deno.test("product stock follow-up validates a product ID from the prior report"
   assert(tooManyRejected);
 });
 
+Deno.test("verified entity references resolve exact names and reject unverified IDs", () => {
+  const stock = ADMIN_CAPABILITY_REGISTRY.find("get_product_stock")!;
+  const productId = "123e4567-e89b-42d3-a456-426614174000";
+  const branchId = "223e4567-e89b-42d3-a456-426614174000";
+  const context = {
+    product_performance: {
+      products: [{
+        product_id: productId,
+        name_ar: "أمريكانو",
+        name_en: "Americano",
+      }],
+    },
+    managed_product_branches: [{
+      id: branchId,
+      name_en: "Central",
+      is_active: true,
+    }],
+  };
+  assertEquals(
+    resolveVerifiedEntityReferences(stock, {
+      product_ids: [{ entity: "product", name: "americano" }],
+      branch_id: { entity: "branch", name: "Central" },
+    }, context),
+    {
+      product_ids: [productId],
+      branch_id: branchId,
+    },
+  );
+  let inventedIdRejected = false;
+  try {
+    resolveVerifiedEntityReferences(stock, {
+      product_ids: ["323e4567-e89b-42d3-a456-426614174000"],
+      branch_id: branchId,
+    }, context);
+  } catch (error) {
+    inventedIdRejected = error instanceof Error &&
+      error.message === "entity_reference_not_verified";
+  }
+  assert(inventedIdRejected);
+});
+
+Deno.test("dependent tools stay hidden until each verified context exists", () => {
+  const stock = ADMIN_CAPABILITY_REGISTRY.find("get_product_stock")!;
+  const branchDirectory = ADMIN_CAPABILITY_REGISTRY.find(
+    "list_managed_product_branches",
+  )!;
+  assert(!getAvailableAgentTools([stock, branchDirectory], {}).includes(stock));
+  assert(
+    getAvailableAgentTools([stock, branchDirectory], {
+      product_performance: { products: [] },
+    }).includes(branchDirectory),
+  );
+  assert(
+    getAvailableAgentTools([stock, branchDirectory], {
+      product_performance: { products: [] },
+      managed_product_branches: [],
+    }).includes(stock),
+  );
+  assert(
+    !getAvailableAgentTools([stock, branchDirectory], {
+      product_performance: { products: [] },
+      managed_product_branches: [],
+    }).includes(branchDirectory),
+  );
+});
+
 Deno.test("agent can use a product performance result in a dependent stock read", async () => {
   const productId = "123e4567-e89b-42d3-a456-426614174000";
   const branchId = "223e4567-e89b-42d3-a456-426614174000";
@@ -1334,6 +1618,38 @@ Deno.test("agent can use a product performance result in a dependent stock read"
   ]);
 });
 
+Deno.test("repeated wrong argument types stop without an RPC", async () => {
+  let asks = 0;
+  let executions = 0;
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "List branches I can manage",
+  }], {
+    ask: async () => {
+      asks++;
+      return {
+        calls: [{
+          id: `invalid-${asks}`,
+          name: "list_managed_product_branches",
+          arguments: "null",
+        }],
+      };
+    },
+    execute: async () => {
+      executions++;
+      return [];
+    },
+  });
+  assertEquals(asks, 2);
+  assertEquals(executions, 0);
+  assertEquals(result.state, "blocked");
+  assert(
+    result.trace.some((entry) =>
+      entry.tool === "repeated_invalid_tool_selection"
+    ),
+  );
+});
+
 Deno.test("combined sales and inventory advances to stock after one verified sales read", async () => {
   const productId = "123e4567-e89b-42d3-a456-426614174000";
   const branchId = "223e4567-e89b-42d3-a456-426614174000";
@@ -1356,11 +1672,11 @@ Deno.test("combined sales and inventory advances to stock after one verified sal
           }, {
             id: "duplicate-sales",
             name: "get_product_performance",
-            arguments: JSON.stringify({ limit: 20 }),
+            arguments: JSON.stringify({ limit: 5 }),
           }, {
             id: "branches",
             name: "list_managed_product_branches",
-            arguments: JSON.stringify({ product_id: productId }),
+            arguments: "{}",
           }],
         };
       }
@@ -1409,7 +1725,10 @@ Deno.test("combined sales and inventory advances to stock after one verified sal
     "get_product_stock",
   ]);
   assert(deliveredTools[2].includes("get_product_stock"));
-  assert(!deliveredTools[2].includes("get_product_performance"));
+  // A different performance window remains a legitimate read; only the
+  // completed, parameterless branch-directory operation should be hidden.
+  assert(deliveredTools[2].includes("get_product_performance"));
+  assert(!deliveredTools[2].includes("list_managed_product_branches"));
   assertEquals(toolChoices, ["required", "required", "required", "auto"]);
 });
 
@@ -1484,6 +1803,69 @@ Deno.test("combined planning reuses one branch directory then requires each miss
   assertEquals(result.trace[1].reused, true);
   assert(!toolsByTurn[1].includes("list_managed_product_branches"));
   assertEquals(choices, ["required", "required", "required", "auto"]);
+});
+
+Deno.test("agent stops repeated malformed prerequisite selections before another model turn", async () => {
+  let asks = 0;
+  const executed: string[] = [];
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Analyze Americano sales and inventory",
+  }], {
+    maxIterations: 6,
+    ask: async () => {
+      asks++;
+      if (asks === 1) {
+        return {
+          calls: [{
+            id: "sales",
+            name: "get_product_performance",
+            arguments: "{}",
+          }],
+        };
+      }
+      if (asks === 2) {
+        return {
+          calls: [{
+            id: "branches-one",
+            name: "list_managed_product_branches",
+            arguments: JSON.stringify({ product_id: "invented-ref" }),
+          }],
+        };
+      }
+      if (asks === 3) {
+        return {
+          calls: [{
+            id: "branches-two",
+            name: "list_managed_product_branches",
+            arguments: JSON.stringify({ product_id: 17 }),
+          }],
+        };
+      }
+      throw new Error("model_turn_after_no_progress_limit");
+    },
+    execute: async (tool) => {
+      executed.push(tool.name);
+      return {
+        products: [{
+          product_id: "123e4567-e89b-42d3-a456-426614174000",
+          name_en: "Americano",
+          units_sold: 4,
+        }],
+      };
+    },
+  });
+
+  assertEquals(asks, 3);
+  assertEquals(executed, ["get_product_performance"]);
+  assertEquals(result.state, "partially_completed");
+  assertEquals(result.trace.slice(1, 3), [
+    { tool: "list_managed_product_branches", ok: false },
+    { tool: "list_managed_product_branches", ok: false },
+  ]);
+  assertEquals(result.trace.slice(-1), [
+    { tool: "no_execution_progress", ok: false },
+  ]);
 });
 
 Deno.test("order, customer and coupon reads map to scoped assistant RPCs", () => {
@@ -1913,6 +2295,128 @@ Deno.test("structured recovery plan is strict and limited to supplied schemas", 
     rejected = true;
   }
   assert(rejected);
+});
+
+Deno.test("structured plans validate task dependencies and required evidence", () => {
+  const tools = [
+    ADMIN_CAPABILITY_REGISTRY.find("get_product_performance")!,
+    ADMIN_CAPABILITY_REGISTRY.find("list_managed_product_branches")!,
+    ADMIN_CAPABILITY_REGISTRY.find("get_product_stock")!,
+  ];
+  const calls = parseStructuredToolPlan(
+    JSON.stringify({
+      version: 2,
+      objective: "Correlate product sales with current stock",
+      requiredEvidence: ["product_stock"],
+      tasks: [
+        {
+          id: "stock",
+          tool: "get_product_stock",
+          arguments: {
+            product_ids: [{ entity: "product", name: "Americano" }],
+            branch_id: { entity: "branch", name: "Central" },
+          },
+          dependsOn: ["sales", "branches"],
+          requiresEvidence: ["product_performance", "managed_product_branches"],
+        },
+        { id: "sales", tool: "get_product_performance", arguments: {} },
+        {
+          id: "branches",
+          tool: "list_managed_product_branches",
+          arguments: {},
+        },
+      ],
+    }),
+    tools,
+    3,
+  );
+  assertEquals(calls.map((call) => call.id), [
+    "plan_sales",
+    "plan_branches",
+    "plan_stock",
+  ]);
+  assertEquals(calls[2].dependsOn, ["plan_sales", "plan_branches"]);
+  assertEquals(calls[2].planRequiredEvidence, ["product_stock"]);
+  let missingEvidenceRejected = false;
+  try {
+    parseStructuredToolPlan(
+      JSON.stringify({
+        version: 2,
+        objective: "Bad plan",
+        tasks: [{
+          id: "stock",
+          tool: "get_product_stock",
+          arguments: {
+            product_ids: [{ entity: "product", name: "Americano" }],
+            branch_id: { entity: "branch", name: "Central" },
+          },
+          requiresEvidence: ["unknown_evidence"],
+        }],
+      }),
+      tools,
+      3,
+    );
+  } catch {
+    missingEvidenceRejected = true;
+  }
+  assert(missingEvidenceRejected);
+});
+
+Deno.test("structured plan scheduler waits for verified evidence dependencies", async () => {
+  const productId = "123e4567-e89b-42d3-a456-426614174000";
+  const branchId = "223e4567-e89b-42d3-a456-426614174000";
+  const executed: string[] = [];
+  const plan = {
+    version: 2,
+    objective: "Analyze product sales and inventory",
+    requiredEvidence: ["product_stock"],
+    tasks: [
+      {
+        id: "stock",
+        tool: "get_product_stock",
+        arguments: {
+          product_ids: [{ entity: "product", name: "Americano" }],
+          branch_id: { entity: "branch", name: "Central" },
+        },
+        dependsOn: ["sales", "branches"],
+        requiresEvidence: ["product_performance", "managed_product_branches"],
+      },
+      { id: "sales", tool: "get_product_performance", arguments: {} },
+      { id: "branches", tool: "list_managed_product_branches", arguments: {} },
+    ],
+  };
+  let modelTurns = 0;
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Analyze product sales and inventory",
+  }], {
+    ask: async () => {
+      modelTurns++;
+      if (modelTurns === 1) throw new Error("invalid_provider_response");
+      return { text: "Sales and stock evidence are verified." };
+    },
+    askStructuredPlan: async () => ({ text: JSON.stringify(plan) }),
+    execute: async (tool) => {
+      executed.push(tool.name);
+      if (tool.name === "get_product_performance") {
+        return { products: [{ product_id: productId, name_en: "Americano" }] };
+      }
+      if (tool.name === "list_managed_product_branches") {
+        return [{ id: branchId, name_en: "Central", is_active: true }];
+      }
+      return {
+        branch: { id: branchId },
+        products: [{ product_id: productId }],
+      };
+    },
+  });
+  assertEquals(executed.slice(0, 2).sort(), [
+    "get_product_performance",
+    "list_managed_product_branches",
+  ]);
+  assertEquals(executed[2], "get_product_stock");
+  assertEquals(result.state, "completed");
+  assert(result.planningSources.includes("structured_model"));
 });
 
 Deno.test("malformed native tool response recovers only through validated structured plan", async () => {
@@ -2723,6 +3227,45 @@ Deno.test("agent reuses duplicate read results and exposes bounded execution pro
   ]);
 });
 
+Deno.test("follow-up inference compacts verified performance evidence", async () => {
+  let followupPrompt = "";
+  let asks = 0;
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Summarize product sales",
+  }], {
+    ask: async (messages) => {
+      asks++;
+      if (asks === 1) {
+        return {
+          calls: [{
+            id: "performance",
+            name: "get_product_performance",
+            arguments: JSON.stringify({ limit: 100 }),
+          }],
+        };
+      }
+      followupPrompt = JSON.stringify(messages);
+      return { text: "The verified report is ready." };
+    },
+    execute: async () => ({
+      products: Array.from({ length: 100 }, (_, index) => ({
+        product_id: `123e4567-e89b-42d3-a456-${
+          String(index).padStart(12, "0")
+        }`,
+        name_en: `Product ${index}`,
+        units_sold: index,
+        private_note: "PRIVATE_RAW_RESULT_SHOULD_NOT_REACH_MODEL",
+      })),
+    }),
+  });
+  assertEquals(result.state, "completed");
+  assert(followupPrompt.length > 0);
+  assert(followupPrompt.length < 20_000);
+  assert(!followupPrompt.includes("PRIVATE_RAW_RESULT_SHOULD_NOT_REACH_MODEL"));
+  assert(followupPrompt.includes("Product 0"));
+});
+
 Deno.test("combined sales and inventory cannot complete without both read domains", async () => {
   let asks = 0;
   let requiredAfterPrematureAnswer = false;
@@ -2752,7 +3295,7 @@ Deno.test("combined sales and inventory cannot complete without both read domain
   });
   assertEquals(result.state, "partially_completed");
   assertEquals(result.trace.at(-1), {
-    tool: "required_sales_inventory_evidence_missing",
+    tool: "required_evidence_missing",
     ok: false,
   });
   assertEquals(requiredAfterPrematureAnswer, true);
@@ -2809,7 +3352,7 @@ Deno.test("model-selected write schemas keep reads and replan an omitted write",
   let turns = 0;
   const result = await runAdminAgent([{
     role: "user",
-    content: "Show me orders",
+    content: "Update product details",
   }], {
     selectWriteTools: async () => ({
       names: [],
@@ -2827,7 +3370,7 @@ Deno.test("model-selected write schemas keep reads and replan an omitted write",
         ? {
           calls: [{
             id: "hidden-write",
-            name: "prepare_product_creation",
+            name: "prepare_product_update",
             arguments: "{}",
           }],
         }
@@ -2838,19 +3381,20 @@ Deno.test("model-selected write schemas keep reads and replan an omitted write",
       return {};
     },
   });
-  assert(shownTools[0].includes("get_order_metrics"));
-  assert(!shownTools[0].includes("prepare_product_creation"));
-  assert(shownTools[1].includes("prepare_product_creation"));
+  assert(shownTools[0].includes("search_catalog"));
+  assert(!shownTools[0].includes("prepare_product_update"));
+  assert(shownTools[1].includes("search_catalog"));
+  assert(!shownTools[1].includes("prepare_product_update"));
   assertEquals(executed, false);
-  assertEquals(reportedUsage, false);
+  assertEquals(reportedUsage, true);
   assertEquals(result.state, "blocked");
   assertEquals(result.trace[0], {
-    tool: "prepare_product_creation",
+    tool: "prepare_product_update",
     ok: false,
   });
 });
 
-Deno.test("invalid write selection falls back to the reviewed full registry", async () => {
+Deno.test("invalid write selection stays within reviewed available dependencies", async () => {
   let shownTools: string[] = [];
   await runAdminAgent([{ role: "user", content: "Prepare a product" }], {
     selectWriteTools: async () => ({ names: ["run_sql"] }),
@@ -2860,19 +3404,35 @@ Deno.test("invalid write selection falls back to the reviewed full registry", as
     },
     execute: async () => null,
   });
-  assert(shownTools.includes("prepare_product_creation"));
+  assert(shownTools.includes("search_catalog"));
+  assert(!shownTools.includes("prepare_product_creation"));
   assert(!shownTools.includes("run_sql"));
 });
 
 Deno.test("valid discovery exposes only selected write-preview schemas", async () => {
   let shownTools: AgentTool[] = [];
+  let turn = 0;
   await runAdminAgent([{ role: "user", content: "Prepare one product" }], {
     selectWriteTools: async () => ({ names: ["prepare_product_creation"] }),
     ask: async (_messages, tools) => {
       shownTools = tools;
+      turn++;
+      if (turn === 1) {
+        assert(!tools.some((tool) => tool.name === "prepare_product_creation"));
+        return {
+          calls: [{
+            id: "catalog-for-preview",
+            name: "search_catalog",
+            arguments: '{"query":"test product"}',
+          }],
+        };
+      }
       return { text: "Need the product details." };
     },
-    execute: async () => null,
+    execute: async (tool) =>
+      tool.name === "search_catalog"
+        ? { total: 0, products: [], categories: [] }
+        : null,
   });
   assertEquals(
     shownTools.filter((tool) => tool.risk === "write_preview").map((tool) =>
@@ -4011,12 +4571,20 @@ Deno.test("delivery-zone write follows a searched zone into confirmation", async
     {
       ask: async (messages) => {
         asks++;
-        if (asks === 3) {
+        if (asks === 4) {
           const lastTool = messages.filter((message) => message.role === "tool")
             .at(-1);
           observedToolReply = lastTool?.content;
         }
         return asks === 1
+          ? {
+            calls: [{
+              id: "branch-directory",
+              name: "list_managed_settings_branches",
+              arguments: "{}",
+            }],
+          }
+          : asks === 2
           ? {
             calls: [{
               id: "zone-search",
@@ -4027,7 +4595,7 @@ Deno.test("delivery-zone write follows a searched zone into confirmation", async
               }),
             }],
           }
-          : asks === 2
+          : asks === 3
           ? {
             calls: [{
               id: "zone-preview",
@@ -4043,6 +4611,17 @@ Deno.test("delivery-zone write follows a searched zone into confirmation", async
       },
       execute: async (tool, args) => {
         executions++;
+        if (tool.name === "list_managed_settings_branches") {
+          return {
+            total: 1,
+            complete: true,
+            branches: [{
+              id: branchId,
+              name_en: "Airport branch",
+              is_active: true,
+            }],
+          };
+        }
         if (tool.name === "search_delivery_zones") {
           return {
             zones: [{
@@ -4082,7 +4661,15 @@ Deno.test("delivery-zone write follows a searched zone into confirmation", async
       },
     },
   );
-  assertEquals(executions, 2);
+  if (executions !== 3) {
+    throw new Error(JSON.stringify({
+      executions,
+      asks,
+      state: result.state,
+      trace: result.trace,
+      text: result.text,
+    }));
+  }
   if (!result.pendingConfirmation) {
     throw new Error(JSON.stringify({
       state: result.state,
