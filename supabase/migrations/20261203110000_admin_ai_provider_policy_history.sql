@@ -162,6 +162,24 @@ begin
 end;
 $fn$;
 
+create or replace function public.admin_ai_provider_synthetic_route_approved(
+  p_provider text, p_model text, p_policy_version text
+) returns boolean language plpgsql stable security definer set search_path = ''
+as $fn$
+declare
+  v_latest record;
+begin
+  select acknowledged, data_classification into v_latest
+  from ai.assistant_provider_policy_acknowledgements
+  where provider = lower(btrim(coalesce(p_provider, '')))
+    and model = left(btrim(coalesce(p_model, '')), 160)
+    and policy_version = left(btrim(coalesce(p_policy_version, '')), 80)
+  order by recorded_at desc, id desc limit 1;
+  return coalesce(v_latest.acknowledged, false)
+    and v_latest.data_classification = 'synthetic_only';
+end;
+$fn$;
+
 revoke all on function public.admin_ai_record_provider_policy_acknowledgment(text, text, text, text, text, boolean)
   from public, anon;
 grant execute on function public.admin_ai_record_provider_policy_acknowledgment(text, text, text, text, text, boolean)
@@ -175,6 +193,10 @@ grant execute on function public.admin_ai_provider_control_status() to authentic
 revoke all on function public.admin_ai_provider_business_route_approved(text, text, text)
   from public, anon, authenticated;
 grant execute on function public.admin_ai_provider_business_route_approved(text, text, text)
+  to service_role;
+revoke all on function public.admin_ai_provider_synthetic_route_approved(text, text, text)
+  from public, anon, authenticated;
+grant execute on function public.admin_ai_provider_synthetic_route_approved(text, text, text)
   to service_role;
 
 notify pgrst, 'reload schema';

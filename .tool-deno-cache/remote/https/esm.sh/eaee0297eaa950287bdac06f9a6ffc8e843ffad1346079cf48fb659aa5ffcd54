@@ -1,0 +1,41 @@
+export declare const digestLength: number;
+export declare const blockSize: number;
+export declare class Hash {
+    digestLength: number;
+    blockSize: number;
+    private state;
+    private temp;
+    private buffer;
+    private bufferLength;
+    private bytesHashed;
+    finished: boolean;
+    constructor();
+    reset(): this;
+    clean(): void;
+    update(data: Uint8Array, dataLength?: number): this;
+    finish(out: Uint8Array): this;
+    digest(): Uint8Array;
+    _saveState(out: Uint32Array): void;
+    _restoreState(from: Uint32Array, bytesHashed: number): void;
+}
+export declare class HMAC {
+    private inner;
+    private outer;
+    blockSize: number;
+    digestLength: number;
+    private istate;
+    private ostate;
+    constructor(key: Uint8Array);
+    reset(): this;
+    clean(): void;
+    update(data: Uint8Array): this;
+    finish(out: Uint8Array): this;
+    digest(): Uint8Array;
+}
+export declare function hash(data: Uint8Array): Uint8Array;
+export default hash;
+export declare function hmac(key: Uint8Array, data: Uint8Array): Uint8Array;
+export declare function hkdf(key: Uint8Array, salt?: Uint8Array, info?: Uint8Array, length?: number): Uint8Array;
+export declare function pbkdf2(password: Uint8Array, salt: Uint8Array, iterations: number, dkLen: number): Uint8Array;
+
+// denoCacheMetadata={"headers":{"cf-ray":"a61ae11b9b0e2115-MRS","server":"cloudflare","accept-ranges":"bytes","cf-cache-status":"HIT","access-control-allow-origin":"*","content-type":"application/typescript; charset=utf-8","content-length":"1290","cache-control":"public, max-age=31536000, immutable","last-modified":"Tue, 09 Dec 2025 20:55:09 GMT","age":"10421974","date":"Sat, 28 Nov 2026 16:51:47 GMT"},"url":"https://esm.sh/fast-sha256@1.3.0/sha256.d.ts","time":1795884703}

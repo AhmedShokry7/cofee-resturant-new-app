@@ -219,6 +219,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
     final type = typeName(node), bare = type.split('.').last;
+    final source = node.toSource();
     final args = node.argumentList;
     final namedValues = named(args)
         .map(
@@ -256,6 +257,12 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
     if (bare == 'BoxShadow') add('runtime shadow', node, namedValues);
     if (bare.endsWith('Gradient')) add('gradient', node, namedValues);
     if (bare == 'BorderSide') add('inline border styling', node, namedValues);
+    if (RegExp(r'\bEdgeInsets\.only\s*\([^)]*\b(?:left|right)\s*:')
+        .hasMatch(source)) {
+      add('physical RTL inset candidate', node, source, confidence: 'low');
+    } else if (RegExp(r'\bEdgeInsets\.fromLTRB\s*\(').hasMatch(source)) {
+      add('physical RTL inset candidate', node, source, confidence: 'low');
+    }
     if (bare == 'Icon' || bare == 'ImageIcon' || bare == 'IconButton') {
       final size = namedArg(args, bare == 'IconButton' ? 'iconSize' : 'size');
       widgets.add(
@@ -285,7 +292,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
     }
     if (bare == 'Theme' || bare == 'ThemeData')
       add('local theme override', node, type);
-    if (bare == 'Text' &&
+    if (['Text', 'SelectableText'].contains(bare) &&
         arguments(args).isNotEmpty &&
         arguments(args).first is StringLiteral) {
       final value = arguments(args).first as StringLiteral;
@@ -403,17 +410,6 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'dimensions': ['constraints from parent'],
         'dynamic': true,
       });
-    if (bare == 'EdgeInsets' || bare == 'EdgeInsetsDirectional') {
-      for (final e in named(args)) {
-        if (['left', 'right'].contains(e.name.lexeme))
-          add(
-            'physical RTL inset candidate',
-            e,
-            '${e.name.lexeme}: ${resolve(e.argumentExpression).isNotEmpty ? resolve(e.argumentExpression) : e.argumentExpression.toSource()}',
-            confidence: 'low',
-          );
-      }
-    }
     super.visitInstanceCreationExpression(node);
   }
 
@@ -546,17 +542,23 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         confidence: 'low',
       );
     }
-    if (['left', 'right'].contains(key) &&
-        node.argumentExpression is IntegerLiteral &&
-        node.parent?.parent is InstanceCreationExpression) {
-      final parent = node.parent!.parent as InstanceCreationExpression;
-      if (parent.constructorName.toSource().startsWith('EdgeInsets'))
-        add(
-          'physical RTL inset candidate',
-          node,
-          '$key: ${node.argumentExpression.toSource()}',
-          confidence: 'low',
-        );
+    if (['left', 'right'].contains(key)) {
+      AstNode? ancestor = node.parent;
+      var depth = 0;
+      while (ancestor != null && depth < 4) {
+        if (ancestor is InstanceCreationExpression &&
+            ancestor.constructorName.toSource().startsWith('EdgeInsets')) {
+          add(
+            'physical RTL inset candidate',
+            node,
+            '$key: ${resolve(node.argumentExpression).isNotEmpty ? resolve(node.argumentExpression) : node.argumentExpression.toSource()}',
+            confidence: 'low',
+          );
+          break;
+        }
+        ancestor = ancestor.parent;
+        depth++;
+      }
     }
     super.visitNamedArgument(node);
   }

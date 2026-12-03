@@ -1,0 +1,495 @@
+{
+  "fixture": "MyApp(previewMode: true), Supabase not initialized, empty/offline preview repositories",
+  "viewports": [
+    {
+      "id": "phone",
+      "width": 390.0,
+      "height": 844.0
+    },
+    {
+      "id": "wide",
+      "width": 1280.0,
+      "height": 800.0
+    }
+  ],
+  "locales": [
+    "ar",
+    "en"
+  ],
+  "argument_routes_not_captured": [
+    {
+      "route": "assistantRoute",
+      "fixture": "AssistantPageArgs"
+    },
+    {
+      "route": "productDetailsRoute",
+      "fixture": "ProductModel"
+    },
+    {
+      "route": "bundleDetailsRoute",
+      "fixture": "BundleModel"
+    },
+    {
+      "route": "subscriptionPlanDetailsRoute",
+      "fixture": "SubscriptionPlan"
+    },
+    {
+      "route": "orderDetailsRoute",
+      "fixture": "OrderItemModel, OrderGroup, or order ID"
+    },
+    {
+      "route": "bannerDetailsRoute",
+      "fixture": "BannerModel"
+    },
+    {
+      "route": "seeAllProductsRoute",
+      "fixture": "SeeAllProductsArgs"
+    },
+    {
+      "route": "otpRoute",
+      "fixture": "String or OtpPageArgs"
+    },
+    {
+      "route": "trackOrderRoute",
+      "fixture": "OrderItemModel"
+    },
+    {
+      "route": "leaveReviewRoute",
+      "fixture": "OrderItemModel"
+    }
+  ],
+  "skipped_screens": [
+    {
+      "route": "addressFormRoute",
+      "reason": "The address form embeds FlutterMap with a public OpenStreetMap tile URL. This pass avoids external network requests; no offline tile fixture is wired into the production widget."
+    },
+    {
+      "route": "addAddressRoute",
+      "reason": "The address form embeds FlutterMap with a public OpenStreetMap tile URL. This pass avoids external network requests; no offline tile fixture is wired into the production widget."
+    },
+    {
+      "route": "/my-subscriptions",
+      "reason": "This page directly constructs a Supabase-backed repository instead of using the preview repository provider. It is omitted to keep the harness backend-free."
+    }
+  ],
+  "routes": [
+    {
+      "route": "welcomeView",
+      "screenshots": [
+        "test/screenshots/customer-routes/welcomeview-ar.png",
+        "test/screenshots/customer-routes/welcomeview-en.png",
+        "test/screenshots/customer-routes/welcomeview-ar-wide.png",
+        "test/screenshots/customer-routes/welcomeview-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "onBoardingView",
+      "screenshots": [
+        "test/screenshots/customer-routes/onboardingview-ar.png",
+        "test/screenshots/customer-routes/onboardingview-en.png",
+        "test/screenshots/customer-routes/onboardingview-ar-wide.png",
+        "test/screenshots/customer-routes/onboardingview-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "authRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/authroute-ar.png",
+        "test/screenshots/customer-routes/authroute-en.png",
+        "test/screenshots/customer-routes/authroute-ar-wide.png",
+        "test/screenshots/customer-routes/authroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "signUpRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/signuproute-ar.png",
+        "test/screenshots/customer-routes/signuproute-en.png",
+        "test/screenshots/customer-routes/signuproute-ar-wide.png",
+        "test/screenshots/customer-routes/signuproute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "forgetPasswordRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/forgetpasswordroute-ar.png",
+        "test/screenshots/customer-routes/forgetpasswordroute-en.png",
+        "test/screenshots/customer-routes/forgetpasswordroute-ar-wide.png",
+        "test/screenshots/customer-routes/forgetpasswordroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "resetPasswordRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/resetpasswordroute-ar.png",
+        "test/screenshots/customer-routes/resetpasswordroute-en.png",
+        "test/screenshots/customer-routes/resetpasswordroute-ar-wide.png",
+        "test/screenshots/customer-routes/resetpasswordroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "phoneAuthRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/phoneauthroute-ar.png",
+        "test/screenshots/customer-routes/phoneauthroute-en.png",
+        "test/screenshots/customer-routes/phoneauthroute-ar-wide.png",
+        "test/screenshots/customer-routes/phoneauthroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "emailAuthRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/emailauthroute-ar.png",
+        "test/screenshots/customer-routes/emailauthroute-en.png",
+        "test/screenshots/customer-routes/emailauthroute-ar-wide.png",
+        "test/screenshots/customer-routes/emailauthroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "emailOtpRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/emailotproute-ar.png",
+        "test/screenshots/customer-routes/emailotproute-en.png",
+        "test/screenshots/customer-routes/emailotproute-ar-wide.png",
+        "test/screenshots/customer-routes/emailotproute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "mainRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/mainroute-ar.png",
+        "test/screenshots/customer-routes/mainroute-en.png",
+        "test/screenshots/customer-routes/mainroute-ar-wide.png",
+        "test/screenshots/customer-routes/mainroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "checkoutRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/checkoutroute-ar.png",
+        "test/screenshots/customer-routes/checkoutroute-en.png",
+        "test/screenshots/customer-routes/checkoutroute-ar-wide.png",
+        "test/screenshots/customer-routes/checkoutroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "shippingAddressesRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/shippingaddressesroute-ar.png",
+        "test/screenshots/customer-routes/shippingaddressesroute-en.png",
+        "test/screenshots/customer-routes/shippingaddressesroute-ar-wide.png",
+        "test/screenshots/customer-routes/shippingaddressesroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "paymentMethodRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/paymentmethodroute-ar.png",
+        "test/screenshots/customer-routes/paymentmethodroute-en.png",
+        "test/screenshots/customer-routes/paymentmethodroute-ar-wide.png",
+        "test/screenshots/customer-routes/paymentmethodroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "addCardRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/addcardroute-ar.png",
+        "test/screenshots/customer-routes/addcardroute-en.png",
+        "test/screenshots/customer-routes/addcardroute-ar-wide.png",
+        "test/screenshots/customer-routes/addcardroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "paymentSuccessRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/paymentsuccessroute-ar.png",
+        "test/screenshots/customer-routes/paymentsuccessroute-en.png",
+        "test/screenshots/customer-routes/paymentsuccessroute-ar-wide.png",
+        "test/screenshots/customer-routes/paymentsuccessroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "eReceiptRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/ereceiptroute-ar.png",
+        "test/screenshots/customer-routes/ereceiptroute-en.png",
+        "test/screenshots/customer-routes/ereceiptroute-ar-wide.png",
+        "test/screenshots/customer-routes/ereceiptroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "couponRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/couponroute-ar.png",
+        "test/screenshots/customer-routes/couponroute-en.png",
+        "test/screenshots/customer-routes/couponroute-ar-wide.png",
+        "test/screenshots/customer-routes/couponroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "loyaltyRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/loyaltyroute-ar.png",
+        "test/screenshots/customer-routes/loyaltyroute-en.png",
+        "test/screenshots/customer-routes/loyaltyroute-ar-wide.png",
+        "test/screenshots/customer-routes/loyaltyroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "ordersRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/ordersroute-ar.png",
+        "test/screenshots/customer-routes/ordersroute-en.png",
+        "test/screenshots/customer-routes/ordersroute-ar-wide.png",
+        "test/screenshots/customer-routes/ordersroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "editProfileRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/editprofileroute-ar.png",
+        "test/screenshots/customer-routes/editprofileroute-en.png",
+        "test/screenshots/customer-routes/editprofileroute-ar-wide.png",
+        "test/screenshots/customer-routes/editprofileroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "savedCardsRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/savedcardsroute-ar.png",
+        "test/screenshots/customer-routes/savedcardsroute-en.png",
+        "test/screenshots/customer-routes/savedcardsroute-ar-wide.png",
+        "test/screenshots/customer-routes/savedcardsroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "helpRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/helproute-ar.png",
+        "test/screenshots/customer-routes/helproute-en.png",
+        "test/screenshots/customer-routes/helproute-ar-wide.png",
+        "test/screenshots/customer-routes/helproute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "privacyPolicyRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/privacypolicyroute-ar.png",
+        "test/screenshots/customer-routes/privacypolicyroute-en.png",
+        "test/screenshots/customer-routes/privacypolicyroute-ar-wide.png",
+        "test/screenshots/customer-routes/privacypolicyroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "notificationsRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/notificationsroute-ar.png",
+        "test/screenshots/customer-routes/notificationsroute-en.png",
+        "test/screenshots/customer-routes/notificationsroute-ar-wide.png",
+        "test/screenshots/customer-routes/notificationsroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "notificationSettingsRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/notificationsettingsroute-ar.png",
+        "test/screenshots/customer-routes/notificationsettingsroute-en.png",
+        "test/screenshots/customer-routes/notificationsettingsroute-ar-wide.png",
+        "test/screenshots/customer-routes/notificationsettingsroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "searchRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/searchroute-ar.png",
+        "test/screenshots/customer-routes/searchroute-en.png",
+        "test/screenshots/customer-routes/searchroute-ar-wide.png",
+        "test/screenshots/customer-routes/searchroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "addressesRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/addressesroute-ar.png",
+        "test/screenshots/customer-routes/addressesroute-en.png",
+        "test/screenshots/customer-routes/addressesroute-ar-wide.png",
+        "test/screenshots/customer-routes/addressesroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "assistantMemoryRoute",
+      "screenshots": [
+        "test/screenshots/customer-routes/assistantmemoryroute-ar.png",
+        "test/screenshots/customer-routes/assistantmemoryroute-en.png",
+        "test/screenshots/customer-routes/assistantmemoryroute-ar-wide.png",
+        "test/screenshots/customer-routes/assistantmemoryroute-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "/subscriptions",
+      "screenshots": [
+        "test/screenshots/customer-routes/subscriptions-ar.png",
+        "test/screenshots/customer-routes/subscriptions-en.png",
+        "test/screenshots/customer-routes/subscriptions-ar-wide.png",
+        "test/screenshots/customer-routes/subscriptions-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "/my-bundles",
+      "screenshots": [
+        "test/screenshots/customer-routes/my-bundles-ar.png",
+        "test/screenshots/customer-routes/my-bundles-en.png",
+        "test/screenshots/customer-routes/my-bundles-ar-wide.png",
+        "test/screenshots/customer-routes/my-bundles-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "/customer-bundle-editor",
+      "screenshots": [
+        "test/screenshots/customer-routes/customer-bundle-editor-ar.png",
+        "test/screenshots/customer-routes/customer-bundle-editor-en.png",
+        "test/screenshots/customer-routes/customer-bundle-editor-ar-wide.png",
+        "test/screenshots/customer-routes/customer-bundle-editor-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "/my-reservations",
+      "screenshots": [
+        "test/screenshots/customer-routes/my-reservations-ar.png",
+        "test/screenshots/customer-routes/my-reservations-en.png",
+        "test/screenshots/customer-routes/my-reservations-ar-wide.png",
+        "test/screenshots/customer-routes/my-reservations-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "/reservation-form",
+      "screenshots": [
+        "test/screenshots/customer-routes/reservation-form-ar.png",
+        "test/screenshots/customer-routes/reservation-form-en.png",
+        "test/screenshots/customer-routes/reservation-form-ar-wide.png",
+        "test/screenshots/customer-routes/reservation-form-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "/event-request-form",
+      "screenshots": [
+        "test/screenshots/customer-routes/event-request-form-ar.png",
+        "test/screenshots/customer-routes/event-request-form-en.png",
+        "test/screenshots/customer-routes/event-request-form-ar-wide.png",
+        "test/screenshots/customer-routes/event-request-form-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "/my-product-subscriptions",
+      "screenshots": [
+        "test/screenshots/customer-routes/my-product-subscriptions-ar.png",
+        "test/screenshots/customer-routes/my-product-subscriptions-en.png",
+        "test/screenshots/customer-routes/my-product-subscriptions-ar-wide.png",
+        "test/screenshots/customer-routes/my-product-subscriptions-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "/product-subscription-form",
+      "screenshots": [
+        "test/screenshots/customer-routes/product-subscription-form-ar.png",
+        "test/screenshots/customer-routes/product-subscription-form-en.png",
+        "test/screenshots/customer-routes/product-subscription-form-ar-wide.png",
+        "test/screenshots/customer-routes/product-subscription-form-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "/subscription-details",
+      "screenshots": [
+        "test/screenshots/customer-routes/subscription-details-ar.png",
+        "test/screenshots/customer-routes/subscription-details-en.png",
+        "test/screenshots/customer-routes/subscription-details-ar-wide.png",
+        "test/screenshots/customer-routes/subscription-details-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    },
+    {
+      "route": "/cashier-subscription-consume",
+      "screenshots": [
+        "test/screenshots/customer-routes/cashier-subscription-consume-ar.png",
+        "test/screenshots/customer-routes/cashier-subscription-consume-en.png",
+        "test/screenshots/customer-routes/cashier-subscription-consume-ar-wide.png",
+        "test/screenshots/customer-routes/cashier-subscription-consume-en-wide.png"
+      ],
+      "errors": [],
+      "status": "captured Arabic and English at phone and wide viewports"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+/* esm.sh - @supabase/supabase-js@2.119.2 */
+import "/@supabase/auth-js@2.119.2/denonext/auth-js.mjs";
+import "/@supabase/functions-js@2.119.2/denonext/functions-js.mjs";
+import "/@supabase/postgrest-js@2.119.2/denonext/postgrest-js.mjs";
+import "/@supabase/realtime-js@2.119.2/denonext/realtime-js.mjs";
+import "/@supabase/storage-js@2.119.2/denonext/storage-js.mjs";
+import "/@supabase/supabase-js@2.119.2/denonext/dist/tracingRegistry.mjs";
+export * from "/@supabase/supabase-js@2.119.2/denonext/supabase-js.mjs";
+
+// denoCacheMetadata={"headers":{"access-control-expose-headers":"X-ESM-Path, X-TypeScript-Types","cf-ray":"a5f8a3d35cffc26f-MRS","server":"cloudflare","date":"Tue, 24 Nov 2026 13:08:01 GMT","content-type":"application/javascript; charset=utf-8","vary":"User-Agent","access-control-allow-origin":"*","cf-cache-status":"DYNAMIC","x-esm-path":"/@supabase/supabase-js@2.119.2/denonext/supabase-js.mjs","x-typescript-types":"https://esm.sh/@supabase/supabase-js@2.119.2/dist/index.d.mts","content-encoding":"br","cache-control":"public, max-age=31536000, immutable"},"url":"https://esm.sh/@supabase/supabase-js@2.119.2","time":1795525681}

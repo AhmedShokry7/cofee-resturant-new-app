@@ -483,6 +483,8 @@ type Overrides = {
   authorizeAdminAssistant?: AssistantDeps["authorizeAdminAssistant"];
   isBusinessProviderPolicyApproved?:
     AssistantDeps["isBusinessProviderPolicyApproved"];
+  isSyntheticProviderPolicyApproved?:
+    AssistantDeps["isSyntheticProviderPolicyApproved"];
   recordUsage?: AssistantDeps["recordUsage"];
 };
 
@@ -514,6 +516,8 @@ function deps(overrides: Overrides = {}) {
     isBusinessProviderPolicyApproved:
       overrides.isBusinessProviderPolicyApproved ??
         (async () => true),
+    isSyntheticProviderPolicyApproved:
+      overrides.isSyntheticProviderPolicyApproved,
     remember: overrides.remember ??
       (async (input) => {
         remembered.push({
@@ -1386,6 +1390,142 @@ Deno.test("admin inference fails closed without a durable route-specific policy 
     d,
   );
   assertEquals(response.status, 503);
+  assertEquals(providerCalls(), 0);
+});
+
+Deno.test("synthetic diagnostics use a fixed prompt and only in-memory fixture tools", async () => {
+  let modelRequests = 0;
+  const modelInputs: string[] = [];
+  const toolSets: string[][] = [];
+  const rpcNames: string[] = [];
+  const privateMarker = "PRIVATE_OWNER_CONTEXT_SENTINEL";
+  const { deps: d } = deps({
+    resolveUser: async () => ({ id: "staff-test" }),
+    authorizeAdminAssistant: async () => true,
+    authorizeAdminTest: async () => true,
+    isSyntheticProviderPolicyApproved: async () => true,
+    providers: () => [{
+      ...provider(),
+      name: "openrouter",
+      model: "nvidia/nemotron-3.5-lightning:free",
+    }],
+    env: {
+      AI_FREE_ONLY: "true",
+      OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED: "true",
+      SUPABASE_URL: "https://project.test",
+      SUPABASE_SERVICE_ROLE_KEY: "service-key",
+    },
+    rpc: async (input) => {
+      rpcNames.push(input.bucketKey);
+      return { data: [{ allowed: true, remaining: 5 }] };
+    },
+    askProviderTools: async (_route, messages, tools) => {
+      modelRequests++;
+      modelInputs.push(JSON.stringify(messages));
+      toolSets.push(tools.map((tool) => tool.name));
+      if (modelRequests === 1) {
+        return {
+          calls: [{
+            id: "synthetic-search",
+            name: "synthetic_search_products",
+            arguments: JSON.stringify({ query: "Saffron Latte" }),
+          }],
+        };
+      }
+      if (modelRequests === 2) {
+        const productId = "123e4567-e89b-42d3-a456-426614174001";
+        return {
+          calls: [
+            {
+              id: "synthetic-sales",
+              name: "synthetic_get_sales",
+              arguments: JSON.stringify({
+                product_id: productId,
+                period: "2026-11",
+              }),
+            },
+            {
+              id: "synthetic-inventory",
+              name: "synthetic_get_inventory",
+              arguments: JSON.stringify({ product_id: productId }),
+            },
+            {
+              id: "synthetic-branches",
+              name: "synthetic_compare_branches",
+              arguments: "{}",
+            },
+          ],
+        };
+      }
+      return {
+        text:
+          "Synthetic evidence: Riyadh sold 52 units and has 8 on hand; Jeddah sold 19 and has 41. Review Riyadh replenishment first.",
+      };
+    },
+  });
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      diagnosticMode: true,
+      syntheticDiagnostic: true,
+      syntheticScenario: "cross_domain",
+      messages: [
+        { role: "assistant", content: privateMarker },
+        { role: "user", content: privateMarker },
+      ],
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  assertEquals(response.status, 200);
+  const body = await response.json();
+  assertEquals(body.text.includes("52 units"), true);
+  assertEquals(body.task.diagnostics.dataMode, "synthetic_only");
+  assertEquals(modelRequests, 3);
+  assertEquals(rpcNames.length, 1); // Only the shared rate-limit counter.
+  assertEquals(modelInputs.join("\n").includes(privateMarker), false);
+  assertEquals(
+    modelInputs.join("\n").includes("Synthetic Saffron Latte"),
+    true,
+  );
+  assertEquals(
+    toolSets.flat().every((name) => name.startsWith("synthetic_")),
+    true,
+  );
+});
+
+Deno.test("synthetic diagnostics fail closed when synthetic-only policy approval is missing", async () => {
+  const { deps: d, providerCalls } = deps({
+    resolveUser: async () => ({ id: "staff-test" }),
+    authorizeAdminAssistant: async () => true,
+    authorizeAdminTest: async () => true,
+    isSyntheticProviderPolicyApproved: async () => false,
+    providers: () => [{
+      ...provider(),
+      name: "openrouter",
+      model: "nvidia/nemotron-3.5-lightning:free",
+    }],
+    env: {
+      AI_FREE_ONLY: "true",
+      OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED: "true",
+      SUPABASE_URL: "https://project.test",
+      SUPABASE_SERVICE_ROLE_KEY: "service-key",
+    },
+  });
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      diagnosticMode: true,
+      syntheticDiagnostic: true,
+      syntheticScenario: "en",
+      messages: [{ role: "user", content: "fixed scenario" }],
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  assertEquals(response.status, 503);
+  assertEquals(
+    (await response.json()).errorCode,
+    "synthetic_provider_policy_unapproved",
+  );
   assertEquals(providerCalls(), 0);
 });
 

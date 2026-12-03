@@ -1,0 +1,50 @@
+import type RealtimeChannel from '../RealtimeChannel.d.ts';
+export default class Push {
+    channel: RealtimeChannel;
+    event: string;
+    payload: {
+        [key: string]: any;
+    };
+    timeout: number;
+    sent: boolean;
+    timeoutTimer: number | undefined;
+    ref: string;
+    receivedResp: {
+        status: string;
+        response: {
+            [key: string]: any;
+        };
+    } | null;
+    recHooks: {
+        status: string;
+        callback: Function;
+    }[];
+    refEvent: string | null;
+    /**
+     * Initializes the Push
+     *
+     * @param channel The Channel
+     * @param event The event, for example `"phx_join"`
+     * @param payload The payload, for example `{user_id: 123}`
+     * @param timeout The push timeout in milliseconds
+     */
+    constructor(channel: RealtimeChannel, event: string, payload?: {
+        [key: string]: any;
+    }, timeout?: number);
+    resend(timeout: number): void;
+    send(): void;
+    updatePayload(payload: {
+        [key: string]: any;
+    }): void;
+    receive(status: string, callback: Function): this;
+    startTimeout(): void;
+    trigger(status: string, response: any): void;
+    destroy(): void;
+    private _cancelRefEvent;
+    private _cancelTimeout;
+    private _matchReceive;
+    private _hasReceived;
+}
+//# sourceMappingURL=push.d.ts.map
+
+// denoCacheMetadata={"headers":{"cf-cache-status":"HIT","content-type":"application/typescript; charset=utf-8","content-encoding":"br","access-control-allow-origin":"*","accept-ranges":"bytes","last-modified":"Tue, 09 Dec 2025 20:04:56 GMT","cf-ray":"a607f5dbcadeee64-MXP","content-length":"633","cache-control":"public, max-age=31536000, immutable","server":"cloudflare","vary":"Accept-Encoding","date":"Thu, 26 Nov 2026 09:45:27 GMT","age":"7253492"},"url":"https://esm.sh/@supabase/realtime-js@2.11.2/dist/module/lib/push.d.ts","time":1795686327}

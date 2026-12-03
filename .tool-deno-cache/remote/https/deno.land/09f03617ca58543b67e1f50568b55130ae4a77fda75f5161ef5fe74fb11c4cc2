@@ -1,0 +1,20 @@
+// Copyright 2018-2024 the Deno authors. All rights reserved. MIT license.
+// This module is browser compatible.
+import { assert } from "./assert.ts";
+
+/**
+ * Forcefully throws a failed assertion.
+ *
+ * @example
+ * ```ts
+ * import { fail } from "https://deno.land/std@$STD_VERSION/assert/fail.ts";
+ *
+ * fail("Deliberately failed!"); // Throws
+ * ```
+ */
+export function fail(msg?: string): never {
+  const msgSuffix = msg ? `: ${msg}` : ".";
+  assert(false, `Failed assertion${msgSuffix}`);
+}
+
+// denoCacheMetadata={"headers":{"etag":"\"a3b52f26709e0fdbed9fe97b834a71b6\"","cross-origin-resource-policy":"same-origin","x-content-type-options":"nosniff","access-control-allow-headers":"*","date":"Thu, 12 Nov 2026 19:35:27 GMT","accept-ranges":"bytes","age":"2025879","server-timing":"fetchSource;dur=116","x-deno-trace-id":"bcb635d62a8f198e9d769f1627385abc","server":"cloudflare,deployd","nel":"{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}","strict-transport-security":"max-age=63072000; includeSubDomains; preload","content-length":"494","cross-origin-embedder-policy":"same-origin","cache-control":"public, max-age=31536000, immutable","report-to":"{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=XkVOMJgCM8TZ3nbenU","last-modified":"Thu, 27 Aug 2026 16:21:36 GMT","access-control-allow-origin":"*","via":"HTTP/2 ams.vultr.prod.deno-cluster.net","x-frame-options":"DENY","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","content-type":"application/typescript; charset=utf-8","access-control-allow-methods":"GET, HEAD","cross-origin-opener-policy":"same-origin","cache-status":"deno; hit","cf-ray":"a597fadd69d51716-AMS","cf-cache-status":"HIT","referrer-policy":"strict-origin-when-cross-origin"},"url":"https://deno.land/std@0.224.0/assert/fail.ts","time":1795505118}

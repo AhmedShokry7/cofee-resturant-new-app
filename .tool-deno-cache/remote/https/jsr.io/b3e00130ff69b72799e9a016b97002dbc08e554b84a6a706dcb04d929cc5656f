@@ -1,0 +1,23 @@
+// Copyright 2018-2026 the Deno authors. MIT license.
+// This module is browser compatible.
+import { AssertionError } from "./assertion_error.ts";
+
+/**
+ * Use this to assert unreachable code.
+ *
+ * @example Usage
+ * ```ts ignore
+ * import { unreachable } from "@std/assert";
+ *
+ * unreachable(); // Throws
+ * ```
+ *
+ * @param msg Optional message to include in the error.
+ * @returns Never returns, always throws.
+ */
+export function unreachable(msg?: string): never {
+  const msgSuffix = msg ? `: ${msg}` : ".";
+  throw new AssertionError(`Unreachable${msgSuffix}`);
+}
+
+// denoCacheMetadata={"headers":{"content-length":"570","vary":"Origin","cross-origin-resource-policy":"cross-origin","x-content-type-options":"nosniff","accept-ranges":"bytes","content-type":"text/typescript","cf-ray":"a5f14f43b80f376c-MRS","cf-cache-status":"HIT","expires":"Tue, 23 Nov 2027 15:46:57 GMT","access-control-expose-headers":"*","content-security-policy":"default-src 'none'; script-src 'none'; style-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'; sandbox; form-action 'none';","access-control-allow-origin":"*","age":"2892165","date":"Mon, 23 Nov 2026 15:46:57 GMT","server":"cloudflare","x-robots-tag":"noindex","set-cookie":"__cf_bm=v8bSqAwgtYr3whnBVODF6c67WB87HfCl.4IuFDkJgNs-1795448817.2395751-1.0.1.1-ESsiy4mhV2QTOVg8B64M3iS3Jpea3j_Nv5hCVkfOpKBtsHnxUP2.mfZQnu83U4p77LTntysZYGmR1Oj20rQN_etpadMsGJtcwU6zqkUYeJ711RHkzeo54525Ou.nhGXA; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=jsr.io; Expires=Mon, 23 Nov 2026 16:16:57 GMT","cache-control":"public, max-age=31536000","etag":"\"6ba5b5440c3ffe4ca7b0803c328faa3f\"","x-jsr-backend":"modules"},"url":"https://jsr.io/@std/assert/1.0.19/unreachable.ts","time":1795448818}

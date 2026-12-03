@@ -1,0 +1,23 @@
+// Copyright 2018-2026 the Deno authors. MIT license.
+// This module is browser compatible.
+import { AssertionError } from "./assertion_error.ts";
+
+/**
+ * Forcefully throws a failed assertion.
+ *
+ * @example Usage
+ * ```ts ignore
+ * import { fail } from "@std/assert";
+ *
+ * fail("Deliberately failed!"); // Throws
+ * ```
+ *
+ * @param msg Optional message to include in the error.
+ * @returns Never returns, always throws.
+ */
+export function fail(msg?: string): never {
+  const msgSuffix = msg ? `: ${msg}` : ".";
+  throw new AssertionError(`Failed assertion${msgSuffix}`);
+}
+
+// denoCacheMetadata={"headers":{"content-type":"text/typescript","accept-ranges":"bytes","server":"cloudflare","set-cookie":"__cf_bm=xrnETfViL8uyjkvVceyD6DIbyqEnoJEiZE0K3a2hcCk-1795448817.239524-1.0.1.1-H8BrxSToiaIbUwpB3k5o8DVSAWSRMyY5sjx0f4NwkbngztytOjgfqcoF6M3X.B6zVmvR3eOpbmmT_XSvSi4_tAMBYTPoi7YlO1dBDdWKOknF3DBN5YebhwYelmcDfrxm; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=jsr.io; Expires=Mon, 23 Nov 2026 16:16:57 GMT","age":"7607960","cf-cache-status":"HIT","content-length":"577","vary":"Origin","access-control-expose-headers":"*","content-security-policy":"default-src 'none'; script-src 'none'; style-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'; sandbox; form-action 'none';","cache-control":"public, max-age=31536000","cross-origin-resource-policy":"cross-origin","x-jsr-backend":"modules","x-robots-tag":"noindex","cf-ray":"a5f14f43b80a376c-MRS","expires":"Tue, 23 Nov 2027 15:46:57 GMT","etag":"\"b418207bf498e84741d3d7c1b53d6979\"","x-content-type-options":"nosniff","access-control-allow-origin":"*","date":"Mon, 23 Nov 2026 15:46:57 GMT"},"url":"https://jsr.io/@std/assert/1.0.19/fail.ts","time":1795448818}

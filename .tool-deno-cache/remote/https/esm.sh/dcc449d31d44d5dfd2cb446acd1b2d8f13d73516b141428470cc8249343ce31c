@@ -1,0 +1,40 @@
+export type Msg<T> = {
+    join_ref?: string | null;
+    ref?: string | null;
+    topic: string;
+    event: string;
+    payload: T;
+};
+export default class Serializer {
+    HEADER_LENGTH: number;
+    USER_BROADCAST_PUSH_META_LENGTH: number;
+    KINDS: {
+        userBroadcastPush: number;
+        userBroadcast: number;
+    };
+    BINARY_ENCODING: number;
+    JSON_ENCODING: number;
+    BROADCAST_EVENT: string;
+    /**
+     * Keys the server reads as frame metadata rather than user payload. Anything not listed here is
+     * dropped, so a caller cannot smuggle arbitrary control keys through.
+     */
+    static DEFAULT_METADATA_KEYS: string[];
+    allowedMetadataKeys: string[];
+    constructor(allowedMetadataKeys?: string[] | null);
+    encode(msg: Msg<{
+        [key: string]: any;
+    }>, callback: (result: ArrayBuffer | string) => any): any;
+    private _binaryEncodeUserBroadcastPush;
+    private _encodeBinaryUserBroadcastPush;
+    private _encodeJsonUserBroadcastPush;
+    private _encodeUserBroadcastPush;
+    decode(rawPayload: ArrayBuffer | string, callback: Function): any;
+    private _binaryDecode;
+    private _decodeUserBroadcast;
+    private _isArrayBuffer;
+    private _pick;
+}
+//# sourceMappingURL=serializer.d.ts.map
+
+// denoCacheMetadata={"headers":{"content-type":"application/typescript; charset=utf-8","cf-cache-status":"HIT","date":"Tue, 24 Nov 2026 13:11:28 GMT","content-encoding":"br","access-control-allow-origin":"*","last-modified":"Thu, 19 Nov 2026 10:44:53 GMT","cache-control":"public, max-age=31536000, immutable","vary":"Accept-Encoding","age":"440795","content-length":"659","accept-ranges":"bytes","server":"cloudflare","cf-ray":"a5f8a8e5abf67d76-MRS"},"url":"https://esm.sh/@supabase/realtime-js@2.119.2/dist/module/lib/serializer.d.ts","time":1795525889}

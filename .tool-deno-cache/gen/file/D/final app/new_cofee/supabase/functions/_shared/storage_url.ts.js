@@ -1,0 +1,47 @@
+// supabase/functions/_shared/storage_url.ts
+//
+// The one rule that decides whether a picture named in a notification may
+// travel to a device.
+//
+// Both delivery channels need the same answer, and the answer is a security
+// check, so it lives in one file: the push shows the URL inside the Android
+// banner and the mail shows it inside the message body, and in both cases the
+// value was chosen by an admin and is read by a phone that has no session.
+/// The buckets whose public objects may be shown in a notification.
+const PUBLIC_IMAGE_BUCKETS = [
+  "product-images"
+];
+/// The longest URL a provider is handed.
+const MAX_IMAGE_URL_LENGTH = 2048;
+/// The host the storage objects of this project are read from.
+export function storageHostOf(supabaseUrl) {
+  if (!supabaseUrl) return null;
+  try {
+    return new URL(supabaseUrl).host;
+  } catch  {
+    return null;
+  }
+}
+/// The public picture of a campaign, or null when it is not one.
+///
+/// A URL that carries credentials, points at another host, or comes from a
+/// private bucket would leak whatever secret rides in it to whoever the
+/// message is shown to, or hand out a link that dies before the device fetches
+/// it: a signed URL expires in an hour and a private object answers 404.
+export function publicImageUrlOf(raw, allowedHost) {
+  if (typeof raw !== "string") return null;
+  const text = raw.trim();
+  if (text.length === 0 || text.length > MAX_IMAGE_URL_LENGTH) return null;
+  if (!allowedHost) return null;
+  let url;
+  try {
+    url = new URL(text);
+  } catch  {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.host !== allowedHost) return null;
+  if (url.username !== "" || url.password !== "") return null;
+  return PUBLIC_IMAGE_BUCKETS.some((bucket)=>url.pathname.startsWith(`/storage/v1/object/public/${bucket}/`)) ? url.toString() : null;
+}
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpbGU6Ly8vRDovZmluYWwlMjBhcHAvbmV3X2NvZmVlL3N1cGFiYXNlL2Z1bmN0aW9ucy9fc2hhcmVkL3N0b3JhZ2VfdXJsLnRzIl0sInNvdXJjZXNDb250ZW50IjpbIi8vIHN1cGFiYXNlL2Z1bmN0aW9ucy9fc2hhcmVkL3N0b3JhZ2VfdXJsLnRzXG4vL1xuLy8gVGhlIG9uZSBydWxlIHRoYXQgZGVjaWRlcyB3aGV0aGVyIGEgcGljdHVyZSBuYW1lZCBpbiBhIG5vdGlmaWNhdGlvbiBtYXlcbi8vIHRyYXZlbCB0byBhIGRldmljZS5cbi8vXG4vLyBCb3RoIGRlbGl2ZXJ5IGNoYW5uZWxzIG5lZWQgdGhlIHNhbWUgYW5zd2VyLCBhbmQgdGhlIGFuc3dlciBpcyBhIHNlY3VyaXR5XG4vLyBjaGVjaywgc28gaXQgbGl2ZXMgaW4gb25lIGZpbGU6IHRoZSBwdXNoIHNob3dzIHRoZSBVUkwgaW5zaWRlIHRoZSBBbmRyb2lkXG4vLyBiYW5uZXIgYW5kIHRoZSBtYWlsIHNob3dzIGl0IGluc2lkZSB0aGUgbWVzc2FnZSBib2R5LCBhbmQgaW4gYm90aCBjYXNlcyB0aGVcbi8vIHZhbHVlIHdhcyBjaG9zZW4gYnkgYW4gYWRtaW4gYW5kIGlzIHJlYWQgYnkgYSBwaG9uZSB0aGF0IGhhcyBubyBzZXNzaW9uLlxuXG4vLy8gVGhlIGJ1Y2tldHMgd2hvc2UgcHVibGljIG9iamVjdHMgbWF5IGJlIHNob3duIGluIGEgbm90aWZpY2F0aW9uLlxuY29uc3QgUFVCTElDX0lNQUdFX0JVQ0tFVFMgPSBbXCJwcm9kdWN0LWltYWdlc1wiXTtcblxuLy8vIFRoZSBsb25nZXN0IFVSTCBhIHByb3ZpZGVyIGlzIGhhbmRlZC5cbmNvbnN0IE1BWF9JTUFHRV9VUkxfTEVOR1RIID0gMjA0ODtcblxuLy8vIFRoZSBob3N0IHRoZSBzdG9yYWdlIG9iamVjdHMgb2YgdGhpcyBwcm9qZWN0IGFyZSByZWFkIGZyb20uXG5leHBvcnQgZnVuY3Rpb24gc3RvcmFnZUhvc3RPZihzdXBhYmFzZVVybDogc3RyaW5nIHwgdW5kZWZpbmVkKTogc3RyaW5nIHwgbnVsbCB7XG4gIGlmICghc3VwYWJhc2VVcmwpIHJldHVybiBudWxsO1xuICB0cnkge1xuICAgIHJldHVybiBuZXcgVVJMKHN1cGFiYXNlVXJsKS5ob3N0O1xuICB9IGNhdGNoIHtcbiAgICByZXR1cm4gbnVsbDtcbiAgfVxufVxuXG4vLy8gVGhlIHB1YmxpYyBwaWN0dXJlIG9mIGEgY2FtcGFpZ24sIG9yIG51bGwgd2hlbiBpdCBpcyBub3Qgb25lLlxuLy8vXG4vLy8gQSBVUkwgdGhhdCBjYXJyaWVzIGNyZWRlbnRpYWxzLCBwb2ludHMgYXQgYW5vdGhlciBob3N0LCBvciBjb21lcyBmcm9tIGFcbi8vLyBwcml2YXRlIGJ1Y2tldCB3b3VsZCBsZWFrIHdoYXRldmVyIHNlY3JldCByaWRlcyBpbiBpdCB0byB3aG9ldmVyIHRoZVxuLy8vIG1lc3NhZ2UgaXMgc2hvd24gdG8sIG9yIGhhbmQgb3V0IGEgbGluayB0aGF0IGRpZXMgYmVmb3JlIHRoZSBkZXZpY2UgZmV0Y2hlc1xuLy8vIGl0OiBhIHNpZ25lZCBVUkwgZXhwaXJlcyBpbiBhbiBob3VyIGFuZCBhIHByaXZhdGUgb2JqZWN0IGFuc3dlcnMgNDA0LlxuZXhwb3J0IGZ1bmN0aW9uIHB1YmxpY0ltYWdlVXJsT2YoXG4gIHJhdzogdW5rbm93bixcbiAgYWxsb3dlZEhvc3Q6IHN0cmluZyB8IG51bGwsXG4pOiBzdHJpbmcgfCBudWxsIHtcbiAgaWYgKHR5cGVvZiByYXcgIT09IFwic3RyaW5nXCIpIHJldHVybiBudWxsO1xuICBjb25zdCB0ZXh0ID0gcmF3LnRyaW0oKTtcbiAgaWYgKHRleHQubGVuZ3RoID09PSAwIHx8IHRleHQubGVuZ3RoID4gTUFYX0lNQUdFX1VSTF9MRU5HVEgpIHJldHVybiBudWxsO1xuICBpZiAoIWFsbG93ZWRIb3N0KSByZXR1cm4gbnVsbDtcbiAgbGV0IHVybDogVVJMO1xuICB0cnkge1xuICAgIHVybCA9IG5ldyBVUkwodGV4dCk7XG4gIH0gY2F0Y2gge1xuICAgIHJldHVybiBudWxsO1xuICB9XG4gIGlmICh1cmwucHJvdG9jb2wgIT09IFwiaHR0cHM6XCIgfHwgdXJsLmhvc3QgIT09IGFsbG93ZWRIb3N0KSByZXR1cm4gbnVsbDtcbiAgaWYgKHVybC51c2VybmFtZSAhPT0gXCJcIiB8fCB1cmwucGFzc3dvcmQgIT09IFwiXCIpIHJldHVybiBudWxsO1xuICByZXR1cm4gUFVCTElDX0lNQUdFX0JVQ0tFVFMuc29tZSgoYnVja2V0KSA9PlxuICAgIHVybC5wYXRobmFtZS5zdGFydHNXaXRoKGAvc3RvcmFnZS92MS9vYmplY3QvcHVibGljLyR7YnVja2V0fS9gKVxuICApXG4gICAgPyB1cmwudG9TdHJpbmcoKVxuICAgIDogbnVsbDtcbn1cbiJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiQUFBQSw0Q0FBNEM7QUFDNUMsRUFBRTtBQUNGLDBFQUEwRTtBQUMxRSxzQkFBc0I7QUFDdEIsRUFBRTtBQUNGLDRFQUE0RTtBQUM1RSw0RUFBNEU7QUFDNUUsOEVBQThFO0FBQzlFLDJFQUEyRTtBQUUzRSxvRUFBb0U7QUFDcEUsTUFBTSx1QkFBdUI7RUFBQztDQUFpQjtBQUUvQyx5Q0FBeUM7QUFDekMsTUFBTSx1QkFBdUI7QUFFN0IsK0RBQStEO0FBQy9ELE9BQU8sU0FBUyxjQUFjLFdBQStCO0VBQzNELElBQUksQ0FBQyxhQUFhLE9BQU87RUFDekIsSUFBSTtJQUNGLE9BQU8sSUFBSSxJQUFJLGFBQWEsSUFBSTtFQUNsQyxFQUFFLE9BQU07SUFDTixPQUFPO0VBQ1Q7QUFDRjtBQUVBLGlFQUFpRTtBQUNqRSxHQUFHO0FBQ0gsMkVBQTJFO0FBQzNFLHdFQUF3RTtBQUN4RSwrRUFBK0U7QUFDL0UseUVBQXlFO0FBQ3pFLE9BQU8sU0FBUyxpQkFDZCxHQUFZLEVBQ1osV0FBMEI7RUFFMUIsSUFBSSxPQUFPLFFBQVEsVUFBVSxPQUFPO0VBQ3BDLE1BQU0sT0FBTyxJQUFJLElBQUk7RUFDckIsSUFBSSxLQUFLLE1BQU0sS0FBSyxLQUFLLEtBQUssTUFBTSxHQUFHLHNCQUFzQixPQUFPO0VBQ3BFLElBQUksQ0FBQyxhQUFhLE9BQU87RUFDekIsSUFBSTtFQUNKLElBQUk7SUFDRixNQUFNLElBQUksSUFBSTtFQUNoQixFQUFFLE9BQU07SUFDTixPQUFPO0VBQ1Q7RUFDQSxJQUFJLElBQUksUUFBUSxLQUFLLFlBQVksSUFBSSxJQUFJLEtBQUssYUFBYSxPQUFPO0VBQ2xFLElBQUksSUFBSSxRQUFRLEtBQUssTUFBTSxJQUFJLFFBQVEsS0FBSyxJQUFJLE9BQU87RUFDdkQsT0FBTyxxQkFBcUIsSUFBSSxDQUFDLENBQUMsU0FDaEMsSUFBSSxRQUFRLENBQUMsVUFBVSxDQUFDLENBQUMsMEJBQTBCLEVBQUUsT0FBTyxDQUFDLENBQUMsS0FFNUQsSUFBSSxRQUFRLEtBQ1o7QUFDTiJ9
+// denoCacheMetadata=10262413118879932117,7676608770923377711

@@ -39,6 +39,11 @@ function tokenInventory() {
 
 function screenInventory() {
   const routeFiles = ['lib/core/navigation/app_route_generator.dart','lib/app.dart'].map(f=>read(path.join(ROOT,f))).join('\n');
+  let capturedRoutes = new Set();
+  try {
+    const manifest = JSON.parse(read(path.join(OUT, 'route-capture-manifest.json')));
+    capturedRoutes = new Set(manifest.routes.filter(r=>r.screenshots?.length===4).map(r=>r.route));
+  } catch {}
   return walk(path.join(LIB, 'features')).filter(p => p.endsWith('.dart') &&
     p.replaceAll('\\', '/').includes('/presentation/views/') && /_(page|view)\.dart$/.test(p)).map(p => {
     const text = read(p);
@@ -46,7 +51,10 @@ function screenInventory() {
     const route = text.match(/static\s+const\s+routeName\s*=\s*['"]([^'"]+)/);
     return { feature: path.relative(path.join(LIB, 'features'), p).split(path.sep)[0], file: posix(p), line: 1,
       widget_classes: classes, route_name: route?.[1] ?? null, route_name_line: route ? lineAt(text, text.indexOf(route[0])) : null,
-      route_registered: route ? routeFiles.includes(`${classes[0] ?? ''}.routeName`) : null, visual_verification: 'not run' };
+      route_registered: route ? routeFiles.includes(`${classes[0] ?? ''}.routeName`) : null,
+      visual_verification: route && capturedRoutes.has(route[1])
+        ? 'Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified'
+        : 'not captured; runtime state or arguments not yet verified' };
   }).sort((a,b) => a.file.localeCompare(b.file));
 }
 
@@ -157,7 +165,9 @@ const astCoverage = {
   animation_duration_and_curve_sites:astAudit?.motion_sites?.length ?? 0,
   user_facing_string_candidates:astCategoryCounts['user-facing string candidate'] ?? 0,
   asset_path_constants:astAudit?.asset_path_constants?.length ?? 0,
-  inline_component_styling_sites:astCategoryCounts['semantic typography override'] ?? 0,
+  inline_component_styling_sites:(astAudit?.component_implementation_and_usage_groups ?? [])
+    .filter(x=>x.group==='inline component styling')
+    .reduce((n,x)=>n+(x.definition_or_use_count ?? 0),0),
   local_theme_override_candidates:astCategoryCounts['local theme override'] ?? 0,
   inherited_theme_read_sites:astAudit?.inherited_theme_reads?.length ?? 0,
   responsive_dimension_sites:astAudit?.responsive_layout_sites?.length ?? 0,
@@ -170,12 +180,21 @@ const astCoverage = {
 const motionSpecifications = (astAudit?.design_definitions ?? [])
   .filter(x=>x.family==='motion')
   .map(x=>({token:x.name,file:x.file,line:x.line,expression:x.expression}));
-const summary = { schema:'ghem-sohob-design-audit/1', generated_at_utc:new Date().toISOString(), scope:'lib/ and assets/; source inventory only; no app runtime or screenshot verification', counts:{
+let routeCaptureManifest = {routes:[],skipped_screens:[]};
+try { routeCaptureManifest = JSON.parse(read(path.join(OUT,'route-capture-manifest.json'))); } catch {}
+const baselineCapturedRoutes = routeCaptureManifest.routes.filter(r=>r.screenshots?.length===4);
+const baselineScreenshotCount = routeCaptureManifest.routes.reduce((n,r)=>n+(r.screenshots?.length ?? 0),0);
+const summary = { schema:'ghem-sohob-design-audit/1', generated_at_utc:new Date().toISOString(), scope:'lib/ and assets/ plus local Flutter widget-test route captures; offline fixture only, not customer data', counts:{
   dart_files:walk(LIB).filter(p=>p.endsWith('.dart')).length, feature_areas:fs.readdirSync(path.join(LIB,'features'),{withFileTypes:true}).filter(e=>e.isDirectory()).length,
   page_and_view_files:screens.length, named_routes_in_page_view_files:screens.filter(s=>s.route_name).length,
   source_files_parsed_by_dart_ast:astAudit?.counts?.dart_files_parsed ?? null,
   registered_route_classes_in_static_and_argument_dispatch:routeClasses.length,
-  visually_verified_screens:0, customer_screen_screenshots_captured:0,
+  fully_verified_customer_screens:0,
+  baseline_screenshots_captured:baselineScreenshotCount,
+  baseline_routes_captured_and_overview_reviewed:baselineCapturedRoutes.length,
+  static_routes_not_captured:routeCaptureManifest.skipped_screens.length,
+  argument_route_cases_not_captured:routeCaptureManifest.argument_routes_not_captured?.length ?? 0,
+  visually_verified_screens:0, customer_screen_screenshots_captured:baselineScreenshotCount,
   component_preview_states_visually_inspected:7, widget_classes_in_component_scope:components.length,
   design_tokens_extracted:tokens.length, color_tokens_extracted:tokens.filter(t=>t.category==='color').length, asset_files:assets.length, lexical_candidates:findings.length,
   design_token_lint_findings:coverage?.totals?.findings ?? 0, linter_baseline_accepted:coverage?.baselined ?? 0,
@@ -190,21 +209,21 @@ const summary = { schema:'ghem-sohob-design-audit/1', generated_at_utc:new Date(
   measurement_notes:{
     page_and_view_files:'Source-level screen candidates, not runtime reachable-screen count.',
     registered_route_classes:'Unique route classes found in AppRoutes and AppRouteGenerator; does not prove runtime reachability.',
-    visually_verified_screens:'No customer application screen has yet been visually verified.',
+    visually_verified_screens:'No route has completed the full requested language, viewport, keyboard, text-scale, accessibility, loading/empty/error/success, and navigation-state matrix. Baseline screenshot review is reported separately.',
     confirmed_violations:'No candidate has completed manual and runtime confirmation; zero is not a clean bill of health.',
     unreviewed_candidate_records:'AST, lexical, and Design Token Lints records; sources can overlap and are not unique defects.',
     design_token_coverage:'Omitted because current linter coverage has not been verified as limited to first-party app source and unsupported categories.'
   },
   languages:['Arabic','English'], localization_sources:['lib/core/locale/app_strings.dart','lib/core/locale/app_copy.dart'],
-  visual_verification:{customer_screens_performed:false,reason:'The live browser walkthrough covered isolated Widgetbook components only; customer route reachability requires app startup/session/data access and has not been verified.'} };
+  visual_verification:{customer_screens_performed:true,baseline:{fixture:'MyApp(previewMode: true), offline repositories, unauthenticated session',viewports:['390×844 phone','1280×800 wide'],locales:['ar','en'],routes_captured_and_overview_reviewed:baselineCapturedRoutes.length,screenshot_files:baselineScreenshotCount,limitations:['offline/unauthenticated data only','no keyboard, text-scale, accessibility or transition matrix','runtime argument routes not captured','3 static routes are listed as skipped']},route_capture_manifest:'route-capture-manifest.json'} };
 const data={summary,tokens,screens,components,findings,linter,assets,astAudit};
 for (const [name,value] of Object.entries({ 'summary.json':summary,'tokens.json':tokens,'screens.json':screens,'components.json':components,'findings.json':findings,'design-token-findings.json':linter,'assets.json':assets })) writeJson(name,value);
 for (const [name,value] of Object.entries({ 'tokens.csv':tokens,'screens.csv':screens,'components.csv':components,'findings.csv':findings,'design-token-findings.csv':linter,'assets.csv':assets })) writeCsv(name,value);
 let dashboardHtml = dashboard(data)
   .replace('Source generated inventory · runtime visual review not performed', 'AST and lexical source inventory · customer runtime visual review pending')
-  .replace('Findings are lexical candidates for human review, not confirmed defects. No edits or appearance changes are implied. Screen screenshots, runtime states, accessibility and platform checks remain unverified.', 'Candidate counts are source records, not confirmed defects; categories overlap. Confirmed violations remain 0 because manual/runtime review is still pending. Route classes are static evidence only. No design-token coverage percentage is shown because the configured linter covers only part of the design system. Customer application screenshots and states remain unverified.')
+  .replace('Findings are lexical candidates for human review, not confirmed defects. No edits or appearance changes are implied. Screen screenshots, runtime states, accessibility and platform checks remain unverified.', 'Candidate counts are source records, not confirmed defects; categories overlap. Confirmed violations remain 0 because visual/state review remains partial. 38 static routes were captured in Arabic and English at 390×844 and 1280×800 using offline preview repositories, then reviewed as contact sheets. Three static routes and argument-based routes remain unvisited; keyboard, accessibility, text scaling and non-empty/error states remain unverified. No design-token coverage percentage is shown.')
   .replace('<section><h2>Extracted color tokens', '<section><h2>AST category coverage</h2><div class="tablewrap"><table><thead><tr><th>Category</th><th>Candidate records</th><th>Status</th></tr></thead><tbody id="astcategories"></tbody></table></div><section><h2>Detected design system evidence</h2><p>Counts are syntactic inventory only; no percentages are inferred.</p><div class="tablewrap"><table><thead><tr><th>Category</th><th>Observed records</th></tr></thead><tbody id="astcoverage"></tbody></table></div></section><p><a href="ast-findings.csv">AST findings with source lines</a> · <a href="ast-audit.json">Full AST report</a></p></section><section><h2>Extracted color tokens')
-  .replace('<section><h2>Design Token Lints diagnostics', '<section><h2>Widgetbook component catalog</h2><p>Isolated runnable catalog at <code>tools/design_system_catalog</code>; previews instantiate the app’s CustomBtn and CustomTextFormField in Arabic RTL and English LTR. Two Flutter golden tests passed at 480 × 900; customer routes remain unvisited.</p><div class="swatches"><figure><img style="width:min(100%,320px);border:1px solid #e4e7ec;border-radius:8px" src="../../tools/design_system_catalog/test/screenshots/catalog-buttons.png" alt="Bilingual actual button widget states"><figcaption>Shared buttons · Arabic and English</figcaption></figure><figure><img style="width:min(100%,320px);border:1px solid #e4e7ec;border-radius:8px" src="../../tools/design_system_catalog/test/screenshots/catalog-fields.png" alt="Bilingual actual text field widget states"><figcaption>Shared fields · Arabic and English</figcaption></figure></div></section><section><h2>Motion specifications</h2><div class="tablewrap"><table><thead><tr><th>Token</th><th>Value expression</th><th>Source</th></tr></thead><tbody id="motion-specs"></tbody></table></div><p>Before/after migration evidence: not started; appearance approval is pending.</p></section><section><h2>Design Token Lints diagnostics')
+  .replace('<section><h2>Design Token Lints diagnostics', '<section><h2>Widgetbook component catalog</h2><p>Isolated runnable catalog at <code>tools/design_system_catalog</code>; previews instantiate the app’s CustomBtn and CustomTextFormField in Arabic RTL and English LTR. Flutter golden tests passed at 480 × 900.</p><div class="swatches"><figure><img style="width:min(100%,320px);border:1px solid #e4e7ec;border-radius:8px" src="../../tools/design_system_catalog/test/screenshots/catalog-buttons.png" alt="Bilingual actual button widget states"><figcaption>Shared buttons · Arabic and English</figcaption></figure><figure><img style="width:min(100%,320px);border:1px solid #e4e7ec;border-radius:8px" src="../../tools/design_system_catalog/test/screenshots/catalog-fields.png" alt="Bilingual actual text field widget states"><figcaption>Shared fields · Arabic and English</figcaption></figure></div></section><section><h2>Customer route screenshot review</h2><p>38 static routes captured in Arabic and English at phone (390 × 844) and wide (1280 × 800) sizes with offline preview data. Three static routes and argument-based routes remain listed in the manifest.</p><p><a href="route-capture-manifest.json">Route capture manifest</a> · <a href="../../test/screenshots/customer-routes/">Individual route screenshots</a></p><div class="swatches"><figure><img style="width:min(100%,520px);border:1px solid #e4e7ec;border-radius:8px" src="screenshots/routes-ar-contact-sheet.png" alt="Arabic phone route screenshot contact sheet"><figcaption>Arabic · phone</figcaption></figure><figure><img style="width:min(100%,520px);border:1px solid #e4e7ec;border-radius:8px" src="screenshots/routes-en-contact-sheet.png" alt="English phone route screenshot contact sheet"><figcaption>English · phone</figcaption></figure><figure><img style="width:min(100%,520px);border:1px solid #e4e7ec;border-radius:8px" src="screenshots/routes-ar-wide-contact-sheet.png" alt="Arabic wide route screenshot contact sheet"><figcaption>Arabic · wide</figcaption></figure><figure><img style="width:min(100%,520px);border:1px solid #e4e7ec;border-radius:8px" src="screenshots/routes-en-wide-contact-sheet.png" alt="English wide route screenshot contact sheet"><figcaption>English · wide</figcaption></figure></div></section><section><h2>Motion specifications</h2><div class="tablewrap"><table><thead><tr><th>Token</th><th>Value expression</th><th>Source</th></tr></thead><tbody id="motion-specs"></tbody></table></div><p>Before/after migration evidence: not started; appearance approval is pending.</p></section><section><h2>Design Token Lints diagnostics')
   .replace("const hx=t=>{", "document.querySelector('#astcategories').innerHTML=Object.entries(D.summary.audit_categories).map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+v+'</td><td>Unreviewed AST candidate</td></tr>').join('');document.querySelector('#astcoverage').innerHTML=Object.entries(D.summary.ast_coverage).map(([k,v])=>'<tr><td>'+esc(k.replaceAll('_',' '))+'</td><td>'+v+'</td></tr>').join('');document.querySelector('#motion-specs').innerHTML=D.summary.motion_specifications.map(m=>'<tr><td>'+esc(m.token)+'</td><td><code>'+esc(m.expression)+'</code></td><td><code>'+esc(m.file)+':'+m.line+'</code></td></tr>').join('');const hx=t=>{")
   .replace('AST and lexical source inventory · customer runtime visual review pending', 'Ghem & Sohob design system · source evidence and component preview status');
 fs.writeFileSync(path.join(OUT,'dashboard.html'),dashboardHtml);

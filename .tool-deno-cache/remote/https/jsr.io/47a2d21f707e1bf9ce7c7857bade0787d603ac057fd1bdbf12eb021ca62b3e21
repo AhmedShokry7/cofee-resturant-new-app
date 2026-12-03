@@ -1,0 +1,35 @@
+// Copyright 2018-2026 the Deno authors. MIT license.
+// This module is browser compatible.
+import { assertFalse } from "./false.ts";
+
+/**
+ * Make an assertion that `obj` is not an instance of `type`.
+ * If so, then throw.
+ *
+ * @example Usage
+ * ```ts ignore
+ * import { assertNotInstanceOf } from "@std/assert";
+ *
+ * assertNotInstanceOf(new Date(), Number); // Doesn't throw
+ * assertNotInstanceOf(new Date(), Date); // Throws
+ * ```
+ *
+ * @typeParam A The type of the object to check.
+ * @typeParam T The type of the class to check against.
+ * @param actual The object to check.
+ * @param unexpectedType The class constructor to check against.
+ * @param msg The optional message to display if the assertion fails.
+ */
+export function assertNotInstanceOf<A, T>(
+  actual: A,
+  // deno-lint-ignore no-explicit-any
+  unexpectedType: abstract new (...args: any[]) => T,
+  msg?: string,
+): asserts actual is Exclude<A, T> {
+  const msgSuffix = msg ? `: ${msg}` : ".";
+  msg =
+    `Expected object to not be an instance of "${typeof unexpectedType}"${msgSuffix}`;
+  assertFalse(actual instanceof unexpectedType, msg);
+}
+
+// denoCacheMetadata={"headers":{"set-cookie":"__cf_bm=StST9kGano8FI.NrbUrz_rAu3ZphKBw1OMeIksO4FpY-1795448817.2374272-1.0.1.1-u2fm3LuYxw2LE28.vwBV5wocdsFX16Yeu46p4GupWSU1y9o9X5lNfvBmlRMgfJLwDdr.z9TnvmjKZECvQHErFs5WnMAYCbT2MCSzuuYiDHchRk7bASEXMegwADgn6NQN; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=jsr.io; Expires=Mon, 23 Nov 2026 16:16:57 GMT","accept-ranges":"bytes","server":"cloudflare","x-content-type-options":"nosniff","x-jsr-backend":"modules","access-control-allow-origin":"*","cache-control":"public, max-age=31536000","date":"Mon, 23 Nov 2026 15:46:57 GMT","content-length":"1118","age":"7607960","expires":"Tue, 23 Nov 2027 15:46:57 GMT","content-security-policy":"default-src 'none'; script-src 'none'; style-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'; sandbox; form-action 'none';","cross-origin-resource-policy":"cross-origin","cf-ray":"a5f14f43bff7376c-MRS","content-type":"text/typescript","cf-cache-status":"HIT","vary":"Origin","access-control-expose-headers":"*","x-robots-tag":"noindex","etag":"\"37868db99fadcc54363562ead4389ca1\""},"url":"https://jsr.io/@std/assert/1.0.19/not_instance_of.ts","time":1795448818}

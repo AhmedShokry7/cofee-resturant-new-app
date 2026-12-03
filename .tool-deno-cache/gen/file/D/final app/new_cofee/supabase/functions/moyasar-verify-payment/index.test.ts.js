@@ -1,0 +1,61 @@
+import { monotonicPaymentStatus, normalizedStatus, paymentMatchesTransaction } from "./index.ts";
+function assertEquals(actual, expected) {
+  if (actual !== expected) {
+    throw new Error(`Expected ${String(expected)}, got ${String(actual)}`);
+  }
+}
+Deno.test("Moyasar payment must match server price, currency, and ID", ()=>{
+  const id = "a6fc1e70-d080-4eb7-9570-9d6e5a267b9e";
+  const tx = {
+    amount: 12.5,
+    currency_code: "SAR"
+  };
+  const payment = {
+    id,
+    amount: 1250,
+    currency: "SAR"
+  };
+  assertEquals(paymentMatchesTransaction(payment, tx, id), true);
+  assertEquals(paymentMatchesTransaction({
+    ...payment,
+    amount: 1249
+  }, tx, id), false);
+  assertEquals(paymentMatchesTransaction({
+    ...payment,
+    currency: "USD"
+  }, tx, id), false);
+  assertEquals(paymentMatchesTransaction(payment, tx, "another-payment-id"), false);
+});
+Deno.test("Moyasar minor units handle three and zero decimal currencies", ()=>{
+  assertEquals(paymentMatchesTransaction({
+    id: "jod-id",
+    amount: 12345,
+    currency: "JOD"
+  }, {
+    amount: 12.345,
+    currency_code: "JOD"
+  }, "jod-id"), true);
+  assertEquals(paymentMatchesTransaction({
+    id: "jpy-id",
+    amount: 10,
+    currency: "JPY"
+  }, {
+    amount: 10,
+    currency_code: "JPY"
+  }, "jpy-id"), true);
+});
+Deno.test("Only completed Moyasar payments are captured", ()=>{
+  assertEquals(normalizedStatus("paid"), "captured");
+  assertEquals(normalizedStatus("failed"), "failed");
+  assertEquals(normalizedStatus("expired"), "failed");
+  assertEquals(normalizedStatus("initiated"), "pending");
+  assertEquals(normalizedStatus("authorized"), "pending");
+});
+Deno.test("A captured payment cannot be downgraded by a stale verification", ()=>{
+  assertEquals(monotonicPaymentStatus("captured", "initiated"), "captured");
+  assertEquals(monotonicPaymentStatus("captured", "failed"), "captured");
+  assertEquals(monotonicPaymentStatus("pending", "failed"), "failed");
+  assertEquals(monotonicPaymentStatus("pending", "paid"), "captured");
+});
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpbGU6Ly8vRDovZmluYWwlMjBhcHAvbmV3X2NvZmVlL3N1cGFiYXNlL2Z1bmN0aW9ucy9tb3lhc2FyLXZlcmlmeS1wYXltZW50L2luZGV4LnRlc3QudHMiXSwic291cmNlc0NvbnRlbnQiOlsiaW1wb3J0IHtcbiAgbW9ub3RvbmljUGF5bWVudFN0YXR1cyxcbiAgbm9ybWFsaXplZFN0YXR1cyxcbiAgcGF5bWVudE1hdGNoZXNUcmFuc2FjdGlvbixcbn0gZnJvbSBcIi4vaW5kZXgudHNcIjtcblxuZnVuY3Rpb24gYXNzZXJ0RXF1YWxzKGFjdHVhbDogdW5rbm93biwgZXhwZWN0ZWQ6IHVua25vd24pOiB2b2lkIHtcbiAgaWYgKGFjdHVhbCAhPT0gZXhwZWN0ZWQpIHtcbiAgICB0aHJvdyBuZXcgRXJyb3IoYEV4cGVjdGVkICR7U3RyaW5nKGV4cGVjdGVkKX0sIGdvdCAke1N0cmluZyhhY3R1YWwpfWApO1xuICB9XG59XG5cbkRlbm8udGVzdChcIk1veWFzYXIgcGF5bWVudCBtdXN0IG1hdGNoIHNlcnZlciBwcmljZSwgY3VycmVuY3ksIGFuZCBJRFwiLCAoKSA9PiB7XG4gIGNvbnN0IGlkID0gXCJhNmZjMWU3MC1kMDgwLTRlYjctOTU3MC05ZDZlNWEyNjdiOWVcIjtcbiAgY29uc3QgdHggPSB7IGFtb3VudDogMTIuNSwgY3VycmVuY3lfY29kZTogXCJTQVJcIiB9O1xuICBjb25zdCBwYXltZW50ID0geyBpZCwgYW1vdW50OiAxMjUwLCBjdXJyZW5jeTogXCJTQVJcIiB9O1xuICBhc3NlcnRFcXVhbHMocGF5bWVudE1hdGNoZXNUcmFuc2FjdGlvbihwYXltZW50LCB0eCwgaWQpLCB0cnVlKTtcbiAgYXNzZXJ0RXF1YWxzKFxuICAgIHBheW1lbnRNYXRjaGVzVHJhbnNhY3Rpb24oeyAuLi5wYXltZW50LCBhbW91bnQ6IDEyNDkgfSwgdHgsIGlkKSxcbiAgICBmYWxzZSxcbiAgKTtcbiAgYXNzZXJ0RXF1YWxzKFxuICAgIHBheW1lbnRNYXRjaGVzVHJhbnNhY3Rpb24oeyAuLi5wYXltZW50LCBjdXJyZW5jeTogXCJVU0RcIiB9LCB0eCwgaWQpLFxuICAgIGZhbHNlLFxuICApO1xuICBhc3NlcnRFcXVhbHMoXG4gICAgcGF5bWVudE1hdGNoZXNUcmFuc2FjdGlvbihwYXltZW50LCB0eCwgXCJhbm90aGVyLXBheW1lbnQtaWRcIiksXG4gICAgZmFsc2UsXG4gICk7XG59KTtcblxuRGVuby50ZXN0KFwiTW95YXNhciBtaW5vciB1bml0cyBoYW5kbGUgdGhyZWUgYW5kIHplcm8gZGVjaW1hbCBjdXJyZW5jaWVzXCIsICgpID0+IHtcbiAgYXNzZXJ0RXF1YWxzKFxuICAgIHBheW1lbnRNYXRjaGVzVHJhbnNhY3Rpb24oXG4gICAgICB7IGlkOiBcImpvZC1pZFwiLCBhbW91bnQ6IDEyMzQ1LCBjdXJyZW5jeTogXCJKT0RcIiB9LFxuICAgICAgeyBhbW91bnQ6IDEyLjM0NSwgY3VycmVuY3lfY29kZTogXCJKT0RcIiB9LFxuICAgICAgXCJqb2QtaWRcIixcbiAgICApLFxuICAgIHRydWUsXG4gICk7XG4gIGFzc2VydEVxdWFscyhcbiAgICBwYXltZW50TWF0Y2hlc1RyYW5zYWN0aW9uKFxuICAgICAgeyBpZDogXCJqcHktaWRcIiwgYW1vdW50OiAxMCwgY3VycmVuY3k6IFwiSlBZXCIgfSxcbiAgICAgIHsgYW1vdW50OiAxMCwgY3VycmVuY3lfY29kZTogXCJKUFlcIiB9LFxuICAgICAgXCJqcHktaWRcIixcbiAgICApLFxuICAgIHRydWUsXG4gICk7XG59KTtcblxuRGVuby50ZXN0KFwiT25seSBjb21wbGV0ZWQgTW95YXNhciBwYXltZW50cyBhcmUgY2FwdHVyZWRcIiwgKCkgPT4ge1xuICBhc3NlcnRFcXVhbHMobm9ybWFsaXplZFN0YXR1cyhcInBhaWRcIiksIFwiY2FwdHVyZWRcIik7XG4gIGFzc2VydEVxdWFscyhub3JtYWxpemVkU3RhdHVzKFwiZmFpbGVkXCIpLCBcImZhaWxlZFwiKTtcbiAgYXNzZXJ0RXF1YWxzKG5vcm1hbGl6ZWRTdGF0dXMoXCJleHBpcmVkXCIpLCBcImZhaWxlZFwiKTtcbiAgYXNzZXJ0RXF1YWxzKG5vcm1hbGl6ZWRTdGF0dXMoXCJpbml0aWF0ZWRcIiksIFwicGVuZGluZ1wiKTtcbiAgYXNzZXJ0RXF1YWxzKG5vcm1hbGl6ZWRTdGF0dXMoXCJhdXRob3JpemVkXCIpLCBcInBlbmRpbmdcIik7XG59KTtcblxuRGVuby50ZXN0KFwiQSBjYXB0dXJlZCBwYXltZW50IGNhbm5vdCBiZSBkb3duZ3JhZGVkIGJ5IGEgc3RhbGUgdmVyaWZpY2F0aW9uXCIsICgpID0+IHtcbiAgYXNzZXJ0RXF1YWxzKG1vbm90b25pY1BheW1lbnRTdGF0dXMoXCJjYXB0dXJlZFwiLCBcImluaXRpYXRlZFwiKSwgXCJjYXB0dXJlZFwiKTtcbiAgYXNzZXJ0RXF1YWxzKG1vbm90b25pY1BheW1lbnRTdGF0dXMoXCJjYXB0dXJlZFwiLCBcImZhaWxlZFwiKSwgXCJjYXB0dXJlZFwiKTtcbiAgYXNzZXJ0RXF1YWxzKG1vbm90b25pY1BheW1lbnRTdGF0dXMoXCJwZW5kaW5nXCIsIFwiZmFpbGVkXCIpLCBcImZhaWxlZFwiKTtcbiAgYXNzZXJ0RXF1YWxzKG1vbm90b25pY1BheW1lbnRTdGF0dXMoXCJwZW5kaW5nXCIsIFwicGFpZFwiKSwgXCJjYXB0dXJlZFwiKTtcbn0pO1xuIl0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiJBQUFBLFNBQ0Usc0JBQXNCLEVBQ3RCLGdCQUFnQixFQUNoQix5QkFBeUIsUUFDcEIsYUFBYTtBQUVwQixTQUFTLGFBQWEsTUFBZSxFQUFFLFFBQWlCO0VBQ3RELElBQUksV0FBVyxVQUFVO0lBQ3ZCLE1BQU0sSUFBSSxNQUFNLENBQUMsU0FBUyxFQUFFLE9BQU8sVUFBVSxNQUFNLEVBQUUsT0FBTyxTQUFTO0VBQ3ZFO0FBQ0Y7QUFFQSxLQUFLLElBQUksQ0FBQyw2REFBNkQ7RUFDckUsTUFBTSxLQUFLO0VBQ1gsTUFBTSxLQUFLO0lBQUUsUUFBUTtJQUFNLGVBQWU7RUFBTTtFQUNoRCxNQUFNLFVBQVU7SUFBRTtJQUFJLFFBQVE7SUFBTSxVQUFVO0VBQU07RUFDcEQsYUFBYSwwQkFBMEIsU0FBUyxJQUFJLEtBQUs7RUFDekQsYUFDRSwwQkFBMEI7SUFBRSxHQUFHLE9BQU87SUFBRSxRQUFRO0VBQUssR0FBRyxJQUFJLEtBQzVEO0VBRUYsYUFDRSwwQkFBMEI7SUFBRSxHQUFHLE9BQU87SUFBRSxVQUFVO0VBQU0sR0FBRyxJQUFJLEtBQy9EO0VBRUYsYUFDRSwwQkFBMEIsU0FBUyxJQUFJLHVCQUN2QztBQUVKO0FBRUEsS0FBSyxJQUFJLENBQUMsZ0VBQWdFO0VBQ3hFLGFBQ0UsMEJBQ0U7SUFBRSxJQUFJO0lBQVUsUUFBUTtJQUFPLFVBQVU7RUFBTSxHQUMvQztJQUFFLFFBQVE7SUFBUSxlQUFlO0VBQU0sR0FDdkMsV0FFRjtFQUVGLGFBQ0UsMEJBQ0U7SUFBRSxJQUFJO0lBQVUsUUFBUTtJQUFJLFVBQVU7RUFBTSxHQUM1QztJQUFFLFFBQVE7SUFBSSxlQUFlO0VBQU0sR0FDbkMsV0FFRjtBQUVKO0FBRUEsS0FBSyxJQUFJLENBQUMsZ0RBQWdEO0VBQ3hELGFBQWEsaUJBQWlCLFNBQVM7RUFDdkMsYUFBYSxpQkFBaUIsV0FBVztFQUN6QyxhQUFhLGlCQUFpQixZQUFZO0VBQzFDLGFBQWEsaUJBQWlCLGNBQWM7RUFDNUMsYUFBYSxpQkFBaUIsZUFBZTtBQUMvQztBQUVBLEtBQUssSUFBSSxDQUFDLG1FQUFtRTtFQUMzRSxhQUFhLHVCQUF1QixZQUFZLGNBQWM7RUFDOUQsYUFBYSx1QkFBdUIsWUFBWSxXQUFXO0VBQzNELGFBQWEsdUJBQXVCLFdBQVcsV0FBVztFQUMxRCxhQUFhLHVCQUF1QixXQUFXLFNBQVM7QUFDMUQifQ==
+// denoCacheMetadata=17865962861595915020,2853425488837719609

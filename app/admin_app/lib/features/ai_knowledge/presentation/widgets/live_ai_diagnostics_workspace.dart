@@ -34,9 +34,9 @@ class LiveAiDiagnosticsWorkspace extends StatefulWidget {
 class _LiveAiDiagnosticsWorkspaceState
     extends State<LiveAiDiagnosticsWorkspace> {
   static const _scenarios = <String, String>{
-    'ar': 'ابحث عن أمريكانو في المنتجات، وأخبرني بما وجدته من نتائج فعلية. لا تغيّر أي بيانات.',
-    'en': 'Find Americano in the product catalog and summarize the actual search results. Do not change any data.',
-    'cross_domain': 'حلّل مبيعات أمريكانو ومخزونه الحالي من بيانات النظام، واربط النتيجتين في توصية موجزة. لا تغيّر أي بيانات.',
+    'ar': 'ابحث عن المنتج الخيالي Synthetic Saffron Latte، ثم حلّل مبيعاته ومخزونه الوهميين لشهر 2026-11. لا تغيّر أي بيانات.',
+    'en': 'Find fictional Synthetic Saffron Latte, then analyze its synthetic November 2026 sales and inventory. Make no changes.',
+    'cross_domain': 'قارن المبيعات والمخزون الخياليين لمنتج Synthetic Saffron Latte بين الفروع. لا تغيّر أي بيانات.',
   };
 
   final _query = TextEditingController(text: _scenarios['ar']);
@@ -99,6 +99,8 @@ class _LiveAiDiagnosticsWorkspaceState
             ),
             query: query,
             diagnosticMode: true,
+            syntheticDiagnostic: true,
+            syntheticScenario: _scenario,
           )
           .timeout(const Duration(seconds: 45));
       final task = repository.takeTaskProgress() ?? const <String, dynamic>{};
@@ -417,6 +419,10 @@ class _LiveAiDiagnosticsWorkspaceState
                     arabic ? 'اتصال Supabase' : 'Supabase',
                     _supabaseReachable,
                   ),
+                  _statusChip(
+                    arabic ? 'بيانات اصطناعية فقط' : 'Synthetic data only',
+                    true,
+                  ),
                   if (_telemetry['freeOnlyEnforced'] == true)
                     _statusChip(
                       arabic ? 'مجاني فقط مفروض' : 'Free-only enforced',
@@ -469,6 +475,7 @@ class _LiveAiDiagnosticsWorkspaceState
                 key: const ValueKey('live_ai_diagnostic_query'),
                 controller: _query,
                 enabled: !_running,
+                readOnly: true,
                 minLines: 2,
                 maxLines: 4,
                 decoration: InputDecoration(
@@ -575,6 +582,8 @@ class _LiveAiDiagnosticsWorkspaceState
         'Effective route: ${(_telemetry['effectiveRuntimeRoute'] as Map)['provider']}/${(_telemetry['effectiveRuntimeRoute'] as Map)['model']}',
       if (_telemetry['privacyProtectionStatus'] is String)
         'Privacy protection: ${_telemetry['privacyProtectionStatus']}',
+      if (_telemetry['dataMode'] is String)
+        'Provider data scope: ${_telemetry['dataMode']}',
       if (_telemetry['providerPolicies'] is List)
         'Provider policy status: ${(_telemetry['providerPolicies'] as List).whereType<Map>().map((row) => '${row['provider']}: ${row['status']}${row['acknowledgmentRecorded'] == false || row['businessDataAcknowledgmentRecorded'] == false || (row['acknowledgmentsRecorded'] is List && (row['acknowledgmentsRecorded'] as List).contains(false)) ? ' (acknowledgment required)' : ''}').join(', ')}',
       '${_telemetry['provider'] ?? 'provider unknown'} · $model',

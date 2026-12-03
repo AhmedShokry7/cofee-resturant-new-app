@@ -56,6 +56,11 @@ import {
   validateEvaluationFixture,
 } from "./evaluation.ts";
 import { buildAdminAgentSystemPrompt } from "./admin-agent-prompt.ts";
+import {
+  createSyntheticDiagnosticRegistry,
+  executeSyntheticDiagnosticTool,
+  SYNTHETIC_DIAGNOSTIC_SCENARIOS,
+} from "./test-fixtures/synthetic-business.ts";
 
 const MAX_MESSAGES = 20;
 const MAX_CONTENT_CHARS = 4000;
@@ -611,12 +616,16 @@ export const AI_PROVIDER_PRIVACY_REGISTRY = {
   },
   groq: {
     provider: "Groq",
-    models: ["tool-capable models require account/model entitlement check"],
+    models: [
+      "qwen/qwen3.8-27b (candidate; Free-plan entitlement not verified)",
+    ],
     nativeTools: true,
-    structuredPlans: "model dependent",
-    freeTier: "not verified for an eligible zero-cost tool route",
-    dataUse: "requires provider terms review before enablement",
-    documentation: "https://console.groq.com/docs/models",
+    structuredPlans: true,
+    freeTier:
+      "Free plan has account/model-specific limits; account status unverified",
+    dataUse:
+      "Inference inputs and outputs are not retained by default, but reliability/abuse investigations may retain them up to 30 days unless ZDR applies; usage metadata is retained",
+    documentation: "https://console.groq.com/docs/tool-use/overview",
   },
   cerebras: {
     provider: "Cerebras",
@@ -737,9 +746,10 @@ export function isZeroCostToolRoute(
       env("GEMINI_FREE_DATA_USE_ACKNOWLEDGED")?.trim().toLowerCase() ===
         "true";
   }
-  // Groq's published tool-capable models have token prices and its Free plan
-  // is account/model dependent. The reviewed Cerebras GLM 4.7 model has no
-  // free tier. An API key or free account alone does not prove $0 access.
+  // Groq's Qwen route supports tools and JSON mode, but this deployment has
+  // no verified Free-plan entitlement gate yet. Never infer a $0 route from
+  // the API key or a model's published Developer-tier price. Cerebras was
+  // reviewed as paid-only for this policy.
   return false;
 }
 
@@ -1553,6 +1563,11 @@ export type AssistantDeps = {
     model: string,
     policyVersion: string,
   ) => Promise<boolean>;
+  isSyntheticProviderPolicyApproved?: (
+    provider: string,
+    model: string,
+    policyVersion: string,
+  ) => Promise<boolean>;
   askProvider: (
     provider: Provider,
     messages: Message[],
@@ -1673,6 +1688,31 @@ function defaultDeps(): AssistantDeps {
         });
         const { data, error } = await supabase.rpc(
           "admin_ai_provider_business_route_approved",
+          {
+            p_provider: provider,
+            p_model: model,
+            p_policy_version: policyVersion,
+          },
+        );
+        return !error && data === true;
+      } catch {
+        return false;
+      }
+    },
+    isSyntheticProviderPolicyApproved: async (
+      provider,
+      model,
+      policyVersion,
+    ) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      if (!supabaseUrl || !serviceKey) return false;
+      try {
+        const supabase = createClient(supabaseUrl, serviceKey, {
+          auth: { persistSession: false },
+        });
+        const { data, error } = await supabase.rpc(
+          "admin_ai_provider_synthetic_route_approved",
           {
             p_provider: provider,
             p_model: model,
@@ -2455,8 +2495,27 @@ async function handleRequestInternal(
   const adminAgent = body?.assistantMode === "admin_agent";
   const adminChat = body?.assistantMode === "admin_chat" || adminAgent;
   const diagnosticMode = body?.diagnosticMode === true;
+  const syntheticDiagnostic = body?.syntheticDiagnostic === true;
+  const syntheticScenarioKey = typeof body?.syntheticScenario === "string"
+    ? body.syntheticScenario
+    : "";
+  const syntheticPrompt = syntheticDiagnostic &&
+      Object.prototype.hasOwnProperty.call(
+        SYNTHETIC_DIAGNOSTIC_SCENARIOS,
+        syntheticScenarioKey,
+      )
+    ? SYNTHETIC_DIAGNOSTIC_SCENARIOS[
+      syntheticScenarioKey as keyof typeof SYNTHETIC_DIAGNOSTIC_SCENARIOS
+    ]
+    : undefined;
   if (diagnosticMode && !adminAgent) {
     return jsonResponse({ error: "diagnostic_requires_admin_agent" }, 400);
+  }
+  if (syntheticDiagnostic && (!diagnosticMode || !syntheticPrompt)) {
+    return jsonResponse({
+      error: "invalid_synthetic_diagnostic_scenario",
+      errorCode: "invalid_synthetic_diagnostic_scenario",
+    }, 400);
   }
 
   // Authentication is optional: a guest is answered, but a token that is
@@ -2681,16 +2740,24 @@ async function handleRequestInternal(
       ];
       return "policyVersion" in policy ? policy.policyVersion : "";
     };
-    const eligibleBusinessRoutes = freeOnly
-      ? freeBusinessInferenceProviders(providers, deps.env)
+    const eligibleRoutes = freeOnly
+      ? syntheticDiagnostic
+        ? freeInferenceProviders(providers, deps.env)
+        : freeBusinessInferenceProviders(providers, deps.env)
       : [];
-    const agentProviders = await Promise.all(eligibleBusinessRoutes.map(
+    const agentProviders = await Promise.all(eligibleRoutes.map(
       async (provider) =>
-        await deps.isBusinessProviderPolicyApproved?.(
-            provider.name,
-            provider.model,
-            registryPolicyVersion(provider.name),
-          )
+        await (syntheticDiagnostic
+            ? deps.isSyntheticProviderPolicyApproved?.(
+              provider.name,
+              provider.model,
+              registryPolicyVersion(provider.name),
+            )
+            : deps.isBusinessProviderPolicyApproved?.(
+              provider.name,
+              provider.model,
+              registryPolicyVersion(provider.name),
+            ))
           ? provider
           : null,
     )).then((routes) =>
@@ -2698,15 +2765,20 @@ async function handleRequestInternal(
     );
     const agentProvider = agentProviders[0] ?? null;
     if (!freeOnly || !agentProvider || !token) {
+      const providerFailure = !token
+        ? "authentication_failed"
+        : !freeOnly
+        ? "free_inference_only_not_enforced"
+        : eligibleRoutes.length > 0 && agentProviders.length === 0
+        ? syntheticDiagnostic
+          ? "synthetic_provider_policy_unapproved"
+          : "business_provider_policy_unapproved"
+        : "free_provider_unavailable";
       return jsonResponse({
-        error: !token
-          ? "Unauthorized"
-          : "No verified zero-cost tool-capable provider is available",
+        error: !token ? "Unauthorized" : providerFailure,
         ...(diagnosticMode
           ? {
-            errorCode: !token
-              ? "authentication_failed"
-              : "free_provider_unavailable",
+            errorCode: providerFailure,
             correlationId: diagnosticCorrelationId,
             diagnostics: {
               correlationId: diagnosticCorrelationId,
@@ -2714,6 +2786,9 @@ async function handleRequestInternal(
               runtimeVersion: deps.env("DENO_DEPLOYMENT_ID") ?? "unreported",
               freeOnlyEnforced: freeOnly,
               privacyProtectionStatus: "active",
+              dataMode: syntheticDiagnostic
+                ? "synthetic_only"
+                : "authorized_business_data",
               configuredRoutes: deps.providers().map((provider) => ({
                 provider: provider.name,
                 model: provider.model,
@@ -2721,9 +2796,7 @@ async function handleRequestInternal(
               effectiveRuntimeRoute: null,
               inferenceCount: 0,
               latencyMs: 0,
-              providerFailures: [
-                !token ? "authentication_failed" : "free_provider_unavailable",
-              ],
+              providerFailures: [providerFailure],
               providerPolicies: providerPrivacyStatus(
                 deps.providers(),
                 deps.env,
@@ -2733,31 +2806,45 @@ async function handleRequestInternal(
           : {}),
       }, !token ? 401 : 503);
     }
-    if (diagnosticMode && !isZeroCostBusinessRoute(agentProvider, deps.env)) {
+    if (
+      diagnosticMode &&
+      !(syntheticDiagnostic
+        ? isZeroCostToolRoute(agentProvider, deps.env)
+        : isZeroCostBusinessRoute(agentProvider, deps.env))
+    ) {
       return jsonResponse({
         error: "free_diagnostic_model_unavailable",
         errorCode: "free_diagnostic_model_unavailable",
         correlationId: diagnosticCorrelationId,
       }, 503);
     }
-    const conversation: AgentMessage[] = [
-      {
-        role: "system",
-        content: buildAdminAgentSystemPrompt(
-          agentContext ?? {},
-          [...rawMessages].reverse().find((message: Message) =>
-            message.role === "user"
-          )?.content ?? "",
-        ),
-      },
-      ...rawMessages.filter((message: Message) =>
-        message.role === "user" || message.role === "assistant"
-      )
-        .map((message: Message) => ({
-          role: message.role as "user" | "assistant",
-          content: message.content,
-        })),
-    ];
+    const conversation: AgentMessage[] = syntheticDiagnostic
+      ? [
+        {
+          role: "system",
+          content:
+            "You are evaluating an administrative agent against a fictional synthetic dataset only. Use the supplied read-only tools to discover facts, reason over the returned evidence, and provide a concise conclusion. All records are fictional. Do not request, infer, or disclose real business data. Do not propose or execute mutations.",
+        },
+        { role: "user", content: syntheticPrompt! },
+      ]
+      : [
+        {
+          role: "system",
+          content: buildAdminAgentSystemPrompt(
+            agentContext ?? {},
+            [...rawMessages].reverse().find((message: Message) =>
+              message.role === "user"
+            )?.content ?? "",
+          ),
+        },
+        ...rawMessages.filter((message: Message) =>
+          message.role === "user" || message.role === "assistant"
+        )
+          .map((message: Message) => ({
+            role: message.role as "user" | "assistant",
+            content: message.content,
+          })),
+      ];
     const correlationId = diagnosticCorrelationId;
     const inferenceDiagnostics: Diagnostic[] = [];
     let lastUsedProvider = agentProvider;
@@ -2841,14 +2928,16 @@ async function handleRequestInternal(
     const supabaseUrl = deps.env("SUPABASE_URL") ?? "";
     const anonKey = deps.env("SUPABASE_ANON_KEY") ??
       deps.env("SUPABASE_PUBLISHABLE_KEY") ?? "";
-    if (!supabaseUrl || !anonKey) {
+    if (!syntheticDiagnostic && (!supabaseUrl || !anonKey)) {
       return jsonResponse({ error: "Business tools are not configured" }, 503);
     }
     try {
-      const callerClient = createClient(supabaseUrl, anonKey, {
-        global: { headers: { Authorization: `Bearer ${token}` } },
-        auth: { persistSession: false },
-      });
+      const callerClient = syntheticDiagnostic
+        ? null
+        : createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false },
+        });
       const result = await runAdminAgent(conversation, {
         ask: (messages, tools, requestOptions) =>
           askWithProviderFailover(
@@ -2933,13 +3022,18 @@ async function handleRequestInternal(
           buildExplicitProductCreationPlan(messages, tools, context) ??
             buildExplicitCatalogSearchPlan(messages, tools) ??
             buildSalesInventoryRecoveryPlan(messages, tools, context),
-        execute: createCallerRpc(callerClient),
+        execute: syntheticDiagnostic
+          ? executeSyntheticDiagnosticTool
+          : createCallerRpc(callerClient!),
         maxIterations: 5,
         maxToolCalls: 6,
         maxInferenceTimeMs: diagnosticMode ? 30000 : 60000,
         toolTimeoutMs: 8000,
         readOnlyDiagnostic: diagnosticMode,
-        initialContext: agentContext ?? {},
+        initialContext: syntheticDiagnostic ? {} : agentContext ?? {},
+        ...(syntheticDiagnostic
+          ? { registry: createSyntheticDiagnosticRegistry() }
+          : {}),
         onUsage: async (usage, latencyMs) => {
           const normalized = usage && typeof usage === "object"
             ? usage as ProviderUsage
@@ -3008,6 +3102,9 @@ async function handleRequestInternal(
             "unreported",
           freeOnlyEnforced: freeOnly,
           privacyProtectionStatus: "active",
+          dataMode: syntheticDiagnostic
+            ? "synthetic_only"
+            : "authorized_business_data",
           providerPolicies: providerPrivacyStatus(
             deps.providers(),
             deps.env,

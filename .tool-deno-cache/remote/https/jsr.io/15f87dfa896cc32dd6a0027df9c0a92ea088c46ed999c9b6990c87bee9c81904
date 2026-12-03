@@ -1,0 +1,31 @@
+// Copyright 2018-2026 the Deno authors. MIT license.
+// This module is browser compatible.
+import { format } from "jsr:@std/internal@^1.0.12/format";
+import { AssertionError } from "./assertion_error.ts";
+
+/**
+ * Make an assertion that `actual` is less than `expected`.
+ * If not then throw.
+ *
+ * @example Usage
+ * ```ts ignore
+ * import { assertLess } from "@std/assert";
+ *
+ * assertLess(1, 2); // Doesn't throw
+ * assertLess(2, 1); // Throws
+ * ```
+ *
+ * @typeParam T The type of the values to compare.
+ * @param actual The actual value to compare.
+ * @param expected The expected value to compare.
+ * @param msg The optional message to display if the assertion fails.
+ */
+export function assertLess<T>(actual: T, expected: T, msg?: string) {
+  if (actual < expected) return;
+
+  const actualString = format(actual);
+  const expectedString = format(expected);
+  throw new AssertionError(msg ?? `Expect ${actualString} < ${expectedString}`);
+}
+
+// denoCacheMetadata={"headers":{"vary":"Origin","content-type":"text/typescript","cf-ray":"a5f14f43bff2376c-MRS","cf-cache-status":"HIT","cross-origin-resource-policy":"cross-origin","content-length":"947","etag":"\"c7c8d34abcd63cf3184641606e188013\"","access-control-expose-headers":"*","x-robots-tag":"noindex","accept-ranges":"bytes","cache-control":"public, max-age=31536000","server":"cloudflare","x-content-type-options":"nosniff","set-cookie":"__cf_bm=O9dbGwjZalaH6_d5t1.hcQsf.JuZ1i_uJju3aV93jF0-1795448817.2356257-1.0.1.1-JLPID3TpdMyGrtK0_86lUUa8KWdLa6oISaKQPXH74ROPLrD_7q18I3xrGoEHjk3vOINbKsvhkKVUVMQtZGDtkqjsNqNbLS6Ob._zQgHSDQbsR_paJxE7a_up0bzjsaH0; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=jsr.io; Expires=Mon, 23 Nov 2026 16:16:57 GMT","access-control-allow-origin":"*","expires":"Tue, 23 Nov 2027 15:46:57 GMT","x-jsr-backend":"modules","age":"2334432","content-security-policy":"default-src 'none'; script-src 'none'; style-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'; sandbox; form-action 'none';","date":"Mon, 23 Nov 2026 15:46:57 GMT"},"url":"https://jsr.io/@std/assert/1.0.19/less.ts","time":1795448818}

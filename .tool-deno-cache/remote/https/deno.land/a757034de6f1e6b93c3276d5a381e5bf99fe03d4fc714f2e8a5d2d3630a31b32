@@ -1,0 +1,25 @@
+// Copyright 2018-2024 the Deno authors. All rights reserved. MIT license.
+// This module is browser compatible.
+import { AssertionError } from "./assertion_error.ts";
+
+/** Assertion condition for {@linkcode assertFalse}. */
+export type Falsy = false | 0 | 0n | "" | null | undefined;
+
+/**
+ * Make an assertion, error will be thrown if `expr` have truthy value.
+ *
+ * @example
+ * ```ts
+ * import { assertFalse } from "https://deno.land/std@$STD_VERSION/assert/assert_false.ts";
+ *
+ * assertFalse(false); // Doesn't throw
+ * assertFalse(true); // Throws
+ * ```
+ */
+export function assertFalse(expr: unknown, msg = ""): asserts expr is Falsy {
+  if (expr) {
+    throw new AssertionError(msg);
+  }
+}
+
+// denoCacheMetadata={"headers":{"cache-status":"deno; hit","age":"2025880","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","access-control-allow-origin":"*","report-to":"{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=t53lAgsd7JgYsqg3RPlb","strict-transport-security":"max-age=63072000; includeSubDomains; preload","last-modified":"Thu, 27 Aug 2026 16:21:30 GMT","content-type":"application/typescript; charset=utf-8","cross-origin-embedder-policy":"same-origin","cf-cache-status":"HIT","date":"Thu, 12 Nov 2026 19:35:27 GMT","x-content-type-options":"nosniff","nel":"{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}","x-deno-trace-id":"8287bc3dbc2cfad1b8a84bf753ea9312","access-control-allow-headers":"*","access-control-allow-methods":"GET, HEAD","server":"cloudflare,deployd","referrer-policy":"strict-origin-when-cross-origin","etag":"\"6d9fed435d2dc27ba476448fa31d5506\"","cache-control":"public, max-age=31536000, immutable","cf-ray":"a597fadd69b91716-AMS","via":"HTTP/2 ams.vultr.prod.deno-cluster.net","content-length":"697","x-frame-options":"DENY","accept-ranges":"bytes","cross-origin-opener-policy":"same-origin","cross-origin-resource-policy":"same-origin","server-timing":"fetchSource;dur=119"},"url":"https://deno.land/std@0.224.0/assert/assert_false.ts","time":1795505117}

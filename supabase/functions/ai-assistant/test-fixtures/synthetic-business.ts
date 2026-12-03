@@ -78,6 +78,16 @@ export const SYNTHETIC_ADMIN_DIAGNOSTIC_DATA = Object.freeze({
   }],
 });
 
+/** Client may select only these fixed, non-sensitive synthetic prompts. */
+export const SYNTHETIC_DIAGNOSTIC_SCENARIOS = Object.freeze({
+  ar:
+    "ابحث عن المنتج الخيالي Synthetic Saffron Latte، ثم حلّل مبيعاته ومخزونه الوهميين لشهر 2026-11 وقدّم استنتاجاً موجزاً. استخدم الأدوات للحقائق، ولا تنفذ أي تغيير.",
+  en:
+    "Find the fictional Synthetic Saffron Latte product, then analyze its fictional November 2026 sales and inventory and give a brief evidence-based conclusion. Use tools for facts; make no changes.",
+  cross_domain:
+    "Compare fictional November 2026 sales and current fictional inventory of Synthetic Saffron Latte across its branches. State the measured facts separately from any recommendation. Make no changes.",
+});
+
 /** Read-only capabilities for exercising the production agent orchestrator. */
 export function createSyntheticDiagnosticRegistry() {
   const tools: AgentTool[] = [

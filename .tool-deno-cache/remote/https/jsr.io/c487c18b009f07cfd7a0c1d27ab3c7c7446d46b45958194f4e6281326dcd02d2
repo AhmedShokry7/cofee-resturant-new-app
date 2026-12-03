@@ -1,0 +1,32 @@
+// Copyright 2018-2026 the Deno authors. MIT license.
+// This module is browser compatible.
+import { format } from "jsr:@std/internal@^1.0.12/format";
+import { AssertionError } from "./assertion_error.ts";
+
+/**
+ * Make an assertion that `actual` is greater than `expected`.
+ * If not then throw.
+ *
+ * @example Usage
+ * ```ts ignore
+ * import { assertGreater } from "@std/assert";
+ *
+ * assertGreater(2, 1); // Doesn't throw
+ * assertGreater(1, 1); // Throws
+ * assertGreater(0, 1); // Throws
+ * ```
+ *
+ * @typeParam T The type of the values to compare.
+ * @param actual The actual value to compare.
+ * @param expected The expected value to compare.
+ * @param msg The optional message to display if the assertion fails.
+ */
+export function assertGreater<T>(actual: T, expected: T, msg?: string) {
+  if (actual > expected) return;
+
+  const actualString = format(actual);
+  const expectedString = format(expected);
+  throw new AssertionError(msg ?? `Expect ${actualString} > ${expectedString}`);
+}
+
+// denoCacheMetadata={"headers":{"cf-cache-status":"HIT","x-jsr-backend":"modules","accept-ranges":"bytes","age":"7607960","content-security-policy":"default-src 'none'; script-src 'none'; style-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'; sandbox; form-action 'none';","cross-origin-resource-policy":"cross-origin","x-robots-tag":"noindex","cache-control":"public, max-age=31536000","access-control-allow-origin":"*","access-control-expose-headers":"*","x-content-type-options":"nosniff","content-length":"996","etag":"\"3717ce716c126840612a5abd123b8ac5\"","set-cookie":"__cf_bm=xK2aMTHMHa9vy2Svbn8PSQQlNHDi32yl1su6EBNJqa4-1795448817.2341173-1.0.1.1-fo4GLpfqlbvwFgbMQMH5YaEBjTs155QeTjfHFcYlhDeph.WpXJBpqA45vpTtBbR2iD1tGxIL7iZavHlxMAKE9HpX.FJFGbGZNIYTPIn4swquwxycyxFV8uGoyZBEt2Vo; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=jsr.io; Expires=Mon, 23 Nov 2026 16:16:57 GMT","expires":"Tue, 23 Nov 2027 15:46:57 GMT","content-type":"text/typescript","date":"Mon, 23 Nov 2026 15:46:57 GMT","server":"cloudflare","vary":"Origin","cf-ray":"a5f14f43bfe3376c-MRS"},"url":"https://jsr.io/@std/assert/1.0.19/greater.ts","time":1795448818}

@@ -1,7 +1,7 @@
 {
   "schema": "ghem-sohob-design-audit/1",
-  "generated_at_utc": "2026-12-03T12:14:04.991Z",
-  "scope": "lib/ and assets/; source inventory only; no app runtime or screenshot verification",
+  "generated_at_utc": "2026-12-03T12:59:57.188Z",
+  "scope": "lib/ and assets/ plus local Flutter widget-test route captures; offline fixture only, not customer data",
   "counts": {
     "dart_files": 516,
     "feature_areas": 31,
@@ -9,8 +9,13 @@
     "named_routes_in_page_view_files": 52,
     "source_files_parsed_by_dart_ast": 516,
     "registered_route_classes_in_static_and_argument_dispatch": 51,
+    "fully_verified_customer_screens": 0,
+    "baseline_screenshots_captured": 152,
+    "baseline_routes_captured_and_overview_reviewed": 38,
+    "static_routes_not_captured": 3,
+    "argument_route_cases_not_captured": 10,
     "visually_verified_screens": 0,
-    "customer_screen_screenshots_captured": 0,
+    "customer_screen_screenshots_captured": 152,
     "component_preview_states_visually_inspected": 7,
     "widget_classes_in_component_scope": 410,
     "design_tokens_extracted": 249,
@@ -52,7 +57,7 @@
     "animation_duration_and_curve_sites": 51,
     "user_facing_string_candidates": 19,
     "asset_path_constants": 10,
-    "inline_component_styling_sites": 294,
+    "inline_component_styling_sites": 9,
     "local_theme_override_candidates": 0,
     "inherited_theme_read_sites": 96,
     "responsive_dimension_sites": 148,
@@ -115,7 +120,7 @@
   "measurement_notes": {
     "page_and_view_files": "Source-level screen candidates, not runtime reachable-screen count.",
     "registered_route_classes": "Unique route classes found in AppRoutes and AppRouteGenerator; does not prove runtime reachability.",
-    "visually_verified_screens": "No customer application screen has yet been visually verified.",
+    "visually_verified_screens": "No route has completed the full requested language, viewport, keyboard, text-scale, accessibility, loading/empty/error/success, and navigation-state matrix. Baseline screenshot review is reported separately.",
     "confirmed_violations": "No candidate has completed manual and runtime confirmation; zero is not a clean bill of health.",
     "unreviewed_candidate_records": "AST, lexical, and Design Token Lints records; sources can overlap and are not unique defects.",
     "design_token_coverage": "Omitted because current linter coverage has not been verified as limited to first-party app source and unsupported categories."
@@ -129,7 +134,26 @@
     "lib/core/locale/app_copy.dart"
   ],
   "visual_verification": {
-    "customer_screens_performed": false,
-    "reason": "The live browser walkthrough covered isolated Widgetbook components only; customer route reachability requires app startup/session/data access and has not been verified."
+    "customer_screens_performed": true,
+    "baseline": {
+      "fixture": "MyApp(previewMode: true), offline repositories, unauthenticated session",
+      "viewports": [
+        "390×844 phone",
+        "1280×800 wide"
+      ],
+      "locales": [
+        "ar",
+        "en"
+      ],
+      "routes_captured_and_overview_reviewed": 38,
+      "screenshot_files": 152,
+      "limitations": [
+        "offline/unauthenticated data only",
+        "no keyboard, text-scale, accessibility or transition matrix",
+        "runtime argument routes not captured",
+        "3 static routes are listed as skipped"
+      ]
+    },
+    "route_capture_manifest": "route-capture-manifest.json"
   }
 }

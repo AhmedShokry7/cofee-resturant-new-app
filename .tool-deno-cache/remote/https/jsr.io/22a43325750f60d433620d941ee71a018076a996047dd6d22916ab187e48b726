@@ -1,0 +1,32 @@
+// Copyright 2018-2026 the Deno authors. MIT license.
+// This module is browser compatible.
+import { AssertionError } from "./assertion_error.ts";
+
+/**
+ * Make an assertion that `actual` not match RegExp `expected`. If match
+ * then throw.
+ *
+ * @example Usage
+ * ```ts ignore
+ * import { assertNotMatch } from "@std/assert";
+ *
+ * assertNotMatch("Denosaurus", /Raptor/); // Doesn't throw
+ * assertNotMatch("Raptor", /Raptor/); // Throws
+ * ```
+ *
+ * @param actual The actual value to match.
+ * @param expected The expected value to not match.
+ * @param msg The optional message to display if the assertion fails.
+ */
+export function assertNotMatch(
+  actual: string,
+  expected: RegExp,
+  msg?: string,
+) {
+  if (!expected.test(actual)) return;
+  const msgSuffix = msg ? `: ${msg}` : ".";
+  msg = `Expected actual: "${actual}" to not match: "${expected}"${msgSuffix}`;
+  throw new AssertionError(msg);
+}
+
+// denoCacheMetadata={"headers":{"x-robots-tag":"noindex","access-control-expose-headers":"*","x-content-type-options":"nosniff","cf-cache-status":"HIT","content-type":"text/typescript","cache-control":"public, max-age=31536000","content-security-policy":"default-src 'none'; script-src 'none'; style-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'; sandbox; form-action 'none';","access-control-allow-origin":"*","age":"21155","set-cookie":"__cf_bm=LZDpRvMSgMFibRzUnhgMh9iILO5cCohl4CrDfVI9BYU-1795448817.2378876-1.0.1.1-8VCPnm.ichSkLVx5RqLX5JEHfEhZg_IAWJdeIajdsEkbUfOgHdn05rRaiVSaXD9YIYmGGn2fsdUAIT_spq4vIO5jxrIzZStyr.1YpNwiQe8Xe7ngDiNHVUfurLimXpWd; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=jsr.io; Expires=Mon, 23 Nov 2026 16:16:57 GMT","cf-ray":"a5f14f43bff9376c-MRS","etag":"\"906ce2d9e2ef7713fe174659f115ce62\"","vary":"Origin","server":"cloudflare","expires":"Tue, 23 Nov 2027 15:46:57 GMT","date":"Mon, 23 Nov 2026 15:46:57 GMT","content-length":"905","cross-origin-resource-policy":"cross-origin","accept-ranges":"bytes","x-jsr-backend":"modules"},"url":"https://jsr.io/@std/assert/1.0.19/not_match.ts","time":1795448818}

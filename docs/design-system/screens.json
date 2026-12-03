@@ -9,7 +9,7 @@
     "route_name": "addressFormRoute",
     "route_name_line": 18,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "addresses",
@@ -23,7 +23,7 @@
     "route_name": "addressesRoute",
     "route_name_line": 25,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "assistant",
@@ -36,7 +36,7 @@
     "route_name": "assistantMemoryRoute",
     "route_name_line": 27,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "assistant",
@@ -50,7 +50,7 @@
     "route_name": "assistantRoute",
     "route_name_line": 57,
     "route_registered": true,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "auth",
@@ -62,7 +62,7 @@
     "route_name": "authRoute",
     "route_name_line": 15,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "auth",
@@ -74,7 +74,7 @@
     "route_name": "emailAuthRoute",
     "route_name_line": 14,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "auth",
@@ -86,7 +86,7 @@
     "route_name": "emailOtpRoute",
     "route_name_line": 18,
     "route_registered": true,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "auth",
@@ -98,7 +98,7 @@
     "route_name": "forgetPasswordRoute",
     "route_name_line": 12,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "auth",
@@ -110,7 +110,7 @@
     "route_name": "otpRoute",
     "route_name_line": 12,
     "route_registered": true,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "auth",
@@ -122,7 +122,7 @@
     "route_name": "phoneAuthRoute",
     "route_name_line": 13,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "auth",
@@ -134,7 +134,7 @@
     "route_name": "resetPasswordRoute",
     "route_name_line": 12,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "auth",
@@ -146,7 +146,7 @@
     "route_name": "signUpRoute",
     "route_name_line": 11,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "bundles",
@@ -160,7 +160,7 @@
     "route_name": "bundleDetailsRoute",
     "route_name_line": 23,
     "route_registered": true,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "cart",
@@ -174,7 +174,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "categories",
@@ -186,7 +186,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "categories",
@@ -198,7 +198,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "checkout",
@@ -210,7 +210,7 @@
     "route_name": "addAddressRoute",
     "route_name_line": 18,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "checkout",
@@ -222,7 +222,7 @@
     "route_name": "checkoutRoute",
     "route_name_line": 18,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "checkout",
@@ -236,7 +236,7 @@
     "route_name": "eReceiptRoute",
     "route_name_line": 23,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "checkout",
@@ -248,7 +248,7 @@
     "route_name": "paymentMethodRoute",
     "route_name_line": 14,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "checkout",
@@ -260,7 +260,7 @@
     "route_name": "paymentSuccessRoute",
     "route_name_line": 19,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "checkout",
@@ -272,7 +272,7 @@
     "route_name": "shippingAddressesRoute",
     "route_name_line": 14,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "content",
@@ -284,7 +284,7 @@
     "route_name": "helpRoute",
     "route_name_line": 12,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "content",
@@ -296,7 +296,7 @@
     "route_name": "privacyPolicyRoute",
     "route_name_line": 12,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "content",
@@ -308,7 +308,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "content",
@@ -320,7 +320,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "content",
@@ -332,7 +332,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "coupon",
@@ -346,7 +346,7 @@
     "route_name": "couponRoute",
     "route_name_line": 23,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "customer_bundles",
@@ -358,7 +358,7 @@
     "route_name": "/customer-bundle-editor",
     "route_name_line": 21,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "customer_bundles",
@@ -371,7 +371,7 @@
     "route_name": "/my-bundles",
     "route_name_line": 22,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "customer_reservations",
@@ -383,7 +383,7 @@
     "route_name": "/event-request-form",
     "route_name_line": 20,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "customer_reservations",
@@ -403,7 +403,7 @@
     "route_name": "/my-reservations",
     "route_name_line": 26,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "customer_reservations",
@@ -415,7 +415,7 @@
     "route_name": "/reservation-form",
     "route_name_line": 19,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "customer_reservations",
@@ -427,7 +427,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "favorites",
@@ -439,7 +439,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "home",
@@ -452,7 +452,7 @@
     "route_name": "bannerDetailsRoute",
     "route_name_line": 20,
     "route_registered": true,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "home",
@@ -464,7 +464,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "home",
@@ -476,7 +476,7 @@
     "route_name": "seeAllProductsRoute",
     "route_name_line": 28,
     "route_registered": true,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "home",
@@ -489,7 +489,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "loyalty",
@@ -502,7 +502,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "loyalty",
@@ -517,7 +517,7 @@
     "route_name": "loyaltyRoute",
     "route_name_line": 24,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "loyalty",
@@ -530,7 +530,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "main",
@@ -542,7 +542,7 @@
     "route_name": "mainRoute",
     "route_name_line": 15,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "menu",
@@ -557,7 +557,7 @@
     "route_name": "productDetailsRoute",
     "route_name_line": 23,
     "route_registered": true,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "menu",
@@ -569,7 +569,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "notifications",
@@ -581,7 +581,7 @@
     "route_name": "notificationSettingsRoute",
     "route_name_line": 16,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "notifications",
@@ -593,7 +593,7 @@
     "route_name": "notificationsRoute",
     "route_name_line": 21,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "on_boarding",
@@ -605,7 +605,7 @@
     "route_name": "onBoardingView",
     "route_name_line": 21,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "orders",
@@ -617,7 +617,7 @@
     "route_name": "leaveReviewRoute",
     "route_name_line": 13,
     "route_registered": true,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "orders",
@@ -629,7 +629,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "orders",
@@ -641,7 +641,7 @@
     "route_name": "orderDetailsRoute",
     "route_name_line": 13,
     "route_registered": true,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "orders",
@@ -653,7 +653,7 @@
     "route_name": "ordersRoute",
     "route_name_line": 15,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "orders",
@@ -665,7 +665,7 @@
     "route_name": "trackOrderRoute",
     "route_name_line": 13,
     "route_registered": true,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "orders",
@@ -677,7 +677,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "orders",
@@ -694,7 +694,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "orders",
@@ -706,7 +706,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "payment",
@@ -719,7 +719,7 @@
     "route_name": "addCardRoute",
     "route_name_line": 29,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "payment",
@@ -736,7 +736,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "payment",
@@ -750,7 +750,7 @@
     "route_name": "savedCardsRoute",
     "route_name_line": 22,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "product_subscriptions",
@@ -763,7 +763,7 @@
     "route_name": "/my-product-subscriptions",
     "route_name_line": 35,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "product_subscriptions",
@@ -775,7 +775,7 @@
     "route_name": "/product-subscription-form",
     "route_name_line": 18,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "profile",
@@ -787,7 +787,7 @@
     "route_name": "editProfileRoute",
     "route_name_line": 14,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "profile",
@@ -799,7 +799,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "profile",
@@ -811,7 +811,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "profile",
@@ -824,7 +824,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "search",
@@ -837,7 +837,7 @@
     "route_name": "searchRoute",
     "route_name_line": 21,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "splash",
@@ -849,7 +849,7 @@
     "route_name": "/splash",
     "route_name_line": 19,
     "route_registered": true,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "subscriptions",
@@ -862,7 +862,7 @@
     "route_name": "/cashier-subscription-consume",
     "route_name_line": 19,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "subscriptions",
@@ -876,7 +876,7 @@
     "route_name": "/my-subscriptions",
     "route_name_line": 22,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "subscriptions",
@@ -896,7 +896,7 @@
     "route_name": "/subscription-details",
     "route_name_line": 31,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "subscriptions",
@@ -910,7 +910,7 @@
     "route_name": "/subscription-plan-details",
     "route_name_line": 23,
     "route_registered": true,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "subscriptions",
@@ -923,7 +923,7 @@
     "route_name": "/subscriptions",
     "route_name_line": 21,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   },
   {
     "feature": "subscriptions",
@@ -940,7 +940,7 @@
     "route_name": null,
     "route_name_line": null,
     "route_registered": null,
-    "visual_verification": "not run"
+    "visual_verification": "not captured; runtime state or arguments not yet verified"
   },
   {
     "feature": "welcome",
@@ -952,6 +952,6 @@
     "route_name": "welcomeView",
     "route_name_line": 20,
     "route_registered": false,
-    "visual_verification": "not run"
+    "visual_verification": "Arabic and English screenshots captured at 390×844 and 1280×800 with offline preview; interaction states remain unverified"
   }
 ]
