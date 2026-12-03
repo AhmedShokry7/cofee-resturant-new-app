@@ -24,6 +24,9 @@ class _ReplyingRepository extends AdminAssistantRepository {
     required String query,
     String? pageContext,
     Map<String, dynamic>? agentContext,
+    bool diagnosticMode = false,
+    bool syntheticDiagnostic = false,
+    String? syntheticScenario,
   }) async {
     replies++;
     lastPageContext = pageContext;
@@ -122,6 +125,9 @@ class _OfflineRepository extends AdminAssistantRepository {
     required String query,
     String? pageContext,
     Map<String, dynamic>? agentContext,
+    bool diagnosticMode = false,
+    bool syntheticDiagnostic = false,
+    String? syntheticScenario,
   }) async => throw const AdminAssistantProviderException();
 
   @override
@@ -245,6 +251,9 @@ class _PreviewingRepository extends AdminAssistantRepository {
     required String query,
     String? pageContext,
     Map<String, dynamic>? agentContext,
+    bool diagnosticMode = false,
+    bool syntheticDiagnostic = false,
+    String? syntheticScenario,
   }) async => query.contains('أكد') ? 'تم التنفيذ والتحقق.' : 'راجع المعاينة.';
 
   @override
@@ -262,6 +271,9 @@ class _TaskRepository extends AdminAssistantRepository {
     required String query,
     String? pageContext,
     Map<String, dynamic>? agentContext,
+    bool diagnosticMode = false,
+    bool syntheticDiagnostic = false,
+    String? syntheticScenario,
   }) async => 'تمت مراجعة البيانات المتاحة.';
 
   @override

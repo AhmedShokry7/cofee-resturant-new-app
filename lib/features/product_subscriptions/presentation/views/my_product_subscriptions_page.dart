@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/checkout_page.dart';
@@ -87,7 +88,7 @@ class _ProductSubscriptionsView extends StatelessWidget {
         _statusLabel(status),
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
           color: active ? AppColor.successColorDeep : AppColor.greyColor,
-          fontWeight: FontWeight.w600,
+          fontWeight: AppFontWeights.semiBold,
         ),
       ),
     );
@@ -385,7 +386,7 @@ class _ProductSubscriptionsView extends StatelessWidget {
                               S.productSubscriptionReadyLabel,
                               style: TextStyle(
                                 color: Theme.of(context).colorScheme.primary,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: AppFontWeights.semiBold,
                               ),
                             ),
                           )

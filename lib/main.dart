@@ -7,6 +7,7 @@ import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/startup/app_bootstrap.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 /// The entry point.
 ///
@@ -73,7 +74,7 @@ class _StartupGateState extends State<StartupGate> {
           body: SafeArea(
             child: Center(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(AppSpacing.xl),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -81,13 +82,13 @@ class _StartupGateState extends State<StartupGate> {
                       const CircularProgressIndicator()
                     else
                       const Icon(Icons.cloud_off_outlined, size: 40),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     Text(
                       _loading ? S.startupConnecting : S.startupOffline,
                       textAlign: TextAlign.center,
                     ),
                     if (!_loading) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.lg),
                       FilledButton(onPressed: _start, child: Text(S.retry)),
                     ],
                   ],

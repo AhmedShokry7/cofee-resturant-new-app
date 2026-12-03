@@ -1,0 +1,611 @@
+[
+  {
+    "family": "color",
+    "name": "brand.primary",
+    "value": "#1D4ED8",
+    "purpose": "Keep recognizable primary blue for primary actions.",
+    "visual": "#1D4ED8"
+  },
+  {
+    "family": "color",
+    "name": "brand.pressed",
+    "value": "#1E40AF",
+    "purpose": "Pressed and high-emphasis blue.",
+    "visual": "#1E40AF"
+  },
+  {
+    "family": "color",
+    "name": "brand.gradient",
+    "value": "#1D4ED8 → #2563EB",
+    "purpose": "Use only on the signature primary CTA.",
+    "visual": "#1D4ED8 → #2563EB"
+  },
+  {
+    "family": "color",
+    "name": "brand.secondary",
+    "value": "#033A58",
+    "purpose": "Deep navy secondary emphasis.",
+    "visual": "#033A58"
+  },
+  {
+    "family": "color",
+    "name": "canvas.light",
+    "value": "#FFFFFF",
+    "purpose": "Light page canvas.",
+    "visual": "#FFFFFF"
+  },
+  {
+    "family": "color",
+    "name": "surface.inset.light",
+    "value": "#F9F9F9",
+    "purpose": "Quiet inset surface.",
+    "visual": "#F9F9F9"
+  },
+  {
+    "family": "color",
+    "name": "surface.raised.light",
+    "value": "#FFFFFF",
+    "purpose": "Cards, dialogs, sheets.",
+    "visual": "#FFFFFF"
+  },
+  {
+    "family": "color",
+    "name": "content.primary.light",
+    "value": "#1A1A1A",
+    "purpose": "Primary light-theme text.",
+    "visual": "#1A1A1A"
+  },
+  {
+    "family": "color",
+    "name": "content.secondary.light",
+    "value": "#595959",
+    "purpose": "Supporting light-theme text.",
+    "visual": "#595959"
+  },
+  {
+    "family": "color",
+    "name": "border.light",
+    "value": "#D1D5DB",
+    "purpose": "Visible light-theme border and divider.",
+    "visual": "#D1D5DB"
+  },
+  {
+    "family": "color",
+    "name": "brand.dark",
+    "value": "#93B4FF",
+    "purpose": "Proposed readable dark-theme brand.",
+    "visual": "#93B4FF"
+  },
+  {
+    "family": "color",
+    "name": "canvas.dark",
+    "value": "#111827",
+    "purpose": "Dark page canvas.",
+    "visual": "#111827"
+  },
+  {
+    "family": "color",
+    "name": "surface.dark",
+    "value": "#1B2432",
+    "purpose": "Dark card and raised surfaces.",
+    "visual": "#1B2432"
+  },
+  {
+    "family": "color",
+    "name": "content.primary.dark",
+    "value": "#F2F4F7",
+    "purpose": "Primary dark-theme text.",
+    "visual": "#F2F4F7"
+  },
+  {
+    "family": "color",
+    "name": "content.secondary.dark",
+    "value": "#AAB3C0",
+    "purpose": "Supporting dark-theme text.",
+    "visual": "#AAB3C0"
+  },
+  {
+    "family": "color",
+    "name": "border.dark",
+    "value": "#3A3A3A",
+    "purpose": "Dark-theme divider.",
+    "visual": "#3A3A3A"
+  },
+  {
+    "family": "color",
+    "name": "status.success",
+    "value": "#15803D",
+    "purpose": "Success foreground.",
+    "visual": "#15803D"
+  },
+  {
+    "family": "color",
+    "name": "status.error",
+    "value": "#B91C1C",
+    "purpose": "Error foreground.",
+    "visual": "#B91C1C"
+  },
+  {
+    "family": "color",
+    "name": "status.errorSoft",
+    "value": "#FEF2F2",
+    "purpose": "Error surface.",
+    "visual": "#FEF2F2"
+  },
+  {
+    "family": "color",
+    "name": "status.warning",
+    "value": "#B45309",
+    "purpose": "Warning foreground.",
+    "visual": "#B45309"
+  },
+  {
+    "family": "color",
+    "name": "status.warningSoft",
+    "value": "#FFFBEB",
+    "purpose": "Warning surface.",
+    "visual": "#FFFBEB"
+  },
+  {
+    "family": "color",
+    "name": "status.info",
+    "value": "#1D4ED8",
+    "purpose": "Informational foreground.",
+    "visual": "#1D4ED8"
+  },
+  {
+    "family": "color",
+    "name": "state.disabledOpacity",
+    "value": "0.38",
+    "purpose": "Disabled content opacity.",
+    "visual": "0.38"
+  },
+  {
+    "family": "color",
+    "name": "state.scrimOpacity",
+    "value": "0.54",
+    "purpose": "Modal and photo scrim opacity.",
+    "visual": "0.54"
+  },
+  {
+    "family": "color",
+    "name": "state.focusRing",
+    "value": "#1D4ED8 / 2 px",
+    "purpose": "Keyboard-visible focus ring.",
+    "visual": "#1D4ED8 / 2 px"
+  },
+  {
+    "family": "typography",
+    "name": "display",
+    "value": "32 px / 700 / 1.25",
+    "purpose": "Rare hero heading.",
+    "visual": "32 px / 700 / 1.25"
+  },
+  {
+    "family": "typography",
+    "name": "page-title",
+    "value": "24 px / 600 / 1.35",
+    "purpose": "Screen heading.",
+    "visual": "24 px / 600 / 1.35"
+  },
+  {
+    "family": "typography",
+    "name": "section-title",
+    "value": "20 px / 600 / 1.35",
+    "purpose": "Section heading and product name.",
+    "visual": "20 px / 600 / 1.35"
+  },
+  {
+    "family": "typography",
+    "name": "body",
+    "value": "16 px / 400 / 1.5",
+    "purpose": "Primary reading text.",
+    "visual": "16 px / 400 / 1.5"
+  },
+  {
+    "family": "typography",
+    "name": "body-emphasis",
+    "value": "16 px / 600 / 1.5",
+    "purpose": "Important values and selected labels.",
+    "visual": "16 px / 600 / 1.5"
+  },
+  {
+    "family": "typography",
+    "name": "supporting",
+    "value": "14 px / 400 / 1.5",
+    "purpose": "Secondary details.",
+    "visual": "14 px / 400 / 1.5"
+  },
+  {
+    "family": "typography",
+    "name": "control",
+    "value": "16 px / 600 / 1.2",
+    "purpose": "Button labels and field values.",
+    "visual": "16 px / 600 / 1.2"
+  },
+  {
+    "family": "typography",
+    "name": "label",
+    "value": "14 px / 500 / 1.3",
+    "purpose": "Form and navigation labels.",
+    "visual": "14 px / 500 / 1.3"
+  },
+  {
+    "family": "typography",
+    "name": "caption",
+    "value": "12 px / 400 / 1.4",
+    "purpose": "Metadata; routine minimum.",
+    "visual": "12 px / 400 / 1.4"
+  },
+  {
+    "family": "typography",
+    "name": "price",
+    "value": "20 px / 700 / 1.2",
+    "purpose": "Product/cart price.",
+    "visual": "20 px / 700 / 1.2"
+  },
+  {
+    "family": "typography",
+    "name": "family",
+    "value": "IBM Plex Sans Arabic",
+    "purpose": "Single bundled Latin and Arabic family.",
+    "visual": "IBM Plex Sans Arabic"
+  },
+  {
+    "family": "typography",
+    "name": "weights",
+    "value": "400 / 500 / 600 / 700",
+    "purpose": "Only bundled weights.",
+    "visual": "400 / 500 / 600 / 700"
+  },
+  {
+    "family": "typography",
+    "name": "letter-spacing",
+    "value": "0 px (default); 0.2 px optional",
+    "purpose": "No tracking for Arabic.",
+    "visual": "0 px (default); 0.2 px optional"
+  },
+  {
+    "family": "layout",
+    "name": "space.0",
+    "value": "0 px",
+    "purpose": "No separation.",
+    "visual": "0 px"
+  },
+  {
+    "family": "layout",
+    "name": "space.1",
+    "value": "4 px",
+    "purpose": "Tight inset/gap.",
+    "visual": "4 px"
+  },
+  {
+    "family": "layout",
+    "name": "space.2",
+    "value": "8 px",
+    "purpose": "Related inline elements.",
+    "visual": "8 px"
+  },
+  {
+    "family": "layout",
+    "name": "space.3",
+    "value": "12 px",
+    "purpose": "Compact control padding.",
+    "visual": "12 px"
+  },
+  {
+    "family": "layout",
+    "name": "space.4",
+    "value": "16 px",
+    "purpose": "Screen inset and card padding.",
+    "visual": "16 px"
+  },
+  {
+    "family": "layout",
+    "name": "space.6",
+    "value": "24 px",
+    "purpose": "Section separation.",
+    "visual": "24 px"
+  },
+  {
+    "family": "layout",
+    "name": "space.8",
+    "value": "32 px",
+    "purpose": "Major section separation.",
+    "visual": "32 px"
+  },
+  {
+    "family": "layout",
+    "name": "space.12",
+    "value": "48 px",
+    "purpose": "Rare block separation.",
+    "visual": "48 px"
+  },
+  {
+    "family": "layout",
+    "name": "screenInset.compact",
+    "value": "16 px",
+    "purpose": "Phone horizontal inset.",
+    "visual": "16 px"
+  },
+  {
+    "family": "layout",
+    "name": "screenInset.wide",
+    "value": "24 px",
+    "purpose": "Tablet/desktop inset.",
+    "visual": "24 px"
+  },
+  {
+    "family": "layout",
+    "name": "content.maxWidth",
+    "value": "1200 px",
+    "purpose": "Centered page content maximum.",
+    "visual": "1200 px"
+  },
+  {
+    "family": "layout",
+    "name": "content.readingMaxWidth",
+    "value": "720 px",
+    "purpose": "Long-form text maximum.",
+    "visual": "720 px"
+  },
+  {
+    "family": "layout",
+    "name": "breakpoint.medium",
+    "value": "600 px",
+    "purpose": "Compact to medium composition.",
+    "visual": "600 px"
+  },
+  {
+    "family": "layout",
+    "name": "breakpoint.expanded",
+    "value": "840 px",
+    "purpose": "Medium to expanded composition.",
+    "visual": "840 px"
+  },
+  {
+    "family": "layout",
+    "name": "breakpoint.large",
+    "value": "1200 px",
+    "purpose": "Centered large composition.",
+    "visual": "1200 px"
+  },
+  {
+    "family": "layout",
+    "name": "control.height",
+    "value": "52 px",
+    "purpose": "Primary buttons and fields.",
+    "visual": "52 px"
+  },
+  {
+    "family": "layout",
+    "name": "control.heightCompact",
+    "value": "44 px",
+    "purpose": "Compact control; preserve accessible floor.",
+    "visual": "44 px"
+  },
+  {
+    "family": "layout",
+    "name": "target.minimum",
+    "value": "48 px",
+    "purpose": "Proposed minimum interactive target.",
+    "visual": "48 px"
+  },
+  {
+    "family": "layout",
+    "name": "grid.tileMinWidth",
+    "value": "160 px",
+    "purpose": "Grid column floor.",
+    "visual": "160 px"
+  },
+  {
+    "family": "layout",
+    "name": "image.productCard",
+    "value": "1:1",
+    "purpose": "Square listing imagery where crop allows.",
+    "visual": "1:1"
+  },
+  {
+    "family": "layout",
+    "name": "image.productHero",
+    "value": "4:3",
+    "purpose": "Product detail photo ratio proposal.",
+    "visual": "4:3"
+  },
+  {
+    "family": "layout",
+    "name": "image.promo",
+    "value": "16:9",
+    "purpose": "Campaign creative ratio.",
+    "visual": "16:9"
+  },
+  {
+    "family": "shape-effect",
+    "name": "radius.tight",
+    "value": "4 px",
+    "purpose": "Badges and marks.",
+    "visual": "4 px"
+  },
+  {
+    "family": "shape-effect",
+    "name": "radius.control",
+    "value": "12 px",
+    "purpose": "Buttons, fields, compact chips.",
+    "visual": "12 px"
+  },
+  {
+    "family": "shape-effect",
+    "name": "radius.card",
+    "value": "16 px",
+    "purpose": "Content and product cards.",
+    "visual": "16 px"
+  },
+  {
+    "family": "shape-effect",
+    "name": "radius.sheet",
+    "value": "24 px",
+    "purpose": "Dialogs and sheet tops.",
+    "visual": "24 px"
+  },
+  {
+    "family": "shape-effect",
+    "name": "radius.pill",
+    "value": "999 px",
+    "purpose": "Capsules only.",
+    "visual": "999 px"
+  },
+  {
+    "family": "shape-effect",
+    "name": "border.hairline",
+    "value": "1 px",
+    "purpose": "Resting border and divider.",
+    "visual": "1 px"
+  },
+  {
+    "family": "shape-effect",
+    "name": "border.focus",
+    "value": "2 px",
+    "purpose": "Focus and selected outline.",
+    "visual": "2 px"
+  },
+  {
+    "family": "shape-effect",
+    "name": "shadow.flat",
+    "value": "0",
+    "purpose": "Default surfaces.",
+    "visual": "0"
+  },
+  {
+    "family": "shape-effect",
+    "name": "shadow.floating",
+    "value": "black 12%, blur 16 px, y 4 px",
+    "purpose": "Bottom navigation/floating action.",
+    "visual": "black 12%, blur 16 px, y 4 px"
+  },
+  {
+    "family": "shape-effect",
+    "name": "shadow.modal",
+    "value": "black 16%, blur 24 px, y 8 px",
+    "purpose": "Dialog/sheet separation.",
+    "visual": "black 16%, blur 24 px, y 8 px"
+  },
+  {
+    "family": "icons",
+    "name": "icon.inline",
+    "value": "16 px",
+    "purpose": "Inline text and field icons.",
+    "visual": "16 px"
+  },
+  {
+    "family": "icons",
+    "name": "icon.control",
+    "value": "20 px",
+    "purpose": "Buttons and primary navigation.",
+    "visual": "20 px"
+  },
+  {
+    "family": "icons",
+    "name": "icon.prominent",
+    "value": "24 px",
+    "purpose": "Standalone icon actions.",
+    "visual": "24 px"
+  },
+  {
+    "family": "icons",
+    "name": "icon.empty",
+    "value": "40 px",
+    "purpose": "Empty/error state glyphs.",
+    "visual": "40 px"
+  },
+  {
+    "family": "icons",
+    "name": "icon.stroke",
+    "value": "HugeIcons strokeRounded",
+    "purpose": "One consistent stroke set; preserve registry aliases.",
+    "visual": "HugeIcons strokeRounded"
+  },
+  {
+    "family": "icons",
+    "name": "icon.direction",
+    "value": "Map back/forward by locale direction",
+    "purpose": "RTL-aware navigation.",
+    "visual": "Map back/forward by locale direction"
+  },
+  {
+    "family": "motion",
+    "name": "motion.feedback",
+    "value": "120 ms / easeOut",
+    "purpose": "Press and focus response.",
+    "visual": "120 ms / easeOut"
+  },
+  {
+    "family": "motion",
+    "name": "motion.state",
+    "value": "180 ms / easeInOut",
+    "purpose": "Component state transition.",
+    "visual": "180 ms / easeInOut"
+  },
+  {
+    "family": "motion",
+    "name": "motion.route",
+    "value": "240 ms / easeOutCubic",
+    "purpose": "Page transition.",
+    "visual": "240 ms / easeOutCubic"
+  },
+  {
+    "family": "motion",
+    "name": "motion.entrance",
+    "value": "280 ms / easeOutCubic",
+    "purpose": "Deliberate entrance.",
+    "visual": "280 ms / easeOutCubic"
+  },
+  {
+    "family": "motion",
+    "name": "motion.reduced",
+    "value": "0 ms",
+    "purpose": "Skip nonessential motion when requested.",
+    "visual": "0 ms"
+  },
+  {
+    "family": "accessibility",
+    "name": "accessibility.minimumTarget",
+    "value": "48 × 48 px",
+    "purpose": "Minimum touch target proposal.",
+    "visual": "48 × 48 px"
+  },
+  {
+    "family": "accessibility",
+    "name": "accessibility.minimumText",
+    "value": "12 px",
+    "purpose": "Routine text minimum; scale with system.",
+    "visual": "12 px"
+  },
+  {
+    "family": "accessibility",
+    "name": "accessibility.contrast.body",
+    "value": "4.5:1",
+    "purpose": "Normal text target.",
+    "visual": "4.5:1"
+  },
+  {
+    "family": "accessibility",
+    "name": "accessibility.contrast.large",
+    "value": "3:1",
+    "purpose": "Large text and meaningful UI boundaries.",
+    "visual": "3:1"
+  },
+  {
+    "family": "accessibility",
+    "name": "accessibility.textScale",
+    "value": "200%",
+    "purpose": "No clipping or lost actions target.",
+    "visual": "200%"
+  },
+  {
+    "family": "accessibility",
+    "name": "accessibility.safeArea",
+    "value": "MediaQuery padding / SafeArea",
+    "purpose": "Respect real device insets.",
+    "visual": "MediaQuery padding / SafeArea"
+  }
+]

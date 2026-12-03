@@ -126,7 +126,8 @@ const defaultEmailDesign: EmailDesign = {
   signupBodyEn: "Enter the code below to finish creating your account.",
   signupSubjectEn: "New Coffee | Confirm your email",
   signupTitleEn: "Confirm your email",
-  otpLabelAr: "\u{631}\u{645}\u{632}\u{20}\u{627}\u{644}\u{62a}\u{62d}\u{642}\u{642}",
+  otpLabelAr:
+    "\u{631}\u{645}\u{632}\u{20}\u{627}\u{644}\u{62a}\u{62d}\u{642}\u{642}",
   otpLabelEn: "Verification code",
 };
 
@@ -319,7 +320,8 @@ export async function handleAuthEmailHook(
     text: replaceTemplate(template.text, variables),
   };
   const otpLabel = arabic
-    ? design.otpLabelAr ?? "\u{631}\u{645}\u{632}\u{20}\u{627}\u{644}\u{62a}\u{62d}\u{642}\u{642}"
+    ? design.otpLabelAr ??
+      "\u{631}\u{645}\u{632}\u{20}\u{627}\u{644}\u{62a}\u{62d}\u{642}\u{642}"
     : design.otpLabelEn ?? "Verification code";
   const redirect = payload.email_data?.redirect_to ||
     payload.email_data?.site_url || "";
@@ -407,15 +409,16 @@ async function brevoDeliveryEvent(
   const payload = await response.json();
   if (!Array.isArray(payload?.events)) return null;
   const matching = payload.events.find(
-    (event: any) => event?.messageId === messageId && typeof event?.event === "string",
+    (event: any) =>
+      event?.messageId === messageId && typeof event?.event === "string",
   );
   if (!matching) return null;
   const reason = typeof matching.reason === "string"
     ? matching.reason
-        .split(/\s+/)
-        .map((part: string) => part.includes("@") ? "[address]" : part)
-        .join(" ")
-        .slice(0, 180)
+      .split(/\s+/)
+      .map((part: string) => part.includes("@") ? "[address]" : part)
+      .join(" ")
+      .slice(0, 180)
     : null;
   return { event: matching.event, reason };
 }
@@ -450,7 +453,6 @@ function invitationPublishableKey(
   }
 }
 
-const canonicalAdminAppUrl = "https://ahmedshokry7.github.io/cofee-resturant-new-app/admin/";
 function invitationBaseUrl(value: string | undefined): URL | null {
   if (!value) return null;
   try {
@@ -533,8 +535,7 @@ export async function handleInvitationRequest(
     : null;
   const appUrl = invitationBaseUrl(env("ADMIN_APP_URL")) ??
     sameOriginAppUrl ??
-    invitationBaseUrl(req.headers.get("referer") ?? undefined) ?? originUrl ??
-    invitationBaseUrl(canonicalAdminAppUrl);
+    invitationBaseUrl(req.headers.get("referer") ?? undefined) ?? originUrl;
   if (!appUrl) return safeInvitationFailure("email_not_configured");
 
   const fetcher = deps.fetch ?? fetch;
@@ -632,17 +633,17 @@ export async function handleInvitationRequest(
     let emailSent = false;
     try {
       const email: ResendEmail = {
-          from,
-          to: invitation.email,
-          subject: title,
-          text,
-          html: emailShellHtml(
-            `<h1>${title}</h1><p>مرحبًا ${name}، تمت دعوتك للانضمام إلى فريق العمل.</p><p>Hello ${name}, you have been invited to join the staff team.</p><p><a href="${safeLink}" style="display:inline-block;padding:12px 20px;background:#078A75;color:#fff;text-decoration:none;border-radius:8px">فتح الدعوة / Open invitation</a></p><p>الرابط صالح لمرة واحدة ولمدة سبعة أيام.<br>This link is single-use and expires in seven days.</p>`,
-            design,
-            "rtl",
-          ),
-          replyTo: env("EMAIL_REPLY_TO") ?? null,
-        };
+        from,
+        to: invitation.email,
+        subject: title,
+        text,
+        html: emailShellHtml(
+          `<h1>${title}</h1><p>مرحبًا ${name}، تمت دعوتك للانضمام إلى فريق العمل.</p><p>Hello ${name}, you have been invited to join the staff team.</p><p><a href="${safeLink}" style="display:inline-block;padding:12px 20px;background:#078A75;color:#fff;text-decoration:none;border-radius:8px">فتح الدعوة / Open invitation</a></p><p>الرابط صالح لمرة واحدة ولمدة سبعة أيام.<br>This link is single-use and expires in seven days.</p>`,
+          design,
+          "rtl",
+        ),
+        replyTo: env("EMAIL_REPLY_TO") ?? null,
+      };
       // Staff invitations use Brevo whenever its key is configured, matching
       // the provider used by the app's authentication OTP messages. Resend is
       // only a fallback for deployments without a Brevo key.
@@ -676,7 +677,8 @@ export async function handleInvitationRequest(
       } else {
         const errorClass = result.error?.match(/^(resend|brevo)\s+(\d{3})/i);
         console.error("staff invitation email delivery failed", {
-          provider: errorClass?.[1]?.toLowerCase() ?? (resendKey ? "resend" : "brevo"),
+          provider: errorClass?.[1]?.toLowerCase() ??
+            (resendKey ? "resend" : "brevo"),
           status: errorClass?.[2] ?? "network_or_provider_error",
         });
       }
@@ -1412,4 +1414,3 @@ export async function handleEmailRequest(
     return jsonResponse({ sent: 0, failed: 0, skipped: true, reason: message });
   }
 }
-

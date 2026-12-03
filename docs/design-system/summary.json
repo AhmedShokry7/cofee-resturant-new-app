@@ -1,6 +1,6 @@
 {
   "schema": "ghem-sohob-design-audit/1",
-  "generated_at_utc": "2026-12-03T12:59:57.188Z",
+  "generated_at_utc": "2026-12-03T13:01:09.573Z",
   "scope": "lib/ and assets/ plus local Flutter widget-test route captures; offline fixture only, not customer data",
   "counts": {
     "dart_files": 516,
@@ -24,13 +24,13 @@
     "lexical_candidates": 345,
     "design_token_lint_findings": 110,
     "linter_baseline_accepted": 110,
-    "dart_ast_candidate_records": 419,
+    "dart_ast_candidate_records": 420,
     "ast_resolved_static_constants": 838,
     "ast_unresolved_static_constants": 423,
     "ast_duplicate_token_value_groups": 15,
     "documented_exceptions": 0,
     "confirmed_violations": 0,
-    "unreviewed_candidate_records": 874,
+    "unreviewed_candidate_records": 875,
     "design_token_coverage_percent": null
   },
   "audit_categories": {
@@ -40,6 +40,7 @@
     "icon size literal": 4,
     "inline color": 1,
     "opacity method": 55,
+    "physical RTL inset candidate": 1,
     "radius literal": 14,
     "semantic typography / inline TextStyle": 14,
     "semantic typography override": 294,
@@ -62,7 +63,7 @@
     "inherited_theme_read_sites": 96,
     "responsive_dimension_sites": 148,
     "fixed_direction_candidates": 14,
-    "physical_rtl_candidates": 0,
+    "physical_rtl_candidates": 1,
     "duplicate_token_value_groups": 15,
     "component_implementation_families": 8,
     "possible_duplicate_component_names": 2

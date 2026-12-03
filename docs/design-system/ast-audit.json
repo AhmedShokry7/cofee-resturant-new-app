@@ -4,7 +4,7 @@
   "scope": "lib/**/*.dart; tokens from existing core theme sources; no code edits",
   "counts": {
     "dart_files_parsed": 516,
-    "ast_candidates": 419,
+    "ast_candidates": 420,
     "widget_definition_and_use_evidence": 342,
     "resolved_static_constants": 838,
     "unresolved_static_constants": 423,
@@ -1797,6 +1797,19 @@
       "proposed_replacement": "Review against the approved existing foundation; no appearance change proposed.",
       "reason": "AST-confirmed construct or explicit-direction/override candidate; verify rendered role before calling it a violation.",
       "confidence": "medium",
+      "fix_status": "unreviewed candidate"
+    },
+    {
+      "id": "Aphysical RTL inset candidate_307__MyReservationsViewState",
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "line": 307,
+      "screen_or_component": "_MyReservationsViewState",
+      "violation_category": "physical RTL inset candidate",
+      "existing_value": "const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.none, AppSpacing.lg, AppSpacing.px10)",
+      "source_evidence": "const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.none, AppSpacing.lg, AppSpacing.px10)",
+      "proposed_replacement": "Review against the approved existing foundation; no appearance change proposed.",
+      "reason": "AST-confirmed construct or explicit-direction/override candidate; verify rendered role before calling it a violation.",
+      "confidence": "low",
       "fix_status": "unreviewed candidate"
     },
     {

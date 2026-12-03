@@ -304,7 +304,7 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(52),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: const EdgeInsetsDirectional.fromSTEB(
               AppSpacing.lg,
               AppSpacing.none,
               AppSpacing.lg,

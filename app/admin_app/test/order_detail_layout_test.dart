@@ -57,6 +57,7 @@ Widget _body(OrderDetailController controller) => MaterialApp(
         child: OrderDetailBody(
           controller: controller,
           onStatusChanged: (_) {},
+          onRefundAndCancel: () {},
           onRemoveItem: (_) {},
           onAddProduct: () {},
           navigationOrders: const [],

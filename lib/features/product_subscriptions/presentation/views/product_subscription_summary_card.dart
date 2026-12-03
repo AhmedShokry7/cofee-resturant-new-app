@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/product_subscriptions/data/model/product_subscription.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 
@@ -65,7 +66,7 @@ class ProductSubscriptionSummaryCard extends StatelessWidget {
                   S.productSubscriptionReadyLabel,
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: AppFontWeights.semiBold,
                   ),
                 )
               else if (item.nextRunAt != null)
@@ -80,7 +81,7 @@ class ProductSubscriptionSummaryCard extends StatelessWidget {
                       S.subscriptionDetailsAction,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: AppFontWeights.semiBold,
                       ),
                     ),
                   ),

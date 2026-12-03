@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' as mui;
+import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -13,10 +12,10 @@ void main() {
   ) async {
     await tester.binding.setSurfaceSize(const Size(480, 900));
     await tester.pumpWidget(
-      mui.MaterialApp(
+      MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: ThemeClass.light(),
-        home: mui.Scaffold(
+        home: Scaffold(
           body: _preview([
             const _Label('الأزرار · العربية', rtl: true),
             const CustomBtn(text: 'متابعة'),
@@ -56,10 +55,10 @@ void main() {
     addTearDown(arabicFocus.dispose);
     addTearDown(englishFocus.dispose);
     await tester.pumpWidget(
-      mui.MaterialApp(
+      MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: ThemeClass.light(),
-        home: mui.Scaffold(
+        home: Scaffold(
           body: _preview([
             const _Label('الحقول · العربية', rtl: true),
             const CustomTextFormField(hint: 'البريد الإلكتروني'),
@@ -112,10 +111,7 @@ Widget _preview(List<Widget> children) => ColoredBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final child in children) ...[
-            child,
-            const SizedBox(height: 12),
-          ],
+          for (final child in children) ...[child, const SizedBox(height: 12)],
         ],
       ),
     ),
@@ -133,9 +129,7 @@ class _Label extends StatelessWidget {
     textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
     child: Text(
       value,
-      style: AppFonts.semiBold16(context).copyWith(
-        color: AppColor.textPrimary,
-      ),
+      style: AppFonts.semiBold16(context).copyWith(color: AppColor.textPrimary),
     ),
   );
 }

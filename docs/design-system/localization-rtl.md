@@ -9,10 +9,10 @@
 
 ## Source evidence
 
-- AST scanner found 14 explicit `TextDirection.rtl/ltr` constructions and additional physical-inset candidates (see `ast-audit.json`). Each requires surrounding-context review; direction literals can represent deliberate language scopes.
+- AST scanner found 14 explicit `TextDirection.rtl/ltr` constructions and one explicit physical-inset candidate (see `ast-audit.json`). Each requires surrounding-context review; direction literals can represent deliberate language scopes.
 - 19 AST literal user-facing text candidates were found; they can be debug, fixture, localized, or user-facing values and are not confirmed localization defects.
 - Widgetbook preview rendered Arabic RTL and English LTR examples for the shared button and form field. This verifies component samples only, not complete screens.
-- `screens.json` contains 74 screen-source candidates. None has been walked through both locales in the customer app.
+- `screens.json` contains 74 screen-source candidates. 38 static routes have Arabic/English baseline screenshots at phone and wide sizes, overview-reviewed from contact sheets. That does not verify RTL/LTR consistency for interactive/data states or generator-only routes.
 
 ## Full route review remains open
 
