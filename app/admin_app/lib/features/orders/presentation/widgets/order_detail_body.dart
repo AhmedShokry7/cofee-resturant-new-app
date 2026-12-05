@@ -2,6 +2,8 @@ import 'package:admin_app/features/orders/presentation/widgets/order_issue_panel
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
 import 'package:admin_app/features/orders/presentation/manager/admin_order_detail_controller.dart';
 import 'package:admin_app/features/orders/presentation/widgets/customer_previous_orders.dart';
@@ -49,6 +51,9 @@ class OrderDetailBody extends StatelessWidget {
     );
     final payment = OrderPaymentSection(
       order: order,
+      paymentMethodLabel: AppLocale.instance.isArabic
+          ? order.paymentMethodLabelAr
+          : order.paymentMethodLabelEn,
       saving: controller.saving,
       onPaymentStatusChanged: controller.canManage
           ? (value) => changePaymentStatus(context, controller, value)
@@ -117,11 +122,19 @@ class OrderDetailBody extends StatelessWidget {
           canChangeStatus: controller.canManage,
           allowedStatuses: controller.statusRules?.allowedFor(order.status),
           onStatusChanged: onStatusChanged,
-          onRefundAndCancel: controller.canManage &&
+          onRefundAndCancel:
+              controller.canManage &&
                   controller.statusRules?.canCancel == true &&
-                  order.paymentStatus == 'paid'
+                  controller.statusRules!
+                      .allowedFor(order.status)
+                      .contains('cancelled') &&
+                  order.paymentStatus == 'paid' &&
+                  order.refundMethod != null
               ? onRefundAndCancel
               : null,
+          refundActionLabel: order.refundMethod == 'counter'
+              ? S.orderCounterRefund
+              : S.orderMoyasarRefund,
         ),
         const SizedBox(height: AppSpacing.md),
         OrderDetailStats(order: order),

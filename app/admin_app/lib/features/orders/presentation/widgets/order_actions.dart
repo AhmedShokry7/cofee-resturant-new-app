@@ -4,32 +4,47 @@ import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/features/orders/presentation/manager/admin_order_detail_controller.dart';
 import 'package:admin_app/features/orders/presentation/order_refusal_reasons.dart';
+import 'package:admin_app/features/orders/presentation/order_refund_errors.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_product_picker.dart';
 import 'package:admin_app/shared/widgets/admin_feedback.dart';
 
 Future<void> refundAndCancelOrder(
   BuildContext context,
   OrderDetailController controller,
+  String refundMethod,
 ) async {
+  final refundLabel = refundMethod == 'counter'
+      ? S.orderCounterRefund
+      : S.orderMoyasarRefund;
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: Text(S.orderRefundAndCancel),
-      content: Text(S.orderRefundAndCancelConfirm),
+      title: Text(refundLabel),
+      content: Text(
+        refundMethod == 'counter'
+            ? S.orderCounterRefundConfirm
+            : S.orderMoyasarRefundConfirm,
+      ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(S.cancel)),
-        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(S.orderRefundConfirmAction)),
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: Text(S.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(S.orderRefundConfirmAction),
+        ),
       ],
     ),
   );
   if (confirmed != true || !context.mounted) return;
   try {
-    final applied = await controller.refundAndCancelOrder();
+    final applied = await controller.refundAndCancelOrder(refundMethod);
     if (applied || !context.mounted) return;
     showErrorSnackBar(context, S.orderActionFailed);
   } catch (error) {
     if (!context.mounted) return;
-    showErrorSnackBar(context, adminErrorMessage(error, fallback: S.orderRefundFailed));
+    showErrorSnackBar(context, orderRefundErrorMessage(error));
   }
 }
 

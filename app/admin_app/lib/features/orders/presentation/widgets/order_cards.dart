@@ -19,6 +19,7 @@ class OrderCards extends StatelessWidget {
     super.key,
     required this.orders,
     required this.onChangeStatus,
+    this.onRefundAndCancel,
     required this.onOpen,
     this.canManage = true,
     this.statusRules,
@@ -27,6 +28,7 @@ class OrderCards extends StatelessWidget {
 
   final List<AdminOrder> orders;
   final void Function(AdminOrder order, String status) onChangeStatus;
+  final ValueChanged<AdminOrder>? onRefundAndCancel;
   final ValueChanged<AdminOrder> onOpen;
 
   /// False for a role that may read orders but not move them.
@@ -47,6 +49,15 @@ class OrderCards extends StatelessWidget {
       final order = orders[index];
       return OrderCard(
         order: order,
+        onRefundAndCancel:
+            canManage &&
+                statusRules?.canCancel == true &&
+                statusRules!.allowedFor(order.status).contains('cancelled') &&
+                onRefundAndCancel != null &&
+                order.refundMethod != null &&
+                order.paymentStatus == 'paid'
+            ? () => onRefundAndCancel!(order)
+            : null,
         onChangeStatus: canManage
             ? (status) => onChangeStatus(order, status)
             : null,
@@ -62,12 +73,14 @@ class OrderCard extends StatelessWidget {
     super.key,
     required this.order,
     this.onChangeStatus,
+    this.onRefundAndCancel,
     this.allowedStatuses,
     this.onTap,
   });
 
   final AdminOrder order;
   final ValueChanged<String>? onChangeStatus;
+  final VoidCallback? onRefundAndCancel;
 
   /// الحالات التي يقبلها الخادم من حالة هذا الطلب. `null` يعني أن المصفوفة لم
   /// تُقرأ بعد، فتعود القائمة إلى عرض كل الحالات.
@@ -292,6 +305,21 @@ class OrderCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (onRefundAndCancel != null) ...[
+                const SizedBox(height: AppSizes.px8),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: OutlinedButton.icon(
+                    onPressed: onRefundAndCancel,
+                    icon: const Icon(AppIcons.payment01, size: 16),
+                    label: Text(
+                      order.refundMethod == 'counter'
+                          ? S.orderCounterRefund
+                          : S.orderMoyasarRefund,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

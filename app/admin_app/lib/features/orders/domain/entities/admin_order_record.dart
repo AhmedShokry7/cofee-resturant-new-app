@@ -13,6 +13,9 @@ class AdminOrder {
     this.customerPhone,
     this.branchId,
     this.paymentMethodId,
+    this.paymentMethodLabelAr,
+    this.paymentMethodLabelEn,
+    this.paymentProvider,
     this.branchNameAr,
     this.branchNameEn,
     this.branchLatitude,
@@ -35,6 +38,8 @@ class AdminOrder {
   final String id, orderNumber;
   final String? userId, customerName, customerEmail, customerAvatarUrl;
   final String? customerPhone, branchId, paymentMethodId, branchNameAr;
+  final String? paymentMethodLabelAr, paymentMethodLabelEn;
+  final String? paymentProvider;
   final String? branchNameEn;
   final double? branchLatitude, branchLongitude;
   final Map<String, dynamic>? deliveryAddressSnapshot;
@@ -44,6 +49,13 @@ class AdminOrder {
   final DateTime? scheduledPickupAt;
   final AdminSubscriptionPreorder? subscriptionPreorder;
   final List<AdminOrderItem> items;
+
+  /// Supported refund paths are intentionally tied to the recorded capture.
+  String? get refundMethod => switch (paymentProvider) {
+    'pos_counter' => 'counter',
+    'moyasar' => 'moyasar',
+    _ => null,
+  };
 
   factory AdminOrder.fromJson(Map<String, dynamic> json) =>
       AdminOrderJson.parse(json);

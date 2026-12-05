@@ -1,10 +1,10 @@
 part of 'admin_order_detail_controller.dart';
 
 extension OrderDetailActions on OrderDetailController {
-  Future<bool> refundAndCancelOrder() async {
+  Future<bool> refundAndCancelOrder(String refundMethod) async {
     final orderId = order.id;
     final revision = _selectionRevision;
-    final applied = await cubit.refundAndCancelOrder(orderId);
+    final applied = await cubit.refundAndCancelOrder(orderId, refundMethod);
     if (!applied) return false;
     if (revision != _selectionRevision || order.id != orderId) return true;
     await reload();

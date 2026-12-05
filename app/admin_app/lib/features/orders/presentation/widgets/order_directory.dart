@@ -26,6 +26,7 @@ class OrderDirectory extends StatefulWidget {
     required this.filters,
     required this.onFiltersChanged,
     required this.onChangeStatus,
+    this.onRefundAndCancel,
     required this.onOpen,
     this.onExport,
     this.exporting,
@@ -41,6 +42,7 @@ class OrderDirectory extends StatefulWidget {
   final OrderFilterValues filters;
   final ValueChanged<OrderFilterValues> onFiltersChanged;
   final void Function(AdminOrder order, String status) onChangeStatus;
+  final ValueChanged<AdminOrder>? onRefundAndCancel;
   final ValueChanged<AdminOrder> onOpen;
   final ValueChanged<List<AdminOrder>>? onExport;
   final ValueListenable<bool>? exporting;
@@ -200,6 +202,7 @@ class _OrderDirectoryState extends State<OrderDirectory> {
                 onPageChanged: (value) => setState(() => _page = value),
                 canManage: widget.canManage,
                 onChangeStatus: widget.onChangeStatus,
+                onRefundAndCancel: widget.onRefundAndCancel,
                 statusRules: widget.statusRules,
                 onOpen: widget.onOpen,
                 shrinkWrap: true,
@@ -218,6 +221,7 @@ class _OrderDirectoryState extends State<OrderDirectory> {
                       onPageChanged: (value) => setState(() => _page = value),
                       canManage: widget.canManage,
                       onChangeStatus: widget.onChangeStatus,
+                      onRefundAndCancel: widget.onRefundAndCancel,
                       statusRules: widget.statusRules,
                       onOpen: widget.onOpen,
                     ),

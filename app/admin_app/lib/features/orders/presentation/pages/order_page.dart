@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/features/orders/presentation/order_refusal_reasons.dart';
+import 'package:admin_app/features/orders/presentation/order_refund_errors.dart';
 import 'package:admin_app/features/orders/presentation/export/order_excel_exporter.dart';
 import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
 import 'package:admin_app/features/orders/presentation/manager/admin_order_cubit.dart';
@@ -100,6 +101,7 @@ class _OrderPageState extends State<OrderPage> {
             statusRules: state.statusRules,
             onSearchChanged: widget.searchController.update,
             onChangeStatus: _changeStatus,
+            onRefundAndCancel: _refundAndCancel,
             onOpen: _openOrder,
             onRefresh: _cubit.refreshLive,
             onExport: _exportOrders,

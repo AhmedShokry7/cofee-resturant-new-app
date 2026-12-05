@@ -21,6 +21,7 @@ class OrderPageBody extends StatefulWidget {
     required this.search,
     required this.onSearchChanged,
     required this.onChangeStatus,
+    this.onRefundAndCancel,
     required this.onOpen,
     required this.onRefresh,
     this.onExport,
@@ -35,6 +36,7 @@ class OrderPageBody extends StatefulWidget {
   final String search;
   final ValueChanged<String> onSearchChanged;
   final void Function(AdminOrder order, String status) onChangeStatus;
+  final ValueChanged<AdminOrder>? onRefundAndCancel;
   final ValueChanged<AdminOrder> onOpen;
   final Future<void> Function() onRefresh;
   final ValueChanged<List<AdminOrder>>? onExport;
@@ -85,6 +87,7 @@ class _OrderPageBodyState extends State<OrderPageBody> {
             filters: _filters,
             onFiltersChanged: (value) => setState(() => _filters = value),
             onChangeStatus: widget.onChangeStatus,
+            onRefundAndCancel: widget.onRefundAndCancel,
             statusRules: widget.statusRules,
             onOpen: widget.onOpen,
             onExport: widget.onExport,

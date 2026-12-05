@@ -19,6 +19,7 @@ class OrderDetailHeader extends StatelessWidget {
     required this.saving,
     required this.onStatusChanged,
     this.onRefundAndCancel,
+    this.refundActionLabel,
     this.canChangeStatus = true,
     this.allowedStatuses,
   });
@@ -27,6 +28,7 @@ class OrderDetailHeader extends StatelessWidget {
   final bool saving;
   final ValueChanged<String> onStatusChanged;
   final VoidCallback? onRefundAndCancel;
+  final String? refundActionLabel;
 
   /// False for a role that may read an order but not move it forward.
   final bool canChangeStatus;
@@ -90,7 +92,7 @@ class OrderDetailHeader extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: saving ? null : onRefundAndCancel,
                 icon: const Icon(AppIcons.cancel01, size: AppSizes.px18),
-                label: Text(S.orderRefundAndCancel),
+                label: Text(refundActionLabel ?? S.orderRefundAndCancel),
               ),
             ],
           ],

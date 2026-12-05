@@ -224,14 +224,48 @@ class S {
       : 'A paid order cannot be cancelled before its payment is refunded. Refund it first, then cancel the order.';
   static String get orderRefundAndCancel =>
       _ar ? 'رد المبلغ وإلغاء الطلب' : 'Refund and cancel order';
+  static String get orderCounterRefund =>
+      _ar ? 'رد المبلغ من الكاشير وإلغاء الطلب' : 'Counter refund and cancel';
+  static String get orderMoyasarRefund =>
+      _ar ? 'استرداد عبر Moyasar وإلغاء الطلب' : 'Moyasar refund and cancel';
+  static String get orderCounterRefundConfirm => _ar
+      ? 'تأكد من تسليم المبلغ للعميل عند الكاشير. سيُسجل الرد في النظام ثم يُلغى الطلب.'
+      : 'Confirm that you returned the money to the customer at the counter. The refund will be recorded and the order cancelled.';
+  static String get orderMoyasarRefundConfirm => _ar
+      ? 'سيُسترد المبلغ إلكترونيًا عبر Moyasar. بعد تأكيد بوابة الدفع سيُلغى الطلب.'
+      : 'The payment will be refunded electronically through Moyasar. The order will be cancelled after provider confirmation.';
   static String get orderRefundAndCancelConfirm => _ar
-      ? 'سيُعاد كامل المبلغ عبر Moyasar، وبعد تأكيد الاسترداد سيُلغى الطلب ويُعاد المخزون. هل تريد المتابعة؟'
-      : 'The full payment will be refunded through Moyasar. After confirmation, the order will be cancelled and stock restored. Continue?';
+      ? 'للدفع الإلكتروني سيُعاد المبلغ عبر بوابة الدفع. وللدفع عند الكاشير، أكّد بعد تسليم المبلغ للعميل. بعد تسجيل الاسترداد سيُلغى الطلب ويُعاد المخزون. هل تريد المتابعة؟'
+      : 'Online payments are refunded through the payment provider. For counter payments, confirm only after handing the money back to the customer. The refund will be recorded and the order cancelled. Continue?';
   static String get orderRefundConfirmAction =>
       _ar ? 'تأكيد الاسترداد' : 'Confirm refund';
   static String get orderRefundFailed => _ar
       ? 'تعذر تأكيد الاسترداد أو إلغاء الطلب. راجع سجل الاسترداد قبل إعادة المحاولة.'
       : 'The refund or cancellation could not be confirmed. Check the refund record before retrying.';
+  static String get orderRefundServiceNotUpdated => _ar
+      ? 'خدمة الاسترداد لم يصلها التحديث بعد. أعد نشر دالة الاسترداد ثم حاول مجددًا.'
+      : 'The refund service is still on the old version. Deploy the refund function update before retrying.';
+  static String get orderRefundSetupFailed => _ar
+      ? 'تعذر قراءة معاملة الدفع. تأكد من طريقة الدفع وحالة الطلب.'
+      : 'Could not read the payment transaction. Check the payment method and order status.';
+  static String get orderCounterRefundFailed => _ar
+      ? 'تعذر تسجيل رد المبلغ عند الكاشير، ولم يكتمل إلغاء الطلب. راجع سجل الاسترداد.'
+      : 'Could not record the counter refund, so the order was not cancelled. Check the refund record.';
+  static String get orderRefundReservationFailed => _ar
+      ? 'تعذر بدء الاسترداد أو يوجد استرداد قيد المراجعة. راجع سجل الاسترداد قبل المحاولة مجددًا.'
+      : 'Could not start the refund, or another refund is pending. Check the refund record before retrying.';
+  static String get orderProviderRefundRecordFailed => _ar
+      ? 'تعذر تسجيل نتيجة بوابة الدفع. قد يكون المبلغ استُرد؛ راجع سجل الاسترداد قبل أي محاولة أخرى.'
+      : 'Could not record the payment provider result. The money may have been refunded; check the refund record before retrying.';
+  static String get orderRefundRecordedCancelFailed => _ar
+      ? 'تم تسجيل الاسترداد لكن تعذر إلغاء الطلب. راجع حالة الطلب وسجل الاسترداد ثم أعد الإلغاء فقط.'
+      : 'The refund was recorded but the order could not be cancelled. Check both records, then retry cancellation only.';
+  static String get orderRefundPending => _ar
+      ? 'نتيجة الاسترداد غير مؤكدة بعد. لا تعاود المحاولة قبل مراجعة سجل الاسترداد.'
+      : 'The refund result is still unconfirmed. Check the refund record before retrying.';
+  static String get orderRefundMethodMismatch => _ar
+      ? 'طريقة الاسترداد لا تطابق معاملة الدفع المسجلة لهذا الطلب. حدّث بيانات الدفع وحاول من الزر المناسب.'
+      : 'The selected refund path does not match this order’s recorded payment. Refresh the order and use its matching refund action.';
   static String get orderRefusalAlready => _ar
       ? 'الطلب في هذه الحالة بالفعل.'
       : 'The order is already in that status.';

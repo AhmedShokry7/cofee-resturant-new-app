@@ -112,10 +112,7 @@ class AdminOrderCubit extends Cubit<AdminOrderState> {
           status: state.status == AdminOrderStatus.loading
               ? AdminOrderStatus.failure
               : state.status,
-          errorMessage: adminErrorMessage(
-            error,
-            fallback: S.ordersLoadFailed,
-          ),
+          errorMessage: adminErrorMessage(error, fallback: S.ordersLoadFailed),
         ),
       );
     }
@@ -145,10 +142,7 @@ class AdminOrderCubit extends Cubit<AdminOrderState> {
       emit(
         state.copyWith(
           status: AdminOrderStatus.failure,
-          errorMessage: adminErrorMessage(
-            error,
-            fallback: S.ordersLoadFailed,
-          ),
+          errorMessage: adminErrorMessage(error, fallback: S.ordersLoadFailed),
         ),
       );
     }
@@ -191,8 +185,8 @@ class AdminOrderCubit extends Cubit<AdminOrderState> {
   Future<bool> updatePaymentStatus(String orderId, String paymentStatus) =>
       _mutate(() => _updatePaymentStatus(orderId, paymentStatus));
 
-  Future<bool> refundAndCancelOrder(String orderId) =>
-      _mutate(() => _repository.refundAndCancelOrder(orderId));
+  Future<bool> refundAndCancelOrder(String orderId, String refundMethod) =>
+      _mutate(() => _repository.refundAndCancelOrder(orderId, refundMethod));
 
   Future<bool> addOrderItem(String orderId, String productId, int quantity) =>
       _mutate(() => _addOrderItem(orderId, productId, quantity));

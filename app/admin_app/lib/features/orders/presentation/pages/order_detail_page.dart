@@ -115,9 +115,20 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                           navigationOrders: widget.navigationOrders,
                           onSelectOrder: _selectOrder,
                           onStatusChanged: (value) =>
-                              changeOrderStatus(context, _controller, value),
-                          onRefundAndCancel: () =>
-                              refundAndCancelOrder(context, _controller),
+                              value == 'cancelled' &&
+                                  order.paymentStatus == 'paid' &&
+                                  order.refundMethod != null
+                              ? refundAndCancelOrder(
+                                  context,
+                                  _controller,
+                                  order.refundMethod!,
+                                )
+                              : changeOrderStatus(context, _controller, value),
+                          onRefundAndCancel: () => refundAndCancelOrder(
+                            context,
+                            _controller,
+                            order.refundMethod!,
+                          ),
                           onRemoveItem: (itemId) =>
                               removeOrderLine(context, _controller, itemId),
                           onAddProduct: () =>

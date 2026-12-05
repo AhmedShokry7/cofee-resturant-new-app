@@ -78,6 +78,8 @@ android/key.properties
 # Scratch output from analyze/test runs
 tool_output/
 .tmp/
+/app/.tmp_appdata/
+/app/.tmp_localappdata/
 **/.dart-analysis-state/
 .tool-appdata/
 .tool-appdata-local/

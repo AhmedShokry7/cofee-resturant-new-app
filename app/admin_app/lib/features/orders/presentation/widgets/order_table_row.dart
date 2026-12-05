@@ -20,6 +20,7 @@ class OrderTableRow extends StatelessWidget {
     required this.order,
     this.onTap,
     this.onChangeStatus,
+    this.onRefundAndCancel,
     this.allowedStatuses,
   });
 
@@ -32,6 +33,7 @@ class OrderTableRow extends StatelessWidget {
 
   /// تحريك حالة هذا الطلب، أو `null` لدورٍ يقرأ ولا يُحرّك.
   final ValueChanged<String>? onChangeStatus;
+  final VoidCallback? onRefundAndCancel;
 
   /// الحالات التي يقبلها الخادم من حالة هذا الطلب. `null` يعني أن المصفوفة لم
   /// تُقرأ بعد، فتعود القائمة إلى عرض كل الحالات.
@@ -196,6 +198,24 @@ class OrderTableRow extends StatelessWidget {
                           color: dark
                               ? AppColor.darkTextSecondary
                               : AppColor.adminMuted,
+                        ),
+                      ),
+                    if (onRefundAndCancel != null)
+                      IconButton(
+                        tooltip: order.refundMethod == 'counter'
+                            ? S.orderCounterRefund
+                            : S.orderMoyasarRefund,
+                        onPressed: onRefundAndCancel,
+                        icon: AppIcon(
+                          AppIcons.payment01,
+                          size: 15,
+                          color: AppColor.adminAccent,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 28,
+                          height: 32,
                         ),
                       ),
                   ],

@@ -22,6 +22,7 @@ class OrderDirectoryList extends StatelessWidget {
     required this.page,
     required this.onPageChanged,
     required this.onChangeStatus,
+    this.onRefundAndCancel,
     required this.onOpen,
     this.canManage = true,
     this.statusRules,
@@ -32,6 +33,7 @@ class OrderDirectoryList extends StatelessWidget {
   final int page;
   final ValueChanged<int> onPageChanged;
   final void Function(AdminOrder order, String status) onChangeStatus;
+  final ValueChanged<AdminOrder>? onRefundAndCancel;
   final ValueChanged<AdminOrder> onOpen;
 
   /// False for a role that may read orders but not move them.
@@ -68,6 +70,7 @@ class OrderDirectoryList extends StatelessWidget {
               orders: visible,
               canManage: canManage,
               onChangeStatus: onChangeStatus,
+              onRefundAndCancel: onRefundAndCancel,
               statusRules: statusRules,
               onOpen: onOpen,
               shrinkWrap: shrinkWrap,
@@ -76,6 +79,7 @@ class OrderDirectoryList extends StatelessWidget {
               orders: visible,
               canManage: canManage,
               onChangeStatus: onChangeStatus,
+              onRefundAndCancel: onRefundAndCancel,
               statusRules: statusRules,
               onOpen: onOpen,
               shrinkWrap: shrinkWrap,

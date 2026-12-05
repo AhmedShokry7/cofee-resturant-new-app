@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
+import 'package:admin_app/features/orders/domain/entities/order_status_rules.dart';
+import 'package:admin_app/features/orders/data/repositories/admin_order_repository.dart';
 import 'package:admin_app/features/orders/presentation/manager/admin_order_cubit.dart';
 import 'package:admin_app/features/orders/presentation/manager/admin_order_detail_controller.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_add_product_button.dart';
@@ -12,7 +14,11 @@ import 'package:admin_app/features/orders/presentation/widgets/order_detail_body
 import 'package:admin_app/features/orders/presentation/widgets/order_detail_status_control.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_items_list.dart';
 
-AdminOrder _order() => AdminOrder(
+AdminOrder _order({
+  String status = 'confirmed',
+  String paymentStatus = 'unpaid',
+  String? paymentProvider,
+}) => AdminOrder(
   id: 'o1',
   orderNumber: '1001',
   userId: 'c1',
@@ -21,8 +27,9 @@ AdminOrder _order() => AdminOrder(
   branchNameAr: 'الفرع الرئيسي',
   branchNameEn: 'Main branch',
   fulfillmentType: 'delivery',
-  status: 'confirmed',
-  paymentStatus: 'unpaid',
+  status: status,
+  paymentStatus: paymentStatus,
+  paymentProvider: paymentProvider,
   subtotal: 20,
   discountTotal: 0,
   deliveryFee: 0,
@@ -41,6 +48,15 @@ AdminOrder _order() => AdminOrder(
     ),
   ],
 );
+
+class _RulesRepository extends AdminOrderRepository {
+  _RulesRepository(this.rules);
+
+  final OrderStatusRules rules;
+
+  @override
+  Future<OrderStatusRules?> loadStatusRules() async => rules;
+}
 
 void _setViewport(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
@@ -158,6 +174,39 @@ void main() {
       ),
     );
     expect(remove.onPressed, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a paid Moyasar order in delivery cannot be cancelled', (
+    tester,
+  ) async {
+    _setViewport(tester, const Size(390, 1400));
+    final cubit = AdminOrderCubit(
+      repository: _RulesRepository(
+        const OrderStatusRules(
+          canCancel: true,
+          edges: <String, List<String>>{
+            'out_for_delivery': <String>['completed'],
+          },
+        ),
+      ),
+    );
+    addTearDown(cubit.close);
+    await cubit.loadStatusRules();
+    final controller = OrderDetailController(
+      cubit: cubit,
+      order: _order(
+        status: 'out_for_delivery',
+        paymentStatus: 'paid',
+        paymentProvider: 'moyasar',
+      ),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(_body(controller));
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.orderMoyasarRefund), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

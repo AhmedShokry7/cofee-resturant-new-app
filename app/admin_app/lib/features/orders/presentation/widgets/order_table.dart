@@ -12,6 +12,7 @@ class OrderTable extends StatelessWidget {
     required this.orders,
     this.onOpen,
     this.onChangeStatus,
+    this.onRefundAndCancel,
     this.canManage = true,
     this.statusRules,
     this.shrinkWrap = false,
@@ -23,6 +24,7 @@ class OrderTable extends StatelessWidget {
   /// تحريك حالة طلب، وهو ما تعرضه البطاقات نفسها في الشاشة الضيقة؛ يتركه الدور
   /// الذي يقرأ الطلبات فقط غير ممرَّر فتبقى الخانات بلا قائمة.
   final void Function(AdminOrder order, String status)? onChangeStatus;
+  final ValueChanged<AdminOrder>? onRefundAndCancel;
   final bool canManage;
 
   /// الانتقالات المسموحة كما قرأتها القاعدة؛ `null` قبل القراءة.
@@ -51,6 +53,17 @@ class OrderTable extends StatelessWidget {
                   OrderTableRow(
                     order: order,
                     onTap: onOpen == null ? null : () => onOpen!(order),
+                    onRefundAndCancel:
+                        onRefundAndCancel == null ||
+                            !canManage ||
+                            statusRules?.canCancel != true ||
+                            !statusRules!
+                                .allowedFor(order.status)
+                                .contains('cancelled') ||
+                            order.refundMethod == null ||
+                            order.paymentStatus != 'paid'
+                        ? null
+                        : () => onRefundAndCancel!(order),
                     onChangeStatus: onChangeStatus == null || !canManage
                         ? null
                         : (status) => onChangeStatus!(order, status),
