@@ -82,7 +82,7 @@ class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView> {
     return Scaffold(
       appBar: AppBar(
         leading: _showDetails && !widget.initiallyShowingDetails
-            ? IconButton(
+            ? CustomIconButton(
                 tooltip: S.mySubscriptionsBack,
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => setState(() => _showDetails = false),

@@ -90,7 +90,11 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) => AlertDialog(
           scrollable: true,
-          title: DesignText(S.addItem, page: 'customer_bundle_editor', label: 'addItem'),
+          title: DesignText(
+            S.addItem,
+            page: 'customer_bundle_editor',
+            label: 'addItem',
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -125,7 +129,13 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
                           })
                           .toList(growable: false);
                       if (matches.isEmpty) {
-                        return Center(child: DesignText(S.noProductsFound, page: 'customer_bundle_editor', label: 'noProductsFound'));
+                        return Center(
+                          child: DesignText(
+                            S.noProductsFound,
+                            page: 'customer_bundle_editor',
+                            label: 'noProductsFound',
+                          ),
+                        );
                       }
                       return ListView.builder(
                         itemCount: matches.length,
@@ -199,7 +209,11 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
           actions: [
             CustomTextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: DesignText(S.cancel, page: 'customer_bundle_editor', label: 'cancel'),
+              child: DesignText(
+                S.cancel,
+                page: 'customer_bundle_editor',
+                label: 'cancel',
+              ),
             ),
             CustomBtn(
               text: S.addItem,
@@ -254,7 +268,7 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.r8),
       child: SizedBox.square(
-        dimension: 44,
+        dimension: AppDimensions.tapTargetMin,
         child: url.isEmpty
             ? const ColoredBox(
                 color: AppColor.subtleOverlay,
@@ -270,24 +284,45 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
       final products = await SupabaseProductRepository().getByIds([productId]);
       if (!mounted) return;
       if (products.isEmpty) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: DesignText(S.productUnavailable, page: 'customer_bundle_editor', label: 'productUnavailable')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: DesignText(
+              S.productUnavailable,
+              page: 'customer_bundle_editor',
+              label: 'productUnavailable',
+            ),
+          ),
+        );
         return;
       }
       await Navigator.of(context)
           .pushNamed(ProductDetailsPage.routeName, arguments: products.first);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: DesignText(S.couldNotLoadProduct, page: 'customer_bundle_editor', label: 'couldNotLoadProduct')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: DesignText(
+            S.couldNotLoadProduct,
+            page: 'customer_bundle_editor',
+            label: 'couldNotLoadProduct',
+          ),
+        ),
+      );
     }
   }
 
   Future<void> _submit() async {
     final name = _name.text.trim();
     if (_items.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: DesignText(S.addAtLeastOneBundleProduct, page: 'customer_bundle_editor', label: 'addAtLeastOneBundleProduct')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: DesignText(
+            S.addAtLeastOneBundleProduct,
+            page: 'customer_bundle_editor',
+            label: 'addAtLeastOneBundleProduct',
+          ),
+        ),
+      );
       return;
     }
     if (name.isEmpty) return;
@@ -311,13 +346,27 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
         );
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: DesignText(S.bundleSaved, page: 'customer_bundle_editor', label: 'bundleSaved')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: DesignText(
+            S.bundleSaved,
+            page: 'customer_bundle_editor',
+            label: 'bundleSaved',
+          ),
+        ),
+      );
       Navigator.of(context).pop(true);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: DesignText(S.couldNotSaveBundle, page: 'customer_bundle_editor', label: 'couldNotSaveBundle')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: DesignText(
+            S.couldNotSaveBundle,
+            page: 'customer_bundle_editor',
+            label: 'couldNotSaveBundle',
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -344,7 +393,11 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      DesignText(S.couldNotLoadBundles, page: 'customer_bundle_editor', label: 'couldNotLoadBundles'),
+                      DesignText(
+                        S.couldNotLoadBundles,
+                        page: 'customer_bundle_editor',
+                        label: 'couldNotLoadBundles',
+                      ),
                       const SizedBox(height: AppSpacing.md),
                       CustomBtn(
                         text: S.retry,
@@ -381,7 +434,11 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          DesignText(S.personalBundlesAreSavedLists, page: 'customer_bundle_editor', label: 'personalBundlesAreSavedLists'),
+                          DesignText(
+                            S.personalBundlesAreSavedLists,
+                            page: 'customer_bundle_editor',
+                            label: 'personalBundlesAreSavedLists',
+                          ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
                             S.personalBundleEditorPriceNote,
@@ -403,7 +460,11 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
                       CustomTextButton.icon(
                         onPressed: _addItemDialog,
                         icon: const Icon(AppIcons.add),
-                        label: DesignText(S.addItem, page: 'customer_bundle_editor', label: 'addItem'),
+                        label: DesignText(
+                          S.addItem,
+                          page: 'customer_bundle_editor',
+                          label: 'addItem',
+                        ),
                       ),
                     ],
                   ),
@@ -412,7 +473,13 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpacing.lg,
                       ),
-                      child: Center(child: DesignText(S.noBundleItems, page: 'customer_bundle_editor', label: 'noBundleItems')),
+                      child: Center(
+                        child: DesignText(
+                          S.noBundleItems,
+                          page: 'customer_bundle_editor',
+                          label: 'noBundleItems',
+                        ),
+                      ),
                     ),
                   ..._items.asMap().entries.map((entry) {
                     final i = entry.key;

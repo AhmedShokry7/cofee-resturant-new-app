@@ -82,7 +82,7 @@ class OnBoardingCubit extends Cubit<OnBoardingState> {
 
   /// A slide move goes both ways, so it eases in as well as out; that is not
   /// the one-way arrival [MotionTokens.entranceCurve] describes.
-  static const Curve _slideCurve = Curves.easeInOut;
+  static const Curve _slideCurve = MotionTokens.easeInOutCurve;
 
   static const int _firstPage = 0;
 

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -15,11 +16,11 @@ enum _AddToCartStatus { idle, adding, added, error }
 /// Shortest time the "Adding" phase stays on screen. The cart operation is
 /// local and synchronous, so this only paces the animation; the success state
 /// is still entered only after [onAdd] completes without throwing.
-const _addingHold = Duration(milliseconds: 600);
-const _successHold = Duration(milliseconds: 1600);
-const _errorHold = Duration(milliseconds: 1000);
-const _transitionDuration = Duration(milliseconds: 280);
-const _contentDuration = Duration(milliseconds: 220);
+const _addingHold = MotionTokens.addToCartPendingHold;
+const _successHold = MotionTokens.addToCartSuccessHold;
+const _errorHold = MotionTokens.addToCartErrorHold;
+const _transitionDuration = MotionTokens.pageSlide;
+const _contentDuration = MotionTokens.contentMorph;
 
 /// Shared tap logic for the labeled and compact add-to-cart controls.
 ///
@@ -256,15 +257,15 @@ class _AddToCartButtonVisual extends StatelessWidget {
       onTap: enabled ? onTap : null,
       child: AnimatedContainer(
         duration: duration,
-        curve: Curves.easeOut,
+        curve: MotionTokens.easeOutCurve,
         width: compact ? (size ?? AppSizes.px36) : double.infinity,
         height: compact ? (size ?? AppSizes.px36) : AppDimensions.buttonHeight,
         decoration: decoration,
         child: Center(
           child: AnimatedSwitcher(
             duration: reduceMotion ? Duration.zero : _contentDuration,
-            switchInCurve: Curves.easeOutBack,
-            switchOutCurve: Curves.easeIn,
+            switchInCurve: MotionTokens.overshootCurve,
+            switchOutCurve: MotionTokens.easeInCurve,
             transitionBuilder: (child, animation) => FadeTransition(
               opacity: animation,
               child: ScaleTransition(
@@ -280,7 +281,7 @@ class _AddToCartButtonVisual extends StatelessWidget {
   }
 
   BorderRadius get _radius => compact
-      ? const BorderRadius.all(Radius.circular(999))
+      ? const BorderRadius.all(Radius.circular(AppRadius.pill))
       : BorderRadius.circular(AppRadius.r14);
 
   Widget _buildContent(
@@ -355,7 +356,7 @@ class _AddingIcon extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: reduceMotion ? Duration.zero : _addingHold,
-      curve: Curves.easeOutBack,
+      curve: MotionTokens.overshootCurve,
       builder: (context, t, child) => Transform.translate(
         offset: Offset(0, -6 * (1 - t)),
         child: Transform.scale(scale: 0.7 + 0.3 * t, child: child),

@@ -13,6 +13,7 @@ import 'package:new_coffee/features/payment/presentation/views/widgets/add_card_
 import 'package:new_coffee/features/payment/presentation/manager/saved_cards/saved_cards_cubit.dart';
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/payment_option_tile.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
 import 'package:new_coffee/shared/widgets/selection_radio.dart';
 import 'package:new_coffee/core/theme/motion_tokens.dart';
@@ -55,7 +56,7 @@ class PaymentMethodPageBody extends StatelessWidget {
                             .copyWith(color: AppColor.errorColor),
                       ),
                       if (state.errorCopy != null)
-                        TextButton(
+                        CustomTextButton(
                           onPressed: context.read<CheckoutCubit>().load,
                           child: Text(S.retry),
                         ),

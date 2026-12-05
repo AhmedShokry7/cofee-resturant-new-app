@@ -23,16 +23,19 @@ class CardPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = detectCardBrand(number);
     final colors = switch (brand) {
-      CardBrand.visa => const [Color(0xff1434CB), Color(0xff071B5B)],
-      CardBrand.mastercard => const [Color(0xff303030), Color(0xff111111)],
-      CardBrand.amex => const [Color(0xff2E77BC), Color(0xff17466E)],
-      CardBrand.mada => const [Color(0xff6B2D91), Color(0xff35154F)],
-      CardBrand.discover => const [Color(0xff333333), Color(0xff151515)],
-      CardBrand.unionPay => const [Color(0xffD63435), Color(0xff163E78)],
+      CardBrand.visa => [AppColor.visaBlue, AppColor.visaNavy],
+      CardBrand.mastercard => [
+        AppColor.mastercardCharcoal,
+        AppColor.mastercardBlack,
+      ],
+      CardBrand.amex => [AppColor.amexBlue, AppColor.amexNavy],
+      CardBrand.mada => [AppColor.madaPurple, AppColor.madaDeepPurple],
+      CardBrand.discover => [AppColor.discoverCharcoal, AppColor.discoverBlack],
+      CardBrand.unionPay => [AppColor.unionPayRed, AppColor.unionPayBlue],
       CardBrand.unknown => [AppColor.primaryColor, AppColor.secondryColor],
     };
     return AspectRatio(
-      aspectRatio: 1.586,
+      aspectRatio: AppDimensions.paymentCardAspect,
       child: Container(
         padding: EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(

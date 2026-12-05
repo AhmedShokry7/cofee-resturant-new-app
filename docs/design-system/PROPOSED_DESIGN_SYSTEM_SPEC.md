@@ -2,6 +2,12 @@
 
 **Status:** Review proposal only. No production files or runtime appearance were changed. Values below are exact app recommendations; standards are cited only where the official source defines the rule.
 
+## V3 visual-review corrections (supersede affected V2 choices)
+
+A read-only public settings query confirmed the effective published light brand: primary `#007C63`, secondary `#007B40`. Preserve these values in the current comparison. The source dark primary getter remains `#267660`. The earlier blue-family proposal (`#1D4ED8` / `#93B4FF`) is retired; V3 evaluates `#007E69` light and `#65D6BD` dark as unapproved green-family candidates. The candidate set is isolated in [v3_candidate_tokens.json](../../tools/design_system_catalog/assets/review/v3_candidate_tokens.json), and the observed snapshot is [published_theme_snapshot.json](../../tools/design_system_catalog/assets/review/published_theme_snapshot.json). The V2 contrast table below was calculated for the retired blue proposal; use the live V3 catalog's expanded current/candidate matrix for review. No database or production theme changes were made.
+
+V3 visual candidates: IBM Plex Sans Arabic retained; product card title 16/600 and price 18/700; detail title 24/600 and price 24/700; button 52 high/radius12; compact button44 visual/48 hit; field min52/radius16; card radius16; icon24; interactive target48; sheet handle32×4 or40×4; compact page inset16/gutter12; tile min150/max240; product image1:1; banner16:9. The 150px tile threshold yields two columns at 360/390/430 widths and one column at320 under the stated 16px inset/12px gutter. These are review candidates, not approved migrations.
+
 ## Scope, units, and decision boundary
 
 This is a native Flutter proposal for Ghem Sohob. Layout dimensions are Flutter logical pixels, font sizes are logical pixels, opacity is a 0–1 fraction, and motion is milliseconds. Apple HIG points and WCAG web CSS pixels are separate units and must not be directly converted. Proposed values do not authorize production migration. The live published design-theme value is not available in this source checkout.

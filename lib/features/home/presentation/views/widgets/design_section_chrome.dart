@@ -141,21 +141,20 @@ class DesignSectionChrome extends StatelessWidget {
         border: (borderColor != null || borderWidth != null)
             ? Border.all(
                 color: borderColor ?? AppColor.blackDefault,
-                width: borderWidth ?? 1,
+                width: borderWidth ?? AppSizes.px1,
               )
             : null,
         boxShadow: shadowColor == null
             ? null
-            : [
-                BoxShadow(
-                  color: shadowColor,
-                  offset: Offset(
-                    section.numberProperty('shadowOffsetX') ?? 0,
-                    section.numberProperty('shadowOffsetY') ?? 2,
-                  ),
-                  blurRadius: section.numberProperty('shadowBlur') ?? 8,
+            : AppShadows.custom(
+                color: shadowColor,
+                offset: Offset(
+                  section.numberProperty('shadowOffsetX') ?? AppSpacing.none,
+                  section.numberProperty('shadowOffsetY') ?? AppSizes.px2,
                 ),
-              ],
+                blurRadius:
+                    section.numberProperty('shadowBlur') ?? AppSizes.px8,
+              ),
       );
       current = DecoratedBox(decoration: decoration, child: current);
       // القصّ يغلّف حين توجد زوايا أو حدّ أو ظلّ: محتوى يخرج عن الخلفية

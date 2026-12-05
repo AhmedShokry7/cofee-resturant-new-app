@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/menu/data/product_options.dart';
 
 /// Takeaway-cup illustration, drawn in code so it stays sharp at any size.
@@ -51,7 +52,7 @@ class _CupPainter extends CustomPainter {
     final lidHeight = h * 0.14;
     final lid = RRect.fromRectAndRadius(
       Rect.fromLTWH(w * 0.06, 0, w * 0.88, lidHeight),
-      const Radius.circular(2),
+      Radius.circular(AppRadius.r2),
     );
     canvas.drawRRect(lid, fillPaint);
     canvas.drawRRect(lid, bodyPaint);

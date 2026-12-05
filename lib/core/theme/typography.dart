@@ -43,6 +43,7 @@ abstract final class AppFontSizes {
   static const double size16 = 16;
   static const double size18 = 18;
   static const double size20 = 20;
+  static const double size21 = 21;
   static const double size22 = 22;
   static const double size24 = 24;
   static const double size26 = 26;
@@ -57,6 +58,7 @@ abstract final class AppFontSizes {
 abstract final class AppTextHeights {
   /// Compact labels and short assistant replies.
   static const double compact = 1.4;
+  static const double compactBody = 1.45;
 
   /// A single line: numbers, marks, button labels.
   static const double tight = 1.15;
@@ -86,6 +88,9 @@ abstract final class AppLetterSpacings {
 
   /// The masked card number, spaced so the groups read as digits, not a word.
   static const double number = 2.0;
+
+  /// Tracking for one-time codes displayed in a monospaced-looking row.
+  static const double verificationCode = 10.0;
 }
 
 /// The ready-made text styles: weight and size from [AppFontWeights] and
@@ -100,11 +105,45 @@ class AppFonts {
   static TextStyle base(BuildContext context) =>
       TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color);
 
+  /// Applies line leading without replacing color, size or weight inherited
+  /// from a semantic container such as a colored chat bubble.
+  static TextStyle leading(double value) => TextStyle(height: value);
+
   static TextStyle _style(
     BuildContext context,
     FontWeight weight,
     double size,
   ) => base(context).copyWith(fontWeight: weight, fontSize: size);
+
+  /// A composed style for established type-scale entries that do not need a
+  /// dedicated convenience getter. Callers pass [AppFontSizes] and
+  /// [AppFontWeights] values rather than writing a raw style literal.
+  static TextStyle of(
+    BuildContext context, {
+    required double size,
+    FontWeight weight = AppFontWeights.regular,
+    double? lineHeight,
+    double? letterSpacing,
+  }) => base(context).copyWith(
+    fontSize: size,
+    fontWeight: weight,
+    height: lineHeight,
+    letterSpacing: letterSpacing,
+  );
+
+  /// Builds type geometry while leaving color to the styled parent. Use this
+  /// for content whose foreground is owned by a card, banner, or design record.
+  static TextStyle inheriting({
+    required double size,
+    FontWeight weight = AppFontWeights.regular,
+    double? lineHeight,
+    double? letterSpacing,
+  }) => TextStyle(
+    fontSize: size,
+    fontWeight: weight,
+    height: lineHeight,
+    letterSpacing: letterSpacing,
+  );
 
   // ===== Regular (400) =====
   static TextStyle regular10(BuildContext context) =>

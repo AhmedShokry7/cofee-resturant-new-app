@@ -122,14 +122,28 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
       requestedEndAt = requestedEndAt.add(const Duration(days: 1));
     }
     if (!reservedFor.isAfter(DateTime.now())) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: DesignText(S.reservationMustBeFuture, page: 'reservation_form', label: 'reservationMustBeFuture')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: DesignText(
+            S.reservationMustBeFuture,
+            page: 'reservation_form',
+            label: 'reservationMustBeFuture',
+          ),
+        ),
+      );
       return;
     }
     final durationMinutes = requestedEndAt.difference(reservedFor).inMinutes;
     if (durationMinutes < 30 || durationMinutes > 480) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: DesignText(S.reservationDurationInvalid, page: 'reservation_form', label: 'reservationDurationInvalid')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: DesignText(
+            S.reservationDurationInvalid,
+            page: 'reservation_form',
+            label: 'reservationDurationInvalid',
+          ),
+        ),
+      );
       return;
     }
     setState(() => _saving = true);
@@ -144,13 +158,27 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
         reservationType: _reservationType,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: DesignText(S.reservationSubmitted, page: 'reservation_form', label: 'reservationSubmitted')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: DesignText(
+            S.reservationSubmitted,
+            page: 'reservation_form',
+            label: 'reservationSubmitted',
+          ),
+        ),
+      );
       Navigator.of(context).pop(true);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: DesignText(S.couldNotSubmitReservation, page: 'reservation_form', label: 'couldNotSubmitReservation')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: DesignText(
+            S.couldNotSubmitReservation,
+            page: 'reservation_form',
+            label: 'couldNotSubmitReservation',
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -237,7 +265,7 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                       PositionedDirectional(
                         top: 6,
                         end: 6,
-                        child: IconButton.filled(
+                        child: CustomIconButton.filled(
                           tooltip: 'عرض الصورة',
                           style: IconButton.styleFrom(
                             backgroundColor: AppColor.primaryColor,
@@ -270,7 +298,12 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(10, 9, 10, 10),
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.px10,
+                  AppSpacing.iconLabelGap,
+                  AppSpacing.px10,
+                  AppSpacing.px10,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -342,7 +375,11 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                   if (_branches.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                      child: DesignText(S.noBranchesAvailable, page: 'reservation_form', label: 'noBranchesAvailable'),
+                      child: DesignText(
+                        S.noBranchesAvailable,
+                        page: 'reservation_form',
+                        label: 'noBranchesAvailable',
+                      ),
                     ),
                   DropdownButtonFormField<String>(
                     initialValue: _branchId,
@@ -374,11 +411,19 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                     items: [
                       DropdownMenuItem(
                         value: 'table',
-                        child: DesignText(S.tableReservation, page: 'reservation_form', label: 'tableReservation'),
+                        child: DesignText(
+                          S.tableReservation,
+                          page: 'reservation_form',
+                          label: 'tableReservation',
+                        ),
                       ),
                       DropdownMenuItem(
                         value: 'room',
-                        child: DesignText(S.roomReservation, page: 'reservation_form', label: 'roomReservation'),
+                        child: DesignText(
+                          S.roomReservation,
+                          page: 'reservation_form',
+                          label: 'roomReservation',
+                        ),
                       ),
                     ],
                     onChanged: (value) {
@@ -402,7 +447,11 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                           ),
                         ),
                         ChoiceChip(
-                          label: DesignText(S.noPreference, page: 'reservation_form', label: 'noPreference'),
+                          label: DesignText(
+                            S.noPreference,
+                            page: 'reservation_form',
+                            label: 'noPreference',
+                          ),
                           selected: _spaceId == null,
                           labelStyle: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(
@@ -454,7 +503,11 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                   const SizedBox(height: AppSpacing.md),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: DesignText(S.date, page: 'reservation_form', label: 'date'),
+                    title: DesignText(
+                      S.date,
+                      page: 'reservation_form',
+                      label: 'date',
+                    ),
                     subtitle: Text(
                       '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
                     ),
@@ -471,7 +524,11 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                   ),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: DesignText(S.time, page: 'reservation_form', label: 'time'),
+                    title: DesignText(
+                      S.time,
+                      page: 'reservation_form',
+                      label: 'time',
+                    ),
                     subtitle: Text(
                       '${_start.format(context)} - ${_end.format(context)}',
                     ),

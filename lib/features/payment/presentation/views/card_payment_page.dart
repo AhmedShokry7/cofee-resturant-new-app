@@ -416,7 +416,8 @@ class _CardPaymentView extends StatelessWidget {
                   ),
                   child: Text(
                     state.errorMessageCopy!,
-                    style: TextStyle(color: AppColor.errorColor),
+                    style: AppFonts.base(context)
+                        .copyWith(color: AppColor.errorColor),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -424,7 +425,7 @@ class _CardPaymentView extends StatelessWidget {
                   (state.chargeId ?? '').isNotEmpty &&
                   (state.status == CardPaymentStatus.paymentPending ||
                       state.status == CardPaymentStatus.paymentFailed))
-                TextButton(
+                CustomTextButton(
                   onPressed: onRetryVerification,
                   child: Text(S.retry),
                 ),
@@ -449,7 +450,7 @@ class _CardPaymentView extends StatelessWidget {
     if (state.chargeId == null || state.paymentAmountMinor == null) {
       if (state.status == CardPaymentStatus.paymentFailed) {
         return Center(
-          child: TextButton(
+          child: CustomTextButton(
             onPressed: () =>
                 context.read<CardPaymentCubit>().prepareMoyasarPayment(),
             child: Text(S.retry),
@@ -578,7 +579,8 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
   int get _expectedNumberLength =>
       detectCardBrand(_digits) == CardBrand.amex ? 15 : 16;
 
-  bool get _isExpectedNetwork => widget.paymentMethod != 'mada' ||
+  bool get _isExpectedNetwork =>
+      widget.paymentMethod != 'mada' ||
       detectCardBrand(_digits) == CardBrand.mada;
 
   @override
@@ -758,7 +760,7 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
           Text(
             _error!,
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColor.errorColor),
+            style: AppFonts.base(context).copyWith(color: AppColor.errorColor),
           ),
         ],
         SizedBox(height: AppSpacing.lg),
@@ -1012,21 +1014,15 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(AppSpacing.paymentPanelInset),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(AppRadius.r24),
             gradient: const LinearGradient(
-              colors: [Color(0xff5B159A), Color(0xff3D0878)],
+              colors: [AppColor.stcPayStart, AppColor.stcPayEnd],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x293D0878),
-                blurRadius: 22,
-                offset: Offset(0, 10),
-              ),
-            ],
+            boxShadow: AppShadows.providerBanner,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1034,79 +1030,91 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
               Row(
                 children: [
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: AppDimensions.paymentProviderIconBox,
+                    height: AppDimensions.paymentProviderIconBox,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(15),
+                      color: AppColor.stcPayMarkSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.r14),
                     ),
                     child: const Icon(
                       Icons.account_balance_wallet_rounded,
-                      color: Colors.white,
-                      size: 27,
+                      color: AppColor.whiteColor,
+                      size: AppIconSize.providerMark,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  const Column(
+                  const SizedBox(width: AppSpacing.md),
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'stc pay',
                         textDirection: TextDirection.ltr,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.2,
-                        ),
+                        style: AppFonts.of(
+                          context,
+                          size: AppFontSizes.size22,
+                          weight: AppFontWeights.bold,
+                          letterSpacing: AppLetterSpacings.label,
+                        ).copyWith(color: AppColor.whiteColor),
                       ),
-                      SizedBox(height: 2),
+                      SizedBox(height: AppSpacing.xxs),
                       Text(
                         'دفع سريع وآمن',
-                        style: TextStyle(color: Color(0xffE9D8F7)),
+                        style: AppFonts.of(
+                          context,
+                          size: AppFontSizes.size14,
+                          lineHeight: AppTextHeights.body,
+                        ).copyWith(color: AppColor.stcPaySoft),
                       ),
                     ],
                   ),
                   const Spacer(),
                   const Icon(
                     Icons.verified_user_rounded,
-                    color: Colors.white70,
+                    color: AppColor.whiteMuted,
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
-              const Text(
+              const SizedBox(height: AppSpacing.xl),
+              Text(
                 'المبلغ المطلوب',
-                style: TextStyle(color: Color(0xffE9D8F7), fontSize: 13),
+                style: AppFonts.of(
+                  context,
+                  size: AppFontSizes.size13,
+                ).copyWith(color: AppColor.stcPaySoft),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 '$amount ر.س',
                 textDirection: TextDirection.rtl,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: AppFonts.bold28(context)
+                    .copyWith(color: AppColor.whiteColor),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: AppSpacing.paymentSectionGap),
         Text(
           _awaitingOtp ? 'تحقق من رقمك' : 'ادفع باستخدام STC Pay',
           textAlign: TextAlign.right,
-          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+          style: AppFonts.of(
+            context,
+            size: AppFontSizes.size21,
+            weight: AppFontWeights.bold,
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         Text(
           _awaitingOtp
               ? 'أدخل رمز التحقق المرسل إلى رقم الجوال لإكمال الدفع.'
               : 'أدخل رقم جوالك المسجل في STC Pay وسنرسل لك رمز تحقق.',
           textAlign: TextAlign.right,
-          style: TextStyle(color: AppColor.textSecondary, height: 1.5),
+          style: AppFonts.of(
+            context,
+            size: AppFontSizes.size14,
+            lineHeight: AppTextHeights.body,
+          ).copyWith(color: AppColor.textSecondary),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.px20),
         if (_awaitingOtp) ...[
           TextField(
             controller: _otpController,
@@ -1131,11 +1139,15 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
               filled: true,
               fillColor: AppColor.lightGreyColor,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadius.r16),
                 borderSide: BorderSide.none,
               ),
             ),
-            style: const TextStyle(fontSize: 24, letterSpacing: 10),
+            style: AppFonts.of(
+              context,
+              size: AppFontSizes.size24,
+              letterSpacing: AppLetterSpacings.verificationCode,
+            ),
           ),
         ] else ...[
           TextField(
@@ -1160,104 +1172,86 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
               filled: true,
               fillColor: AppColor.lightGreyColor,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadius.r16),
                 borderSide: BorderSide.none,
               ),
             ),
           ),
         ],
         if (_error != null) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.px14,
+              vertical: AppSpacing.md,
+            ),
             decoration: BoxDecoration(
-              color: AppColor.errorColor.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: AppColor.errorColor.withValues(alpha: 0.24),
-              ),
+              color: AppColor.errorSurface,
+              borderRadius: BorderRadius.circular(AppRadius.r14),
+              border: Border.all(color: AppColor.errorBorder),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(Icons.error_outline_rounded, color: AppColor.errorColor),
-                const SizedBox(width: 9),
+                const SizedBox(width: AppSpacing.iconLabelGap),
                 Expanded(
                   child: Text(
                     _error!,
                     textAlign: TextAlign.right,
-                    style: TextStyle(
-                      color: AppColor.errorColor,
-                      height: 1.45,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: AppFonts.of(
+                      context,
+                      size: AppFontSizes.size14,
+                      weight: AppFontWeights.semiBold,
+                      lineHeight: AppTextHeights.compactBody,
+                    ).copyWith(color: AppColor.errorColor),
                   ),
                 ),
               ],
             ),
           ),
         ],
-        const SizedBox(height: 20),
-        SizedBox(
-          height: 54,
-          child: ElevatedButton.icon(
-            onPressed: _submitting
-                ? null
-                : _awaitingOtp
-                ? _verifyOtp
-                : _requestOtp,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xff4B0A86),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              textStyle: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            icon: _submitting
-                ? const SizedBox(
-                    width: 19,
-                    height: 19,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : Icon(
-                    _awaitingOtp
-                        ? Icons.lock_open_rounded
-                        : Icons.arrow_back_rounded,
-                  ),
-            label: Text(
-              _submitting
-                  ? 'جارٍ التحقق…'
-                  : _awaitingOtp
-                  ? 'تأكيد الدفع · $amount ر.س'
-                  : 'إرسال رمز التحقق',
-            ),
+        const SizedBox(height: AppSpacing.px20),
+        CustomBtn(
+          onPressed: _submitting
+              ? null
+              : _awaitingOtp
+              ? _verifyOtp
+              : _requestOtp,
+          text: _awaitingOtp ? 'تأكيد الدفع · $amount ر.س' : 'إرسال رمز التحقق',
+          loadingText: 'جارٍ التحقق…',
+          isLoading: _submitting,
+          backgroundColor: AppColor.stcPayAction,
+          textColor: AppColor.whiteColor,
+          height: AppDimensions.buttonHeight,
+          borderRadius: AppRadius.r16,
+          trailingIcon: Icon(
+            _awaitingOtp ? Icons.lock_open_rounded : Icons.arrow_back_rounded,
+            size: AppIconSize.md,
           ),
         ),
         if (_awaitingOtp) ...[
-          const SizedBox(height: 8),
-          TextButton.icon(
+          const SizedBox(height: AppSpacing.sm),
+          CustomTextButton.icon(
             onPressed: _submitting ? null : _changePhone,
-            icon: const Icon(Icons.edit_rounded, size: 18),
+            icon: const Icon(Icons.edit_rounded, size: AppIconSize.lg),
             label: Text('تغيير رقم الجوال'),
           ),
         ],
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.px10),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.lock_outline_rounded, size: 15),
-            const SizedBox(width: 6),
+            const Icon(Icons.lock_outline_rounded, size: AppIconSize.sm),
+            const SizedBox(width: AppSpacing.px6),
             Text(
               'بيانات الدفع محمية ومشفرة',
-              style: TextStyle(fontSize: 12, color: AppColor.textSecondary),
+              style: AppFonts.regular12(context)
+                  .copyWith(color: AppColor.textSecondary),
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.px10),
       ],
     );
   }
@@ -1292,7 +1286,7 @@ class _SavedCardPaymentNotice extends StatelessWidget {
             SizedBox(height: AppSpacing.md),
             Text(
               waiting ? S.paymentProcessing : S.payment,
-              style: TextStyle(color: AppColor.greyColor),
+              style: AppFonts.base(context).copyWith(color: AppColor.greyColor),
               textAlign: TextAlign.center,
             ),
           ],

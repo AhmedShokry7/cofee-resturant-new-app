@@ -1,6 +1,7 @@
 import 'package:new_coffee/shared/widgets/refresh_on_return.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -45,7 +46,11 @@ class _MyBundlesView extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: DesignText(S.deleteBundleConfirm, page: 'my_bundles', label: 'deleteBundleConfirm'),
+        title: DesignText(
+          S.deleteBundleConfirm,
+          page: 'my_bundles',
+          label: 'deleteBundleConfirm',
+        ),
         actions: [
           CustomTextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -55,7 +60,7 @@ class _MyBundlesView extends StatelessWidget {
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(
               S.delete,
-              style: const TextStyle(color: AppColor.errorColor),
+              style: AppFonts.base(ctx).copyWith(color: AppColor.errorColor),
             ),
           ),
         ],
@@ -113,8 +118,16 @@ class _MyBundlesView extends StatelessWidget {
                   return Card(
                     child: ListTile(
                       leading: const Icon(AppIcons.information),
-                      title: DesignText(S.personalBundlesAreSavedLists, page: 'my_bundles', label: 'personalBundlesAreSavedLists'),
-                      subtitle: DesignText(S.personalBundleCurrentPriceNote, page: 'my_bundles', label: 'personalBundleCurrentPriceNote'),
+                      title: DesignText(
+                        S.personalBundlesAreSavedLists,
+                        page: 'my_bundles',
+                        label: 'personalBundlesAreSavedLists',
+                      ),
+                      subtitle: DesignText(
+                        S.personalBundleCurrentPriceNote,
+                        page: 'my_bundles',
+                        label: 'personalBundleCurrentPriceNote',
+                      ),
                     ),
                   );
                 }
@@ -159,8 +172,22 @@ class _MyBundlesView extends StatelessWidget {
                         }
                       },
                       itemBuilder: (_) => [
-                        PopupMenuItem(value: 'edit', child: DesignText(S.edit, page: 'my_bundles', label: 'edit')),
-                        PopupMenuItem(value: 'dup', child: DesignText(S.duplicate, page: 'my_bundles', label: 'duplicate')),
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: DesignText(
+                            S.edit,
+                            page: 'my_bundles',
+                            label: 'edit',
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'dup',
+                          child: DesignText(
+                            S.duplicate,
+                            page: 'my_bundles',
+                            label: 'duplicate',
+                          ),
+                        ),
                         PopupMenuItem(
                           value: 'fav',
                           child: Text(b.isFavorite ? S.unfavorite : S.favorite),
@@ -169,7 +196,8 @@ class _MyBundlesView extends StatelessWidget {
                           value: 'del',
                           child: Text(
                             S.delete,
-                            style: const TextStyle(color: AppColor.errorColor),
+                            style: AppFonts.base(context)
+                                .copyWith(color: AppColor.errorColor),
                           ),
                         ),
                       ],

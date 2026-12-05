@@ -33,6 +33,9 @@ abstract final class AppSpacing {
   static const double px14 = 14;
   static const double px18 = 18;
   static const double px20 = 20;
+  static const double paymentPanelInset = 22;
+  static const double paymentSectionGap = 28;
+  static const double iconLabelGap = 9;
   AppSpacing._();
 
   /// No space at all.
@@ -171,6 +174,9 @@ abstract final class AppIconSize {
 
   /// The largest glyph the app draws (a hero mark, a waiting state).
   static const double hero = AppSizes.px48;
+
+  /// A provider mark held inside its branded payment tile.
+  static const double providerMark = AppSizes.px28;
 }
 
 /// Corner radii. The name is the value; [AppDimensions] gives them roles.
@@ -186,6 +192,7 @@ abstract final class AppRadius {
   static const double none = 0.0;
 
   static const double r4 = 4.0;
+  static const double r2 = 2.0;
   static const double r6 = 6.0;
   static const double r8 = 8.0;
   static const double r10 = 10.0;
@@ -233,6 +240,15 @@ abstract final class AppDimensions {
   /// The round social-login button.
   static const double socialButtonSize = AppSizes.px56;
 
+  /// Responsive bounds for the splash brand mark.
+  static const double splashMarkWidthRatio = 0.66;
+  static const double splashMarkMinWidth = 160;
+  static const double splashMarkMaxWidth = 320;
+  static const double splashImageMinWidth = 40;
+
+  /// The square mark container shown in a payment provider banner.
+  static const double paymentProviderIconBox = AppSizes.px48;
+
   /// The square search button beside a field.
   static const double searchButtonBox = AppSizes.px46;
 
@@ -260,6 +276,9 @@ abstract final class AppDimensions {
 
   /// The width-to-height ratio of a product card.
   static const double productCardAspect = 0.60;
+
+  /// Standard ISO payment card preview ratio (width divided by height).
+  static const double paymentCardAspect = 1.586;
 
   /// The width of a bundle card in a horizontal strip.
   static const double bundleCardWidth = 180.0;
@@ -409,6 +428,31 @@ abstract final class AppShadows {
       color: AppColor.shadowMedium,
       blurRadius: AppSizes.px4,
       offset: const Offset(0, AppSizes.px4),
+    ),
+  ];
+
+  /// Shadow configured on a published payment-provider card.
+  static final List<BoxShadow> providerBanner = [
+    BoxShadow(
+      color: AppColor.stcPayShadow,
+      blurRadius: AppSizes.px22,
+      offset: const Offset(0, AppSizes.px10),
+    ),
+  ];
+
+  /// Materializes a shadow from a published design section's editable values.
+  /// These values are customer/admin data, while construction stays centralized.
+  static List<BoxShadow> custom({
+    required Color color,
+    required Offset offset,
+    required double blurRadius,
+    double spreadRadius = 0,
+  }) => [
+    BoxShadow(
+      color: color,
+      offset: offset,
+      blurRadius: blurRadius,
+      spreadRadius: spreadRadius,
     ),
   ];
 

@@ -138,7 +138,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
           ],
           AnimatedContainer(
             duration: MotionTokens.stateChange,
-            curve: Curves.easeOut,
+            curve: MotionTokens.easeOutCurve,
             decoration: BoxDecoration(
               color: !widget.showFocusTint
                   ? AppColor.transparent
@@ -223,11 +223,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
     final iconColor = _isFocused ? AppColor.secondryColor : AppColor.greyColor;
     final leading = widget.icon == null
         ? widget.prefixIcon
-        : Icon(
-            widget.icon,
-            color: iconColor,
-            size: AppIconSize.field,
-          );
+        : Icon(widget.icon, color: iconColor, size: AppIconSize.field);
     if (leading == null) return null;
     return Padding(
       padding: EdgeInsetsDirectional.only(
@@ -235,10 +231,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
         end: AppSizes.px10,
       ),
       child: IconTheme(
-        data: IconThemeData(
-          color: iconColor,
-          size: AppIconSize.field,
-        ),
+        data: IconThemeData(color: iconColor, size: AppIconSize.field),
         child: leading,
       ),
     );

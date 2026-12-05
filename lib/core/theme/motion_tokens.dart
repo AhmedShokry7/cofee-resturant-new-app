@@ -11,17 +11,25 @@ class MotionTokens {
 
   /// The curve that belongs with [entrance]: it arrives quickly and settles.
   static const Curve entranceCurve = Curves.easeOutCubic;
+  static const Curve easeOutCurve = Curves.easeOut;
+  static const Curve easeInCurve = Curves.easeIn;
+  static const Curve easeInOutCurve = Curves.easeInOut;
+  static const Curve overshootCurve = Curves.easeOutBack;
+  static const double splashStartScale = 0.92;
 
   /// A control changing colour for its own state: focus, press, disabled.
   ///
   /// Shorter than [entrance] on purpose - it answers an action the customer
   /// already took, so it must register rather than arrive.
   static const Duration stateChange = Duration(milliseconds: 200);
+  static const Duration addToCartPendingHold = Duration(milliseconds: 600);
+  static const Duration addToCartSuccessHold = Duration(milliseconds: 1600);
+  static const Duration addToCartErrorHold = Duration(milliseconds: 1000);
 
   /// How long a page indicator's dots take to change shape. It is shorter than
   /// [entrance] on purpose: the row has to be settled before the page it
   /// describes arrives, or the two look out of step.
-  static const Duration dotMorph = Duration(milliseconds: 220);
+  static const Duration contentMorph = Duration(milliseconds: 220);
 
   /// A page moving under the customer's finger, or under the app's own timer.
   ///
@@ -29,6 +37,7 @@ class MotionTokens {
   /// rather than a cut, and it pairs with [entranceCurve] so the movement starts
   /// the moment it is asked for instead of easing in.
   static const Duration pageSlide = Duration(milliseconds: 280);
+  static const Duration shimmerCycle = Duration(milliseconds: 1500);
 
   /// How long an auto-advancing carousel holds one page before moving on.
   ///

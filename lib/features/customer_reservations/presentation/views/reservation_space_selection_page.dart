@@ -68,7 +68,12 @@ class _ReservationSpaceSelectionPageState
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 4),
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.xs,
+            ),
             child: Row(
               children: [
                 const Expanded(child: Text('اختر المكان الأنسب لحجزك')),
@@ -131,7 +136,7 @@ class _ReservationSpaceSelectionPageState
                                 PositionedDirectional(
                                   top: 6,
                                   end: 6,
-                                  child: IconButton.filled(
+                                  child: CustomIconButton.filled(
                                     tooltip: 'عرض الصورة',
                                     style: IconButton.styleFrom(
                                       backgroundColor: AppColor.primaryColor,
@@ -189,7 +194,12 @@ class _ReservationSpaceSelectionPageState
             SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 12),
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                ),
                 child: Row(
                   children: [
                     CustomTextButton.icon(

@@ -1,5 +1,7 @@
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/motion_tokens.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -15,20 +17,22 @@ class SplashBrandMark extends StatelessWidget {
 
   final SplashSettings settings;
 
-  static const double widthRatio = 0.66;
-  static const double minWidth = 160;
-  static const double maxWidth = 320;
   static const double assetWidth = 1024;
   static const double assetHeight = 827;
-  static const double startScale = 0.92;
 
   @override
   Widget build(BuildContext context) {
     final shortestSide = MediaQuery.sizeOf(context).shortestSide;
-    final defaultWidth = (shortestSide * widthRatio).clamp(minWidth, maxWidth);
-    final maxImageWidth = shortestSide < minWidth ? minWidth : shortestSide;
+    final defaultWidth = (shortestSide * AppDimensions.splashMarkWidthRatio)
+        .clamp(
+          AppDimensions.splashMarkMinWidth,
+          AppDimensions.splashMarkMaxWidth,
+        );
+    final maxImageWidth = shortestSide < AppDimensions.splashMarkMinWidth
+        ? AppDimensions.splashMarkMinWidth
+        : shortestSide;
     final width = (settings.imageWidth ?? defaultWidth)
-        .clamp(40.0, maxImageWidth)
+        .clamp(AppDimensions.splashImageMinWidth, maxImageWidth)
         .toDouble();
     final imageHeight =
         settings.imageShape == 'circle' || settings.imageShape == 'square'
@@ -76,19 +80,22 @@ class SplashBrandMark extends StatelessWidget {
                 child: Text(
                   settings.text!,
                   textAlign: textAlign,
-                  style: TextStyle(
-                    color: SplashSettings.colorFromHex(
-                      settings.textColor,
-                      fallback: AppColor.inkDefault,
-                    ),
-                    fontSize: settings.textSize,
-                    fontWeight: switch (settings.textWeight) {
-                      'light' => AppFontWeights.regular,
-                      'medium' => AppFontWeights.medium,
-                      'bold' => AppFontWeights.bold,
-                      _ => AppFontWeights.regular,
-                    },
-                  ),
+                  style:
+                      AppFonts.of(
+                        context,
+                        size: settings.textSize,
+                        weight: switch (settings.textWeight) {
+                          'light' => AppFontWeights.regular,
+                          'medium' => AppFontWeights.medium,
+                          'bold' => AppFontWeights.bold,
+                          _ => AppFontWeights.regular,
+                        },
+                      ).copyWith(
+                        color: SplashSettings.colorFromHex(
+                          settings.textColor,
+                          fallback: AppColor.inkDefault,
+                        ),
+                      ),
                 ),
               ),
             ],
@@ -107,13 +114,14 @@ class SplashBrandMark extends StatelessWidget {
       ),
       tween: Tween<double>(begin: 0, end: 1),
       duration: settings.animationDuration,
-      curve: Curves.easeOutCubic,
+      curve: MotionTokens.entranceCurve,
       child: content,
       builder: (context, progress, child) => Opacity(
         opacity: progress,
         child: Transform.scale(
           scale: settings.animation == 'fadeScale'
-              ? startScale + (1 - startScale) * progress
+              ? MotionTokens.splashStartScale +
+                    (1 - MotionTokens.splashStartScale) * progress
               : 1,
           child: child,
         ),

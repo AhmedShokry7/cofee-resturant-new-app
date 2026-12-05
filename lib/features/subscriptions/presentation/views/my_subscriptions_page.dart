@@ -14,6 +14,7 @@ import 'package:new_coffee/features/subscriptions/presentation/views/subscriptio
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
 import 'package:new_coffee/features/product_subscriptions/presentation/views/product_subscription_summary_card.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// One customer entry point for plan entitlements and recurring product orders.
 class MySubscriptionsPage extends StatefulWidget {
@@ -91,7 +92,10 @@ class _MySubscriptionsPageState extends State<MySubscriptionsPage> {
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      FilledButton(onPressed: _refresh, child: Text(S.retry)),
+                      CustomFilledButton(
+                        onPressed: _refresh,
+                        child: Text(S.retry),
+                      ),
                     ],
                   ),
                 );
@@ -253,7 +257,7 @@ class _EmptySubscriptionSection extends StatelessWidget {
         children: [
           Text(label),
           const SizedBox(height: AppSpacing.xs),
-          TextButton(onPressed: onTap, child: Text(action)),
+          CustomTextButton(onPressed: onTap, child: Text(action)),
         ],
       ),
     ),

@@ -91,7 +91,11 @@ class PaymentOptionTile extends StatelessWidget {
               if (enabled)
                 SelectionRadio(selected: selected)
               else
-                Icon(Icons.info_outline, color: AppColor.greyColor, size: 20),
+                Icon(
+                  Icons.info_outline,
+                  color: AppColor.greyColor,
+                  size: AppIconSize.field,
+                ),
             ],
           ),
         ),

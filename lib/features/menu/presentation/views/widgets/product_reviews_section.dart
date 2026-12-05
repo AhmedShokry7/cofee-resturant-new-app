@@ -10,6 +10,7 @@ import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/menu/data/model/product_review.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_reviews_repository.dart';
 import 'package:new_coffee/features/menu/presentation/manager/product_reviews/product_reviews_cubit.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// Published customer reviews for one product, shown on the product page.
 class ProductReviewsSection extends StatelessWidget {
@@ -378,7 +379,10 @@ class _MessageRow extends StatelessWidget {
           )
         else
           const Spacer(),
-        TextButton(onPressed: onRetry, child: Text(actionLabel ?? S.retry)),
+        CustomTextButton(
+          onPressed: onRetry,
+          child: Text(actionLabel ?? S.retry),
+        ),
       ],
     );
   }

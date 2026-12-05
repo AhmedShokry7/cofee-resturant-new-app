@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
 import 'package:new_coffee/features/notifications/presentation/manager/notifications/notifications_cubit.dart';
 import 'package:new_coffee/features/notifications/presentation/views/widgets/notification_day_header.dart';
@@ -113,7 +114,8 @@ class NotificationsPageBody extends StatelessWidget {
                 SizedBox(width: AppSpacing.xs),
                 Text(
                   S.delete,
-                  style: const TextStyle(color: AppColor.whiteColor),
+                  style: AppFonts.base(context)
+                      .copyWith(color: AppColor.whiteColor),
                 ),
               ],
             ),

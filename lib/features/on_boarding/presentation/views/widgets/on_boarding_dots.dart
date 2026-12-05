@@ -37,7 +37,7 @@ class OnBoardingDots extends StatelessWidget {
                   ? AppColor.primaryColor
                   : AppColor.greyColor.withValues(alpha: .5),
             ),
-            duration: MotionTokens.dotMorph,
+            duration: MotionTokens.contentMorph,
             curve: MotionTokens.entranceCurve,
           );
         }),

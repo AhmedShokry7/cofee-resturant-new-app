@@ -119,7 +119,7 @@ class _ProductSubscriptionsView extends StatelessWidget {
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(
               S.confirm,
-              style: const TextStyle(color: AppColor.errorColor),
+              style: AppFonts.base(ctx).copyWith(color: AppColor.errorColor),
             ),
           ),
         ],
@@ -258,10 +258,11 @@ class _ProductSubscriptionsView extends StatelessWidget {
           final items = state.items
               .where(
                 (item) =>
-                    (subscriptionId != null || !{
-                      'cancelled',
-                      'canceled',
-                    }.contains(item.status.trim().toLowerCase())) &&
+                    (subscriptionId != null ||
+                        !{
+                          'cancelled',
+                          'canceled',
+                        }.contains(item.status.trim().toLowerCase())) &&
                     (subscriptionId == null || item.id == subscriptionId),
               )
               .toList();
@@ -362,9 +363,8 @@ class _ProductSubscriptionsView extends StatelessWidget {
                                     value: 'cancel',
                                     child: Text(
                                       S.cancel,
-                                      style: const TextStyle(
-                                        color: AppColor.errorColor,
-                                      ),
+                                      style: AppFonts.base(context)
+                                          .copyWith(color: AppColor.errorColor),
                                     ),
                                   ),
                               ],
@@ -384,7 +384,7 @@ class _ProductSubscriptionsView extends StatelessWidget {
                             padding: const EdgeInsets.only(top: AppSpacing.xs),
                             child: Text(
                               S.productSubscriptionReadyLabel,
-                              style: TextStyle(
+                              style: AppFonts.base(context).copyWith(
                                 color: Theme.of(context).colorScheme.primary,
                                 fontWeight: AppFontWeights.semiBold,
                               ),

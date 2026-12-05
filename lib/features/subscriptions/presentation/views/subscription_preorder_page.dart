@@ -344,11 +344,17 @@ class _SubscriptionPreorderPageState extends State<SubscriptionPreorderPage> {
       ),
       if (_loadError != null) ...[
         SizedBox(height: AppSpacing.sm),
-        Text(_loadError!, style: TextStyle(color: AppColor.errorColor)),
+        Text(
+          _loadError!,
+          style: AppFonts.base(context).copyWith(color: AppColor.errorColor),
+        ),
       ],
       if (_submitError != null) ...[
         SizedBox(height: AppSpacing.sm),
-        Text(_submitError!, style: TextStyle(color: AppColor.errorColor)),
+        Text(
+          _submitError!,
+          style: AppFonts.base(context).copyWith(color: AppColor.errorColor),
+        ),
       ],
       SizedBox(height: AppSpacing.md),
       CustomFilledButton(
@@ -437,18 +443,19 @@ class _ProductSelectionTile extends StatelessWidget {
                     product.unavailableReason.isNotEmpty
                         ? product.unavailableReason
                         : S.subscriptionPreorderProductNeedsOptions,
-                    style: TextStyle(color: AppColor.errorColor),
+                    style: AppFonts.base(context)
+                        .copyWith(color: AppColor.errorColor),
                   ),
               ],
             ),
           ),
-          IconButton(
+          CustomIconButton(
             tooltip: S.subscriptionPreorderRemoveOne,
             onPressed: quantity > 0 ? onDecrement : null,
             icon: const Icon(Icons.remove_circle_outline),
           ),
           Text('$quantity'),
-          IconButton(
+          CustomIconButton(
             tooltip: S.subscriptionPreorderAddOne,
             onPressed: canAdd ? onIncrement : null,
             icon: const Icon(Icons.add_circle_outline),

@@ -394,7 +394,7 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
                     padding: EdgeInsets.only(top: AppSpacing.xs),
                     child: Text(
                       S.eventFormReminderHint,
-                      style: TextStyle(fontSize: AppFontSizes.size12),
+                      style: AppFonts.regular12(context),
                     ),
                   ),
                 ),

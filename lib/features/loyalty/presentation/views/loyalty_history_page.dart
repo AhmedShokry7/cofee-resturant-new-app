@@ -55,7 +55,7 @@ class LoyaltyHistoryPage extends StatelessWidget {
                               .loadMoreTransactions(),
                     icon: state.isLoadingMoreTransactions
                         ? SizedBox.square(
-                            dimension: 16,
+                            dimension: AppSpacing.lg,
                             child: CircularProgressIndicator(
                               strokeWidth: AppSizes.px2,
                             ),

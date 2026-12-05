@@ -4,6 +4,7 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/features/profile/data/repositories/account_deletion_repository.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/profile_menu_tile.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// Account deletion belongs with the customer's account details.
 class AccountDeletionTile extends StatefulWidget {
@@ -40,11 +41,11 @@ class _AccountDeletionTileState extends State<AccountDeletionTile> {
         title: Text(S.deleteAccountTitle),
         content: Text(S.deleteAccountConfirmation),
         actions: [
-          TextButton(
+          CustomTextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(S.cancel),
           ),
-          TextButton(
+          CustomTextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(S.deleteAccountTitle),
           ),
@@ -83,7 +84,8 @@ class _AccountDeletionTileState extends State<AccountDeletionTile> {
       label: S.deleteAccountTitle,
       subtitle: _loading ? S.deleteAccountSubmitting : subtitle,
       opensPage: false,
-      onTap: status == 'pending' || status == 'processing' || status == 'completed'
+      onTap:
+          status == 'pending' || status == 'processing' || status == 'completed'
           ? () => ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(subtitle ?? S.deleteAccountPending)),
             )

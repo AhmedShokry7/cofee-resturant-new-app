@@ -4,6 +4,7 @@
 design_system:
   paths:
     - lib/core/theme/**
+    - lib/shared/widgets/custom_btn.dart
 tokens:
   color:
     class: AppColor
@@ -17,3 +18,30 @@ tokens:
   elevation:
     class: AppElevation
     file: lib/core/theme/tokens.dart
+  typography:
+    class: AppFontSizes
+    file: lib/core/theme/typography.dart
+  shadow:
+    class: AppShadows
+    file: lib/core/theme/tokens.dart
+  icon_size:
+    class: AppIconSize
+    file: lib/core/theme/tokens.dart
+exclude:
+  - test/**
+  - build/**
+  - '**/*.g.dart'
+  - '**/*.freezed.dart'
+components:
+  TextButton:
+    replacement: CustomTextButton
+    import: package:new_coffee/shared/widgets/custom_btn.dart
+  FilledButton:
+    replacement: CustomFilledButton
+    import: package:new_coffee/shared/widgets/custom_btn.dart
+  OutlinedButton:
+    replacement: CustomOutlinedButton
+    import: package:new_coffee/shared/widgets/custom_btn.dart
+  IconButton:
+    replacement: CustomIconButton
+    import: package:new_coffee/shared/widgets/custom_btn.dart

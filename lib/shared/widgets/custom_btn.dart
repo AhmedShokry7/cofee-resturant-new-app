@@ -26,12 +26,8 @@ class CustomBtn extends StatelessWidget {
   final String? loadingText;
 
   /// Read at build time so published brand changes repaint primary buttons.
-  static LinearGradient get primaryGradient => LinearGradient(
-    colors: [
-      AppColor.primaryColor,
-      Color.lerp(AppColor.primaryColor, AppColor.whiteColor, 0.18)!,
-    ],
-  );
+  static LinearGradient get primaryGradient =>
+      LinearGradient(colors: [AppColor.primaryColor, AppColor.primaryColorEnd]);
 
   const CustomBtn({
     super.key,
@@ -447,7 +443,26 @@ class CustomIconButton extends StatelessWidget {
     this.visualDensity,
     this.iconSize,
     this.color,
-  }) : variant = _CustomIconButtonVariant.standard;
+  }) : _variant = _CustomIconButtonVariant.standard;
+
+  const CustomIconButton.filled({
+    super.key,
+    required this.onPressed,
+    required this.icon,
+    this.tooltip,
+    this.style,
+    this.focusNode,
+    this.autofocus = false,
+    this.isSelected,
+    this.selectedIcon,
+  }) : onLongPress = null,
+       padding = null,
+       constraints = null,
+       alignment = Alignment.center,
+       visualDensity = null,
+       iconSize = null,
+       color = null,
+       _variant = _CustomIconButtonVariant.filled;
 
   const CustomIconButton.filledTonal({
     super.key,
@@ -466,7 +481,7 @@ class CustomIconButton extends StatelessWidget {
        visualDensity = null,
        iconSize = null,
        color = null,
-       variant = _CustomIconButtonVariant.filledTonal;
+       _variant = _CustomIconButtonVariant.filledTonal;
 
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
@@ -483,11 +498,23 @@ class CustomIconButton extends StatelessWidget {
   final VisualDensity? visualDensity;
   final double? iconSize;
   final Color? color;
-  final _CustomIconButtonVariant variant;
+  final _CustomIconButtonVariant _variant;
 
   @override
   Widget build(BuildContext context) {
-    if (variant == _CustomIconButtonVariant.filledTonal) {
+    if (_variant == _CustomIconButtonVariant.filled) {
+      return IconButton.filled(
+        onPressed: onPressed,
+        tooltip: tooltip,
+        style: style,
+        focusNode: focusNode,
+        autofocus: autofocus,
+        isSelected: isSelected,
+        selectedIcon: selectedIcon,
+        icon: icon,
+      );
+    }
+    if (_variant == _CustomIconButtonVariant.filledTonal) {
       return IconButton.filledTonal(
         onPressed: onPressed,
         tooltip: tooltip,
@@ -517,4 +544,4 @@ class CustomIconButton extends StatelessWidget {
   }
 }
 
-enum _CustomIconButtonVariant { standard, filledTonal }
+enum _CustomIconButtonVariant { standard, filled, filledTonal }

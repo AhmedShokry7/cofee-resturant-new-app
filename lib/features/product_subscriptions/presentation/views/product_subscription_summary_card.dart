@@ -64,7 +64,7 @@ class ProductSubscriptionSummaryCard extends StatelessWidget {
               if (item.pendingRuns.isNotEmpty)
                 Text(
                   S.productSubscriptionReadyLabel,
-                  style: TextStyle(
+                  style: AppFonts.base(context).copyWith(
                     color: Theme.of(context).colorScheme.primary,
                     fontWeight: AppFontWeights.semiBold,
                   ),
@@ -79,7 +79,7 @@ class ProductSubscriptionSummaryCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       S.subscriptionDetailsAction,
-                      style: TextStyle(
+                      style: AppFonts.base(context).copyWith(
                         color: Theme.of(context).colorScheme.primary,
                         fontWeight: AppFontWeights.semiBold,
                       ),

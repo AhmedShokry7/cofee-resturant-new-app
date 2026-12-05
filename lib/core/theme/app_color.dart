@@ -4,26 +4,19 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 ///
 /// Brand colours are the mutable pair: the runtime theme (and the preview
 /// applied at startup) repaints the whole UI through them, so a screen reads
-/// [AppColor.primaryColor] rather than caching a copy of it. Roles the theme
-/// maps onto Material 3 slots are named by their job, not by their hue.
+/// [AppColor.primaryColor] rather than caching a copy of it in either mode.
+/// Theme roles are named by their job, not by their hue.
 class AppColor {
   // Brand
-  static const Color primaryDefault = Color(0xff1D4ED8);
-  static const Color darkPrimaryColor = Color(0xff267660);
-  static Color _lightPrimaryColor = primaryDefault;
-  static Color get primaryColor =>
-      isDarkMode ? darkPrimaryColor : _lightPrimaryColor;
-  static set primaryColor(Color value) => _lightPrimaryColor = value;
+  static const Color primaryDefault = Color(0xff007C63);
+  static Color primaryColor = primaryDefault;
 
-  /// The lighter half of the brand gradient every primary button ends on.
-  static const Color _lightPrimaryColorEnd = Color(0xff2563EB);
-  static Color get primaryColorEnd =>
-      isDarkMode ? darkPrimaryColor : _lightPrimaryColorEnd;
+  /// The darker gradient stop keeps white button labels readable.
+  static Color get primaryColorEnd => primaryColorDeep;
 
   /// The pressed, header and text-on-tint end of the brand.
-  static const Color _lightPrimaryColorDeep = Color(0xff1E40AF);
   static Color get primaryColorDeep =>
-      isDarkMode ? darkPrimaryColor : _lightPrimaryColorDeep;
+      Color.lerp(primaryColor, blackDefault, 0.18)!;
 
   /// The brand at 6% strength: a selected row, a soft chip, a tinted header.
   /// Defined as a dark-aware getter in the neutrals section below.
@@ -42,7 +35,7 @@ class AppColor {
   // فاتح بعد التبديل.
   static bool isDarkMode = false;
 
-  static const _grey = Color(0xff797979);
+  static const _grey = Color(0xff6B6B6B);
   static const _lightGrey = Color(0xffF5F5F5);
   static const _black = Color(0xff000000);
   static const blackDefault = _black;
@@ -51,11 +44,11 @@ class AppColor {
   static Color get lightGreyColor => isDarkMode ? darkCard : _lightGrey;
   static Color get blackColor => isDarkMode ? darkText : _black;
   static const whiteColor = Color(0xffFFFFFF);
+  static const whiteMuted = Color(0xB3FFFFFF);
 
   /// الصف المحدَّد والخلفية الملوّنة الناعمة: في الداكن تصير تظليلاً من لون
   /// العلامة بدل الغاشم الفاتح الذي يصمّ على السطح الداكن.
-  static Color get primarySoft =>
-      isDarkMode ? primaryColor.withAlpha(56) : const Color(0xffEFF6FF);
+  static Color get primarySoft => primaryColor.withAlpha(isDarkMode ? 56 : 24);
 
   static Color borderColor = borderDefault;
 
@@ -73,15 +66,14 @@ class AppColor {
   static Color textPrimary = textPrimaryDefault;
   static Color textSecondary = textSecondaryDefault;
 
-  /// Input text and field icons use one readable shade derived from the
-  /// database-controlled border colour, so the visual editor still controls
-  /// them from the same swatch without leaving them too faint to read.
+  /// Input hints follow the published secondary-text role in light mode and
+  /// the accessible dark-mode secondary role on dark surfaces.
   static Color get inputTextColor =>
-      Color.lerp(borderColor, const Color(0xff000000), 0.35)!;
+      isDarkMode ? darkTextSecondary : textSecondary;
 
   /// الأصل الذي ترجع إليه الأدوار حين يلغيها مستند أو لا مستند: تُكتب مرة واحدة
   /// في هذا الملف، فلا يحفظ قارئ التصميم شاشةً ويسترجعها من ذاكرته.
-  static const Color secondryDefault = Color(0xff033A58);
+  static const Color secondryDefault = Color(0xff007B40);
   static const Color surfaceDefault = Color(0xffF9F9F9);
   static const Color borderDefault = Color(0xffE6E6E6);
   static const Color backgroundDefault = whiteColor;
@@ -109,12 +101,36 @@ class AppColor {
 
   // State
   static const greenDefault = Color.fromARGB(255, 1, 116, 1);
-  static Color get greenColor => isDarkMode ? darkPrimaryColor : greenDefault;
+  static Color get greenColor => isDarkMode ? primaryColor : greenDefault;
 
   /// A completed action, such as an item landing in the cart. The pair is the
   /// same green, ending lighter, that the primary button uses for blue.
   static const Color successColorDeep = Color(0xFF15803D);
   static const Color successColor = Color(0xFF22C55E);
+
+  /// Payment-provider and card-network artwork colors. These are brand marks,
+  /// not application accent roles; keeping them here lets payment widgets use
+  /// the centralized color source without recoloring the providers.
+  static const Color stcPayStart = Color(0xFF5B159A);
+  static const Color stcPayEnd = Color(0xFF3D0878);
+  static const Color stcPayShadow = Color(0x293D0878);
+  static const Color stcPaySoft = Color(0xFFE9D8F7);
+  static const Color stcPayAction = Color(0xFF4B0A86);
+  static const Color stcPayMarkSurface = Color(0x29FFFFFF);
+  static const Color errorSurface = Color(0x14DC2626);
+  static const Color errorBorder = Color(0x3DDC2626);
+  static const Color visaBlue = Color(0xFF1434CB);
+  static const Color visaNavy = Color(0xFF071B5B);
+  static const Color mastercardCharcoal = Color(0xFF303030);
+  static const Color mastercardBlack = Color(0xFF111111);
+  static const Color amexBlue = Color(0xFF2E77BC);
+  static const Color amexNavy = Color(0xFF17466E);
+  static const Color madaPurple = Color(0xFF6B2D91);
+  static const Color madaDeepPurple = Color(0xFF35154F);
+  static const Color discoverCharcoal = Color(0xFF333333);
+  static const Color discoverBlack = Color(0xFF151515);
+  static const Color unionPayRed = Color(0xFFD63435);
+  static const Color unionPayBlue = Color(0xFF163E78);
 
   /// Used for messages that block an action, such as an option combination the
   /// selected branch cannot make. It was missing, so an unavailable product had

@@ -8,6 +8,7 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/startup/app_bootstrap.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// The entry point.
 ///
@@ -81,7 +82,10 @@ class _StartupGateState extends State<StartupGate> {
                     if (_loading)
                       const CircularProgressIndicator()
                     else
-                      const Icon(Icons.cloud_off_outlined, size: 40),
+                      const Icon(
+                        Icons.cloud_off_outlined,
+                        size: AppIconSize.block,
+                      ),
                     const SizedBox(height: AppSpacing.lg),
                     Text(
                       _loading ? S.startupConnecting : S.startupOffline,
@@ -89,7 +93,10 @@ class _StartupGateState extends State<StartupGate> {
                     ),
                     if (!_loading) ...[
                       const SizedBox(height: AppSpacing.lg),
-                      FilledButton(onPressed: _start, child: Text(S.retry)),
+                      CustomFilledButton(
+                        onPressed: _start,
+                        child: Text(S.retry),
+                      ),
                     ],
                   ],
                 ),

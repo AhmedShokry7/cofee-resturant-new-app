@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
 /// Central configuration for every skeleton/shimmer loading widget.
@@ -37,7 +38,7 @@ class Shimmer extends StatefulWidget {
   const Shimmer({
     super.key,
     required this.child,
-    this.period = const Duration(milliseconds: 1500),
+    this.period = MotionTokens.shimmerCycle,
     this.enabled = true,
   });
 

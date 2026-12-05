@@ -21,7 +21,7 @@ class BannerDots extends StatelessWidget {
       children: List.generate(count, (index) {
         final isActive = index == current;
         return AnimatedContainer(
-          duration: MotionTokens.dotMorph,
+          duration: MotionTokens.contentMorph,
           curve: MotionTokens.entranceCurve,
           margin: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
           height: (isActive ? _activeSize : _idleSize),

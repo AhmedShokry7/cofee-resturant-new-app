@@ -222,11 +222,10 @@ TextStyle? _titleStyle(PublishedSection section) {
   final size = section.numberProperty('titleSize');
   final color = _hexColor(section.property('titleColor'));
   if (size == null && color == null) return null;
-  return TextStyle(
-    fontSize: size ?? 18,
-    fontWeight: AppFontWeights.semiBold,
-    color: color,
-  );
+  return AppFonts.inheriting(
+    size: size ?? AppFontSizes.size18,
+    weight: AppFontWeights.semiBold,
+  ).copyWith(color: color);
 }
 
 Color? _hexColor(String? hex) {

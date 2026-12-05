@@ -39,9 +39,9 @@ class AssistantTypingBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const _AssistantBubbleShell(
+    return _AssistantBubbleShell(
       isUser: false,
-      child: Text('…', style: TextStyle(height: AppTextHeights.compact)),
+      child: Text('…', style: AppFonts.leading(AppTextHeights.compact)),
     );
   }
 }

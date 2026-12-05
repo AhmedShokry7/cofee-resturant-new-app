@@ -343,7 +343,7 @@ class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
                       ),
                     if (state.pickupAvailableDays.isNotEmpty &&
                         state.pickupSlots.isEmpty)
-                      TextButton(
+                      CustomTextButton(
                         onPressed: () => cubit.loadPickupSlots(day),
                         child: Text(S.retry),
                       ),

@@ -1,11 +1,12 @@
 # Current Design System — Source-Backed Runtime Specification
 
-This report records checked-in source defaults and state-dependent behavior. It does not infer the live published theme stored outside this checkout. Dimensions are Flutter logical pixels unless noted.
+This report records checked-in source defaults and state-dependent behavior. A read-only public settings query confirmed the live light customer theme on 2026-12-03; the sanitized snapshot is at [published_theme_snapshot.json](../../tools/design_system_catalog/assets/review/published_theme_snapshot.json). Dimensions are Flutter logical pixels unless noted.
 
 ## Color and runtime behavior
 
 - Light primary fallback: `#1D4ED8`; light hover/deep: `#2563EB` / `#1E40AF` (`lib/core/theme/app_color.dart:11-25`). The mutable light primary can be replaced by the published design theme (`lib/features/design/data/design_applier.dart:20-24`).
-- Dark primary: `#267660`. The getter returns this value when dark mode is active; the design applier setter changes only light storage. Source contains no rationale for the blue/green split. The actual published primary is unavailable in this checkout.
+- Dark primary: `#267660`. The getter returns this value when dark mode is active; the design applier setter changes only light storage. Source contains no rationale for the light published green / dark runtime green distinction.
+- Effective published light theme: primary `#007C63`; secondary `#007B40`; background `#F8FAF8`; surface `#FFFFFF`; text `#22332D` / `#07602C`; border `#E3E9E4`; success `#2E7D32`; error `#DC2626`; disabled `#667085`. Brand names read as `غيم وسحب` / `Ghem & Sohob`. No theme record was modified. Dark primary remains the separate source getter `#267660`.
 - Light canvas/card: `#FFFFFF`; surface: `#F9F9F9`; border: `#E6E6E6`; default secondary text: `#797979`. Dark canvas: `#111827`; card/surface: `#1B2432`; primary text: `#F2F4F7`; secondary text: `#AAB3C0`; border: `#3A3A3A`.
 - Source status values include success `#22C55E` / deep `#15803D`, error `#DC2626` / deep `#B91C1C`, unread `#FF3B30`; light skeleton `#E9E9E9` / `#F7F7F7` and dark skeleton surfaces.
 - Input text is interpolated 35% from the active border toward black (`app_color.dart:84`): approximately `#969696` light and `#262626` dark. Computed contrast on the field surfaces is about 2.71:1 and 1.03:1. Secondary `#797979` on white is 4.35:1; on `#F5F5F5` it is 3.99:1. Each is below 4.5:1 for normal text.

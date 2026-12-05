@@ -157,7 +157,7 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(
               S.confirm,
-              style: const TextStyle(color: AppColor.errorColor),
+              style: AppFonts.base(ctx).copyWith(color: AppColor.errorColor),
             ),
           ),
         ],
@@ -556,7 +556,7 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                                     const SizedBox(height: AppSizes.px4),
                                     Text(
                                       event.rejectionReason!,
-                                      style: TextStyle(
+                                      style: AppFonts.base(context).copyWith(
                                         color: Theme.of(context)
                                             .colorScheme
                                             .onErrorContainer,
@@ -601,13 +601,14 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                                               .primary,
                                         ),
                                         const SizedBox(width: AppSizes.px8),
-                                        const Expanded(
+                                        Expanded(
                                           child: Text(
                                             'عرض الفرع',
-                                            style: TextStyle(
-                                              fontWeight:
-                                                  AppFontWeights.semiBold,
-                                            ),
+                                            style: AppFonts.base(context)
+                                                .copyWith(
+                                                  fontWeight:
+                                                      AppFontWeights.semiBold,
+                                                ),
                                           ),
                                         ),
                                         Text(
@@ -964,7 +965,7 @@ class _ReservationsSectionTitle extends StatelessWidget {
           ),
           child: Text(
             '$count',
-            style: TextStyle(
+            style: AppFonts.base(context).copyWith(
               color: Theme.of(context).colorScheme.onPrimaryContainer,
               fontWeight: AppFontWeights.bold,
             ),
