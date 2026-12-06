@@ -1,3 +1,4 @@
+import 'package:admin_app/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -119,7 +120,7 @@ class _ChoiceTile extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontWeight: FontWeight.w600,
+              fontWeight: AppFontWeights.semiBold,
               color: adminHeadingColor(theme),
             ),
           ),
@@ -156,7 +157,7 @@ class _FontTile extends StatelessWidget {
                 Text(
                   font.family,
                   style: TextStyle(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: AppFontWeights.semiBold,
                     color: adminHeadingColor(theme),
                   ),
                 ),

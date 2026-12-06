@@ -1693,19 +1693,23 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
             ),
         if (widget.canManage &&
             (_adminProvider == 'gemini' || _adminProvider == 'openrouter')) ...[
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _providerPolicyReviewed,
-            onChanged: (value) =>
-                setState(() => _providerPolicyReviewed = value ?? false),
-            title: Text(
-              AppLocale.instance.isArabic
-                  ? 'راجعت الشروط أعلاه وأُقرّ بها لهذا المزود والطراز.'
-                  : 'I reviewed and acknowledge the terms above for this provider and model.',
+          Material(
+            color: Colors.transparent,
+            child: CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _providerPolicyReviewed,
+              onChanged: (value) =>
+                  setState(() => _providerPolicyReviewed = value ?? false),
+              title: Text(
+                AppLocale.instance.isArabic
+                    ? 'راجعت الشروط أعلاه وأُقرّ بها لهذا المزود والطراز.'
+                    : 'I reviewed and acknowledge the terms above for this provider and model.',
+              ),
             ),
           ),
           DropdownButtonFormField<String>(
             initialValue: _providerDataClassification,
+            isExpanded: true,
             decoration: InputDecoration(
               labelText: AppLocale.instance.isArabic
                   ? 'تصنيف البيانات المسموح'
@@ -1718,6 +1722,8 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                   AppLocale.instance.isArabic
                       ? 'بيانات اصطناعية فقط'
                       : 'Synthetic data only',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               DropdownMenuItem(
@@ -1726,6 +1732,8 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                   AppLocale.instance.isArabic
                       ? 'مجاميع غير سرية فقط'
                       : 'Non-confidential aggregates only',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],

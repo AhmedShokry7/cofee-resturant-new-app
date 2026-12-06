@@ -96,7 +96,12 @@ class AdminPageHeader extends StatelessWidget {
             return Row(
               children: [
                 Expanded(child: heading),
-                actionRow,
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * .6,
+                  ),
+                  child: actionRow,
+                ),
               ],
             );
           },

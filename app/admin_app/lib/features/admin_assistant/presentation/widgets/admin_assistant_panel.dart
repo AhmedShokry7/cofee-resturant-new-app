@@ -1,3 +1,4 @@
+import 'package:admin_app/core/theme/typography.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -316,7 +317,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
               Text(
                 S.adminAssistantTitle,
                 style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: AppFontWeights.bold,
                 ),
               ),
               Text(
@@ -698,7 +699,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                 child: Text(
                   heading,
                   style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppFontWeights.bold,
                   ),
                 ),
               ),
@@ -1258,7 +1259,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
             toolLabels[result.tool] ??
                 (arabic ? 'بيانات موثقة' : 'Verified data'),
             style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+              fontWeight: AppFontWeights.bold,
             ),
           ),
           for (final entry in scalarMetrics.take(8))
@@ -1345,7 +1346,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
               Text(
                 '${title.value}',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: AppFontWeights.bold,
                 ),
               ),
             for (final entry
@@ -1405,7 +1406,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
             child: Text(
               '$value',
               style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
+                fontWeight: AppFontWeights.semiBold,
               ),
             ),
           ),
@@ -1437,7 +1438,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                 child: Text(
                   '${preview['title'] ?? labels.$1}',
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppFontWeights.bold,
                   ),
                 ),
               ),

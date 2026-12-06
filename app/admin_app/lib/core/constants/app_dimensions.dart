@@ -6,6 +6,7 @@
 //   AppSizes    لأحجام الصناديق والأيقونات (شبكة خطوتها نقطتان)
 // أمّا AppDimensions فتحتوي المقاسات الدلالية لمكون بعينه (حقل، جدول، كارت سجل، صفحة)
 // وتُبنى على العائلات الثلاث كلما تساوي قيمة أحد خطواتها.
+import 'package:flutter/animation.dart';
 
 /// مسافات الحشو والفواصل بين العناصر.
 abstract final class AppSpacing {
@@ -122,6 +123,31 @@ abstract final class AppSizes {
   static const double px48 = 48.0;
   static const double px56 = 56.0;
   static const double px64 = 64.0;
+}
+
+/// مدد ومنحنيات الحركة المعتمدة. الواجهات لا تكتب `Duration` ولا
+/// `Curves` حرفيًا بل تشير إلى هذه الأسماء، كي لا تتباين مكوّنة تكتب
+/// ٢٥٠ وأختها ٣٠٠ لنفس الإحساس.
+abstract final class AppMotion {
+  const AppMotion._();
+
+  /// تلميحات وتفاعلات صغيرة: ظل زر، تغيّر لون سريع.
+  static const Duration fast = Duration(milliseconds: 160);
+
+  /// حركة مكوّن قياسية: فتح قائمة، تبديل حالة.
+  static const Duration normal = Duration(milliseconds: 200);
+
+  /// ظهور وانتقالات تحتاج تنفّسًا: ألواح، إظهار محتوى.
+  static const Duration smooth = Duration(milliseconds: 300);
+
+  /// انتقالات أبطأ قليلًا كالشريط القابل للطيّ.
+  static const Duration deliberate = Duration(milliseconds: 350);
+
+  /// المنحنى المعتمد لمعظم الحركات: يخرج سريعًا ويستقر بنعومة.
+  static const Curve emphasized = Curves.easeOutCubic;
+
+  /// منحنى بسيط للانتقالات القصيرة.
+  static const Curve standard = Curves.easeOut;
 }
 
 /// مقاسات دلالية لمكون بعينه؛ لا رقم هنا يكرر رقمًا في العائلات الثلاث.
@@ -274,9 +300,7 @@ abstract final class AppDimensions {
   static const Duration chartRevealDuration = Duration(milliseconds: 600);
 
   /// مدة ملء حلقة هدف الشهر ورقم نسبتها: أطول قليلًا كي يُقرأ التقدّم لا يُومَض.
-  static const Duration targetRingRevealDuration = Duration(
-    milliseconds: 1200,
-  );
+  static const Duration targetRingRevealDuration = Duration(milliseconds: 1200);
 
   /// الفارق بين بطاقة والتي تليها في الظهور المتدرّج، بالترتيب على الصفحة.
   static const Duration revealStepDelay = Duration(milliseconds: 60);

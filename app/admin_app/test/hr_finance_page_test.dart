@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/hr/finance/domain/models/hr_finance_models.dart';
 import 'package:admin_app/features/hr/finance/domain/repositories/hr_finance_repository.dart';
 import 'package:admin_app/features/hr/finance/presentation/hr_finance_strings.dart';
@@ -124,7 +125,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Layla Ahmed'), findsWidgets);
-    await tester.tap(find.text(HrFinanceStrings.approve).first);
+    final approveButton = find.text(HrFinanceStrings.approve).first;
+    await tester.ensureVisible(approveButton);
+    await tester.pumpAndSettle();
+    await tester.tap(approveButton);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, HrFinanceStrings.save));
     await tester.pumpAndSettle();
@@ -147,9 +151,50 @@ void main() {
 
       expect(find.text(HrFinanceStrings.approve), findsNothing);
       expect(find.text(HrFinanceStrings.reverse), findsNothing);
-      await tester.tap(find.text(HrFinanceStrings.adjustments));
+      await tester.tap(find.widgetWithText(Tab, HrFinanceStrings.adjustments));
       await tester.pumpAndSettle();
       expect(find.text(HrFinanceStrings.reverse), findsNothing);
+      await cubit.close();
+    },
+  );
+
+  testWidgets(
+    'the filter lives in the page header and follows the active tab',
+    (tester) async {
+      final cubit = HrFinanceCubit(repository: _FinanceRepository());
+      await cubit.load();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: HrFinancePage(canManage: true, cubit: cubit)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // زر التصفية في الترويسة بجانب العنوان، لا معلّقًا داخل المحتوى.
+      final filterButton = find.text(S.filterAction);
+      expect(filterButton, findsOneWidget);
+      final filterTop = tester.getTopLeft(filterButton).dy;
+      expect(
+        filterTop,
+        lessThan(tester.getTopLeft(find.byType(TabBar)).dy),
+        reason: 'the filter button lives in the header, above the tabs',
+      );
+
+      // تبويب التسويات يغيّر خيارات الزر معه: خيار من قائمة التسويات فقط.
+      await tester.tap(find.widgetWithText(Tab, HrFinanceStrings.adjustments));
+      await tester.pumpAndSettle();
+      await tester.tap(filterButton);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(HrFinanceStrings.statusName('reversed')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(HrFinanceStrings.statusName('approved')).last);
+      await tester.pumpAndSettle();
+
+      // التصفية فعّالة: التسوية المعلّقة خرجت من القائمة والمعتمدة بقت.
+      expect(find.text(HrFinanceStrings.statusName('pending')), findsNothing);
+      expect(find.text(HrFinanceStrings.statusName('approved')), findsWidgets);
       await cubit.close();
     },
   );

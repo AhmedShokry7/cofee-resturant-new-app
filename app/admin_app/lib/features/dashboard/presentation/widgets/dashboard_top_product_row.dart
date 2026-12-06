@@ -35,7 +35,10 @@ class DashboardTopProductRow extends StatelessWidget {
     final theme = Theme.of(context);
     final openProduct = AdminNavigator.maybeOpenProduct(context);
     final productName = dashboardProductName(product).trim();
-    final canOpenProduct = openProduct != null && productName.isNotEmpty;
+    final canOpenProduct =
+        openProduct != null &&
+        productName.isNotEmpty &&
+        AdminNavigator.maybeCanSelect(context, 'products') != false;
     return Material(
       color: Colors.transparent,
       child: InkWell(

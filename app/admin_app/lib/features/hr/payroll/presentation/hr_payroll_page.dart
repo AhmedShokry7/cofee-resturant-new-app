@@ -1,13 +1,24 @@
+import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/core/utils/formatters.dart';
+import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/hr/payroll/domain/hr_payroll_models.dart';
 import 'package:admin_app/features/hr/payroll/manager/hr_payroll_cubit.dart';
 import 'package:admin_app/features/hr/payroll/manager/hr_payroll_state.dart';
+import 'package:admin_app/shared/widgets/admin_inline_error.dart';
+import 'package:admin_app/shared/widgets/admin_metric_card.dart';
+import 'package:admin_app/shared/widgets/admin_metric_grid.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
+import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
+import 'package:admin_app/shared/widgets/admin_filter_button.dart';
+import 'package:admin_app/shared/widgets/admin_status_badge.dart';
+import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 
@@ -81,19 +92,56 @@ class _HrPayrollPageState extends State<HrPayrollPage> {
                   'مسير شهري موحّد على مستوى الشركة؛ الصرف يُسجّل بعد الدفع الفعلي خارج النظام.',
                   'One consolidated company-wide monthly run. Recording payment follows an external transfer.',
                 ),
+                actions: [
+                  if (widget.canPrepare) ...[
+                    AdminFilterButton<int>(
+                      filter: state.selectedMonth,
+                      options: [
+                        for (var month = 1; month <= 12; month++) month,
+                      ],
+                      optionLabel: _month,
+                      onFilterChanged: (value) {
+                        if (!state.actionBusy) _cubit.selectMonth(value);
+                      },
+                      buttonLabel:
+                          '${_txt('الشهر', 'Month')}: ${_month(state.selectedMonth)}',
+                      buttonIcon: AppIcons.calendar01,
+                    ),
+                    AdminFilterButton<int>(
+                      filter: state.selectedYear,
+                      options: [
+                        for (
+                          var year = DateTime.now().year;
+                          year >= DateTime.now().year - 7;
+                          year--
+                        )
+                          year,
+                      ],
+                      optionLabel: (year) => localizeDigits('$year'),
+                      onFilterChanged: (value) {
+                        if (!state.actionBusy) _cubit.selectYear(value);
+                      },
+                      buttonLabel:
+                          '${_txt('السنة', 'Year')}: ${localizeDigits('${state.selectedYear}')}',
+                      buttonIcon: AppIcons.calendar01,
+                    ),
+                    FilledButton.icon(
+                      onPressed: state.actionBusy ? null : _cubit.loadPreview,
+                      icon: AppIcon(AppIcons.search01, size: 18),
+                      label: Text(_txt('معاينة المسير', 'Preview run')),
+                    ),
+                  ],
+                  if (state.preview == null)
+                    AdminRefreshAction(
+                      busy:
+                          state.status == HrPayrollStatus.loading ||
+                          state.actionBusy,
+                      onRefresh: _cubit.load,
+                    ),
+                ],
               ),
               const SizedBox(height: AppSpacing.md),
-              if (widget.canPrepare) _periodControls(state),
-              if (state.error != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                  child: Text(
-                    state.error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
+              if (state.error != null) AdminInlineError(message: state.error!),
               if (state.preview != null) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Expanded(child: _preview(state.preview!, state.actionBusy)),
@@ -108,65 +156,11 @@ class _HrPayrollPageState extends State<HrPayrollPage> {
     ),
   );
 
-  Widget _periodControls(HrPayrollState state) {
-    final yearNow = DateTime.now().year;
-    final years = [for (var year = yearNow; year >= yearNow - 7; year--) year];
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        SizedBox(
-          width: 145,
-          child: DropdownButtonFormField<int>(
-            initialValue: state.selectedMonth,
-            decoration: InputDecoration(
-              labelText: _txt('الشهر', 'Month'),
-              isDense: true,
-            ),
-            items: [
-              for (var month = 1; month <= 12; month++)
-                DropdownMenuItem(value: month, child: Text(_month(month))),
-            ],
-            onChanged: state.actionBusy
-                ? null
-                : (value) {
-                    if (value != null) _cubit.selectMonth(value);
-                  },
-          ),
-        ),
-        SizedBox(
-          width: 110,
-          child: DropdownButtonFormField<int>(
-            initialValue: state.selectedYear,
-            decoration: InputDecoration(
-              labelText: _txt('السنة', 'Year'),
-              isDense: true,
-            ),
-            items: [
-              for (final year in years)
-                DropdownMenuItem(value: year, child: Text('$year')),
-            ],
-            onChanged: state.actionBusy
-                ? null
-                : (value) {
-                    if (value != null) _cubit.selectYear(value);
-                  },
-          ),
-        ),
-        FilledButton.icon(
-          onPressed: state.actionBusy ? null : _cubit.loadPreview,
-          icon: AppIcon(AppIcons.search01, size: 18),
-          label: Text(_txt('معاينة المسير', 'Preview run')),
-        ),
-      ],
-    );
-  }
-
   Widget _runList(HrPayrollState state) {
     if (state.runs.isEmpty) {
-      return Center(
-        child: Text(_txt('لا توجد مسيرات رواتب بعد', 'No payroll runs yet')),
+      return AdminEmptyState(
+        icon: AppIcons.money01,
+        message: _txt('لا توجد مسيرات رواتب بعد', 'No payroll runs yet'),
       );
     }
     return ListView.separated(
@@ -174,16 +168,31 @@ class _HrPayrollPageState extends State<HrPayrollPage> {
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
       itemBuilder: (context, index) {
         final run = state.runs[index];
-        return Card(
-          margin: EdgeInsets.zero,
-          child: ListTile(
-            leading: const AppIcon(AppIcons.calendar01),
-            title: Text('${_month(run.month)} ${run.year}'),
-            subtitle: Text(
-              '${_status(run.status)} · ${run.count} ${_txt('موظف', 'employees')} · ${_money(run.net)} · ${run.scope == 'brand' ? _txt('النطاق الكامل', 'Full company scope') : _txt('النطاق المسموح', 'Your permitted branch scope')}',
+        return AdminDirectoryPanel(
+          padding: EdgeInsets.zero,
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: const AppIcon(AppIcons.calendar01),
+              title: Text('${_month(run.month)} ${run.year}'),
+              subtitle: Text(
+                '${run.count} ${_txt('موظف', 'employees')} · ${_money(run.net)} · ${run.scope == 'brand' ? _txt('النطاق الكامل', 'Full company scope') : _txt('النطاق المسموح', 'Your permitted branch scope')}',
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AdminStatusBadge(
+                    label: _status(run.status),
+                    color: _runStatusColor(run.status),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  const AppIcon(AppIcons.arrowRight01),
+                ],
+              ),
+              onTap: state.actionBusy ? null : () => _openRun(run),
             ),
-            trailing: const AppIcon(AppIcons.arrowRight01),
-            onTap: state.actionBusy ? null : () => _openRun(run),
           ),
         );
       },
@@ -226,51 +235,59 @@ class _HrPayrollPageState extends State<HrPayrollPage> {
             _txt('حالة المسير الحالي: ', 'Existing run: ') + _status(runStatus),
           ),
         if (preview.missing.isNotEmpty)
-          Card(
-            color: Theme.of(context).colorScheme.errorContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Text(
+          AdminInlineError(
+            message:
                 '${_txt('بيانات ناقصة تمنع احتساب بعض الموظفين', 'Missing data excludes employees from calculation')}: ${preview.missing.map((row) => row['staff_name'] ?? row['reason']).join('، ')}',
-              ),
-            ),
           ),
         const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
+        AdminMetricGrid(
           children: [
-            _metric(
-              _txt('الإجمالي قبل الخصم', 'Gross'),
-              _money(preview.total('gross')),
+            AdminMetricCard(
+              label: _txt('الإجمالي قبل الخصم', 'Gross'),
+              value: _money(preview.total('gross')),
+              icon: AppIcons.money01,
+              iconBackground: AppColor.adminAccentSurface,
+              iconColor: AppColor.adminAccent,
+              compact: true,
             ),
-            _metric(
-              _txt('الخصومات', 'Deductions'),
-              _money(
+            AdminMetricCard(
+              label: _txt('الخصومات', 'Deductions'),
+              value: _money(
                 preview.total('attendance_deduction') +
                     preview.total('other_deductions') +
                     preview.total('advance_planned'),
               ),
+              icon: AppIcons.coins01,
+              iconBackground: AppColor.adminWarningSurface,
+              iconColor: AppColor.adminWarning,
+              compact: true,
             ),
-            _metric(
-              _txt('صافي المعاينة', 'Preview net'),
-              _money(preview.total('net_preview')),
+            AdminMetricCard(
+              label: _txt('صافي المعاينة', 'Preview net'),
+              value: _money(preview.total('net_preview')),
+              icon: AppIcons.wallet01,
+              iconBackground: AppColor.trendPositiveSurface,
+              iconColor: AppColor.trendPositive,
+              compact: true,
             ),
-            _metric(
-              _txt('عدد الموظفين', 'Employees'),
-              '${preview.employees.length}',
+            AdminMetricCard(
+              label: _txt('عدد الموظفين', 'Employees'),
+              value: '${preview.employees.length}',
+              icon: AppIcons.userMultiple,
+              iconBackground: AppColor.adminInfoSurface,
+              iconColor: AppColor.adminInfo,
+              compact: true,
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
         Expanded(
           child: preview.employees.isEmpty
-              ? Center(
-                  child: Text(
-                    _txt(
-                      'لا يوجد موظفون مؤهلون لهذه الفترة',
-                      'No eligible employees for this period',
-                    ),
+              ? AdminEmptyState(
+                  icon: AppIcons.userMultiple,
+                  message: _txt(
+                    'لا يوجد موظفون مؤهلون لهذه الفترة',
+                    'No eligible employees for this period',
                   ),
                 )
               : LayoutBuilder(
@@ -289,8 +306,8 @@ class _HrPayrollPageState extends State<HrPayrollPage> {
     );
   }
 
-  Widget _previewTable(List<HrJson> employees) => Card(
-    margin: EdgeInsets.zero,
+  Widget _previewTable(List<HrJson> employees) => AdminDirectoryPanel(
+    padding: EdgeInsets.zero,
     child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
@@ -318,43 +335,22 @@ class _HrPayrollPageState extends State<HrPayrollPage> {
     ),
   );
 
-  Widget _previewCard(HrJson row) => Card(
-    margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${row['staff_name'] ?? '—'}',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          Text(
-            '${_txt('الأساسي', 'Basic')}: ${_money(row['basic_salary'])} · ${_txt('خصم الحضور', 'Attendance')}: ${_money(row['attendance_deduction'])}',
-          ),
-          Text(
-            '${_txt('السلف', 'Advances')}: ${_money(row['advance_planned'])} · ${_txt('الصافي', 'Net')}: ${_money(row['net_preview'])}',
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _metric(String label, String value) => SizedBox(
-    width: 220,
-    child: Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label),
-            const SizedBox(height: AppSpacing.xs),
-            Text(value, style: Theme.of(context).textTheme.titleMedium),
-          ],
+  Widget _previewCard(HrJson row) => AdminDirectoryPanel(
+    padding: const EdgeInsets.all(AppSpacing.sm),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${row['staff_name'] ?? '—'}',
+          style: Theme.of(context).textTheme.titleSmall,
         ),
-      ),
+        Text(
+          '${_txt('الأساسي', 'Basic')}: ${_money(row['basic_salary'])} · ${_txt('خصم الحضور', 'Attendance')}: ${_money(row['attendance_deduction'])}',
+        ),
+        Text(
+          '${_txt('السلف', 'Advances')}: ${_money(row['advance_planned'])} · ${_txt('الصافي', 'Net')}: ${_money(row['net_preview'])}',
+        ),
+      ],
     ),
   );
 
@@ -461,9 +457,17 @@ class _HrPayrollPageState extends State<HrPayrollPage> {
     return result;
   }
 
+  Color _runStatusColor(String value) => switch (value) {
+    'paid' => AppColor.trendPositive,
+    'approved' => AppColor.adminInfo,
+    'calculated' => AppColor.adminAccent,
+    'cancelled' => AppColor.trendNegative,
+    _ => AppColor.adminMuted,
+  };
+
   String _money(Object? value) {
     final amount = (value as num?)?.toDouble() ?? 0;
-    return '${amount.toStringAsFixed(2)} SAR';
+    return '${localizeDigits(formatAmount(amount))} ${_txt('ر.س', 'SAR')}';
   }
 
   String _month(int month) {
@@ -701,7 +705,7 @@ class _RunDialog extends StatelessWidget {
   }
 
   static String _money(Object? value) =>
-      '${((value as num?)?.toDouble() ?? 0).toStringAsFixed(2)} SAR';
+      '${localizeDigits(formatAmount((value as num?)?.toDouble() ?? 0))} ${AppLocale.instance.isArabic ? 'ر.س' : 'SAR'}';
   static String _month(bool ar, int month) {
     const en = [
       'Jan',
@@ -966,14 +970,7 @@ class _PayrollCorrectionDialogState extends State<_PayrollCorrectionDialog> {
                 },
               ),
             ),
-            if (_error != null)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
+            if (_error != null) AdminInlineError(message: _error!),
           ],
         ),
       ),

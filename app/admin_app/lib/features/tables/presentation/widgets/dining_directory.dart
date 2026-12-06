@@ -84,7 +84,8 @@ class DiningDirectory extends StatefulWidget {
   final ValueChanged<DiningTable> onOpenReservation;
   final ValueChanged<DiningTable> onToggleTable;
   final ValueChanged<DiningTable> onDeleteTable;
-  final Future<void> Function(DiningTable table, double x, double y) onMoveTable;
+  final Future<void> Function(DiningTable table, double x, double y)
+  onMoveTable;
   final ValueChanged<DiningReservation> onEditReservation;
   final ValueChanged<DiningReservation> onSeatReservation;
   final ValueChanged<DiningReservation> onCompleteReservation;
@@ -429,7 +430,8 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
     _positions.removeWhere((id, _) => !ids.contains(id));
   }
 
-  Offset _position(DiningTable table, int index) => _positions[table.id] ??
+  Offset _position(DiningTable table, int index) =>
+      _positions[table.id] ??
       Offset(
         .07 + (index % 4) * .28,
         (.22 + (index ~/ 4) * .2).clamp(.22, .86).toDouble(),
@@ -455,7 +457,9 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
         const nodeWidth = 126.0;
         const nodeHeight = 78.0;
         final width = constraints.maxWidth;
-        final maxLeft = (width - nodeWidth).clamp(1, double.infinity).toDouble();
+        final maxLeft = (width - nodeWidth)
+            .clamp(1, double.infinity)
+            .toDouble();
         const maxTop = mapHeight - nodeHeight;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -491,9 +495,15 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
               clipBehavior: Clip.antiAlias,
               child: Stack(
                 children: [
-                  Positioned.fill(child: CustomPaint(painter: _FloorGridPainter(
-                    color: theme.colorScheme.outlineVariant.withValues(alpha: .5),
-                  ))),
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _FloorGridPainter(
+                        color: theme.colorScheme.outlineVariant.withValues(
+                          alpha: .5,
+                        ),
+                      ),
+                    ),
+                  ),
                   PositionedDirectional(
                     top: 16,
                     start: 18,
@@ -504,7 +514,9 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
                       decoration: BoxDecoration(
                         color: adminTintedSurfaceColor(theme),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: adminControlBorderColor(theme)),
+                        border: Border.all(
+                          color: adminControlBorderColor(theme),
+                        ),
                       ),
                       child: const Text('منطقة التحضير والكاشير'),
                     ),
@@ -518,7 +530,10 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
                       children: [
                         const AppIcon(AppIcons.door01, size: 15),
                         const SizedBox(width: 6),
-                        Text('المدخل', style: TextStyle(color: adminMutedColor(theme))),
+                        Text(
+                          'المدخل',
+                          style: TextStyle(color: adminMutedColor(theme)),
+                        ),
                       ],
                     ),
                   ),
@@ -551,7 +566,8 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
     double nodeWidth,
   ) {
     final theme = Theme.of(context);
-    final busy = table.status == DiningTableStatus.occupied ||
+    final busy =
+        table.status == DiningTableStatus.occupied ||
         table.status == DiningTableStatus.reserved;
     final accent = busy ? AppColor.adminWarning : AppColor.adminAccent;
     return Positioned(
@@ -586,7 +602,10 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
                 borderRadius: BorderRadius.circular(
                   table.area == DiningArea.privateRoom ? 14 : 28,
                 ),
-                border: Border.all(color: accent.withValues(alpha: .7), width: 1.5),
+                border: Border.all(
+                  color: accent.withValues(alpha: .7),
+                  width: 1.5,
+                ),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

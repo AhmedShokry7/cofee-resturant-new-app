@@ -165,11 +165,7 @@ class _TablesPageState extends State<TablesPage> {
     }
   }
 
-  Future<void> _moveTableOnPlan(
-    DiningTable table,
-    double x,
-    double y,
-  ) async {
+  Future<void> _moveTableOnPlan(DiningTable table, double x, double y) async {
     if (!widget.canManage) return;
     final outcome = await _cubit.setTableLayoutPosition(table.id, x, y);
     if (!mounted || outcome == DiningTableMutationOutcome.success) return;

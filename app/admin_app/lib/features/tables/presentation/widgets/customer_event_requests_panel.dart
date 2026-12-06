@@ -1,3 +1,4 @@
+import 'package:admin_app/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/models/dining_enums.dart';
 import 'package:admin_app/core/models/dining_table.dart';
@@ -154,7 +155,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                              ?.copyWith(fontWeight: AppFontWeights.bold),
                         ),
                       ],
                     ),
@@ -185,7 +186,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
                     S.eventDetailsTitle,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: colors.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: AppFontWeights.bold,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -338,7 +339,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
                   : S.eventPrepareForUpcoming,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                 color: isSoon ? colors.error : colors.primary,
-                fontWeight: FontWeight.w700,
+                fontWeight: AppFontWeights.bold,
               ),
             ),
           ),
@@ -662,7 +663,7 @@ class _RequestStatusBadge extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall
-            ?.copyWith(color: color, fontWeight: FontWeight.w700),
+            ?.copyWith(color: color, fontWeight: AppFontWeights.bold),
       ),
     );
   }
@@ -708,7 +709,7 @@ class _RequestDetailLine extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.end,
               style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
+                fontWeight: AppFontWeights.semiBold,
               ),
             ),
           ),
@@ -757,7 +758,7 @@ class _CustomerSummary extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppFontWeights.bold,
                   ),
                 ),
               ],
@@ -854,8 +855,10 @@ class _OfferSummary extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             amount,
-            style: Theme.of(context).textTheme.titleSmall
-                ?.copyWith(color: colors.primary, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: colors.primary,
+              fontWeight: AppFontWeights.bold,
+            ),
           ),
         ],
       ),
@@ -1053,7 +1056,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: AppFontWeights.bold,
                           ),
                         ),
                         Text(
@@ -1237,7 +1240,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
   Widget _sectionTitle(BuildContext context, String title) => Text(
     title,
     style: Theme.of(context).textTheme.titleSmall
-        ?.copyWith(fontWeight: FontWeight.w700),
+        ?.copyWith(fontWeight: AppFontWeights.bold),
   );
 
   Widget _infoGrid(List<Widget> tiles) => LayoutBuilder(
@@ -1325,7 +1328,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: AppColor.whiteColor,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: AppFontWeights.bold,
                           ),
                         ),
                         if (capacity != null)
@@ -1405,7 +1408,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: AppFontWeights.bold,
                         ),
                       ),
                       Text(
@@ -1477,7 +1480,7 @@ class _InfoTile extends StatelessWidget {
                 Text(
                   value,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: AppFontWeights.semiBold,
                   ),
                 ),
               ],

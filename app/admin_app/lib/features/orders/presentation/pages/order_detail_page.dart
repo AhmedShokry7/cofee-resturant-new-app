@@ -18,6 +18,7 @@ class OrderDetailsPage extends StatefulWidget {
     this.cubit,
     this.navigationOrders = const [],
     this.canManage = true,
+    this.canManageDelivery = false,
   });
 
   final AdminOrder order;
@@ -26,6 +27,7 @@ class OrderDetailsPage extends StatefulWidget {
 
   /// False for a role that may read orders but not change them.
   final bool canManage;
+  final bool canManageDelivery;
 
   @override
   State<OrderDetailsPage> createState() => _OrderDetailsPageState();
@@ -112,6 +114,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                         ),
                         child: OrderDetailBody(
                           controller: _controller,
+                          canManageDelivery: widget.canManageDelivery,
                           navigationOrders: widget.navigationOrders,
                           onSelectOrder: _selectOrder,
                           onStatusChanged: (value) =>

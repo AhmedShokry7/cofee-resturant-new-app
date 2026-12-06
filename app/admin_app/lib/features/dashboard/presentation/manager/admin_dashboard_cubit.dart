@@ -25,13 +25,17 @@ class AdminDashboardCubit extends Cubit<AdminDashboardState> {
 
   final LoadDashboardMetricsUseCase _loadMetrics;
   final SaveRevenueTargetUseCase _saveTarget;
+  int _loadRequest = 0;
 
   Future<void> load() async {
+    if (isClosed) return;
+    final request = ++_loadRequest;
     emit(
       state.copyWith(status: AdminDashboardStatus.loading, clearError: true),
     );
     try {
       final metrics = await _loadMetrics();
+      if (isClosed || request != _loadRequest) return;
       emit(
         state.copyWith(
           status: AdminDashboardStatus.ready,
@@ -40,6 +44,7 @@ class AdminDashboardCubit extends Cubit<AdminDashboardState> {
         ),
       );
     } catch (error) {
+      if (isClosed || request != _loadRequest) return;
       emit(
         state.copyWith(
           status: AdminDashboardStatus.failure,
@@ -57,6 +62,7 @@ class AdminDashboardCubit extends Cubit<AdminDashboardState> {
 
   /// يحفظ الهدف ثم يعيد القراءة، ويرجع `true` حين نجح الحفظ.
   Future<bool> saveRevenueTarget(double? value) async {
+    if (isClosed) return false;
     emit(
       state.copyWith(
         targetStatus: AdminDashboardTargetStatus.saving,
@@ -66,6 +72,7 @@ class AdminDashboardCubit extends Cubit<AdminDashboardState> {
     try {
       await _saveTarget(value);
     } catch (error) {
+      if (isClosed) return false;
       emit(
         state.copyWith(
           targetStatus: AdminDashboardTargetStatus.failure,
@@ -74,6 +81,7 @@ class AdminDashboardCubit extends Cubit<AdminDashboardState> {
       );
       return false;
     }
+    if (isClosed) return false;
     emit(state.copyWith(targetStatus: AdminDashboardTargetStatus.idle));
     await load();
     return true;

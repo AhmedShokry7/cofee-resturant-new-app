@@ -207,104 +207,116 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
             _EventRequestSection.upcoming => upcomingRequests,
             _EventRequestSection.archive => archivedRequests,
           };
-          return AdminPageFrame(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AdminPageHeader(
-                    title: S.eventRequests,
-                    subtitle: S.eventRequestsSubtitle,
-                    footer: widget.canManage
-                        ? null
-                        : AdminReadOnlyHint(message: S.eventRequestsReadOnly),
+          final pageContent = <Widget>[
+            AdminPageHeader(
+              title: S.eventRequests,
+              subtitle: S.eventRequestsSubtitle,
+              footer: widget.canManage
+                  ? null
+                  : AdminReadOnlyHint(message: S.eventRequestsReadOnly),
+            ),
+            if (state.loadFailure != null) ...[
+              const SizedBox(height: AppSizes.px8),
+              AdminInlineError(
+                message: diningLoadErrorMessage(state.loadFailure),
+                onRetry: _cubit.refresh,
+              ),
+            ],
+            const SizedBox(height: AppSizes.px14),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 540;
+                return Container(
+                  key: const Key('event-request-sections'),
+                  height: 52,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 3,
+                    vertical: 1,
                   ),
-                  if (state.loadFailure != null) ...[
-                    const SizedBox(height: AppSizes.px8),
-                    AdminInlineError(
-                      message: diningLoadErrorMessage(state.loadFailure),
-                      onRetry: _cubit.refresh,
+                  decoration: BoxDecoration(
+                    color: AppColor.lightGreyColor,
+                    border: Border.all(color: AppColor.adminControlBorder),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    children: [
+                      _sectionTab(
+                        keyName: 'event-request-review',
+                        label:
+                            '${S.eventRequestsReview} (${reviewRequests.length})',
+                        icon: AppIcons.clipboard,
+                        selected: _section == _EventRequestSection.review,
+                        compact: compact,
+                        onTap: () => setState(
+                          () => _section = _EventRequestSection.review,
+                        ),
+                      ),
+                      _sectionTab(
+                        keyName: 'event-request-upcoming',
+                        label:
+                            '${S.eventRequestsUpcoming} (${upcomingRequests.length})',
+                        icon: AppIcons.calendar01,
+                        selected: _section == _EventRequestSection.upcoming,
+                        compact: compact,
+                        onTap: () => setState(
+                          () => _section = _EventRequestSection.upcoming,
+                        ),
+                      ),
+                      _sectionTab(
+                        keyName: 'event-request-archive',
+                        label:
+                            '${S.eventRequestsArchive} (${archivedRequests.length})',
+                        icon: AppIcons.archive,
+                        selected: _section == _EventRequestSection.archive,
+                        compact: compact,
+                        onTap: () => setState(
+                          () => _section = _EventRequestSection.archive,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: AppSizes.px14),
+          ];
+          final requestsPanel = CustomerEventRequestsPanel(
+            key: ValueKey(_section),
+            requests: visibleRequests,
+            emptyMessage: switch (_section) {
+              _EventRequestSection.review => S.eventRequestsEmpty,
+              _EventRequestSection.upcoming => S.eventRequestsUpcomingEmpty,
+              _EventRequestSection.archive => S.eventRequestsArchiveEmpty,
+            },
+            tables: state.tables,
+            canManage: widget.canManage,
+            onOffer: _cubit.offerEventRequest,
+            onReject: _cubit.rejectEventRequest,
+            onDelete: _cubit.deleteEventRequest,
+          );
+          return AdminPageFrame(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (!constraints.hasBoundedHeight) {
+                  return SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [...pageContent, requestsPanel],
+                    ),
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...pageContent,
+                    Expanded(
+                      child: visibleRequests.isEmpty
+                          ? requestsPanel
+                          : SingleChildScrollView(child: requestsPanel),
                     ),
                   ],
-                  const SizedBox(height: AppSizes.px14),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final compact = constraints.maxWidth < 540;
-                      return Container(
-                        key: const Key('event-request-sections'),
-                        height: 52,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 3,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColor.lightGreyColor,
-                          border: Border.all(
-                            color: AppColor.adminControlBorder,
-                          ),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Row(
-                          children: [
-                            _sectionTab(
-                              keyName: 'event-request-review',
-                              label:
-                                  '${S.eventRequestsReview} (${reviewRequests.length})',
-                              icon: AppIcons.clipboard,
-                              selected: _section == _EventRequestSection.review,
-                              compact: compact,
-                              onTap: () => setState(
-                                () => _section = _EventRequestSection.review,
-                              ),
-                            ),
-                            _sectionTab(
-                              keyName: 'event-request-upcoming',
-                              label:
-                                  '${S.eventRequestsUpcoming} (${upcomingRequests.length})',
-                              icon: AppIcons.calendar01,
-                              selected:
-                                  _section == _EventRequestSection.upcoming,
-                              compact: compact,
-                              onTap: () => setState(
-                                () => _section = _EventRequestSection.upcoming,
-                              ),
-                            ),
-                            _sectionTab(
-                              keyName: 'event-request-archive',
-                              label:
-                                  '${S.eventRequestsArchive} (${archivedRequests.length})',
-                              icon: AppIcons.archive,
-                              selected:
-                                  _section == _EventRequestSection.archive,
-                              compact: compact,
-                              onTap: () => setState(
-                                () => _section = _EventRequestSection.archive,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: AppSizes.px14),
-                  CustomerEventRequestsPanel(
-                    key: ValueKey(_section),
-                    requests: visibleRequests,
-                    emptyMessage: switch (_section) {
-                      _EventRequestSection.review => S.eventRequestsEmpty,
-                      _EventRequestSection.upcoming =>
-                        S.eventRequestsUpcomingEmpty,
-                      _EventRequestSection.archive =>
-                        S.eventRequestsArchiveEmpty,
-                    },
-                    tables: state.tables,
-                    canManage: widget.canManage,
-                    onOffer: _cubit.offerEventRequest,
-                    onReject: _cubit.rejectEventRequest,
-                    onDelete: _cubit.deleteEventRequest,
-                  ),
-                ],
-              ),
+                );
+              },
             ),
           );
         },

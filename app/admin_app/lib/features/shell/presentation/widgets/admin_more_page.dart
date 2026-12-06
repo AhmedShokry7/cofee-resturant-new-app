@@ -98,7 +98,7 @@ class _SectionLabel extends StatelessWidget {
       child: Text(
         title,
         style: TextStyle(
-          fontSize: 13,
+          fontSize: AppFontSizes.size13,
           fontWeight: AppFontWeights.semiBold,
           color: dark ? AppColor.darkText : AppColor.adminHeading,
         ),
@@ -209,7 +209,7 @@ class _DestinationCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: AppFontSizes.size12_5,
                   fontWeight: AppFontWeights.semiBold,
                   color: dark ? AppColor.darkText : AppColor.adminHeading,
                 ),
@@ -220,7 +220,7 @@ class _DestinationCard extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 10, color: muted),
+                style: TextStyle(fontSize: AppFontSizes.size10, color: muted),
               ),
             ],
           ),
@@ -262,7 +262,9 @@ class _DestinationCard extends StatelessWidget {
       'appSettings' =>
         ar ? 'الرابط، الشعار، النسهم، العملة' : 'Links, logo, currency & tax',
       'appearance' =>
-        ar ? 'الثيمات وأنواع الخطوط في اللوحة' : 'Themes and fonts of the dashboard',
+        ar
+            ? 'الثيمات وأنواع الخطوط في اللوحة'
+            : 'Themes and fonts of the dashboard',
       'coupons' => ar ? 'كوبونات الخصم' : 'Discount coupons',
       'banners' => ar ? 'بانرات تطبيق العميل' : 'Customer app banners',
       'loyalty' => ar ? 'نقاط الولاء والبرامج' : 'Loyalty program',

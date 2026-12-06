@@ -1,3 +1,4 @@
+import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -9,7 +10,11 @@ import 'package:admin_app/features/hr/leave/domain/models/hr_leave_models.dart';
 import 'package:admin_app/features/hr/leave/presentation/hr_leave_strings.dart';
 import 'package:admin_app/features/hr/leave/presentation/manager/hr_leave_cubit.dart';
 import 'package:admin_app/features/hr/leave/presentation/manager/hr_leave_state.dart';
+import 'package:admin_app/shared/widgets/admin_inline_error.dart';
+import 'package:admin_app/shared/widgets/admin_labeled_value.dart';
+import 'package:admin_app/shared/widgets/admin_status_badge.dart';
 import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
+import 'package:admin_app/shared/widgets/admin_filter_button.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
@@ -73,6 +78,26 @@ class _HrLeavePageState extends State<HrLeavePage> {
                 title: HrLeaveStrings.title,
                 subtitle: HrLeaveStrings.subtitle,
                 actions: [
+                  AdminFilterButton<String?>(
+                    filter: state.filterStatus,
+                    allLabel: HrLeaveStrings.all,
+                    allValue: null,
+                    options: const [
+                      'pending',
+                      'approved',
+                      'rejected',
+                      'cancelled',
+                    ],
+                    optionLabel: (value) => _statusLabel(value ?? 'pending'),
+                    onFilterChanged: (value) => _cubit.filter(value),
+                    filterLabel: HrLeaveStrings.filter,
+                    hasActiveFilter: state.filterStatus != null,
+                    onClearFilter: () => _cubit.filter(null),
+                  ),
+                  AdminRefreshAction(
+                    busy: state.status == HrLeaveStatus.loading,
+                    onRefresh: () => _cubit.load(status: state.filterStatus),
+                  ),
                   if (widget.canManageTypes)
                     OutlinedButton.icon(
                       onPressed: () => _showTypes(context, state.types),
@@ -82,55 +107,16 @@ class _HrLeavePageState extends State<HrLeavePage> {
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-              AdminDirectoryPanel(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String?>(
-                        initialValue: state.filterStatus,
-                        decoration: InputDecoration(
-                          labelText: HrLeaveStrings.filter,
-                          isDense: true,
-                        ),
-                        items: [
-                          DropdownMenuItem<String?>(
-                            value: null,
-                            child: Text(HrLeaveStrings.all),
-                          ),
-                          for (final status in const [
-                            'pending',
-                            'approved',
-                            'rejected',
-                            'cancelled',
-                          ])
-                            DropdownMenuItem<String?>(
-                              value: status,
-                              child: Text(_statusLabel(status)),
-                            ),
-                        ],
-                        onChanged: (value) => _cubit.filter(value),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    IconButton(
-                      tooltip: S.refresh,
-                      onPressed: () => _cubit.load(status: state.filterStatus),
-                      icon: const AppIcon(AppIcons.refresh),
-                    ),
-                  ],
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  HrLeaveStrings.requestCount(state.requests.length),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: AppColor.adminMuted),
                 ),
               ),
               if (state.errorMessage != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Text(
-                    state.errorMessage!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
+                AdminInlineError(message: state.errorMessage!),
               const SizedBox(height: AppSpacing.md),
               Expanded(
                 child: state.requests.isEmpty
@@ -255,14 +241,14 @@ class _LeaveRequestCard extends StatelessWidget {
               ),
               _StatusChip(status: request.status),
               if (!request.isPaid)
-                Chip(
-                  label: Text(HrLeaveStrings.unpaid),
-                  visualDensity: VisualDensity.compact,
+                AdminStatusBadge(
+                  label: HrLeaveStrings.unpaid,
+                  color: AppColor.adminMuted,
                 ),
               if (request.supportingDocument != null)
-                Chip(
-                  label: Text(HrLeaveStrings.supportingDocument),
-                  visualDensity: VisualDensity.compact,
+                AdminStatusBadge(
+                  label: HrLeaveStrings.supportingDocument,
+                  color: AppColor.adminMuted,
                 ),
             ],
           ),
@@ -276,39 +262,53 @@ class _LeaveRequestCard extends StatelessWidget {
             spacing: AppSpacing.lg,
             runSpacing: AppSpacing.xs,
             children: [
-              _LabeledValue(
-                HrLeaveStrings.period,
-                '${_date(request.startsOn)} – ${_date(request.endsOn)}',
+              AdminLabeledValue(
+                label: HrLeaveStrings.period,
+                child: Text(
+                  '${_date(request.startsOn)} – ${_date(request.endsOn)}',
+                ),
               ),
-              _LabeledValue(HrLeaveStrings.days, '${request.days}'),
+              AdminLabeledValue(
+                label: HrLeaveStrings.days,
+                child: Text('${request.days}'),
+              ),
               if (request.createdAtLocal != null)
-                _LabeledValue(S.createdAt, request.createdAtLocal!),
+                AdminLabeledValue(
+                  label: S.createdAt,
+                  child: Text(request.createdAtLocal!),
+                ),
             ],
           ),
           if (request.reason.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.xs),
-            _LabeledValue(HrLeaveStrings.reason, request.reason),
+            AdminLabeledValue(
+              label: HrLeaveStrings.reason,
+              child: Text(request.reason),
+            ),
           ],
           if (request.reviewNote != null) ...[
             const SizedBox(height: AppSpacing.xs),
-            _LabeledValue(HrLeaveStrings.reviewNote, request.reviewNote!),
+            AdminLabeledValue(
+              label: HrLeaveStrings.reviewNote,
+              child: Text(request.reviewNote!),
+            ),
           ],
           if (balance != null) ...[
             const SizedBox(height: AppSpacing.sm),
             Wrap(
               spacing: AppSpacing.lg,
               children: [
-                _LabeledValue(
-                  HrLeaveStrings.entitled,
-                  '${balance['entitled_days'] ?? 0}',
+                AdminLabeledValue(
+                  label: HrLeaveStrings.entitled,
+                  child: Text('${balance['entitled_days'] ?? 0}'),
                 ),
-                _LabeledValue(
-                  HrLeaveStrings.used,
-                  '${balance['used_days'] ?? 0}',
+                AdminLabeledValue(
+                  label: HrLeaveStrings.used,
+                  child: Text('${balance['used_days'] ?? 0}'),
                 ),
-                _LabeledValue(
-                  HrLeaveStrings.remaining,
-                  '${balance['remaining_days'] ?? 0}',
+                AdminLabeledValue(
+                  label: HrLeaveStrings.remaining,
+                  child: Text('${balance['remaining_days'] ?? 0}'),
                 ),
               ],
             ),
@@ -355,40 +355,22 @@ class _LeaveRequestCard extends StatelessWidget {
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 }
 
-class _LabeledValue extends StatelessWidget {
-  const _LabeledValue(this.label, this.value);
-  final String label;
-  final String value;
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(label, style: Theme.of(context).textTheme.labelMedium),
-      Text(value),
-    ],
-  );
-}
-
 class _StatusChip extends StatelessWidget {
   const _StatusChip({required this.status});
   final String status;
   @override
-  Widget build(BuildContext context) {
-    final color = switch (status) {
-      'approved' => AppColor.adminAccent,
-      'rejected' => Theme.of(context).colorScheme.error,
-      'cancelled' => Theme.of(context).disabledColor,
-      _ => Theme.of(context).colorScheme.tertiary,
-    };
-    return Chip(
-      label: Text(_statusLabel(status)),
-      side: BorderSide(color: color.withValues(alpha: .3)),
-      backgroundColor: color.withValues(alpha: .08),
-      visualDensity: VisualDensity.compact,
-    );
-  }
+  Widget build(BuildContext context) => AdminStatusBadge(
+    label: _statusLabel(status),
+    color: _statusColor(status),
+  );
 }
+
+Color _statusColor(String status) => switch (status) {
+  'approved' => AppColor.trendPositive,
+  'rejected' => AppColor.trendNegative,
+  'cancelled' => AppColor.adminMuted,
+  _ => AppColor.adminWarning,
+};
 
 String _statusLabel(String status) => switch (status) {
   'approved' => HrLeaveStrings.approved,

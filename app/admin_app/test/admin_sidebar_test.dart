@@ -7,7 +7,6 @@ import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/shell/presentation/models/admin_destinations.dart';
-import 'package:admin_app/features/shell/presentation/widgets/admin_more_page.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_sidebar.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_sidebar_item.dart';
 
@@ -214,6 +213,7 @@ void main() {
         'orders',
         'pos',
         'kitchen',
+        'delivery',
         'tables',
         'eventRequests',
         'products',
@@ -287,7 +287,8 @@ void main() {
       expect(destination.section, isNotNull, reason: destination.id);
       if (destination.id != 'dashboard' &&
           destination.id != 'orders' &&
-          destination.id != 'visualEditor') {
+          destination.id != 'visualEditor' &&
+          destination.id != 'appearance') {
         expect(destination.tables, isNotEmpty, reason: destination.id);
       }
     }

@@ -124,7 +124,7 @@ class _PaymentPageState extends State<PaymentPage> {
                 AdminPageHeader(
                   title: _financeView ? S.financeInvoices : S.payments,
                   subtitle: _financeView
-                      ? S.financeTaxSummary
+                      ? S.financeDescription
                       : S.paymentsDescription,
                   actions: [
                     if (!_financeView)

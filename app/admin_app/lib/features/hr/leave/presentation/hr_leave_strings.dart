@@ -8,6 +8,8 @@ abstract final class HrLeaveStrings {
       : 'Review requests and manage leave types and balances in your scope.';
   static String get filter => _ar ? 'حالة الطلب' : 'Request status';
   static String get all => _ar ? 'كل الطلبات' : 'All requests';
+  static String requestCount(int value) =>
+      _ar ? '$value طلب' : '$value requests';
   static String get pending => _ar ? 'بانتظار المراجعة' : 'Pending';
   static String get approved => _ar ? 'موافق عليها' : 'Approved';
   static String get rejected => _ar ? 'مرفوضة' : 'Rejected';

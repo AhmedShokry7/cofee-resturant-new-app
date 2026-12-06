@@ -1,12 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/navigation/admin_navigator.dart';
-import 'package:admin_app/core/theme/app_icons.dart';
-import 'package:admin_app/shared/widgets/admin_surface.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
-import 'package:admin_app/shared/widgets/app_icon.dart';
+import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 
 /// زر العمل الأخضر في زاوية ترويسة اللوحة.
 ///
@@ -24,7 +21,11 @@ class DashboardAddProductButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final select = AdminNavigator.maybeOf(context);
-    if (!canAdd || select == null) return const SizedBox.shrink();
+    if (!canAdd ||
+        select == null ||
+        AdminNavigator.maybeCanSelect(context, 'products') == false) {
+      return const SizedBox.shrink();
+    }
     return AdminCreateButton(
       key: const Key('dashboard-add-product'),
       label: S.addProduct,
@@ -33,10 +34,8 @@ class DashboardAddProductButton extends StatelessWidget {
   }
 }
 
-/// إعادة قراءة اللوحة، بأيقونة لا بزرٍّ ممتلئ.
-///
-/// التحديث فعلٌ ثانوي واحد، فلا يستحق أن ينافس أرقام اللوحة على النظر؛ ودوّارة
-/// الاستبدال تخبر أن القراءة جارية بدل أن تُعطَّل اليد بلا خبر.
+/// إعادة قراءة اللوحة — الزر المشترك [AdminRefreshAction] نفسه بمفتاح
+/// الاختبار القديم، فاللوحة لا تملك تنفيذًا خاصًا.
 class DashboardRefreshButton extends StatelessWidget {
   const DashboardRefreshButton({
     super.key,
@@ -48,27 +47,9 @@ class DashboardRefreshButton extends StatelessWidget {
   final VoidCallback onRefresh;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return IconButton(
-      key: const Key('dashboard-refresh'),
-      tooltip: S.refresh,
-      onPressed: refreshing ? null : onRefresh,
-      style: IconButton.styleFrom(
-        fixedSize: const Size(AppSizes.px36, AppSizes.px36),
-        backgroundColor: adminTintedSurfaceColor(theme),
-      ),
-      icon: refreshing
-          ? const SizedBox(
-              width: AppSizes.px16,
-              height: AppSizes.px16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : AppIcon(
-              AppIcons.refresh,
-              size: AppSizes.px18,
-              color: adminBodyColor(theme),
-            ),
-    );
-  }
+  Widget build(BuildContext context) => AdminRefreshAction(
+    key: const Key('dashboard-refresh'),
+    busy: refreshing,
+    onRefresh: onRefresh,
+  );
 }

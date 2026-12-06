@@ -57,6 +57,9 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   void didUpdateWidget(DashboardPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.searchController, widget.searchController)) {
+      oldWidget.searchController.bind(null);
+    }
     widget.searchController.bind(_cubit.search);
   }
 

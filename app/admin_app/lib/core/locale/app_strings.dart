@@ -623,6 +623,8 @@ class S {
   static String get save => _ar ? 'حفظ' : 'Save';
   static String get edit => _ar ? 'تعديل' : 'Edit';
   static String get delete => _ar ? 'حذف' : 'Delete';
+  static String get confirmDeletionTitle =>
+      _ar ? 'تأكيد الحذف' : 'Confirm deletion';
   static String get archive => _ar ? 'أرشفة' : 'Archive';
   static String get restore => _ar ? 'استعادة' : 'Restore';
 
@@ -1149,11 +1151,30 @@ class S {
   static String get hrDashboardSubtitle => _ar
       ? 'مؤشرات الموارد البشرية والمهام المعلقة ضمن صلاحياتك.'
       : 'HR metrics and pending work within your permissions.';
+  static String get hrPeopleOverview =>
+      _ar ? 'ملخص الموظفين' : 'People overview';
+  static String get hrAttendanceOverview =>
+      _ar ? 'ملخص الحضور اليوم' : 'Today’s attendance';
+  static String get hrPendingOverview => _ar ? 'مهام معلقة' : 'Pending work';
+  static String get hrFinanceOverview =>
+      _ar ? 'الملخص المالي' : 'Finance overview';
+  static String get hrAttendanceOverviewSubtitle => _ar
+      ? 'تابع سجلات الدوام وحالات التأخير والتصحيحات المعلقة للفترة المحددة.'
+      : 'Track attendance sessions, late arrivals, and pending corrections for the selected period.';
+  static String get hrDashboardBranchHint => _ar
+      ? 'اختر الفرع لعرض مؤشرات فريقه.'
+      : 'Choose a branch to view its team metrics.';
+  static String get hrAttendanceFilters =>
+      _ar ? 'الفترة والفرع' : 'Period and branch';
+  static String get hrLateSessions => _ar ? 'حالات تأخير' : 'Late arrivals';
+  static String get hrAttendanceClosed => _ar ? 'انتهى الدوام' : 'Completed';
   static String get hrTotalEmployees =>
       _ar ? 'إجمالي الموظفين' : 'Total employees';
   static String get hrActiveEmployees => _ar ? 'على رأس العمل' : 'Active';
   static String get hrProbationEmployees => _ar ? 'فترة التجربة' : 'Probation';
   static String get hrOnLeaveEmployees => _ar ? 'في إجازة' : 'On leave';
+  static String get hrTerminatedEmployees =>
+      _ar ? 'منتهية خدمتهم' : 'Terminated';
   static String get hrScheduledToday =>
       _ar ? 'مجدولون اليوم' : 'Scheduled today';
   static String get hrPresentToday => _ar ? 'حضروا اليوم' : 'Present today';
@@ -1173,10 +1194,17 @@ class S {
       _ar ? 'رصيد السلف القائم' : 'Outstanding advances';
   static String get hrOpenDiscrepancies =>
       _ar ? 'فروقات مفتوحة' : 'Open discrepancies';
+  static String get hrOpenDiscrepancyAmount =>
+      _ar ? 'قيمة الفروقات المفتوحة' : 'Open discrepancy amount';
   static String get hrPayrollCurrentPeriod =>
       _ar ? 'مسير الفترة الحالية' : 'Current payroll run';
   static String get hrNoPayrollRun =>
       _ar ? 'لم يُنشأ مسير للفترة الحالية' : 'No run for the current period';
+  static String get hrPayrollPeriod => _ar ? 'الفترة' : 'Period';
+  static String get hrPayrollStatus => _ar ? 'حالة المسير' : 'Run status';
+  static String get hrPayrollStatements =>
+      _ar ? 'عدد كشوف الرواتب' : 'Statements';
+  static String get hrPayrollNetTotal => _ar ? 'صافي الرواتب' : 'Net payroll';
   static String get hrDashboardNoMetrics => _ar
       ? 'لا تتوفر مؤشرات للعرض بالصلاحيات الحالية.'
       : 'No metrics are available for your current permissions.';
@@ -1317,7 +1345,67 @@ class S {
       : 'The print dialog could not be opened. Please try again.';
 
   static String get financeInvoices => _ar ? 'الفواتير' : 'Invoices';
+  static String get financeInvoiceRegister =>
+      _ar ? 'سجل الفواتير' : 'Invoice register';
+  static String get financeInvoicesDescription => _ar
+      ? 'راجع الفواتير الضريبية المرتبطة بالطلبات، وابحث عن تفاصيلها ونزّل مستنداتها.'
+      : 'Review order invoices, inspect their details, and download available documents.';
+  static String get financeDescription => _ar
+      ? 'تابع الفواتير والضريبة وإعداداتها من مكان واحد.'
+      : 'Review invoices, tax summaries, and tax settings in one place.';
+  static String get financeInvoiceCount => _ar ? 'عدد الفواتير' : 'Invoices';
+  static String get financeInvoiceGrossTotal =>
+      _ar ? 'إجمالي الفواتير' : 'Invoice total';
+  static String get financeInvoiceVatTotal =>
+      _ar ? 'إجمالي الضريبة' : 'Total VAT';
+  static String get financeInvoiceDocumentsReady =>
+      _ar ? 'مستندات جاهزة' : 'Documents ready';
+  static String get financeFromDate => _ar ? 'من' : 'From';
+  static String get financeUntilDate => _ar ? 'إلى' : 'To';
+  static String get financeOrderNumber => _ar ? 'رقم الطلب' : 'Order number';
+  static String get financeInvoiceType => _ar ? 'نوع الفاتورة' : 'Invoice type';
+  static String get financeSimplifiedInvoice =>
+      _ar ? 'فاتورة مبسطة' : 'Simplified invoice';
+  static String get financeReceiptInvoice => _ar ? 'إيصال' : 'Receipt';
+  static String get financeInvoiceIssued => _ar ? 'صادرة' : 'Issued';
+  static String get financeDocument => _ar ? 'المستند' : 'Document';
+  static String get financeDocumentReady => _ar ? 'جاهز' : 'Ready';
+  static String get financeDocumentPending => _ar ? 'قيد التجهيز' : 'Pending';
+  static String get financeDocumentFailed => _ar ? 'تعذر التجهيز' : 'Failed';
+  static String get financeInvoiceDetails =>
+      _ar ? 'تفاصيل الفاتورة' : 'Invoice details';
+  static String get financeSeller => _ar ? 'بيانات البائع' : 'Seller details';
+  static String get financeBuyer => _ar ? 'بيانات العميل' : 'Customer details';
+  static String get financeItems => _ar ? 'الأصناف' : 'Items';
+  static String get financeQuantity => _ar ? 'الكمية' : 'Qty';
+  static String get financeUnitPrice => _ar ? 'سعر الوحدة' : 'Unit price';
+  static String get financeLineTotal => _ar ? 'الإجمالي' : 'Line total';
+  static String get financeDiscountTotal => _ar ? 'إجمالي الخصم' : 'Discount';
+  static String get financeDeliveryFee => _ar ? 'رسوم التوصيل' : 'Delivery fee';
+  static String get financeNoInvoiceMatches => _ar
+      ? 'لا توجد فواتير مطابقة للبحث والفلاتر الحالية.'
+      : 'No invoices match the current search and filters.';
+  static String get financeInvoiceExport =>
+      _ar ? 'تصدير الفواتير' : 'Export invoices';
   static String get financeTaxSummary => _ar ? 'ملخص الضريبة' : 'Tax summary';
+  static String get financeTaxSummaryDescription => _ar
+      ? 'نظرة واضحة على المبيعات والضريبة والاستردادات حسب الفترة والفرع.'
+      : 'A clear view of sales, VAT, and refunds by period and branch.';
+  static String get financeInvoicesByBranch =>
+      _ar ? 'الفواتير حسب الفرع' : 'Invoices by branch';
+  static String get financeGrossSales =>
+      _ar ? 'إجمالي المبيعات' : 'Gross sales';
+  static String get financePaidOrderValue =>
+      _ar ? 'قيمة الطلبات المدفوعة' : 'Paid order value';
+  static String get financeSuccessfulRefunds =>
+      _ar ? 'المبالغ المستردة' : 'Successful refunds';
+  static String get financeTaxTreatment =>
+      _ar ? 'المعاملة الضريبية' : 'Tax treatment';
+  static String get financeEditTaxSettings =>
+      _ar ? 'تعديل الإعدادات' : 'Edit settings';
+  static String get financeTaxSettingsDescription => _ar
+      ? 'راجع حالة التسجيل ونسبة الضريبة وطريقة احتسابها قبل حفظ التغييرات.'
+      : 'Review registration, tax rate, and calculation options before saving.';
   static String get financeTaxSettings =>
       _ar ? 'إعدادات الضريبة' : 'Tax settings';
   static String get financeRegistrationStatus =>
@@ -5729,6 +5817,138 @@ class S {
       : 'Location permission was denied. Enable it in the browser or device settings.';
   static String get manageBranchPricing =>
       _ar ? 'إدارة تسعير الفروع' : 'Manage branch pricing';
+  static String get deliveryCenter => _ar ? 'مركز التوصيل' : 'Delivery center';
+  static String get deliveryCenterDescription => _ar
+      ? 'تابع طلبات التوصيل، عيّن المندوبين، وحدّث تقدم التسليم.'
+      : 'Review delivery orders, assign representatives and update handoff progress.';
+  static String get deliveryOrdersTab => _ar ? 'الطلبات' : 'Orders';
+  static String get deliveryRepresentativesTab =>
+      _ar ? 'المندوبون' : 'Representatives';
+  static String get deliverySettings => _ar ? 'الإعدادات' : 'Settings';
+  static String get deliveryAssignmentTiming =>
+      _ar ? 'موعد التعيين' : 'Assignment timing';
+  static String get deliveryAssignmentPolicyDescription => _ar
+      ? 'اختر متى يبدأ التعيين التلقائي. إذا تعدد المندوبون المؤهلون، يبقى الطلب في قائمة الانتظار لاختيار الموظف.'
+      : 'Choose when automatic assignment runs. If several representatives qualify, the order stays in the queue for staff selection.';
+  static String get deliveryPolicyOnAccept =>
+      _ar ? 'عند قبول الطلب' : 'When accepted';
+  static String get deliveryPolicyOnPreparation =>
+      _ar ? 'عند بدء التحضير' : 'When preparation starts';
+  static String get deliveryPolicyOnReady =>
+      _ar ? 'عند الجاهزية للاستلام' : 'When ready for pickup';
+  static String get deliveryPolicyManual =>
+      _ar ? 'تعيين يدوي فقط' : 'Manual assignment only';
+  static String get deliveryUnassigned =>
+      _ar ? 'طلبات بانتظار التعيين' : 'Awaiting assignment';
+  static String get deliveryAssigned =>
+      _ar ? 'الطلبات المعيّنة' : 'Assigned deliveries';
+  static String get deliveryActive =>
+      _ar ? 'توصيلات نشطة' : 'Active deliveries';
+  static String get deliveryDelivered => _ar ? 'تم التسليم' : 'Delivered';
+  static String get deliveryFailed =>
+      _ar ? 'تعذر التسليم' : 'Failed deliveries';
+  static String get deliveryAssignmentHistory =>
+      _ar ? 'التعيينات السابقة' : 'Previously assigned';
+  static String get deliveryQueueEmpty => _ar
+      ? 'لا توجد طلبات توصيل بانتظار التعيين.'
+      : 'No delivery orders are waiting for assignment.';
+  static String get deliveryAssignedEmpty =>
+      _ar ? 'لا توجد توصيلات معيّنة.' : 'No assigned deliveries yet.';
+  static String get deliveryNoRepresentatives =>
+      _ar ? 'لا يوجد مندوبون مسجلون.' : 'No representatives are configured.';
+  static String get deliveryLoadFailed =>
+      _ar ? 'تعذر تحميل مركز التوصيل.' : 'Could not load the delivery center.';
+  static String get deliveryActionFailed => _ar
+      ? 'تعذر تنفيذ الإجراء. حدّث البيانات وحاول مجددًا.'
+      : 'The action failed. Refresh and try again.';
+  static String get deliveryNoEligible => _ar
+      ? 'لا يوجد مندوب متاح ومؤهل لهذا الفرع.'
+      : 'No available, eligible representative for this branch.';
+  static String get deliveryNoStaffCandidates => _ar
+      ? 'لا يوجد موظفون نشطون بصلاحية لهذا الفرع.'
+      : 'No active, branch-authorized staff are available.';
+  static String get deliveryNoRepresentative =>
+      _ar ? 'غير معيّن' : 'Unassigned';
+  static String get addRepresentative =>
+      _ar ? 'إضافة مندوب' : 'Add representative';
+  static String get editRepresentative =>
+      _ar ? 'تعديل المندوب' : 'Edit representative';
+  static String get deliveryStaff =>
+      _ar ? 'الموظف والفرع' : 'Staff member and branch';
+  static String get deliveryAvailability => _ar ? 'التوفر' : 'Availability';
+  static String get deliveryStatus => _ar ? 'حالة التوصيل' : 'Delivery status';
+  static String get deliveryStatusAssigned => _ar ? 'تم التعيين' : 'Assigned';
+  static String get deliveryStatusPickedUp => _ar ? 'تم الاستلام' : 'Picked up';
+  static String get deliveryStatusOutForDelivery =>
+      _ar ? 'في الطريق' : 'Out for delivery';
+  static String get deliveryStatusDelivered => _ar ? 'تم التسليم' : 'Delivered';
+  static String get deliveryStatusFailed => _ar ? 'تعذر التسليم' : 'Failed';
+  static String get deliveryStatusCustomerUnavailable =>
+      _ar ? 'العميل غير متاح' : 'Customer unavailable';
+  static String get deliveryStatusCustomerRefused =>
+      _ar ? 'العميل رفض الاستلام' : 'Customer refused delivery';
+  static String get deliveryStatusInvalidAddress =>
+      _ar ? 'العنوان غير صحيح' : 'Invalid address';
+  static String get deliveryStatusReturningToBranch =>
+      _ar ? 'إرجاع إلى الفرع' : 'Return to branch';
+  static String get deliveryStatusReturnedToBranch =>
+      _ar ? 'تم استلام المرتجع بالفرع' : 'Return received at branch';
+  static String get deliveryCashCollection =>
+      _ar ? 'تحصيل المبلغ النقدي' : 'Cash collection';
+  static String get deliveryCashCollected => _ar ? 'تم التحصيل' : 'Collected';
+  static String get deliveryCashShort =>
+      _ar ? 'تحصيل أقل من المتوقع' : 'Short collection';
+  static String get deliveryCashOver =>
+      _ar ? 'تحصيل أعلى من المتوقع' : 'Over collection';
+  static String get deliveryCashExpected =>
+      _ar ? 'المبلغ المتوقع' : 'Expected amount';
+  static String get deliveryCashActual =>
+      _ar ? 'المبلغ المستلم' : 'Actual collected amount';
+  static String get deliveryCashDiscrepancyReason =>
+      _ar ? 'سبب الفرق (مطلوب)' : 'Discrepancy reason (required)';
+  static String get deliveryCashConfirm =>
+      _ar ? 'تأكيد التحصيل' : 'Confirm collection';
+  static String get deliveryCashConfirmRecorded => _ar
+      ? 'تم تسجيل تأكيد التحصيل.'
+      : 'Cash collection confirmation recorded.';
+  static String get deliveryCashConfirmFailed =>
+      _ar ? 'تعذر تسجيل التحصيل.' : 'Could not record collection.';
+  static String get deliveryCashExplicitOnly => _ar
+      ? 'لا يسجل إكمال الطلب دفعة. يجب تأكيد التحصيل صراحةً.'
+      : 'Completing delivery does not record payment. Confirm collection explicitly.';
+  static String get deliveryCapacity =>
+      _ar ? 'الحد الأقصى للتوصيلات المتزامنة' : 'Maximum concurrent deliveries';
+  static String get deliveryNotes => _ar ? 'ملاحظات' : 'Notes';
+  static String get deliveryRepresentativeActive =>
+      _ar ? 'مندوب نشط' : 'Active representative';
+  static String get deliveryInactive => _ar ? 'غير نشط' : 'Inactive';
+  static String get deliveryAvailable => _ar ? 'متاح' : 'Available';
+  static String get deliveryBusy => _ar ? 'مشغول' : 'Busy';
+  static String get deliveryOnDelivery => _ar ? 'في مهمة توصيل' : 'On delivery';
+  static String get deliveryOffline => _ar ? 'غير متصل' : 'Offline';
+  static String get deliveryOnBreak => _ar ? 'استراحة' : 'On break';
+  static String deliveryWorkloadCount(int count, int capacity) => _ar
+      ? '$count من $capacity طلبات نشطة'
+      : '$count of $capacity active orders';
+  static String deliveryPaymentSummary(
+    String method,
+    String status,
+    String total,
+  ) => _ar
+      ? 'الدفع: $method · $status · $total ر.س'
+      : 'Payment: $method · $status · SAR $total';
+  static String get deliveryAssign =>
+      _ar ? 'تعيين مندوب' : 'Assign representative';
+  static String get deliveryReassign => _ar ? 'إعادة التعيين' : 'Reassign';
+  static String get deliveryReassignmentReason =>
+      _ar ? 'سبب إعادة التعيين' : 'Reason for reassignment';
+  static String get deliveryConfirmPickup =>
+      _ar ? 'تأكيد الاستلام' : 'Confirm pickup';
+  static String get deliveryOutForDelivery =>
+      _ar ? 'بدء التوصيل' : 'Start delivery';
+  static String get deliveryMarkDelivered =>
+      _ar ? 'تأكيد التسليم' : 'Mark delivered';
+  static String get deliveryMarkFailed => _ar ? 'تعذر التسليم' : 'Mark failed';
   static String get manageDelivery => _ar ? 'إدارة التوصيل' : 'Manage delivery';
   static String get maxDeliveryFee =>
       _ar ? 'أقصى رسوم توصيل' : 'Maximum delivery fee';

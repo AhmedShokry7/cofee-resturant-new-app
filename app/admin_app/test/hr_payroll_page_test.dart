@@ -80,7 +80,7 @@ void main() {
 
     expect(find.text('Payroll'), findsOneWidget);
     expect(find.text('March 2025'), findsOneWidget);
-    expect(find.textContaining('11500.00 SAR'), findsOneWidget);
+    expect(find.textContaining('11,500.00 SAR'), findsOneWidget);
     expect(find.text('Preview run'), findsNothing);
     await cubit.close();
   });

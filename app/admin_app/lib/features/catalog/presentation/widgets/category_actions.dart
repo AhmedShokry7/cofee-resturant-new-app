@@ -90,7 +90,7 @@ void confirmDeleteCategory(
   AdminCategoryCubit cubit,
   AdminCategory category,
 ) {
-  showConfirmDeleteSnackBar(
+  showConfirmDeleteDialog(
     context,
     message: S.deleteCategoryConfirm(category.nameAr),
     onConfirm: () async {

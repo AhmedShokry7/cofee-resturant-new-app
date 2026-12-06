@@ -59,7 +59,8 @@ class TablesPageBody extends StatelessWidget {
   final ValueChanged<DiningTable> onOpenReservation;
   final ValueChanged<DiningTable> onToggleTable;
   final ValueChanged<DiningTable> onDeleteTable;
-  final Future<void> Function(DiningTable table, double x, double y) onMoveTable;
+  final Future<void> Function(DiningTable table, double x, double y)
+  onMoveTable;
   final ValueChanged<DiningReservation> onEditReservation;
   final ValueChanged<DiningReservation> onSeatReservation;
   final ValueChanged<DiningReservation> onCompleteReservation;

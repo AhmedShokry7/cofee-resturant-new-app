@@ -76,6 +76,16 @@ class AdminMetricCard extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final grey = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
+    final valueStyle = theme.textTheme.headlineSmall?.copyWith(
+      color: dark ? AppColor.darkText : AppColor.adminHeading,
+      fontSize: AppFontSizes.size21,
+      fontWeight: AppFontWeights.bold,
+      height: 1.5,
+    );
+    final currencyMark = CurrencyIcon(
+      size: AppFontSizes.size21 - 1,
+      color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
+    );
     final valueRow = Row(
       children: [
         Flexible(
@@ -83,21 +93,10 @@ class AdminMetricCard extends StatelessWidget {
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              color: dark ? AppColor.darkText : AppColor.adminHeading,
-              fontSize: AppFontSizes.size21,
-              fontWeight: AppFontWeights.bold,
-              height: 1.5,
-            ),
+            style: valueStyle,
           ),
         ),
-        if (isMoney) ...[
-          const SizedBox(width: AppSizes.px4),
-          CurrencyIcon(
-            size: AppFontSizes.size21 - 1,
-            color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
-          ),
-        ],
+        if (isMoney) ...[const SizedBox(width: AppSizes.px4), currencyMark],
       ],
     );
     final labelText = Text(
@@ -169,16 +168,30 @@ class AdminMetricCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: compact
               ? [
+                  // سطر واحد: الأيقونة، فالتسمية تمتلئ ما بينها وبين
+                  // القيمة في الطرف الآخر — البطاقة المدمجة لا تلتف أبدًا.
                   Row(
                     children: [
                       chip,
+                      const SizedBox(width: AppSizes.px10),
+                      Expanded(child: labelText),
                       const SizedBox(width: AppSizes.px8),
-                      Expanded(child: valueRow),
+                      Text(
+                        value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: valueStyle,
+                      ),
+                      if (isMoney) ...[
+                        const SizedBox(width: AppSizes.px4),
+                        currencyMark,
+                      ],
                     ],
                   ),
-                  const SizedBox(height: AppSizes.px2),
-                  labelText,
-                  ?captionRow,
+                  if (captionRow != null) ...[
+                    const SizedBox(height: AppSizes.px2),
+                    captionRow,
+                  ],
                 ]
               : [
                   _MetricBadge(

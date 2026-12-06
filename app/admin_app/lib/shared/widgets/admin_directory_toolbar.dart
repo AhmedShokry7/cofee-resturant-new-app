@@ -1,10 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:admin_app/shared/widgets/app_icon.dart';
+
 import 'package:admin_app/core/constants/app_dimensions.dart';
-import 'package:admin_app/core/locale/app_strings.dart';
-import 'package:admin_app/core/theme/app_color.dart';
-import 'package:admin_app/core/theme/app_icons.dart';
-import 'package:admin_app/core/theme/typography.dart';
+import 'package:admin_app/shared/widgets/admin_filter_button.dart';
 import 'package:admin_app/shared/widgets/admin_toolbar.dart';
 
 /// The search box and the single filter menu shared by the admin directories.
@@ -80,69 +77,13 @@ class AdminDirectoryToolbar<T> extends StatelessWidget {
     );
   }
 
-  Widget _actions() => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
-      _filterButton(),
-      if (hasActiveFilter)
-        IconButton(
-          tooltip: S.clearFilters,
-          onPressed: onClearFilter,
-          style: IconButton.styleFrom(
-            fixedSize: const Size(32, 32),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: EdgeInsets.zero,
-          ),
-          icon: const AppIcon(
-            AppIcons.cancel01,
-            size: 18,
-            color: AppColor.adminMuted,
-          ),
-        ),
-    ],
-  );
-
-  Widget _filterButton() => PopupMenuButton<T>(
-    tooltip: filterLabel,
-    onSelected: onFilterChanged,
-    itemBuilder: (context) => [
-      for (final option in options)
-        PopupMenuItem<T>(
-          value: option,
-          child: Row(
-            children: [
-              SizedBox(
-                width: AppSizes.px18,
-                child: option == filter
-                    ? const AppIcon(
-                        AppIcons.tick01,
-                        size: 15,
-                        color: AppColor.adminAccent,
-                      )
-                    : null,
-              ),
-              const SizedBox(width: AppSizes.px6),
-              Flexible(
-                child: Text(
-                  optionLabel(option),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontSize: AppFontSizes.size12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-    ],
-    child: AdminToolbarSurface(
-      label: S.filterAction,
-      icon: AppIcons.filter,
-      active: hasActiveFilter,
-    ),
+  Widget _actions() => AdminFilterButton<T>(
+    filter: filter,
+    options: options,
+    optionLabel: optionLabel,
+    onFilterChanged: onFilterChanged,
+    filterLabel: filterLabel,
+    hasActiveFilter: hasActiveFilter,
+    onClearFilter: onClearFilter,
   );
 }

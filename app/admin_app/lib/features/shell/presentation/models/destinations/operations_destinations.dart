@@ -30,6 +30,19 @@ List<AdminDestination> get operationsDestinations => <AdminDestination>[
     tables: <String>['kitchen.tickets', 'kitchen.ticket_items'],
   ),
   AdminDestination(
+    id: 'delivery',
+    label: S.deliveryCenter,
+    icon: AppIcons.deliveryTruck01,
+    searchHint: S.searchOrdersHint,
+    permission: 'delivery.manage',
+    section: S.sectionOperations,
+    tables: <String>[
+      'orders.delivery_representatives',
+      'orders.delivery_assignments',
+      'orders.orders',
+    ],
+  ),
+  AdminDestination(
     id: 'tables',
     label: S.tables,
     icon: AppIcons.restaurantTable,

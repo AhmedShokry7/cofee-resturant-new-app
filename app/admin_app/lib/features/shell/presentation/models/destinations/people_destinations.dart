@@ -2,7 +2,7 @@ import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/navigation/admin_destination.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 
-/// Customer, role, audit and branch destinations.
+/// Customer, audit and branch destinations.
 List<AdminDestination> get peopleDestinations => <AdminDestination>[
   AdminDestination(
     id: 'customers',
@@ -12,19 +12,6 @@ List<AdminDestination> get peopleDestinations => <AdminDestination>[
     permission: 'customers.read',
     section: S.sectionPeople,
     tables: <String>['identity.profiles'],
-  ),
-  AdminDestination(
-    id: 'roles',
-    label: S.rolesAndPermissions,
-    icon: AppIcons.passwordKey,
-    searchHint: S.searchRolesHint,
-    permission: 'admin.role.read',
-    section: S.sectionPeople,
-    tables: <String>[
-      'identity.roles',
-      'identity.permissions',
-      'identity.role_permissions',
-    ],
   ),
   AdminDestination(
     id: 'auditLog',

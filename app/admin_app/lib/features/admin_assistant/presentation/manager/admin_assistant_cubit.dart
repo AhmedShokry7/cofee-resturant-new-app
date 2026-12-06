@@ -112,28 +112,31 @@ class AdminAssistantTaskProgress {
       planningSources: json['planningSources'] is List
           ? (json['planningSources'] as List)
                 .whereType<String>()
-                .where((value) => const {
-                  'native_tool_call',
-                  'structured_model',
-                  'deterministic_recovery',
-                }.contains(value))
+                .where(
+                  (value) => const {
+                    'native_tool_call',
+                    'structured_model',
+                    'deterministic_recovery',
+                  }.contains(value),
+                )
                 .take(3)
                 .toList(growable: false)
           : const [],
       retryAfterSeconds: json['retryAfterSeconds'] is int
           ? (json['retryAfterSeconds'] as int).clamp(1, 3600).toInt()
           : null,
-      recoveryReason: const {
-        'provider_rate_limited',
-        'provider_timeout',
-        'provider_network_error',
-        'invalid_provider_response',
-        'invalid_provider_tool_call',
-        'invalid_structured_plan',
-        'structured_plan_empty',
-        'model_omitted_tool_call',
-        'deterministic_recovery_unclassified',
-      }.contains(json['recoveryReason'])
+      recoveryReason:
+          const {
+            'provider_rate_limited',
+            'provider_timeout',
+            'provider_network_error',
+            'invalid_provider_response',
+            'invalid_provider_tool_call',
+            'invalid_structured_plan',
+            'structured_plan_empty',
+            'model_omitted_tool_call',
+            'deterministic_recovery_unclassified',
+          }.contains(json['recoveryReason'])
           ? json['recoveryReason'] as String
           : null,
     );

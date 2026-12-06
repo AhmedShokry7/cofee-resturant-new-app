@@ -1,3 +1,4 @@
+import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -6,8 +7,16 @@ import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../shared/widgets/admin_page_frame.dart';
 import '../../../../shared/widgets/admin_page_header.dart';
+import '../../../../shared/widgets/admin_status_badge.dart';
+import '../../../../shared/widgets/admin_directory_panel.dart';
+import '../../../../core/utils/localized_digits.dart';
+import '../../../../shared/widgets/admin_metric_card.dart';
+import '../../../../shared/widgets/admin_metric_grid.dart';
+import '../../../../shared/widgets/admin_inline_error.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/admin_create_button.dart';
+import '../../../../shared/widgets/admin_empty_state.dart';
+import '../../../../shared/widgets/admin_state_view.dart';
 import '../domain/offboarding_models.dart';
 import '../domain/offboarding_repository.dart';
 import 'hr_offboarding_cubit.dart';
@@ -29,7 +38,11 @@ class HrOffboardingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!canRead) return Center(child: Text(HrOffboardingStrings.accessDenied));
+    if (!canRead) {
+      return AdminPageFrame(
+        child: AdminFailureView(message: HrOffboardingStrings.accessDenied),
+      );
+    }
     return BlocProvider(
       create: (_) => HrOffboardingCubit(repository: repository)..load(),
       child: _OffboardingBody(canWrite: canWrite),
@@ -46,21 +59,12 @@ class _OffboardingBody extends StatelessWidget {
       BlocBuilder<HrOffboardingCubit, HrOffboardingState>(
         builder: (context, state) {
           if (state.loading && state.cases.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
+            return const AdminLoadingView();
           }
           if (state.error != null && state.cases.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(state.error!, textAlign: TextAlign.center),
-                  const SizedBox(height: AppSpacing.sm),
-                  OutlinedButton(
-                    onPressed: context.read<HrOffboardingCubit>().load,
-                    child: Text(HrOffboardingStrings.retry),
-                  ),
-                ],
-              ),
+            return AdminFailureView(
+              message: state.error!,
+              onRetry: context.read<HrOffboardingCubit>().load,
             );
           }
           final cubit = context.read<HrOffboardingCubit>();
@@ -72,6 +76,10 @@ class _OffboardingBody extends StatelessWidget {
                   title: HrOffboardingStrings.title,
                   subtitle: HrOffboardingStrings.subtitle,
                   actions: [
+                    AdminRefreshAction(
+                      busy: state.loading || state.saving,
+                      onRefresh: cubit.load,
+                    ),
                     if (canWrite)
                       AdminCreateButton(
                         label: HrOffboardingStrings.start,
@@ -81,20 +89,19 @@ class _OffboardingBody extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (state.cases.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _summary(state.cases),
+                ],
                 if (state.error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.sm),
-                    child: Text(
-                      state.error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
+                  AdminInlineError(message: state.error!),
                 const SizedBox(height: AppSpacing.md),
                 Expanded(
                   child: state.cases.isEmpty
-                      ? Center(child: Text(HrOffboardingStrings.empty))
+                      ? AdminEmptyState(
+                          icon: AppIcons.user,
+                          message: HrOffboardingStrings.empty,
+                        )
                       : RefreshIndicator(
                           onRefresh: cubit.load,
                           child: ListView.separated(
@@ -148,6 +155,39 @@ class _OffboardingBody extends StatelessWidget {
       _snack(context, HrOffboardingStrings.created);
     }
   }
+
+  Widget _summary(List<HrOffboardingCase> cases) {
+    final open = cases.where((item) => item.status == 'open').length;
+    final closed = cases.where((item) => item.status == 'closed').length;
+    return AdminMetricGrid(
+      children: [
+        AdminMetricCard(
+          label: HrOffboardingStrings.title,
+          value: localizeDigits('${cases.length}'),
+          icon: AppIcons.user,
+          iconBackground: AppColor.adminAccentSurface,
+          iconColor: AppColor.adminAccent,
+          compact: true,
+        ),
+        AdminMetricCard(
+          label: HrOffboardingStrings.open,
+          value: localizeDigits('$open'),
+          icon: AppIcons.time01,
+          iconBackground: AppColor.adminWarningSurface,
+          iconColor: AppColor.adminWarning,
+          compact: true,
+        ),
+        AdminMetricCard(
+          label: HrOffboardingStrings.closed,
+          value: localizeDigits('$closed'),
+          icon: AppIcons.checkmarkCircle01,
+          iconBackground: AppColor.trendPositiveSurface,
+          iconColor: AppColor.trendPositive,
+          compact: true,
+        ),
+      ],
+    );
+  }
 }
 
 class _CaseCard extends StatelessWidget {
@@ -165,99 +205,108 @@ class _CaseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<HrOffboardingCubit>();
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
-        leading: AppIcon(
-          item.isOpen ? AppIcons.clock01 : AppIcons.user,
-          color: item.isOpen ? AppColor.adminAccent : null,
-          size: 18,
-        ),
-        title: Text(
-          item.staffName,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          children: [
-            _StatusPill(label: HrOffboardingStrings.status(item.status)),
-            if (item.lastWorkingOn != null)
-              Text(
-                '${HrOffboardingStrings.lastDay}: ${_date(item.lastWorkingOn)}',
-              ),
-          ],
-        ),
-        childrenPadding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          0,
-          AppSpacing.md,
-          AppSpacing.md,
-        ),
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              HrOffboardingStrings.checklist,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+    return AdminDirectoryPanel(
+      padding: EdgeInsets.zero,
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          leading: AppIcon(
+            item.isOpen ? AppIcons.clock01 : AppIcons.user,
+            color: item.isOpen ? AppColor.adminAccent : null,
+            size: 18,
           ),
-          for (final step in item.steps)
-            _StepTile(
-              item: item,
-              step: step,
-              people: people,
-              canWrite:
-                  canWrite && item.isOpen && step.code != 'access_suspension',
-              saving: saving,
-            ),
-          if (item.settlementNote.isNotEmpty)
-            ListTile(
-              dense: true,
-              title: Text(HrOffboardingStrings.finalSettlement),
-              subtitle: Text(item.settlementNote),
-            ),
-          if (item.finalizedByName != null)
-            ListTile(
-              dense: true,
-              title: Text(HrOffboardingStrings.finalizedBy),
-              subtitle: Text(item.finalizedByName!),
-            ),
-          if (item.isOpen && canWrite) ...[
-            const Divider(),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: saving ? null : () => _cancel(context, cubit),
-                  icon: const AppIcon(AppIcons.cancel01, size: 17),
-                  label: Text(HrOffboardingStrings.cancelCase),
+          title: Text(
+            item.staffName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              AdminStatusBadge(
+                label: HrOffboardingStrings.status(item.status),
+                color: _caseStatusColor(item.status),
+              ),
+              if (item.lastWorkingOn != null)
+                Text(
+                  '${HrOffboardingStrings.lastDay}: ${_date(item.lastWorkingOn)}',
                 ),
-                FilledButton.icon(
-                  onPressed: saving || !_readyToFinalize
-                      ? null
-                      : () => _finalize(context, cubit),
-                  icon: const AppIcon(AppIcons.checkmarkCircle01, size: 17),
-                  label: Text(HrOffboardingStrings.finalize),
-                ),
-              ],
-            ),
-          ],
-          if (item.isClosed && canWrite && !_accessSuspended)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: OutlinedButton.icon(
-                  onPressed: saving ? null : () => _suspend(context, cubit),
-                  icon: const AppIcon(AppIcons.password, size: 17),
-                  label: Text(HrOffboardingStrings.suspendAccess),
-                ),
+            ],
+          ),
+          childrenPadding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            0,
+            AppSpacing.md,
+            AppSpacing.md,
+          ),
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                HrOffboardingStrings.checklist,
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
-        ],
+            for (final step in item.steps)
+              _StepTile(
+                item: item,
+                step: step,
+                people: people,
+                canWrite:
+                    canWrite && item.isOpen && step.code != 'access_suspension',
+                saving: saving,
+              ),
+            if (item.settlementNote.isNotEmpty)
+              ListTile(
+                dense: true,
+                title: Text(HrOffboardingStrings.finalSettlement),
+                subtitle: Text(item.settlementNote),
+              ),
+            if (item.finalizedByName != null)
+              ListTile(
+                dense: true,
+                title: Text(HrOffboardingStrings.finalizedBy),
+                subtitle: Text(item.finalizedByName!),
+              ),
+            if (item.isOpen && canWrite) ...[
+              const Divider(),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: saving ? null : () => _cancel(context, cubit),
+                    icon: const AppIcon(AppIcons.cancel01, size: 17),
+                    label: Text(HrOffboardingStrings.cancelCase),
+                  ),
+                  FilledButton.icon(
+                    onPressed: saving || !_readyToFinalize
+                        ? null
+                        : () => _finalize(context, cubit),
+                    icon: const AppIcon(AppIcons.checkmarkCircle01, size: 17),
+                    label: Text(HrOffboardingStrings.finalize),
+                  ),
+                ],
+              ),
+            ],
+            if (item.isClosed && canWrite && !_accessSuspended)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    onPressed: saving ? null : () => _suspend(context, cubit),
+                    icon: const AppIcon(AppIcons.password, size: 17),
+                    label: Text(HrOffboardingStrings.suspendAccess),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -272,6 +321,12 @@ class _CaseCard extends StatelessWidget {
           )
           .every((step) => step.status != 'pending');
   bool get _accessSuspended => item.step('access_suspension')?.status == 'done';
+
+  Color _caseStatusColor(String status) => switch (status) {
+    'closed' => AppColor.trendPositive,
+    'cancelled' => AppColor.adminMuted,
+    _ => AppColor.adminWarning,
+  };
 
   Future<void> _cancel(BuildContext context, HrOffboardingCubit cubit) async {
     final note = await _noteDialog(context, HrOffboardingStrings.confirmCancel);
@@ -725,25 +780,6 @@ class _DateField extends StatelessWidget {
           },
         ),
       ],
-    ),
-  );
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.label});
-  final String label;
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(AppRadius.pill),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      child: Text(label, style: Theme.of(context).textTheme.labelMedium),
     ),
   );
 }

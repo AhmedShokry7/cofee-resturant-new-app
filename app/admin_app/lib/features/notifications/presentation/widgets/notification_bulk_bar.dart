@@ -37,8 +37,7 @@ class NotificationBulkBar extends StatelessWidget {
     final busy = isBulkBusy;
     final pageAllSelected =
         pageDeletableCount > 0 && pageSelectedCount == pageDeletableCount;
-    final pageIndeterminate =
-        pageSelectedCount > 0 && !pageAllSelected;
+    final pageIndeterminate = pageSelectedCount > 0 && !pageAllSelected;
     return Container(
       key: const Key('notification-bulk-bar'),
       padding: const EdgeInsets.symmetric(
@@ -65,8 +64,8 @@ class NotificationBulkBar extends StatelessWidget {
               onChanged: busy
                   ? null
                   : (value) => onTogglePageSelection(
-                        pageIndeterminate ? true : (value ?? false),
-                      ),
+                      pageIndeterminate ? true : (value ?? false),
+                    ),
             ),
           ),
           Text(
@@ -117,10 +116,14 @@ class NotificationBulkBar extends StatelessWidget {
                     height: 16,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: AppColor.whiteColor,
                     ),
                   )
-                : const AppIcon(AppIcons.delete02, size: 16, color: Colors.white),
+                : const AppIcon(
+                    AppIcons.delete02,
+                    size: 16,
+                    color: AppColor.whiteColor,
+                  ),
             label: Text(
               S.notificationsBulkDelete,
               style: const TextStyle(

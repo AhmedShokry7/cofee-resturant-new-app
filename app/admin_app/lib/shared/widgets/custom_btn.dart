@@ -87,7 +87,7 @@ class CustomBtn extends StatelessWidget {
         child: GestureDetector(
           onTap: effectiveOnPressed,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: AppMotion.normal,
             decoration: BoxDecoration(
               gradient: isDisabled ? null : effectiveGradient,
               color: isDisabled ? bgColor.withValues(alpha: 0.5) : null,

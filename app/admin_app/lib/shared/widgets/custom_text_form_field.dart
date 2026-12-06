@@ -80,8 +80,8 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
         : onSurface.withValues(alpha: 0.24);
 
     final input = AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
+      duration: AppMotion.normal,
+      curve: AppMotion.standard,
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(AppDimensions.fieldRadius),

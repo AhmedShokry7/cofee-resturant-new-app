@@ -1,18 +1,27 @@
+import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/core/utils/formatters.dart';
 import 'package:admin_app/features/hr/finance/domain/models/hr_finance_models.dart';
 import 'package:admin_app/features/hr/finance/presentation/hr_finance_strings.dart';
 import 'package:admin_app/features/hr/finance/presentation/manager/hr_finance_cubit.dart';
 import 'package:admin_app/features/hr/finance/presentation/manager/hr_finance_state.dart';
+import 'package:admin_app/shared/widgets/admin_inline_error.dart';
+import 'package:admin_app/shared/widgets/admin_labeled_value.dart';
+import 'package:admin_app/shared/widgets/admin_status_badge.dart';
+import 'package:admin_app/shared/widgets/admin_metric_card.dart';
+import 'package:admin_app/shared/widgets/admin_metric_grid.dart';
+import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
+import 'package:admin_app/shared/widgets/admin_filter_button.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
-import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
 
 class HrFinancePage extends StatefulWidget {
@@ -29,10 +38,37 @@ class HrFinancePage extends StatefulWidget {
   State<HrFinancePage> createState() => _HrFinancePageState();
 }
 
-class _HrFinancePageState extends State<HrFinancePage> {
+class _HrFinancePageState extends State<HrFinancePage>
+    with TickerProviderStateMixin {
   late final HrFinanceCubit _cubit;
   late final bool _ownsCubit;
+  late final TabController _tabs;
   String _advanceFilter = '', _adjustmentFilter = '', _discrepancyFilter = '';
+
+  static const _advanceStatuses = <String>[
+    'pending',
+    'approved',
+    'disbursed',
+    'settled',
+    'rejected',
+    'cancelled',
+  ];
+  static const _adjustmentStatuses = <String>[
+    'pending',
+    'approved',
+    'rejected',
+    'reversed',
+    'cancelled',
+  ];
+  static const _discrepancyStatuses = <String>[
+    'pending_review',
+    'explained',
+    'reconciliation_required',
+    'confirmed',
+    'rejected',
+    'deduction_approved',
+    'closed',
+  ];
 
   @override
   void initState() {
@@ -40,12 +76,47 @@ class _HrFinancePageState extends State<HrFinancePage> {
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? HrFinanceCubit();
     if (_ownsCubit) _cubit.load(loadEmployees: widget.canReadEmployees);
+    _tabs = TabController(length: 3, vsync: this);
+    _tabs.addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    if (_tabs.indexIsChanging) return;
+    setState(() {});
   }
 
   @override
   void dispose() {
+    _tabs.removeListener(_onTabChanged);
+    _tabs.dispose();
     if (_ownsCubit) _cubit.close();
     super.dispose();
+  }
+
+  /// زر تصفية واحد في الترويسة يصفّي التبويب النشط: خياراته وحالته
+  /// تتبع التبويب المعروض، فلا زر معلّق داخل المحتوى.
+  List<String> get _activeStatuses => switch (_tabs.index) {
+    1 => _adjustmentStatuses,
+    2 => _discrepancyStatuses,
+    _ => _advanceStatuses,
+  };
+
+  String get _activeFilter => switch (_tabs.index) {
+    1 => _adjustmentFilter,
+    2 => _discrepancyFilter,
+    _ => _advanceFilter,
+  };
+
+  void _setActiveFilter(String value) {
+    switch (_tabs.index) {
+      case 1:
+        _adjustmentFilter = value;
+      case 2:
+        _discrepancyFilter = value;
+      default:
+        _advanceFilter = value;
+    }
+    setState(() {});
   }
 
   @override
@@ -69,60 +140,62 @@ class _HrFinancePageState extends State<HrFinancePage> {
           );
         }
         return AdminPageFrame(
-          child: DefaultTabController(
-            length: 3,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AdminPageHeader(
-                  title: HrFinanceStrings.title,
-                  subtitle: HrFinanceStrings.subtitle,
-                  actions: [
-                    if (widget.canManage && widget.canReadEmployees)
-                      AdminCreateButton(
-                        label: HrFinanceStrings.create,
-                        onPressed: () =>
-                            _createAdjustment(context, state.employees),
-                      ),
-                    IconButton(
-                      tooltip: HrFinanceStrings.title,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AdminPageHeader(
+                title: HrFinanceStrings.title,
+                subtitle: HrFinanceStrings.subtitle,
+                actions: [
+                  if (widget.canManage && widget.canReadEmployees)
+                    AdminCreateButton(
+                      label: HrFinanceStrings.create,
                       onPressed: () =>
-                          _cubit.load(loadEmployees: widget.canReadEmployees),
-                      icon: const AppIcon(AppIcons.refresh, size: 18),
+                          _createAdjustment(context, state.employees),
                     ),
+                  AdminFilterButton<String>(
+                    filter: _activeFilter,
+                    allLabel: HrFinanceStrings.all,
+                    allValue: '',
+                    options: _activeStatuses,
+                    optionLabel: HrFinanceStrings.statusName,
+                    onFilterChanged: _setActiveFilter,
+                    filterLabel: HrFinanceStrings.status,
+                    hasActiveFilter: _activeFilter.isNotEmpty,
+                    onClearFilter: () => _setActiveFilter(''),
+                  ),
+                  AdminRefreshAction(
+                    busy: state.status == HrFinanceStatus.loading,
+                    onRefresh: () =>
+                        _cubit.load(loadEmployees: widget.canReadEmployees),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              _summary(state),
+              if (state.error != null) AdminInlineError(message: state.error!),
+              const SizedBox(height: AppSpacing.md),
+              TabBar(
+                controller: _tabs,
+                isScrollable: true,
+                tabs: [
+                  Tab(text: HrFinanceStrings.advances),
+                  Tab(text: HrFinanceStrings.adjustments),
+                  Tab(text: HrFinanceStrings.discrepancies),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabs,
+                  children: [
+                    _advancesView(state),
+                    _adjustmentsView(state),
+                    _discrepanciesView(state),
                   ],
                 ),
-                if (state.error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.xs),
-                    child: Text(
-                      state.error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: AppSpacing.md),
-                TabBar(
-                  isScrollable: true,
-                  tabs: [
-                    Tab(text: HrFinanceStrings.advances),
-                    Tab(text: HrFinanceStrings.adjustments),
-                    Tab(text: HrFinanceStrings.discrepancies),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      _advancesView(state),
-                      _adjustmentsView(state),
-                      _discrepanciesView(state),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
@@ -133,30 +206,11 @@ class _HrFinancePageState extends State<HrFinancePage> {
     final records = state.advances
         .where((e) => _advanceFilter.isEmpty || e.status == _advanceFilter)
         .toList();
-    return Column(
-      children: [
-        _filter(_advanceFilter, const [
-          '',
-          'pending',
-          'approved',
-          'disbursed',
-          'settled',
-          'rejected',
-          'cancelled',
-        ], (v) => setState(() => _advanceFilter = v ?? '')),
-        const SizedBox(height: AppSpacing.sm),
-        Expanded(
-          child: records.isEmpty
-              ? _empty(HrFinanceStrings.advances)
-              : ListView.separated(
-                  itemCount: records.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.sm),
-                  itemBuilder: (context, index) =>
-                      _advanceCard(context, records[index]),
-                ),
-        ),
-      ],
+    if (records.isEmpty) return _empty(HrFinanceStrings.advances);
+    return ListView.separated(
+      itemCount: records.length,
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+      itemBuilder: (context, index) => _advanceCard(context, records[index]),
     );
   }
 
@@ -166,29 +220,11 @@ class _HrFinancePageState extends State<HrFinancePage> {
           (e) => _adjustmentFilter.isEmpty || e.status == _adjustmentFilter,
         )
         .toList();
-    return Column(
-      children: [
-        _filter(_adjustmentFilter, const [
-          '',
-          'pending',
-          'approved',
-          'rejected',
-          'reversed',
-          'cancelled',
-        ], (v) => setState(() => _adjustmentFilter = v ?? '')),
-        const SizedBox(height: AppSpacing.sm),
-        Expanded(
-          child: records.isEmpty
-              ? _empty(HrFinanceStrings.adjustments)
-              : ListView.separated(
-                  itemCount: records.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.sm),
-                  itemBuilder: (context, index) =>
-                      _adjustmentCard(context, records[index]),
-                ),
-        ),
-      ],
+    if (records.isEmpty) return _empty(HrFinanceStrings.adjustments);
+    return ListView.separated(
+      itemCount: records.length,
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+      itemBuilder: (context, index) => _adjustmentCard(context, records[index]),
     );
   }
 
@@ -198,67 +234,46 @@ class _HrFinancePageState extends State<HrFinancePage> {
           (e) => _discrepancyFilter.isEmpty || e.status == _discrepancyFilter,
         )
         .toList();
-    return Column(
-      children: [
-        _filter(_discrepancyFilter, const [
-          '',
-          'pending_review',
-          'explained',
-          'reconciliation_required',
-          'confirmed',
-          'rejected',
-          'deduction_approved',
-          'closed',
-        ], (v) => setState(() => _discrepancyFilter = v ?? '')),
-        const SizedBox(height: AppSpacing.sm),
-        Expanded(
-          child: records.isEmpty
-              ? _empty(HrFinanceStrings.discrepancies)
-              : ListView.separated(
-                  itemCount: records.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.sm),
-                  itemBuilder: (context, index) => _discrepancyCard(
-                    context,
-                    records[index],
-                    state.employees,
-                    state.cashierDeductionAllowed,
-                  ),
-                ),
-        ),
-      ],
+    if (records.isEmpty) return _empty(HrFinanceStrings.discrepancies);
+    return ListView.separated(
+      itemCount: records.length,
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+      itemBuilder: (context, index) => _discrepancyCard(
+        context,
+        records[index],
+        state.employees,
+        state.cashierDeductionAllowed,
+      ),
     );
   }
 
-  Widget _filter(
-    String selected,
-    List<String> statuses,
-    ValueChanged<String?> onChanged,
-  ) => Align(
-    alignment: AlignmentDirectional.centerStart,
-    child: SizedBox(
-      width: 260,
-      child: DropdownButtonFormField<String>(
-        initialValue: selected,
-        isExpanded: true,
-        decoration: InputDecoration(
-          labelText: HrFinanceStrings.status,
-          isDense: true,
-        ),
-        items: [
-          for (final value in statuses)
-            DropdownMenuItem(
-              value: value,
-              child: Text(
-                value.isEmpty
-                    ? HrFinanceStrings.all
-                    : HrFinanceStrings.statusName(value),
-              ),
-            ),
-        ],
-        onChanged: onChanged,
+  Widget _summary(HrFinanceState state) => AdminMetricGrid(
+    children: [
+      AdminMetricCard(
+        label: HrFinanceStrings.advances,
+        value: localizeDigits('${state.advances.length}'),
+        icon: AppIcons.wallet01,
+        iconBackground: AppColor.adminAccentSurface,
+        iconColor: AppColor.adminAccent,
+        compact: true,
       ),
-    ),
+      AdminMetricCard(
+        label: HrFinanceStrings.adjustments,
+        value: localizeDigits('${state.adjustments.length}'),
+        icon: AppIcons.edit01,
+        iconBackground: AppColor.adminInfoSurface,
+        iconColor: AppColor.adminInfo,
+        compact: true,
+      ),
+      AdminMetricCard(
+        label: HrFinanceStrings.discrepancies,
+        value: localizeDigits('${state.discrepancies.length}'),
+        icon: AppIcons.alert,
+        iconBackground: AppColor.adminWarningSurface,
+        iconColor: AppColor.adminWarning,
+        compact: true,
+      ),
+    ],
   );
 
   Widget _empty(String title) => AdminEmptyState(
@@ -480,7 +495,7 @@ class _HrFinancePageState extends State<HrFinancePage> {
 
   Widget _value(String label, String value) => Padding(
     padding: const EdgeInsets.only(top: AppSpacing.xs),
-    child: _LabeledValue(label, value),
+    child: AdminLabeledValue(label: label, child: Text(value)),
   );
 
   Widget _action(
@@ -492,7 +507,7 @@ class _HrFinancePageState extends State<HrFinancePage> {
       : FilledButton(onPressed: onPressed, child: Text(label));
 
   String _money(double amount, String currency) =>
-      '${amount.toStringAsFixed(2)} ${currency.isEmpty ? HrFinanceStrings.currency : currency}';
+      '${localizeDigits(formatAmount(amount))} ${currency.isEmpty ? HrFinanceStrings.currency : currency}';
 
   Future<void> _reviewAdvance(
     BuildContext context,
@@ -603,20 +618,6 @@ class _HrFinancePageState extends State<HrFinancePage> {
   );
 }
 
-class _LabeledValue extends StatelessWidget {
-  const _LabeledValue(this.label, this.value);
-  final String label, value;
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(label, style: Theme.of(context).textTheme.labelMedium),
-      Text(value),
-    ],
-  );
-}
-
 class _RecordCard extends StatelessWidget {
   const _RecordCard({
     required this.title,
@@ -639,9 +640,9 @@ class _RecordCard extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(title, style: Theme.of(context).textTheme.titleMedium),
-            Chip(
-              label: Text(HrFinanceStrings.statusName(status)),
-              visualDensity: VisualDensity.compact,
+            AdminStatusBadge(
+              label: HrFinanceStrings.statusName(status),
+              color: _recordStatusColor(status),
             ),
           ],
         ),
@@ -658,6 +659,15 @@ class _RecordCard extends StatelessWidget {
     ),
   );
 }
+
+/// لون شارة الحالة بلوحة الألوان الإدارية المشتركة: البرتقالي للانتظار،
+/// الأزرق للقيد التنفيذ، الأخضر للمُغلق، والأحمر للمرفوض أو الملغى.
+Color _recordStatusColor(String status) => switch (status) {
+  'settled' || 'closed' || 'deduction_approved' => AppColor.trendPositive,
+  'rejected' || 'reversed' || 'cancelled' => AppColor.trendNegative,
+  'approved' || 'disbursed' || 'explained' || 'confirmed' => AppColor.adminInfo,
+  _ => AppColor.adminWarning,
+};
 
 class _AdvanceReviewResult {
   const _AdvanceReviewResult(this.installment, this.note);

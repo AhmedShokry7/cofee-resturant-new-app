@@ -43,7 +43,7 @@ void confirmDeleteBundle(
   AdminBundleCubit cubit,
   AdminBundle bundle,
 ) {
-  showConfirmDeleteSnackBar(
+  showConfirmDeleteDialog(
     context,
     message: deleteConfirmationText(bundle.nameAr, bundle.nameEn),
     onConfirm: () async {

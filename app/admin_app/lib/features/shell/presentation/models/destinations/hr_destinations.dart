@@ -13,6 +13,19 @@ List<AdminDestination> get hrDestinations => <AdminDestination>[
     tables: <String>['identity.staff_members', 'identity.staff_roles'],
   ),
   AdminDestination(
+    id: 'roles',
+    label: S.rolesAndPermissions,
+    icon: AppIcons.passwordKey,
+    searchHint: S.searchRolesHint,
+    permission: 'admin.role.read',
+    section: S.sectionHr,
+    tables: <String>[
+      'identity.roles',
+      'identity.permissions',
+      'identity.role_permissions',
+    ],
+  ),
+  AdminDestination(
     id: 'hrDashboard',
     label: S.hrDashboard,
     icon: AppIcons.dashboardSquare01,

@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:admin_app/core/models/dining_reservation.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_overview.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_reservation_draft.dart';
@@ -52,6 +53,19 @@ class DiningTablesRepository implements DiningTableRepository {
                 (row['layout_y'] as num).toDouble(),
               ),
         };
+        final reservations = <DiningReservation>[...overview.reservations];
+        final reservationIds = reservations.map((row) => row.id).toSet();
+        // The overview returns a table's current seated booking even when its
+        // original reservation time is outside the 30-day list window. Keep
+        // that booking visible in the reservations panel as long as it is open.
+        for (final table in overview.tables) {
+          final current = table.reservation;
+          if (current != null &&
+              current.isOpen &&
+              reservationIds.add(current.id)) {
+            reservations.add(current);
+          }
+        }
         return DiningOverview(
           branchId: overview.branchId,
           branches: overview.branches,
@@ -65,7 +79,7 @@ class DiningTablesRepository implements DiningTableRepository {
                 ),
               )
               .toList(growable: false),
-          reservations: overview.reservations,
+          reservations: reservations,
           metrics: overview.metrics,
         );
       }
@@ -127,11 +141,7 @@ class DiningTablesRepository implements DiningTableRepository {
     try {
       final response = await _supabase.rpc(
         'admin_set_dining_table_layout_position',
-        params: {
-          'p_table_id': tableId,
-          'p_layout_x': x,
-          'p_layout_y': y,
-        },
+        params: {'p_table_id': tableId, 'p_layout_x': x, 'p_layout_y': y},
       );
       if (_isOk(response)) return DiningTableMutationOutcome.success;
       return switch (_reason(response)) {

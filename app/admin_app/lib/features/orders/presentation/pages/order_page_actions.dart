@@ -78,6 +78,7 @@ extension _OrderPageActions on _OrderPageState {
           order: order,
           cubit: _cubit,
           canManage: widget.canManage,
+          canManageDelivery: widget.canManageDelivery,
           navigationOrders: _cubit.state.orders,
         ),
       ),

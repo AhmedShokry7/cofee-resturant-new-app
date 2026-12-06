@@ -244,7 +244,7 @@ void main() {
     expect(summary.failedSteps, 1);
   });
 
-  testWidgets('a failed key test names its real cause beside the channel', (
+  testWidgets('provider secrets are managed outside the admin app', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 1600);
@@ -263,7 +263,7 @@ void main() {
             child: AiKnowledgePage(
               searchController: search,
               canManage: true,
-              repository: _FailingKeyTestRepository(),
+              repository: _AiKnowledgeRepositoryFake(),
             ),
           ),
         ),
@@ -271,19 +271,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final testButton = find.text(S.aiKnowledgeTestKey).first;
-    await tester.ensureVisible(testButton);
-    await tester.tap(testButton);
-    await tester.pumpAndSettle();
-
+    expect(find.text(S.aiKnowledgeKeysTitle), findsOneWidget);
     expect(
-      find.text(S.aiKnowledgeKeyTestReason('provider_unavailable')),
+      find.textContaining(
+        'Provider credentials are managed only as Supabase server-side secrets.',
+      ),
       findsOneWidget,
     );
-    expect(find.text(S.aiKnowledgeKeyTestFailed), findsNothing);
+    expect(find.text(S.aiKnowledgeTestKey), findsNothing);
+    expect(find.text(S.aiKnowledgeTestTools), findsNothing);
+    expect(find.text(S.aiKnowledgeKeyConfigured), findsNothing);
   });
 
-  testWidgets('admin channel tests native tool calling separately from key', (
+  testWidgets('admin settings do not expose client-side key test controls', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 1700);
@@ -304,14 +304,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text(S.aiKnowledgeTestTools));
-    await tester.tap(find.text(S.aiKnowledgeTestTools));
-    await tester.pumpAndSettle();
-    expect(find.text(S.aiKnowledgeToolTestSucceeded), findsOneWidget);
-    expect(find.text(S.aiKnowledgeKeyTestSucceeded), findsNothing);
+    expect(find.text(S.aiKnowledgeAdminChannel), findsOneWidget);
+    expect(find.text(S.aiKnowledgeTestTools), findsNothing);
+    expect(find.text(S.aiKnowledgeTestKey), findsNothing);
   });
 
-  testWidgets('text-only admin model reports tool limitation', (tester) async {
+  testWidgets('text-only admin model uses the same server-managed secrets', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 1700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -330,13 +330,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text(S.aiKnowledgeTestTools));
-    await tester.tap(find.text(S.aiKnowledgeTestTools));
-    await tester.pumpAndSettle();
-    expect(
-      find.text(S.aiKnowledgeKeyTestReason('native_tool_calling_unavailable')),
-      findsOneWidget,
-    );
+    expect(find.text(S.aiKnowledgeKeysTitle), findsOneWidget);
+    expect(find.text(S.aiKnowledgeTestTools), findsNothing);
+    expect(find.text(S.aiKnowledgeTestKey), findsNothing);
   });
 
   testWidgets('AI knowledge settings and provider usage are visible', (
@@ -369,12 +365,19 @@ void main() {
     expect(find.text(S.aiKnowledgeSettingsTab), findsOneWidget);
     expect(find.text(S.aiKnowledgeSettingsHint), findsOneWidget);
     expect(find.text(S.aiKnowledgeProviderTitle), findsOneWidget);
-    expect(find.text(S.aiKnowledgeKeyConfigured), findsNWidgets(2));
-    expect(find.text(S.aiKnowledgeCustomerChannel), findsNWidgets(2));
-    expect(find.text(S.aiKnowledgeAdminChannel), findsNWidgets(2));
-    expect(find.text(S.aiKnowledgeUseCustomerKey), findsOneWidget);
-    expect(find.text(S.aiKnowledgeUseAdminKey), findsOneWidget);
-    expect(find.text(S.aiKnowledgeTestKey), findsNWidgets(2));
+    expect(find.text(S.aiKnowledgeKeysTitle), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Provider credentials are managed only as Supabase server-side secrets.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(S.aiKnowledgeCustomerChannel), findsOneWidget);
+    expect(find.text(S.aiKnowledgeAdminChannel), findsOneWidget);
+    expect(find.text(S.aiKnowledgeUseCustomerKey), findsNothing);
+    expect(find.text(S.aiKnowledgeUseAdminKey), findsNothing);
+    expect(find.text(S.aiKnowledgeTestKey), findsNothing);
+    expect(find.text(S.aiKnowledgeTestTools), findsNothing);
     expect(find.text(S.aiUsageTitle), findsNothing);
   });
 

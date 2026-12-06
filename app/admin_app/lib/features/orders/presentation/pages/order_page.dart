@@ -23,6 +23,7 @@ class OrderPage extends StatefulWidget {
     required this.searchController,
     this.cubit,
     this.canManage = true,
+    this.canManageDelivery = false,
   });
 
   static const String routeName = '/orders';
@@ -33,6 +34,7 @@ class OrderPage extends StatefulWidget {
   /// False for a role that may read orders but not move them; the shell passes
   /// the same `orders.status.update` the mutation RPCs demand.
   final bool canManage;
+  final bool canManageDelivery;
 
   @override
   State<OrderPage> createState() => _OrderPageState();

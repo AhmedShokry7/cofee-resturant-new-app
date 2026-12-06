@@ -1,3 +1,4 @@
+import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -5,8 +6,12 @@ import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/utils/formatters.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/hr/compensation/presentation/hr_compensation_cubit.dart';
+import 'package:admin_app/shared/widgets/admin_inline_error.dart';
+import 'package:admin_app/shared/widgets/admin_metric_card.dart';
+import 'package:admin_app/shared/widgets/admin_metric_grid.dart';
 import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
@@ -84,6 +89,12 @@ class _HrCompensationPageState extends State<HrCompensationPage> {
                 title: S.hrCompensation,
                 subtitle: S.hrCompensationSubtitle,
                 actions: [
+                  AdminRefreshAction(
+                    busy:
+                        state.status == HrCompensationStatus.loading ||
+                        state.saving,
+                    onRefresh: _cubit.load,
+                  ),
                   if (state.selectedStaffId != null)
                     AdminCreateButton(
                       label: S.hrSaveCompensation,
@@ -97,16 +108,7 @@ class _HrCompensationPageState extends State<HrCompensationPage> {
               ),
               const SizedBox(height: AppSpacing.md),
               _employeePicker(state),
-              if (state.error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Text(
-                    state.error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
+              if (state.error != null) AdminInlineError(message: state.error!),
               const SizedBox(height: AppSpacing.md),
               Expanded(child: _content(state)),
             ],
@@ -118,33 +120,35 @@ class _HrCompensationPageState extends State<HrCompensationPage> {
 
   Widget _employeePicker(HrCompensationState state) => AdminDirectoryPanel(
     padding: const EdgeInsets.all(AppSpacing.md),
-    child: SizedBox(
-      width: 420,
-      child: DropdownButtonFormField<String>(
-        initialValue: state.selectedStaffId,
-        isExpanded: true,
-        decoration: InputDecoration(
-          labelText: S.hrChooseEmployee,
-          isDense: true,
-          border: const OutlineInputBorder(),
-        ),
-        items: [
-          for (final employee in state.employees)
-            DropdownMenuItem(
-              value: employee.staffId,
-              child: Text(
-                employee.employeeNumber == null ||
-                        employee.employeeNumber!.isEmpty
-                    ? employee.fullName
-                    : '${employee.fullName} · ${employee.employeeNumber}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+    child: LayoutBuilder(
+      builder: (context, constraints) => SizedBox(
+        width: constraints.maxWidth < 420 ? constraints.maxWidth : 420,
+        child: DropdownButtonFormField<String>(
+          initialValue: state.selectedStaffId,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: S.hrChooseEmployee,
+            isDense: true,
+            border: const OutlineInputBorder(),
+          ),
+          items: [
+            for (final employee in state.employees)
+              DropdownMenuItem(
+                value: employee.staffId,
+                child: Text(
+                  employee.employeeNumber == null ||
+                          employee.employeeNumber!.isEmpty
+                      ? employee.fullName
+                      : '${employee.fullName} · ${employee.employeeNumber}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-        ],
-        onChanged: (staffId) {
-          if (staffId != null) _cubit.selectEmployee(staffId);
-        },
+          ],
+          onChanged: (staffId) {
+            if (staffId != null) _cubit.selectEmployee(staffId);
+          },
+        ),
       ),
     ),
   );
@@ -213,25 +217,39 @@ class _HrCompensationPageState extends State<HrCompensationPage> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.md,
-            runSpacing: AppSpacing.sm,
+          AdminMetricGrid(
             children: [
-              _amountTile(S.hrBasicSalary, current['basic_salary'], currency),
-              _amountTile(
-                S.hrHousingAllowance,
-                current['housing_allowance'],
-                currency,
+              AdminMetricCard(
+                label: S.hrBasicSalary,
+                value: _money(current['basic_salary'], currency),
+                icon: AppIcons.wallet01,
+                iconBackground: AppColor.adminAccentSurface,
+                iconColor: AppColor.adminAccent,
+                compact: true,
               ),
-              _amountTile(
-                S.hrTransportAllowance,
-                current['transport_allowance'],
-                currency,
+              AdminMetricCard(
+                label: S.hrHousingAllowance,
+                value: _money(current['housing_allowance'], currency),
+                icon: AppIcons.money01,
+                iconBackground: AppColor.adminInfoSurface,
+                iconColor: AppColor.adminInfo,
+                compact: true,
               ),
-              _amountTile(
-                S.hrOtherAllowance,
-                current['other_allowance'],
-                currency,
+              AdminMetricCard(
+                label: S.hrTransportAllowance,
+                value: _money(current['transport_allowance'], currency),
+                icon: AppIcons.coins01,
+                iconBackground: AppColor.adminWarningSurface,
+                iconColor: AppColor.adminWarning,
+                compact: true,
+              ),
+              AdminMetricCard(
+                label: S.hrOtherAllowance,
+                value: _money(current['other_allowance'], currency),
+                icon: AppIcons.settings01,
+                iconBackground: AppColor.trendPositiveSurface,
+                iconColor: AppColor.trendPositive,
+                compact: true,
               ),
             ],
           ),
@@ -266,16 +284,6 @@ class _HrCompensationPageState extends State<HrCompensationPage> {
       ),
     );
   }
-
-  Widget _amountTile(String label, Object? raw, String currency) => SizedBox(
-    width: 210,
-    child: ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      title: Text(label),
-      subtitle: Text(_money(raw, currency)),
-    ),
-  );
 
   String _money(Object? value, String currency) {
     final amount = value is num ? value : num.tryParse('$value') ?? 0;

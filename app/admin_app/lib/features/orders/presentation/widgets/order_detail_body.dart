@@ -17,6 +17,7 @@ import 'package:admin_app/features/orders/presentation/widgets/order_fulfillment
 import 'package:admin_app/features/orders/presentation/widgets/order_items_list.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_payment_section.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_subscription_preorder_section.dart';
+import 'package:admin_app/features/delivery/presentation/delivery_handover_panel.dart';
 
 class OrderDetailBody extends StatelessWidget {
   const OrderDetailBody({
@@ -28,6 +29,7 @@ class OrderDetailBody extends StatelessWidget {
     required this.onAddProduct,
     required this.navigationOrders,
     required this.onSelectOrder,
+    this.canManageDelivery = false,
   });
 
   final OrderDetailController controller;
@@ -36,6 +38,7 @@ class OrderDetailBody extends StatelessWidget {
   final VoidCallback onAddProduct;
   final List<AdminOrder> navigationOrders;
   final ValueChanged<String> onSelectOrder;
+  final bool canManageDelivery;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +107,10 @@ class OrderDetailBody extends StatelessWidget {
       previousOrders,
       const SizedBox(height: AppSizes.px12),
       fulfillment,
+      if (canManageDelivery && order.fulfillmentType == 'delivery') ...[
+        const SizedBox(height: AppSizes.px12),
+        DeliveryHandoverPanel(orderId: order.id),
+      ],
       if (map != null) ...[const SizedBox(height: AppSizes.px12), map],
     ];
 
@@ -177,6 +184,10 @@ class OrderDetailBody extends StatelessWidget {
               previousOrders,
               const SizedBox(height: AppSizes.px12),
               fulfillment,
+              if (canManageDelivery && order.fulfillmentType == 'delivery') ...[
+                const SizedBox(height: AppSizes.px12),
+                DeliveryHandoverPanel(orderId: order.id),
+              ],
               if (map != null) ...[const SizedBox(height: AppSizes.px12), map],
             ],
           ),

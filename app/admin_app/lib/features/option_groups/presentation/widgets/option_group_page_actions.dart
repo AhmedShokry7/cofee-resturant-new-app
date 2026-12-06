@@ -26,7 +26,7 @@ void confirmDeleteOptionGroup(
   AdminOptionGroupCubit cubit,
   AdminOptionGroup group,
 ) {
-  showConfirmDeleteSnackBar(
+  showConfirmDeleteDialog(
     context,
     message: deleteConfirmationText(group.nameAr, group.nameEn),
     onConfirm: () async {

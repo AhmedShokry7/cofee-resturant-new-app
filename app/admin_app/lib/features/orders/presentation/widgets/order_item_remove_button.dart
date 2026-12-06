@@ -40,7 +40,7 @@ class OrderItemRemoveButton extends StatelessWidget {
       tooltip: label,
       onPressed: !allowed || item.id == null
           ? null
-          : () => showConfirmDeleteSnackBar(
+          : () => showConfirmDeleteDialog(
               context,
               message: S.removeItemConfirm,
               onConfirm: () => onRemove(item.id!),

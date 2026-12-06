@@ -3,9 +3,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/locale/app_strings.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../shared/widgets/admin_directory_panel.dart';
+import '../../../shared/widgets/admin_inline_error.dart';
 import '../../../shared/widgets/admin_page_frame.dart';
 import '../../../shared/widgets/admin_page_header.dart';
 import '../../../shared/widgets/admin_state_view.dart';
+import '../../../shared/widgets/app_icon.dart';
 import 'hr_settings_cubit.dart';
 
 class HrSettingsPage extends StatefulWidget {
@@ -78,80 +82,105 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
               AdminPageHeader(
                 title: S.hrSettings,
                 subtitle: S.hrHiddenPolicyKeep,
-              ),
-              if (state.error != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                  child: Text(
-                    state.error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+                actions: [
+                  FilledButton.icon(
+                    onPressed: state.saving ? null : _save,
+                    icon: state.saving
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const AppIcon(AppIcons.checkmarkCircle01, size: 17),
+                    label: Text(S.hrSettingsSave),
                   ),
-                ),
+                ],
+              ),
+              if (state.error != null) AdminInlineError(message: state.error!),
               Expanded(
                 child: Form(
                   key: _formKey,
                   child: ListView(
                     padding: const EdgeInsets.only(top: AppSpacing.md),
                     children: [
-                      _field(_timeZone, S.hrTimeZone, required: true),
-                      _field(
-                        _grace,
-                        S.hrLateGrace,
-                        required: true,
-                        integer: true,
-                        max: 240,
-                      ),
-                      _section(S.hrAttendance),
-                      _field(
-                        _late,
-                        S.hrLateMinuteRate,
-                        decimal: true,
-                        max: 10000,
-                      ),
-                      _field(
-                        _early,
-                        S.hrEarlyMinuteRate,
-                        decimal: true,
-                        max: 10000,
-                      ),
-                      _field(
-                        _absence,
-                        S.hrAbsenceDayRate,
-                        decimal: true,
-                        max: 100000,
-                      ),
-                      _field(
-                        _unpaid,
-                        S.hrUnpaidLeaveRate,
-                        decimal: true,
-                        max: 100000,
-                      ),
-                      _section(S.hrFinance),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(S.hrCashierDeductions),
-                        value: _cashierDeductions,
-                        onChanged: state.saving
-                            ? null
-                            : (value) =>
-                                  setState(() => _cashierDeductions = value),
-                      ),
-                      _field(_cap, S.hrDeductionCap, decimal: true, max: 100),
-                      const SizedBox(height: AppSpacing.md),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: FilledButton(
-                          onPressed: state.saving ? null : _save,
-                          child: state.saving
-                              ? const SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Text(S.hrSettingsSave),
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 960),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              AdminDirectoryPanel(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _section(S.hrAttendance),
+                                    _field(
+                                      _timeZone,
+                                      S.hrTimeZone,
+                                      required: true,
+                                    ),
+                                    _field(
+                                      _grace,
+                                      S.hrLateGrace,
+                                      required: true,
+                                      integer: true,
+                                      max: 240,
+                                    ),
+                                    const Divider(height: AppSpacing.lg),
+                                    _field(
+                                      _late,
+                                      S.hrLateMinuteRate,
+                                      decimal: true,
+                                      max: 10000,
+                                    ),
+                                    _field(
+                                      _early,
+                                      S.hrEarlyMinuteRate,
+                                      decimal: true,
+                                      max: 10000,
+                                    ),
+                                    _field(
+                                      _absence,
+                                      S.hrAbsenceDayRate,
+                                      decimal: true,
+                                      max: 100000,
+                                    ),
+                                    _field(
+                                      _unpaid,
+                                      S.hrUnpaidLeaveRate,
+                                      decimal: true,
+                                      max: 100000,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              AdminDirectoryPanel(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _section(S.hrFinance),
+                                    SwitchListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Text(S.hrCashierDeductions),
+                                      value: _cashierDeductions,
+                                      onChanged: state.saving
+                                          ? null
+                                          : (value) => setState(
+                                              () => _cashierDeductions = value,
+                                            ),
+                                    ),
+                                    _field(
+                                      _cap,
+                                      S.hrDeductionCap,
+                                      decimal: true,
+                                      max: 100,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xxl),
+                            ],
+                          ),
                         ),
                       ),
                     ],

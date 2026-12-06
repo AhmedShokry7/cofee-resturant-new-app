@@ -367,21 +367,14 @@ class _ProductCardState extends State<ProductCard> {
     );
   }
 
-  /// The product is only removed when the admin confirms in the snackbar.
-  void _askToDelete() {
+  /// The product is only removed after the admin confirms in a dialog.
+  Future<void> _askToDelete() async {
     final onDelete = widget.onDelete;
     if (onDelete == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(S.deleteProductConfirm(_draft.nameFor(_language))),
-        action: SnackBarAction(
-          label: S.delete,
-          textColor: AppColor.whiteColor,
-          onPressed: onDelete,
-        ),
-      ),
+    await showConfirmDeleteDialog(
+      context,
+      message: S.deleteProductConfirm(_draft.nameFor(_language)),
+      onConfirm: onDelete,
     );
   }
 

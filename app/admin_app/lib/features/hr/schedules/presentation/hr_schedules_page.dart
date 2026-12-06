@@ -1,3 +1,4 @@
+import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -6,9 +7,14 @@ import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/features/hr/schedules/domain/hr_schedule.dart';
 import 'package:admin_app/features/hr/schedules/presentation/hr_schedules_cubit.dart';
+import 'package:admin_app/shared/widgets/admin_inline_error.dart';
+import 'package:admin_app/shared/widgets/admin_filter_button.dart';
+import 'package:admin_app/shared/widgets/admin_toolbar.dart';
 import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
+import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
+import 'package:admin_app/shared/widgets/admin_status_badge.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
@@ -83,6 +89,31 @@ class _HrSchedulesPageState extends State<HrSchedulesPage> {
                 title: S.hrSchedules,
                 subtitle: S.hrSchedulesSubtitle,
                 actions: [
+                  _dateFilter(context, S.hrFromDate, _from, (date) {
+                    setState(() => _from = date);
+                    _load(branchId: state.branchId);
+                  }),
+                  _dateFilter(context, S.hrToDate, _to, (date) {
+                    setState(() => _to = date);
+                    _load(branchId: state.branchId);
+                  }),
+                  AdminFilterButton<String?>(
+                    filter: state.branchId,
+                    allLabel: S.hrAllBranches,
+                    allValue: null,
+                    options: <String?>[
+                      for (final branch in state.branches) branch.id,
+                    ],
+                    optionLabel: (id) => _branchLabel(state.branches, id),
+                    onFilterChanged: (value) => _load(branchId: value),
+                    filterLabel: S.filterAction,
+                    hasActiveFilter: state.branchId != null,
+                    onClearFilter: () => _load(branchId: null),
+                  ),
+                  AdminRefreshAction(
+                    busy: state.status == HrSchedulesStatus.loading,
+                    onRefresh: () => _load(branchId: state.branchId),
+                  ),
                   if (widget.canManage && widget.canReadEmployees)
                     AdminCreateButton(
                       label: S.hrCreateSchedule,
@@ -101,21 +132,14 @@ class _HrSchedulesPageState extends State<HrSchedulesPage> {
                   ),
                 ),
               const SizedBox(height: AppSpacing.md),
-              _filters(context, state),
-              if (state.error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Text(
-                    state.error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
+              if (state.error != null) AdminInlineError(message: state.error!),
               const SizedBox(height: AppSpacing.md),
               Expanded(
                 child: state.schedules.isEmpty
-                    ? Center(child: Text(S.hrScheduleNoRows))
+                    ? AdminEmptyState(
+                        icon: AppIcons.calendar01,
+                        message: S.hrScheduleNoRows,
+                      )
                     : _scheduleList(state.schedules),
               ),
             ],
@@ -125,65 +149,16 @@ class _HrSchedulesPageState extends State<HrSchedulesPage> {
     ),
   );
 
-  Widget _filters(BuildContext context, HrSchedulesState state) =>
-      AdminDirectoryPanel(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            _dateFilter(context, S.hrFromDate, _from, (date) {
-              setState(() => _from = date);
-              _load(branchId: state.branchId);
-            }),
-            _dateFilter(context, S.hrToDate, _to, (date) {
-              setState(() => _to = date);
-              _load(branchId: state.branchId);
-            }),
-            SizedBox(
-              width: 240,
-              child: DropdownButtonFormField<String?>(
-                initialValue: state.branchId,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: S.branchLabel,
-                  isDense: true,
-                  border: const OutlineInputBorder(),
-                ),
-                items: [
-                  DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text(S.hrAllBranches),
-                  ),
-                  ...state.branches.map(
-                    (branch) => DropdownMenuItem<String?>(
-                      value: branch.id,
-                      child: Text(
-                        AppLocale.instance.isArabic
-                            ? (branch.nameAr.isEmpty
-                                  ? branch.nameEn
-                                  : branch.nameAr)
-                            : (branch.nameEn.isEmpty
-                                  ? branch.nameAr
-                                  : branch.nameEn),
-                      ),
-                    ),
-                  ),
-                ],
-                onChanged: (value) => _load(branchId: value),
-              ),
-            ),
-          ],
-        ),
-      );
-
+  /// أدوات التصفية تجاور العنوان في الترويسة: نطاق التاريخ واختيار
+  /// الفرع بأزرار شريط الأدوات الموحّدة.
   Widget _dateFilter(
     BuildContext context,
     String label,
     DateTime date,
     ValueChanged<DateTime> changed,
-  ) => OutlinedButton.icon(
+  ) => AdminToolbarButton(
+    label: '$label: ${_day(date)}',
+    icon: AppIcons.calendar01,
     onPressed: () async {
       final picked = await showDatePicker(
         context: context,
@@ -193,9 +168,15 @@ class _HrSchedulesPageState extends State<HrSchedulesPage> {
       );
       if (picked != null) changed(DateUtils.dateOnly(picked));
     },
-    icon: const AppIcon(AppIcons.calendar01, size: 17),
-    label: Text('$label: ${_day(date)}'),
   );
+
+  String _branchLabel(List<HrScheduleBranch> branches, String? id) {
+    final branch = branches.where((value) => value.id == id).firstOrNull;
+    if (branch == null) return S.hrAllBranches;
+    return AppLocale.instance.isArabic
+        ? (branch.nameAr.isEmpty ? branch.nameEn : branch.nameAr)
+        : (branch.nameEn.isEmpty ? branch.nameAr : branch.nameEn);
+  }
 
   Widget _scheduleList(List<HrSchedule> schedules) => ListView.separated(
     itemCount: schedules.length,
@@ -223,7 +204,10 @@ class _HrSchedulesPageState extends State<HrSchedulesPage> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                Chip(label: Text(_statusLabel(schedule.status))),
+                AdminStatusBadge(
+                  label: _statusLabel(schedule.status),
+                  color: _statusColor(schedule.status),
+                ),
               ],
             ),
             Text('$branchName · ${_day(schedule.start.toLocal())}'),
@@ -274,6 +258,12 @@ class _HrSchedulesPageState extends State<HrSchedulesPage> {
       canReadEmployees: widget.canReadEmployees,
     );
   }
+
+  Color _statusColor(String status) => switch (status) {
+    'published' => AppColor.trendPositive,
+    'cancelled' => AppColor.trendNegative,
+    _ => AppColor.adminWarning,
+  };
 
   Future<void> _openEditor(
     BuildContext context,

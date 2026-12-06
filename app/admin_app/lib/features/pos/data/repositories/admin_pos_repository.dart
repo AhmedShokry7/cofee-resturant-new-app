@@ -187,30 +187,20 @@ class AdminPosRepository implements PosRepository {
   @override
   Future<List<PosCustomer>> searchCustomers({String? query}) async {
     try {
-      final search = _customerSearchTerm(query);
-      final response = await AdminAvatarLinks.signTree(
-        await _supabase.rpc(
-          'admin_pos_customers',
-          params: {'p_search': _blankToNull(search), 'p_limit': 20},
-        ),
-        client: _supabase,
-      );
-      if (response is List) {
-        return response
-            .whereType<Map>()
-            .map(
-              (item) => PosCustomer.fromJson(Map<String, dynamic>.from(item)),
-            )
-            .toList(growable: false);
+      final terms = _customerSearchTerms(query);
+      final resultSets = await Future.wait(terms.map(_searchCustomersByTerm));
+      final customers = <PosCustomer>[];
+      final seen = <String>{};
+      for (final resultSet in resultSets) {
+        for (final customer in resultSet) {
+          final key = '${customer.source.name}:${customer.id}';
+          if (seen.add(key)) customers.add(customer);
+          if (customers.length == 20) {
+            return customers;
+          }
+        }
       }
-      if (response == null) return const <PosCustomer>[];
-      if (kDebugMode) {
-        debugPrint(
-          '[POS] searchCustomers returned ${response.runtimeType} '
-          'instead of a list',
-        );
-      }
-      throw const PosCustomerException(PosCustomerFailure.failed);
+      return customers;
     } on PosCustomerException {
       rethrow;
     } on PostgrestException catch (error) {
@@ -222,20 +212,55 @@ class AdminPosRepository implements PosRepository {
     }
   }
 
-  /// The POS database stores registered Saudi mobiles in international form.
-  /// Complete a locally typed `05…` or `5…` number before searching so both
-  /// spellings identify the same customer.
-  static String? _customerSearchTerm(String? raw) {
-    final value = raw?.trim();
-    if (value == null || value.isEmpty) return value;
-    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.startsWith('00966')) return '+${digits.substring(2)}';
-    if (digits.startsWith('966')) return '+$digits';
-    if (digits.startsWith('05') && digits.length == 10) {
-      return '+966${digits.substring(1)}';
+  Future<List<PosCustomer>> _searchCustomersByTerm(String? search) async {
+    final response = await AdminAvatarLinks.signTree(
+      await _supabase.rpc(
+        'admin_pos_customers',
+        params: {'p_search': _blankToNull(search), 'p_limit': 20},
+      ),
+      client: _supabase,
+    );
+    if (response is List) {
+      return response
+          .whereType<Map>()
+          .map((item) => PosCustomer.fromJson(Map<String, dynamic>.from(item)))
+          .toList(growable: false);
     }
-    if (digits.startsWith('5') && digits.length == 9) return '+966$digits';
-    return value;
+    if (response == null) return const <PosCustomer>[];
+    if (kDebugMode) {
+      debugPrint(
+        '[POS] searchCustomers returned ${response.runtimeType} '
+        'instead of a list',
+      );
+    }
+    throw const PosCustomerException(PosCustomerFailure.failed);
+  }
+
+  /// Try both common Saudi phone spellings. Some existing customer records
+  /// include the local leading zero after +966, while others use canonical
+  /// E.164 without that zero.
+  static List<String?> _customerSearchTerms(String? raw) {
+    final value = raw?.trim();
+    if (value == null || value.isEmpty) return [value];
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    var localNumber = '';
+    if (digits.startsWith('00966')) {
+      localNumber = digits.substring(5);
+    } else if (digits.startsWith('966')) {
+      localNumber = digits.substring(3);
+    } else if (digits.startsWith('05') && digits.length == 10) {
+      localNumber = digits;
+    } else if (digits.startsWith('5') && digits.length == 9) {
+      localNumber = digits;
+    }
+
+    if (localNumber.startsWith('05') && localNumber.length == 10) {
+      return ['+966${localNumber.substring(1)}', '+966$localNumber'];
+    }
+    if (localNumber.startsWith('5') && localNumber.length == 9) {
+      return ['+966$localNumber', '+9660$localNumber'];
+    }
+    return [value];
   }
 
   @override

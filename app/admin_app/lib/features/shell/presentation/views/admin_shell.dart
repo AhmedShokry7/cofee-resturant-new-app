@@ -30,6 +30,7 @@ import 'package:admin_app/features/coupons/presentation/pages/coupons_page.dart'
 import 'package:admin_app/features/customers/presentation/pages/customer_page.dart';
 import 'package:admin_app/features/visual_editor/presentation/pages/visual_editor_page.dart';
 import 'package:admin_app/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:admin_app/features/delivery/presentation/delivery_management_page.dart';
 import 'package:admin_app/features/inventory/presentation/pages/inventory_page.dart';
 import 'package:admin_app/features/inventory/presentation/pages/stock_movements_page.dart';
 import 'package:admin_app/features/hr/attendance/presentation/hr_attendance_page.dart';
@@ -160,10 +161,19 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         final hasAny =
             destination.anyPermissions.isEmpty ||
             destination.anyPermissions.any(widget.session.hasPermission);
+        // `anyPermissions` are alternatives to a primary read permission when
+        // the same page supports either read or manage access. When no primary
+        // permission exists (for example, a combined overview), at least one
+        // alternate permission is still required.
+        final hasPermission = destination.permission == null
+            ? hasAny
+            : destination.anyPermissions.isEmpty
+            ? hasPrimary
+            : hasPrimary || hasAny;
         final hasAll = destination.requiredPermissions.every(
           widget.session.hasPermission,
         );
-        return hasPrimary && hasAny && hasAll;
+        return hasPermission && hasAll;
       }).toList();
 
   /// القسم المعروض، ولا شيء حين لا يملك الحساب قسمًا واحدًا.
@@ -180,6 +190,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   }
 
   void _select(String id) {
+    if (!_canSelect(id)) return;
     setState(() {
       if (id != _selectedId) {
         // The page that is leaving is rebuilt too, so it learns it is hidden.
@@ -324,6 +335,8 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         return CategoryPage(searchController: _searchController);
       case 'deliveryZones':
         return DeliveryZonesPage(searchController: _searchController);
+      case 'delivery':
+        return DeliveryManagementPage(searchController: _searchController);
       case 'branches':
         return BranchPage(
           searchController: _searchController,
@@ -361,6 +374,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           // كل كتابة على الطلب تطلبها القاعدة بصلاحية orders.status.update،
           // فتُعرض أدوات التغيير لمن يملكها فقط بدل أزرار تُرفض دائمًا.
           canManage: widget.session.hasPermission('orders.status.update'),
+          canManageDelivery: widget.session.hasPermission('delivery.manage'),
         );
       case 'banners':
         return BannerPage(
@@ -579,6 +593,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       onOpen: canPriceProducts ? _openProductOptions : null,
       child: AdminNavigator(
         onSelect: _select,
+        canSelect: _canSelect,
         onOpenOrder: _openDashboardOrder,
         onOpenProduct: _openDashboardProduct,
         child: _buildContent(),

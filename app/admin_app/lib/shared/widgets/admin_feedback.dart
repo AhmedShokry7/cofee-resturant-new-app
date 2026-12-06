@@ -13,25 +13,37 @@ void showErrorSnackBar(BuildContext context, String message) {
   );
 }
 
-/// Asks the admin to confirm a deletion, and runs it when the action is
-/// pressed.
-void showConfirmDeleteSnackBar(
+/// Asks the admin to confirm a deletion in a dialog, then runs it.
+Future<void> showConfirmDeleteDialog(
   BuildContext context, {
   required String message,
   required VoidCallback onConfirm,
 }) {
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(
-    SnackBar(
+  return showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(S.confirmDeletionTitle),
       content: Text(message),
-      action: SnackBarAction(
-        label: S.delete,
-        textColor: AppColor.whiteColor,
-        onPressed: onConfirm,
-      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: Text(S.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColor.errorColor,
+            foregroundColor: AppColor.whiteColor,
+          ),
+          child: Text(S.delete),
+        ),
+      ],
     ),
-  );
+  ).then((confirmed) {
+    if (confirmed == true && context.mounted) {
+      onConfirm();
+    }
+  });
 }
 
 /// The confirmation text of a deletion, in the language of the panel.
