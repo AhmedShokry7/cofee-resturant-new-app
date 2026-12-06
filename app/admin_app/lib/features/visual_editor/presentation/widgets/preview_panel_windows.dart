@@ -83,7 +83,8 @@ const String _forwarderScript = '''
 })();
 ''';
 
-String defaultPreviewUrl() => 'https://ahmedshokry7.github.io/cofee-resturant-new-app/preview/';
+String defaultPreviewUrl() =>
+    'https://ahmedshokry7.github.io/cofee-resturant-new-app/preview/';
 
 void disposePreviewView(String viewType) {
   _handlers.remove(viewType);

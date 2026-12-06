@@ -118,19 +118,26 @@ class AdminSubscriptionPlanRepository implements SubscriptionPlanRepository {
     if (bytes.length > adminImageMaxBytes) {
       throw StateError('The selected image is larger than 5 MB.');
     }
-    if (!const {'image/jpeg', 'image/png', 'image/webp'}.contains(contentType)) {
+    if (!const {
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+    }.contains(contentType)) {
       throw StateError('The selected image type is not supported.');
     }
 
     final extension = _imageExtension(fileName);
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final path = 'products/subscription-plans/$planId/$stamp$extension';
-    await _supabase.storage.from('product-images').uploadBinary(
-      path,
-      bytes,
-      fileOptions: FileOptions(contentType: contentType, upsert: false),
-    );
-    final url = '${AppConfig.supabaseUrl}/storage/v1/object/public/'
+    await _supabase.storage
+        .from('product-images')
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: false),
+        );
+    final url =
+        '${AppConfig.supabaseUrl}/storage/v1/object/public/'
         'product-images/$path';
     try {
       await updatePlanImage(planId, url);

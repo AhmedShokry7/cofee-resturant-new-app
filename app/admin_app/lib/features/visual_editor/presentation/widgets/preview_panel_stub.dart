@@ -8,9 +8,9 @@ import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dar
 /// لا إطار حي على المنصات الأصلية بلا WebView2 — الرسم الأصلي هو المعاينة.
 const bool supportsLiveWebview = false;
 
-String defaultPreviewUrl() => 'https://ahmedshokry7.github.io/cofee-resturant-new-app/preview/';
-void disposePreviewView(String viewType) {
-}
+String defaultPreviewUrl() =>
+    'https://ahmedshokry7.github.io/cofee-resturant-new-app/preview/';
+void disposePreviewView(String viewType) {}
 
 void registerPreviewView({
   required String viewType,

@@ -53,6 +53,9 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
+  # أداة تطوير فقط: ماسح AST لبوابة رموز التصميم
+  # (test/design_token_ast_scan_test.dart) — لا يدخل حزمة الإنتاج.
+  analyzer: ^14.0.0
 
 flutter:
   uses-material-design: true

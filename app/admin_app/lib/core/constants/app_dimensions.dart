@@ -164,6 +164,23 @@ abstract final class AppDimensions {
   static const double sidebarWidth = 248.0;
   static const double sidebarLogoSize = AppSizes.px56;
 
+  // عروض الحوارات الدلالية: عرض يعني دورًا. استبدل العرض الحرفي
+  // الذي يطابق أحد هذه الأدوار قبل أن تخترع رقمًا جديدًا.
+  /// حوار نموذج قصير (إدخال واحد إلى ثلاثة): موافقات وإدخال سريع.
+  static const double dialogFormWidth = 420.0;
+
+  /// حوار انتقاء (اختيار موظف/فرع/تاريخ مع قائمة).
+  static const double dialogPickerWidth = 440.0;
+
+  /// لوحة جانبية داخل حوار (معاينة/تفاصيل مقسمة).
+  static const double dialogPanelWidth = 560.0;
+
+  /// حوار عريض بنموذج كامل (حقول متعددة في صفين).
+  static const double dialogWideWidth = 620.0;
+
+  /// ورقة عمل داخل حوار (محرّر محتوى أو جدول مضمن).
+  static const double dialogSheetWidth = 760.0;
+
   // هوامش الصفحة
   /// الهامش الأيسر والأيمن في كل صفحة؛ غيّره لتحريك محتوى كل الصفحات معًا.
   static const double pageHorizontalPadding = AppSpacing.xxxl;
@@ -178,6 +195,14 @@ abstract final class AppDimensions {
   ///
   /// ارفعه ليستفيد من الشاشة العريضة، وخفضه للحفاظ على قراءة الصفوف الطويلة.
   static const double contentMaxWidth = 1760.0;
+
+  /// Map viewport used by the delivery operations workspace.
+  static const double deliveryOperationsMapHeight = 420.0;
+
+  /// Customer map viewport inside delivery order details.
+  static const double deliveryDetailsMapHeight = 260.0;
+  static const double deliveryRepCardWidth = 360.0;
+  static const double deliverySettingsControlWidth = 300.0;
 
   /// تحت هذا العرض تتحول جداول السجلات إلى بطاقات.
   static const double tableBreakpoint = 720.0;

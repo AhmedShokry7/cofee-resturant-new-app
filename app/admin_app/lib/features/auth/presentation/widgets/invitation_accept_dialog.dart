@@ -186,8 +186,7 @@ class _InvitationAcceptDialogState extends State<_InvitationAcceptDialog> {
               )
             else if (awaitingConfirmation)
               FilledButton(
-                onPressed: state.isBusy ||
-                        _confirmationCode.text.trim().isEmpty
+                onPressed: state.isBusy || _confirmationCode.text.trim().isEmpty
                     ? null
                     : () => _confirm(cubit),
                 child: Text(S.invitationConfirmEmailSubmit),

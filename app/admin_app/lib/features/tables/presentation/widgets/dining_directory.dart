@@ -513,7 +513,7 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: adminTintedSurfaceColor(theme),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
                         border: Border.all(
                           color: adminControlBorderColor(theme),
                         ),

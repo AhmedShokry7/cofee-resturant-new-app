@@ -61,8 +61,8 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
       if (_scroll.hasClients) {
         _scroll.animateTo(
           _scroll.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
+          duration: AppMotion.normal,
+          curve: AppMotion.standard,
         );
       }
     });

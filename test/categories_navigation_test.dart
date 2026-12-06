@@ -16,12 +16,12 @@ import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.da
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 import 'package:new_coffee/features/categories/presentation/manager/categories/categories_cubit.dart';
 import 'package:new_coffee/features/categories/presentation/views/categories_page.dart';
-import 'package:new_coffee/features/categories/presentation/views/widgets/all_categories_view.dart';
 import 'package:new_coffee/features/categories/presentation/views/widgets/category_scoped_header.dart';
 import 'package:new_coffee/features/categories/presentation/views/widgets/category_tabs.dart';
 import 'package:new_coffee/features/favorites/data/repositories/favorite_repository.dart';
 import 'package:new_coffee/features/favorites/presentation/manager/favorites/favorites_cubit.dart';
 import 'package:new_coffee/features/home/presentation/manager/home/home_cubit.dart';
+import 'package:new_coffee/features/main/presentation/manager/main/main_cubit.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/category_circle_item.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_categories_section.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
@@ -150,7 +150,7 @@ class _SeededHomeCubit extends HomeCubit {
 
 const _phoneWidth = 360.0;
 
-Future<void> _pumpHome(
+Future<MainCubit> _pumpHome(
   WidgetTester tester, {
   required CategoriesCubit categories,
   required HomeCubit home,
@@ -171,6 +171,8 @@ Future<void> _pumpHome(
     favorites: FavoritesRepositoryImpl(userIdProvider: () => null),
   );
   addTearDown(favorites.close);
+  final main = MainCubit();
+  addTearDown(main.close);
 
   await tester.pumpWidget(
     MultiBlocProvider(
@@ -179,6 +181,7 @@ Future<void> _pumpHome(
         BlocProvider<HomeCubit>.value(value: home),
         BlocProvider<CartCubit>.value(value: cart),
         BlocProvider<FavoritesCubit>.value(value: favorites),
+        BlocProvider<MainCubit>.value(value: main),
       ],
       child: const MaterialApp(
         home: Scaffold(
@@ -188,6 +191,7 @@ Future<void> _pumpHome(
     ),
   );
   await tester.pump();
+  return main;
 }
 
 /// The grid the page actually drew, by product id.
@@ -228,7 +232,7 @@ Future<CategoriesCubit> _loadedCubit(
 void main() {
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
 
-  testWidgets('See all opens the root categories, never a product page', (
+  testWidgets('See all selects the categories tab without a stale filter', (
     tester,
   ) async {
     const catalog = _Catalog();
@@ -238,7 +242,7 @@ void main() {
     final home = _SeededHomeCubit(const [_cold, _coffee, _dessert, _child]);
     addTearDown(home.close);
 
-    await _pumpHome(
+    final main = await _pumpHome(
       tester,
       categories: categories,
       home: home,
@@ -248,61 +252,15 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.byType(CategoriesPage), findsOneWidget);
-    expect(find.byType(AllCategoriesView), findsOneWidget);
-    expect(find.text(S.allCategories), findsOneWidget);
-    expect(
-      find.byType(CategoryTabs),
-      findsNothing,
-      reason: 'the all-categories page is not the catalogue browser',
-    );
-    expect(
-      find.byType(ProductsGridView),
-      findsNothing,
-      reason: 'a selected tab from an earlier visit must not become a grid',
-    );
-    final roots = find.descendant(
-      of: find.byType(AllCategoriesView),
-      matching: find.byType(CategoryCircleItem),
-    );
-    expect(roots, findsNWidgets(3));
-    expect(
-      find.descendant(
-        of: find.byType(AllCategoriesView),
-        matching: find.text('Coffee'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byType(AllCategoriesView),
-        matching: find.text('Cold Coffee'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byType(AllCategoriesView),
-        matching: find.text('Desserts'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byType(AllCategoriesView),
-        matching: find.text('Coffee Beans'),
-      ),
-      findsNothing,
-      reason: 'only categories with no parent belong on the root page',
-    );
+    expect(find.byType(CategoriesPage), findsNothing);
+    expect(find.byType(ProductsGridView), findsNothing);
+    expect(main.state.index, MainTab.categories.index);
     expect(
       categories.state.index,
       1,
       reason: 'opening the page neither reads nor writes the shared selection',
     );
 
-    await _tapBack(tester);
-    expect(find.byType(CategoriesPage), findsNothing);
     expect(find.byType(HomeCategoriesSection), findsOneWidget);
   });
 

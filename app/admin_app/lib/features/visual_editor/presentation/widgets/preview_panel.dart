@@ -62,7 +62,9 @@ String buildPreviewUrl(
   PreviewThemeMode themeMode = PreviewThemeMode.light,
 }) {
   const configured = String.fromEnvironment('PREVIEW_BASE_URL');
-  final baseUrl = configured.isEmpty ? preview_platform.defaultPreviewUrl() : configured;
+  final baseUrl = configured.isEmpty
+      ? preview_platform.defaultPreviewUrl()
+      : configured;
   // قاعدة قد تنتهي بـ '/' (رابط صفحة GitHub Pages) لا تجوز أن تتضاعف:
   // `…/preview//?…` رابط مشوّه يُربك الجلسة.
   final trimmed = baseUrl.endsWith('/')
@@ -166,7 +168,9 @@ class PreviewPanel extends StatefulWidget {
 
 class _PreviewPanelState extends State<PreviewPanel> {
   static int _nextFrame = 0;
-  late final _iframeViewType = kIsWeb ? 'visual-editor-preview-${_nextFrame++}' : 'visual-editor-preview-iframe';
+  late final _iframeViewType = kIsWeb
+      ? 'visual-editor-preview-${_nextFrame++}'
+      : 'visual-editor-preview-iframe';
 
   /// origin لوحة الأدمن: الأب المتوقع للمعاينة في الاتجاهين.
   String? _parentOrigin;

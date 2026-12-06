@@ -516,7 +516,7 @@ class _ItemCheck extends StatelessWidget {
       height: AppSizes.px24,
       child: Center(
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: AppMotion.fast,
           width: 21,
           height: 21,
           alignment: Alignment.center,

@@ -166,7 +166,7 @@ class _FontTile extends StatelessWidget {
                   S.appearanceFontSample,
                   style: TextStyle(
                     fontFamily: font.family,
-                    fontSize: 16,
+                    fontSize: AppFontSizes.size16,
                     color: adminBodyColor(theme),
                   ),
                 ),

@@ -75,17 +75,17 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
       padding: const EdgeInsets.symmetric(horizontal: 3),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(15),
+          borderRadius: BorderRadius.circular(AppRadius.xl),
           child: AnimatedContainer(
             key: Key(keyName),
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOut,
+            duration: AppMotion.fast,
+            curve: AppMotion.standard,
             decoration: BoxDecoration(
               color: selected ? AppColor.primaryColor : Colors.transparent,
-              borderRadius: BorderRadius.circular(15),
+              borderRadius: BorderRadius.circular(AppRadius.xl),
             ),
             child: Center(
               child: compact
@@ -108,7 +108,7 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
                             color: selected
                                 ? AppColor.whiteColor
                                 : AppColor.adminBody,
-                            fontSize: 10,
+                            fontSize: AppFontSizes.size10,
                             fontWeight: selected
                                 ? AppFontWeights.semiBold
                                 : AppFontWeights.medium,
@@ -236,7 +236,7 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
                   decoration: BoxDecoration(
                     color: AppColor.lightGreyColor,
                     border: Border.all(color: AppColor.adminControlBorder),
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(AppRadius.xxl),
                   ),
                   child: Row(
                     children: [

@@ -56,7 +56,7 @@ class DashboardTargetRing extends StatelessWidget {
           duration: reduceMotion
               ? Duration.zero
               : AppDimensions.targetRingRevealDuration,
-          curve: Curves.easeOutCubic,
+          curve: AppMotion.emphasized,
           builder: (context, animated, _) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [

@@ -1,3 +1,5 @@
+import 'package:admin_app/core/theme/typography.dart';
+
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -227,7 +229,7 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 10),
+                    style: TextStyle(fontSize: AppFontSizes.size10),
                   ),
                 ),
               ],

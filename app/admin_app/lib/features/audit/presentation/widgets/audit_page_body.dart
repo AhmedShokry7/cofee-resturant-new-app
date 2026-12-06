@@ -62,7 +62,10 @@ class AuditPageBody extends StatelessWidget {
             AuditMetricsCards(metrics: metrics),
             const SizedBox(height: AppSizes.px14),
           ];
-            return AdminDirectoryPageLayout(sections: sections, directory: directory);
+          return AdminDirectoryPageLayout(
+            sections: sections,
+            directory: directory,
+          );
         },
       ),
     );

@@ -90,7 +90,11 @@ class AdminCreateButton extends StatelessWidget {
                   ),
                 ] else if (icon != null) ...[
                   const SizedBox(width: AppSizes.px10),
-                  AppIcon(icon!, size: AppSizes.px16, color: AppColor.whiteColor),
+                  AppIcon(
+                    icon!,
+                    size: AppSizes.px16,
+                    color: AppColor.whiteColor,
+                  ),
                 ],
               ],
             ),

@@ -849,7 +849,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
             if (index == 5) _loadActivity();
           },
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: AppMotion.fast,
             padding: EdgeInsets.symmetric(
               horizontal: compact ? AppSpacing.xs : AppSpacing.md,
               vertical: compact ? AppSpacing.sm : AppSpacing.md,
@@ -2822,7 +2822,7 @@ class _KnowledgeArticleDialogState extends State<_KnowledgeArticleDialog> {
           : S.aiKnowledgeEditArticle,
     ),
     content: SizedBox(
-      width: 620,
+      width: AppDimensions.dialogWideWidth,
       child: SingleChildScrollView(
         child: Column(
           children: [
@@ -2966,7 +2966,7 @@ class _ReplyExampleDialogState extends State<_ReplyExampleDialog> {
           : S.aiKnowledgeEditExample,
     ),
     content: SizedBox(
-      width: 620,
+      width: AppDimensions.dialogWideWidth,
       child: SingleChildScrollView(
         child: Column(
           children: [

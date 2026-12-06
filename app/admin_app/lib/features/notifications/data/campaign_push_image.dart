@@ -35,8 +35,10 @@ Future<CampaignPushImage> campaignPushImageOf({
   // FCM documents JPEG and PNG as fully supported across platforms. WebP and
   // other formats have device-dependent support. BMP is not supported by the
   // upload path's content-type/extension pairing, so normalize it too.
-  final fcmSafeType = const {'image/jpeg', 'image/png'}
-      .contains(detectedType.toLowerCase());
+  final fcmSafeType = const {
+    'image/jpeg',
+    'image/png',
+  }.contains(detectedType.toLowerCase());
   final needsJpeg = bytes.length > campaignPushImageMaxBytes || !fcmSafeType;
   if (!needsJpeg) {
     final normalizedType = detectedType.toLowerCase();

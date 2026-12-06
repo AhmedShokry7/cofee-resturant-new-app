@@ -1223,8 +1223,8 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
       if (!mounted || !_formScroll.hasClients) return;
       _formScroll.animateTo(
         0,
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOut,
+        duration: AppMotion.normal,
+        curve: AppMotion.standard,
       );
     });
   }

@@ -56,7 +56,7 @@ class AdminProgressRing extends StatelessWidget {
             TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0, end: fraction),
               duration: duration,
-              curve: Curves.easeOutCubic,
+              curve: AppMotion.emphasized,
               builder: (context, animated, _) =>
                   _ring(trackColor, fillColor, animated),
             ),

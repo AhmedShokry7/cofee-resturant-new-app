@@ -1,3 +1,4 @@
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -120,7 +121,7 @@ class _ReservationCancellationPolicyDialogState
             child: Center(child: CircularProgressIndicator()),
           )
         : SizedBox(
-            width: 420,
+            width: AppDimensions.dialogFormWidth,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

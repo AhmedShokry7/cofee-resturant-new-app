@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:admin_app/core/theme/app_color.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// يرسم قوسًا من رأس الدائرة معقَّمًا حتى [fraction] فوق مسار كامل.
@@ -57,7 +58,7 @@ class AdminRingPainter extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
     );
 
-    final lighter = Color.lerp(fillColor, const Color(0xFFFFFFFF), .4)!;
+    final lighter = Color.lerp(fillColor, AppColor.whiteColor, .4)!;
     canvas.drawArc(
       rect,
       _start,
@@ -79,8 +80,7 @@ class AdminRingPainter extends CustomPainter {
 
   /// مقبض أبيض بحلقة من لون القوس عند طرفه: يُقرأ موضع النسبة قبل أن يُقرأ الرقم.
   void _drawKnob(Canvas canvas, Offset center, double radius, double angle) {
-    final tip =
-        center + Offset(math.cos(angle), math.sin(angle)) * radius;
+    final tip = center + Offset(math.cos(angle), math.sin(angle)) * radius;
     final knob = strokeWidth * .62;
     canvas.drawCircle(
       tip + const Offset(0, 1),
@@ -89,11 +89,7 @@ class AdminRingPainter extends CustomPainter {
         ..color = const Color(0x33000000)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
     );
-    canvas.drawCircle(
-      tip,
-      knob,
-      Paint()..color = const Color(0xFFFFFFFF),
-    );
+    canvas.drawCircle(tip, knob, Paint()..color = AppColor.whiteColor);
     canvas.drawCircle(
       tip,
       knob - 1.75,

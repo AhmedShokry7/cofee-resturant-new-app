@@ -350,7 +350,9 @@ class SupabaseVisualEditorRepository implements VisualEditorRepository {
     if (invalid != null) {
       throw StateError('المستند غير صالح للحفظ: $invalid');
     }
-    final saved = await _rpc('admin_save_app_design_draft', {'p_document': document});
+    final saved = await _rpc('admin_save_app_design_draft', {
+      'p_document': document,
+    });
     _loadedTheme = jsonEncode(theme.toJson());
     final savedAt = saved is Map ? saved['saved_at']?.toString() : null;
     return PageSaveResult(
@@ -621,7 +623,9 @@ class SupabaseVisualEditorRepository implements VisualEditorRepository {
 
   @override
   Future<Map<String, dynamic>?> getTemplateDocument(String templateId) async {
-    final raw = await _rpc('admin_get_app_design_template', {'p_id': templateId});
+    final raw = await _rpc('admin_get_app_design_template', {
+      'p_id': templateId,
+    });
     if (raw == null) return null;
     return jsonDecode(jsonEncode(raw)) as Map<String, dynamic>;
   }

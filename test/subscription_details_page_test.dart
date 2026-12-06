@@ -108,7 +108,10 @@ class _FakeRepository implements SubscriptionRepository {
     cancelCalls++;
     final error = cancelError;
     if (error != null) throw error;
-    subscriptionToReturn = null;
+    final current = subscriptionToReturn;
+    if (current != null) {
+      subscriptionToReturn = current.copyWith(status: 'cancelled');
+    }
   }
 
   @override
@@ -174,7 +177,7 @@ class _FakePayment implements PaymentRepository {
 }
 
 final _start = DateTime(2026, 10, 1);
-final _end = DateTime(2026, 12, 1);
+final _end = DateTime(2027, 12, 1);
 
 const _plan = SubscriptionPlan(
   id: 'plan-1',
@@ -230,17 +233,17 @@ Future<void> _pumpPage(
           },
           home: BlocProvider.value(
             value: branch,
-            child: const SubscriptionDetailsPage(),
+            child: SubscriptionDetailsPage(
+              initialSubscriptionId: openSubscription
+                  ? repo.subscriptionToReturn?.id
+                  : null,
+            ),
           ),
         ),
       ),
     ),
   );
   await tester.pumpAndSettle();
-  if (openSubscription && repo.subscriptionToReturn != null) {
-    await tester.tap(find.text(repo.subscriptionToReturn!.planName));
-    await tester.pumpAndSettle();
-  }
 }
 
 void main() {
@@ -374,7 +377,7 @@ void main() {
     await _pumpPage(tester, repository);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(FilledButton, S.showQrCode));
+    await tester.tap(find.text(S.showQrCode));
     await tester.pumpAndSettle();
 
     expect(repository.qrCalls, 1);
@@ -403,7 +406,7 @@ void main() {
     await _pumpPage(tester, repository);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(FilledButton, S.showQrCode));
+    await tester.tap(find.text(S.showQrCode));
     await tester.pump();
 
     expect(find.text(S.couldNotShowQr), findsOneWidget);

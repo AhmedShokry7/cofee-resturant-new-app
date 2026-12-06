@@ -261,25 +261,28 @@ void main() {
   });
 
   group('the first load', () {
-    test('a failed live refresh ends the spinner while no orders are shown', () async {
-      final firstLoad = Completer<List<AdminOrder>>();
-      var calls = 0;
-      final cubit = AdminOrderCubit(
-        repository: _SequencedOrderRepository(() {
-          calls += 1;
-          if (calls == 1) return firstLoad.future;
-          throw StateError('the live refresh failed');
-        }),
-      );
-      addTearDown(cubit.close);
+    test(
+      'a failed live refresh ends the spinner while no orders are shown',
+      () async {
+        final firstLoad = Completer<List<AdminOrder>>();
+        var calls = 0;
+        final cubit = AdminOrderCubit(
+          repository: _SequencedOrderRepository(() {
+            calls += 1;
+            if (calls == 1) return firstLoad.future;
+            throw StateError('the live refresh failed');
+          }),
+        );
+        addTearDown(cubit.close);
 
-      final initial = cubit.load();
-      await cubit.refreshLive();
-      firstLoad.complete(const <AdminOrder>[]);
-      await initial;
+        final initial = cubit.load();
+        await cubit.refreshLive();
+        firstLoad.complete(const <AdminOrder>[]);
+        await initial;
 
-      expect(cubit.state.status, AdminOrderStatus.failure);
-      expect(cubit.state.errorMessage, isNotNull);
-    });
+        expect(cubit.state.status, AdminOrderStatus.failure);
+        expect(cubit.state.errorMessage, isNotNull);
+      },
+    );
   });
 }

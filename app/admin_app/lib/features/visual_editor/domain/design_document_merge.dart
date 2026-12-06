@@ -39,13 +39,13 @@ abstract final class DesignDocumentMeta {
     int revision,
   ) {
     final base = document is Map ? document : const <String, dynamic>{};
-    final revisions = {
-      ...pageRevisions(base),
-      pageId: revision,
-    };
+    final revisions = {...pageRevisions(base), pageId: revision};
     return {
       ...base,
-      metaKey: {...(base[metaKey] is Map ? base[metaKey] as Map : const {}), revisionsKey: revisions},
+      metaKey: {
+        ...(base[metaKey] is Map ? base[metaKey] as Map : const {}),
+        revisionsKey: revisions,
+      },
     };
   }
 }
@@ -78,9 +78,7 @@ abstract final class DesignDocumentMerge {
         ? Map<String, dynamic>.from(base)
         : <String, dynamic>{};
     final existingPages = document['pages'];
-    final pagesList = <dynamic>[
-      if (existingPages is List) ...existingPages,
-    ];
+    final pagesList = <dynamic>[if (existingPages is List) ...existingPages];
     for (final entry in pages.entries) {
       final pageComponents = entry.value;
       final newEntry = pageComponents.isEmpty
@@ -125,7 +123,10 @@ abstract final class DesignDocumentMerge {
     bool includeTheme = true,
   }) {
     final draftPages = draft is Map && draft['pages'] is List
-        ? [for (final page in draft['pages'] as List) if (page is Map) page]
+        ? [
+            for (final page in draft['pages'] as List)
+              if (page is Map) page,
+          ]
         : const <Map>[];
     var document = publishedBase is Map
         ? Map<String, dynamic>.from(publishedBase)
@@ -143,7 +144,11 @@ abstract final class DesignDocumentMerge {
             for (final page in document['pages'] as List? ?? const [])
               if (page is! Map || page['page'] != pageId) page,
           ];
-          document = DesignDocumentMeta.withPageRevision(document, pageId, revision);
+          document = DesignDocumentMeta.withPageRevision(
+            document,
+            pageId,
+            revision,
+          );
         }
         continue;
       }
@@ -165,7 +170,11 @@ abstract final class DesignDocumentMerge {
       // مراجعة الصفحة المعتمدة = مراجعتها في المسودة وقت النشر.
       final revision = draftRevisions[pageId];
       if (revision != null) {
-        document = DesignDocumentMeta.withPageRevision(document, pageId, revision);
+        document = DesignDocumentMeta.withPageRevision(
+          document,
+          pageId,
+          revision,
+        );
       }
     }
     if (includeTheme) {

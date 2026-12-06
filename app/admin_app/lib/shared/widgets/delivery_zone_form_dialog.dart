@@ -1,3 +1,4 @@
+import 'package:admin_app/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -576,7 +577,7 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 10),
+                            style: TextStyle(fontSize: AppFontSizes.size10),
                           ),
                         ),
                       ],

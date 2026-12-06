@@ -89,7 +89,7 @@ class _AssistantLauncherButtonState extends State<AssistantLauncherButton> {
                       vertical: AppSpacing.sm,
                     ),
                     child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
+                      duration: AppMotion.normal,
                       child: Text(
                         hint,
                         key: ValueKey(hint),

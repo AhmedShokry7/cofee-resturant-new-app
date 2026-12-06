@@ -101,13 +101,14 @@ void main() {
       ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-SemiBold.ttf'))
       ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Bold.ttf'));
     await fontLoader.load();
-    await (FontLoader('MaterialIcons')
-          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
-        .load();
-    await (FontLoader('packages/hugeicons/HgiStrokeRounded')
-          ..addFont(rootBundle.load(
+    await (FontLoader(
+      'MaterialIcons',
+    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+    await (FontLoader('packages/hugeicons/HgiStrokeRounded')..addFont(
+          rootBundle.load(
             'packages/hugeicons/lib/fonts/hugeicons-stroke-rounded.ttf',
-          )))
+          ),
+        ))
         .load();
     ComponentRegistry.initialize();
     ComponentRegistry.all.forEach(DesignDocumentCodec.registerEntry);

@@ -11,20 +11,26 @@ import 'package:admin_app/features/delivery/presentation/delivery_cash_collectio
 import 'package:admin_app/features/delivery/presentation/delivery_native_share.dart';
 
 class DeliveryHandoverPanel extends StatefulWidget {
-  const DeliveryHandoverPanel({super.key, required this.orderId});
+  const DeliveryHandoverPanel({
+    super.key,
+    required this.orderId,
+    this.repository,
+  });
   final String orderId;
+  final DeliveryRepository? repository;
 
   @override
   State<DeliveryHandoverPanel> createState() => _DeliveryHandoverPanelState();
 }
 
 class _DeliveryHandoverPanelState extends State<DeliveryHandoverPanel> {
-  final _repository = DeliveryRepository();
+  late final DeliveryRepository _repository;
   late Future<DeliveryOrder?> _order;
 
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? DeliveryRepository();
     _order = _load();
   }
 
@@ -389,6 +395,7 @@ class _DeliveryHandoverPanelState extends State<DeliveryHandoverPanel> {
               DeliveryCashCollectionControl(
                 order: order,
                 onSaved: () => setState(() => _order = _load()),
+                repository: widget.repository,
               ),
               if (order.deliveryEvents.isNotEmpty) ...[
                 const SizedBox(height: 8),

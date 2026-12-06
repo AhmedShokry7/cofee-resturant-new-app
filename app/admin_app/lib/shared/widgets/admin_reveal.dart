@@ -58,11 +58,11 @@ class _AdminRevealState extends State<AdminReveal> {
     return AnimatedSlide(
       offset: _shown ? _risen : _lowered,
       duration: AppDimensions.chartRevealDuration,
-      curve: Curves.easeOutCubic,
+      curve: AppMotion.emphasized,
       child: AnimatedOpacity(
         opacity: _shown ? 1 : 0,
         duration: AppDimensions.chartRevealDuration,
-        curve: Curves.easeOut,
+        curve: AppMotion.standard,
         child: widget.child,
       ),
     );

@@ -194,7 +194,7 @@ class _DestinationCard extends StatelessWidget {
                   color: dark
                       ? AppColor.primaryColor.withValues(alpha: .18)
                       : AppColor.secondaryColor,
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 child: Icon(
                   destination.icon,

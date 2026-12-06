@@ -393,7 +393,7 @@ class _CompensationDialogState extends State<_CompensationDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text(S.hrSaveCompensation),
     content: SizedBox(
-      width: 480,
+      width: AppDimensions.dialogPickerWidth,
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(

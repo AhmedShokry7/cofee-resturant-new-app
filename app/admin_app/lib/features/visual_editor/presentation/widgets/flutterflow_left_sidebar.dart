@@ -198,9 +198,8 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                          color: VisualEditorTokens.primaryOliveGreen.withValues(
-                            alpha: 0.4,
-                          ),
+                          color: VisualEditorTokens.primaryOliveGreen
+                              .withValues(alpha: 0.4),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),

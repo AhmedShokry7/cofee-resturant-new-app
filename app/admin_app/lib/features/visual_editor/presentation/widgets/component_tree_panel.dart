@@ -337,10 +337,8 @@ class _ComponentTreePanelState extends State<ComponentTreePanel> {
                       Padding(
                         padding: const EdgeInsetsDirectional.only(end: 5),
                         child: InkWell(
-                          onTap: () => widget.onSplashGroup!(
-                            node.componentId,
-                            group,
-                          ),
+                          onTap: () =>
+                              widget.onSplashGroup!(node.componentId, group),
                           borderRadius: BorderRadius.circular(
                             VisualEditorTokens.radiusPill,
                           ),
@@ -352,7 +350,7 @@ class _ComponentTreePanelState extends State<ComponentTreePanel> {
                             decoration: BoxDecoration(
                               color: widget.splashGroup == group
                                   ? VisualEditorTokens.primaryOliveGreen
-                                      .withValues(alpha: 0.18)
+                                        .withValues(alpha: 0.18)
                                   : VisualEditorTokens.surfaceSecondary(
                                       context,
                                     ),
@@ -911,15 +909,22 @@ class _ComponentRow extends StatelessWidget {
         : component.properties['visible'] as bool? ?? true;
     final entry = ComponentRegistry.get(component.componentType);
     final isChild = component.parentId != null;
-    final typeColor = VisualEditorTokens.widgetTypeColor(component.componentType, isDark: dark);
+    final typeColor = VisualEditorTokens.widgetTypeColor(
+      component.componentType,
+      isDark: dark,
+    );
 
     final selectedBg = dark
         ? VisualEditorTokens.primaryOliveGreen.withValues(alpha: 0.22)
         : const Color(0xFFE8F5EE);
     final rowBg = isSelected ? selectedBg : Colors.transparent;
 
-    final muted = dark ? VisualEditorTokens.textMuted(context) : AppColor.adminMuted;
-    final bodyColor = dark ? VisualEditorTokens.text(context) : AppColor.adminBody;
+    final muted = dark
+        ? VisualEditorTokens.textMuted(context)
+        : AppColor.adminMuted;
+    final bodyColor = dark
+        ? VisualEditorTokens.text(context)
+        : AppColor.adminBody;
 
     final previewStr = _previewText(component);
     final imagePreviewUrl = _imagePreviewUrl(component);
@@ -937,7 +942,9 @@ class _ComponentRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
               border: isSelected
                   ? Border.all(
-                      color: VisualEditorTokens.primaryOliveGreen.withValues(alpha: 0.55),
+                      color: VisualEditorTokens.primaryOliveGreen.withValues(
+                        alpha: 0.55,
+                      ),
                       width: 1,
                     )
                   : Border.all(color: Colors.transparent, width: 1),
@@ -946,7 +953,9 @@ class _ComponentRow extends StatelessWidget {
               opacity: isVisible ? 1.0 : 0.45,
               child: Padding(
                 padding: EdgeInsetsDirectional.only(
-                  start: isChild ? AppSpacing.md + AppSpacing.sm : AppSpacing.xs,
+                  start: isChild
+                      ? AppSpacing.md + AppSpacing.sm
+                      : AppSpacing.xs,
                   end: AppSpacing.xs,
                   top: 5,
                   bottom: 5,
@@ -1001,10 +1010,14 @@ class _ComponentRow extends StatelessWidget {
                         width: 28,
                         height: 28,
                         decoration: BoxDecoration(
-                          color: typeColor.withValues(alpha: dark ? 0.18 : 0.12),
+                          color: typeColor.withValues(
+                            alpha: dark ? 0.18 : 0.12,
+                          ),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: typeColor.withValues(alpha: dark ? 0.4 : 0.25),
+                            color: typeColor.withValues(
+                              alpha: dark ? 0.4 : 0.25,
+                            ),
                             width: 0.8,
                           ),
                         ),
@@ -1036,7 +1049,10 @@ class _ComponentRow extends StatelessWidget {
                                         ? AppFontWeights.bold
                                         : AppFontWeights.semiBold,
                                     color: isSelected
-                                        ? (dark ? Colors.white : VisualEditorTokens.primaryOliveGreen)
+                                        ? (dark
+                                              ? Colors.white
+                                              : VisualEditorTokens
+                                                    .primaryOliveGreen)
                                         : bodyColor,
                                     height: 1.25,
                                   ),
@@ -1047,29 +1063,31 @@ class _ComponentRow extends StatelessWidget {
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 0.5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: VisualEditorTokens.surfaceSecondary(context),
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(
-                                    color: VisualEditorTokens.border(context),
-                                    width: 0.6,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 0.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: VisualEditorTokens.surfaceSecondary(
+                                      context,
+                                    ),
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(
+                                      color: VisualEditorTokens.border(context),
+                                      width: 0.6,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    component.componentType,
+                                    style: TextStyle(
+                                      fontSize: 8.5,
+                                      fontFamily: 'monospace',
+                                      color: muted,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                                child: Text(
-                                  component.componentType,
-                                  style: TextStyle(
-                                    fontSize: 8.5,
-                                    fontFamily: 'monospace',
-                                    color: muted,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
                               ),
                             ],
                           ),
@@ -1130,7 +1148,9 @@ class _ComponentRow extends StatelessWidget {
                                   const SizedBox(width: AppSpacing.xs),
                                   Text(
                                     S.visualEditorDelete,
-                                    style: TextStyle(color: AppColor.errorColor),
+                                    style: TextStyle(
+                                      color: AppColor.errorColor,
+                                    ),
                                   ),
                                 ],
                               ),

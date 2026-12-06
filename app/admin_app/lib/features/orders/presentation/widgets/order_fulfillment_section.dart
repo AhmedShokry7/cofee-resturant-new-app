@@ -46,7 +46,8 @@ class OrderFulfillmentSection extends StatelessWidget {
           if (!view.isDelivery && order.scheduledPickupAt != null)
             OrderFulfillmentRow(
               icon: AppIcons.calendar03,
-              label: '${S.scheduledPickup}: ${MaterialLocalizations.of(context).formatFullDate(order.scheduledPickupAt!.toLocal())} • ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(order.scheduledPickupAt!.toLocal()))}',
+              label:
+                  '${S.scheduledPickup}: ${MaterialLocalizations.of(context).formatFullDate(order.scheduledPickupAt!.toLocal())} • ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(order.scheduledPickupAt!.toLocal()))}',
             ),
           if (view.isDelivery && label.isNotEmpty)
             OrderFulfillmentRow(icon: AppIcons.mapPin, label: label),

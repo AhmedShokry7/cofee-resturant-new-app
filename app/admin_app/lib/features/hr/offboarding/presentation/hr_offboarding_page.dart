@@ -480,7 +480,7 @@ class _StartDialogState extends State<_StartDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text(HrOffboardingStrings.start),
     content: SizedBox(
-      width: 480,
+      width: AppDimensions.dialogPickerWidth,
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -554,7 +554,7 @@ class _AssignmentDialogState extends State<_AssignmentDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text(HrOffboardingStrings.assign),
     content: SizedBox(
-      width: 440,
+      width: AppDimensions.dialogPickerWidth,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -623,7 +623,7 @@ class _StepUpdateDialogState extends State<_StepUpdateDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text(HrOffboardingStrings.step(widget.step.code)),
     content: SizedBox(
-      width: 440,
+      width: AppDimensions.dialogPickerWidth,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -698,7 +698,7 @@ class _FinalizeDialogState extends State<_FinalizeDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text(HrOffboardingStrings.finalize),
     content: SizedBox(
-      width: 500,
+      width: AppDimensions.dialogPickerWidth,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

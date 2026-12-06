@@ -392,7 +392,7 @@ class _HrScheduleDialogState extends State<_HrScheduleDialog> {
       widget.schedule == null ? S.hrCreateSchedule : S.hrEditSchedule,
     ),
     content: SizedBox(
-      width: 500,
+      width: AppDimensions.dialogPickerWidth,
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(

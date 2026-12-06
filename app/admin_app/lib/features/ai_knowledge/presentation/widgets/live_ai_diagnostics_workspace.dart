@@ -1,3 +1,5 @@
+import 'package:admin_app/core/constants/app_dimensions.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -670,7 +672,7 @@ class _LiveAiDiagnosticsWorkspaceState
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: AppColor.adminWarningSurface,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       border: Border.all(color: AppColor.adminWarning.withValues(alpha: .5)),
     ),
     child: SelectableText(code, style: TextStyle(color: AppColor.adminWarning)),

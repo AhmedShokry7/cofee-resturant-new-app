@@ -121,7 +121,11 @@ class AdminBannerRepository implements BannerRepository {
     if (categoryIds.isNotEmpty) {
       await _supabase.schema('marketing').from('banner_categories').insert([
         for (var i = 0; i < categoryIds.length; i++)
-          {'banner_id': bannerId, 'category_id': categoryIds[i], 'sort_order': i},
+          {
+            'banner_id': bannerId,
+            'category_id': categoryIds[i],
+            'sort_order': i,
+          },
       ]);
     }
   }

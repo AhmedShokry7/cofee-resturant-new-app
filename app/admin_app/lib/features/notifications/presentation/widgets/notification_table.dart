@@ -135,11 +135,11 @@ class _Header extends StatelessWidget {
                 onChanged: isBulkBusy || onTogglePageSelection == null
                     ? null
                     : (value) => onTogglePageSelection!(
-                          pageSelectedCount > 0 &&
-                                  pageSelectedCount < pageDeletableCount
-                              ? true
-                              : (value ?? false),
-                        ),
+                        pageSelectedCount > 0 &&
+                                pageSelectedCount < pageDeletableCount
+                            ? true
+                            : (value ?? false),
+                      ),
               ),
             ),
           Expanded(child: _cell(S.notificationsTableNotification, dark)),
@@ -234,9 +234,7 @@ class _Row extends StatelessWidget {
                   child: notification.isCampaignSummary
                       ? const SizedBox.shrink()
                       : Checkbox(
-                          key: Key(
-                            'notification-select-${notification.id}',
-                          ),
+                          key: Key('notification-select-${notification.id}'),
                           value: selected,
                           onChanged: isBulkBusy
                               ? null

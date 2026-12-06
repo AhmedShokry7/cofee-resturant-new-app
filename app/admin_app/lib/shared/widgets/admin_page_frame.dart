@@ -23,10 +23,9 @@ class AdminPageFrame extends StatelessWidget {
             ? AppDimensions.pageFrameInnerBottomNarrow
             : AppDimensions.pageFrameInnerBottomWide;
         final minContentHeight = constraints.hasBoundedHeight
-            ? (constraints.maxHeight - topInset - bottomInset).clamp(
-                0.0,
-                double.infinity,
-              ).toDouble()
+            ? (constraints.maxHeight - topInset - bottomInset)
+                  .clamp(0.0, double.infinity)
+                  .toDouble()
             : 0.0;
         return Padding(
           padding: EdgeInsets.symmetric(horizontal: inset),

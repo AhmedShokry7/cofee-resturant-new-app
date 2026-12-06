@@ -36,11 +36,13 @@ import 'package:admin_app/features/catalog/presentation/manager/admin_product_st
 /// Every change of the catalogue goes through this cubit, so the widgets only
 /// read the state and ask for an action.
 class AdminProductCubit extends Cubit<AdminProductState> {
-  factory AdminProductCubit({CatalogData? repository, Duration? searchDebounce}) =>
-      AdminProductCubit._withUseCases(
-        repository ?? CatalogDependencies.catalog,
-        searchDebounce ?? const Duration(milliseconds: 350),
-      );
+  factory AdminProductCubit({
+    CatalogData? repository,
+    Duration? searchDebounce,
+  }) => AdminProductCubit._withUseCases(
+    repository ?? CatalogDependencies.catalog,
+    searchDebounce ?? const Duration(milliseconds: 350),
+  );
 
   /// How long typing may continue before the search reaches the database.
   ///

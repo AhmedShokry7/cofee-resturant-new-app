@@ -15,6 +15,7 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
+import 'package:new_coffee/features/auth/presentation/views/otp_page.dart';
 import 'package:new_coffee/features/profile/presentation/manager/account_details/account_details_cubit.dart';
 import 'package:new_coffee/features/profile/presentation/views/edit_profile_page.dart';
 
@@ -26,7 +27,7 @@ const AuthUser _ahmed = AuthUser(
   phone: '+966500000000',
 );
 
-class _FakeAuthRepository implements AuthRepository {
+class _FakeAuthRepository implements AuthRepository, PhoneIdentityRepository {
   _FakeAuthRepository({this.user = _ahmed});
 
   AuthUser? user;
@@ -45,6 +46,7 @@ class _FakeAuthRepository implements AuthRepository {
   /// The last name and phone the screen sent for saving.
   String? savedFullName;
   String? savedPhone;
+  String? requestedPhone;
   int updateCalls = 0;
 
   @override
@@ -67,7 +69,7 @@ class _FakeAuthRepository implements AuthRepository {
       id: user?.id ?? 'u1',
       name: fullName,
       email: user?.email,
-      phone: phone,
+      phone: phone ?? user?.phone,
     );
     user = updated;
     return updated;
@@ -81,6 +83,28 @@ class _FakeAuthRepository implements AuthRepository {
     if (failPasswordChange) throw StateError('password rejected');
     newPasswordSent = newPassword;
   }
+
+  @override
+  Future<void> sendPhoneChangeCode({required String phone}) async {
+    requestedPhone = phone;
+  }
+
+  @override
+  Future<void> resendPhoneChangeCode({required String phone}) async {
+    requestedPhone = phone;
+  }
+
+  @override
+  Future<AuthUser> verifyPhoneChangeCode({
+    required String phone,
+    required String code,
+  }) async => AuthUser(
+    id: user?.id ?? 'u1',
+    name: user?.name,
+    email: user?.email,
+    phone: phone,
+    phoneVerified: true,
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -107,7 +131,15 @@ Widget _harness(AuthRepository repository) {
   return RepositoryProvider<AuthRepository>.value(
     value: repository,
     child: MaterialApp(
-      routes: {EditProfilePage.routeName: (_) => const EditProfilePage()},
+      routes: {
+        EditProfilePage.routeName: (_) => const EditProfilePage(),
+        OtpPage.routeName: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('verify test phone'),
+          ),
+        ),
+      },
       home: Builder(
         builder: (context) => Scaffold(
           body: TextButton(
@@ -178,22 +210,20 @@ void main() {
       expect(cubit.state.isChangingPassword, isFalse);
     });
 
-    test(
-      'a number typed the local way is stored as the provider needs it',
-      () async {
-        final repository = _FakeAuthRepository();
-        final cubit = _cubit(repository);
+    test('a changed phone uses the provider verification flow', () async {
+      final repository = _FakeAuthRepository();
+      final cubit = _cubit(repository);
 
-        final saved = await cubit.save(
-          firstName: 'Ahmed',
-          lastName: 'Shokry',
-          phone: '0501234567',
-        );
+      final saved = await cubit.save(
+        firstName: 'Ahmed',
+        lastName: 'Shokry',
+        phone: '0501234567',
+      );
 
-        expect(saved, isTrue);
-        expect(repository.savedPhone, '+966501234567');
-      },
-    );
+      expect(saved, isFalse);
+      expect(cubit.state.phoneVerificationPending, isTrue);
+      expect(repository.requestedPhone, '+966501234567');
+    });
 
     test(
       'a number that cannot carry a message is refused before the call',
@@ -255,12 +285,12 @@ void main() {
 
       await tester.enterText(_field(0), 'Ahmed');
       await tester.enterText(_field(1), 'Shokry');
-      await tester.enterText(_field(3), '+966511111111');
       await tester.tap(find.text(S.save));
       await tester.pumpAndSettle();
 
       expect(repository.savedFullName, 'Ahmed Shokry');
-      expect(repository.savedPhone, '+966511111111');
+      expect(repository.savedPhone, isNull);
+      expect(repository.user?.phone, '+966500000000');
     });
 
     testWidgets('a saved account leaves the screen once and says so', (
@@ -324,7 +354,7 @@ void main() {
       expect(find.text(S.changePassword), findsOneWidget);
     });
 
-    testWidgets('a number typed without the country code is completed', (
+    testWidgets('a local phone is normalized before the OTP route opens', (
       tester,
     ) async {
       final repository = _FakeAuthRepository();
@@ -334,7 +364,11 @@ void main() {
       await tester.tap(find.text(S.save));
       await tester.pumpAndSettle();
 
-      expect(repository.savedPhone, '+966501234567');
+      expect(repository.requestedPhone, '+966501234567');
+      expect(find.text('verify test phone'), findsOneWidget);
+      await tester.tap(find.text('verify test phone'));
+      await tester.pumpAndSettle();
+      expect(find.text(S.profileUpdated), findsOneWidget);
     });
 
     testWidgets(

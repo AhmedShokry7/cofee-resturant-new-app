@@ -87,7 +87,9 @@ class _CampaignSummaryDialog extends StatelessWidget {
                       ),
                       children: [
                         _DetailLine(
-                          label: S.notificationsCampaignRead(campaign.readCount),
+                          label: S.notificationsCampaignRead(
+                            campaign.readCount,
+                          ),
                         ),
                         _DetailLine(
                           label: S.notificationsCampaignUnread(

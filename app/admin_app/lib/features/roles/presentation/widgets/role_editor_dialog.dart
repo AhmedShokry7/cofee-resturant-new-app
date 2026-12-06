@@ -163,7 +163,10 @@ class _AdminRoleEditorDialogState extends State<AdminRoleEditorDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 760, maxHeight: height),
+        constraints: BoxConstraints(
+          maxWidth: AppDimensions.dialogSheetWidth,
+          maxHeight: height,
+        ),
         child: SizedBox(
           height: height,
           child: Column(

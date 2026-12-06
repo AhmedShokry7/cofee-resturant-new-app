@@ -48,9 +48,7 @@ class NotificationChannelsSummary extends StatelessWidget {
                 status: notificationPushHealthLabel(
                   notificationPushHealthStatus(health),
                 ),
-                detail: S.notificationsPushReachable(
-                  health.reachableCustomers,
-                ),
+                detail: S.notificationsPushReachable(health.reachableCustomers),
                 color: notificationPushHealthColor(
                   notificationPushHealthStatus(health),
                 ),
@@ -65,7 +63,9 @@ class NotificationChannelsSummary extends StatelessWidget {
                 status: notificationEmailChannelLabel(
                   notificationEmailChannelStatus(metrics),
                 ),
-                detail: S.notificationsEmailReachable(metrics.emailableCustomers),
+                detail: S.notificationsEmailReachable(
+                  metrics.emailableCustomers,
+                ),
                 color: notificationEmailChannelColor(
                   notificationEmailChannelStatus(metrics),
                 ),

@@ -1,3 +1,4 @@
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/models/dining_enums.dart';
@@ -122,12 +123,12 @@ class CustomerEventRequestsPanel extends StatelessWidget {
     return Material(
       color: colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
         side: BorderSide(color: colors.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
         onTap: () => _showDetails(context, row),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -141,7 +142,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
                     height: 44,
                     decoration: BoxDecoration(
                       color: colors.primary.withValues(alpha: .10),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppRadius.xl),
                     ),
                     child: AppIcon(occasionIcon, color: colors.primary),
                   ),
@@ -322,7 +323,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: (isSoon ? colors.error : colors.primary).withValues(alpha: .10),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Row(
         children: [
@@ -349,7 +350,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
   }
 
   Widget _spaceThumbnail(BuildContext context, String imageUrl) => ClipRRect(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(AppRadius.lg),
     child: Image.network(
       imageUrl,
       width: double.infinity,
@@ -442,7 +443,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
         builder: (ctx, setDialogState) => AlertDialog(
           title: const Text('إرسال عرض المناسبة'),
           content: SizedBox(
-            width: 440,
+            width: AppDimensions.dialogPickerWidth,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -658,7 +659,7 @@ class _RequestStatusBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
         color: color.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         label,
@@ -738,7 +739,7 @@ class _CustomerSummary extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .45),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Row(
         children: [
@@ -808,7 +809,7 @@ class _CustomerNote extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .45),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: BorderDirectional(
           start: BorderSide(color: theme.colorScheme.outlineVariant, width: 3),
         ),
@@ -842,7 +843,7 @@ class _OfferSummary extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: colors.primary.withValues(alpha: .08),
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Row(
         children: [
@@ -1023,7 +1024,9 @@ class _EventRequestDetailsDialog extends StatelessWidget {
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xxxl),
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680),
         child: Column(
@@ -1039,7 +1042,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                     height: 44,
                     decoration: BoxDecoration(
                       color: colors.primary.withValues(alpha: .12),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppRadius.xl),
                     ),
                     child: AppIcon(
                       _occasionIcon('${row['occasion_type']}'),
@@ -1287,7 +1290,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
       ),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(AppRadius.xxl),
       child: SizedBox(
         height: 220,
         child: Stack(
@@ -1370,7 +1373,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
             width: 160,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppRadius.xl),
               border: Border.all(
                 color: isSelected ? colors.primary : colors.outlineVariant,
                 width: isSelected ? 2 : 1,
@@ -1450,7 +1453,7 @@ class _InfoTile extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(color: colors.outlineVariant),
       ),
       child: Row(
@@ -1461,7 +1464,7 @@ class _InfoTile extends StatelessWidget {
             height: 34,
             decoration: BoxDecoration(
               color: colors.primary.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
             child: AppIcon(icon, color: colors.primary, size: 18),
           ),

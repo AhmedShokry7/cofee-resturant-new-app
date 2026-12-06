@@ -197,7 +197,9 @@ class _StaffPageState extends State<StaffPage> {
             onEmployeeFile: (member) => _openEmployeeFile(context, member),
             onInvite: _invite,
             onShowInvitations: _showInvitations,
-            onAccountDeletionRequests: widget.canManagePermissions ? _showAccountDeletionRequests : null,
+            onAccountDeletionRequests: widget.canManagePermissions
+                ? _showAccountDeletionRequests
+                : null,
             errorMessage: state.status == AdminStaffStatus.failure
                 ? state.errorMessage
                 : null,

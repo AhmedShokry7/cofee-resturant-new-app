@@ -19,7 +19,7 @@ class VisualEditorTokens {
   static const Color surfaceSoftCreamSecondary = Color(0xFFF6F2EB);
   static const Color canvasBg = Color(0xFFEFECE6);
 
-    // FlutterFlow inspired primary colors
+  // FlutterFlow inspired primary colors
   static const Color ffPrimary = Color(0xFF0FA284);
   static const Color ffPrimaryLight = Color(0xFF87E1C5);
   static const Color ffSecondary = Color(0xFF087F68);
@@ -67,12 +67,14 @@ class VisualEditorTokens {
 
   // --- أدوات المساعدة للحصول على الألوان حسب السمة ---
   static Color bg(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? ffDarkCanvas : bgWarmOffWhite;
+      Theme.of(context).brightness == Brightness.dark
+      ? ffDarkCanvas
+      : bgWarmOffWhite;
 
   static Color railBg(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? ffDarkRail
-          : ffLightRail;
+      ? ffDarkRail
+      : ffLightRail;
 
   static Color surface(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark

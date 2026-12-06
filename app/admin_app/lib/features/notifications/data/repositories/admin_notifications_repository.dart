@@ -47,14 +47,18 @@ class AdminNotificationsRepository implements NotificationsRepository {
           'p_source': source,
           'p_created_from': dateFrom == null
               ? null
-              : DateTime(dateFrom.year, dateFrom.month, dateFrom.day)
-                    .toUtc()
-                    .toIso8601String(),
+              : DateTime(
+                  dateFrom.year,
+                  dateFrom.month,
+                  dateFrom.day,
+                ).toUtc().toIso8601String(),
           'p_created_before': dateTo == null
               ? null
-              : DateTime(dateTo.year, dateTo.month, dateTo.day + 1)
-                    .toUtc()
-                    .toIso8601String(),
+              : DateTime(
+                  dateTo.year,
+                  dateTo.month,
+                  dateTo.day + 1,
+                ).toUtc().toIso8601String(),
           'p_limit': pageSize,
           'p_offset': page * pageSize,
         },
@@ -287,14 +291,18 @@ class AdminNotificationsRepository implements NotificationsRepository {
         'p_source': source,
         'p_created_from': dateFrom == null
             ? null
-            : DateTime(dateFrom.year, dateFrom.month, dateFrom.day)
-                  .toUtc()
-                  .toIso8601String(),
+            : DateTime(
+                dateFrom.year,
+                dateFrom.month,
+                dateFrom.day,
+              ).toUtc().toIso8601String(),
         'p_created_before': dateTo == null
             ? null
-            : DateTime(dateTo.year, dateTo.month, dateTo.day + 1)
-                  .toUtc()
-                  .toIso8601String(),
+            : DateTime(
+                dateTo.year,
+                dateTo.month,
+                dateTo.day + 1,
+              ).toUtc().toIso8601String(),
       },
     );
     if (response is! Map) {

@@ -62,7 +62,7 @@ class AdminDonutChart extends StatelessWidget {
             TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0, end: 1),
               duration: AppDimensions.chartRevealDuration,
-              curve: Curves.easeOutCubic,
+              curve: AppMotion.emphasized,
               builder: (context, progress, _) => _ring(trackColor, progress),
             ),
           if (centerValue != null)

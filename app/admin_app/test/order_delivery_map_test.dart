@@ -7,9 +7,7 @@ void main() {
   testWidgets('delivery map shows OpenStreetMap attribution', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(
-          body: OrderDeliveryMap(latitude: 24.7, longitude: 46.7),
-        ),
+        home: Scaffold(body: OrderDeliveryMap(latitude: 24.7, longitude: 46.7)),
       ),
     );
 

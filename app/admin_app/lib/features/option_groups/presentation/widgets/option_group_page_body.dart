@@ -46,9 +46,7 @@ class OptionGroupPageBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          OptionGroupPageHeader(
-            onAdd: onAdd,
-          ),
+          OptionGroupPageHeader(onAdd: onAdd),
           const SizedBox(height: AppSpacing.md),
           _OptionGroupSummary(
             groups: addOnGroups.length,

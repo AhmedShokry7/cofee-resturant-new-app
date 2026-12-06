@@ -2998,7 +2998,7 @@ class _HeldOrdersDialog extends StatelessWidget {
         ],
       ),
       content: SizedBox(
-        width: 420,
+        width: AppDimensions.dialogFormWidth,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 380),
           child: state.heldOrders.isEmpty

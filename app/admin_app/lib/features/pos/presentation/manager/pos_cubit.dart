@@ -701,7 +701,8 @@ class PosCubit extends Cubit<PosState> {
       if (state.paymentMode == PosPaymentMode.split) {
         return PosCheckoutOutcome.paymentInvalid;
       }
-      return state.paymentMode == PosPaymentMode.cash && state.cashMethod != null
+      return state.paymentMode == PosPaymentMode.cash &&
+              state.cashMethod != null
           ? PosCheckoutOutcome.cashShort
           : PosCheckoutOutcome.paymentMissing;
     }

@@ -63,13 +63,10 @@ class OptionGroupRecords extends StatelessWidget {
     return AdminRecordGrid(
       itemCount: visible.length,
       cardExtent: (cardWidth) {
-        final maxValues = visible.fold<int>(
-          0,
-          (max, group) {
-            final count = group.values.where((value) => value.isActive).length;
-            return count > max ? count : max;
-          },
-        );
+        final maxValues = visible.fold<int>(0, (max, group) {
+          final count = group.values.where((value) => value.isActive).length;
+          return count > max ? count : max;
+        });
         return OptionGroupCard.extent(
           cardWidth,
           MediaQuery.textScalerOf(context),

@@ -46,7 +46,7 @@ class AdminProgressBar extends StatelessWidget {
               TweenAnimationBuilder<double>(
                 tween: Tween<double>(begin: 0, end: fraction),
                 duration: AppDimensions.chartRevealDuration,
-                curve: Curves.easeOutCubic,
+                curve: AppMotion.emphasized,
                 builder: (context, animated, _) => _fill(fillColor, animated),
               ),
           ],

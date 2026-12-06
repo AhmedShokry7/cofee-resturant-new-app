@@ -2535,7 +2535,9 @@ class _ColorInputState extends State<_ColorInput> {
                   color: color,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   border: Border.all(
-                    color: dark ? AppColor.darkBorder : AppColor.adminCardBorder,
+                    color: dark
+                        ? AppColor.darkBorder
+                        : AppColor.adminCardBorder,
                   ),
                 ),
                 child: Icon(

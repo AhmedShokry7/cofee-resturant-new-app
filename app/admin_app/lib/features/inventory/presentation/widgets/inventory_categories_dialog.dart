@@ -173,7 +173,7 @@ class _InventoryCategoriesDialogState extends State<InventoryCategoriesDialog> {
     return Dialog(
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: 560,
+          maxWidth: AppDimensions.dialogPanelWidth,
           maxHeight: maxHeight < 680 ? maxHeight : 680,
         ),
         child: Column(

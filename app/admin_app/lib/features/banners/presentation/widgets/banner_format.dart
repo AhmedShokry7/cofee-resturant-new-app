@@ -25,10 +25,12 @@ String bannerDisplayLocationTitle() => AppLocale.instance.isArabic
     : 'Display location';
 
 String bannerDisplayLocationLabel(String code) => switch (code) {
-  'inline' => AppLocale.instance.isArabic
-      ? '\u0628\u0627\u0646\u0631 \u062f\u0627\u062e\u0644 \u0627\u0644\u0635\u0641\u062d\u0629'
-      : 'In-page banner',
-  _ => AppLocale.instance.isArabic
-      ? '\u0627\u0644\u0633\u0644\u0627\u064a\u062f\u0631 \u0627\u0644\u0639\u0644\u0648\u064a'
-      : 'Top carousel',
+  'inline' =>
+    AppLocale.instance.isArabic
+        ? '\u0628\u0627\u0646\u0631 \u062f\u0627\u062e\u0644 \u0627\u0644\u0635\u0641\u062d\u0629'
+        : 'In-page banner',
+  _ =>
+    AppLocale.instance.isArabic
+        ? '\u0627\u0644\u0633\u0644\u0627\u064a\u062f\u0631 \u0627\u0644\u0639\u0644\u0648\u064a'
+        : 'Top carousel',
 };

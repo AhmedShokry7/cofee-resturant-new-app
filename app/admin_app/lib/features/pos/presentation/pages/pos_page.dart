@@ -256,8 +256,8 @@ class _PosPageState extends State<PosPage> {
       backgroundColor: AppColor.transparent,
       builder: (sheetContext) {
         return AnimatedPadding(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOut,
+          duration: AppMotion.fast,
+          curve: AppMotion.standard,
           padding: EdgeInsets.only(
             bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
           ),

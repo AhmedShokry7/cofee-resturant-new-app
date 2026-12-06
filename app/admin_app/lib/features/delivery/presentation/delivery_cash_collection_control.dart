@@ -35,8 +35,8 @@ class _DeliveryCashCollectionControlState
 
   Future<void> _confirm() async {
     final arabic = AppLocale.instance.isArabic;
-    final amount = TextEditingController(text: widget.order.cashDue);
-    final reason = TextEditingController();
+    var amount = widget.order.cashDue;
+    var reason = '';
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -51,22 +51,21 @@ class _DeliveryCashCollectionControlState
                 Text('${S.deliveryCashExpected}: ${widget.order.cashDue} SAR'),
                 const SizedBox(height: 12),
                 TextField(
-                  controller: amount,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
                   decoration: InputDecoration(labelText: S.deliveryCashActual),
-                  onChanged: (_) => setDialogState(() {}),
+                  onChanged: (value) => setDialogState(() => amount = value),
                 ),
-                if ((double.tryParse(amount.text) ?? double.nan) !=
+                if ((double.tryParse(amount) ?? double.nan) !=
                     (double.tryParse(widget.order.cashDue) ?? 0)) ...[
                   const SizedBox(height: 8),
                   TextField(
-                    controller: reason,
                     maxLines: 2,
                     decoration: InputDecoration(
                       labelText: S.deliveryCashDiscrepancyReason,
                     ),
+                    onChanged: (value) => reason = value,
                   ),
                 ],
                 const SizedBox(height: 8),
@@ -81,12 +80,11 @@ class _DeliveryCashCollectionControlState
             ),
             FilledButton(
               onPressed: () {
-                final value = double.tryParse(amount.text.trim());
+                final value = double.tryParse(amount.trim());
                 final expected = double.tryParse(widget.order.cashDue) ?? 0;
                 if (value == null ||
                     value < 0 ||
-                    (value - expected).abs() > 0.001 &&
-                        reason.text.trim().isEmpty) {
+                    (value - expected).abs() > 0.001 && reason.trim().isEmpty) {
                   setDialogState(() {});
                   return;
                 }
@@ -99,15 +97,13 @@ class _DeliveryCashCollectionControlState
       ),
     );
     if (result != true || !mounted) return;
-    final value = double.parse(amount.text.trim());
+    final value = double.parse(amount.trim());
     setState(() => _saving = true);
     try {
       await _repository.confirmCashCollection(
         widget.order.id,
         collectedAmount: value,
-        discrepancyReason: reason.text.trim().isEmpty
-            ? null
-            : reason.text.trim(),
+        discrepancyReason: reason.trim().isEmpty ? null : reason.trim(),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context)

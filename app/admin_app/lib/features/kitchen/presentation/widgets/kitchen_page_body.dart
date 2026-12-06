@@ -187,7 +187,7 @@ class _LivePill extends StatelessWidget {
     final color = switch (status) {
       RealtimeFeedStatus.connected => AppColor.trendPositive,
       RealtimeFeedStatus.connecting ||
-      RealtimeFeedStatus.reconnecting => const Color(0xFFD97706),
+      RealtimeFeedStatus.reconnecting => AppColor.visualWarning,
       RealtimeFeedStatus.unavailable => AppColor.errorColor,
     };
     final statusLabel = switch (status) {

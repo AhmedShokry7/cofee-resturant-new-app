@@ -81,24 +81,23 @@ class DiningTable {
     bool clearImageUrl = false,
     double? layoutX,
     double? layoutY,
-  }) =>
-      DiningTable(
-        id: id,
-        branchId: branchId,
-        name: name,
-        area: area,
-        capacity: capacity,
-        isActive: isActive,
-        sortOrder: sortOrder,
-        note: note,
-        imageUrl: clearImageUrl ? null : (imageUrl ?? this.imageUrl),
-        layoutX: layoutX ?? this.layoutX,
-        layoutY: layoutY ?? this.layoutY,
-        status: status,
-        activeOrder: activeOrder,
-        reservation: reservation,
-        nextReservation: nextReservation,
-      );
+  }) => DiningTable(
+    id: id,
+    branchId: branchId,
+    name: name,
+    area: area,
+    capacity: capacity,
+    isActive: isActive,
+    sortOrder: sortOrder,
+    note: note,
+    imageUrl: clearImageUrl ? null : (imageUrl ?? this.imageUrl),
+    layoutX: layoutX ?? this.layoutX,
+    layoutY: layoutY ?? this.layoutY,
+    status: status,
+    activeOrder: activeOrder,
+    reservation: reservation,
+    nextReservation: nextReservation,
+  );
 
   factory DiningTable.fromJson(Map<String, dynamic> json) {
     final branchId = _text(json['branch_id']);

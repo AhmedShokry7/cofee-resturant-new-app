@@ -461,7 +461,10 @@ class DesignDocumentCodec {
     'addresses': {
       'myAddresses': ('عناويني', 'My Addresses'),
       'deleteAddress': ('حذف العنوان', 'Delete address'),
-      'deleteAddressConfirm': ('هل تريد حذف هذا العنوان؟', 'Do you want to delete this address?'),
+      'deleteAddressConfirm': (
+        'هل تريد حذف هذا العنوان؟',
+        'Do you want to delete this address?',
+      ),
       'cancel': ('إلغاء', 'Cancel'),
       'delete': ('حذف', 'Delete'),
     },
@@ -470,40 +473,69 @@ class DesignDocumentCodec {
       'deleteBundleConfirm': ('حذف الباقة؟', 'Delete bundle?'),
       'duplicate': ('نسخ', 'Duplicate'),
       'edit': ('تعديل', 'Edit'),
-      'personalBundleCurrentPriceNote': ('هذه قائمة محفوظة وليست اشتراكًا. السعر تقديري حسب أسعار الفرع الحالية، ويظهر الإجمالي النهائي عند الدفع.', 'This is a saved list, not a subscription. The estimate uses current branch prices; checkout shows the final total.'),
-      'personalBundlesAreSavedLists': ('اجمع منتجاتك المفضلة في قائمة واحدة وأضفها للسلة وقتما تريد.', 'Save your favorite products together and add them to your cart anytime.'),
-      'myBundles': ('باقاتي الشخصية', 'My bundles')},
+      'personalBundleCurrentPriceNote': (
+        'هذه قائمة محفوظة وليست اشتراكًا. السعر تقديري حسب أسعار الفرع الحالية، ويظهر الإجمالي النهائي عند الدفع.',
+        'This is a saved list, not a subscription. The estimate uses current branch prices; checkout shows the final total.',
+      ),
+      'personalBundlesAreSavedLists': (
+        'اجمع منتجاتك المفضلة في قائمة واحدة وأضفها للسلة وقتما تريد.',
+        'Save your favorite products together and add them to your cart anytime.',
+      ),
+      'myBundles': ('باقاتي الشخصية', 'My bundles'),
+    },
     'customer_bundle_editor': {
-      'addAtLeastOneBundleProduct': ('أضف منتجًا واحدًا على الأقل للباقة.', 'Add at least one product to the bundle.'),
+      'addAtLeastOneBundleProduct': (
+        'أضف منتجًا واحدًا على الأقل للباقة.',
+        'Add at least one product to the bundle.',
+      ),
       'addItem': ('إضافة عنصر', 'Add item'),
       'bundleSaved': ('تم حفظ الباقة', 'Bundle saved'),
       'cancel': ('إلغاء', 'Cancel'),
       'couldNotLoadBundles': ('تعذر تحميل الباقات', 'Could not load bundles'),
-      'couldNotLoadProduct': ('تعذّر تحميل هذا المنتج', 'This product could not be loaded'),
+      'couldNotLoadProduct': (
+        'تعذّر تحميل هذا المنتج',
+        'This product could not be loaded',
+      ),
       'couldNotSaveBundle': ('تعذر حفظ الباقة', 'Could not save bundle'),
       'noBundleItems': ('لا توجد عناصر بعد', 'No items yet'),
       'noProductsFound': ('لا توجد منتجات', 'No products found'),
-      'personalBundlesAreSavedLists': ('اجمع منتجاتك المفضلة في قائمة واحدة وأضفها للسلة وقتما تريد.', 'Save your favorite products together and add them to your cart anytime.'),
+      'personalBundlesAreSavedLists': (
+        'اجمع منتجاتك المفضلة في قائمة واحدة وأضفها للسلة وقتما تريد.',
+        'Save your favorite products together and add them to your cart anytime.',
+      ),
       'productUnavailable': ('المنتج غير متاح', 'Product unavailable'),
-      'title': ('إنشاء باقة', 'Create bundle'), 'editTitle': ('تعديل الباقة', 'Edit bundle')},
+      'title': ('إنشاء باقة', 'Create bundle'),
+      'editTitle': ('تعديل الباقة', 'Edit bundle'),
+    },
     'my_reservations': {
       'back': ('رجوع', 'Back'),
       'cancel': ('إلغاء', 'Cancel'),
       'cancelReservationConfirm': ('إلغاء الحجز؟', 'Cancel reservation?'),
       'confirm': ('تأكيد', 'Confirm'),
-      'myReservations': ('حجوزاتي', 'My reservations')},
+      'myReservations': ('حجوزاتي', 'My reservations'),
+    },
     'reservation_form': {
-      'couldNotSubmitReservation': ('تعذر إرسال طلب الحجز', 'Could not submit reservation'),
+      'couldNotSubmitReservation': (
+        'تعذر إرسال طلب الحجز',
+        'Could not submit reservation',
+      ),
       'date': ('التاريخ', 'Date'),
       'noBranchesAvailable': ('لا توجد فروع متاحة', 'No branches available'),
       'noPreference': ('بدون تفضيل', 'No preference'),
-      'reservationDurationInvalid': ('مدة الحجز يجب أن تكون بين 30 دقيقة و8 ساعات', 'Reservation duration must be between 30 minutes and 8 hours'),
-      'reservationMustBeFuture': ('اختر موعدًا في المستقبل', 'Choose a future reservation time'),
+      'reservationDurationInvalid': (
+        'مدة الحجز يجب أن تكون بين 30 دقيقة و8 ساعات',
+        'Reservation duration must be between 30 minutes and 8 hours',
+      ),
+      'reservationMustBeFuture': (
+        'اختر موعدًا في المستقبل',
+        'Choose a future reservation time',
+      ),
       'reservationSubmitted': ('تم إرسال طلب الحجز', 'Reservation submitted'),
       'roomReservation': ('حجز غرفة', 'Room reservation'),
       'tableReservation': ('حجز طاولة', 'Table reservation'),
       'time': ('الوقت', 'Time'),
-      'title': ('حجز جديد', 'New reservation')},
+      'title': ('حجز جديد', 'New reservation'),
+    },
     'event_request_form': {
       'branch': ('الفرع', 'Branch'),
       'occasion': ('نوع المناسبة', 'Occasion type'),
@@ -511,62 +543,91 @@ class DesignDocumentCodec {
       'space': ('المكان المطلوب', 'Preferred space'),
       'reminder': ('ذكرني قبل المناسبة', 'Remind me before the event'),
       'guests': ('عدد الضيوف', 'Number of guests'),
-      'services': ('الخدمات المطلوبة (اختياري)', 'Requested services (optional)'),
+      'services': (
+        'الخدمات المطلوبة (اختياري)',
+        'Requested services (optional)',
+      ),
       'note': ('ملاحظات للفرع (اختياري)', 'Notes for the branch (optional)'),
       'eventDate': ('تاريخ المناسبة', 'Event date'),
       'sendRequest': ('إرسال طلب المناسبة', 'Send event request'),
-      'retryBranches': ('تعذر تحميل الفروع · إعادة المحاولة', 'Could not load branches · Retry'),
-      'title': ('طلب مناسبة خاصة', 'Private event request')},
+      'retryBranches': (
+        'تعذر تحميل الفروع · إعادة المحاولة',
+        'Could not load branches · Retry',
+      ),
+      'title': ('طلب مناسبة خاصة', 'Private event request'),
+    },
     'my_product_subscriptions': {
       'cancel': ('إلغاء', 'Cancel'),
       'cancelSubscription': ('إلغاء الاشتراك؟', 'Cancel subscription?'),
       'confirm': ('تأكيد', 'Confirm'),
-      'couldNotPrepareSubscriptionOrder': ('تعذر تجهيز طلب الاشتراك. تحقّق من المنتجات والفرع والعنوان.', 'Could not prepare the subscription order. Check its products, branch, and address.'),
+      'couldNotPrepareSubscriptionOrder': (
+        'تعذر تجهيز طلب الاشتراك. تحقّق من المنتجات والفرع والعنوان.',
+        'Could not prepare the subscription order. Check its products, branch, and address.',
+      ),
       'pause': ('إيقاف', 'Pause'),
-      'replaceCartForSubscription': ('سيتم استبدال سلة التسوق الحالية بمنتجات هذا الاشتراك لمراجعتها وإكمال الطلب. هل تريد المتابعة؟', 'Your current cart will be replaced with this subscription’s items for review and checkout. Continue?'),
+      'replaceCartForSubscription': (
+        'سيتم استبدال سلة التسوق الحالية بمنتجات هذا الاشتراك لمراجعتها وإكمال الطلب. هل تريد المتابعة؟',
+        'Your current cart will be replaced with this subscription’s items for review and checkout. Continue?',
+      ),
       'resume': ('استئناف', 'Resume'),
-      'reviewAndConfirmOrder': ('مراجعة الطلب وتأكيده', 'Review and confirm order'),
-      'skipSubscriptionOccurrenceConfirm': ('تخطي الطلب المستحق؟ سيُحدَّد الموعد التالي حسب جدول الاشتراك.', 'Skip this due order? The next date will follow the subscription schedule.'),
+      'reviewAndConfirmOrder': (
+        'مراجعة الطلب وتأكيده',
+        'Review and confirm order',
+      ),
+      'skipSubscriptionOccurrenceConfirm': (
+        'تخطي الطلب المستحق؟ سيُحدَّد الموعد التالي حسب جدول الاشتراك.',
+        'Skip this due order? The next date will follow the subscription schedule.',
+      ),
       'skipThisOccurrence': ('تخطي هذه المرة', 'Skip this occurrence'),
-      'title': ('اشتراكات المنتجات', 'Product subscriptions')},
+      'title': ('اشتراكات المنتجات', 'Product subscriptions'),
+    },
     'product_subscription_form': {
-      'addDeliveryAddress': ('أضف عنوانًا لاستخدام التوصيل', 'Add an address to use delivery'),
-      'couldNotCreateProductSubscription': ('تعذر إنشاء الاشتراك', 'Could not create subscription'),
+      'addDeliveryAddress': (
+        'أضف عنوانًا لاستخدام التوصيل',
+        'Add an address to use delivery',
+      ),
+      'couldNotCreateProductSubscription': (
+        'تعذر إنشاء الاشتراك',
+        'Could not create subscription',
+      ),
       'createSubscription': ('إنشاء اشتراك', 'Create subscription'),
       'firstRunDate': ('تاريخ أول طلب', 'First order date'),
-      'firstRunMustBeFuture': ('اختر وقت أول طلب في المستقبل', 'Choose a first order time in the future'),
+      'firstRunMustBeFuture': (
+        'اختر وقت أول طلب في المستقبل',
+        'Choose a first order time in the future',
+      ),
       'firstRunTime': ('وقت أول طلب', 'First order time'),
       'noProductsAvailable': ('لا توجد منتجات متاحة', 'No products available'),
       'retry': ('إعادة المحاولة', 'Retry'),
-      'subscriptionManualConfirmation': ('لن يُنشأ الطلب أو يُخصم المبلغ تلقائيًا. عند حلول الموعد راجع المنتجات وأكّد الطلب بنفسك.', 'Orders are never created or charged automatically. When due, review the items and confirm the order yourself.'),
-      'title': ('اشتراك منتج جديد', 'New product subscription')},
+      'subscriptionManualConfirmation': (
+        'لن يُنشأ الطلب أو يُخصم المبلغ تلقائيًا. عند حلول الموعد راجع المنتجات وأكّد الطلب بنفسك.',
+        'Orders are never created or charged automatically. When due, review the items and confirm the order yourself.',
+      ),
+      'title': ('اشتراك منتج جديد', 'New product subscription'),
+    },
     'assistant_memory': {
       'assistantMemoryTitle': ('ذاكرة المساعد', 'Assistant memory'),
       'assistantMemoryDeleteAll': ('حذف كل ذاكرتي', 'Delete all my memory'),
-      'assistantMemoryOffWarning': ('إيقاف الذاكرة يحذف كل ما حفظه المساعد عنك. لا يمكن التراجع.', 'Turning memory off deletes everything the assistant kept about you. This cannot be undone.'),
+      'assistantMemoryOffWarning': (
+        'إيقاف الذاكرة يحذف كل ما حفظه المساعد عنك. لا يمكن التراجع.',
+        'Turning memory off deletes everything the assistant kept about you. This cannot be undone.',
+      ),
       'cancel': ('إلغاء', 'Cancel'),
       'confirm': ('تأكيد', 'Confirm'),
-      'assistantMemoryDeletedAll': ('تم حذف كل ما كان المساعد يعرفه عنك.', 'Everything the assistant knew about you has been deleted.'),
+      'assistantMemoryDeletedAll': (
+        'تم حذف كل ما كان المساعد يعرفه عنك.',
+        'Everything the assistant knew about you has been deleted.',
+      ),
     },
-    'cart': {
-      'cart': ('السلة', 'Cart'),
-    },
-    'categories': {
-      'categories': ('التصنيفات', 'Categories'),
-    },
+    'cart': {'cart': ('السلة', 'Cart')},
+    'categories': {'categories': ('التصنيفات', 'Categories')},
     'checkout': {
       'checkout': ('الدفع', 'Checkout'),
       'signIn': ('تسجيل الدخول', 'Sign In'),
     },
-    'e_receipt': {
-      'eReceipt': ('الإيصال', 'E-Receipt'),
-    },
-    'payment_method': {
-      'paymentMethod': ('طريقة الدفع', 'Payment Method'),
-    },
-    'payment_success': {
-      'payment': ('الدفع', 'Payment'),
-    },
+    'e_receipt': {'eReceipt': ('الإيصال', 'E-Receipt')},
+    'payment_method': {'paymentMethod': ('طريقة الدفع', 'Payment Method')},
+    'payment_success': {'payment': ('الدفع', 'Payment')},
     'shipping_addresses': {
       'shippingAddress': ('عنوان التوصيل', 'Shipping Address'),
     },
@@ -574,28 +635,33 @@ class DesignDocumentCodec {
       'coupon': ('الكوبون', 'Coupon'),
       'retry': ('إعادة المحاولة', 'Retry'),
     },
-    'favourites': {
-      'favorites': ('المفضلة', 'Favorites'),
-    },
+    'favourites': {'favorites': ('المفضلة', 'Favorites')},
     'loyalty': {
       'loyaltyPoints': ('نقاط الولاء', 'Loyalty Points'),
-      'couldNotRefreshWallet': ('تعذر تحديث رصيدك. قد تكون النقاط المعروضة قديمة.', 'Your wallet could not be refreshed. These points may be out of date.'),
+      'couldNotRefreshWallet': (
+        'تعذر تحديث رصيدك. قد تكون النقاط المعروضة قديمة.',
+        'Your wallet could not be refreshed. These points may be out of date.',
+      ),
       'loyaltyShowAll': ('عرض الكل', 'View all'),
     },
     'notifications': {
       'notificationDeleteAll': ('حذف كل الإشعارات', 'Delete all notifications'),
-      'notificationDeleteAllConfirm': ('هل تريد حذف جميع الإشعارات؟ لا يمكن التراجع عن هذا الإجراء.', 'Delete all notifications? This action cannot be undone.'),
+      'notificationDeleteAllConfirm': (
+        'هل تريد حذف جميع الإشعارات؟ لا يمكن التراجع عن هذا الإجراء.',
+        'Delete all notifications? This action cannot be undone.',
+      ),
       'cancel': ('إلغاء', 'Cancel'),
       'delete': ('حذف', 'Delete'),
     },
     'notification_settings': {
       'notificationPreferences': ('إعدادات الإشعارات', 'Notification settings'),
-      'notificationPreferencesLoadFailed': ('تعذّر تحميل إعدادات الإشعارات من حسابك.', 'Could not load notification settings from your account.'),
+      'notificationPreferencesLoadFailed': (
+        'تعذّر تحميل إعدادات الإشعارات من حسابك.',
+        'Could not load notification settings from your account.',
+      ),
       'tryAgain': ('حاول مجددًا', 'Try again'),
     },
-    'orders': {
-      'myOrders': ('طلباتي', 'My Orders'),
-    },
+    'orders': {'myOrders': ('طلباتي', 'My Orders')},
     'add_card': {
       'cardAdded': ('تمت إضافة البطاقة بنجاح', 'Card added successfully'),
       'addCard': ('إضافة بطاقة', 'Add Card'),
@@ -603,14 +669,15 @@ class DesignDocumentCodec {
     'saved_cards': {
       'paymentMethod': ('طريقة الدفع', 'Payment Method'),
       'deleteCard': ('حذف البطاقة', 'Delete card'),
-      'deleteCardConfirm': ('سيتم حذف هذه البطاقة المحفوظة ولن تستطيع الدفع بها بعد ذلك.', 'This saved card will be removed and cannot be used to pay again.'),
+      'deleteCardConfirm': (
+        'سيتم حذف هذه البطاقة المحفوظة ولن تستطيع الدفع بها بعد ذلك.',
+        'This saved card will be removed and cannot be used to pay again.',
+      ),
       'cancel': ('إلغاء', 'Cancel'),
       'delete': ('حذف', 'Delete'),
       'retry': ('إعادة المحاولة', 'Retry'),
     },
-    'search': {
-      'search': ('بحث', 'Search'),
-    },
+    'search': {'search': ('بحث', 'Search')},
     'cashier_subscription': {
       'consumeSubscription': ('استهلاك اشتراك', 'Consume a subscription'),
       'deduct': ('خصم', 'Deduct'),
@@ -625,35 +692,99 @@ class DesignDocumentCodec {
       'showQrCode': ('عرض رمز QR', 'Show QR code'),
       'renew': ('تجديد', 'Renew'),
       'cancel': ('إلغاء', 'Cancel'),
-      'couldNotSaveAutoRenew': ('تعذر حفظ خيار التجديد التلقائي.', 'Could not save the auto-renew choice.'),
-      'couldNotShowQr': ('تعذر إنشاء رمز QR. حاول مرة أخرى.', 'Could not create the QR code. Try again.'),
-      'couldNotRenewSubscription': ('تعذر تجديد الاشتراك. حاول مرة أخرى.', 'Could not renew the subscription. Try again.'),
-      'couldNotPriceRenewal': ('تعذر معرفة سعر التجديد. حاول مرة أخرى.', 'The renewal price could not be read. Try again.'),
-      'couldNotCancelSubscription': ('تعذر إلغاء الاشتراك. حاول مرة أخرى.', 'Could not cancel the subscription. Try again.'),
+      'couldNotSaveAutoRenew': (
+        'تعذر حفظ خيار التجديد التلقائي.',
+        'Could not save the auto-renew choice.',
+      ),
+      'couldNotShowQr': (
+        'تعذر إنشاء رمز QR. حاول مرة أخرى.',
+        'Could not create the QR code. Try again.',
+      ),
+      'couldNotRenewSubscription': (
+        'تعذر تجديد الاشتراك. حاول مرة أخرى.',
+        'Could not renew the subscription. Try again.',
+      ),
+      'couldNotPriceRenewal': (
+        'تعذر معرفة سعر التجديد. حاول مرة أخرى.',
+        'The renewal price could not be read. Try again.',
+      ),
+      'couldNotCancelSubscription': (
+        'تعذر إلغاء الاشتراك. حاول مرة أخرى.',
+        'Could not cancel the subscription. Try again.',
+      ),
       'noUsageYet': ('لا توجد عمليات', 'No usage yet'),
     },
     'subscription_plans': {
       'subscriptionPlans': ('باقات اشتراك القهوة', 'Coffee subscription plans'),
       'retry': ('إعادة المحاولة', 'Retry'),
       'noPlansAvailable': ('لا توجد باقات متاحة حالياً', 'No plans available'),
-      'couldNotStartSubscription': ('تعذر بدء الاشتراك. حاول مرة أخرى.', 'Could not start the subscription. Try again.'),
+      'couldNotStartSubscription': (
+        'تعذر بدء الاشتراك. حاول مرة أخرى.',
+        'Could not start the subscription. Try again.',
+      ),
     },
   };
 
-  static List<EditableComponent> withNativeLabels(String pageId, List<EditableComponent> nodes) {
-    const bodyPages = {'checkout', 'shipping_addresses', 'add_address', 'payment_method', 'add_card', 'payment_success', 'e_receipt', 'coupon', 'loyalty', 'orders', 'edit_profile', 'saved_cards', 'help', 'privacy', 'notifications', 'notification_settings', 'search', 'addresses', 'address_form', 'assistant_memory', 'subscription_plans', 'subscription_details', 'cashier_subscription', 'cart', 'favourites', 'settings', 'product_details', 'auth', 'sign_up', 'forget_password', 'reset_password', 'phone_auth', 'email_auth'};
+  static List<EditableComponent> withNativeLabels(
+    String pageId,
+    List<EditableComponent> nodes,
+  ) {
+    const bodyPages = {
+      'checkout',
+      'shipping_addresses',
+      'add_address',
+      'payment_method',
+      'add_card',
+      'payment_success',
+      'e_receipt',
+      'coupon',
+      'loyalty',
+      'orders',
+      'edit_profile',
+      'saved_cards',
+      'help',
+      'privacy',
+      'notifications',
+      'notification_settings',
+      'search',
+      'addresses',
+      'address_form',
+      'assistant_memory',
+      'subscription_plans',
+      'subscription_details',
+      'cashier_subscription',
+      'cart',
+      'favourites',
+      'settings',
+      'product_details',
+      'auth',
+      'sign_up',
+      'forget_password',
+      'reset_password',
+      'phone_auth',
+      'email_auth',
+    };
     final labels = nativeLabels[pageId] ?? const <String, (String, String)>{};
     final ids = nodes.map((node) => node.componentId).toSet();
     return [
       ...nodes,
-      if ((bodyPages.contains(pageId) || nativeLabels.containsKey(pageId)) && !ids.contains('${pageId}_body'))
-        _defaultComponent(('nativeBody', null), nodes.length + labels.length, pageId: pageId)
-          .copyWith(componentId: '${pageId}_body'),
+      if ((bodyPages.contains(pageId) || nativeLabels.containsKey(pageId)) &&
+          !ids.contains('${pageId}_body'))
+        _defaultComponent(
+          ('nativeBody', null),
+          nodes.length + labels.length,
+          pageId: pageId,
+        ).copyWith(componentId: '${pageId}_body'),
       for (final (index, entry) in labels.entries.indexed)
         if (!ids.contains('${pageId}_label_${entry.key}'))
-          _defaultComponent(('nativeLabel', null), nodes.length + index, pageId: pageId)
-            .copyWith(componentId: '${pageId}_label_${entry.key}',
-              properties: {'text_ar': entry.value.$1, 'text_en': entry.value.$2}),
+          _defaultComponent(
+            ('nativeLabel', null),
+            nodes.length + index,
+            pageId: pageId,
+          ).copyWith(
+            componentId: '${pageId}_label_${entry.key}',
+            properties: {'text_ar': entry.value.$1, 'text_en': entry.value.$2},
+          ),
     ];
   }
 

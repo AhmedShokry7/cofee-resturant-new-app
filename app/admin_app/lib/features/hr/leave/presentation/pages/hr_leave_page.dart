@@ -514,7 +514,7 @@ class _LeaveTypesDialog extends StatelessWidget {
   Widget build(BuildContext context) => AlertDialog(
     title: Text(HrLeaveStrings.leaveTypes),
     content: SizedBox(
-      width: 460,
+      width: AppDimensions.dialogPickerWidth,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -594,7 +594,7 @@ class _LeaveTypeFormState extends State<_LeaveTypeForm> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text(HrLeaveStrings.addType),
     content: SizedBox(
-      width: 440,
+      width: AppDimensions.dialogPickerWidth,
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(

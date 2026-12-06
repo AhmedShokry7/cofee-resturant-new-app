@@ -190,8 +190,7 @@ class _NotificationDirectoryState extends State<NotificationDirectory> {
               pageSelectedCount: _pageSelectedCount,
               pageDeletableCount: _pageDeletableCount,
               isBulkBusy: widget.isBulkBusy,
-              onTogglePageSelection:
-                  widget.onTogglePageSelection ?? (_) {},
+              onTogglePageSelection: widget.onTogglePageSelection ?? (_) {},
               onSelectAllMatching: widget.onSelectAllMatching ?? () {},
               onClearSelection: widget.onClearSelection ?? () {},
               onBulkDelete: widget.onBulkDelete ?? () {},
@@ -244,14 +243,11 @@ class _NotificationDirectoryState extends State<NotificationDirectory> {
     );
   }
 
-  int get _pageDeletableCount => widget.notifications
-      .where((n) => !n.isCampaignSummary)
-      .length;
+  int get _pageDeletableCount =>
+      widget.notifications.where((n) => !n.isCampaignSummary).length;
 
   int get _pageSelectedCount => widget.notifications
-      .where(
-        (n) => !n.isCampaignSummary && widget.selectedIds.contains(n.id),
-      )
+      .where((n) => !n.isCampaignSummary && widget.selectedIds.contains(n.id))
       .length;
 
   Widget _emptyState() {

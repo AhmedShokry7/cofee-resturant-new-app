@@ -137,7 +137,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
         title: Text(S.financeTaxSettings),
         content: StatefulBuilder(
           builder: (context, refresh) => SizedBox(
-            width: 420,
+            width: AppDimensions.dialogFormWidth,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

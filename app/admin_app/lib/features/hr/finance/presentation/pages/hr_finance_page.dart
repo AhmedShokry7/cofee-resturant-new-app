@@ -853,7 +853,7 @@ class _DiscrepancyDialogState extends State<_DiscrepancyDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text(_actionLabel(widget.action)),
     content: SizedBox(
-      width: 440,
+      width: AppDimensions.dialogPickerWidth,
       child: Form(
         key: _form,
         child: SingleChildScrollView(
@@ -995,7 +995,7 @@ class _CreateAdjustmentDialogState extends State<_CreateAdjustmentDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text(HrFinanceStrings.create),
     content: SizedBox(
-      width: 440,
+      width: AppDimensions.dialogPickerWidth,
       child: Form(
         key: _form,
         child: SingleChildScrollView(

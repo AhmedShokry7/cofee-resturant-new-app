@@ -31,9 +31,6 @@ class VisualEditorState {
   final VisualEditorStatus status;
   final String previewPageId;
 
-
-
-
   final String? errorMessage;
 
   /// معرف الجلسة المشترك بين Admin وCustomer Preview.

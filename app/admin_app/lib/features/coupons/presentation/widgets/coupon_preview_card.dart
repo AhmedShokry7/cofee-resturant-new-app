@@ -135,7 +135,7 @@ class CouponPreviewCard extends StatelessWidget {
                     text: '%',
                     style: TextStyle(
                       color: AppColor.whiteColor.withValues(alpha: .9),
-                      fontSize: 22,
+                      fontSize: AppFontSizes.size22,
                       fontWeight: AppFontWeights.bold,
                       height: AppTextHeights.line1_2,
                     ),

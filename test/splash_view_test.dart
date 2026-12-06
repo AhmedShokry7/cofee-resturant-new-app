@@ -9,6 +9,7 @@ import 'package:new_coffee/core/navigation/app_route_generator.dart';
 import 'package:new_coffee/core/navigation/app_routes.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/motion_tokens.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/design/data/design_preview_store.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/design/data/repositories/design_repository.dart';
@@ -234,7 +235,7 @@ void main() {
         // usable here because it reports the untouched z axis as 1.0.
         .storage[0];
 
-    expect(scale(), closeTo(SplashBrandMark.startScale, 0.001));
+    expect(scale(), closeTo(MotionTokens.splashStartScale, 0.001));
 
     await tester.pump(MotionTokens.entrance);
     await tester.pump();
@@ -251,15 +252,15 @@ void main() {
 
     expect(
       _logo(tester).width,
-      closeTo(screenWidth * SplashBrandMark.widthRatio, 0.5),
+      closeTo(screenWidth * AppDimensions.splashMarkWidthRatio, 0.5),
     );
-    expect(_logo(tester).width, greaterThan(SplashBrandMark.minWidth));
+    expect(_logo(tester).width, greaterThan(AppDimensions.splashMarkMinWidth));
   });
 
   testWidgets('a wide screen does not get an oversized mark', (tester) async {
     await _pumpSplash(tester, const Size(1024, 1366));
 
-    expect(_logo(tester).width, SplashBrandMark.maxWidth);
+    expect(_logo(tester).width, AppDimensions.splashMarkMaxWidth);
   });
 
   testWidgets('splash is still on screen just before it hands over', (

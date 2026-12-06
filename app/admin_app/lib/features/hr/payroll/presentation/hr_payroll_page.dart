@@ -899,7 +899,7 @@ class _PayrollCorrectionDialogState extends State<_PayrollCorrectionDialog> {
     return AlertDialog(
       title: Text(ar ? 'تسوية على كشف الراتب' : 'Payroll statement correction'),
       content: SizedBox(
-        width: 460,
+        width: AppDimensions.dialogPickerWidth,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
