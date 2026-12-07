@@ -3,8 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/theme_mode_cubit.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/addresses/presentation/views/addresses_page.dart';
 import 'package:new_coffee/features/assistant/presentation/views/assistant_memory_page.dart';
 import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
@@ -29,6 +31,10 @@ import 'package:new_coffee/features/subscriptions/presentation/views/my_subscrip
 import 'package:new_coffee/features/customer_bundles/presentation/views/my_bundles_page.dart';
 import 'package:new_coffee/features/customer_reservations/presentation/views/my_reservations_page.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_state.dart';
+import 'package:new_coffee/features/profile/presentation/views/widgets/modern_settings_view.dart';
 
 /// What the Settings tab is made of: the customer's photo and name, the
 /// destinations of the account, the language, and the way out.
@@ -61,10 +67,29 @@ class SettingsView extends StatelessWidget {
               ScaffoldMessenger.of(context)
                   .showSnackBar(SnackBar(content: Text(state.errorCopy!)));
             },
-            child: _SettingsEntries(),
+            child: _SettingsVariantGate(),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Modern is an explicitly published per-screen preset. Missing design data,
+/// isolated previews and every Classic publication retain the established UI.
+class _SettingsVariantGate extends StatelessWidget {
+  const _SettingsVariantGate();
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.maybeRead<DesignCubit>() == null) {
+      return _SettingsEntries();
+    }
+    return BlocBuilder<DesignCubit, DesignState>(
+      builder: (context, state) =>
+          state.theme.presetForScreen('settings') == DesignPreset.modern
+          ? ModernSettingsView(theme: state.theme)
+          : _SettingsEntries(),
     );
   }
 }
@@ -98,7 +123,8 @@ class _SettingsEntries extends StatelessWidget {
     return ListView(
       children: [
         SettingsHeader(),
-        SizedBox(height: AppSpacing.md),
+        SizedBox(height: AppSpacing.xl),
+        _SettingsSectionHeading(S.settingsSectionAccount),
         ProfileMenuTile(
           icon: AppIcons.profile,
           label: S.yourProfile,
@@ -115,6 +141,7 @@ class _SettingsEntries extends StatelessWidget {
           onTap: () =>
               Navigator.of(context).pushNamed(SavedCardsPage.routeName),
         ),
+        _SettingsSectionHeading(S.settingsSectionActivity),
         ProfileMenuTile(
           icon: AppIcons.package,
           label: S.myOrders,
@@ -155,6 +182,7 @@ class _SettingsEntries extends StatelessWidget {
           onTap: () =>
               Navigator.of(context).pushNamed(MyReservationsPage.routeName),
         ),
+        _SettingsSectionHeading(S.settingsSectionPreferences),
         ProfileMenuTile(
           icon: AppIcons.settings,
           label: S.notificationPreferences,
@@ -170,20 +198,6 @@ class _SettingsEntries extends StatelessWidget {
           opensPage: false,
           onTap: () => showSettingsLanguageDialog(context),
         ),
-        ProfileMenuTile(
-          icon: AppIcons.help,
-          label: S.help,
-          onTap: () => Navigator.of(context).pushNamed(HelpPage.routeName),
-        ),
-        ProfileMenuTile(
-          icon: AppIcons.shield,
-          label: S.privacyPolicy,
-          onTap: () =>
-              Navigator.of(context).pushNamed(PrivacyPolicyPage.routeName),
-        ),
-        // A toggle, not a page: the tap flips the mode in place and the
-        // cubit persists the choice for the next launch. It sits below the
-        // policy pair so the account rows keep their documented order.
         if (themeCubit != null)
           ProfileMenuTile(
             icon: AppIcons.darkMode,
@@ -199,6 +213,18 @@ class _SettingsEntries extends StatelessWidget {
             onTap: () =>
                 Navigator.of(context).pushNamed(AssistantMemoryPage.routeName),
           ),
+        _SettingsSectionHeading(S.settingsSectionSupport),
+        ProfileMenuTile(
+          icon: AppIcons.help,
+          label: S.help,
+          onTap: () => Navigator.of(context).pushNamed(HelpPage.routeName),
+        ),
+        ProfileMenuTile(
+          icon: AppIcons.shield,
+          label: S.privacyPolicy,
+          onTap: () =>
+              Navigator.of(context).pushNamed(PrivacyPolicyPage.routeName),
+        ),
         ProfileMenuTile(
           icon: AppIcons.logout,
           label: S.logOut,
@@ -213,3 +239,31 @@ class _SettingsEntries extends StatelessWidget {
   }
 }
 
+class _SettingsSectionHeading extends StatelessWidget {
+  const _SettingsSectionHeading(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.sm,
+        ),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            title,
+            style: AppFonts.semiBold14(context)
+                .copyWith(color: AppColor.textSecondary),
+          ),
+        ),
+      ),
+    );
+  }
+}
