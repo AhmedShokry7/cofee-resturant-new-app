@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:cupertino_ui/cupertino_ui.dart'
-    show GlobalCupertinoLocalizations;
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_localizations
-    show GlobalWidgetsLocalizations;
+    show GlobalMaterialLocalizations, GlobalWidgetsLocalizations;
 
 import 'package:new_coffee/core/di/app_providers.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
@@ -16,7 +15,6 @@ import 'package:new_coffee/core/navigation/app_routes.dart';
 import 'package:new_coffee/core/navigation/root_navigator.dart';
 import 'package:new_coffee/core/startup/app_bootstrap.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
-import 'package:new_coffee/core/theme/design_motion_scope.dart';
 import 'package:new_coffee/core/theme/theme_mode_cubit.dart';
 import 'package:new_coffee/core/theme/theme_rebuild.dart';
 import 'package:new_coffee/features/design/data/design_applier.dart';
@@ -109,11 +107,7 @@ class _MyAppState extends State<MyApp> {
                                 design.brandName(AppLocale.instance.isArabic) ??
                                 S.appName,
                             themeMode: themeMode,
-                            darkTheme: ThemeClass.dark(
-                              radiusScale: design.theme.radiusScale,
-                              spacingScale: design.theme.spacingScale,
-                              preset: design.theme.preset,
-                            ),
+                            darkTheme: ThemeClass.dark(),
                             locale: AppLocale.instance.locale,
                             supportedLocales: const [
                               Locale('ar'),
@@ -122,26 +116,19 @@ class _MyAppState extends State<MyApp> {
                             localizationsDelegates: const [
                               GlobalMaterialLocalizations.delegate,
                               flutter_localizations
-                                  .GlobalWidgetsLocalizations
-                                  .delegate,
+                                  .GlobalMaterialLocalizations.delegate,
+                              flutter_localizations
+                                  .GlobalWidgetsLocalizations.delegate,
                               GlobalCupertinoLocalizations.delegate,
                             ],
                             debugShowCheckedModeBanner: false,
-                            theme: ThemeClass.light(
-                              radiusScale: design.theme.radiusScale,
-                              spacingScale: design.theme.spacingScale,
-                              preset: design.theme.preset,
-                            ),
-                            builder: (context, child) => DesignMotionScope(
-                              preset: design.theme.motionPreset,
-                              child: applyDesignTextScale(
-                                context: context,
-                                factor: design.textFactor,
-                                child: Directionality(
-                                  textDirection:
-                                      AppLocale.instance.textDirection,
-                                  child: child ?? const SizedBox.shrink(),
-                                ),
+                            theme: ThemeClass.light(),
+                            builder: (context, child) => applyDesignTextScale(
+                              context: context,
+                              factor: design.textFactor,
+                              child: Directionality(
+                                textDirection: AppLocale.instance.textDirection,
+                                child: child ?? const SizedBox.shrink(),
                               ),
                             ),
                             navigatorKey: rootNavigatorKey,

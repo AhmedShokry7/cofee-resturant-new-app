@@ -5,8 +5,6 @@ import 'app_color.dart';
 import 'tokens.dart';
 import 'typography.dart';
 
-import 'package:new_coffee/features/design/data/model/published_design.dart';
-
 /// The theme: the single place a colour role, a radius, a control height or a
 /// text style is decided, so a page never restates any of them.
 ///
@@ -16,16 +14,7 @@ import 'package:new_coffee/features/design/data/model/published_design.dart';
 class ThemeClass {
   ThemeClass._();
 
-  static double _scaledRadius(double base, double factor) => base * factor;
-
-  static ThemeData light({
-    DesignRadiusScale radiusScale = DesignRadiusScale.defaultScale,
-    DesignSpacingScale spacingScale = DesignSpacingScale.balanced,
-    DesignPreset preset = DesignPreset.classic,
-  }) {
-    final modern = preset == DesignPreset.modern;
-    final radiusFactor = radiusScale.factor;
-    final spacingFactor = spacingScale.factor;
+  static ThemeData light() {
     final onSurface = AppColor.textPrimary;
 
     final colorScheme = ColorScheme.light(
@@ -48,32 +37,14 @@ class ThemeClass {
       scrim: AppColor.scrimColor,
     );
 
-    final baseTextTheme = buildTextTheme(onSurface);
-    final textTheme = modern
-        ? baseTextTheme.copyWith(
-            titleLarge: baseTextTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.35,
-            ),
-            titleMedium: baseTextTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-            ),
-            headlineSmall: baseTextTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.5,
-            ),
-          )
-        : baseTextTheme;
+    final textTheme = buildTextTheme(onSurface);
 
     final controlShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(
-        _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-      ),
+      borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
     );
-    final controlPadding = EdgeInsets.symmetric(
-      horizontal: AppSpacing.lg * spacingFactor,
-      vertical: AppSpacing.md * spacingFactor,
+    const controlPadding = EdgeInsets.symmetric(
+      horizontal: AppSpacing.lg,
+      vertical: AppSpacing.md,
     );
 
     return ThemeData(
@@ -87,8 +58,8 @@ class ThemeClass {
         foregroundColor: onSurface,
         surfaceTintColor: AppColor.transparent,
         elevation: AppElevation.flat,
-        scrolledUnderElevation: modern ? AppElevation.raised : 0,
-        centerTitle: !modern,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
         titleTextStyle: textTheme.titleLarge,
         iconTheme: IconThemeData(
           size: AppIconSize.xl,
@@ -118,7 +89,7 @@ class ThemeClass {
           disabledBackgroundColor: AppColor.lightGreyColor,
           disabledForegroundColor: AppColor.greyColor,
           elevation: AppElevation.flat,
-          minimumSize: Size(0, modern ? 54 : AppDimensions.buttonHeight),
+          minimumSize: const Size(0, AppDimensions.buttonHeight),
           padding: controlPadding,
           textStyle: textTheme.labelLarge,
           shape: controlShape,
@@ -130,7 +101,7 @@ class ThemeClass {
           foregroundColor: AppColor.whiteColor,
           disabledBackgroundColor: AppColor.lightGreyColor,
           disabledForegroundColor: AppColor.greyColor,
-          minimumSize: Size(0, modern ? 54 : AppDimensions.buttonHeight),
+          minimumSize: const Size(0, AppDimensions.buttonHeight),
           padding: controlPadding,
           textStyle: textTheme.labelLarge,
           shape: controlShape,
@@ -155,7 +126,7 @@ class ThemeClass {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: modern ? AppColor.cardSurface : AppColor.lightGreyColor,
+        fillColor: AppColor.lightGreyColor,
         hintStyle: textTheme.bodyMedium?.copyWith(
           color: AppColor.inputTextColor,
         ),
@@ -164,45 +135,33 @@ class ThemeClass {
         ),
         contentPadding: controlPadding,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
           borderSide: BorderSide(color: AppColor.borderColor),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
           borderSide: BorderSide(color: AppColor.borderColor),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
           borderSide: BorderSide(color: AppColor.primaryColor),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),
       ),
       cardTheme: CardThemeData(
         color: AppColor.cardSurface,
         surfaceTintColor: AppColor.transparent,
-        elevation: modern ? AppElevation.raised : AppElevation.flat,
+        elevation: AppElevation.flat,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.cardRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
           side: BorderSide(color: AppColor.borderColor),
         ),
       ),
@@ -210,9 +169,7 @@ class ThemeClass {
         backgroundColor: AppColor.cardSurface,
         surfaceTintColor: AppColor.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.cardRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
         ),
         titleTextStyle: textTheme.titleLarge,
         contentTextStyle: textTheme.bodyMedium,
@@ -224,7 +181,7 @@ class ThemeClass {
         surfaceTintColor: AppColor.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-            top: Radius.circular(_scaledRadius(AppRadius.r24, radiusFactor)),
+            top: Radius.circular(AppRadius.r24),
           ),
         ),
       ),
@@ -233,18 +190,14 @@ class ThemeClass {
         selectedColor: AppColor.primaryColor,
         side: BorderSide(color: AppColor.borderColor),
         labelStyle: textTheme.labelLarge,
-        shape: RoundedRectangleBorder(
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(
-            Radius.circular(
-              _scaledRadius(AppDimensions.badgeRadius, radiusFactor),
-            ),
+            Radius.circular(AppDimensions.badgeRadius),
           ),
         ),
       ),
       listTileTheme: ListTileThemeData(
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg * spacingFactor,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         iconColor: AppColor.greyColor,
         titleTextStyle: textTheme.titleSmall,
         subtitleTextStyle: textTheme.bodySmall,
@@ -256,9 +209,7 @@ class ThemeClass {
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -275,9 +226,7 @@ class ThemeClass {
         }),
         side: BorderSide(color: AppColor.borderColor),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppRadius.r4, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppRadius.r4),
         ),
       ),
       radioTheme: RadioThemeData(
@@ -308,14 +257,7 @@ class ThemeClass {
   /// الوضع الداكن: نفس الأدوار التي ترسم الوضع الفاتح، لكن على الأسطح
   /// الداكنة المعرّفة في [AppColor]. ألوان العلامة (primary/secondary) تبقى
   /// كما طبّعها استوديو التصميم، فالزر الأساسي يبقى بلون العلامة في الوضعين.
-  static ThemeData dark({
-    DesignRadiusScale radiusScale = DesignRadiusScale.defaultScale,
-    DesignSpacingScale spacingScale = DesignSpacingScale.balanced,
-    DesignPreset preset = DesignPreset.classic,
-  }) {
-    final modern = preset == DesignPreset.modern;
-    final radiusFactor = radiusScale.factor;
-    final spacingFactor = spacingScale.factor;
+  static ThemeData dark() {
     final onSurface = AppColor.darkText;
 
     final colorScheme = ColorScheme.dark(
@@ -338,32 +280,14 @@ class ThemeClass {
       scrim: AppColor.scrimColor,
     );
 
-    final baseTextTheme = buildTextTheme(onSurface);
-    final textTheme = modern
-        ? baseTextTheme.copyWith(
-            titleLarge: baseTextTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.35,
-            ),
-            titleMedium: baseTextTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-            ),
-            headlineSmall: baseTextTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.5,
-            ),
-          )
-        : baseTextTheme;
+    final textTheme = buildTextTheme(onSurface);
 
     final controlShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(
-        _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-      ),
+      borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
     );
-    final controlPadding = EdgeInsets.symmetric(
-      horizontal: AppSpacing.lg * spacingFactor,
-      vertical: AppSpacing.md * spacingFactor,
+    const controlPadding = EdgeInsets.symmetric(
+      horizontal: AppSpacing.lg,
+      vertical: AppSpacing.md,
     );
 
     return ThemeData(
@@ -378,8 +302,8 @@ class ThemeClass {
         foregroundColor: onSurface,
         surfaceTintColor: AppColor.transparent,
         elevation: AppElevation.flat,
-        scrolledUnderElevation: modern ? AppElevation.raised : 0,
-        centerTitle: !modern,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
         titleTextStyle: textTheme.titleLarge,
         systemOverlayStyle: SystemUiOverlayStyle(
           // Keep the status bar on the same surface as the app bar. A
@@ -421,7 +345,7 @@ class ThemeClass {
           disabledBackgroundColor: AppColor.darkCard,
           disabledForegroundColor: AppColor.darkTextSecondary,
           elevation: AppElevation.flat,
-          minimumSize: Size(0, modern ? 54 : AppDimensions.buttonHeight),
+          minimumSize: const Size(0, AppDimensions.buttonHeight),
           padding: controlPadding,
           textStyle: textTheme.labelLarge,
           shape: controlShape,
@@ -433,7 +357,7 @@ class ThemeClass {
           foregroundColor: AppColor.darkText,
           disabledBackgroundColor: AppColor.darkCard,
           disabledForegroundColor: AppColor.darkTextSecondary,
-          minimumSize: Size(0, modern ? 54 : AppDimensions.buttonHeight),
+          minimumSize: const Size(0, AppDimensions.buttonHeight),
           padding: controlPadding,
           textStyle: textTheme.labelLarge,
           shape: controlShape,
@@ -458,7 +382,7 @@ class ThemeClass {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: modern ? AppColor.darkSurface : AppColor.darkCard,
+        fillColor: AppColor.darkCard,
         hintStyle: textTheme.bodyMedium?.copyWith(
           color: AppColor.inputTextColor,
         ),
@@ -467,45 +391,33 @@ class ThemeClass {
         ),
         contentPadding: controlPadding,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
           borderSide: BorderSide(color: AppColor.darkBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
           borderSide: BorderSide(color: AppColor.darkBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
           borderSide: BorderSide(color: AppColor.primaryColor),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),
       ),
       cardTheme: CardThemeData(
         color: AppColor.darkSurface,
         surfaceTintColor: AppColor.transparent,
-        elevation: modern ? AppElevation.raised : AppElevation.flat,
+        elevation: AppElevation.flat,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.cardRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
           side: BorderSide(color: AppColor.darkBorder),
         ),
       ),
@@ -513,9 +425,7 @@ class ThemeClass {
         backgroundColor: AppColor.darkSurface,
         surfaceTintColor: AppColor.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.cardRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
         ),
         titleTextStyle: textTheme.titleLarge,
         contentTextStyle: textTheme.bodyMedium,
@@ -525,7 +435,7 @@ class ThemeClass {
         surfaceTintColor: AppColor.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-            top: Radius.circular(_scaledRadius(AppRadius.r24, radiusFactor)),
+            top: Radius.circular(AppRadius.r24),
           ),
         ),
       ),
@@ -534,18 +444,14 @@ class ThemeClass {
         selectedColor: AppColor.primaryColor,
         side: BorderSide(color: AppColor.darkBorder),
         labelStyle: textTheme.labelLarge,
-        shape: RoundedRectangleBorder(
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(
-            Radius.circular(
-              _scaledRadius(AppDimensions.badgeRadius, radiusFactor),
-            ),
+            Radius.circular(AppDimensions.badgeRadius),
           ),
         ),
       ),
       listTileTheme: ListTileThemeData(
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg * spacingFactor,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         iconColor: AppColor.darkTextSecondary,
         titleTextStyle: textTheme.titleSmall,
         subtitleTextStyle: textTheme.bodySmall,
@@ -557,9 +463,7 @@ class ThemeClass {
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -576,9 +480,7 @@ class ThemeClass {
         }),
         side: BorderSide(color: AppColor.darkBorder),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            _scaledRadius(AppRadius.r4, radiusFactor),
-          ),
+          borderRadius: BorderRadius.circular(AppRadius.r4),
         ),
       ),
       radioTheme: RadioThemeData(

@@ -1025,13 +1025,6 @@ class S {
       _ar ? 'رقم الهاتف مطلوب' : 'Phone number is required';
 
   // ---------- Profile ----------
-  static String get settingsSectionAccount => _ar ? 'مساحتك' : 'Your account';
-  static String get settingsSectionActivity =>
-      _ar ? 'عالم القهوة' : 'Your coffee';
-  static String get settingsSectionPreferences =>
-      _ar ? 'تفضيلاتك' : 'Preferences';
-  static String get settingsSectionSupport =>
-      _ar ? 'نحن هنا لمساعدتك' : 'Here to help';
   static String get yourProfile => _ar ? 'حسابك' : 'Your Profile';
   static String get help => _ar ? 'المساعدة' : 'Help';
   static String get customerReviews =>

@@ -17,28 +17,21 @@ import 'package:new_coffee/features/design/data/model/published_design.dart';
 /// آخر خطوة ثابتة: معاينة الرابط فوق المنشور، لأن «لا تلمس ما يُختبر الآن» قرار
 /// سابق على أي نشر.
 void applyPublishedTheme(PublishedTheme theme) {
-  final modern = theme.preset == DesignPreset.modern;
   AppColor.primaryColor =
-      theme.color(ThemeColorRole.primary) ??
-      (modern ? AppColor.modernPrimary : AppColor.primaryDefault);
+      theme.color(ThemeColorRole.primary) ?? AppColor.primaryDefault;
   AppColor.secondryColor =
-      theme.color(ThemeColorRole.secondary) ??
-      (modern ? AppColor.modernSecondary : AppColor.secondryDefault);
+      theme.color(ThemeColorRole.secondary) ?? AppColor.secondryDefault;
   AppColor.cardSurface =
-      theme.color(ThemeColorRole.surface) ??
-      (modern ? AppColor.modernCardSurface : AppColor.cardSurfaceDefault);
+      theme.color(ThemeColorRole.surface) ?? AppColor.cardSurfaceDefault;
   AppColor.background =
-      theme.color(ThemeColorRole.background) ??
-      (modern ? AppColor.modernBackground : AppColor.backgroundDefault);
+      theme.color(ThemeColorRole.background) ?? AppColor.backgroundDefault;
   AppColor.textPrimary =
-      theme.color(ThemeColorRole.textPrimary) ??
-      (modern ? AppColor.modernTextPrimary : AppColor.textPrimaryDefault);
+      theme.color(ThemeColorRole.textPrimary) ?? AppColor.textPrimaryDefault;
   AppColor.textSecondary =
       theme.color(ThemeColorRole.textSecondary) ??
-      (modern ? AppColor.modernTextSecondary : AppColor.textSecondaryDefault);
+      AppColor.textSecondaryDefault;
   AppColor.borderColor =
-      theme.color(ThemeColorRole.border) ??
-      (modern ? AppColor.modernBorder : AppColor.borderDefault);
+      theme.color(ThemeColorRole.border) ?? AppColor.borderDefault;
   applyPreviewTheme();
 }
 
