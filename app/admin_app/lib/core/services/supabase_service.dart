@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:admin_app/core/config/app_config.dart';
+import 'package:admin_app/core/services/supabase_auth_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseService {
@@ -44,13 +45,25 @@ class SupabaseService {
   static Future<SupabaseClient?> _doInit() async {
     try {
       AppConfig.debugLogConfiguration();
+      final authOptions = kIsWeb
+          ? const FlutterAuthClientOptions(
+              autoRefreshToken: true,
+              persistSession: true,
+            )
+          : FlutterAuthClientOptions(
+              autoRefreshToken: true,
+              persistSession: true,
+              localStorage: SupabaseAuthStorage.forProject(
+                AppConfig.supabaseUrl,
+              ),
+              pkceAsyncStorage: SupabaseAuthStorage.forProject(
+                AppConfig.supabaseUrl,
+              ),
+            );
       await Supabase.initialize(
         url: AppConfig.supabaseUrl,
         publishableKey: AppConfig.supabasePublishableKey,
-        authOptions: const FlutterAuthClientOptions(
-          autoRefreshToken: true,
-          persistSession: true,
-        ),
+        authOptions: authOptions,
       );
       _client = Supabase.instance.client;
       _initialisationError = null;

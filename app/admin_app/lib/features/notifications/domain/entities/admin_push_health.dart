@@ -105,12 +105,14 @@ class AdminPushHealth {
       invalidToken30d: notificationInt(deliveries?['invalid_token']),
       lastSuccessAt: notificationDate(json['last_success_at']),
       lastFailureAt: notificationDate(json['last_failure_at']),
-      lastError: notificationText(json['last_error']),
+      lastError: notificationErrorCode(json['last_error']),
       lastErrorAt: notificationDate(json['last_error_at']),
       lastWebhookStatus: json['last_webhook_status'] == null
           ? null
           : notificationInt(json['last_webhook_status']),
-      lastWebhookError: notificationText(json['last_webhook_error']),
+      lastWebhookError: notificationWebhookErrorCode(
+        json['last_webhook_error'],
+      ),
       lastWebhookAt: notificationDate(json['last_webhook_at']),
     );
   }

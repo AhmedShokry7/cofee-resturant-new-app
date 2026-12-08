@@ -214,7 +214,7 @@ class AdminProductRepository
     if (error.message.contains('category_not_found')) {
       return S.categoryNotFound;
     }
-    return error.message;
+    return S.actionFailedUnexpectedly;
   }
 
   @override

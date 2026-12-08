@@ -13,7 +13,9 @@ import '../../../shared/widgets/app_icon.dart';
 import 'hr_settings_cubit.dart';
 
 class HrSettingsPage extends StatefulWidget {
-  const HrSettingsPage({super.key, this.cubit});
+  const HrSettingsPage({super.key, required this.canManage, this.cubit});
+
+  final bool canManage;
   final HrSettingsCubit? cubit;
 
   @override
@@ -39,7 +41,7 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
     super.initState();
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? HrSettingsCubit();
-    if (_ownsCubit) _cubit.load();
+    if (_ownsCubit && widget.canManage) _cubit.load();
   }
 
   @override
@@ -66,6 +68,9 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
         _seed(state.values, onlyHiddenRates: _seeded);
       },
       builder: (context, state) {
+        if (!widget.canManage) {
+          return AdminFailureView(message: S.errorNoPermission);
+        }
         if (state.status == HrSettingsStatus.loading && state.values.isEmpty) {
           return const AdminLoadingView();
         }
@@ -260,6 +265,7 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
   );
 
   Future<void> _save() async {
+    if (!widget.canManage) return;
     if (!_formKey.currentState!.validate()) return;
     final grace = int.tryParse(_grace.text.trim());
     if (grace == null) return;

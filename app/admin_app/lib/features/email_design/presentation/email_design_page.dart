@@ -1,13 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/features/visual_editor/data/design_image_upload.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
+import 'package:admin_app/shared/widgets/admin_state_view.dart';
 
 class EmailDesignPage extends StatefulWidget {
-  const EmailDesignPage({super.key});
+  const EmailDesignPage({super.key, required this.canManage});
+
+  final bool canManage;
 
   @override
   State<EmailDesignPage> createState() => _EmailDesignPageState();
@@ -67,7 +71,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
   void initState() {
     super.initState();
     _previewArabic = _ar;
-    _load();
+    if (widget.canManage) _load();
   }
 
   @override
@@ -79,6 +83,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
   }
 
   Future<void> _load() async {
+    if (!widget.canManage) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -92,14 +97,18 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
         _controller(entry.key).text = '${config[entry.key] ?? entry.value}';
       }
     } catch (error) {
-      _error =
-          '${_tr('تعذر تحميل الإعدادات: ', 'Could not load settings: ')}$error';
+      logAdminError(operation: 'admin.email_design.load', error: error);
+      _error = _tr(
+        'تعذر تحميل الإعدادات. حاول مجددًا.',
+        'Could not load settings. Please try again.',
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _save() async {
+    if (!widget.canManage) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _saving = true;
@@ -120,10 +129,14 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
         );
       }
     } catch (error) {
+      logAdminError(operation: 'admin.email_design.save', error: error);
       if (mounted) {
-        setState(
-          () => _error = '${_tr('تعذر الحفظ: ', 'Could not save: ')}$error',
-        );
+        setState(() {
+          _error = _tr(
+            'تعذر الحفظ. حاول مجددًا.',
+            'Could not save settings. Please try again.',
+          );
+        });
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -131,6 +144,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
   }
 
   Future<void> _uploadLogo() async {
+    if (!widget.canManage) return;
     setState(() => _uploading = true);
     try {
       final url = await DesignImageUpload.pickAndUpload();
@@ -139,11 +153,14 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
         await _save();
       }
     } catch (error) {
+      logAdminError(operation: 'admin.email_design.upload_logo', error: error);
       if (mounted) {
-        setState(
-          () => _error =
-              '${_tr('تعذر رفع الصورة: ', 'Image upload failed: ')}$error',
-        );
+        setState(() {
+          _error = _tr(
+            'تعذر رفع الصورة. حاول مجددًا.',
+            'Image upload failed. Please try again.',
+          );
+        });
       }
     } finally {
       if (mounted) setState(() => _uploading = false);
@@ -1133,108 +1150,120 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: AppLocale.instance,
-    builder: (context, _) {
-      if (_loading) return const Center(child: CircularProgressIndicator());
-      return Directionality(
-        textDirection: AppLocale.instance.textDirection,
-        child: AdminPageFrame(
-          child: SingleChildScrollView(
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _header(),
-                  if (_error != null) ...[
-                    const SizedBox(height: 14),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Text(
-                              _error!,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
+  Widget build(BuildContext context) {
+    if (!widget.canManage) {
+      return AdminFailureView(
+        message: _tr(
+          'لا تملك صلاحية إدارة تصميم البريد الإلكتروني.',
+          'You do not have permission to manage email design.',
+        ),
+      );
+    }
+    return AnimatedBuilder(
+      animation: AppLocale.instance,
+      builder: (context, _) {
+        if (_loading) return const Center(child: CircularProgressIndicator());
+        return Directionality(
+          textDirection: AppLocale.instance.textDirection,
+          child: AdminPageFrame(
+            child: SingleChildScrollView(
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _header(),
+                    if (_error != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                _error!,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final editor = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _identitySection(),
+                            const SizedBox(height: 14),
+                            _styleSection(),
+                            const SizedBox(height: 14),
+                            _otpSection(),
+                          ],
+                        );
+                        if (constraints.maxWidth < 1020) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              editor,
+                              const SizedBox(height: 14),
+                              _previewPanel(),
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 6, child: editor),
+                            const SizedBox(width: 16),
+                            Expanded(flex: 5, child: _previewPanel()),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: FilledButton.icon(
+                        onPressed: _saving ? null : _save,
+                        icon: _saving
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.save_outlined),
+                        label: Text(
+                          _saving
+                              ? _tr('جارٍ الحفظ…', 'Saving…')
+                              : _tr(
+                                  'حفظ تصميم رسالة OTP',
+                                  'Save OTP email design',
+                                ),
+                        ),
                       ),
                     ),
                   ],
-                  const SizedBox(height: 18),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final editor = Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _identitySection(),
-                          const SizedBox(height: 14),
-                          _styleSection(),
-                          const SizedBox(height: 14),
-                          _otpSection(),
-                        ],
-                      );
-                      if (constraints.maxWidth < 1020) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            editor,
-                            const SizedBox(height: 14),
-                            _previewPanel(),
-                          ],
-                        );
-                      }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 6, child: editor),
-                          const SizedBox(width: 16),
-                          Expanded(flex: 5, child: _previewPanel()),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 18),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: FilledButton.icon(
-                      onPressed: _saving ? null : _save,
-                      icon: _saving
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.save_outlined),
-                      label: Text(
-                        _saving
-                            ? _tr('جارٍ الحفظ…', 'Saving…')
-                            : _tr(
-                                'حفظ تصميم رسالة OTP',
-                                'Save OTP email design',
-                              ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      );
-    },
-  );
+        );
+      },
+    );
+  }
 }

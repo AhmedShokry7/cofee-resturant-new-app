@@ -19,6 +19,7 @@ class NotificationChannelsSummary extends StatelessWidget {
     required this.metrics,
     required this.health,
     required this.refreshing,
+    required this.canManage,
     required this.onRecheck,
     required this.onSetup,
   });
@@ -26,6 +27,7 @@ class NotificationChannelsSummary extends StatelessWidget {
   final AdminNotificationMetrics metrics;
   final AdminPushHealth health;
   final bool refreshing;
+  final bool canManage;
   final VoidCallback onRecheck;
   final VoidCallback onSetup;
 
@@ -103,6 +105,7 @@ class NotificationChannelsSummary extends StatelessWidget {
                     NotificationPushHealthPanel(
                       health: health,
                       refreshing: refreshing,
+                      canManage: canManage,
                       onRecheck: onRecheck,
                       onSetup: onSetup,
                     ),

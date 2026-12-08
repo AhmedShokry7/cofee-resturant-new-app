@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -16,15 +18,23 @@ import 'package:admin_app/core/services/admin_image_bytes.dart';
 /// in.
 const int adminImageMaxEdge = 2048;
 
+/// Maximum encoded bytes read from a picked file before decoding or resizing.
+///
+/// The source may be larger than the 5 MiB bucket limit so it can be shrunk,
+/// but an unexpectedly large source is rejected before loading it in memory.
+const int adminImageMaxSourceBytes = 32 * 1024 * 1024;
+
+/// Maximum bytes requested from the picked-file source in one read operation.
+const int adminImageReadChunkBytes = 1024 * 1024;
+
 /// The quality the picture is re-encoded at when it is shrunk.
 const int adminImageQuality = 85;
 
-/// Picks a picture from the device and brings it in at a size the dashboard
-/// can hold.
+/// Picks a picture from the device and requests a dashboard-sized copy.
 ///
-/// The shrink happens while the file is read, so no part of the pipeline ever
-/// works on the full resolution of a phone camera. Returns null when the admin
-/// closes the picker.
+/// Pickers may ignore their resize hints or return originals. The source-size
+/// and decode limits below bound those paths before upload. Returns null when
+/// the admin closes the picker.
 Future<ProductImageSource?> pickAdminImage({
   ImageSource source = ImageSource.gallery,
   Future<XFile?> Function()? pickFile,
@@ -43,17 +53,19 @@ Future<ProductImageSource?> pickAdminImage({
 
 /// The bytes of a picked file, as the source of a picture.
 ///
-/// The type comes from the bytes, not from the name: the browser re-encodes
-/// the picture it shrinks and keeps the name of the original file, so the name
-/// lies about what arrived. A picture bigger than the bucket accepts is
-/// shrunk once here, because the browser only applies a quality to JPEG and
-/// WEBP output and a large PNG comes back from it still large.
+/// The type comes from the bytes, not from the name: a picker may re-encode a
+/// picture while keeping the original name. A source larger than the bucket
+/// limit is re-encoded here; if its encoded size, decoded dimensions, or
+/// format exceed the explicit processing bounds, it is refused.
 Future<ProductImageSource> adminImageSourceOf(XFile picked) async {
   final size = await picked.length();
   if (size == 0) {
     throw AdminProductException(S.imageIsEmpty);
   }
-  final bytes = await picked.readAsBytes();
+  if (size > adminImageMaxSourceBytes) {
+    throw AdminProductException(S.imageTooLarge);
+  }
+  final bytes = await _readPickedBytes(picked);
   final type =
       adminImageSniffedType(bytes) ??
       adminImageContentTypeOf(picked.name, picked.mimeType);
@@ -70,6 +82,33 @@ Future<ProductImageSource> adminImageSourceOf(XFile picked) async {
     adminImageJpegName(picked.name),
     'image/jpeg',
   );
+}
+
+/// Reads a picked source with a hard cap even if its length changes after the
+/// initial metadata check. A single oversized chunk is rejected before it is
+/// copied into the aggregate buffer.
+Future<Uint8List> _readPickedBytes(XFile picked) async {
+  final builder = BytesBuilder(copy: false);
+  var total = 0;
+  var offset = 0;
+  while (true) {
+    var bytesRead = 0;
+    await for (final chunk in picked.openRead(
+      offset,
+      offset + adminImageReadChunkBytes,
+    )) {
+      if (chunk.length > adminImageMaxSourceBytes - total - bytesRead) {
+        throw AdminProductException(S.imageTooLarge);
+      }
+      bytesRead += chunk.length;
+      builder.add(chunk);
+    }
+    if (bytesRead == 0) break;
+    total += bytesRead;
+    offset += bytesRead;
+  }
+  if (total == 0) throw AdminProductException(S.imageIsEmpty);
+  return builder.takeBytes();
 }
 
 /// The name of a picture whose bytes became JPEG, so the extension of the

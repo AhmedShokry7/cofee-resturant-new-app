@@ -48,7 +48,7 @@ class _FakeAuditRepository extends AdminAuditRepository {
     lastCritical = criticalOnly;
     lastPage = page;
     lastPageSize = pageSize;
-    if (failRows) throw StateError('rows failed');
+    if (failRows) throw StateError('SENTINEL_PRIVATE_DATABASE_DETAIL');
     return AdminAuditPage(rows: rows, total: total);
   }
 
@@ -206,6 +206,10 @@ void main() {
 
     expect(cubit.state.status, AdminAuditStatus.failure);
     expect(cubit.state.errorMessage, isNotNull);
+    expect(
+      cubit.state.errorMessage!.contains('SENTINEL_PRIVATE_DATABASE_DETAIL'),
+      isFalse,
+    );
     expect(cubit.state.logs, isEmpty);
   });
 }

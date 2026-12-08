@@ -4,6 +4,12 @@ import 'package:image/image.dart' as img;
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 
+/// Upper bound for decoded image memory in the Admin upload pipeline.
+///
+/// The picker normally supplies images at 2048px, while this allows common
+/// phone originals and rejects hostile dimensions before pixel allocation.
+const int adminImageMaxDecodePixels = 16 * 1024 * 1024;
+
 /// The format the bytes really are, whatever the name of the file claims.
 ///
 /// The browser of the dashboard re-encodes a picked picture and keeps the
@@ -43,14 +49,36 @@ Uint8List? adminImageShrinkToJpeg(
   int quality, {
   int? maxBytes,
 }) {
-  final picture = img.decodeImage(bytes);
+  final format = img.findFormatForData(bytes);
+  final decoder = switch (format) {
+    img.ImageFormat.jpg => img.JpegDecoder(
+      maxPixels: adminImageMaxDecodePixels,
+    ),
+    img.ImageFormat.png => img.PngDecoder(maxPixels: adminImageMaxDecodePixels),
+    img.ImageFormat.gif =>
+      img.GifDecoder()..maxPixels = adminImageMaxDecodePixels,
+    img.ImageFormat.webp =>
+      img.WebPDecoder()..maxPixels = adminImageMaxDecodePixels,
+    img.ImageFormat.bmp => img.BmpDecoder(maxPixels: adminImageMaxDecodePixels),
+    _ => null,
+  };
+  if (decoder == null) return null;
+  img.Image? picture;
+  try {
+    picture = decoder.decode(bytes, frame: 0);
+  } on Exception {
+    return null;
+  }
   if (picture == null) return null;
   final edge = AppDimensions.imagePreviewCacheWidth.round() * 2;
   final scaled = picture.width > edge || picture.height > edge
       ? img.copyResize(
           picture,
-          width: edge,
-          height: edge,
+          // Supplying one dimension lets the image package derive the other
+          // from the source ratio. Fixing both dimensions would stretch every
+          // non-square product or campaign image into a square.
+          width: picture.width >= picture.height ? edge : null,
+          height: picture.height > picture.width ? edge : null,
           interpolation: img.Interpolation.average,
         )
       : picture;

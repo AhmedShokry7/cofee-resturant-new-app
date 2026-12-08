@@ -140,17 +140,17 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
                       )
                     : null,
                 actions: [
-                  AdminRefreshAction(
-                    busy: snapshot.connectionState == ConnectionState.waiting,
-                    onRefresh: _refresh,
-                  ),
-                  OutlinedButton.icon(
+                  FilledButton.icon(
                     onPressed: () async {
                       _candidates = await _repository.candidates();
                       if (mounted) _showRepresentativeDialog();
                     },
                     icon: const AppIcon(AppIcons.userAdd01, size: 18),
                     label: Text(S.addRepresentative),
+                  ),
+                  AdminRefreshAction(
+                    busy: snapshot.connectionState == ConnectionState.waiting,
+                    onRefresh: _refresh,
                   ),
                 ],
               ),
@@ -175,24 +175,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
                   onRepresentatives: () => setState(() => _tab = 1),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  children: [
-                    for (final entry in <(String, int)>[
-                      (S.deliveryOrdersTab, 0),
-                      (_label('المندوبون', 'Representatives'), 1),
-                      (_label('الخريطة الحية', 'Live map'), 2),
-                      (_label('سجل التوصيل', 'Delivery history'), 3),
-                      (S.deliverySettings, 4),
-                    ])
-                      ChoiceChip(
-                        label: Text(entry.$1),
-                        selected: _tab == entry.$2,
-                        onSelected: (_) => setState(() => _tab = entry.$2),
-                      ),
-                  ],
-                ),
+                _workspaceNavigation(),
                 const SizedBox(height: AppSpacing.md),
                 if (_tab == 0 || _tab == 3) ...[
                   _orders(snapshot.data!.orders, history: _tab == 3),
@@ -210,6 +193,108 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
     },
   );
 
+  Widget _workspaceNavigation() {
+    final tabs = <(String, IconData, int)>[
+      (S.deliveryOrdersTab, AppIcons.package, 0),
+      (_label('المندوبون', 'Representatives'), AppIcons.userGroup, 1),
+      (_label('الخريطة الحية', 'Delivery map'), AppIcons.mapPin, 2),
+      (_label('سجل التوصيل', 'Delivery history'), AppIcons.clock01, 3),
+      (S.deliverySettings, AppIcons.settings01, 4),
+    ];
+
+    final buttons = [
+      for (final tab in tabs) _workspaceTab(tab.$1, tab.$2, tab.$3),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < AppBreakpoints.pageCanvas) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final button in buttons)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      end: AppSpacing.sm,
+                    ),
+                    child: button,
+                  ),
+              ],
+            ),
+          );
+        }
+        if (constraints.maxWidth < AppBreakpoints.adminDesktopShell) {
+          return Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: buttons,
+          );
+        }
+        return Row(
+          children: [
+            for (final button in buttons)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+                  child: button,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _workspaceTab(String label, IconData icon, int index) {
+    final selected = _tab == index;
+    final theme = Theme.of(context);
+    final foreground = selected ? AppColor.whiteColor : adminBodyColor(theme);
+
+    return Semantics(
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: () => setState(() => _tab = index),
+          child: AnimatedContainer(
+            duration: AppMotion.normal,
+            curve: AppMotion.standard,
+            decoration: BoxDecoration(
+              color: selected
+                  ? AppColor.adminAccent
+                  : theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(
+                color: selected
+                    ? AppColor.adminAccent
+                    : adminControlBorderColor(theme),
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppIcon(icon, size: AppSizes.px18, color: foreground),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppFonts.medium14(context).copyWith(color: foreground),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _filters(
     List<DeliveryOrder> orders,
     List<DeliveryRepresentative> reps,
@@ -226,92 +311,106 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
         .toSet()
         .toList();
     final payments = orders.map((o) => o.paymentDisplayState).toSet().toList();
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        AdminFilterButton<String?>(
-          filter: _statusFilter,
-          options: statuses,
-          optionLabel: (value) => _deliveryStatusLabel(value ?? ''),
-          onFilterChanged: (value) => setState(() => _statusFilter = value),
-          allLabel: _label('كل الحالات', 'All statuses'),
-          allValue: null,
-          hasActiveFilter: _statusFilter != null,
-          onClearFilter: () => setState(() => _statusFilter = null),
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: adminTintedSurfaceColor(theme),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: adminCardBorderColor(theme)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            AdminFilterButton<String?>(
+              filter: _statusFilter,
+              options: statuses,
+              optionLabel: (value) => _deliveryStatusLabel(value ?? ''),
+              onFilterChanged: (value) => setState(() => _statusFilter = value),
+              allLabel: _label('كل الحالات', 'All statuses'),
+              allValue: null,
+              hasActiveFilter: _statusFilter != null,
+              onClearFilter: () => setState(() => _statusFilter = null),
+            ),
+            AdminFilterButton<String?>(
+              filter: _branchFilter,
+              options: branchIds,
+              optionLabel: (id) => _branchName(orders, id),
+              onFilterChanged: (value) => setState(() => _branchFilter = value),
+              allLabel: _label('كل الفروع', 'All branches'),
+              allValue: null,
+              hasActiveFilter: _branchFilter != null,
+              onClearFilter: () => setState(() => _branchFilter = null),
+            ),
+            AdminFilterButton<String?>(
+              filter: _representativeFilter,
+              options: repIds,
+              optionLabel: (id) =>
+                  reps.where((r) => r.staffId == id).firstOrNull?.name ??
+                  _label('غير معيّن', 'Unassigned'),
+              onFilterChanged: (value) =>
+                  setState(() => _representativeFilter = value),
+              allLabel: _label('كل المندوبين', 'All representatives'),
+              allValue: null,
+              hasActiveFilter: _representativeFilter != null,
+              onClearFilter: () => setState(() => _representativeFilter = null),
+            ),
+            AdminFilterButton<String?>(
+              filter: _paymentFilter,
+              options: payments,
+              optionLabel: (value) => deliveryPaymentLabel(value ?? ''),
+              onFilterChanged: (value) =>
+                  setState(() => _paymentFilter = value),
+              allLabel: _label('كل المدفوعات', 'All payments'),
+              allValue: null,
+              hasActiveFilter:
+                  _paymentFilter != null || _collectionFilter != null,
+              onClearFilter: () => setState(() {
+                _paymentFilter = null;
+                _collectionFilter = null;
+              }),
+            ),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final range = await showDateRangePicker(
+                  context: context,
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime.now().add(const Duration(days: 1)),
+                  initialDateRange: _dateRange,
+                );
+                if (range != null && mounted)
+                  setState(() => _dateRange = range);
+              },
+              icon: const AppIcon(AppIcons.calendar01, size: AppSizes.px18),
+              label: Text(
+                _dateRange == null
+                    ? _label('التاريخ', 'Date')
+                    : '${_dateRange!.start.toString().substring(0, 10)} – ${_dateRange!.end.toString().substring(0, 10)}',
+              ),
+            ),
+            if (_statusFilter != null ||
+                _branchFilter != null ||
+                _representativeFilter != null ||
+                _paymentFilter != null ||
+                _collectionFilter != null ||
+                _dateRange != null)
+              TextButton(
+                onPressed: () => setState(() {
+                  _statusFilter = null;
+                  _branchFilter = null;
+                  _representativeFilter = null;
+                  _paymentFilter = null;
+                  _collectionFilter = null;
+                  _dateRange = null;
+                }),
+                child: Text(S.clearFilters),
+              ),
+          ],
         ),
-        AdminFilterButton<String?>(
-          filter: _branchFilter,
-          options: branchIds,
-          optionLabel: (id) => _branchName(orders, id),
-          onFilterChanged: (value) => setState(() => _branchFilter = value),
-          allLabel: _label('كل الفروع', 'All branches'),
-          allValue: null,
-          hasActiveFilter: _branchFilter != null,
-          onClearFilter: () => setState(() => _branchFilter = null),
-        ),
-        AdminFilterButton<String?>(
-          filter: _representativeFilter,
-          options: repIds,
-          optionLabel: (id) =>
-              reps.where((r) => r.staffId == id).firstOrNull?.name ??
-              _label('غير معيّن', 'Unassigned'),
-          onFilterChanged: (value) =>
-              setState(() => _representativeFilter = value),
-          allLabel: _label('كل المندوبين', 'All representatives'),
-          allValue: null,
-          hasActiveFilter: _representativeFilter != null,
-          onClearFilter: () => setState(() => _representativeFilter = null),
-        ),
-        AdminFilterButton<String?>(
-          filter: _paymentFilter,
-          options: payments,
-          optionLabel: (value) => deliveryPaymentLabel(value ?? ''),
-          onFilterChanged: (value) => setState(() => _paymentFilter = value),
-          allLabel: _label('كل المدفوعات', 'All payments'),
-          allValue: null,
-          hasActiveFilter: _paymentFilter != null || _collectionFilter != null,
-          onClearFilter: () => setState(() {
-            _paymentFilter = null;
-            _collectionFilter = null;
-          }),
-        ),
-        OutlinedButton.icon(
-          onPressed: () async {
-            final range = await showDateRangePicker(
-              context: context,
-              firstDate: DateTime(2020),
-              lastDate: DateTime.now().add(const Duration(days: 1)),
-              initialDateRange: _dateRange,
-            );
-            if (range != null && mounted) setState(() => _dateRange = range);
-          },
-          icon: const AppIcon(AppIcons.calendar01, size: AppSizes.px18),
-          label: Text(
-            _dateRange == null
-                ? _label('التاريخ', 'Date')
-                : '${_dateRange!.start.toString().substring(0, 10)} – ${_dateRange!.end.toString().substring(0, 10)}',
-          ),
-        ),
-        if (_statusFilter != null ||
-            _branchFilter != null ||
-            _representativeFilter != null ||
-            _paymentFilter != null ||
-            _collectionFilter != null ||
-            _dateRange != null)
-          TextButton(
-            onPressed: () => setState(() {
-              _statusFilter = null;
-              _branchFilter = null;
-              _representativeFilter = null;
-              _paymentFilter = null;
-              _collectionFilter = null;
-              _dateRange = null;
-            }),
-            child: Text(S.clearFilters),
-          ),
-      ],
+      ),
     );
   }
 
@@ -405,6 +504,8 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
               .map(
                 (order) => _OrderCard(
                   order: order,
+                  statusLabel: _deliveryStatusLabel(order.status),
+                  statusColor: _deliveryColor(order.status),
                   onAssign: () => _assign(order),
                   onDetails: () => _showOrderDetails(order),
                   onHandover: order.assigned
@@ -434,7 +535,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
     200,
     190,
     170,
-    96,
+    230,
   ];
 
   Widget _desktopOrders(List<DeliveryOrder> orders, {required bool history}) {
@@ -447,173 +548,227 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
       _label('المندوب والحالة', 'Representative / status'),
       S.actions,
     ];
-    final tableWidth =
-        _tableColumnWidths.fold<double>(0, (sum, width) => sum + width) +
-        _tableCellPadding * 2 * _tableColumnWidths.length;
-
-    Widget cell(int index, Widget child) => Padding(
-      padding: const EdgeInsets.all(_tableCellPadding),
-      child: SizedBox(width: _tableColumnWidths[index], child: child),
-    );
-
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: SizedBox(
-          width: tableWidth,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                color: adminTintedSurfaceColor(Theme.of(context)),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < headers.length; i++)
-                      cell(
-                        i,
-                        Text(
-                          headers[i],
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppFonts.semiBold12(context),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              for (final o in orders)
-                InkWell(
-                  onTap: () => _showOrderDetails(o),
-                  child: Column(
-                    children: [
-                      const Divider(height: 1),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final widths = _fitTableColumnWidths(constraints.maxWidth);
+          final tableWidth =
+              widths.fold<double>(0, (sum, width) => sum + width) +
+              _tableCellPadding * 2 * widths.length;
+
+          Widget cell(int index, Widget child) => Padding(
+            padding: const EdgeInsets.all(_tableCellPadding),
+            child: SizedBox(width: widths[index], child: child),
+          );
+
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: tableWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    color: adminTintedSurfaceColor(Theme.of(context)),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < headers.length; i++)
+                          cell(
+                            i,
+                            Text(
+                              headers[i],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppFonts.semiBold12(context),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  for (final o in orders)
+                    InkWell(
+                      onTap: () => _showOrderDetails(o),
+                      child: Column(
                         children: [
-                          cell(
-                            0,
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '#${o.number}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                Text(
-                                  _dateText(o),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppFonts.regular12(context),
-                                ),
-                              ],
-                            ),
-                          ),
-                          cell(
-                            1,
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  o.customer,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                Text(
-                                  o.phone,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppFonts.regular12(context),
-                                ),
-                              ],
-                            ),
-                          ),
-                          cell(
-                            2,
-                            Text(
-                              o.branch,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          cell(
-                            3,
-                            Text(
-                              o.address.isEmpty
-                                  ? _label('لا يوجد عنوان', 'No address')
-                                  : o.address,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          cell(
-                            4,
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                DeliveryPaymentSummary(
-                                  order: o,
-                                  compact: true,
-                                ),
-                              ],
-                            ),
-                          ),
-                          cell(
-                            5,
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  o.representativeName.isEmpty
-                                      ? S.deliveryNoRepresentative
-                                      : o.representativeName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                AdminStatusBadge(
-                                  label: _deliveryStatusLabel(o.status),
-                                  color: _deliveryColor(o.status),
-                                ),
-                              ],
-                            ),
-                          ),
-                          cell(
-                            6,
-                            Wrap(
-                              children: [
-                                IconButton(
-                                  tooltip: _label('التفاصيل', 'Details'),
-                                  onPressed: () => _showOrderDetails(o),
-                                  icon: const AppIcon(
-                                    AppIcons.eyeIcon,
-                                    size: AppSizes.px18,
-                                  ),
-                                ),
-                                if (!history)
-                                  IconButton(
-                                    tooltip: o.assigned
-                                        ? S.deliveryReassign
-                                        : S.deliveryAssign,
-                                    onPressed: () => _assign(o),
-                                    icon: const AppIcon(
-                                      AppIcons.userAdd01,
-                                      size: AppSizes.px18,
+                          const Divider(height: 1),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              cell(
+                                0,
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '#${o.number}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                  ),
-                              ],
-                            ),
+                                    Text(
+                                      _dateText(o),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppFonts.regular12(context),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              cell(
+                                1,
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      o.customer,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      o.phone,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppFonts.regular12(context),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              cell(
+                                2,
+                                Text(
+                                  o.branch,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              cell(
+                                3,
+                                Text(
+                                  o.address.isEmpty
+                                      ? _label('لا يوجد عنوان', 'No address')
+                                      : o.address,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              cell(
+                                4,
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    DeliveryPaymentSummary(
+                                      order: o,
+                                      compact: true,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              cell(
+                                5,
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      o.representativeName.isEmpty
+                                          ? S.deliveryNoRepresentative
+                                          : o.representativeName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    AdminStatusBadge(
+                                      label: _deliveryStatusLabel(o.status),
+                                      color: _deliveryColor(o.status),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              cell(
+                                6,
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Tooltip(
+                                      message: o.mapsUrl == null
+                                          ? _label(
+                                              'لا توجد إحداثيات لهذا العنوان',
+                                              'No coordinates for this address',
+                                            )
+                                          : _label(
+                                              'فتح موقع التسليم في الخرائط',
+                                              'Open delivery location in Maps',
+                                            ),
+                                      child: TextButton.icon(
+                                        onPressed: o.mapsUrl == null
+                                            ? null
+                                            : () => _openMaps(o.mapsUrl!),
+                                        icon: const AppIcon(
+                                          AppIcons.mapPin,
+                                          size: AppSizes.px18,
+                                        ),
+                                        label: Text(
+                                          _label(
+                                            'موقع العميل',
+                                            'Customer location',
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: () => _showOrderDetails(o),
+                                      icon: const AppIcon(
+                                        AppIcons.eyeIcon,
+                                        size: AppSizes.px18,
+                                      ),
+                                      label: Text(
+                                        _label('التفاصيل', 'Details'),
+                                      ),
+                                    ),
+                                    if (!history)
+                                      TextButton.icon(
+                                        onPressed: () => _assign(o),
+                                        icon: const AppIcon(
+                                          AppIcons.userAdd01,
+                                          size: AppSizes.px18,
+                                        ),
+                                        label: Text(
+                                          o.assigned
+                                              ? S.deliveryReassign
+                                              : S.deliveryAssign,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
+  }
+
+  /// Distributes any spare width across the columns so the table fills the
+  /// card instead of leaving an empty gap when the viewport is wider.
+  List<double> _fitTableColumnWidths(double available) {
+    final columnsWidth = _tableColumnWidths.fold<double>(
+      0,
+      (sum, width) => sum + width,
+    );
+    final baseWidth =
+        columnsWidth + _tableCellPadding * 2 * _tableColumnWidths.length;
+    final extra = available - baseWidth;
+    if (!available.isFinite || extra <= 0) return _tableColumnWidths;
+    return [
+      for (final width in _tableColumnWidths)
+        width + extra * width / columnsWidth,
+    ];
   }
 
   Widget _liveMap(List<DeliveryOrder> orders) {
@@ -634,17 +789,9 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
       );
     }
     final first = _coordinates(located.first)!;
-    return Column(
+    final mapPanel = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          _label(
-            'تُعرض مواقع التسليم المسجلة فقط. لا يتوفر موقع حي للمندوب أو إحداثيات الفرع في بيانات المركز الحالية.',
-            'Only saved delivery locations are shown. Live representative locations and branch coordinates are not present in the current center data.',
-          ),
-          style: AppFonts.regular12(context),
-        ),
-        const SizedBox(height: AppSpacing.sm),
         SizedBox(
           height: AppDimensions.deliveryOperationsMapHeight,
           child: ClipRRect(
@@ -671,8 +818,8 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
                         tooltip: '#${o.number}',
                         onPressed: () =>
                             setState(() => _selectedOrderId = o.id),
-                        icon: Icon(
-                          Icons.location_on,
+                        icon: AppIcon(
+                          AppIcons.mapPin,
                           color: o.id == _selectedOrderId
                               ? AppColor.errorColor
                               : AppColor.adminAccent,
@@ -733,19 +880,62 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
             ],
           ),
         ),
-        if (selected != null)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.md),
-            child: _OrderCard(
-              order: selected,
-              onAssign: () => _assign(selected),
-              onDetails: () => _showOrderDetails(selected),
-              onHandover: selected.assigned
-                  ? () => _openHandover(selected)
-                  : null,
-              onStatus: (status) => _changeDeliveryStatus(selected, status),
+      ],
+    );
+    final selectedPanel = selected == null
+        ? _MessageCard(
+            text: _label(
+              'اختر موقعًا على الخريطة لعرض الطلب المرتبط به.',
+              'Select a map marker to inspect its delivery.',
             ),
+          )
+        : _OrderCard(
+            order: selected,
+            statusLabel: _deliveryStatusLabel(selected.status),
+            statusColor: _deliveryColor(selected.status),
+            onAssign: () => _assign(selected),
+            onDetails: () => _showOrderDetails(selected),
+            onHandover: selected.assigned
+                ? () => _openHandover(selected)
+                : null,
+            onStatus: (status) => _changeDeliveryStatus(selected, status),
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          _label(
+            'تُعرض مواقع التسليم المسجلة فقط. لا يتوفر موقع حي للمندوب أو إحداثيات الفرع في بيانات المركز الحالية.',
+            'Only saved delivery locations are shown. Live representative locations and branch coordinates are not present in the current center data.',
           ),
+          style: AppFonts.regular12(context),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < AppBreakpoints.wideLayout) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  mapPanel,
+                  if (selected != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    selectedPanel,
+                  ],
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 3, child: mapPanel),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(flex: 2, child: selectedPanel),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
@@ -766,165 +956,376 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
     return (lat, lon);
   }
 
-  Future<void> _showOrderDetails(DeliveryOrder order) async => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('${_label('الطلب', 'Order')} #${order.number}'),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: AppBreakpoints.dialogPadding,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
+  Future<void> _showOrderDetails(DeliveryOrder order) async {
+    final coordinates = _coordinates(order);
+    final handovers = order.json['handover_history'];
+    final cashStatus = order.cashCollectionStatus.isEmpty
+        ? _label('غير مسجل', 'Not recorded')
+        : order.cashCollectionStatus;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final availableWidth = MediaQuery.sizeOf(dialogContext).width;
+        final point = coordinates;
+        final contentWidth = (availableWidth - AppSpacing.xxxl * 2)
+            .clamp(0.0, AppBreakpoints.dialogPadding)
+            .toDouble();
+
+        Widget infoLine(String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${order.customer} · ${order.phone}'),
-              Text('${_label('الفرع', 'Branch')}: ${order.branch}'),
-              Text(
-                '${_label('العنوان', 'Address')}: ${order.address.isEmpty ? _label('غير متاح', 'Unavailable') : order.address}',
-              ),
-              Text(
-                '${_label('حالة التوصيل', 'Delivery status')}: ${_deliveryStatusLabel(order.status)}',
-              ),
-              Text(
-                '${_label('طريقة الدفع', 'Payment method')}: ${order.paymentMethod}',
-              ),
-              DeliveryPaymentSummary(order: order),
-              Text(
-                '${_label('التحصيل النقدي', 'Cash collection')}: ${order.cashCollectionStatus.isEmpty ? _label('غير مسجل', 'Not recorded') : order.cashCollectionStatus}${order.cashCollection == null ? '' : ' · ${deliveryAmountText(order.cashCollectedAmount)}'}',
-              ),
-              Text(
-                '${_label('المندوب', 'Representative')}: ${order.representativeName.isEmpty ? S.deliveryNoRepresentative : order.representativeName}',
-              ),
-              Text(
-                _label(
-                  'تفاصيل الأصناف غير متاحة في بيانات مركز التوصيل.',
-                  'Order items are not available in the delivery center data.',
+              Expanded(
+                flex: 2,
+                child: Text(
+                  label,
+                  style: AppFonts.regular12(
+                    dialogContext,
+                  ).copyWith(color: adminMutedColor(Theme.of(dialogContext))),
                 ),
               ),
-              if (_coordinates(order) case final p?) ...[
-                SizedBox(
-                  height: AppDimensions.deliveryDetailsMapHeight,
-                  child: FlutterMap(
-                    options: MapOptions(
-                      initialCenter: LatLng(p.$1, p.$2),
-                      initialZoom: 14,
-                    ),
-                    children: [
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'admin_app',
-                      ),
-                      MarkerLayer(
-                        markers: [
-                          Marker(
-                            point: LatLng(p.$1, p.$2),
-                            child: const AppIcon(
-                              AppIcons.mapPin,
-                              color: AppColor.adminAccent,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SimpleAttributionWidget(
-                        source: Text('OpenStreetMap contributors'),
-                      ),
-                    ],
-                  ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  style: AppFonts.medium14(dialogContext),
                 ),
-                TextButton(
-                  onPressed: () => Clipboard.setData(
-                    ClipboardData(text: '${p.$1}, ${p.$2}'),
-                  ),
-                  child: Text(_label('نسخ الإحداثيات', 'Copy coordinates')),
-                ),
-                TextButton(
-                  onPressed: () => launchUrl(
-                    Uri.parse(
-                      'https://www.google.com/maps/search/?api=1&query=${p.$1}%2C${p.$2}',
-                    ),
-                  ),
-                  child: Text(
-                    _label('افتح في خرائط Google', 'Open in Google Maps'),
-                  ),
-                ),
-              ] else
-                Text(
-                  _label(
-                    'إحداثيات موقع التسليم غير متاحة.',
-                    'Delivery coordinates are unavailable.',
-                  ),
-                ),
-              if (order.deliveryEvents.isNotEmpty) ...[
-                Text(
-                  _label('سجل الحالة', 'Status timeline'),
-                  style: AppFonts.semiBold16(context),
-                ),
-                for (final event in order.deliveryEvents)
-                  Text(
-                    '${_eventLabel('${event['event_type'] ?? ''}')} · ${event['created_at'] ?? ''}${'${event['reason'] ?? ''}'.trim().isEmpty ? '' : ' · ${event['reason']}'}',
-                  ),
-              ],
-              if (order.priorRepresentatives.isNotEmpty) ...[
-                Text(
-                  _label('سجل الإسناد', 'Assignment history'),
-                  style: AppFonts.semiBold16(context),
-                ),
-                for (final name in order.priorRepresentatives) Text(name),
-              ],
-              if (order.json['handover_history'] is List &&
-                  (order.json['handover_history'] as List).isNotEmpty) ...[
-                Text(
-                  _label('سجل التسليم للمندوب', 'Handover history'),
-                  style: AppFonts.semiBold16(context),
-                ),
-                for (final handover
-                    in (order.json['handover_history'] as List)
-                        .whereType<Map>())
-                  Text(
-                    '${handover['channel'] ?? ''} · ${handover['action'] ?? ''} · ${handover['created_at'] ?? ''}',
-                  ),
-              ],
+              ),
             ],
           ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(S.close),
-        ),
-        if (order.phone.isNotEmpty)
-          OutlinedButton(
-            onPressed: () => launchUrl(Uri(scheme: 'tel', path: order.phone)),
-            child: Text(_label('اتصال', 'Call')),
+        );
+
+        Widget historyLine(String text) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: AppSpacing.xs),
+                child: Icon(
+                  AppIcons.clock01,
+                  size: AppSizes.px16,
+                  color: adminMutedColor(Theme.of(dialogContext)),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(text, style: AppFonts.regular12(dialogContext)),
+              ),
+            ],
           ),
-        if (order.address.isNotEmpty)
-          OutlinedButton(
-            onPressed: () =>
-                Clipboard.setData(ClipboardData(text: order.address)),
-            child: Text(_label('نسخ العنوان', 'Copy address')),
+        );
+
+        return AlertDialog(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${_label('الطلب', 'Order')} #${order.number}',
+                style: AppFonts.semiBold20(dialogContext),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              AdminStatusBadge(
+                label: _deliveryStatusLabel(order.status),
+                color: _deliveryColor(order.status),
+              ),
+            ],
           ),
-        if (order.assigned)
-          OutlinedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _openHandover(order);
-            },
-            child: Text(_label('إرسال للمندوب', 'Handover')),
+          content: SizedBox(
+            width: contentWidth,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AdminSectionCard(
+                    title: _label('بيانات العميل', 'Customer'),
+                    leading: const AppIcon(
+                      AppIcons.user,
+                      size: AppSizes.px18,
+                      color: AppColor.adminAccent,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          order.customer,
+                          style: AppFonts.semiBold16(dialogContext),
+                        ),
+                        if (order.phone.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            order.phone,
+                            style: AppFonts.regular14(dialogContext),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AdminSectionCard(
+                    title: _label('تفاصيل التوصيل', 'Delivery details'),
+                    leading: const AppIcon(
+                      AppIcons.deliveryTruck01,
+                      size: AppSizes.px18,
+                      color: AppColor.adminAccent,
+                    ),
+                    child: Column(
+                      children: [
+                        infoLine(_label('الفرع', 'Branch'), order.branch),
+                        infoLine(
+                          _label('العنوان', 'Address'),
+                          order.address.isEmpty
+                              ? _label('غير متاح', 'Unavailable')
+                              : order.address,
+                        ),
+                        infoLine(
+                          _label('المندوب', 'Representative'),
+                          order.representativeName.isEmpty
+                              ? S.deliveryNoRepresentative
+                              : order.representativeName,
+                        ),
+                        infoLine(
+                          _label('التحصيل النقدي', 'Cash collection'),
+                          '${cashStatus}${order.cashCollection == null ? '' : ' · ${deliveryAmountText(order.cashCollectedAmount)}'}',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AdminSectionCard(
+                    title: _label('ملخص الدفع', 'Payment summary'),
+                    leading: const AppIcon(
+                      AppIcons.wallet01,
+                      size: AppSizes.px18,
+                      color: AppColor.adminAccent,
+                    ),
+                    child: DeliveryPaymentSummary(order: order),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AdminSectionCard(
+                    title: _label('الأصناف', 'Items'),
+                    leading: const AppIcon(
+                      AppIcons.package,
+                      size: AppSizes.px18,
+                      color: AppColor.adminAccent,
+                    ),
+                    child: Text(
+                      _label(
+                        'تفاصيل الأصناف غير متاحة في بيانات مركز التوصيل.',
+                        'Order items are not available in the delivery center data.',
+                      ),
+                      style: AppFonts.regular12(dialogContext),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AdminSectionCard(
+                    title: _label('موقع التسليم', 'Delivery location'),
+                    leading: const AppIcon(
+                      AppIcons.mapPin,
+                      size: AppSizes.px18,
+                      color: AppColor.adminAccent,
+                    ),
+                    child: point == null
+                        ? Text(
+                            _label(
+                              'إحداثيات موقع التسليم غير متاحة.',
+                              'Delivery coordinates are unavailable.',
+                            ),
+                            style: AppFonts.regular14(dialogContext),
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
+                                child: SizedBox(
+                                  height:
+                                      AppDimensions.deliveryDetailsMapHeight,
+                                  child: FlutterMap(
+                                    options: MapOptions(
+                                      initialCenter: LatLng(point.$1, point.$2),
+                                      initialZoom: 14,
+                                    ),
+                                    children: [
+                                      TileLayer(
+                                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                        userAgentPackageName: 'admin_app',
+                                      ),
+                                      MarkerLayer(
+                                        markers: [
+                                          Marker(
+                                            point: LatLng(point.$1, point.$2),
+                                            child: const AppIcon(
+                                              AppIcons.mapPin,
+                                              color: AppColor.adminAccent,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SimpleAttributionWidget(
+                                        source: Text(
+                                          'OpenStreetMap contributors',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Wrap(
+                                spacing: AppSpacing.sm,
+                                runSpacing: AppSpacing.xs,
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: () => Clipboard.setData(
+                                      ClipboardData(
+                                        text: '${point.$1}, ${point.$2}',
+                                      ),
+                                    ),
+                                    icon: const AppIcon(
+                                      AppIcons.copy01,
+                                      size: AppSizes.px16,
+                                    ),
+                                    label: Text(
+                                      _label(
+                                        'نسخ الإحداثيات',
+                                        'Copy coordinates',
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: () => launchUrl(
+                                      Uri.parse(
+                                        'https://www.google.com/maps/search/?api=1&query=${point.$1}%2C${point.$2}',
+                                      ),
+                                    ),
+                                    icon: const AppIcon(
+                                      AppIcons.location01,
+                                      size: AppSizes.px16,
+                                    ),
+                                    label: Text(
+                                      _label(
+                                        'افتح في خرائط Google',
+                                        'Open in Google Maps',
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                  ),
+                  if (order.deliveryEvents.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    AdminSectionCard(
+                      title: _label('سجل الحالة', 'Status timeline'),
+                      leading: const AppIcon(
+                        AppIcons.clock01,
+                        size: AppSizes.px18,
+                        color: AppColor.adminAccent,
+                      ),
+                      child: Column(
+                        children: [
+                          for (final event in order.deliveryEvents)
+                            historyLine(
+                              '${_eventLabel('${event['event_type'] ?? ''}')} · ${event['created_at'] ?? ''}${'${event['reason'] ?? ''}'.trim().isEmpty ? '' : ' · ${event['reason']}'}',
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (order.priorRepresentatives.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    AdminSectionCard(
+                      title: _label('سجل الإسناد', 'Assignment history'),
+                      leading: const AppIcon(
+                        AppIcons.userGroup,
+                        size: AppSizes.px18,
+                        color: AppColor.adminAccent,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final name in order.priorRepresentatives)
+                            historyLine(name),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (handovers is List && handovers.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    AdminSectionCard(
+                      title: _label('سجل التسليم للمندوب', 'Handover history'),
+                      leading: const AppIcon(
+                        AppIcons.sent,
+                        size: AppSizes.px18,
+                        color: AppColor.adminAccent,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final handover in handovers.whereType<Map>())
+                            historyLine(
+                              '${handover['channel'] ?? ''} · ${handover['action'] ?? ''} · ${handover['created_at'] ?? ''}',
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
-        FilledButton(
-          onPressed: () {
-            Navigator.pop(context);
-            _assign(order);
-          },
-          child: Text(order.assigned ? S.deliveryReassign : S.deliveryAssign),
-        ),
-      ],
-    ),
-  );
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(S.close),
+            ),
+            if (order.phone.isNotEmpty)
+              OutlinedButton.icon(
+                onPressed: () =>
+                    launchUrl(Uri(scheme: 'tel', path: order.phone)),
+                icon: const AppIcon(AppIcons.call02, size: AppSizes.px16),
+                label: Text(_label('اتصال', 'Call')),
+              ),
+            if (order.address.isNotEmpty)
+              OutlinedButton.icon(
+                onPressed: () =>
+                    Clipboard.setData(ClipboardData(text: order.address)),
+                icon: const AppIcon(AppIcons.copy01, size: AppSizes.px16),
+                label: Text(_label('نسخ العنوان', 'Copy address')),
+              ),
+            if (order.assigned)
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  _openHandover(order);
+                },
+                icon: const AppIcon(AppIcons.sent, size: AppSizes.px16),
+                label: Text(_label('إرسال للمندوب', 'Handover')),
+              ),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _assign(order);
+              },
+              icon: const AppIcon(AppIcons.userAdd01, size: AppSizes.px16),
+              label: Text(
+                order.assigned ? S.deliveryReassign : S.deliveryAssign,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   String _dateText(DeliveryOrder order) {
     final placed = DateTime.tryParse('${order.json['placed_at'] ?? ''}')
@@ -943,6 +1344,8 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
   }
 
   String _label(String ar, String en) => AppLocale.instance.isArabic ? ar : en;
+  Future<void> _openMaps(String url) =>
+      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   String _eventLabel(String type) => switch (type) {
     'assigned' => _label('أُسند للمندوب', 'Assigned'),
     'reassigned' => _label('أُعيد إسناده', 'Reassigned'),
@@ -974,9 +1377,21 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
     if (visible.isEmpty) return _MessageCard(text: S.deliveryNoRepresentatives);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth >= AppBreakpoints.wideLayout
-            ? AppDimensions.deliveryRepCardWidth
-            : constraints.maxWidth;
+        final cardWidth = AppDimensions.deliveryRepCardWidth;
+        final columns = constraints.maxWidth >= AppBreakpoints.wideLayout
+            ? (constraints.maxWidth / cardWidth)
+                  .floor()
+                  .clamp(1, visible.length)
+                  .toInt()
+            : constraints.maxWidth >= AppBreakpoints.pageCanvas
+            ? 2
+            : 1;
+        final width =
+            columns == 1 && constraints.maxWidth < AppBreakpoints.pageCanvas
+            ? constraints.maxWidth
+            : ((constraints.maxWidth - AppSpacing.md * (columns - 1)) / columns)
+                  .clamp(0.0, cardWidth)
+                  .toDouble();
         return Wrap(
           spacing: AppSpacing.md,
           runSpacing: AppSpacing.md,
@@ -1280,6 +1695,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
   };
 
   String _deliveryStatusLabel(String value) => switch (value) {
+    'unassigned' => S.deliveryNoRepresentative,
     'assigned' => S.deliveryStatusAssigned,
     'picked_up' => S.deliveryStatusPickedUp,
     'out_for_delivery' => S.deliveryStatusOutForDelivery,
@@ -1493,10 +1909,7 @@ class _Metrics extends StatelessWidget {
         .fold<double>(0, (sum, o) => sum + o.cashDueAmount);
     final collected = orders
         .where((o) => o.cashCollectionStatus == 'confirmed')
-        .fold<double>(
-          0,
-          (sum, o) => sum + o.cashCollectedAmount,
-        );
+        .fold<double>(0, (sum, o) => sum + o.cashCollectedAmount);
     Widget metric(
       String label,
       String value,
@@ -1517,7 +1930,10 @@ class _Metrics extends StatelessWidget {
         compact: true,
       ),
     );
+    // عشر بطاقات تتوزع على سطرين من خمسة أعمدة في الشاشات الواسعة.
     return AdminMetricGrid(
+      extraWideColumns: 5,
+      extraWideMinWidth: 1280,
       children: [
         metric(
           S.deliveryUnassigned,
@@ -1619,44 +2035,96 @@ class _RepresentativeCard extends StatelessWidget {
   final DeliveryRepresentative rep;
   final VoidCallback onEdit;
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(rep.name, style: AppFonts.semiBold16(context)),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final activeColor = !rep.active
+        ? AppColor.greyColor
+        : rep.availability == 'available'
+        ? AppColor.primaryColor
+        : rep.availability == 'busy' || rep.availability == 'on_delivery'
+        ? AppColor.adminWarning
+        : AppColor.greyColor;
+    final capacity = rep.capacity > 0 ? rep.capacity : 1;
+    final progress = (rep.workload / capacity).clamp(0.0, 1.0);
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(rep.name, style: AppFonts.semiBold16(context)),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(rep.branch, style: AppFonts.regular12(context)),
+                      if (rep.phone.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(rep.phone, style: AppFonts.regular12(context)),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    AdminStatusBadge(
+                      label:
+                          '${_availabilityLabel(rep.availability)} · ${rep.active ? S.deliveryRepresentativeActive : S.deliveryInactive}',
+                      color: activeColor,
+                    ),
+                    IconButton(
+                      tooltip: S.editRepresentative,
+                      onPressed: onEdit,
+                      icon: const AppIcon(AppIcons.edit01, size: AppSizes.px18),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _labelStatic(
+                      context,
+                      'الطلبات النشطة',
+                      'Active deliveries',
+                    ),
+                    style: AppFonts.regular14(context)
+                        .copyWith(color: adminMutedColor(theme)),
+                  ),
+                ),
+                Text(
+                  S.deliveryWorkloadCount(rep.workload, rep.capacity),
+                  style: AppFonts.semiBold14(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.xs),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: AppSizes.px6,
+                backgroundColor: adminTintedSurfaceColor(theme),
+                valueColor: AlwaysStoppedAnimation<Color>(activeColor),
               ),
-              IconButton(
-                tooltip: S.editRepresentative,
-                onPressed: onEdit,
-                icon: const AppIcon(AppIcons.edit01, size: 18),
-              ),
-            ],
-          ),
-          Text(rep.branch, style: AppFonts.regular14(context)),
-          if (rep.phone.isNotEmpty)
-            Text(rep.phone, style: AppFonts.regular12(context)),
-          const SizedBox(height: 8),
-          Text(
-            '${_labelStatic(context, 'الطلبات النشطة', 'Active deliveries')}: ${rep.workload}',
-            style: AppFonts.regular14(context),
-          ),
-          Text(
-            '${S.deliveryAvailability}: ${_availabilityLabel(rep.availability)} · ${S.deliveryWorkloadCount(rep.workload, rep.capacity)}',
-            style: AppFonts.regular14(context),
-          ),
-          Text(
-            rep.active ? S.deliveryRepresentativeActive : S.deliveryInactive,
-            style: AppFonts.regular12(context),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+
   String _availabilityLabel(String value) => switch (value) {
     'available' => S.deliveryAvailable,
     'busy' => S.deliveryBusy,
@@ -1670,6 +2138,8 @@ class _RepresentativeCard extends StatelessWidget {
 class _OrderCard extends StatelessWidget {
   const _OrderCard({
     required this.order,
+    required this.statusLabel,
+    required this.statusColor,
     required this.onAssign,
     this.onDetails,
     this.onStatus,
@@ -1677,6 +2147,8 @@ class _OrderCard extends StatelessWidget {
     this.cashCollectionControl,
   });
   final DeliveryOrder order;
+  final String statusLabel;
+  final Color statusColor;
   final VoidCallback onAssign;
   final VoidCallback? onDetails;
   final ValueChanged<String>? onStatus;
@@ -1684,109 +2156,189 @@ class _OrderCard extends StatelessWidget {
   final Widget? cashCollectionControl;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final details = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: AppSpacing.xs,
+          Text(order.customer, style: AppFonts.semiBold16(context)),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(order.phone, style: AppFonts.regular14(context)),
+          if (order.address.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    top: AppSpacing.xxs,
+                  ),
+                  child: AppIcon(
+                    AppIcons.mapPin,
+                    size: AppSizes.px16,
+                    color: adminMutedColor(Theme.of(context)),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    order.address,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.regular14(context),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Row(
             children: [
-              TextButton(
-                onPressed: onDetails,
-                child: Text(
-                  '#${order.number}',
-                  style: AppFonts.semiBold16(context),
-                ),
+              AppIcon(
+                AppIcons.userGroup,
+                size: AppSizes.px16,
+                color: adminMutedColor(Theme.of(context)),
               ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: AppDimensions.formMaxWidth,
-                ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
                 child: Text(
-                  order.branch,
-                  maxLines: 2,
+                  order.representativeName.isEmpty
+                      ? S.deliveryNoRepresentative
+                      : order.representativeName,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppFonts.regular14(context),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            '${order.customer} · ${order.phone}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppFonts.regular14(context),
-          ),
-          if (order.address.isNotEmpty)
-            Text(
-              order.address,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppFonts.regular14(context),
-            ),
-          DeliveryPaymentSummary(order: order),
-          Text(
-            order.json['representative_name']?.toString() ??
-                S.deliveryNoRepresentative,
-            style: AppFonts.regular14(context),
-          ),
-          Text(
-            '${S.deliveryStatus}: ${_statusLabel(order.status)}',
-            style: AppFonts.regular12(context),
-          ),
-          if (order.priorRepresentatives.isNotEmpty)
+          if (order.priorRepresentatives.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
             Text(
               '${S.deliveryAssignmentHistory}: ${order.priorRepresentatives.join(' · ')}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: AppFonts.regular12(context),
             ),
-          if (order.cashCollection != null || order.hasCashDue)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: cashCollectionControl,
-            ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
+          ],
+        ],
+      );
+
+      final payment = DeliveryPaymentSummary(order: order);
+      final wide = constraints.maxWidth >= AppBreakpoints.wideLayout;
+
+      return Card(
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (onDetails != null)
-                OutlinedButton(
-                  onPressed: onDetails,
-                  child: Text(_labelStatic(context, 'التفاصيل', 'Details')),
-                ),
-              OutlinedButton(
-                onPressed: onAssign,
-                child: Text(
-                  order.assigned ? S.deliveryReassign : S.deliveryAssign,
-                ),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '#${order.number}',
+                        style: AppFonts.semiBold16(context),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      AdminStatusBadge(label: statusLabel, color: statusColor),
+                    ],
+                  ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AppDimensions.formMaxWidth,
+                    ),
+                    child: Text(
+                      order.branch,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.regular14(context)
+                          .copyWith(color: adminMutedColor(Theme.of(context))),
+                    ),
+                  ),
+                ],
               ),
-              if (onHandover != null)
-                OutlinedButton.icon(
-                  onPressed: onHandover,
-                  icon: const AppIcon(AppIcons.sent, size: AppSizes.px18),
-                  label: Text(
-                    AppLocale.instance.isArabic
-                        ? 'إرسال بيانات التوصيل للمندوب'
-                        : 'Send to representative',
-                  ),
+              const SizedBox(height: AppSpacing.md),
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 3, child: details),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(flex: 2, child: payment),
+                  ],
+                )
+              else ...[
+                details,
+                const SizedBox(height: AppSpacing.md),
+                payment,
+              ],
+              if (order.cashCollection != null || order.hasCashDue)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.md),
+                  child: cashCollectionControl,
                 ),
-              if (onStatus != null)
-                ...deliveryNextStatuses(order.status).map(
-                  (s) => TextButton(
-                    onPressed: () => onStatus!(s),
-                    child: Text(_statusLabel(s)),
+              const Divider(height: AppSpacing.lg),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  FilledButton.icon(
+                    onPressed: onAssign,
+                    icon: const AppIcon(AppIcons.userAdd01),
+                    label: Text(
+                      order.assigned ? S.deliveryReassign : S.deliveryAssign,
+                    ),
                   ),
-                ),
+                  if (onDetails != null)
+                    TextButton.icon(
+                      onPressed: onDetails,
+                      icon: const AppIcon(AppIcons.eyeIcon),
+                      label: Text(_labelStatic(context, 'التفاصيل', 'Details')),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: order.mapsUrl == null
+                        ? null
+                        : () => launchUrl(
+                            Uri.parse(order.mapsUrl!),
+                            mode: LaunchMode.externalApplication,
+                          ),
+                    icon: const AppIcon(AppIcons.mapPin),
+                    label: Text(
+                      _labelStatic(context, 'موقع العميل', 'Customer location'),
+                    ),
+                  ),
+                  if (onHandover != null)
+                    OutlinedButton.icon(
+                      onPressed: onHandover,
+                      icon: const AppIcon(AppIcons.sent),
+                      label: Text(
+                        AppLocale.instance.isArabic
+                            ? 'إرسال بيانات التوصيل للمندوب'
+                            : 'Send to representative',
+                      ),
+                    ),
+                  if (onStatus != null)
+                    ...deliveryNextStatuses(order.status).map(
+                      (status) => TextButton(
+                        onPressed: () => onStatus!(status),
+                        child: Text(_statusLabel(status)),
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
-        ],
-      ),
-    ),
+        ),
+      );
+    },
   );
   String _statusLabel(String s) => switch (s) {
     'unassigned' => S.deliveryNoRepresentative,

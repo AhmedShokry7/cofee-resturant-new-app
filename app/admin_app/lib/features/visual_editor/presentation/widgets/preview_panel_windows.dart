@@ -18,6 +18,7 @@ import 'dart:io' show Platform;
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_windows/webview_windows.dart';
 
+import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/features/visual_editor/domain/preview_protocol.dart';
 import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dart';
 
@@ -25,8 +26,7 @@ import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dar
 /// ويندوز فقط: ماك ولينكس والموبايل تبقى على الرسم الأصلي.
 /// داخل اختبارات الوحدات تُعطّل القناة الحية: محاولات تهيئة WebView2 تُكرّس
 /// مؤقتات إعادة المحاولة والغطاء المتحرك فوق الإطار فلا يستقرّ `pumpAndSettle`
-/// أبدًا — مسار WebView2 الحقيقي مُغطّى باختبارات التكامل في
-/// `integration_test/preview_transport_test.dart`.
+/// — لذلك تُغطّى هنا عقود البروتوكول والطابور فقط، لا نقل WebView2 نفسه.
 final bool supportsLiveWebview =
     Platform.isWindows && !Platform.environment.containsKey('FLUTTER_TEST');
 
@@ -185,7 +185,11 @@ Future<void> _initController(
     }
     report?.call(PreviewConnection.connecting);
   } catch (error) {
-    report?.call(PreviewConnection.error, 'تعذّر تشغيل WebView: $error');
+    logAdminError(
+      operation: 'visual_editor.preview_webview.initialize',
+      error: error,
+    );
+    report?.call(PreviewConnection.error, 'تعذّر تشغيل المعاينة. حاول مجددًا.');
   }
 }
 

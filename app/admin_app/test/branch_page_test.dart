@@ -288,6 +288,17 @@ void main() {
   });
 
   group('AdminBranchCubit', () {
+    test('load and refresh after close do not read the repository', () async {
+      final repository = _FakeBranchRepository(branches: [_branch(1)]);
+      final cubit = AdminBranchCubit(repository: repository);
+      await cubit.close();
+
+      await expectLater(cubit.load(), completes);
+      await expectLater(cubit.refresh(), completes);
+
+      expect(repository.loadCalls, 0);
+    });
+
     test('load fills the branches and their metrics', () async {
       final repository = _FakeBranchRepository(
         branches: [_branch(1), _branch(2, isActive: false)],

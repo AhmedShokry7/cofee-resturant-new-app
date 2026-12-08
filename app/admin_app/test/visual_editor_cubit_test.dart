@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/visual_editor/data/visual_editor_repository.dart';
 import 'package:admin_app/features/visual_editor/domain/design_contract.dart';
 import 'package:admin_app/features/visual_editor/domain/preview_protocol.dart';
@@ -8,7 +9,9 @@ import 'package:admin_app/features/visual_editor/domain/design_document_codec.da
 import 'package:admin_app/features/visual_editor/domain/design_document_merge.dart';
 import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dart';
 import 'package:admin_app/features/visual_editor/presentation/manager/visual_editor_cubit.dart';
+import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_toolbar.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 /// مستودع زائف: يسجّل الاستدعاءات ولا يلمس شبكة.
 ///
@@ -27,8 +30,10 @@ class _FakeVisualEditorRepository extends VisualEditorRepository {
   final List<Map<String, List<EditableComponent>>> saveSnapshots = [];
   List<Map<String, dynamic>> publishedDocuments = [];
   String? failedPublishDocument;
+  Object? publishError;
   int publishCalls = 0;
   final List<PublishedVersionInfo> versions = [];
+  final List<PublishedVersionPage> versionPages = [];
 
   void seedVersion(int number) {
     versions.add(
@@ -103,6 +108,7 @@ class _FakeVisualEditorRepository extends VisualEditorRepository {
     String? note,
   }) async {
     publishCalls++;
+    if (publishError != null) throw publishError!;
     final invalid = DesignDocumentCodec.validate(designDocument);
     if (invalid != null) {
       failedPublishDocument = invalid;
@@ -145,6 +151,12 @@ class _FakeVisualEditorRepository extends VisualEditorRepository {
       versions.reversed.toList();
 
   @override
+  Future<PublishedVersionPage> listVersionPage({
+    int limit = 30,
+    int? beforeVersion,
+  }) async => versionPages.removeAt(0);
+
+  @override
   Future<Map<String, dynamic>?> getVersionDocument(String versionId) async =>
       null;
 
@@ -157,6 +169,7 @@ class _FakeVisualEditorRepository extends VisualEditorRepository {
 
   int discardCalls = 0;
   bool discardShouldFail = false;
+  Completer<void>? discardGate;
   final List<DesignTemplateInfo> templates = [];
   final Map<String, Map<String, dynamic>> templateDocuments = {};
 
@@ -165,6 +178,7 @@ class _FakeVisualEditorRepository extends VisualEditorRepository {
     if (discardShouldFail) {
       throw StateError('discard failed');
     }
+    await discardGate?.future;
     discardCalls++;
   }
 
@@ -218,6 +232,10 @@ void main() {
     });
   }
 
+  test('preview message session IDs use a 128-bit URL-safe nonce', () {
+    expect(cubit.state.sessionId, matches(RegExp(r'^ve_[A-Za-z0-9_-]{22}$')));
+  });
+
   test(
     'publishing does not hang on a failed preview acknowledgement',
     () async {
@@ -243,6 +261,56 @@ void main() {
       expect(repository.publishCalls, 2);
     },
   );
+
+  test(
+    'Modern can be drafted and previewed but cannot be published pre-approval',
+    () async {
+      await cubit.initialize();
+      cubit.updateTheme(const DesignTheme(preset: DesignPreset.modern));
+
+      expect(
+        cubit.pendingMessage?.type,
+        VisualEditorMessageType.applyDesignConfig,
+      );
+      await cubit.saveDraft();
+      expect(repository.savedTheme?.preset, DesignPreset.modern);
+      expect(await cubit.publish(), isNull);
+      expect(repository.publishCalls, 0);
+      expect(cubit.state.errorMessage, S.visualEditorModernApprovalRequired);
+    },
+  );
+
+  test(
+    'a Modern screen override also requires owner approval before publish',
+    () async {
+      await cubit.initialize();
+      cubit.updateTheme(
+        const DesignTheme(screenPresets: {'checkout': DesignPreset.modern}),
+      );
+
+      await cubit.saveDraft();
+      expect(
+        repository.savedTheme?.screenPresets['checkout'],
+        DesignPreset.modern,
+      );
+      expect(await cubit.publish(), isNull);
+      expect(repository.publishCalls, 0);
+      expect(cubit.state.errorMessage, S.visualEditorModernApprovalRequired);
+    },
+  );
+
+  test('whole-document import cannot bypass Modern approval gate', () async {
+    await cubit.initialize();
+    final document = DesignDocumentCodec.document(
+      cubit.state.componentsByPage,
+      theme: const DesignTheme(preset: DesignPreset.modern),
+    );
+    expect(cubit.importDesignDocument(document), isNull);
+
+    expect(await cubit.publish(scope: PublishScope.wholeDocument), isNull);
+    expect(repository.publishCalls, 0);
+    expect(cubit.state.errorMessage, S.visualEditorModernApprovalRequired);
+  });
 
   test('المعاينة الجاهزة تستقبل المستند بعد اكتمال تحميل المحرر', () async {
     final gate = Completer<EditorDraft?>();
@@ -652,6 +720,24 @@ void main() {
     expect(repository.failedPublishDocument, isNull);
   });
 
+  test('نص رفض قاعدة البيانات الخام لا يظهر في حالة النشر', () async {
+    await cubit.initialize();
+    cubit.addComponent(pageId: 'home', componentType: 'bannerCarousel');
+    confirmPreview(cubit.pendingMessage!.messageId);
+    await cubit.saveDraft();
+    repository.publishError = StateError('SENTINEL_PRIVATE_DATABASE_DETAIL');
+
+    expect(await cubit.publish(), isNull);
+    expect(
+      cubit.state.errorMessage,
+      'تعذر النشر بسبب خطأ غير متوقع. تحقق من الاتصال وحاول مجددًا.',
+    );
+    expect(
+      cubit.state.errorMessage,
+      isNot(contains('SENTINEL_PRIVATE_DATABASE_DETAIL')),
+    );
+  });
+
   test('حفظ المسودة يمر عبر المستودع بلا sessionId', () async {
     await cubit.initialize();
     cubit.addComponent(pageId: 'home', componentType: 'productGrid');
@@ -828,6 +914,75 @@ void main() {
     expect(ok, isFalse);
     expect(cubit.state.getComponentsForPage('home'), hasLength(9));
     expect(cubit.state.errorMessage, contains('تعذر التخلص'));
+  });
+
+  test('تجاهل اكتمال التخلص بعد إغلاق المحرر', () async {
+    await cubit.initialize();
+    cubit.addComponent(pageId: 'home', componentType: 'productGrid');
+    repository.discardGate = Completer<void>();
+
+    final discard = cubit.discardDraft();
+    await cubit.close();
+    repository.discardGate!.complete();
+
+    expect(await discard, isFalse);
+    expect(repository.discardCalls, 1);
+    expect(cubit.canUndo, isTrue);
+  });
+
+  testWidgets('سجل الإصدارات يحمّل صفحات إضافية عند الطلب', (tester) async {
+    PublishedVersionInfo version(int number) => PublishedVersionInfo(
+      id: 'version-$number',
+      versionNumber: number,
+      publishedAt: DateTime(2026, 1, number),
+      schemaVersion: 1,
+    );
+    repository.versionPages.addAll([
+      PublishedVersionPage(
+        items: [version(11)],
+        hasMore: true,
+        nextBeforeVersion: 11,
+      ),
+      PublishedVersionPage(
+        items: [version(10)],
+        hasMore: false,
+        nextBeforeVersion: null,
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      mui.MaterialApp(
+        localizationsDelegates: mui.GlobalMaterialLocalizations.delegates,
+        supportedLocales: const <mui.Locale>[
+          mui.Locale('en'),
+          mui.Locale('ar'),
+        ],
+        home: mui.Scaffold(
+          body: mui.Builder(
+            builder: (context) => mui.TextButton(
+              onPressed: () => showVisualEditorVersions(context, cubit),
+              child: const mui.Text('Open versions'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open versions'));
+    await tester.pumpAndSettle();
+
+    bool hasVersionName(int number) => tester
+        .widgetList<mui.TextField>(find.byType(mui.TextField))
+        .any(
+          (field) =>
+              field.controller?.text == '${S.visualEditorVersionLabel} $number',
+        );
+
+    expect(hasVersionName(11), isTrue);
+    expect(hasVersionName(10), isFalse);
+    await tester.tap(find.text(S.posShiftLoadMore));
+    await tester.pumpAndSettle();
+    expect(hasVersionName(10), isTrue);
+    expect(find.text(S.posShiftLoadMore), findsNothing);
   });
 
   // ---------- القوالب ----------

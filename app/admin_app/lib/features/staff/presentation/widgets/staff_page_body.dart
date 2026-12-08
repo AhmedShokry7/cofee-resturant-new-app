@@ -4,6 +4,7 @@ import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/features/staff/data/models/admin_staff.dart';
 import 'package:admin_app/features/staff/presentation/widgets/staff_directory.dart';
 import 'package:admin_app/features/staff/presentation/widgets/staff_metrics_cards.dart';
@@ -48,6 +49,13 @@ class StaffPageBody extends StatelessWidget {
   final VoidCallback? onRefresh;
   final VoidCallback? onAccountDeletionRequests;
 
+  static TextStyle _compactButtonTextStyle(Color color) => TextStyle(
+    color: color,
+    fontSize: AppFontSizes.size11,
+    fontWeight: AppFontWeights.semiBold,
+    height: AppTextHeights.line1_5,
+  );
+
   @override
   Widget build(BuildContext context) {
     return AdminPageFrame(
@@ -61,9 +69,11 @@ class StaffPageBody extends StatelessWidget {
               CustomBtn(
                 text: S.staffInvitations,
                 onPressed: onShowInvitations,
-                leadingIcon: const Icon(AppIcons.email, size: 18),
-                height: 42,
-                borderRadius: AppRadius.pill,
+                leadingIcon: const Icon(AppIcons.email, size: 16),
+                height: AppSizes.px34,
+                borderRadius: AppRadius.md,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                textStyle: _compactButtonTextStyle(AppColor.whiteColor),
                 backgroundColor: AppColor.primaryColor,
                 textColor: AppColor.whiteColor,
               ),
@@ -71,9 +81,13 @@ class StaffPageBody extends StatelessWidget {
                 CustomBtn(
                   text: S.accountDeletionRequests,
                   onPressed: onAccountDeletionRequests,
-                  leadingIcon: const Icon(AppIcons.delete02, size: 18),
-                  height: 42,
-                  borderRadius: AppRadius.pill,
+                  leadingIcon: const Icon(AppIcons.delete02, size: 16),
+                  height: AppSizes.px34,
+                  borderRadius: AppRadius.md,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  textStyle: _compactButtonTextStyle(AppColor.adminHeading),
                   backgroundColor: AppColor.adminAccentSurface,
                   textColor: AppColor.adminHeading,
                 ),

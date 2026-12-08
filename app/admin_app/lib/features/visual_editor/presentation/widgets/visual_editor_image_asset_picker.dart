@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/services/admin_image_picker.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
@@ -245,7 +246,7 @@ class _ImageAssetPickerDialogState extends State<_ImageAssetPickerDialog> {
   void _showError(Object error) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$error')));
+      ..showSnackBar(SnackBar(content: Text(adminErrorMessage(error))));
   }
 }
 

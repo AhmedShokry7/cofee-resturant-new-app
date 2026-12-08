@@ -238,7 +238,6 @@ void main() {
         'auditLog',
         'branches',
         'content',
-        'appSettings',
         'coupons',
         'banners',
         'loyalty',
@@ -252,6 +251,7 @@ void main() {
     );
     expect(ids, contains('deliveryZones'));
     expect(ids, isNot(contains('pricing')));
+    expect(ids, isNot(contains('appSettings')));
 
     final staff = adminDestinations.firstWhere(
       (destination) => destination.id == 'staff',

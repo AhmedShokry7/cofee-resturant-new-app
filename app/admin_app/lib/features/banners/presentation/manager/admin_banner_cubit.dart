@@ -41,9 +41,11 @@ class AdminBannerCubit extends Cubit<AdminBannerState> {
   final DeleteBannerImageFileUseCase _deleteBannerImageFile;
 
   Future<void> load() async {
+    if (isClosed) return;
     emit(state.copyWith(status: AdminBannerStatus.loading, clearError: true));
     try {
       final banners = await _loadBanners();
+      if (isClosed) return;
       emit(
         state.copyWith(
           status: AdminBannerStatus.ready,
@@ -52,6 +54,7 @@ class AdminBannerCubit extends Cubit<AdminBannerState> {
         ),
       );
     } catch (error) {
+      if (isClosed) return;
       emit(
         state.copyWith(
           status: AdminBannerStatus.failure,
@@ -64,7 +67,9 @@ class AdminBannerCubit extends Cubit<AdminBannerState> {
   /// يُنشئ البانر ويضيفه إلى القائمة، ويترك الرفض يمرّ كما تمرّ سائر كتابات
   /// هذه القاعدة: من يستدعي هذا الأمر هو من يرى السبب، لا حالةٌ صامتة هنا.
   Future<AdminBanner> createBanner(AdminBanner banner) async {
+    if (isClosed) return banner;
     final created = await _createBanner(banner);
+    if (isClosed) return created;
     emit(
       state.copyWith(
         banners: <AdminBanner>[...state.banners, created],
@@ -75,7 +80,9 @@ class AdminBannerCubit extends Cubit<AdminBannerState> {
   }
 
   Future<void> updateBanner(AdminBanner banner) async {
+    if (isClosed) return;
     await _updateBanner(banner);
+    if (isClosed) return;
     emit(
       state.copyWith(
         banners: state.banners
@@ -87,7 +94,9 @@ class AdminBannerCubit extends Cubit<AdminBannerState> {
   }
 
   Future<void> deleteBanner(String id) async {
+    if (isClosed) return;
     await _deleteBanner(id);
+    if (isClosed) return;
     emit(
       state.copyWith(
         banners: state.banners
@@ -99,8 +108,10 @@ class AdminBannerCubit extends Cubit<AdminBannerState> {
   }
 
   Future<void> togglePublished(AdminBanner banner) async {
+    if (isClosed) return;
     final next = !banner.isPublished;
     await _setPublished(banner.id, next);
+    if (isClosed) return;
     emit(
       state.copyWith(
         banners: state.banners
@@ -116,7 +127,9 @@ class AdminBannerCubit extends Cubit<AdminBannerState> {
   }
 
   Future<void> updateBannerImage(String bannerId, String? imageUrl) async {
+    if (isClosed) return;
     await _updateBannerImage(bannerId, imageUrl);
+    if (isClosed) return;
     emit(
       state.copyWith(
         banners: state.banners
@@ -137,19 +150,21 @@ class AdminBannerCubit extends Cubit<AdminBannerState> {
     required String fileName,
     required String contentType,
   }) async {
+    if (isClosed) return '';
     final url = await _uploadBannerImage(
       bannerId: bannerId,
       bytes: bytes,
       fileName: fileName,
       contentType: contentType,
     );
-    if (bannerId != null) {
+    if (bannerId != null && !isClosed) {
       await updateBannerImage(bannerId, url);
     }
     return url;
   }
 
   Future<void> deleteBannerImageFile(String? imageUrl) async {
+    if (isClosed) return;
     await _deleteBannerImageFile(imageUrl);
   }
 }

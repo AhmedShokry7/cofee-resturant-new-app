@@ -6,6 +6,24 @@ import 'package:admin_app/features/email_design/presentation/email_design_page.d
 void main() {
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
 
+  testWidgets('email design hides controls when permission is absent', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: EmailDesignPage(canManage: false)),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.text('You do not have permission to manage email design.'),
+      findsOneWidget,
+    );
+    expect(find.text('Save OTP email design'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   Future<void> pumpPage(WidgetTester tester, Size size) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -13,7 +31,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: EmailDesignPage())),
+      const MaterialApp(home: Scaffold(body: EmailDesignPage(canManage: true))),
     );
     await tester.pumpAndSettle();
   }

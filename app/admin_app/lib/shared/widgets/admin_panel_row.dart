@@ -65,6 +65,10 @@ class _AdminPanelRowState extends State<AdminPanelRow> {
   /// هل كان الصف عريضًا في آخر بناء؟ العبور من المكدّس يجعل المُقاس قديمًا.
   bool _wasWide = false;
 
+  /// العرض الذي قِيس عنده الارتفاع: تغيّره يُعيد التفاف النص فيكبر الصميم،
+  /// والارتفاع القديم يقصّ البطاقة فيفيض الصف.
+  double? _measuredWidth;
+
   @override
   void didUpdateWidget(covariant AdminPanelRow oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -97,10 +101,11 @@ class _AdminPanelRowState extends State<AdminPanelRow> {
           _wasWide = false;
           return _stacked();
         }
-        if (!_wasWide) {
+        if (!_wasWide || _measuredWidth != constraints.maxWidth) {
           _sizes.clear();
           _height = null;
           _wasWide = true;
+          _measuredWidth = constraints.maxWidth;
         }
         return _sideBySide();
       },
@@ -169,14 +174,13 @@ class _RenderMeasured extends RenderProxyBox {
   _RenderMeasured(this.onSize);
 
   ValueChanged<Size> onSize;
-  Size? _reportedSize;
 
+  /// يُبلغ عن كل قياس فعلي: الأب يتجاهل المكرَّر، ولو سكت بعد إعادة الضبط
+  /// لبقي الصف بلا ارتفاع مُقاس.
   @override
   void performLayout() {
     super.performLayout();
     final current = size;
-    if (_reportedSize == current) return;
-    _reportedSize = current;
     WidgetsBinding.instance.addPostFrameCallback((_) => onSize(current));
   }
 }

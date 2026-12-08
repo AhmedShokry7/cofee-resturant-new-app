@@ -21,6 +21,16 @@ String? notificationText(Object? value) {
   return text.isEmpty ? null : text;
 }
 
+/// Removes provider and transport details from error values returned by RPCs.
+/// Older rows may contain response bodies or endpoint details written before
+/// the Edge Functions began storing stable failure categories.
+String? notificationErrorCode(Object? value) =>
+    notificationText(value) == null ? null : 'delivery_failure';
+
+/// The pg_net error field can contain arbitrary transport diagnostics.
+String? notificationWebhookErrorCode(Object? value) =>
+    notificationText(value) == null ? null : 'webhook_failure';
+
 Map<String, dynamic>? notificationMap(Object? value) {
   if (value is! Map) return null;
   return Map<String, dynamic>.from(value);

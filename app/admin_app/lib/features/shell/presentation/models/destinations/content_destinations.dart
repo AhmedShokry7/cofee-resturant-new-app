@@ -2,7 +2,7 @@ import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/navigation/admin_destination.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 
-/// The content domain: the store content and the application settings.
+/// The content domain: the store's customer-facing content and appearance.
 List<AdminDestination> get contentDestinations => <AdminDestination>[
   AdminDestination(
     id: 'content',
@@ -16,15 +16,6 @@ List<AdminDestination> get contentDestinations => <AdminDestination>[
       'core.faq_items',
       'core.onboarding_slides',
     ],
-  ),
-  AdminDestination(
-    id: 'appSettings',
-    label: S.appSettings,
-    icon: AppIcons.settings01,
-    searchHint: S.searchAppSettingsHint,
-    permission: 'settings.write',
-    section: S.sectionContent,
-    tables: <String>['core.app_settings'],
   ),
   AdminDestination(
     id: 'appearance',

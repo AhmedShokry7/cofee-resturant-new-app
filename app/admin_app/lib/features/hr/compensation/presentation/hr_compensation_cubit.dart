@@ -80,6 +80,7 @@ class HrCompensationCubit extends Cubit<HrCompensationState> {
   }
 
   Future<void> selectEmployee(String staffId) async {
+    if (isClosed) return;
     final token = ++_selectionToken;
     emit(
       state.copyWith(
@@ -125,7 +126,8 @@ class HrCompensationCubit extends Cubit<HrCompensationState> {
     required String note,
   }) async {
     final staffId = state.selectedStaffId;
-    if (staffId == null) return false;
+    if (isClosed || state.saving || staffId == null) return false;
+    final selectionToken = _selectionToken;
     emit(state.copyWith(saving: true, clearError: true));
     try {
       await _repository.addCompensation(
@@ -137,8 +139,19 @@ class HrCompensationCubit extends Cubit<HrCompensationState> {
         effectiveFrom: effectiveFrom,
         note: note,
       );
+      if (isClosed) return false;
+      if (selectionToken != _selectionToken ||
+          staffId != state.selectedStaffId) {
+        emit(state.copyWith(saving: false));
+        return true;
+      }
       final compensation = await _repository.loadEmployeeCompensation(staffId);
       if (isClosed) return false;
+      if (selectionToken != _selectionToken ||
+          staffId != state.selectedStaffId) {
+        emit(state.copyWith(saving: false));
+        return true;
+      }
       emit(
         state.copyWith(
           status: HrCompensationStatus.ready,
@@ -149,8 +162,11 @@ class HrCompensationCubit extends Cubit<HrCompensationState> {
       );
       return true;
     } catch (error) {
-      if (!isClosed) {
+      if (!isClosed && selectionToken == _selectionToken &&
+          staffId == state.selectedStaffId) {
         emit(state.copyWith(saving: false, error: adminErrorMessage(error)));
+      } else if (!isClosed) {
+        emit(state.copyWith(saving: false));
       }
       return false;
     }

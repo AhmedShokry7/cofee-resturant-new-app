@@ -27,8 +27,11 @@ class AdminReviewsCubit extends Cubit<AdminReviewsState> {
   final SetPublishedUseCase _setPublished;
   final DeleteReviewUseCase _deleteReview;
 
+  int _loadGeneration = 0;
+
   Future<void> load() async {
-    if (state.isLoading) return;
+    if (isClosed || state.isLoading) return;
+    final generation = ++_loadGeneration;
     emit(
       state.copyWith(status: AdminReviewsPageStatus.loading, clearError: true),
     );
@@ -37,6 +40,7 @@ class AdminReviewsCubit extends Cubit<AdminReviewsState> {
         _loadReviews(),
         _loadMetrics(),
       ]);
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: AdminReviewsPageStatus.ready,
@@ -46,6 +50,7 @@ class AdminReviewsCubit extends Cubit<AdminReviewsState> {
         ),
       );
     } catch (error) {
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: AdminReviewsPageStatus.failure,

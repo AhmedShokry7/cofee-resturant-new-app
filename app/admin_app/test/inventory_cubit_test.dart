@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
 
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_draft.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_filters.dart';
@@ -78,6 +81,11 @@ class _FakeInventoryRepository extends AdminInventoryRepository {
   bool failFilters = false;
   bool failMovementRows = false;
 
+  Completer<InventoryCategoryMutationOutcome>? categoryMutationCompleter;
+  Completer<InventoryMaterialSaveOutcome>? saveMaterialCompleter;
+  Completer<InventoryMutationOutcome>? deleteMaterialCompleter;
+  Completer<InventoryMovementOutcome>? recordMovementCompleter;
+
   int loadCalls = 0;
   int metricsCalls = 0;
   int filtersCalls = 0;
@@ -154,6 +162,8 @@ class _FakeInventoryRepository extends AdminInventoryRepository {
     String name,
   ) async {
     createdCategory = name;
+    final completer = categoryMutationCompleter;
+    if (completer != null) return completer.future;
     if (categoryOutcome == InventoryCategoryMutationOutcome.success) {
       filters = AdminInventoryFilters(
         branches: filters.branches,
@@ -173,6 +183,8 @@ class _FakeInventoryRepository extends AdminInventoryRepository {
   }) async {
     renamedCategoryFrom = currentName;
     renamedCategoryTo = newName;
+    final completer = categoryMutationCompleter;
+    if (completer != null) return completer.future;
     if (categoryOutcome == InventoryCategoryMutationOutcome.success) {
       filters = AdminInventoryFilters(
         branches: filters.branches,
@@ -198,6 +210,8 @@ class _FakeInventoryRepository extends AdminInventoryRepository {
   }) async {
     deletedCategory = name;
     categoryReassignedTo = reassignTo;
+    final completer = categoryMutationCompleter;
+    if (completer != null) return completer.future;
     if (categoryOutcome == InventoryCategoryMutationOutcome.success) {
       filters = AdminInventoryFilters(
         branches: filters.branches,
@@ -227,12 +241,16 @@ class _FakeInventoryRepository extends AdminInventoryRepository {
     AdminInventoryDraft draft,
   ) async {
     savedDraft = draft;
+    final completer = saveMaterialCompleter;
+    if (completer != null) return completer.future;
     return saveOutcome;
   }
 
   @override
   Future<InventoryMutationOutcome> deleteMaterial(String materialId) async {
     deletedId = materialId;
+    final completer = deleteMaterialCompleter;
+    if (completer != null) return completer.future;
     return deleteOutcome;
   }
 
@@ -241,6 +259,8 @@ class _FakeInventoryRepository extends AdminInventoryRepository {
     AdminStockMovementDraft draft,
   ) async {
     recordedDraft = draft;
+    final completer = recordMovementCompleter;
+    if (completer != null) return completer.future;
     return movementOutcome;
   }
 
@@ -282,6 +302,51 @@ Future<void> _settle() =>
 
 void main() {
   group('AdminInventoryCubit', () {
+    test('successful mutations after close do not refresh or emit', () async {
+      final repository = _FakeInventoryRepository()
+        ..categoryMutationCompleter =
+            Completer<InventoryCategoryMutationOutcome>()
+        ..saveMaterialCompleter = Completer<InventoryMaterialSaveOutcome>()
+        ..deleteMaterialCompleter = Completer<InventoryMutationOutcome>()
+        ..recordMovementCompleter = Completer<InventoryMovementOutcome>();
+      final cubit = AdminInventoryCubit(repository: repository);
+
+      final operations = <Future<Object?>>[
+        cubit.createInventoryCategory('Fixture'),
+        cubit.renameInventoryCategory(currentName: 'Old', newName: 'New'),
+        cubit.deleteInventoryCategory(name: 'Fixture'),
+        cubit.saveMaterial(const AdminInventoryDraft(nameAr: 'مادة اختبار')),
+        cubit.deleteMaterial('fixture-material'),
+        cubit.recordMovement(
+          const AdminStockMovementDraft(
+            materialId: 'fixture-material',
+            branchId: 'fixture-branch',
+            type: InventoryMovementType.receipt,
+            quantity: 1,
+          ),
+        ),
+      ];
+      await cubit.close();
+
+      repository.categoryMutationCompleter!.complete(
+        InventoryCategoryMutationOutcome.success,
+      );
+      repository.saveMaterialCompleter!.complete(
+        InventoryMaterialSaveOutcome.saved,
+      );
+      repository.deleteMaterialCompleter!.complete(
+        InventoryMutationOutcome.success,
+      );
+      repository.recordMovementCompleter!.complete(
+        InventoryMovementOutcome.success,
+      );
+
+      await expectLater(Future.wait(operations), completes);
+      expect(repository.loadCalls, 0);
+      expect(repository.metricsCalls, 0);
+      expect(repository.filtersCalls, 0);
+    });
+
     test('load fetches rows, metrics and filters together', () async {
       final repository = _FakeInventoryRepository()
         ..items = <AdminInventoryItem>[_item(1), _item(2)]
@@ -467,7 +532,7 @@ void main() {
 
       await cubit.load();
       expect(cubit.state.isFailure, isTrue);
-      expect(cubit.state.errorMessage, contains('rows failed'));
+      expect(cubit.state.errorMessage, S.actionFailedUnexpectedly);
 
       repository
         ..failRows = false
@@ -493,7 +558,7 @@ void main() {
 
       expect(cubit.state.status, AdminInventoryStatus.ready);
       expect(cubit.state.items, hasLength(1));
-      expect(cubit.state.errorMessage, contains('rows failed'));
+      expect(cubit.state.errorMessage, S.actionFailedUnexpectedly);
     });
 
     test('saving, deleting and moving refresh only on success', () async {
@@ -560,6 +625,28 @@ void main() {
   });
 
   group('AdminStockMovementsCubit', () {
+    test('successful movement after close does not refresh or emit', () async {
+      final repository = _FakeInventoryRepository()
+        ..recordMovementCompleter = Completer<InventoryMovementOutcome>();
+      final cubit = AdminStockMovementsCubit(repository: repository);
+      final operation = cubit.recordMovement(
+        const AdminStockMovementDraft(
+          materialId: 'fixture-material',
+          branchId: 'fixture-branch',
+          type: InventoryMovementType.receipt,
+          quantity: 1,
+        ),
+      );
+      await cubit.close();
+      repository.recordMovementCompleter!.complete(
+        InventoryMovementOutcome.success,
+      );
+
+      await expectLater(operation, completes);
+      expect(repository.movementLoadCalls, 0);
+      expect(repository.movementMetricsCalls, 0);
+    });
+
     test('load fetches the ledger, metrics and filters', () async {
       final repository = _FakeInventoryRepository()
         ..movements = <AdminStockMovement>[_movement(1), _movement(2)]
@@ -669,7 +756,7 @@ void main() {
 
       await cubit.load();
       expect(cubit.state.isFailure, isTrue);
-      expect(cubit.state.errorMessage, contains('movements failed'));
+      expect(cubit.state.errorMessage, S.actionFailedUnexpectedly);
 
       repository
         ..failMovementRows = false

@@ -147,7 +147,9 @@ class DesignDocumentCodec {
     // يفرّق بين JSON null وكائن، والفارغ غيابٌ لا طبقة.
     final themeJson = theme.toJson();
     return {
-      'schema_version': DesignContract.readableSchemaVersion,
+      'schema_version': theme.requiresV3
+          ? DesignContract.readableSchemaVersion
+          : DesignContract.legacyThemeSchemaVersion,
       'theme': ?themeJson,
       'pages': [
         for (final entry in componentsByPage.entries)
@@ -1012,7 +1014,16 @@ class DesignDocumentCodec {
   /// الأخيرة تبقى الـ RPC التي ترفض قبل أي كتابة.
   static String? validate(Map<String, dynamic> document) {
     final version = document['schema_version'];
-    if (version is! num || version < 1 || version > 2) return 'schema_version';
+    if (version is! num ||
+        version < 1 ||
+        version > 3 ||
+        version != version.roundToDouble()) {
+      return 'schema_version';
+    }
+    if (document.containsKey('theme')) {
+      final badTheme = _validateTheme(document['theme'], version.round());
+      if (badTheme != null) return badTheme;
+    }
     final pages = document['pages'];
     if (pages is! List || pages.isEmpty) return 'pages';
     if (pages.length > DesignContract.maxPages) return 'page_count';
@@ -1028,6 +1039,141 @@ class DesignDocumentCodec {
       if (root is! Map) return 'root';
       final badNode = _validateNode(root, 1, ids);
       if (badNode != null) return badNode;
+    }
+    return null;
+  }
+
+  static String? _validateTheme(Object? value, int version) {
+    if (version < 2) return 'theme_version';
+    if (value is! Map) return 'theme';
+    const baseKeys = {'colors', 'text_scale', 'radius_scale', 'brand'};
+    const v3Keys = {
+      ...baseKeys,
+      'preset',
+      'spacing_scale',
+      'motion_preset',
+      'component_variants',
+      'min_app_version',
+      'screen_overrides',
+    };
+    if (value.keys.any((key) => key is! String || !v3Keys.contains(key))) {
+      return 'theme_key';
+    }
+    const newKeys = {
+      'preset',
+      'spacing_scale',
+      'motion_preset',
+      'component_variants',
+      'min_app_version',
+      'screen_overrides',
+    };
+    if (version < 3 && value.keys.any((key) => newKeys.contains(key))) {
+      return 'theme_version';
+    }
+    if (value.containsKey('colors')) {
+      final colors = value['colors'];
+      if (colors is! Map) return 'theme_colors';
+      const roles = {
+        'primary',
+        'secondary',
+        'background',
+        'surface',
+        'text_primary',
+        'text_secondary',
+        'border',
+        'success',
+        'error',
+        'disabled',
+      };
+      if (colors.keys.any((key) => key is! String || !roles.contains(key))) {
+        return 'theme_color_role';
+      }
+      if (colors.values.any(
+        (color) =>
+            color is! String ||
+            !RegExp(r'^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$').hasMatch(color),
+      )) {
+        return 'theme_color_value';
+      }
+    }
+    if (value.containsKey('text_scale') &&
+        !DesignContract.textScales.contains(value['text_scale'])) {
+      return 'theme_text_scale';
+    }
+    if (value.containsKey('radius_scale') &&
+        !DesignContract.radiusScales.contains(value['radius_scale'])) {
+      return 'theme_radius_scale';
+    }
+    if (value.containsKey('min_app_version') &&
+        !DesignContract.isValidAppVersion(
+          value['min_app_version'] is String
+              ? value['min_app_version'] as String
+              : null,
+        )) {
+      return 'theme_min_app_version';
+    }
+    if (value.containsKey('preset') &&
+        DesignPreset.parse(value['preset']) == null) {
+      return 'theme_preset';
+    }
+    if (value.containsKey('spacing_scale') &&
+        DesignSpacingScale.parse(value['spacing_scale']) == null) {
+      return 'theme_spacing_scale';
+    }
+    if (value.containsKey('motion_preset') &&
+        DesignMotionPreset.parse(value['motion_preset']) == null) {
+      return 'theme_motion_preset';
+    }
+    if (value.containsKey('component_variants') &&
+        DesignComponentVariants.tryFromJson(value['component_variants']) ==
+            null) {
+      final variants = value['component_variants'];
+      if (variants is! Map) return 'theme_component_variants';
+      const keys = {'product_card', 'home_header', 'bottom_navigation'};
+      if (variants.keys.any((key) => key is! String || !keys.contains(key))) {
+        return 'theme_component_variant';
+      }
+      return 'theme_component_variant';
+    }
+    if (value.containsKey('screen_overrides')) {
+      final overrides = value['screen_overrides'];
+      if (overrides is! Map) return 'theme_screen_overrides';
+      if (overrides.keys.any(
+        (key) => key is! String || !DesignContract.pageKeys.contains(key),
+      )) {
+        return 'theme_screen_key';
+      }
+      if (overrides.values.any(
+        (preset) => DesignPreset.parse(preset) == null,
+      )) {
+        return 'theme_screen_preset';
+      }
+    }
+    if (value.containsKey('brand')) {
+      final brand = value['brand'];
+      if (brand is! Map) return 'brand';
+      const brandKeys = {'name_ar', 'name_en', 'logo_url'};
+      if (brand.keys.any((key) => key is! String || !brandKeys.contains(key))) {
+        return 'brand_key';
+      }
+      for (final entry in brand.entries) {
+        if (entry.value is! String) return 'brand_value';
+        final text = entry.value as String;
+        if ((entry.key == 'name_ar' || entry.key == 'name_en') &&
+            text.length > 80) {
+          return 'brand_name';
+        }
+        if (entry.key == 'logo_url') {
+          final uri = Uri.tryParse(text);
+          if (text.length > 2048 ||
+              uri == null ||
+              !const {'http', 'https'}.contains(uri.scheme) ||
+              !uri.hasAuthority ||
+              uri.userInfo.isNotEmpty) {
+            return 'brand_logo_url';
+          }
+        }
+      }
     }
     return null;
   }

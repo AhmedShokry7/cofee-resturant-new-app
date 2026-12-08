@@ -1,6 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
 
 /// روابط عرض لصور العملاء المخزّنة كمسارات في دلو `avatars` الخاص.
@@ -57,7 +57,7 @@ class AdminAvatarLinks {
             result.path: result.signedUrl,
       };
     } on Object catch (error) {
-      debugPrint('[AdminAvatarLinks] signed-url request failed: $error');
+      logAdminError(operation: 'sign_customer_avatar_urls', error: error);
       return const <String, String>{};
     }
   }

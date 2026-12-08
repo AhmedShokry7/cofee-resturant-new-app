@@ -49,8 +49,6 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
   final _adminModel = TextEditingController();
   final _customerBaseUrl = TextEditingController();
   final _adminBaseUrl = TextEditingController();
-  final _customerApiKey = TextEditingController();
-  final _adminApiKey = TextEditingController();
   final _prompt = TextEditingController();
   final _fallback = TextEditingController();
   String _search = '';
@@ -66,7 +64,6 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
   bool _hasAdminKey = false;
   bool _useCustomerKey = false;
   bool _useAdminKey = false;
-  final Map<String, _KeyTestResult> _keyTests = {};
   String? _error;
   List<Map<String, dynamic>> _articles = const [];
   List<Map<String, dynamic>> _examples = const [];
@@ -118,8 +115,6 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
     _adminModel.dispose();
     _customerBaseUrl.dispose();
     _adminBaseUrl.dispose();
-    _customerApiKey.dispose();
-    _adminApiKey.dispose();
     _prompt.dispose();
     _fallback.dispose();
     super.dispose();
@@ -1777,214 +1772,6 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
     ),
   );
 
-  Widget _channelKeyPanel({
-    required String channel,
-    required TextEditingController controller,
-    required bool hasKey,
-    required bool useKey,
-    required ValueChanged<bool> onUseChanged,
-  }) {
-    final theme = Theme.of(context);
-    final customer = channel == 'customer';
-    final result = _keyTests[channel];
-    final toolResult = _keyTests['admin_tools'];
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: adminCardBorderColor(theme)),
-        color: adminTintedSurfaceColor(theme),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColor.adminAccentSurface,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: const Icon(
-                  AppIcons.passwordKey,
-                  size: 18,
-                  color: AppColor.adminAccent,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Text(
-                  customer
-                      ? S.aiKnowledgeCustomerChannel
-                      : S.aiKnowledgeAdminChannel,
-                  style: TextStyle(
-                    color: adminHeadingColor(theme),
-                    fontWeight: AppFontWeights.semiBold,
-                  ),
-                ),
-              ),
-              Flexible(
-                child: _statusPill(
-                  hasKey ? S.aiKnowledgeKeyConfigured : S.aiKnowledgeKeyMissing,
-                  ok: hasKey,
-                ),
-              ),
-            ],
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            decoration: BoxDecoration(
-              color: adminTintedSurfaceColor(theme),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        customer
-                            ? S.aiKnowledgeUseCustomerKey
-                            : S.aiKnowledgeUseAdminKey,
-                        style: TextStyle(
-                          color: adminBodyColor(theme),
-                          fontWeight: AppFontWeights.medium,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        customer
-                            ? S.aiKnowledgeCustomerKeyHint
-                            : S.aiKnowledgeAdminKeyHint,
-                        style: TextStyle(
-                          color: adminMutedColor(theme),
-                          fontSize: AppFontSizes.size12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Switch.adaptive(
-                  value: useKey,
-                  onChanged: widget.canManage && !_busy ? onUseChanged : null,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: controller,
-            enabled: widget.canManage && !_busy,
-            obscureText: true,
-            enableSuggestions: false,
-            autocorrect: false,
-            decoration: InputDecoration(
-              labelText: S.aiKnowledgeApiKey,
-              hintText: hasKey
-                  ? S.aiKnowledgeKeyReplaceHint
-                  : S.aiKnowledgeApiKeyHint,
-              prefixIcon: const Icon(AppIcons.passwordKey),
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: result == null
-                    ? const SizedBox.shrink()
-                    : _keyResultLine(result),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              TextButton.icon(
-                onPressed: widget.canManage && !_busy
-                    ? () => _testProviderKey(channel, controller)
-                    : null,
-                icon: const Icon(AppIcons.checkmarkCircle01, size: 16),
-                label: Text(S.aiKnowledgeTestKey),
-              ),
-            ],
-          ),
-          if (!customer) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: toolResult == null
-                      ? const SizedBox.shrink()
-                      : _keyResultLine(toolResult),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                TextButton.icon(
-                  onPressed: widget.canManage && !_busy
-                      ? () => _testAdminToolCalling(controller)
-                      : null,
-                  icon: const Icon(AppIcons.shield01, size: 16),
-                  label: Text(S.aiKnowledgeTestTools),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _statusPill(String text, {required bool ok}) {
-    final theme = Theme.of(context);
-    final color = ok ? AppColor.adminAccent : AppColor.adminWarning;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: ok ? AppColor.adminAccentSurface : AppColor.adminWarningSurface,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-      ),
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: adminFlagForeground(theme, color),
-          fontSize: AppFontSizes.size12,
-          fontWeight: AppFontWeights.semiBold,
-        ),
-      ),
-    );
-  }
-
-  Widget _keyResultLine(_KeyTestResult result) {
-    final theme = Theme.of(context);
-    final color = result.ok ? AppColor.adminAccent : theme.colorScheme.error;
-    return Row(
-      children: [
-        Icon(
-          result.ok ? AppIcons.checkmarkCircle01 : AppIcons.alert02,
-          size: 16,
-          color: color,
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: Text(
-            result.message,
-            style: TextStyle(color: color, fontSize: AppFontSizes.size12),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Wraps cards in a responsive grid: 1, 2 or 3 columns by available width.
   Widget _cardGrid(List<Widget> cards) => LayoutBuilder(
     builder: (context, constraints) {
       final width = constraints.maxWidth;
@@ -2418,77 +2205,6 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
 
   String _number(dynamic value) => localizeDigits('${_integer(value, 0)}');
 
-  Future<void> _testProviderKey(
-    String channel,
-    TextEditingController keyController,
-  ) async {
-    if (!widget.canManage || _busy) return;
-    setState(() {
-      _busy = true;
-      _keyTests.remove(channel);
-    });
-    _KeyTestResult outcome;
-    try {
-      final result = await _repository.testProviderKey(
-        channel: channel,
-        provider: _providerFor(channel),
-        model: _modelFor(channel).text.trim(),
-        baseUrl: _baseUrlFor(channel).text.trim(),
-        apiKey: keyController.text.trim().isEmpty
-            ? null
-            : keyController.text.trim(),
-      );
-      outcome = result['ok'] == true
-          ? _KeyTestResult(true, S.aiKnowledgeKeyTestSucceeded)
-          : _KeyTestResult(false, S.aiKnowledgeKeyTestFailed);
-    } on AiProviderKeyTestException catch (error) {
-      outcome = _KeyTestResult(false, S.aiKnowledgeKeyTestReason(error.code));
-    } catch (_) {
-      outcome = _KeyTestResult(false, S.aiKnowledgeKeyTestFailed);
-    }
-    if (!mounted) return;
-    setState(() {
-      _keyTests[channel] = outcome;
-      _busy = false;
-    });
-  }
-
-  Future<void> _testAdminToolCalling(
-    TextEditingController keyController,
-  ) async {
-    if (!widget.canManage || _busy) return;
-    setState(() {
-      _busy = true;
-      _keyTests.remove('admin_tools');
-    });
-    _KeyTestResult outcome;
-    try {
-      final result = await _repository.testAdminToolCalling(
-        provider: _adminProvider,
-        model: _adminModel.text.trim(),
-        baseUrl: _adminBaseUrl.text.trim(),
-        apiKey: keyController.text.trim().isEmpty
-            ? null
-            : keyController.text.trim(),
-      );
-      outcome = result['supportsNativeTools'] == true
-          ? _KeyTestResult(true, S.aiKnowledgeToolTestSucceeded)
-          : _KeyTestResult(
-              false,
-              S.aiKnowledgeKeyTestReason('native_tool_calling_unavailable'),
-            );
-    } on AiProviderKeyTestException catch (error) {
-      outcome = _KeyTestResult(false, S.aiKnowledgeKeyTestReason(error.code));
-    } catch (_) {
-      outcome = _KeyTestResult(false, S.aiKnowledgeKeyTestFailed);
-    }
-    if (!mounted) return;
-    setState(() {
-      _keyTests['admin_tools'] = outcome;
-      _busy = false;
-    });
-  }
-
   Widget _textField(TextEditingController controller, String label) =>
       TextField(
         controller: controller,
@@ -2589,14 +2305,6 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(adminErrorMessage(error))));
   }
-}
-
-/// Outcome of a provider key test, shown beside that channel's key field.
-class _KeyTestResult {
-  const _KeyTestResult(this.ok, this.message);
-
-  final bool ok;
-  final String message;
 }
 
 class _InlineError extends StatelessWidget {

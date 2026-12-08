@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/models/admin_product.dart';
 import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/features/catalog/data/repositories/admin_product_repository.dart';
@@ -17,6 +19,7 @@ class _FakeProductRepository extends AdminProductRepository {
   final List<AdminProduct> saved = <AdminProduct>[];
   final List<String> deleted = <String>[];
   final Set<String> failingDeletes = <String>{};
+  Object? catalogError;
 
   /// The offsets the dashboard asked for, in the order they came.
   final List<int> offsets = <int>[];
@@ -40,6 +43,7 @@ class _FakeProductRepository extends AdminProductRepository {
   }) async {
     offsets.add(offset);
     searches.add(search ?? '');
+    if (catalogError != null) throw catalogError!;
 
     final term = (search ?? '').trim().toLowerCase();
     final matching = term.isEmpty
@@ -229,14 +233,23 @@ void main() {
     expect(cubit.state.branchId, 'branch-1');
   });
 
-  test('a failed load reports the error', () async {
-    final cubit = AdminProductCubit(repository: _FakeProductRepository());
+  test('a failed catalog load hides PostgREST details', () async {
+    final cubit = AdminProductCubit(
+      repository: _FakeProductRepository()
+        ..catalogError = const PostgrestException(
+          message: 'permission denied for internal catalog relation',
+        ),
+    );
     addTearDown(cubit.close);
 
     await cubit.load();
 
-    expect(cubit.state.status, AdminProductStatus.ready);
-    expect(cubit.state.products, isEmpty);
+    expect(cubit.state.status, AdminProductStatus.failure);
+    expect(cubit.state.errorMessage, S.catalogueUnreachable);
+    expect(
+      cubit.state.errorMessage,
+      isNot(contains('internal catalog relation')),
+    );
   });
 
   test('a draft is written only when the admin saves it', () async {

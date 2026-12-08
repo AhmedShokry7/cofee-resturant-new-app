@@ -67,8 +67,18 @@ String? previewOriginOf(String? previewUrl) {
   if (previewUrl == null || previewUrl.isEmpty) return null;
   final uri = Uri.tryParse(previewUrl);
   if (uri == null) return null;
+  final scheme = uri.scheme.toLowerCase();
+  final host = uri.host.toLowerCase();
+  final isLoopback =
+      host == 'localhost' || host == '127.0.0.1' || host == '::1';
+  if (uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      (scheme != 'https' && !(scheme == 'http' && isLoopback))) {
+    return null;
+  }
   try {
-    // أصل غير http(s) (نص غير رابط، أو مخطط بلا سلطة) لا يصلح قناة معاينة.
+    // منع HTTP للوجهات البعيدة يحمي القناة من اعتراض المحتوى؛ HTTP مسموح
+    // فقط لخادم تطوير على loopback. أصل غير صالح لا يصلح قناة معاينة.
     return uri.origin;
   } catch (_) {
     return null;

@@ -37,7 +37,7 @@ void main() {
   tearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
 
   group('NotificationEmailChannelPanel', () {
-    testWidgets('a provider refusal is printed in its own words', (
+    testWidgets('a provider refusal is reported without provider details', (
       tester,
     ) async {
       await _pump(
@@ -52,10 +52,8 @@ void main() {
 
       expect(find.text(S.notificationsEmailTitle), findsOneWidget);
       expect(find.text(S.notificationsEmailBlocked), findsOneWidget);
-      expect(
-        find.textContaining('resend 403: the ofoq.com domain is not verified'),
-        findsOneWidget,
-      );
+      expect(find.text(S.notificationsEmailFailure), findsOneWidget);
+      expect(find.textContaining('ofoq.com'), findsNothing);
       expect(find.text(S.notificationsEmailNoTargetHint), findsOneWidget);
     });
 

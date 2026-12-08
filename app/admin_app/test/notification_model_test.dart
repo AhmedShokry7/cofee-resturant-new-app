@@ -77,6 +77,7 @@ void main() {
           'failed': 1,
           'invalid_token': 1,
           'skipped': 0,
+          'last_error': 'FCM token=synthetic-secret-token endpoint=https://internal.invalid',
           'last_at': '2026-10-01T09:31:00Z',
         },
       });
@@ -104,6 +105,11 @@ void main() {
       expect(notification.push.sent, 12);
       expect(notification.push.failed, 1);
       expect(notification.push.invalidToken, 1);
+      expect(notification.push.lastError, 'delivery_failure');
+      expect(
+        notification.push.lastError,
+        isNot(contains('synthetic-secret-token')),
+      );
       expect(
         notification.push.lastAt?.toUtc(),
         DateTime.utc(2026, 10, 1, 9, 31),
@@ -316,7 +322,7 @@ void main() {
           'sent': 24,
           'failed': 3,
           'skipped': 6,
-          'last_error': 'resend 403: the domain is not verified',
+          'last_error': 'resend 403: domain example.invalid is not verified; token=synthetic-secret-token',
         },
         'by_type': {
           'order_status': 70,
@@ -349,7 +355,8 @@ void main() {
       expect(metrics.emailFailed, 3);
       expect(metrics.emailSkipped, 6);
       expect(metrics.emailSuccessRate, 88.9);
-      expect(metrics.emailLastError, 'resend 403: the domain is not verified');
+      expect(metrics.emailLastError, 'delivery_failure');
+      expect(metrics.emailLastError, isNot(contains('synthetic-secret-token')));
       expect(metrics.countFor(AdminNotificationType.orderStatus), 70);
       expect(metrics.countFor(AdminNotificationType.loyalty), 15);
       expect(metrics.countFor(AdminNotificationType.system), 10);
@@ -458,7 +465,10 @@ void main() {
           'invalid_token': 1,
         },
         'last_success_at': '2026-10-05T10:00:00Z',
+        'last_error': 'Google token endpoint 400: synthetic-secret-token',
+        'last_error_at': '2026-10-05T09:00:00Z',
         'last_webhook_status': 200,
+        'last_webhook_error': 'request to https://internal.invalid?key=synthetic-secret-token failed',
         'last_webhook_at': '2026-10-05T09:59:00Z',
       });
 
@@ -472,6 +482,12 @@ void main() {
       expect(health.skipped30d, 2);
       expect(health.invalidToken30d, 1);
       expect(health.lastWebhookStatus, 200);
+      expect(health.lastError, 'delivery_failure');
+      expect(health.lastWebhookError, 'webhook_failure');
+      expect(
+        health.lastWebhookError,
+        isNot(contains('synthetic-secret-token')),
+      );
       expect(health.lastSuccessAt?.toUtc(), DateTime.utc(2026, 10, 5, 10));
       expect(
         notificationPushHealthStatus(health),

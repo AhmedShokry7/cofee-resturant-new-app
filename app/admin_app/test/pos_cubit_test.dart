@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/pos/domain/entities/pos_catalog.dart';
 import 'package:admin_app/features/pos/domain/entities/pos_cashier.dart';
 import 'package:admin_app/features/pos/domain/entities/pos_customer.dart';
@@ -251,7 +252,7 @@ class _FakePosRepository extends AdminPosRepository {
   PosCatalog catalog = _catalog();
   bool failCatalog = false;
   PosCatalogFailure catalogFailure = PosCatalogFailure.failed;
-  String? catalogErrorMessage = 'catalog failed';
+  String? catalogErrorMessage = 'SENTINEL_PRIVATE_DATABASE_DETAIL';
   int catalogCalls = 0;
   String? lastCatalogBranchId;
   Completer<void>? catalogGate;
@@ -667,7 +668,11 @@ void main() {
       expect(cubit.state.isFailure, isTrue);
       expect(cubit.state.hasData, isFalse);
       expect(cubit.state.failure, PosCatalogFailure.noBranch);
-      expect(cubit.state.errorMessage, 'catalog failed');
+      expect(cubit.state.errorMessage, S.posNoBranchTitle);
+      expect(
+        cubit.state.errorMessage,
+        isNot(contains('SENTINEL_PRIVATE_DATABASE_DETAIL')),
+      );
 
       repository.failCatalog = false;
       await cubit.refresh();
@@ -690,7 +695,11 @@ void main() {
       expect(cubit.state.products, hasLength(3));
       expect(cubit.state.isRefreshing, isFalse);
       expect(cubit.state.failure, PosCatalogFailure.failed);
-      expect(cubit.state.errorMessage, 'catalog failed');
+      expect(cubit.state.errorMessage, S.posLoadFailed);
+      expect(
+        cubit.state.errorMessage,
+        isNot(contains('SENTINEL_PRIVATE_DATABASE_DETAIL')),
+      );
 
       repository.failCatalog = false;
       await cubit.refresh();

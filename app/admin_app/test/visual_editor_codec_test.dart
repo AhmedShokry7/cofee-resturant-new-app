@@ -215,7 +215,10 @@ void main() {
       final document = DesignDocumentCodec.document({
         'home': [strip()],
       });
-      expect(document['schema_version'], DesignContract.readableSchemaVersion);
+      expect(
+        document['schema_version'],
+        DesignContract.legacyThemeSchemaVersion,
+      );
       expect(DesignDocumentCodec.validate(document), isNull);
     });
 
@@ -266,6 +269,104 @@ void main() {
       expect(parsedTheme.textScale, 'large');
       expect(parsedTheme.radiusScale, 'round');
     });
+
+    test('Modern يبني عقدة v3 typed ويعود كما اختير', () {
+      const theme = DesignTheme(
+        preset: DesignPreset.modern,
+        motionPreset: DesignMotionPreset.expressive,
+        spacingScale: DesignSpacingScale.spacious,
+        componentVariants: DesignComponentVariants(
+          productCard: DesignProductCardVariant.editorial,
+          homeHeader: DesignHomeHeaderVariant.editorial,
+          bottomNavigation: DesignBottomNavigationVariant.floating,
+        ),
+      );
+      final document = DesignDocumentCodec.document({
+        'home': [strip()],
+      }, theme: theme);
+
+      expect(document['schema_version'], 3);
+      expect(DesignDocumentCodec.validate(document), isNull);
+      final decoded = DesignDocumentCodec.themeOf(document);
+      expect(decoded.preset, DesignPreset.modern);
+      expect(decoded.motionPreset, DesignMotionPreset.expressive);
+      expect(decoded.spacingScale, DesignSpacingScale.spacious);
+      expect(
+        decoded.componentVariants.productCard,
+        DesignProductCardVariant.editorial,
+      );
+      expect(
+        decoded.componentVariants.homeHeader,
+        DesignHomeHeaderVariant.editorial,
+      );
+      expect(
+        decoded.componentVariants.bottomNavigation,
+        DesignBottomNavigationVariant.floating,
+      );
+    });
+
+    test('حد الإصدار الأدنى يحفظ عقد v3 ويتحقق منه', () {
+      const theme = DesignTheme(minimumAppVersion: '1.2.0');
+      final document = DesignDocumentCodec.document({
+        'home': [strip()],
+      }, theme: theme);
+
+      expect(document['schema_version'], 3);
+      expect((document['theme'] as Map)['min_app_version'], '1.2.0');
+      expect(DesignDocumentCodec.validate(document), isNull);
+      expect(DesignContract.appVersionMeetsMinimum('1.10.0', '1.2.0'), isTrue);
+      expect(DesignContract.appVersionMeetsMinimum('1.1.99', '1.2.0'), isFalse);
+
+      final oldSchema = Map<String, dynamic>.from(document)
+        ..['schema_version'] = 2;
+      expect(DesignDocumentCodec.validate(oldSchema), 'theme_version');
+
+      final invalidVersion = Map<String, dynamic>.from(document)
+        ..['theme'] = {'min_app_version': '01.2.0'};
+      expect(
+        DesignDocumentCodec.validate(invalidVersion),
+        'theme_min_app_version',
+      );
+    });
+
+    test('Modern preset supplies variants but preserves explicit Classic overrides', () {
+      final modern = DesignTheme.fromJson({'preset': 'modern'});
+      expect(
+        const DesignTheme(preset: DesignPreset.modern).componentVariants,
+        DesignComponentVariants.modern,
+      );
+      expect(
+        modern.componentVariants.productCard,
+        DesignProductCardVariant.editorial,
+      );
+      expect(
+        modern.componentVariants.homeHeader,
+        DesignHomeHeaderVariant.editorial,
+      );
+      expect(
+        modern.componentVariants.bottomNavigation,
+        DesignBottomNavigationVariant.floating,
+      );
+
+      const explicitClassic = DesignTheme(
+        preset: DesignPreset.modern,
+        componentVariants: DesignComponentVariants.none,
+      );
+      final document = DesignDocumentCodec.document({
+        'home': [strip()],
+      }, theme: explicitClassic);
+      expect(DesignDocumentCodec.validate(document), isNull);
+      expect(
+        ((document['theme'] as Map)['component_variants'] as Map).values.every(
+          (value) => value == 'classic',
+        ),
+        isTrue,
+      );
+      expect(
+        DesignDocumentCodec.themeOf(document).componentVariants,
+        DesignComponentVariants.none,
+      );
+    });
   });
 
   group('DesignDocumentCodec — التحقق الحي (مرآة app_design_is_valid)', () {
@@ -287,8 +388,68 @@ void main() {
     });
 
     test('رمز المخطط', () {
-      final broken = Map<String, dynamic>.from(valid)..['schema_version'] = 3;
+      final broken = Map<String, dynamic>.from(valid)..['schema_version'] = 4;
       expect(DesignDocumentCodec.validate(broken), 'schema_version');
+    });
+
+    test('v2 rejects Modern-only theme settings', () {
+      final broken = Map<String, dynamic>.from(valid)
+        ..['schema_version'] = 2
+        ..['theme'] = {'preset': 'modern'};
+      expect(DesignDocumentCodec.validate(broken), 'theme_version');
+    });
+
+    test('v3 rejects unregistered variants and unknown theme keys', () {
+      final invalidVariant = Map<String, dynamic>.from(valid)
+        ..['schema_version'] = 3
+        ..['theme'] = {
+          'component_variants': {'product_card': 'remote_code'},
+        };
+      expect(
+        DesignDocumentCodec.validate(invalidVariant),
+        'theme_component_variant',
+      );
+
+      final unknown = Map<String, dynamic>.from(valid)
+        ..['schema_version'] = 3
+        ..['theme'] = {'script': 'arbitrary'};
+      expect(DesignDocumentCodec.validate(unknown), 'theme_key');
+    });
+
+    test('v3 round-trips allowlisted per-screen preset overrides', () {
+      final theme = DesignTheme(
+        screenPresets: const {
+          'home': DesignPreset.modern,
+          'checkout': DesignPreset.classic,
+        },
+      );
+      final document = Map<String, dynamic>.from(valid)
+        ..['schema_version'] = 3
+        ..['theme'] = theme.toJson();
+      expect(DesignDocumentCodec.validate(document), isNull);
+      expect(
+        DesignDocumentCodec.themeOf(document).screenPresets,
+        theme.screenPresets,
+      );
+
+      final unknownScreen = Map<String, dynamic>.from(document)
+        ..['theme'] = {
+          'screen_overrides': {'admin_console': 'modern'},
+        };
+      expect(DesignDocumentCodec.validate(unknownScreen), 'theme_screen_key');
+
+      final unknownPreset = Map<String, dynamic>.from(document)
+        ..['theme'] = {
+          'screen_overrides': {'checkout': 'remote_widget'},
+        };
+      expect(
+        DesignDocumentCodec.validate(unknownPreset),
+        'theme_screen_preset',
+      );
+
+      final legacy = Map<String, dynamic>.from(document)
+        ..['schema_version'] = 2;
+      expect(DesignDocumentCodec.validate(legacy), 'theme_version');
     });
 
     test('صفحة لا يعرفها المدقق', () {

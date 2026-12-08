@@ -19,6 +19,32 @@ Future<XFile> _write(String name, List<int> bytes, {String? mime}) async {
   return XFile(file.path, mimeType: mime);
 }
 
+class _GrowingXFile extends XFile {
+  _GrowingXFile() : super('growing.jpg');
+
+  int largestReadBytes = 0;
+
+  @override
+  String get name => 'growing.jpg';
+
+  @override
+  String? get mimeType => 'image/jpeg';
+
+  @override
+  Future<int> length() async => 1;
+
+  @override
+  Stream<Uint8List> openRead([int? start, int? end]) async* {
+    const sourceLength = 33 * 1024 * 1024;
+    final from = start ?? 0;
+    final requestedEnd = end ?? sourceLength;
+    final to = requestedEnd < sourceLength ? requestedEnd : sourceLength;
+    if (from >= to) return;
+    largestReadBytes = to - from;
+    yield Uint8List(largestReadBytes);
+  }
+}
+
 void main() {
   test('the type of a picture comes from the name of its file', () {
     expect(adminImageContentTypeOf('photo.PNG', null), 'image/png');
@@ -70,6 +96,44 @@ void main() {
     expect(adminImageSniffedType(shrunk!), 'image/jpeg');
   });
 
+  test('a picture over the decoded pixel budget is refused', () {
+    final picture = img.Image(width: 64, height: 64);
+    final bytes = Uint8List.fromList(img.encodePng(picture));
+    // PNG IHDR dimensions are big-endian at offsets 16 and 20.
+    final width = adminImageMaxDecodePixels + 1;
+    bytes[16] = (width >> 24) & 0xff;
+    bytes[17] = (width >> 16) & 0xff;
+    bytes[18] = (width >> 8) & 0xff;
+    bytes[19] = width & 0xff;
+
+    expect(adminImageShrinkToJpeg(bytes, 85), isNull);
+  });
+
+  test(
+    'large landscape and portrait pictures keep their source proportions',
+    () {
+      final landscape = img.Image(width: 1800, height: 900);
+      final portrait = img.Image(width: 900, height: 1800);
+      final resizedLandscape = img.decodeImage(
+        adminImageShrinkToJpeg(
+          Uint8List.fromList(img.encodePng(landscape)),
+          85,
+        )!,
+      )!;
+      final resizedPortrait = img.decodeImage(
+        adminImageShrinkToJpeg(
+          Uint8List.fromList(img.encodePng(portrait)),
+          85,
+        )!,
+      )!;
+
+      expect(resizedLandscape.width, 1536);
+      expect(resizedLandscape.height * 2, resizedLandscape.width);
+      expect(resizedPortrait.width * 2, resizedPortrait.height);
+      expect(resizedPortrait.height, 1536);
+    },
+  );
+
   test('the file of a shrunk picture is named for what it holds', () {
     expect(adminImageJpegName('photo.png'), 'photo.jpg');
     expect(adminImageJpegName('photo'), 'photo.jpg');
@@ -107,6 +171,41 @@ void main() {
       ),
     );
   });
+
+  test('a source over the bounded read size is refused', () async {
+    final file = await _write(
+      'oversized-source.jpg',
+      List<int>.filled(adminImageMaxSourceBytes + 1, 7),
+    );
+    await expectLater(
+      adminImageSourceOf(file),
+      throwsA(
+        isA<AdminProductException>().having(
+          (e) => e.message,
+          'message',
+          S.imageTooLarge,
+        ),
+      ),
+    );
+  });
+
+  test(
+    'a source that grows after its metadata check remains bounded',
+    () async {
+      final growingFile = _GrowingXFile();
+      await expectLater(
+        adminImageSourceOf(growingFile),
+        throwsA(
+          isA<AdminProductException>().having(
+            (e) => e.message,
+            'message',
+            S.imageTooLarge,
+          ),
+        ),
+      );
+      expect(growingFile.largestReadBytes, adminImageReadChunkBytes);
+    },
+  );
 
   test('closing the picker gives nothing, a file gives its source', () async {
     expect(await pickAdminImage(pickFile: () async => null), isNull);

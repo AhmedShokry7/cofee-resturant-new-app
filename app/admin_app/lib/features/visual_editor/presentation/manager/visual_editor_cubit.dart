@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/features/visual_editor/data/visual_editor_repository.dart';
 import 'package:admin_app/features/visual_editor/domain/component_registry.dart';
 import 'package:admin_app/features/visual_editor/domain/design_contract.dart';
@@ -115,8 +117,10 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
       DesignDocumentCodec.document(state.componentsByPage, theme: _theme);
 
   static String _generateSessionId() {
-    final rand = math.Random();
-    return 've_${DateTime.now().millisecondsSinceEpoch}_${rand.nextInt(9999)}';
+    final random = math.Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    final token = base64Url.encode(bytes).replaceAll('=', '');
+    return 've_$token';
   }
 
   // ---------- دورة حياة ----------
@@ -124,6 +128,7 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
   /// تهيئة المحرر: يقرأ المسودة المحفوظة؛ بلا مسودة يبدأ من «تصميم اليوم»
   /// — ترتيب الصفحة كما في مصدر العميل، لا شجرة فارغة تدّعي لا شيء.
   Future<void> initialize() async {
+    if (isClosed) return;
     emit(state.copyWith(status: VisualEditorStatus.loading, clearError: true));
     try {
       final draft = await _repository.loadDraft();
@@ -165,10 +170,11 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
       if (state.previewReady || draft != null) _syncPreview();
     } catch (e) {
       if (isClosed) return;
+      _logFailure('initialize', e);
       emit(
         state.copyWith(
           status: VisualEditorStatus.failure,
-          errorMessage: 'تعذر تهيئة المحرر: $e',
+          errorMessage: 'تعذر تهيئة المحرر. تحقق من الاتصال وحاول مجددًا.',
         ),
       );
     }
@@ -925,11 +931,16 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
   /// لا يُلمس. عند الفشل تبقى الحالة المحلية كما هي: فقدان محلي عند عطل
   /// شبكة يخلق انطباعًا كاذبًا بأن المسودة ماتت.
   Future<bool> discardDraft() async {
+    if (isClosed) return false;
     try {
       await _repository.discardDraft();
+      if (isClosed) return false;
     } catch (e) {
       if (isClosed) return false;
-      emit(state.copyWith(errorMessage: 'تعذر التخلص من المسودة: $e'));
+      _logFailure('discard_draft', e);
+      emit(
+        state.copyWith(errorMessage: 'تعذر التخلص من المسودة. حاول مجددًا.'),
+      );
       return false;
     }
     _undoStack.clear();
@@ -989,7 +1000,8 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
       return true;
     } catch (e) {
       if (isClosed) return false;
-      emit(state.copyWith(errorMessage: 'تعذر تطبيق القالب: $e'));
+      _logFailure('apply_template', e);
+      emit(state.copyWith(errorMessage: 'تعذر تطبيق القالب. حاول مجددًا.'));
       return false;
     }
   }
@@ -1023,7 +1035,8 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
       return template;
     } catch (e) {
       if (isClosed) return null;
-      emit(state.copyWith(errorMessage: 'تعذر حفظ القالب: $e'));
+      _logFailure('save_template', e);
+      emit(state.copyWith(errorMessage: 'تعذر حفظ القالب. حاول مجددًا.'));
       return null;
     }
   }
@@ -1035,8 +1048,125 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
       return true;
     } catch (e) {
       if (isClosed) return false;
-      emit(state.copyWith(errorMessage: 'تعذر حذف القالب: $e'));
+      _logFailure('delete_template', e);
+      emit(state.copyWith(errorMessage: 'تعذر حذف القالب. حاول مجددًا.'));
       return false;
+    }
+  }
+
+  /// Loads shared theme-only presets in one authorized RPC.
+  Future<List<DesignThemePresetInfo>> loadThemePresets() =>
+      _repository.listThemePresets();
+
+  /// Saves only the current theme as a reusable shared preset. The server
+  /// stores a complete validated document; applying the preset only updates
+  /// [updateTheme], so its page tree can never overwrite the working design.
+  Future<DesignThemePresetInfo?> saveCurrentThemePreset(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed.length > 48) {
+      emit(state.copyWith(errorMessage: 'اسم النسق مطلوب (1..48 حرفًا)'));
+      return null;
+    }
+    final document = _currentDocumentOrNull();
+    if (document == null || DesignDocumentCodec.validate(document) != null) {
+      emit(state.copyWith(errorMessage: 'لا يوجد نسق صالح للحفظ'));
+      return null;
+    }
+    try {
+      return await _repository.saveThemePreset(name: trimmed, theme: _theme);
+    } catch (e) {
+      if (!isClosed) {
+        _logFailure('save_theme_preset', e);
+        emit(
+          state.copyWith(errorMessage: 'تعذر حفظ النسق المشترك. حاول مجددًا.'),
+        );
+      }
+      return null;
+    }
+  }
+
+  /// Loads a saved theme and applies the theme block only. The template's
+  /// stored pages are intentionally ignored, preserving the editor session.
+  Future<bool> applyThemePreset(String presetId) async {
+    try {
+      final presets = await _repository.listThemePresets();
+      if (isClosed) return false;
+      final preset = presets.where((item) => item.id == presetId).firstOrNull;
+      if (preset == null) {
+        emit(state.copyWith(errorMessage: 'النسق المحفوظ غير صالح'));
+        return false;
+      }
+      updateTheme(preset.theme);
+      return true;
+    } catch (e) {
+      if (!isClosed) {
+        _logFailure('apply_theme_preset', e);
+        emit(state.copyWith(errorMessage: 'تعذر تحميل النسق. حاول مجددًا.'));
+      }
+      return false;
+    }
+  }
+
+  /// Deletes a shared theme preset without changing the draft or publication.
+  Future<bool> deleteThemePreset(String presetId) async {
+    try {
+      await _repository.deleteThemePreset(presetId);
+      return true;
+    } catch (e) {
+      if (!isClosed) {
+        _logFailure('delete_theme_preset', e);
+        emit(
+          state.copyWith(
+            errorMessage: 'تعذر حذف النسخة المحفوظة. حاول مجددًا.',
+          ),
+        );
+      }
+      return false;
+    }
+  }
+
+  /// Requests explicit, audited Modern approval from the trusted database.
+  Future<bool> setModernThemeApproval({
+    required bool approved,
+    required String note,
+  }) async {
+    final trimmed = note.trim();
+    if (trimmed.isEmpty || trimmed.length > 500) return false;
+    try {
+      await _repository.setModernThemeApproval(
+        approved: approved,
+        note: trimmed,
+      );
+      return true;
+    } catch (e) {
+      if (!isClosed) {
+        _logFailure('set_modern_approval', e);
+        emit(
+          state.copyWith(
+            errorMessage: 'تعذر تسجيل اعتماد Modern. حاول مجددًا.',
+          ),
+        );
+      }
+      return false;
+    }
+  }
+
+  /// Republishes a stored design as a new immutable version. The database
+  /// rechecks the publish permission and the Modern owner-approval trigger.
+  Future<PublishedVersionInfo?> restoreVersion(String versionId) async {
+    try {
+      final restored = await _repository.restoreVersion(versionId);
+      if (isClosed) return null;
+      emit(state.copyWith(clearError: true));
+      return restored;
+    } catch (e) {
+      if (!isClosed) {
+        _logFailure('restore_version', e);
+        emit(
+          state.copyWith(errorMessage: 'تعذر استرجاع الإصدار. حاول مجددًا.'),
+        );
+      }
+      return null;
     }
   }
 
@@ -1128,8 +1258,12 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
       return const {};
     } catch (e) {
       if (!isClosed) {
+        _logFailure('save_draft', e);
         emit(
-          state.copyWith(isDirty: true, errorMessage: 'تعذر حفظ المسودة: $e'),
+          state.copyWith(
+            isDirty: true,
+            errorMessage: 'تعذر حفظ المسودة. حاول مجددًا.',
+          ),
         );
       }
       return const {};
@@ -1179,9 +1313,10 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
       _syncPreview();
     } catch (e) {
       if (!isClosed) {
+        _logFailure('resolve_page_conflict', e);
         emit(
           state.copyWith(
-            errorMessage: 'تعذر تحميل نسخة القاعدة: $e',
+            errorMessage: 'تعذر تحميل نسخة القاعدة. حاول مجددًا.',
             clearConflict: true,
           ),
         );
@@ -1215,6 +1350,15 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
       final external = scope == PublishScope.wholeDocument
           ? _externalPublishDocument
           : null;
+      final publishTheme = external == null
+          ? _theme
+          : DesignDocumentCodec.themeOf(external);
+      if (publishTheme.requiresModernApproval) {
+        emit(
+          state.copyWith(errorMessage: S.visualEditorModernApprovalRequired),
+        );
+        return null;
+      }
       if (external != null) {
         final invalid = DesignDocumentCodec.validate(external);
         if (invalid != null) {
@@ -1284,6 +1428,7 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
   /// ومعها ما يفعله. رموز لا تُعرف تُعرض كما هي مع نصّ الردّ — لا شاشة
   /// صامتة ولا رسالة تخمّن سببًا لم تقله القاعدة.
   String _readablePublishError(Object error) {
+    _logFailure('publish', error);
     final raw = error.toString();
     String? code;
     for (final candidate in const [
@@ -1311,8 +1456,14 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
     if (raw.contains('missing permission: design.publish')) {
       return 'حسابك لا يملك صلاحية نشر تصميم التطبيق — اطلب من المالك منحك design.publish.';
     }
+    if (raw.contains('modern_theme_owner_approval_required')) {
+      return S.visualEditorModernApprovalRequired;
+    }
     if (raw.contains('not authenticated')) {
       return 'انتهت جلسة تسجيل الدخول — سجّل الدخول مجددًا ثم أعد النشر.';
+    }
+    if (raw.contains('لا توجد مسودة محفوظة للنشر')) {
+      return 'لا توجد مسودة محفوظة للنشر — احفظ أولًا.';
     }
     return switch (code) {
       'page_key' || 'page_count' =>
@@ -1335,15 +1486,20 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
         'طبقة الشكل تحتوي قيمة لا يعرفها المدقق — راجع استوديو الثيم.',
       'brand_key' || 'brand_logo_url' || 'brand_name' =>
         'بيانات الهوية غير صالحة — الاسم حتى 80 حرفًا واللوجو رابط http(s).',
-      _ => 'تعذر النشر: $raw',
+      _ => 'تعذر النشر بسبب خطأ غير متوقع. تحقق من الاتصال وحاول مجددًا.',
     };
   }
 
   // ---------- سجل الإصدارات ----------
 
   /// تاريخ الإصدارات المنشورة، الأحدث أولًا.
-  Future<List<PublishedVersionInfo>> loadVersions({int limit = 1000000}) =>
+  Future<List<PublishedVersionInfo>> loadVersions({int limit = 30}) =>
       _repository.listVersions(limit: limit);
+
+  Future<PublishedVersionPage> loadVersionPage({
+    int limit = 30,
+    int? beforeVersion,
+  }) => _repository.listVersionPage(limit: limit, beforeVersion: beforeVersion);
 
   Future<void> updateVersionDetails(
     String versionId,
@@ -1395,9 +1551,18 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
       return true;
     } catch (e) {
       if (isClosed) return false;
-      emit(state.copyWith(errorMessage: 'تعذر تحميل الإصدار للمعاينة: $e'));
+      _logFailure('preview_version', e);
+      emit(
+        state.copyWith(
+          errorMessage: 'تعذر تحميل الإصدار للمعاينة. حاول مجددًا.',
+        ),
+      );
       return false;
     }
+  }
+
+  void _logFailure(String operation, Object error) {
+    logAdminError(operation: 'visual_editor.$operation', error: error);
   }
 
   // ---------- الأدوات الداخلية ----------
@@ -1494,6 +1659,7 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
   /// يضع رسالة صادرة في الحالة حتى تلتقطها PreviewPanel وترسلها عبر postMessage.
   @override
   Future<void> close() {
+    _themePreviewDebounce?.cancel();
     _previewAckTimeout?.cancel();
     return super.close();
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,6 +70,8 @@ class _FakeProductOptions implements ProductOptionRepository {
   final List<Map<String, dynamic>> _values;
   final List<String> _attached;
   final Map<String, double> _pricing;
+  Completer<void>? loadGate;
+  Completer<void>? writeGate;
 
   final List<(String, String, double?)> prices = [];
   final List<(String, String, bool)> bindings = [];
@@ -77,20 +81,20 @@ class _FakeProductOptions implements ProductOptionRepository {
   bool refusesWrite = false;
 
   @override
-  Future<List<AdminProductOptionGroup>> loadForProduct(String productId) =>
-      Future.value(
-        assembleProductOptionGroups(
-          groups: _groups,
-          values: _values,
-          effective: [
-            for (final id in _attached) {'group_id': id, 'is_required': false},
-          ],
-          pricing: [
-            for (final entry in _pricing.entries)
-              {'value_id': entry.key, 'price_delta': entry.value},
-          ],
-        ),
-      );
+  Future<List<AdminProductOptionGroup>> loadForProduct(String productId) async {
+    await loadGate?.future;
+    return assembleProductOptionGroups(
+      groups: _groups,
+      values: _values,
+      effective: [
+        for (final id in _attached) {'group_id': id, 'is_required': false},
+      ],
+      pricing: [
+        for (final entry in _pricing.entries)
+          {'value_id': entry.key, 'price_delta': entry.value},
+      ],
+    );
+  }
 
   @override
   Future<void> setValuePrice(
@@ -98,6 +102,7 @@ class _FakeProductOptions implements ProductOptionRepository {
     String valueId,
     double? delta,
   ) async {
+    await writeGate?.future;
     prices.add((productId, valueId, delta));
     if (refusesWrite) return;
     if (delta == null) {
@@ -113,6 +118,7 @@ class _FakeProductOptions implements ProductOptionRepository {
     String groupId,
     bool attached,
   ) async {
+    await writeGate?.future;
     bindings.add((productId, groupId, attached));
     if (refusesWrite) return;
     if (attached) {
@@ -206,6 +212,34 @@ AdminProductOptionValue _valueOf(AdminProductOptionState state, String id) {
 
 void main() {
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
+
+  test('option reads completing after close are ignored', () async {
+    final repository = _repository();
+    repository.loadGate = Completer<void>();
+    final cubit = AdminProductOptionCubit(repository: repository);
+    final load = cubit.load(productId: 'p1', basePrice: 10);
+    await cubit.close();
+    final closedState = cubit.state;
+
+    repository.loadGate!.complete();
+    await load;
+
+    expect(identical(cubit.state, closedState), isTrue);
+  });
+
+  test('option writes completing after close do not emit', () async {
+    final repository = _repository();
+    final cubit = AdminProductOptionCubit(repository: repository);
+    await cubit.load(productId: 'p1', basePrice: 10);
+    repository.writeGate = Completer<void>();
+    final write = cubit.savePrices({'v2': 5});
+    await cubit.close();
+    final closedState = cubit.state;
+
+    repository.writeGate!.complete();
+    expect(await write, isFalse);
+    expect(identical(cubit.state, closedState), isTrue);
+  });
 
   group('what the database resolved', () {
     test('the per-product override wins over the group delta', () {
