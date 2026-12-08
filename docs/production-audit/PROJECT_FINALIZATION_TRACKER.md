@@ -2,8 +2,19 @@
 
 **Target:** Existing Supabase project `webzzasosevzymftgszn`; New Coffee Customer and Admin apps  
 **Last updated:** 2026-12-08 (Asia/Riyadh)  
-**Overall status:** Customer, Admin, and Backend sources are integrated on `codex/final-project-integration`. Recommendation is **NO-GO**: the Customer full suite did not complete and observed failures remain; Customer/catalog visual golden mismatches remain; no authenticated hosted workflow, Tap/FCM provider test, isolated full restore, physical-device journey, or performance profile is verified. No release artifacts were built. See [`INTEGRATION_MANIFEST_20261208.md`](INTEGRATION_MANIFEST_20261208.md) for exact source references, test evidence, recovery, and limits.
-**Scope guard:** Preserve all current visuals and existing uncommitted work. The separate UI workstream owns visual changes. Classic stays active; Modern stays unpublished. No business-row changes, provider operations, or repetitive release builds. Edge Function deployments are limited to the owner's exact approved batch.
+**Overall status:** Local release candidates are built and verified on `codex/final-project-integration`. Customer suite: 1,681 passed, 44 skipped, 0 failed. Admin Web built; unchanged Admin/Backend verification evidence is reused. Production deployment approval remains separate. See the final closure entry below and [`INTEGRATION_MANIFEST_20261208.md`](INTEGRATION_MANIFEST_20261208.md).
+**Scope guard:** Classic remains active; Modern remains unpublished. This completion added no hosted database writes, Edge deployments, theme publication, or provider transactions.
+
+## Final local release-candidate closure — 2026-12-08
+
+- **Customer remediation:** `DbImage` now honors configured image-fit settings; the catalog SQL contract test normalizes line endings; stale fixed-height, detail-control, and compact-rating assertions now match current component contracts. Intentional photo-fit, card, loyalty, and product-detail visual changes were reviewed and their affected goldens refreshed.
+- **Final Customer run:** `flutter test --reporter expanded` — 1,681 passed, 44 skipped, 0 failed. Full log: `C:\Users\Ahmed\.codex\recovery\new-coffee-integration-20261208-184342\qa-run-20261208\customer-release-final-suite.log`.
+- **Reused unchanged evidence:** Admin suite 1,742 passed / 5 skips / 0 failures; Admin AST 10 passed; Edge suites 358 passed / 0 failures and all 19 entrypoint checks passed. No corresponding implementation changed in this closure.
+- **Customer Android APK:** `build\app\outputs\flutter-apk\app-release.apk`, 81,453,803 bytes; SHA-256 `6B565C6891E3FB7FDEEF77B0D2A5AD5BAA7444A5D334C757D1FEFDBDCA7DD9BA`.
+- **Customer Android AAB:** `build\app\outputs\bundle\release\app-release.aab`, 79,011,429 bytes; SHA-256 `6F87CADE23C168DA18167B25AF3458F13B20204FF946B3A86B3B83EBC09E6ECC`.
+- **Admin Web:** `app\admin_app\build\web`; release build completed and a local HTTP smoke returned 200 for `/`, `/main.dart.js`, and `/flutter_bootstrap.js`.
+- **Signing and integrity:** APK v2 signature verified; AAB archive entries decompressed and verified, required bundle entries present, JAR signature verified. Both use the Android Debug certificate because `android/key.properties` and the upload keystore are absent. These are local release candidates, not store-signable production deliverables.
+- **Unresolved:** No confirmed Critical engineering issue remains. External prerequisites are a production upload keystore and an online Android emulator/device for install-and-launch verification. Authenticated production workflow, provider, and isolated restore checks remain outside this local release-candidate closure. No production deployment is approved by this entry.
 
 ## Live remediation update — 2026-12-08
 

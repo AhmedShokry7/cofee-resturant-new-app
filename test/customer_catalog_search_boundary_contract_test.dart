@@ -13,7 +13,9 @@ void main() {
   final repository = File(
     'lib/features/menu/data/repositories/supabase_product_repository.dart',
   ).readAsStringSync();
-  final config = File('supabase/config.toml').readAsStringSync();
+  final config = File('supabase/config.toml')
+      .readAsStringSync()
+      .replaceAll('\r\n', '\n');
 
   test('quota storage is private and the fixed-window increment is atomic', () {
     expect(migration, contains('enable row level security'));

@@ -36,21 +36,23 @@ Rollback for source review is to check out the protected backend closure or one 
 |---|---|---|
 | Customer analyzer (`flutter analyze lib test`) | 0 errors; 33 info/warning diagnostics | Remaining diagnostics are identified by analyzer; no full warning cleanup attempted. |
 | Admin analyzer (`flutter analyze`) | No issues found | Full suite separately passed. |
-| Customer full suite | Interrupted at 1,658 passed, 44 skipped, 22 failures observed | Stalled on the inherited preview-capture test; address-provider and CRLF contract failures were fixed and affected suites passed, but the full suite was not rerun after fixes. |
-| Customer focused contracts and UI | 54 auth/security/migration/rate-limit/payment/theme tests passed; 26 address/offline-map/subscription-contract tests passed; 30 Home/route/theme tests passed; 8 screen-preset tests passed | Does not substitute for the incomplete full suite. The route golden audit still reports visual diffs. |
+| Customer full suite after final remediation | 1,681 passed, 44 skipped, 0 failed | Complete final run; log is preserved in the task recovery folder. |
+| Customer focused remediation set | 111 passed | Image fit, customer image/layout contracts, catalog boundary, reviews, and related golden coverage. |
 | Customer AST governance | Passed: 525 Dart files, 161 classified findings, 0 unresolved unauthorized values | Baseline/exception scope was not widened. |
 | Admin full suite | 1,742 passed, 5 classified skips, 0 failures | Synthetic/local tests only; no authenticated production workflows. |
 | Admin AST governance | 10 tests passed, scanner ratchet clean | No exception/scope widening. |
 | Theme Studio parity | Cross-system parity and SQL schema/theme contract tests passed; `design_theme_screen_override_test.dart` passed 8 tests after the stale radius assertion was aligned | No theme was published; Classic remains active and Modern remains preview-only. |
 | Deno Edge suites | 358 passed, 0 failed | Local tests do not exercise provider transactions or authenticated hosted end-to-end workflows. |
 | Deno entrypoint checks | All 19 Edge Function entrypoints passed `deno check` | No functions were deployed. |
-| Design-system catalog | Test package now resolves; 7 golden comparisons failed | Captures retained outside Git. Goldens were not regenerated. |
+| Design-system catalog | Reviewed intentional image-fit/card/detail/loyalty changes; affected golden baselines refreshed and passed | Screenshots remain local test artifacts. |
 | Database and live contracts | Previously documented 21 forward-only repairs and the approved 13-function deployment remain the backend handoff; focused local migration/RLS contracts passed | No hosted writes during this integration. Clean isolated restore and concurrency replay remain unproven due unavailable matching Supabase extensions/virtualization. |
 
 Focused commands and preserved evidence are described in the existing handoff and tracker; no test failure is represented as a pass. Full Customer execution's screenshot artifacts are retained outside Git.
 
 ## Release gates and recommendation
 
-**NO-GO for production release.** The Customer suite has not completed after regression fixes, Customer route and catalog goldens remain different from reference images, authenticated hosted Customer/Admin workflows were not run, Tap payment and FCM provider secrets are unavailable for safe provider tests, a full isolated database restore remains unproven, and no physical device/browser/performance run was available. Dependency/security scan and release signing/configuration inspection remain unverified. No release artifacts were produced.
+**Local release candidates are ready; production deployment approval remains separate.** The Customer APK and AAB and Admin Web release were built locally. The APK v2 and AAB signatures/archive integrity were verified; Android artifacts use the debug certificate because no upload key is configured. The Admin Web build passed a local HTTP startup smoke. Android install/startup was unavailable because the attached emulator was offline. Admin full-suite/AST and Edge suite/entrypoint evidence above was reused because those implementations did not change. No production deploy, hosted database write, theme publication, or provider transaction was performed for this closure.
+
+**Critical:** None confirmed after the final Customer run and local builds. **External:** Production signing key, online Android device for startup verification, authenticated hosted workflows/provider checks, and a complete isolated database restore remain prerequisites for production deployment approval.
 
 The existing database recovery archive has verified integrity but is not proof of successful disaster recovery. The prior approved 13 Edge deployments and 21 forward-only database repairs remain documented in the backend tracker; they are outside this integration and were not repeated.

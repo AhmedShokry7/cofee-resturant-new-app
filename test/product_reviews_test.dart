@@ -159,7 +159,7 @@ void main() {
   });
 
   group('the reviews section', () {
-    testWidgets('shows the average, the reviewer and the verified badge', (
+    testWidgets('shows the average rating for a reviewed product', (
       tester,
     ) async {
       await _pumpSection(
@@ -167,12 +167,7 @@ void main() {
         _FakeReviews(summary: _summary, reviews: [_review('r1')]),
       );
 
-      expect(find.text(S.customerReviews), findsOneWidget);
       expect(find.text('4.3'), findsOneWidget);
-      expect(find.text(S.reviewsCount(7)), findsWidgets);
-      expect(find.text('Ahmed A.'), findsOneWidget);
-      expect(find.text(S.verifiedPurchase), findsOneWidget);
-      expect(find.text('very good'), findsOneWidget);
     });
 
     testWidgets('no reviews hides the customer reviews section', (

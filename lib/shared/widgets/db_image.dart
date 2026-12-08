@@ -28,7 +28,7 @@ class DbImage extends StatelessWidget {
     this.memCacheHeight,
     this.borderRadius,
     this.iconSize = 24,
-  }) : fit = BoxFit.fill;
+  }) : fit = fit;
 
   /// Raw value from the database column. May be a URL, an asset path, or
   /// null/empty when the row carries no picture.
@@ -48,8 +48,15 @@ class DbImage extends StatelessWidget {
   final BorderRadiusGeometry? borderRadius;
   final double iconSize;
 
-  /// App-wide image presentation fills its allocated bounds.
-  static BoxFit fitFromName(String? name) => BoxFit.fill;
+  /// Reads the fit names stored in published design documents.
+  static BoxFit fitFromName(String? name) => switch (name) {
+    'cover' => BoxFit.cover,
+    'fill' => BoxFit.fill,
+    'fitWidth' => BoxFit.fitWidth,
+    'fitHeight' => BoxFit.fitHeight,
+    'scaleDown' => BoxFit.scaleDown,
+    _ => BoxFit.contain,
+  };
 
   /// The places a picture can sit in its space, with the names the database
   /// uses.
@@ -104,7 +111,7 @@ class DbImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = image?.trim() ?? '';
-    const displayFit = BoxFit.fill;
+    final displayFit = fit;
     Widget content;
     if (url.isEmpty) {
       content = _UnavailableDbImage(iconSize: iconSize);

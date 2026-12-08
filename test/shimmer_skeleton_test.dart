@@ -88,7 +88,7 @@ void main() {
       final delegate =
           grid.gridDelegate as SliverGridDelegateWithMaxCrossAxisExtent;
       expect(delegate.maxCrossAxisExtent, AppBreakpoints.productCardMaxWidth);
-      expect(delegate.childAspectRatio, ProductCard.cardAspectRatio);
+      expect(delegate.mainAxisExtent, ProductCard.cardHeight);
       // The same self-counting row the real grid uses: two cards at this width.
       expect(columnCount(find.byType(ProductCardSkeleton)), 2);
     });
@@ -135,9 +135,15 @@ void main() {
           ),
         );
         // The horizontal ListView builds only chips in its viewport.
-        expect(find.byType(CategoryCircleItemSkeleton), findsAtLeastNWidgets(5));
         expect(
-          tester.widget<ListView>(find.byType(ListView)).childrenDelegate.estimatedChildCount,
+          find.byType(CategoryCircleItemSkeleton),
+          findsAtLeastNWidgets(5),
+        );
+        expect(
+          tester
+              .widget<ListView>(find.byType(ListView))
+              .childrenDelegate
+              .estimatedChildCount,
           HomeCategoriesSkeleton.chipCount,
         );
         // One row of chips, and as tall as the row it stands in for: the page

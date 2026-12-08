@@ -208,19 +208,13 @@ void main() {
       );
       await tester.pump();
 
-      expect(ProductCard.cardAspectRatio, 0.60);
-      expect(
-        tester.widget<AspectRatio>(find.byType(AspectRatio)).aspectRatio,
-        ProductCard.cardAspectRatio,
-      );
+      expect(ProductCard.cardHeight, AppDimensions.productCardHeight);
       // The subtitle line shows the product category (Espresso's row
       // carries "Hot Coffee"), falling back to the description only when
       // the row has no category.
       expect(find.text('Hot Coffee'), findsOneWidget);
-      // Taller than the previous 0.75 card at the same width.
       final size = tester.getSize(find.byType(ProductCard));
-      expect(size.height, closeTo(170 / ProductCard.cardAspectRatio, 1));
-      expect(size.height, greaterThan(170 / 0.75));
+      expect(size.height, ProductCard.cardHeight);
     });
 
     testWidgets('grid delegate matches the card aspect ratio', (tester) async {
@@ -247,7 +241,7 @@ void main() {
       final delegate =
           sliver.gridDelegate as SliverGridDelegateWithMaxCrossAxisExtent;
       expect(delegate.maxCrossAxisExtent, AppBreakpoints.productCardMaxWidth);
-      expect(delegate.childAspectRatio, ProductCard.cardAspectRatio);
+      expect(delegate.mainAxisExtent, ProductCard.cardHeight);
 
       // Two cards share a phone row...
       expect(columnCount(find.byType(ProductCard)), 2);

@@ -14,10 +14,12 @@ import 'package:new_coffee/core/theme/typography.dart';
 const _output = 'test/screenshots/customer-ui-direction-preview-review.png';
 
 void main() {
+  setUpAll(_loadBrandFonts);
+
   testWidgets('capture brand-aligned customer flow concept', (tester) async {
-    await _loadBrandFonts();
     tester.view.physicalSize = const Size(1620, 900);
     tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -41,13 +43,15 @@ void main() {
     final boundary = tester.renderObject<RenderRepaintBoundary>(
       find.byKey(const Key('preview-board')),
     );
-    final image = await boundary.toImage(pixelRatio: 1);
-    final png = await image.toByteData(format: ui.ImageByteFormat.png);
-    File(_output).writeAsBytesSync(png!.buffer.asUint8List());
-    image.dispose();
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
-    tester.view.reset();
+    await tester.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 1);
+      try {
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        File(_output).writeAsBytesSync(png!.buffer.asUint8List());
+      } finally {
+        image.dispose();
+      }
+    });
     expect(
       layoutErrors.length,
       0,
