@@ -46,21 +46,24 @@ void main() {
     );
   });
 
-  test('subscription management role grants follow reference-data role seeds', () {
-    final referenceData = File(
-      'supabase${Platform.pathSeparator}migrations${Platform.pathSeparator}'
-      '137_reference_data.sql',
-    ).readAsStringSync();
-    final repair = File(
-      'supabase${Platform.pathSeparator}migrations${Platform.pathSeparator}'
-      '20261207192500_restore_subscription_management_role_grants.sql',
-    ).readAsStringSync();
-    expect(referenceData, contains("('branch_manager', 'مدير فرع'"));
-    expect(referenceData, contains("('manager',        'مدير عام'"));
-    expect(repair, contains("p.code = 'subscriptions.manage'"));
-    expect(repair, contains("r.code in ('manager', 'branch_manager')"));
-    expect(repair, contains('on conflict do nothing'));
-  });
+  test(
+    'subscription management role grants follow reference-data role seeds',
+    () {
+      final referenceData = File(
+        'supabase${Platform.pathSeparator}migrations${Platform.pathSeparator}'
+        '137_reference_data.sql',
+      ).readAsStringSync();
+      final repair = File(
+        'supabase${Platform.pathSeparator}migrations${Platform.pathSeparator}'
+        '20261207192500_restore_subscription_management_role_grants.sql',
+      ).readAsStringSync();
+      expect(referenceData, contains("('branch_manager', 'مدير فرع'"));
+      expect(referenceData, contains("('manager',        'مدير عام'"));
+      expect(repair, contains("p.code = 'subscriptions.manage'"));
+      expect(repair, contains("r.code in ('manager', 'branch_manager')"));
+      expect(repair, contains('on conflict do nothing'));
+    },
+  );
 
   test('subscription branch managers cannot use NULL as global scope', () {
     final migration = File(
@@ -73,16 +76,15 @@ void main() {
     );
     expect(
       migration,
-      contains('identity.can_manage_customer_product_subscription_branch(s.branch_id)'),
+      contains(
+        'identity.can_manage_customer_product_subscription_branch(s.branch_id)',
+      ),
     );
     expect(
       migration,
       contains("v_role_code = 'branch_manager' and new.branch_id is null"),
     );
-    expect(
-      migration,
-      contains("branch managers require an assigned branch"),
-    );
+    expect(migration, contains("branch managers require an assigned branch"));
   });
 
   test('only owner and global manager retain all-branch role scope', () {
@@ -96,15 +98,21 @@ void main() {
     );
     expect(
       migration,
-      contains("r.code = 'owner' or (r.code = 'manager' and sr.branch_id is null)"),
+      contains(
+        "r.code = 'owner' or (r.code = 'manager' and sr.branch_id is null)",
+      ),
     );
     expect(
       migration,
-      contains("new.branch_id is null and v_role_code not in ('owner', 'manager')"),
+      contains(
+        "new.branch_id is null and v_role_code not in ('owner', 'manager')",
+      ),
     );
     expect(
       migration,
-      contains('only owners and global managers may have an all-branch assignment'),
+      contains(
+        'only owners and global managers may have an all-branch assignment',
+      ),
     );
   });
 
@@ -120,7 +128,10 @@ void main() {
     expect(migration, contains("identity.has_permission('orders.read')"));
     expect(migration, contains('identity.can_manage_branch(o.branch_id)'));
     expect(migration, contains('coupon_redemptions.order_id'));
-    expect(migration, contains('create policy coupon_redemptions_select_staff'));
+    expect(
+      migration,
+      contains('create policy coupon_redemptions_select_staff'),
+    );
   });
 
   test('fixed brand seed precedes dependent branch seed', () {
@@ -170,14 +181,18 @@ void main() {
     },
   );
 
-  test('verified phone migration patches the POS query after migration 299 wraps it', () {
+  test('verified phone is read from Auth and gated at checkout', () {
     final wrapper = File(
       'supabase${Platform.pathSeparator}migrations${Platform.pathSeparator}'
       '299_admin_pos_search_local_phone.sql',
     ).readAsStringSync();
+    final pos = File(
+      'supabase${Platform.pathSeparator}migrations${Platform.pathSeparator}'
+      '306_pos_customer_search_helper_forward.sql',
+    ).readAsStringSync();
     final phone = File(
       'supabase${Platform.pathSeparator}migrations${Platform.pathSeparator}'
-      '20261126161000_mandatory_verified_customer_phone.sql',
+      '20261208141126_enforce_verified_auth_phone_for_checkout.sql',
     ).readAsStringSync();
     expect(wrapper, contains('rename to admin_pos_customers_raw'));
     expect(
@@ -185,12 +200,53 @@ void main() {
       contains('return public.admin_pos_customers_raw(v_term, p_limit)'),
     );
     expect(
-      phone,
-      contains("'public.admin_pos_customers_raw(text,integer)'::regprocedure"),
+      pos,
+      contains('u.phone_confirmed_at IS NOT NULL AND p.phone = u.phone'),
     );
+    expect(phone, contains('SELECT EXISTS'));
+    expect(phone, contains('FROM auth.users AS u'));
+    expect(phone, contains('u.phone_confirmed_at IS NOT NULL'));
+    expect(phone, contains('identity.current_customer_phone_verified()'));
+    expect(phone, contains("raise exception ''verified phone required''"));
+    final compatibility = File(
+      'supabase${Platform.pathSeparator}migrations${Platform.pathSeparator}'
+      '20261126161000_mandatory_verified_customer_phone.sql',
+    ).readAsStringSync();
+    expect(compatibility, contains(r'DO $compatibility$'));
+    expect(compatibility, isNot(contains('CREATE TRIGGER')));
+    expect(compatibility, isNot(contains('ALTER TABLE auth.users')));
+
+    final legacyCheckout = File(
+      'supabase${Platform.pathSeparator}migrations${Platform.pathSeparator}'
+      '20261208144700_enforce_verified_phone_on_legacy_checkout.sql',
+    ).readAsStringSync();
+    expect(legacyCheckout, contains("orders.place_order(uuid,text,text,uuid,text,text,uuid)"));
+    expect(legacyCheckout, contains('public.place_order(uuid,text,text,uuid,text,text,uuid)'));
+    expect(legacyCheckout, contains('Legacy checkout definition changed since preflight'));
+    expect(legacyCheckout, contains('identity.current_customer_phone_verified()'));
+    expect(legacyCheckout, contains('orders.place_order_unlimited('));
     expect(
-      phone,
-      contains('p.phone_verified_at is not null and not p.is_blacklisted'),
+      legacyCheckout.indexOf('IF NOT identity.current_customer_phone_verified()'),
+      greaterThan(legacyCheckout.indexOf('RETURN QUERY SELECT v_existing.id')),
+      reason: 'valid idempotent replays must return before phone enforcement',
     );
+  });
+
+  test('exposed catalog search is limited to backend roles', () {
+    final migration = File(
+      'supabase${Platform.pathSeparator}migrations${Platform.pathSeparator}'
+      '20261208142349_restrict_exposed_catalog_search_rpc_to_service_role.sql',
+    ).readAsStringSync();
+    expect(
+      migration,
+      contains('REVOKE ALL ON FUNCTION catalog.search_products'),
+    );
+    expect(migration, contains('FROM PUBLIC, anon, authenticated'));
+    expect(migration, contains('TO service_role'));
+    expect(
+      migration,
+      contains('Catalog search definition changed since preflight'),
+    );
+    expect(migration, contains('Unexpected catalog search ACL after repair'));
   });
 }

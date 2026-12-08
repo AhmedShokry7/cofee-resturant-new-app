@@ -73,7 +73,7 @@ const Map<String, String> knownSkippedFiles = <String, String>{
   'legacy_20261108110113_232_ai_conversation_training.sql':
       '232_ai_conversation_training.sql',
   'legacy_20261126161000_mandatory_verified_customer_phone.sql':
-      '20261126161000_mandatory_verified_customer_phone.sql',
+      '20261208141126_enforce_verified_auth_phone_for_checkout.sql',
   'legacy_20261130280000_admin_assistant_delivery_zone_update.sql':
       '20261130280000_admin_assistant_delivery_zone_update.sql',
   'legacy_20261201050000_admin_ai_execution_receipts.sql':

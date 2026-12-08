@@ -2199,30 +2199,10 @@ async function handleRequestInternal(
 ): Promise<Response> {
   const providerStatusWrites: Promise<void>[] = [];
   const freeOnly = deps.env("AI_FREE_ONLY")?.trim().toLowerCase() === "true";
-  // A health check: which providers are configured, without their keys.
+  // Keep public liveness responses generic; provider endpoints and model IDs
+  // are private operational settings and must not be disclosed anonymously.
   if (req.method === "GET") {
-    const config = await deps.loadRuntimeConfig?.() ?? null;
-    const configured = providerFromAdminConfig(config, "customer");
-    const selected = config?.use_customer_key === true;
-    const candidates = !config || config.enabled
-      ? selected
-        ? configured ? [configured] : []
-        : configured
-        ? [configured]
-        : deps.providers()
-      : [];
-    const healthProviders = freeOnly
-      ? freeInferenceProviders(candidates, deps.env)
-      : candidates;
-    const providers = healthProviders.map((provider) => ({
-      name: provider.name,
-      baseUrl: provider.baseUrl,
-      model: provider.model,
-    }));
-    return jsonResponse(
-      { ok: providers.length > 0, providers },
-      providers.length > 0 ? 200 : 503,
-    );
+    return jsonResponse({ ok: true });
   }
 
   if (req.method !== "POST") {

@@ -38,13 +38,18 @@ http.Response _json(Object body, int status, http.Request request) =>
       headers: {'content-type': 'application/json'},
     );
 
-Map<String, dynamic> _user({bool confirmed = true}) => {
+Map<String, dynamic> _user({
+  bool confirmed = true,
+  String? phone,
+  bool phoneConfirmed = false,
+}) => {
   'id': _uid,
   'aud': 'authenticated',
   'role': 'authenticated',
   'email': _email,
   'email_confirmed_at': confirmed ? '2026-01-01T00:00:00Z' : null,
-  'phone': '',
+  'phone': phone ?? '',
+  'phone_confirmed_at': phoneConfirmed ? '2026-01-02T00:00:00Z' : null,
   'user_metadata': {'full_name': 'Ahmed'},
   'app_metadata': {
     'provider': 'email',
@@ -54,7 +59,11 @@ Map<String, dynamic> _user({bool confirmed = true}) => {
   'created_at': '2026-01-01T00:00:00Z',
 };
 
-Map<String, dynamic> _session({bool confirmed = true}) => {
+Map<String, dynamic> _session({
+  bool confirmed = true,
+  String? phone,
+  bool phoneConfirmed = false,
+}) => {
   'access_token': 'test-access-token',
   'token_type': 'bearer',
   'expires_in': 3600,
@@ -62,7 +71,11 @@ Map<String, dynamic> _session({bool confirmed = true}) => {
       DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/
       1000,
   'refresh_token': 'test-refresh-token',
-  'user': _user(confirmed: confirmed),
+  'user': _user(
+    confirmed: confirmed,
+    phone: phone,
+    phoneConfirmed: phoneConfirmed,
+  ),
 };
 
 Map<String, dynamic> _identities() => {
@@ -81,6 +94,7 @@ SupabaseClient _client({
   required List<String> seen,
   required bool signupReturnsSession,
   required bool hasCustomerRow,
+  String? confirmedPhone,
   void Function(Map<String, dynamic> data)? onSignup,
 }) {
   return SupabaseClient(
@@ -96,7 +110,14 @@ SupabaseClient _client({
       final path = request.url.path;
       seen.add(path);
       if (path.endsWith('/auth/v1/token')) {
-        return _json(_session(), 200, request);
+        return _json(
+          _session(
+            phone: confirmedPhone,
+            phoneConfirmed: confirmedPhone != null,
+          ),
+          200,
+          request,
+        );
       }
       if (path.endsWith('/auth/v1/signup')) {
         final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -110,7 +131,11 @@ SupabaseClient _client({
         );
       }
       if (path.endsWith('/auth/v1/user')) {
-        return _json(_user(), 200, request);
+        return _json(
+          _user(phone: confirmedPhone, phoneConfirmed: confirmedPhone != null),
+          200,
+          request,
+        );
       }
       if (path.endsWith('/auth/v1/logout')) {
         return _json({}, 200, request);
@@ -233,6 +258,32 @@ void main() {
       expect(await SharedPref.getValue(key: _profileCacheKey), isNotEmpty);
     });
   });
+
+  test(
+    'confirmed phone identity comes from Auth, not a profile mirror',
+    () async {
+      final seen = <String>[];
+      final client = _client(
+        seen: seen,
+        signupReturnsSession: true,
+        hasCustomerRow: true,
+        confirmedPhone: '+966501234567',
+      );
+      SupabaseService.debugSetClient(client);
+      final repository = SupabaseAuthRepository();
+
+      final signedIn = await repository.signIn(
+        email: _email,
+        password: 'secret123',
+      );
+      final current = await repository.currentUser();
+
+      expect(signedIn.phoneVerified, isTrue);
+      expect(current?.phone, '+966501234567');
+      expect(current?.phoneVerified, isTrue);
+      expect(seen.any((path) => path.contains('/rest/v1/profiles')), isTrue);
+    },
+  );
 
   group('the password reset screen', () {
     test('refuses a session that was simply already signed in', () async {

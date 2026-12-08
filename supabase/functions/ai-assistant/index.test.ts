@@ -569,6 +569,31 @@ function deps(overrides: Overrides = {}) {
   };
 }
 
+Deno.test("public health response does not disclose provider configuration", async () => {
+  let runtimeConfigReads = 0;
+  const fixture = deps({
+    providers: () => [provider()],
+    loadRuntimeConfig: async () => {
+      runtimeConfigReads++;
+      return {
+        enabled: true,
+        use_customer_key: false,
+        customer_base_url: "https://private-provider.example/v1",
+        customer_model: "private-model-id",
+      } as never;
+    },
+  });
+  const response = await handleRequest(
+    new Request("https://function.test/", { method: "GET" }),
+    fixture.deps,
+    "health-regression-test",
+  );
+
+  assertEquals(response.status, 200);
+  assertEquals(await response.json(), { ok: true });
+  assertEquals(runtimeConfigReads, 0);
+});
+
 function postRequest(
   body: unknown = { messages: [{ role: "user", content: "hello" }] },
   headers: Record<string, string> = {},

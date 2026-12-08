@@ -1,5 +1,31 @@
 # Release blockers — 2026-11-30
 
+## Current status update — 2026-12-08
+
+The table below is a historical snapshot and must not be read as current
+status. Current backend/integration classifications are in
+[`BACKEND_INTEGRATION_HANDOFF_20261208.md`](BACKEND_INTEGRATION_HANDOFF_20261208.md).
+
+| Historical ID | Current classification |
+|---|---|
+| AUD-001 duplicate migration versions | Closed for the current clean-install chain; live ledger has 450 direct rows / 445 CLI-parseable rows. Historical name/body provenance differences remain documented. |
+| AUD-002 Customer final tests | Deferred until backend + Customer + Admin integration; comprehensive run occurs once afterward. |
+| AUD-003 Admin analyzer/browser verification | Deferred until integration; UI-only visual review remains with the Admin workstream. |
+| AUD-004 Delivery Zones | Backend schema, authorization, and status repairs are applied and verified; authenticated end-to-end workflow remains for the post-integration run. |
+| AUD-005 Android package/signing identity | External owner decision remains. |
+| AUD-006 iOS build/signing | Requires an approved macOS/Xcode environment and owner configuration. |
+| AUD-007 Moyasar test environment | External test credentials/mode remain unavailable; provider actions stay mocked. |
+| AUD-008 Backup/recovery | Archive and Storage bytes are integrity-verified; complete isolated restore remains unproven. Owner accepted this residual risk for authorized non-destructive migrations; it remains an operational readiness gap. |
+| AUD-009 end-to-end workflows | Deferred until all three workstreams are integrated; no real customer/provider operations used. |
+| AUD-010 Admin visual golden | Owned by the isolated visual workstream. |
+| AUD-011 emulator/device journey | Environment-dependent and deferred to final verification. |
+| AUD-012 map/geocoding provider | Provider/terms decision remains external; attribution code is present. |
+
+The legacy authenticated `public.place_order` phone-verification bypass found
+during this closure was fixed by migration `20261208144700`. The migration is
+ledgered, and live postconditions confirm the Auth check, replay ordering,
+preserved grants and pinned security attributes. No business rows changed.
+
 | ID | Severity | Scope | Evidence | Required closeout | Owner action |
 |---|---|---|---|---|---|
 | AUD-001 | P0 | Database/migrations | Customer suite `migration_chain_test.dart` fails because local versions 222/223/262/263 collide; Phase 4 report records 360 local files and 329 TEST ledger rows | Obtain restorable snapshot and isolated database; replay/reconcile full chain; compare schema and ledger before any TEST repair | Yes: approve/provide isolated DB and restore point |

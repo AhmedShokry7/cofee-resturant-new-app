@@ -495,40 +495,24 @@ class SupabaseAuthRepository
         id: cached.id,
         name: cached.name,
         email: user.email,
-        phone:
-            user.phoneConfirmedAt != null &&
-                cached.phoneVerified &&
-                cached.phone == user.phone
-            ? user.phone
-            : null,
-        phoneVerified:
-            user.phoneConfirmedAt != null &&
-            cached.phoneVerified &&
-            cached.phone == user.phone,
+        phone: user.phoneConfirmedAt != null ? user.phone : null,
+        phoneVerified: user.phoneConfirmedAt != null,
       );
     }
     final domain = _toDomain(user);
     try {
       final row = await _client
           .from('profiles')
-          .select('phone, phone_verified_at, full_name')
+          .select('full_name')
           .eq('id', user.id)
           .maybeSingle();
-      final phone = row?['phone']?.toString();
-      final verifiedAt = row?['phone_verified_at'];
-      final isVerified =
-          user.phoneConfirmedAt != null &&
-          verifiedAt != null &&
-          phone == user.phone;
-      final result = isVerified
-          ? AuthUser(
-              id: domain.id,
-              name: row?['full_name']?.toString() ?? domain.name,
-              email: domain.email,
-              phone: phone,
-              phoneVerified: true,
-            )
-          : domain;
+      final result = AuthUser(
+        id: domain.id,
+        name: row?['full_name']?.toString() ?? domain.name,
+        email: domain.email,
+        phone: domain.phone,
+        phoneVerified: domain.phoneVerified,
+      );
       await _cacheProfile(result);
       return result;
     } catch (_) {
@@ -576,21 +560,18 @@ class SupabaseAuthRepository
     try {
       final row = await _client
           .from('profiles')
-          .select('phone, full_name')
+          .select('full_name')
           .eq('id', user.id)
           .maybeSingle();
       final domain = _toDomain(user);
-      final phone = row?['phone']?.toString();
       final name = row?['full_name']?.toString();
       await _cacheProfile(
         AuthUser(
           id: domain.id,
           name: (name != null && name.isNotEmpty) ? name : domain.name,
           email: domain.email,
-          phone: user.phoneConfirmedAt != null && phone == user.phone
-              ? phone
-              : null,
-          phoneVerified: user.phoneConfirmedAt != null && phone == user.phone,
+          phone: domain.phone,
+          phoneVerified: domain.phoneVerified,
         ),
       );
     } catch (_) {}

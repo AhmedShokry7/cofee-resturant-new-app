@@ -1,16 +1,23 @@
--- MANUAL OWNER EXECUTION PACKET
+-- SUPERSEDED HISTORICAL PACKET — DO NOT EXECUTE.
+-- The checkout phone-verification requirement now uses the supported
+-- Auth-backed function in migration
+-- 20261208141126_enforce_verified_auth_phone_for_checkout.sql. No Auth-owned
+-- trigger, index, or Support execution is required for checkout enforcement.
+-- This file is retained only as an audit artifact for the abandoned mirror
+-- design; its preflight reflects an obsolete implementation.
+--
+-- MANUAL OWNER EXECUTION PACKET (SUPERSEDED)
 -- Migration: 20261126161000_mandatory_verified_customer_phone.sql
 -- Target: existing Supabase project webzzasosevzymftgszn / production.
 --
--- SUPPORTED EXECUTION PATH:
+-- Historical execution-path assessment:
 -- Supabase docs state Dashboard SQL Editor queries run as database role
 -- postgres. The linked production postgres role is not superuser, does not own
 -- auth.users (owner: supabase_auth_admin), and cannot SET ROLE to that owner.
 -- Therefore this packet MUST NOT be run from the Dashboard SQL Editor or the
 -- current direct postgres connection. Ask Supabase Support / an authorized
 -- managed-database operator to execute this packet in the existing project
--- using a supported owner-equivalent context for auth.users and the app-owned
--- objects. Do not change ownership or grant role membership to make it work.
+-- the Auth-owned objects. That path is not used by the current implementation.
 --
 -- This is one atomic transaction. Preconditions fail before any DDL. The
 -- migration only changes schema/code; it does not update existing profile,
