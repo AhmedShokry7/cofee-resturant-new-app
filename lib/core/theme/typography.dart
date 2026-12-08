@@ -51,6 +51,8 @@ abstract final class AppFontSizes {
   static const double size32 = 32;
   static const double size36 = 36;
   static const double size40 = 40;
+  static const double size45 = 45;
+  static const double size57 = 57;
 }
 
 /// Line heights. Arabic descends and ascends further than Latin, so running
@@ -63,6 +65,9 @@ abstract final class AppTextHeights {
   /// A single line: numbers, marks, button labels.
   static const double tight = 1.15;
 
+  /// Legacy editorial question line box, retained for Classic only.
+  static const double editorialQuestion = 1.2;
+
   /// Headings and titles.
   static const double heading = 1.3;
 
@@ -72,9 +77,55 @@ abstract final class AppTextHeights {
   /// Long passages - the privacy policy and help articles.
   static const double article = 1.75;
 
+  /// Classic leading for published legal-copy blocks.
+  static const double legalDocument = 1.6;
+
   /// A glyph that fills a fixed pill or badge, where any leading at all would
   /// push the pill open.
   static const double inset = 1.0;
+
+  /// Material 3 role metrics expressed as line-height multipliers. The bundled
+  /// Arabic face keeps the reference line boxes without clipping its glyphs.
+  static const double m3DisplayLarge = 64 / 57;
+  static const double m3DisplayMedium = 52 / 45;
+  static const double m3DisplaySmall = 44 / 36;
+  static const double m3HeadlineLarge = 40 / 32;
+  static const double m3HeadlineMedium = 36 / 28;
+  static const double m3HeadlineSmall = 32 / 24;
+  static const double m3TitleLarge = 28 / 22;
+  static const double m3TitleMedium = 24 / 16;
+  static const double m3TitleSmall = 20 / 14;
+  static const double m3BodyLarge = 24 / 16;
+  static const double m3BodyMedium = 20 / 14;
+  static const double m3BodySmall = 16 / 12;
+  static const double m3LabelLarge = 20 / 14;
+  static const double m3LabelMedium = 16 / 12;
+  static const double m3LabelSmall = 16 / 11;
+}
+
+/// Supported numeric bounds for remote text styling. These are renderer
+/// constraints, not additional typography roles; existing Theme Studio values
+/// inside the range keep rendering unchanged.
+abstract final class AppTypographyConstraints {
+  const AppTypographyConstraints._();
+
+  static const double minimumRemoteFontSize = 8;
+  static const double maximumRemoteFontSize = 72;
+  static const double minimumRemoteLineHeight = 1;
+  static const double maximumRemoteLineHeight = 3;
+
+  static double? fontSize(double? value) =>
+      value?.clamp(minimumRemoteFontSize, maximumRemoteFontSize).toDouble();
+
+  static double? lineHeight(double? value) =>
+      value?.clamp(minimumRemoteLineHeight, maximumRemoteLineHeight).toDouble();
+
+  static double? letterSpacing(double? value) => value
+      ?.clamp(
+        AppLetterSpacings.m3DisplayLarge,
+        AppLetterSpacings.verificationCode,
+      )
+      .toDouble();
 }
 
 /// Letter spacing, for the few labels that need air between the glyphs.
@@ -91,6 +142,21 @@ abstract final class AppLetterSpacings {
 
   /// Tracking for one-time codes displayed in a monospaced-looking row.
   static const double verificationCode = 10.0;
+
+  /// Material 3 text-role tracking (in logical pixels).
+  static const double m3DisplayLarge = -0.25;
+  static const double m3DisplayMedium = 0;
+  static const double m3DisplaySmall = 0;
+  static const double m3Headline = 0;
+  static const double m3TitleLarge = 0;
+  static const double m3TitleMedium = 0.15;
+  static const double m3TitleSmall = 0.1;
+  static const double m3BodyLarge = 0.5;
+  static const double m3BodyMedium = 0.25;
+  static const double m3BodySmall = 0.4;
+  static const double m3LabelLarge = 0.1;
+  static const double m3LabelMedium = 0.5;
+  static const double m3LabelSmall = 0.5;
 }
 
 /// The ready-made text styles: weight and size from [AppFontWeights] and
@@ -313,6 +379,119 @@ TextTheme buildTextTheme(Color onSurface) {
       AppFontSizes.size10,
       AppFontWeights.medium,
       AppTextHeights.tight,
+    ),
+  );
+}
+
+/// Material 3 typography roles, using the app's bundled Arabic-first family.
+///
+/// The larger display roles are intentionally allowed to wrap and grow with
+/// the system text scaler. Callers must avoid fixed-height text containers.
+TextTheme buildMaterial3TextTheme(Color onSurface) {
+  TextStyle style(
+    double size,
+    FontWeight weight,
+    double height,
+    double letterSpacing,
+  ) => TextStyle(
+    color: onSurface,
+    fontFamily: AppFontFamily.primary,
+    fontSize: size,
+    fontWeight: weight,
+    height: height,
+    letterSpacing: letterSpacing,
+  );
+
+  return TextTheme(
+    displayLarge: style(
+      AppFontSizes.size57,
+      AppFontWeights.regular,
+      AppTextHeights.m3DisplayLarge,
+      AppLetterSpacings.m3DisplayLarge,
+    ),
+    displayMedium: style(
+      AppFontSizes.size45,
+      AppFontWeights.regular,
+      AppTextHeights.m3DisplayMedium,
+      AppLetterSpacings.m3DisplayMedium,
+    ),
+    displaySmall: style(
+      AppFontSizes.size36,
+      AppFontWeights.regular,
+      AppTextHeights.m3DisplaySmall,
+      AppLetterSpacings.m3DisplaySmall,
+    ),
+    headlineLarge: style(
+      AppFontSizes.size32,
+      AppFontWeights.regular,
+      AppTextHeights.m3HeadlineLarge,
+      AppLetterSpacings.m3Headline,
+    ),
+    headlineMedium: style(
+      AppFontSizes.size28,
+      AppFontWeights.regular,
+      AppTextHeights.m3HeadlineMedium,
+      AppLetterSpacings.m3Headline,
+    ),
+    headlineSmall: style(
+      AppFontSizes.size24,
+      AppFontWeights.regular,
+      AppTextHeights.m3HeadlineSmall,
+      AppLetterSpacings.m3Headline,
+    ),
+    titleLarge: style(
+      AppFontSizes.size22,
+      AppFontWeights.regular,
+      AppTextHeights.m3TitleLarge,
+      AppLetterSpacings.m3TitleLarge,
+    ),
+    titleMedium: style(
+      AppFontSizes.size16,
+      AppFontWeights.medium,
+      AppTextHeights.m3TitleMedium,
+      AppLetterSpacings.m3TitleMedium,
+    ),
+    titleSmall: style(
+      AppFontSizes.size14,
+      AppFontWeights.medium,
+      AppTextHeights.m3TitleSmall,
+      AppLetterSpacings.m3TitleSmall,
+    ),
+    bodyLarge: style(
+      AppFontSizes.size16,
+      AppFontWeights.regular,
+      AppTextHeights.m3BodyLarge,
+      AppLetterSpacings.m3BodyLarge,
+    ),
+    bodyMedium: style(
+      AppFontSizes.size14,
+      AppFontWeights.regular,
+      AppTextHeights.m3BodyMedium,
+      AppLetterSpacings.m3BodyMedium,
+    ),
+    bodySmall: style(
+      AppFontSizes.size12,
+      AppFontWeights.regular,
+      AppTextHeights.m3BodySmall,
+      AppLetterSpacings.m3BodySmall,
+    ),
+    labelLarge: style(
+      AppFontSizes.size14,
+      AppFontWeights.medium,
+      AppTextHeights.m3LabelLarge,
+      AppLetterSpacings.m3LabelLarge,
+    ),
+    labelMedium: style(
+      AppFontSizes.size12,
+      AppFontWeights.medium,
+      AppTextHeights.m3LabelMedium,
+      AppLetterSpacings.m3LabelMedium,
+    ),
+    labelSmall: style(
+      AppFontSizes.size11,
+      AppFontWeights.medium,
+      AppTextHeights.m3LabelSmall,
+      AppLetterSpacings.m3LabelSmall,
     ),
   );
 }

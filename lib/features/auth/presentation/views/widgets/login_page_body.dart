@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
@@ -136,8 +136,9 @@ class _LoginPageBodyState extends State<LoginPageBody> {
                         Text(
                           subtitle?.text ?? S.welcomeBackSubtitle,
                           textAlign: TextAlign.center,
-                          style: AppFonts.regular14(context)
-                              .copyWith(color: AppColor.greyColor),
+                          style: AppFonts.regular14(
+                            context,
+                          ).copyWith(color: context.customerOnSurfaceVariant),
                         ),
                       SizedBox(height: AuthSpacings.headerGap),
                       CustomTextFormField(
@@ -167,7 +168,7 @@ class _LoginPageBodyState extends State<LoginPageBody> {
                           child: Text(
                             S.forgotPasswordQ,
                             style: AppFonts.regular12(context).copyWith(
-                              color: AppColor.primaryColor,
+                              color: context.customerPrimary,
                               decoration: TextDecoration.underline,
                             ),
                           ),

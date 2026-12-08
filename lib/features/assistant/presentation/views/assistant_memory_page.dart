@@ -1,6 +1,7 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -68,6 +69,20 @@ class _AssistantMemoryView extends StatelessWidget {
             );
           }
           final cubit = context.read<AssistantMemoryCubit>();
+          if (state.loadFailed) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(state.errorMessage ?? S.tryAgainLater),
+                  CustomTextButton(
+                    onPressed: cubit.load,
+                    child: Text(S.tryAgain),
+                  ),
+                ],
+              ),
+            );
+          }
           return ListView(
             padding: EdgeInsets.all(AppSpacing.md),
             children: [
@@ -75,6 +90,14 @@ class _AssistantMemoryView extends StatelessWidget {
                 S.assistantMemorySubtitle,
                 style: AppFonts.regular14(context),
               ),
+              if (state.errorMessage != null) ...[
+                SizedBox(height: AppSpacing.sm),
+                Text(
+                  state.errorMessage!,
+                  style: AppFonts.regular14(context)
+                      .copyWith(color: context.customerError),
+                ),
+              ],
               SizedBox(height: AppSpacing.md),
               SwitchListTile.adaptive(
                 value: state.consent.memoryEnabled,
@@ -98,7 +121,7 @@ class _AssistantMemoryView extends StatelessWidget {
                 subtitle: Text(
                   S.assistantWebSearchNote,
                   style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.greyColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                 ),
                 contentPadding: EdgeInsets.zero,
               ),
@@ -127,7 +150,7 @@ class _AssistantMemoryView extends StatelessWidget {
                     label: 'assistantMemoryDeleteAll',
                   ),
                   style: TextButton.styleFrom(
-                    foregroundColor: AppColor.errorColor,
+                    foregroundColor: context.customerError,
                   ),
                 ),
             ],
@@ -179,6 +202,13 @@ class _AssistantMemoryView extends StatelessWidget {
     );
     if (confirmed != true) return;
     await cubit.eraseAll();
+    if (!context.mounted) return;
+    if (cubit.state.errorMessage != null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(cubit.state.errorMessage!)),
+      );
+      return;
+    }
     messenger.showSnackBar(
       SnackBar(
         content: DesignText(

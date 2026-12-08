@@ -2,7 +2,7 @@
   "sites": [
     {
       "file": "lib/core/services/supabase_service.dart",
-      "line": 123,
+      "line": 126,
       "component": "SupabaseService",
       "kind": "duration constant/timer",
       "value": "const Duration(seconds: 2)",
@@ -28,6 +28,15 @@
       "tokenized": false
     },
     {
+      "file": "lib/features/assistant/data/assistant_server_memory.dart",
+      "line": 230,
+      "component": "ServerAssistantMemoryStore",
+      "kind": "duration constant/timer",
+      "value": "const Duration(seconds: 20)",
+      "resolved_value": "const Duration(seconds: 20) (20)",
+      "tokenized": false
+    },
+    {
       "file": "lib/features/assistant/data/llm/llm_config.dart",
       "line": 23,
       "component": "LlmConfig",
@@ -46,8 +55,24 @@
       "tokenized": false
     },
     {
+      "file": "lib/features/assistant/presentation/views/widgets/assistant_bubbles.dart",
+      "line": 55,
+      "component": "_AssistantTypingBubbleState",
+      "kind": "motion token use",
+      "value": "MotionTokens.assistantTypingCycle",
+      "tokenized": true
+    },
+    {
+      "file": "lib/features/assistant/presentation/views/widgets/assistant_bubbles.dart",
+      "line": 73,
+      "component": "_AssistantTypingBubbleState",
+      "kind": "motion token use",
+      "value": "MotionTokens.assistantTypingCycle",
+      "tokenized": true
+    },
+    {
       "file": "lib/features/auth/data/repositories/supabase_auth_repository.dart",
-      "line": 42,
+      "line": 45,
       "component": "SupabaseAuthRepository",
       "kind": "duration constant/timer",
       "value": "const Duration(seconds: 20)",
@@ -56,7 +81,7 @@
     },
     {
       "file": "lib/features/cart/presentation/views/cart_page.dart",
-      "line": 40,
+      "line": 44,
       "component": "CartPage",
       "kind": "motion token use",
       "value": "MotionTokens.messageHold",
@@ -64,15 +89,39 @@
     },
     {
       "file": "lib/features/cart/presentation/views/cart_page.dart",
-      "line": 82,
+      "line": 86,
       "component": "CartPage",
       "kind": "motion token use",
       "value": "MotionTokens.messageHold",
       "tokenized": true
     },
     {
+      "file": "lib/features/checkout/presentation/views/payment_success_page.dart",
+      "line": 142,
+      "component": "_PaymentSuccessMark",
+      "kind": "motion token use",
+      "value": "MotionTokens.successReveal",
+      "tokenized": true
+    },
+    {
+      "file": "lib/features/checkout/presentation/views/payment_success_page.dart",
+      "line": 146,
+      "component": "_PaymentSuccessMark",
+      "kind": "motion token use",
+      "value": "MotionTokens.overshootCurve",
+      "tokenized": true
+    },
+    {
+      "file": "lib/features/checkout/presentation/views/payment_success_page.dart",
+      "line": 147,
+      "component": "_PaymentSuccessMark",
+      "kind": "motion token use",
+      "value": "MotionTokens.entranceCurve",
+      "tokenized": true
+    },
+    {
       "file": "lib/features/checkout/presentation/views/widgets/address_tile.dart",
-      "line": 56,
+      "line": 57,
       "component": "AddressTile",
       "kind": "motion token use",
       "value": "MotionTokens.stateChange",
@@ -80,7 +129,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/payment_method_page_body.dart",
-      "line": 170,
+      "line": 174,
       "component": "_SavedCardRow",
       "kind": "motion token use",
       "value": "MotionTokens.stateChange",
@@ -88,7 +137,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/payment_option_tile.dart",
-      "line": 40,
+      "line": 41,
       "component": "PaymentOptionTile",
       "kind": "motion token use",
       "value": "MotionTokens.stateChange",
@@ -105,7 +154,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/event_request_form_page.dart",
-      "line": 81,
+      "line": 84,
       "component": "_EventRequestFormPageState",
       "kind": "duration constant/timer",
       "value": "const Duration(days: 366)",
@@ -114,7 +163,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/event_request_form_page.dart",
-      "line": 124,
+      "line": 127,
       "component": "_EventRequestFormPageState",
       "kind": "duration constant/timer",
       "value": "const Duration(milliseconds: 350)",
@@ -123,7 +172,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/event_request_form_page.dart",
-      "line": 176,
+      "line": 179,
       "component": "_EventRequestFormPageState",
       "kind": "duration constant/timer",
       "value": "const Duration(days: 1)",
@@ -132,7 +181,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/event_request_form_page.dart",
-      "line": 416,
+      "line": 419,
       "component": "_EventRequestFormPageState",
       "kind": "duration constant/timer",
       "value": "const Duration(days: 365)",
@@ -141,7 +190,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
-      "line": 27,
+      "line": 28,
       "component": "_ReservationFormPageState",
       "kind": "duration constant/timer",
       "value": "const Duration(days: 1)",
@@ -150,7 +199,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
-      "line": 122,
+      "line": 123,
       "component": "_ReservationFormPageState",
       "kind": "duration constant/timer",
       "value": "const Duration(days: 1)",
@@ -159,7 +208,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
-      "line": 467,
+      "line": 521,
       "component": "_ReservationFormPageState",
       "kind": "duration constant/timer",
       "value": "const Duration(days: 365)",
@@ -194,15 +243,15 @@
     },
     {
       "file": "lib/features/home/presentation/views/widgets/banner_dots.dart",
-      "line": 24,
+      "line": 25,
       "component": "BannerDots",
       "kind": "motion token use",
-      "value": "MotionTokens.dotMorph",
+      "value": "MotionTokens.contentMorph",
       "tokenized": true
     },
     {
       "file": "lib/features/home/presentation/views/widgets/banner_dots.dart",
-      "line": 25,
+      "line": 26,
       "component": "BannerDots",
       "kind": "motion token use",
       "value": "MotionTokens.entranceCurve",
@@ -251,6 +300,15 @@
       "tokenized": false
     },
     {
+      "file": "lib/features/loyalty/presentation/views/widgets/reward_card.dart",
+      "line": 133,
+      "component": "RewardCard",
+      "kind": "duration constant/timer",
+      "value": "const Duration(milliseconds: 160)",
+      "resolved_value": "const Duration(milliseconds: 160) (160)",
+      "tokenized": false
+    },
+    {
       "file": "lib/features/menu/data/repositories/product_repository.dart",
       "line": 82,
       "component": "ProductRepository",
@@ -261,7 +319,7 @@
     },
     {
       "file": "lib/features/menu/data/repositories/supabase_product_repository.dart",
-      "line": 858,
+      "line": 860,
       "component": "SupabaseProductRepository",
       "kind": "duration constant/timer",
       "value": "const Duration(days: 30)",
@@ -278,8 +336,56 @@
       "tokenized": false
     },
     {
+      "file": "lib/features/menu/presentation/views/widgets/product_card.dart",
+      "line": 435,
+      "component": "_QuantityStepper",
+      "kind": "motion token use",
+      "value": "MotionTokens.stateChange",
+      "tokenized": true
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_card.dart",
+      "line": 438,
+      "component": "_QuantityStepper",
+      "kind": "motion token use",
+      "value": "MotionTokens.easeOutCurve",
+      "tokenized": true
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_card.dart",
+      "line": 439,
+      "component": "_QuantityStepper",
+      "kind": "motion token use",
+      "value": "MotionTokens.easeInCurve",
+      "tokenized": true
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_favorite_button.dart",
+      "line": 87,
+      "component": "_FavoriteVisual",
+      "kind": "motion token use",
+      "value": "MotionTokens.stateChange",
+      "tokenized": true
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_favorite_button.dart",
+      "line": 88,
+      "component": "_FavoriteVisual",
+      "kind": "motion token use",
+      "value": "MotionTokens.overshootCurve",
+      "tokenized": true
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_favorite_button.dart",
+      "line": 89,
+      "component": "_FavoriteVisual",
+      "kind": "motion token use",
+      "value": "MotionTokens.easeInCurve",
+      "tokenized": true
+    },
+    {
       "file": "lib/features/notifications/presentation/views/widgets/notification_day_header.dart",
-      "line": 56,
+      "line": 57,
       "component": "notifications",
       "kind": "duration constant/timer",
       "value": "const Duration(days: 1)",
@@ -314,21 +420,21 @@
       "file": "lib/features/on_boarding/presentation/manager/on_boarding/on_boarding_cubit.dart",
       "line": 85,
       "component": "OnBoardingCubit",
-      "kind": "curve",
-      "value": "Curves.easeInOut",
+      "kind": "motion token use",
+      "value": "MotionTokens.easeInOutCurve",
       "tokenized": true
     },
     {
       "file": "lib/features/on_boarding/presentation/views/widgets/on_boarding_dots.dart",
-      "line": 40,
+      "line": 42,
       "component": "OnBoardingDots",
       "kind": "motion token use",
-      "value": "MotionTokens.dotMorph",
+      "value": "MotionTokens.contentMorph",
       "tokenized": true
     },
     {
       "file": "lib/features/on_boarding/presentation/views/widgets/on_boarding_dots.dart",
-      "line": 41,
+      "line": 43,
       "component": "OnBoardingDots",
       "kind": "motion token use",
       "value": "MotionTokens.entranceCurve",
@@ -336,7 +442,16 @@
     },
     {
       "file": "lib/features/payment/data/repositories/saved_cards_repository.dart",
-      "line": 190,
+      "line": 94,
+      "component": "payment",
+      "kind": "duration constant/timer",
+      "value": "const Duration(seconds: 30)",
+      "resolved_value": "const Duration(seconds: 30) (30)",
+      "tokenized": false
+    },
+    {
+      "file": "lib/features/payment/data/repositories/saved_cards_repository.dart",
+      "line": 245,
       "component": "SupabaseSavedCardsRepository",
       "kind": "duration constant/timer",
       "value": "const Duration(seconds: 2)",
@@ -345,7 +460,7 @@
     },
     {
       "file": "lib/features/product_subscriptions/presentation/views/product_subscription_form_page.dart",
-      "line": 30,
+      "line": 31,
       "component": "_ProductSubscriptionFormPageState",
       "kind": "duration constant/timer",
       "value": "const Duration(days: 1)",
@@ -354,7 +469,7 @@
     },
     {
       "file": "lib/features/product_subscriptions/presentation/views/product_subscription_form_page.dart",
-      "line": 345,
+      "line": 364,
       "component": "_ProductSubscriptionFormPageState",
       "kind": "duration constant/timer",
       "value": "const Duration(days: 365)",
@@ -363,47 +478,103 @@
     },
     {
       "file": "lib/features/splash/presentation/views/widgets/splash_brand_mark.dart",
-      "line": 110,
+      "line": 124,
       "component": "SplashBrandMark",
-      "kind": "curve",
-      "value": "Curves.easeOutCubic",
+      "kind": "motion token use",
+      "value": "MotionTokens.entranceCurve",
+      "tokenized": true
+    },
+    {
+      "file": "lib/features/splash/presentation/views/widgets/splash_brand_mark.dart",
+      "line": 130,
+      "component": "SplashBrandMark",
+      "kind": "motion token use",
+      "value": "MotionTokens.splashStartScale",
+      "tokenized": true
+    },
+    {
+      "file": "lib/features/splash/presentation/views/widgets/splash_brand_mark.dart",
+      "line": 131,
+      "component": "SplashBrandMark",
+      "kind": "motion token use",
+      "value": "MotionTokens.splashStartScale",
       "tokenized": true
     },
     {
       "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
-      "line": 259,
+      "line": 21,
+      "component": "shared/core",
+      "kind": "motion token use",
+      "value": "MotionTokens.addToCartPendingHold",
+      "tokenized": true
+    },
+    {
+      "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
+      "line": 22,
+      "component": "shared/core",
+      "kind": "motion token use",
+      "value": "MotionTokens.addToCartSuccessHold",
+      "tokenized": true
+    },
+    {
+      "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
+      "line": 23,
+      "component": "shared/core",
+      "kind": "motion token use",
+      "value": "MotionTokens.addToCartErrorHold",
+      "tokenized": true
+    },
+    {
+      "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
+      "line": 24,
+      "component": "shared/core",
+      "kind": "motion token use",
+      "value": "MotionTokens.pageSlide",
+      "tokenized": true
+    },
+    {
+      "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
+      "line": 25,
+      "component": "shared/core",
+      "kind": "motion token use",
+      "value": "MotionTokens.contentMorph",
+      "tokenized": true
+    },
+    {
+      "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
+      "line": 310,
       "component": "_AddToCartButtonVisual",
-      "kind": "curve",
-      "value": "Curves.easeOut",
+      "kind": "motion token use",
+      "value": "MotionTokens.easeOutCurve",
       "tokenized": true
     },
     {
       "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
-      "line": 266,
+      "line": 317,
       "component": "_AddToCartButtonVisual",
-      "kind": "curve",
-      "value": "Curves.easeOutBack",
+      "kind": "motion token use",
+      "value": "MotionTokens.overshootCurve",
       "tokenized": true
     },
     {
       "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
-      "line": 267,
+      "line": 318,
       "component": "_AddToCartButtonVisual",
-      "kind": "curve",
-      "value": "Curves.easeIn",
+      "kind": "motion token use",
+      "value": "MotionTokens.easeInCurve",
       "tokenized": true
     },
     {
       "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
-      "line": 358,
+      "line": 408,
       "component": "_AddingIcon",
-      "kind": "curve",
-      "value": "Curves.easeOutBack",
+      "kind": "motion token use",
+      "value": "MotionTokens.overshootCurve",
       "tokenized": true
     },
     {
       "file": "lib/shared/widgets/custom_btn.dart",
-      "line": 96,
+      "line": 106,
       "component": "CustomBtn",
       "kind": "motion token use",
       "value": "MotionTokens.stateChange",
@@ -411,7 +582,7 @@
     },
     {
       "file": "lib/shared/widgets/custom_text_form_field.dart",
-      "line": 140,
+      "line": 154,
       "component": "_CustomTextFormFieldState",
       "kind": "motion token use",
       "value": "MotionTokens.stateChange",
@@ -419,31 +590,34 @@
     },
     {
       "file": "lib/shared/widgets/custom_text_form_field.dart",
-      "line": 141,
+      "line": 155,
       "component": "_CustomTextFormFieldState",
-      "kind": "curve",
-      "value": "Curves.easeOut",
+      "kind": "motion token use",
+      "value": "MotionTokens.easeOutCurve",
       "tokenized": true
     },
     {
       "file": "lib/shared/widgets/shimmer/shimmer.dart",
-      "line": 40,
+      "line": 41,
       "component": "Shimmer",
-      "kind": "duration constant/timer",
-      "value": "const Duration(milliseconds: 1500)",
-      "resolved_value": "const Duration(milliseconds: 1500) (1500)",
-      "tokenized": false
+      "kind": "motion token use",
+      "value": "MotionTokens.shimmerCycle",
+      "tokenized": true
     }
   ],
   "counts": {
     "duration constant/timer:const Duration(seconds: 2)": 2,
     "duration constant/timer:const Duration(seconds: 8)": 1,
     "duration constant/timer:const Duration(seconds: 3)": 1,
+    "duration constant/timer:const Duration(seconds: 20)": 2,
     "duration constant/timer:const Duration(seconds: 12)": 2,
     "duration constant/timer:const Duration(seconds: 15)": 1,
-    "duration constant/timer:const Duration(seconds: 20)": 1,
+    "motion token use:MotionTokens.assistantTypingCycle": 2,
     "motion token use:MotionTokens.messageHold": 2,
-    "motion token use:MotionTokens.stateChange": 5,
+    "motion token use:MotionTokens.successReveal": 1,
+    "motion token use:MotionTokens.overshootCurve": 4,
+    "motion token use:MotionTokens.entranceCurve": 6,
+    "motion token use:MotionTokens.stateChange": 7,
     "duration constant/timer:const Duration(days: 7)": 1,
     "duration constant/timer:const Duration(days: 366)": 1,
     "duration constant/timer:const Duration(milliseconds: 350)": 1,
@@ -452,18 +626,21 @@
     "duration constant/timer:const Duration(milliseconds: 1000)": 1,
     "duration constant/timer:const Duration(milliseconds: 300)": 1,
     "motion token use:MotionTokens.carouselHold": 1,
-    "motion token use:MotionTokens.dotMorph": 2,
-    "motion token use:MotionTokens.entranceCurve": 4,
+    "motion token use:MotionTokens.contentMorph": 3,
     "motion token use:MotionTokens.marqueeResumeHold": 1,
-    "motion token use:MotionTokens.pageSlide": 1,
+    "motion token use:MotionTokens.pageSlide": 2,
     "duration constant/timer:const Duration(milliseconds: 1100)": 1,
+    "duration constant/timer:const Duration(milliseconds: 160)": 1,
     "duration constant/timer:const Duration(days: 30)": 3,
+    "motion token use:MotionTokens.easeOutCurve": 3,
+    "motion token use:MotionTokens.easeInCurve": 3,
     "motion token use:MotionTokens.entrance": 2,
-    "curve:Curves.easeInOut": 1,
-    "curve:Curves.easeOutCubic": 1,
-    "curve:Curves.easeOut": 2,
-    "curve:Curves.easeOutBack": 2,
-    "curve:Curves.easeIn": 1,
-    "duration constant/timer:const Duration(milliseconds: 1500)": 1
+    "motion token use:MotionTokens.easeInOutCurve": 1,
+    "duration constant/timer:const Duration(seconds: 30)": 1,
+    "motion token use:MotionTokens.splashStartScale": 2,
+    "motion token use:MotionTokens.addToCartPendingHold": 1,
+    "motion token use:MotionTokens.addToCartSuccessHold": 1,
+    "motion token use:MotionTokens.addToCartErrorHold": 1,
+    "motion token use:MotionTokens.shimmerCycle": 1
   }
 }

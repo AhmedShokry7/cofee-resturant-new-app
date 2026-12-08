@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -53,7 +54,7 @@ class PaymentMethodPageBody extends StatelessWidget {
                       Text(
                         state.errorCopy ?? S.noPaymentMethods,
                         style: AppFonts.medium14(context)
-                            .copyWith(color: AppColor.errorColor),
+                            .copyWith(color: context.customerError),
                       ),
                       if (state.errorCopy != null)
                         CustomTextButton(
@@ -96,7 +97,7 @@ class PaymentMethodPageBody extends StatelessWidget {
                       child: Text(
                         error,
                         style: AppFonts.medium14(context)
-                            .copyWith(color: AppColor.errorColor),
+                            .copyWith(color: context.customerError),
                       ),
                     );
                   }
@@ -158,7 +159,9 @@ class _SavedCardRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = selected ? AppColor.primaryColor : AppColor.greyColor;
+    final accent = selected
+        ? context.customerPrimary
+        : context.customerOnSurfaceVariant;
     return Semantics(
       button: true,
       selected: selected,
@@ -178,7 +181,7 @@ class _SavedCardRow extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.r8),
             color: selected ? AppColor.primarySoft : AppColor.transparent,
             border: Border.all(
-              color: selected ? AppColor.primaryColor : AppColor.borderColor,
+              color: selected ? context.customerPrimary : AppColor.borderColor,
               width: selected ? 1.5 : 1,
             ),
           ),
@@ -200,8 +203,8 @@ class _SavedCardRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: AppFonts.medium14(context).copyWith(
                               color: selected
-                                  ? AppColor.primaryColor
-                                  : AppColor.textPrimary,
+                                  ? context.customerPrimary
+                                  : context.customerOnSurface,
                             ),
                           ),
                         ),
@@ -221,7 +224,7 @@ class _SavedCardRow extends StatelessWidget {
                             child: Text(
                               S.defaultCardBadge,
                               style: AppFonts.medium10(context)
-                                  .copyWith(color: AppColor.primaryColorDeep),
+                                  .copyWith(color: context.customerOnPrimaryContainer),
                             ),
                           ),
                         ],
@@ -231,7 +234,7 @@ class _SavedCardRow extends StatelessWidget {
                     Text(
                       '${S.cardExpires} ${card.expiry}',
                       style: AppFonts.regular12(context)
-                          .copyWith(color: AppColor.greyColor),
+                          .copyWith(color: context.customerOnSurfaceVariant),
                     ),
                   ],
                 ),
@@ -273,22 +276,29 @@ class _PayableTotal extends StatelessWidget {
           ),
           child: Column(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.xs,
                 children: [
                   Text(
                     S.totalToPay,
                     style: AppFonts.regular14(context)
-                        .copyWith(color: AppColor.greyColor),
+                        .copyWith(color: context.customerOnSurfaceVariant),
                   ),
                   checkout.state.checkoutQuote == null
-                      ? Text(S.orderFailed, style: AppFonts.regular14(context))
+                      ? Text(
+                          S.orderFailed,
+                          textAlign: TextAlign.end,
+                          style: AppFonts.regular14(context),
+                        )
                       : PriceLabel(
                           amount: summary.total,
                           style: AppFonts.semiBold18(context)
-                              .copyWith(color: AppColor.primaryColor),
+                              .copyWith(color: context.customerPrimary),
                           iconSize: 18,
-                          iconColor: AppColor.primaryColor,
+                          iconColor: context.customerPrimary,
                         ),
                 ],
               ),

@@ -25,6 +25,7 @@ import 'package:new_coffee/features/content/presentation/views/privacy_policy_pa
 import 'package:new_coffee/features/coupon/presentation/views/coupon_page.dart';
 import 'package:new_coffee/features/loyalty/presentation/views/loyalty_page.dart';
 import 'package:new_coffee/features/main/presentation/views/main_page.dart';
+import 'package:new_coffee/features/home/presentation/views/see_all_products_page.dart';
 import 'package:new_coffee/features/notifications/presentation/views/notification_settings_page.dart';
 import 'package:new_coffee/features/notifications/presentation/views/notifications_page.dart';
 import 'package:new_coffee/features/on_boarding/presentation/views/on_boarding_view.dart';
@@ -55,6 +56,8 @@ const Map<String, String> previewPageRoutes = {
   'email_auth': EmailAuthPage.routeName,
   'home': MainPage.routeName,
   'categories': MainPage.routeName,
+  // Preview supplies the typed arguments required by this route.
+  'see_all_products': SeeAllProductsPage.routeName,
   'search': SearchPage.routeName,
   'cart': MainPage.routeName,
   'favourites': MainPage.routeName,

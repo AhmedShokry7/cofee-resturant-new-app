@@ -1,11 +1,25 @@
 import 'package:flutter/animation.dart';
 
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+
 /// The lengths and curves a transition in the app is allowed to take.
 ///
 /// Screen code kept restating its own milliseconds, so a screen could end up
 /// slower than the UI it hands over to. Anything with the same feel picks from
 /// here instead of writing a fresh literal.
 class MotionTokens {
+  /// Applies the selected design's timing to a semantic motion token.
+  /// Reduced motion is resolved by [DesignMotionScope] at the widget boundary;
+  /// this mapping adjusts standard versus expressive timing.
+  static Duration forPreset(Duration base, DesignMotionPreset preset) =>
+      switch (preset) {
+        DesignMotionPreset.reduced => Duration.zero,
+        DesignMotionPreset.standard => base,
+        DesignMotionPreset.expressive => Duration(
+          microseconds: (base.inMicroseconds * 1.12).round(),
+        ),
+      };
+
   /// An entrance the customer watches: a fade, a scale, or both together.
   static const Duration entrance = Duration(milliseconds: 300);
 
@@ -37,6 +51,13 @@ class MotionTokens {
   /// rather than a cut, and it pairs with [entranceCurve] so the movement starts
   /// the moment it is asked for instead of easing in.
   static const Duration pageSlide = Duration(milliseconds: 280);
+
+  /// A confirmed purchase arriving at its resting success state.
+  ///
+  /// The checkmark scales and fades in once; reduced-motion users see the
+  /// same final state immediately.
+  static const Duration successReveal = Duration(milliseconds: 420);
+  static const Duration assistantTypingCycle = Duration(milliseconds: 900);
   static const Duration shimmerCycle = Duration(milliseconds: 1500);
 
   /// How long an auto-advancing carousel holds one page before moving on.

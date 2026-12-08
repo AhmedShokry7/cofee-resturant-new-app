@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -5,6 +6,7 @@ import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// The question box and the button that sends it.
 ///
@@ -44,11 +46,11 @@ class _AssistantInputBarState extends State<AssistantInputBar> {
             controller: _controller,
             onSubmitted: (_) => _send(),
             style: AppFonts.regular14(context)
-                .copyWith(color: AppColor.inputTextColor),
+                .copyWith(color: context.customerOnSurface),
             decoration: InputDecoration(
               hintText: S.askAnything,
               hintStyle: AppFonts.regular14(context)
-                  .copyWith(color: AppColor.inputTextColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
               contentPadding: EdgeInsets.symmetric(
                 horizontal: AppSpacing.md,
                 vertical: AppSpacing.sm,
@@ -63,20 +65,18 @@ class _AssistantInputBarState extends State<AssistantInputBar> {
           ),
         ),
         SizedBox(width: AppSpacing.sm),
-        GestureDetector(
-          onTap: _send,
-          child: Container(
-            height: AppSpacing.xxxl,
-            width: AppSpacing.xxxl,
-            decoration: BoxDecoration(
-              color: AppColor.primaryColor,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              AppIcons.sent,
-              size: AppSizes.px22,
-              color: AppColor.whiteColor,
-            ),
+        CustomIconButton.filled(
+          onPressed: _send,
+          tooltip: S.assistantSendMessage,
+          style: IconButton.styleFrom(
+            backgroundColor: context.customerPrimary,
+            minimumSize: Size.square(AppDimensions.tapTargetMin),
+            padding: EdgeInsets.zero,
+          ),
+          icon: Icon(
+            AppIcons.sent,
+            size: AppSizes.px22,
+            color: AppColor.whiteColor,
           ),
         ),
       ],

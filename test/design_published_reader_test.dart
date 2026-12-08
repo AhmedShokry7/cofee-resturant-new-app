@@ -83,7 +83,7 @@ void main() {
     test('مستند بنسخة أحدث لا يغيّر شيئًا', () {
       expect(
         PublishedDesign.fromJson(<Object?, Object?>{
-          'schema_version': 3,
+          'schema_version': 4,
           'pages': <Object?>[],
         }),
         isNull,
@@ -107,9 +107,110 @@ void main() {
         const Color(0xFF00FF00),
       );
     });
+
+    test('مخطط 3 يقرأ preset ومتغيرات المكونات من السجل المسموح', () {
+      final design = PublishedDesign.fromJson(<String, Object?>{
+        'schema_version': 3,
+        'theme': <String, Object?>{
+          'preset': 'modern',
+          'spacing_scale': 'spacious',
+          'motion_preset': 'expressive',
+          'component_variants': <String, Object?>{
+            'product_card': 'editorial',
+            'home_header': 'editorial',
+            'bottom_navigation': 'floating',
+          },
+        },
+        'pages': <Object?>[],
+      });
+
+      expect(design, isNotNull);
+      expect(design!.theme.preset, DesignPreset.modern);
+      expect(design.theme.spacingScale, DesignSpacingScale.spacious);
+      expect(design.theme.motionPreset, DesignMotionPreset.expressive);
+      expect(
+        design.theme.componentVariants.productCard,
+        ProductCardVariant.editorial,
+      );
+      expect(
+        PublishedDesign.fromJson(<String, Object?>{
+          'schema_version': 3,
+          'theme': <String, Object?>{
+            'component_variants': <String, Object?>{
+              'product_card': 'remote_code',
+            },
+          },
+          'pages': <Object?>[],
+        }),
+        isNull,
+      );
+    });
+
+    test('min app version gates incompatible themes and round-trips', () {
+      final document = <String, Object?>{
+        'schema_version': 3,
+        'theme': <String, Object?>{'min_app_version': '1.2.0'},
+        'pages': <Object?>[],
+      };
+      final compatible = PublishedDesign.fromJson(
+        document,
+        appVersion: '1.10.0',
+      );
+      expect(compatible, isNotNull);
+      expect(compatible!.theme.minimumAppVersion, '1.2.0');
+      expect(compatible.theme.toJson()['min_app_version'], '1.2.0');
+      expect(
+        PublishedDesign.fromJson(document, appVersion: '1.1.99'),
+        isNull,
+      );
+      expect(
+        PublishedDesign.fromJson(
+          <String, Object?>{
+            'schema_version': 2,
+            'theme': <String, Object?>{'min_app_version': '1.2.0'},
+            'pages': <Object?>[],
+          },
+          appVersion: '2.0.0',
+        ),
+        isNull,
+        reason: 'compatibility metadata is part of the v3 contract',
+      );
+      expect(
+        PublishedDesign.fromJson(<String, Object?>{
+          'schema_version': 3,
+          'theme': <String, Object?>{'min_app_version': '01.2.0'},
+          'pages': <Object?>[],
+        }),
+        isNull,
+      );
+    });
+
+    test('مخطط 2 لا يقبل مفاتيح محجوزة لمخطط 3', () {
+      expect(
+        PublishedDesign.fromJson(<String, Object?>{
+          'schema_version': 2,
+          'theme': <String, Object?>{'preset': 'modern'},
+          'pages': <Object?>[],
+        }),
+        isNull,
+      );
+    });
   });
 
   group('التطبيق يكتب الأدوار ويرجع عنها', () {
+    test('Modern يطبق لوحة ألوانه وClassic يعيد ألوان العميل الأصلية', () {
+      applyPublishedTheme(
+        PublishedTheme.fromJson(<String, Object?>{'preset': 'modern'}),
+      );
+      expect(AppColor.primaryColor, const Color(0xFF075E4B));
+      expect(AppColor.background, const Color(0xFFF7F3ED));
+      expect(AppColor.cardSurface, const Color(0xFFFFFDF9));
+
+      applyPublishedTheme(PublishedTheme.none);
+      expect(AppColor.primaryColor, AppColor.primaryDefault);
+      expect(AppColor.background, AppColor.backgroundDefault);
+      expect(AppColor.cardSurface, AppColor.cardSurfaceDefault);
+    });
     test('دور منشور يكتب موضعه، والبقية تبقى على أصلها', () {
       applyPublishedTheme(
         PublishedTheme.fromJson(<Object?, Object?>{
@@ -288,6 +389,40 @@ void main() {
       expect(
         fallback!.theme.color(ThemeColorRole.border),
         const Color(0xFF123456),
+      );
+    });
+
+    test('وثيقة غير متوافقة تحفظ آخر تصميم صالح ولا تمحوه', () async {
+      server.rows = <Object?>[
+        <String, Object?>{
+          'value': <String, Object?>{
+            'schema_version': 2,
+            'theme': <String, Object?>{
+              'colors': <String, Object?>{'primary': '#087F68'},
+            },
+          },
+        },
+      ];
+      final repository = SupabaseDesignRepository(client: server.client);
+      await repository.published();
+
+      server.rows = <Object?>[
+        <String, Object?>{
+          'value': <String, Object?>{
+            'schema_version': 99,
+            'pages': <Object?>[],
+          },
+        },
+      ];
+      final fallback = await repository.published(forceRefresh: true);
+
+      expect(
+        fallback!.theme.color(ThemeColorRole.primary),
+        const Color(0xFF087F68),
+      );
+      expect(
+        (await repository.lastKnown())!.theme.color(ThemeColorRole.primary),
+        const Color(0xFF087F68),
       );
     });
 

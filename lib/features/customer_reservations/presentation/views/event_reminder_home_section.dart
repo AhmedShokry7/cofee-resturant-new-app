@@ -68,11 +68,12 @@ class _ReminderState extends State<EventReminderHomeSection> {
     final imageUrl = event.quotedSpaceImageUrl?.trim() ?? '';
     return Material(
       color: Theme.of(context).colorScheme.primaryContainer
-          .withValues(alpha: .34),
+          .withValues(alpha: AppOpacity.reminderGlyph),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.r18),
         side: BorderSide(
-          color: Theme.of(context).colorScheme.primary.withValues(alpha: .22),
+          color: Theme.of(context).colorScheme.primary
+              .withValues(alpha: AppOpacity.reminderSurface),
         ),
       ),
       clipBehavior: Clip.antiAlias,

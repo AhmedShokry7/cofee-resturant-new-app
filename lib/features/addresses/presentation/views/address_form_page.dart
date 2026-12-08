@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_map/flutter_map.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/addresses/presentation/manager/addresses/addresses_cubit.dart';
@@ -29,6 +30,7 @@ class AddressFormPage extends StatelessWidget {
         ),
         body: AddressFormBody(
           address: existing,
+          tileProvider: context.read<TileProvider>(),
           onSave: (draft) async {
             final cubit = context.read<AddressesCubit>();
             // An empty id means the server has never seen this address, so it

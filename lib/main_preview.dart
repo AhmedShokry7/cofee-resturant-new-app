@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/app.dart';
 import 'package:new_coffee/core/constant/app_constant.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/preview/preview_bridge.dart';
 import 'package:new_coffee/core/preview/preview_page_routes.dart';
 import 'package:new_coffee/core/preview/preview_section.dart';
@@ -21,6 +22,7 @@ import 'package:new_coffee/features/design/presentation/manager/design/design_cu
 import 'package:new_coffee/features/design/presentation/manager/design/design_state.dart';
 import 'package:new_coffee/features/main/presentation/manager/main/main_cubit.dart';
 import 'package:new_coffee/features/main/presentation/views/main_page.dart';
+import 'package:new_coffee/features/home/presentation/views/see_all_products_page.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:new_coffee/features/menu/presentation/views/product_details_page.dart';
 
@@ -287,6 +289,28 @@ class _PreviewAppState extends State<PreviewApp> {
     final loadId = ++_pageLoadId;
     final navigator = rootNavigatorKey.currentState;
     if (navigator == null) return;
+    if (pageId == 'see_all_products') {
+      final context = rootNavigatorKey.currentContext;
+      if (context == null) return;
+      try {
+        final products = await context.read<CatalogRepository>().getProducts(
+          limit: 100,
+        );
+        if (!mounted || loadId != _pageLoadId) return;
+        navigator.pushNamedAndRemoveUntil(
+          SeeAllProductsPage.routeName,
+          (route) => route.isFirst,
+          arguments: SeeAllProductsArgs(
+            title: S.allProducts,
+            products: products,
+          ),
+        );
+      } catch (_) {
+        if (!mounted || loadId != _pageLoadId) return;
+        _bridge.sendPreviewError('تعذر تحميل المنتجات لعرضها في المعاينة.');
+      }
+      return;
+    }
     // التبويبات الخمسة تُفتح بإعادة فتح MainPage بتبويبها — نفس ما يستدعي
     // التطبيق نفسه، وinitialTab يقرأه MainPage الجديد عند إنشائه.
     if (pageId == 'product_details') {

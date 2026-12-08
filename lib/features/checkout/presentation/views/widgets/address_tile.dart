@@ -1,5 +1,6 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -60,7 +61,9 @@ class AddressTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.r12),
             color: isSelected ? AppColor.primarySoft : AppColor.cardSurface,
             border: Border.all(
-              color: isSelected ? AppColor.primaryColor : AppColor.borderColor,
+              color: isSelected
+                  ? context.customerPrimary
+                  : AppColor.borderColor,
               width: isSelected ? 1.5 : 1,
             ),
           ),
@@ -75,8 +78,8 @@ class AddressTile extends StatelessWidget {
                   AppIcons.location,
                   size: AppIconSize.lg,
                   color: isSelected
-                      ? AppColor.primaryColor
-                      : AppColor.greyColor,
+                      ? context.customerPrimary
+                      : context.customerOnSurfaceVariant,
                 ),
               ),
               SizedBox(width: AppSpacing.md),
@@ -110,7 +113,7 @@ class AddressTile extends StatelessWidget {
                               child: Text(
                                 S.defaultAddress,
                                 style: AppFonts.medium10(context)
-                                    .copyWith(color: AppColor.primaryColorDeep),
+                                    .copyWith(color: context.customerOnPrimaryContainer),
                               ),
                             ),
                           ),
@@ -121,7 +124,7 @@ class AddressTile extends StatelessWidget {
                     Text(
                       address.details,
                       style: AppFonts.regular14(context)
-                          .copyWith(color: AppColor.greyColor),
+                          .copyWith(color: context.customerOnSurfaceVariant),
                     ),
                     if (!address.isDefault && onSetDefault != null)
                       _LinkButton(
@@ -184,7 +187,7 @@ class _LinkButton extends StatelessWidget {
               child: Text(
                 label,
                 style: AppFonts.regular12(context)
-                    .copyWith(color: AppColor.primaryColor),
+                    .copyWith(color: context.customerPrimary),
               ),
             ),
           ),

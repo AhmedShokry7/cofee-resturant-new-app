@@ -1,7 +1,7 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/shared/widgets/app_icon.dart';
@@ -37,7 +37,9 @@ class EmptyState extends StatelessWidget {
             AppIcon(
               icon,
               size: AppSizes.px64,
-              color: AppColor.greyColor.withValues(alpha: 0.5),
+              color: context.customerOnSurfaceVariant.withValues(
+                alpha: AppOpacity.mutedIcon,
+              ),
             ),
             SizedBox(height: AppSpacing.md),
             Text(
@@ -51,7 +53,7 @@ class EmptyState extends StatelessWidget {
                 subtitle!,
                 textAlign: TextAlign.center,
                 style: AppFonts.regular14(context)
-                    .copyWith(color: AppColor.greyColor),
+                    .copyWith(color: context.customerOnSurfaceVariant),
               ),
             ],
             if (actionLabel != null && onAction != null) ...[

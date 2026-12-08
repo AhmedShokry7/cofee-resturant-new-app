@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -207,7 +208,7 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
         actions: [
           CustomTextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('إغلاق'),
+            child: Text(S.reservationCloseImage),
           ),
         ],
       ),
@@ -266,9 +267,9 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                         top: 6,
                         end: 6,
                         child: CustomIconButton.filled(
-                          tooltip: 'عرض الصورة',
+                          tooltip: S.reservationViewImage,
                           style: IconButton.styleFrom(
-                            backgroundColor: AppColor.primaryColor,
+                            backgroundColor: context.customerPrimary,
                             shape: const CircleBorder(),
                           ),
                           onPressed: () => _showSpaceImage(space),

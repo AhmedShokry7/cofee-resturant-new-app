@@ -1,3 +1,5 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -160,6 +162,7 @@ class AnimatedAddToCartIconButton extends StatefulWidget {
     super.key,
     required this.onAdd,
     this.size = AppDimensions.addToCartButtonCard,
+    this.tapTargetSize = 48,
     this.enabled = true,
     this.onSuccess,
     this.onError,
@@ -167,6 +170,7 @@ class AnimatedAddToCartIconButton extends StatefulWidget {
 
   final Future<void> Function() onAdd;
   final double size;
+  final double tapTargetSize;
   final bool enabled;
   final VoidCallback? onSuccess;
   final void Function(Object error)? onError;
@@ -198,6 +202,7 @@ class _AnimatedAddToCartIconButtonState
     label: '',
     compact: true,
     size: widget.size,
+    tapTargetSize: widget.tapTargetSize,
     onTap: handleAddToCartTap,
   );
 }
@@ -210,6 +215,7 @@ class _AddToCartButtonVisual extends StatelessWidget {
     required this.onTap,
     this.compact = false,
     this.size,
+    this.tapTargetSize = 48,
   });
 
   final _AddToCartStatus status;
@@ -218,6 +224,7 @@ class _AddToCartButtonVisual extends StatelessWidget {
   final VoidCallback onTap;
   final bool compact;
   final double? size;
+  final double tapTargetSize;
 
   @override
   Widget build(BuildContext context) {
@@ -229,7 +236,7 @@ class _AddToCartButtonVisual extends StatelessWidget {
     final BoxDecoration decoration;
     if (!enabled) {
       decoration = BoxDecoration(
-        color: AppColor.primaryColor.withValues(alpha: 0.5),
+        color: context.customerPrimary.withValues(alpha: AppOpacity.mutedIcon),
         borderRadius: _radius,
       );
     } else if (status == _AddToCartStatus.added) {
@@ -253,28 +260,70 @@ class _AddToCartButtonVisual extends StatelessWidget {
       );
     }
 
-    return GestureDetector(
-      onTap: enabled ? onTap : null,
-      child: AnimatedContainer(
-        duration: duration,
-        curve: MotionTokens.easeOutCurve,
-        width: compact ? (size ?? AppSizes.px36) : double.infinity,
-        height: compact ? (size ?? AppSizes.px36) : AppDimensions.buttonHeight,
-        decoration: decoration,
-        child: Center(
-          child: AnimatedSwitcher(
-            duration: reduceMotion ? Duration.zero : _contentDuration,
-            switchInCurve: MotionTokens.overshootCurve,
-            switchOutCurve: MotionTokens.easeInCurve,
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: ScaleTransition(
-                scale: Tween(begin: 0.72, end: 1.0).animate(animation),
-                child: child,
+    return compact
+        ? Semantics(
+            button: true,
+            enabled: enabled,
+            label: S.addToCart,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: enabled ? onTap : null,
+              child: SizedBox(
+                width: tapTargetSize,
+                height: tapTargetSize,
+                child: Center(
+                  child: _visual(
+                    context: context,
+                    duration: duration,
+                    decoration: decoration,
+                    iconSize: iconSize,
+                    idleIcon: idleIcon,
+                    reduceMotion: reduceMotion,
+                  ),
+                ),
               ),
             ),
-            child: _buildContent(context, iconSize, idleIcon),
+          )
+        : GestureDetector(
+            onTap: enabled ? onTap : null,
+            child: _visual(
+              context: context,
+              duration: duration,
+              decoration: decoration,
+              iconSize: iconSize,
+              idleIcon: idleIcon,
+              reduceMotion: reduceMotion,
+            ),
+          );
+  }
+
+  Widget _visual({
+    required BuildContext context,
+    required Duration duration,
+    required BoxDecoration decoration,
+    required double iconSize,
+    required IconData idleIcon,
+    required bool reduceMotion,
+  }) {
+    return AnimatedContainer(
+      duration: duration,
+      curve: MotionTokens.easeOutCurve,
+      width: compact ? (size ?? AppSizes.px36) : double.infinity,
+      height: compact ? (size ?? AppSizes.px36) : AppDimensions.buttonHeight,
+      decoration: decoration,
+      child: Center(
+        child: AnimatedSwitcher(
+          duration: reduceMotion ? Duration.zero : _contentDuration,
+          switchInCurve: MotionTokens.overshootCurve,
+          switchOutCurve: MotionTokens.easeInCurve,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(
+              scale: Tween(begin: 0.72, end: 1.0).animate(animation),
+              child: child,
+            ),
           ),
+          child: _buildContent(context, iconSize, idleIcon),
         ),
       ),
     );

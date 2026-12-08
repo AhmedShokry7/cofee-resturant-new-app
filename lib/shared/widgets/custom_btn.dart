@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/motion_tokens.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
@@ -53,68 +56,133 @@ class CustomBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDisabled = !enabled || isLoading;
     final effectiveOnPressed = isDisabled ? null : onPressed;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final modern = theme.extension<AppThemeSettings>()?.isModern ?? false;
+    final semantic = theme.extension<AppSemanticColors>();
+    final disabledBackground = modern
+        ? (semantic?.disabledContainer ?? scheme.surfaceContainerHighest)
+        : AppColor.lightGreyColor;
+    final disabledForeground = modern
+        ? (semantic?.disabledForeground ?? scheme.onSurfaceVariant)
+        : context.customerOnSurfaceVariant;
 
     final Color bgColor;
     final Color fgColor;
 
     switch (variant) {
       case BtnVariant.primary:
-        bgColor = backgroundColor ?? AppColor.primaryColor;
-        fgColor = textColor ?? AppColor.whiteColor;
+        bgColor =
+            backgroundColor ??
+            (modern ? scheme.primary : context.customerPrimary);
+        fgColor =
+            textColor ?? (modern ? scheme.onPrimary : AppColor.whiteColor);
       case BtnVariant.secondary:
-        bgColor = backgroundColor ?? AppColor.lightGreyColor;
-        fgColor = textColor ?? AppColor.greyColor;
+        bgColor =
+            backgroundColor ??
+            (modern ? scheme.secondaryContainer : AppColor.lightGreyColor);
+        fgColor =
+            textColor ??
+            (modern
+                ? scheme.onSecondaryContainer
+                : context.customerOnSurfaceVariant);
       case BtnVariant.outlined:
         bgColor = backgroundColor ?? AppColor.transparent;
-        fgColor = textColor ?? AppColor.primaryColor;
+        fgColor = textColor ?? context.customerPrimary;
       case BtnVariant.destructive:
-        bgColor = backgroundColor ?? AppColor.errorColor;
-        fgColor = textColor ?? AppColor.whiteColor;
+        bgColor =
+            backgroundColor ?? (modern ? scheme.error : AppColor.errorColor);
+        fgColor = textColor ?? (modern ? scheme.onError : AppColor.whiteColor);
     }
 
     final effectiveGradient =
         gradient ??
         (variant == BtnVariant.primary && backgroundColor == null
-            ? primaryGradient
+            ? LinearGradient(colors: [scheme.primary, AppColor.primaryColorEnd])
             : null);
-    final radius = borderRadius ?? AppRadius.r14;
-    final btnHeight = height ?? AppDimensions.buttonHeight;
+    final settings = theme.extension<AppThemeSettings>();
+    final stateChangeDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : MotionTokens.stateChange;
+    final radius =
+        borderRadius ??
+        AppDimensions.controlRadius * (settings?.radiusFactor ?? 1);
+    final btnHeight = math.max(
+      height ?? (modern ? 54 : AppDimensions.buttonHeight),
+      AppDimensions.tapTargetMin,
+    );
+    final btnWidth = width == null
+        ? null
+        : math.max(width!, AppDimensions.tapTargetMin);
     final effectivePadding =
-        padding ?? EdgeInsets.symmetric(horizontal: AppSpacing.lg);
+        padding ??
+        EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg * (settings?.spacingFactor ?? 1),
+        );
 
     if (effectiveGradient != null) {
+      final stateLayer = WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.pressed) ||
+            states.contains(WidgetState.focused)) {
+          return scheme.onPrimary.withValues(alpha: AppOpacity.pressedState);
+        }
+        if (states.contains(WidgetState.hovered)) {
+          return scheme.onPrimary.withValues(alpha: AppOpacity.hoverState);
+        }
+        return null;
+      });
       return SizedBox(
-        width: width,
+        width: btnWidth,
         height: btnHeight,
-        child: GestureDetector(
-          onTap: effectiveOnPressed,
-          child: AnimatedContainer(
-            duration: MotionTokens.stateChange,
-            decoration: BoxDecoration(
-              gradient: isDisabled ? null : effectiveGradient,
-              color: isDisabled ? bgColor.withValues(alpha: 0.5) : null,
+        child: Semantics(
+          button: true,
+          enabled: effectiveOnPressed != null,
+          label: text,
+          child: Material(
+            color: AppColor.transparent,
+            child: InkWell(
+              onTap: effectiveOnPressed,
               borderRadius: BorderRadius.circular(radius),
+              overlayColor: stateLayer,
+              child: Ink(
+                decoration: BoxDecoration(
+                  gradient: isDisabled ? null : effectiveGradient,
+                  color: isDisabled ? disabledBackground : null,
+                  borderRadius: BorderRadius.circular(radius),
+                ),
+                child: AnimatedContainer(
+                  duration: stateChangeDuration,
+                  padding: effectivePadding,
+                  child: Center(
+                    child: _buildContent(
+                      context,
+                      isDisabled ? disabledForeground : fgColor,
+                    ),
+                  ),
+                ),
+              ),
             ),
-            child: Center(child: _buildContent(context, fgColor)),
           ),
         ),
       );
     }
 
     Widget btn = SizedBox(
-      width: width,
+      width: btnWidth,
       height: btnHeight,
       child: switch (variant) {
         BtnVariant.outlined => OutlinedButton(
           style: OutlinedButton.styleFrom(
             foregroundColor: isDisabled
-                ? fgColor.withValues(alpha: 0.5)
+                ? fgColor.withValues(alpha: AppOpacity.mutedIcon)
                 : fgColor,
             // The outline is the whole point of this variant, so it takes the
             // foreground colour. The background stays transparent, and a border
             // drawn with it would be a button with no border at all.
             side: BorderSide(
-              color: isDisabled ? fgColor.withValues(alpha: 0.3) : fgColor,
+              color: isDisabled
+                  ? fgColor.withValues(alpha: AppOpacity.mutedBorder)
+                  : fgColor,
             ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(radius),
@@ -126,11 +194,9 @@ class CustomBtn extends StatelessWidget {
         ),
         _ => ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: isDisabled
-                ? bgColor.withValues(alpha: 0.5)
-                : bgColor,
-            disabledBackgroundColor: bgColor.withValues(alpha: 0.5),
-            disabledForegroundColor: fgColor,
+            backgroundColor: isDisabled ? disabledBackground : bgColor,
+            disabledBackgroundColor: disabledBackground,
+            disabledForegroundColor: disabledForeground,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(radius),
             ),
@@ -147,8 +213,15 @@ class CustomBtn extends StatelessWidget {
   }
 
   Widget _buildContent(BuildContext context, Color fgColor) {
+    final modern =
+        Theme.of(context).extension<AppThemeSettings>()?.isModern ?? false;
     final ts =
-        textStyle ?? AppFonts.semiBold16(context).copyWith(color: fgColor);
+        textStyle ??
+        (modern
+                ? Theme.of(context).textTheme.labelLarge
+                : AppFonts.semiBold16(context))
+            ?.copyWith(color: fgColor) ??
+        AppFonts.semiBold16(context).copyWith(color: fgColor);
 
     if (isLoading) {
       if (loadingText != null) {
@@ -169,12 +242,12 @@ class CustomBtn extends StatelessWidget {
           ],
         );
       }
-      return const SizedBox(
+      return SizedBox(
         width: AppSizes.px24,
         height: AppSizes.px24,
         child: CircularProgressIndicator(
           strokeWidth: AppSizes.px2_5,
-          color: AppColor.whiteColor,
+          color: fgColor,
         ),
         // CustomLoadingWidget()
       );
@@ -320,6 +393,8 @@ class CustomFilledButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final modern = theme.extension<AppThemeSettings>()?.isModern ?? false;
     if (isTonal) {
       return FilledButton.tonal(
         onPressed: onPressed,
@@ -327,8 +402,12 @@ class CustomFilledButton extends StatelessWidget {
         style:
             style ??
             FilledButton.styleFrom(
-              backgroundColor: AppColor.lightGreyColor,
-              foregroundColor: AppColor.textPrimary,
+              backgroundColor: modern
+                  ? theme.colorScheme.secondaryContainer
+                  : AppColor.lightGreyColor,
+              foregroundColor: modern
+                  ? theme.colorScheme.onSecondaryContainer
+                  : AppColor.textPrimary,
             ),
         focusNode: focusNode,
         autofocus: autofocus,

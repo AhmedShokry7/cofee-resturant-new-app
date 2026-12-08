@@ -2,6 +2,7 @@ import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -74,20 +75,24 @@ class _ProductSubscriptionsView extends StatelessWidget {
 
   Widget _statusPill(BuildContext context, String status) {
     final active = status.toLowerCase() == 'active';
-    final color = active ? AppColor.successColor : AppColor.greyColor;
+    final color = active
+        ? AppColor.successColor
+        : context.customerOnSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xxs,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: AppOpacity.statusSurface),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         _statusLabel(status),
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: active ? AppColor.successColorDeep : AppColor.greyColor,
+          color: active
+              ? AppColor.successColorDeep
+              : context.customerOnSurfaceVariant,
           fontWeight: AppFontWeights.semiBold,
         ),
       ),
@@ -119,7 +124,7 @@ class _ProductSubscriptionsView extends StatelessWidget {
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(
               S.confirm,
-              style: AppFonts.base(ctx).copyWith(color: AppColor.errorColor),
+              style: AppFonts.base(ctx).copyWith(color: ctx.customerError),
             ),
           ),
         ],
@@ -236,21 +241,29 @@ class _ProductSubscriptionsView extends StatelessWidget {
         ),
       ),
       body: BlocConsumer<ProductSubscriptionsCubit, ProductSubscriptionsState>(
+        listenWhen: (previous, current) =>
+            previous.error != current.error &&
+            current.error == ProductSubscriptionsError.action,
         listener: (context, state) {
-          if (state.error != null) {
+          if (state.error == ProductSubscriptionsError.action) {
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(content: Text(state.error!)));
+              ..showSnackBar(
+                SnackBar(content: Text(S.productSubscriptionUpdateFailed)),
+              );
           }
         },
         builder: (context, state) {
-          if (state.status == ProductSubscriptionsStatus.loading) {
+          if (state.status == ProductSubscriptionsStatus.loading &&
+              state.items.isEmpty) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (state.status == ProductSubscriptionsStatus.failure) {
+          if (state.error == ProductSubscriptionsError.load &&
+              state.items.isEmpty) {
             return EmptyState(
               icon: AppIcons.repeat,
               title: S.couldNotLoadProductSubscriptions,
+              subtitle: S.tryAgainLater,
               actionLabel: S.retry,
               onAction: () => context.read<ProductSubscriptionsCubit>().load(),
             );
@@ -275,207 +288,257 @@ class _ProductSubscriptionsView extends StatelessWidget {
               onAction: () => _openForm(context),
             );
           }
-          return RefreshIndicator(
-            onRefresh: () => context.read<ProductSubscriptionsCubit>().load(),
-            child: ListView.separated(
-              padding: AppLayout.pageBody,
-              itemCount: items.length + (subscriptionId == null ? 1 : 0),
-              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
-              itemBuilder: (context, index) {
-                if (subscriptionId == null && index == 0) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                    child: Text(
-                      S.productSubscriptionsShortIntro,
-                      style: Theme.of(context).textTheme.bodyMedium,
+          return Column(
+            children: [
+              if (state.status == ProductSubscriptionsStatus.loading)
+                const LinearProgressIndicator(),
+              if (state.error == ProductSubscriptionsError.load)
+                MaterialBanner(
+                  leading: const Icon(Icons.cloud_off_outlined),
+                  content: Text(S.couldNotLoadProductSubscriptions),
+                  actions: [
+                    CustomTextButton(
+                      onPressed: () =>
+                          context.read<ProductSubscriptionsCubit>().load(),
+                      child: Text(S.retry),
                     ),
-                  );
-                }
-                final subscription =
-                    items[index - (subscriptionId == null ? 1 : 0)];
-                if (subscriptionId == null) {
-                  return ProductSubscriptionSummaryCard(
-                    subscription: subscription,
-                    onOpen: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => BlocProvider.value(
-                            value: context.read<ProductSubscriptionsCubit>(),
-                            child: _ProductSubscriptionsView(
-                              subscriptionId: subscription.id,
-                            ),
+                  ],
+                ),
+              Expanded(
+                child: RefreshIndicator(
+                  key: const ValueKey('product-subscriptions-refresh'),
+                  onRefresh: () =>
+                      context.read<ProductSubscriptionsCubit>().load(),
+                  child: ListView.separated(
+                    padding: AppLayout.pageBody,
+                    itemCount: items.length + (subscriptionId == null ? 1 : 0),
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: AppSpacing.sm),
+                    itemBuilder: (context, index) {
+                      if (subscriptionId == null && index == 0) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                          child: Text(
+                            S.productSubscriptionsShortIntro,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        );
+                      }
+                      final subscription =
+                          items[index - (subscriptionId == null ? 1 : 0)];
+                      if (subscriptionId == null) {
+                        return ProductSubscriptionSummaryCard(
+                          subscription: subscription,
+                          onOpen: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => BlocProvider.value(
+                                  value: context
+                                      .read<ProductSubscriptionsCubit>(),
+                                  child: _ProductSubscriptionsView(
+                                    subscriptionId: subscription.id,
+                                  ),
+                                ),
+                              ),
+                            );
+                            if (context.mounted) {
+                              context.read<ProductSubscriptionsCubit>().load();
+                            }
+                          },
+                        );
+                      }
+                      final isActive =
+                          subscription.status.toLowerCase() == 'active';
+                      final isPaused =
+                          subscription.status.toLowerCase() == 'paused';
+                      return Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      subscription.name?.trim().isNotEmpty ==
+                                              true
+                                          ? subscription.name!
+                                          : S.productSubscriptions,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                    ),
+                                  ),
+                                  _statusPill(context, subscription.status),
+                                  PopupMenuButton<String>(
+                                    onSelected: (value) {
+                                      if (value == 'pause') {
+                                        context
+                                            .read<ProductSubscriptionsCubit>()
+                                            .pause(subscription.id);
+                                      } else if (value == 'resume') {
+                                        context
+                                            .read<ProductSubscriptionsCubit>()
+                                            .resume(subscription.id);
+                                      } else if (value == 'cancel') {
+                                        _confirmCancel(
+                                          context,
+                                          subscription.id,
+                                        );
+                                      }
+                                    },
+                                    itemBuilder: (_) => [
+                                      if (isActive)
+                                        PopupMenuItem(
+                                          value: 'pause',
+                                          child: Text(S.pause),
+                                        ),
+                                      if (isPaused)
+                                        PopupMenuItem(
+                                          value: 'resume',
+                                          child: Text(S.resume),
+                                        ),
+                                      if (isActive || isPaused)
+                                        PopupMenuItem(
+                                          value: 'cancel',
+                                          child: Text(
+                                            S.cancel,
+                                            style: AppFonts.base(context)
+                                                .copyWith(
+                                                  color: context.customerError,
+                                                ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              Text(
+                                S.repeatInterval(
+                                  subscription.intervalValue,
+                                  subscription.frequency,
+                                ),
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              if (subscription.pendingRuns.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: AppSpacing.xs,
+                                  ),
+                                  child: Text(
+                                    S.productSubscriptionReadyLabel,
+                                    style: AppFonts.base(context).copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
+                                      fontWeight: AppFontWeights.semiBold,
+                                    ),
+                                  ),
+                                )
+                              else if (subscription.nextRunAt != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: AppSpacing.xs,
+                                  ),
+                                  child: Text(
+                                    '${S.nextRun}: ${_dateTime(subscription.nextRunAt!)}',
+                                  ),
+                                ),
+                              Text(
+                                _fulfillmentLabel(subscription.fulfillmentType),
+                              ),
+                              if (subscription.items.isNotEmpty) ...[
+                                const SizedBox(height: AppSpacing.md),
+                                Text(
+                                  S.product,
+                                  style: Theme.of(context).textTheme.labelLarge,
+                                ),
+                                const SizedBox(height: AppSpacing.xs),
+                                for (final item in subscription.items)
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: const Icon(
+                                      Icons.local_cafe_outlined,
+                                    ),
+                                    title: Text(_itemName(item)),
+                                    trailing: Text('× ${item.quantity}'),
+                                  ),
+                              ],
+                              if (isActive &&
+                                  subscription.pendingRuns.isEmpty) ...[
+                                const SizedBox(height: AppSpacing.sm),
+                                Text(S.productSubscriptionWaitingShort),
+                              ],
+                              if (isPaused) ...[
+                                const SizedBox(height: AppSpacing.sm),
+                                Text(S.productSubscriptionPausedHelp),
+                                CustomFilledButton(
+                                  onPressed: () => context
+                                      .read<ProductSubscriptionsCubit>()
+                                      .resume(subscription.id),
+                                  child: Text(S.resume),
+                                ),
+                              ],
+                              for (final run in subscription.pendingRuns) ...[
+                                const SizedBox(height: AppSpacing.md),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(AppSpacing.md),
+                                  decoration: BoxDecoration(
+                                    color: AppColor.lightGreyColor,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.r12,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        S.productSubscriptionOrderDue,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelLarge,
+                                      ),
+                                      const SizedBox(height: AppSpacing.xxs),
+                                      Text(_dateTime(run.scheduledFor)),
+                                      const SizedBox(height: AppSpacing.sm),
+                                      CustomFilledButton.icon(
+                                        onPressed: isActive
+                                            ? () => _reviewDueRun(
+                                                context,
+                                                subscription,
+                                                run,
+                                              )
+                                            : null,
+                                        icon: const Icon(AppIcons.bag),
+                                        label: Text(S.reviewAndConfirmOrder),
+                                      ),
+                                      Align(
+                                        alignment:
+                                            AlignmentDirectional.centerEnd,
+                                        child: CustomTextButton(
+                                          onPressed: () =>
+                                              _skipRun(context, run),
+                                          child: Text(S.skipThisOccurrence),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       );
-                      if (context.mounted) {
-                        context.read<ProductSubscriptionsCubit>().load();
-                      }
                     },
-                  );
-                }
-                final isActive = subscription.status.toLowerCase() == 'active';
-                final isPaused = subscription.status.toLowerCase() == 'paused';
-                return Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                subscription.name?.trim().isNotEmpty == true
-                                    ? subscription.name!
-                                    : S.productSubscriptions,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                            ),
-                            _statusPill(context, subscription.status),
-                            PopupMenuButton<String>(
-                              onSelected: (value) {
-                                if (value == 'pause') {
-                                  context
-                                      .read<ProductSubscriptionsCubit>()
-                                      .pause(subscription.id);
-                                } else if (value == 'resume') {
-                                  context
-                                      .read<ProductSubscriptionsCubit>()
-                                      .resume(subscription.id);
-                                } else if (value == 'cancel') {
-                                  _confirmCancel(context, subscription.id);
-                                }
-                              },
-                              itemBuilder: (_) => [
-                                if (isActive)
-                                  PopupMenuItem(
-                                    value: 'pause',
-                                    child: Text(S.pause),
-                                  ),
-                                if (isPaused)
-                                  PopupMenuItem(
-                                    value: 'resume',
-                                    child: Text(S.resume),
-                                  ),
-                                if (isActive || isPaused)
-                                  PopupMenuItem(
-                                    value: 'cancel',
-                                    child: Text(
-                                      S.cancel,
-                                      style: AppFonts.base(context)
-                                          .copyWith(color: AppColor.errorColor),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Text(
-                          S.repeatInterval(
-                            subscription.intervalValue,
-                            subscription.frequency,
-                          ),
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        if (subscription.pendingRuns.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.xs),
-                            child: Text(
-                              S.productSubscriptionReadyLabel,
-                              style: AppFonts.base(context).copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                                fontWeight: AppFontWeights.semiBold,
-                              ),
-                            ),
-                          )
-                        else if (subscription.nextRunAt != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.xs),
-                            child: Text(
-                              '${S.nextRun}: ${_dateTime(subscription.nextRunAt!)}',
-                            ),
-                          ),
-                        Text(_fulfillmentLabel(subscription.fulfillmentType)),
-                        if (subscription.items.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          Text(
-                            S.product,
-                            style: Theme.of(context).textTheme.labelLarge,
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          for (final item in subscription.items)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.local_cafe_outlined),
-                              title: Text(_itemName(item)),
-                              trailing: Text('× ${item.quantity}'),
-                            ),
-                        ],
-                        if (isActive && subscription.pendingRuns.isEmpty) ...[
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(S.productSubscriptionWaitingShort),
-                        ],
-                        if (isPaused) ...[
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(S.productSubscriptionPausedHelp),
-                          CustomFilledButton(
-                            onPressed: () => context
-                                .read<ProductSubscriptionsCubit>()
-                                .resume(subscription.id),
-                            child: Text(S.resume),
-                          ),
-                        ],
-                        for (final run in subscription.pendingRuns) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(AppSpacing.md),
-                            decoration: BoxDecoration(
-                              color: AppColor.lightGreyColor,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.r12,
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  S.productSubscriptionOrderDue,
-                                  style: Theme.of(context).textTheme.labelLarge,
-                                ),
-                                const SizedBox(height: AppSpacing.xxs),
-                                Text(_dateTime(run.scheduledFor)),
-                                const SizedBox(height: AppSpacing.sm),
-                                CustomFilledButton.icon(
-                                  onPressed: isActive
-                                      ? () => _reviewDueRun(
-                                          context,
-                                          subscription,
-                                          run,
-                                        )
-                                      : null,
-                                  icon: const Icon(AppIcons.bag),
-                                  label: Text(S.reviewAndConfirmOrder),
-                                ),
-                                Align(
-                                  alignment: AlignmentDirectional.centerEnd,
-                                  child: CustomTextButton(
-                                    onPressed: () => _skipRun(context, run),
-                                    child: Text(S.skipThisOccurrence),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
                   ),
-                );
-              },
-            ),
+                ),
+              ),
+            ],
           );
         },
       ),

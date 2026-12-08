@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/preview/preview_section.dart';
 import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/home/data/model/banner_model.dart';
@@ -20,20 +21,22 @@ import 'package:new_coffee/features/home/presentation/views/widgets/home_section
 ///
 /// قائمة فارغة تعني أن المستند لا يحمل قسمًا يرسمه هذا التطبيق — لا أن الصفحة
 /// فارغة: الجسم يرجع عندئذ لترتيبه المكتوب في مصدره.
-List<Widget> buildHomeDocumentSections(List<PublishedSection> document) =>
-    <Widget>[
-      for (final section in document)
-        if (buildHomeDocumentSection(section) case Widget widget)
-          previewSectionWrap(
-            section,
-            pageId: 'home',
-            // أقسام المحتوى الحر لا تحشو نفسها: أعلى الصفحة يغلّفها
-            // بحشو الصفحة. العمود وحده يستثنى، لأنه يحشو نفسه بـ inset.
-            child: _isFreeContent(section.type)
-                ? HomeSection(child: widget)
-                : widget,
-          ),
-    ];
+List<Widget> buildHomeDocumentSections(
+  BuildContext context,
+  List<PublishedSection> document,
+) => <Widget>[
+  for (final section in document)
+    if (buildHomeDocumentSection(context, section) case Widget widget)
+      previewSectionWrap(
+        section,
+        pageId: 'home',
+        // أقسام المحتوى الحر لا تحشو نفسها: أعلى الصفحة يغلّفها
+        // بحشو الصفحة. العمود وحده يستثنى، لأنه يحشو نفسه بـ inset.
+        child: _isFreeContent(section.type)
+            ? HomeSection(child: widget)
+            : widget,
+      ),
+];
 
 /// هل النوع من محتوى حر يرسم عاريًا ولا يحشو نفسه.
 bool _isFreeContent(String type) => switch (type) {
@@ -58,7 +61,10 @@ bool _isFreeContent(String type) => switch (type) {
 /// كل قسم يُغلَّف بـ [DesignSectionChrome]: كل خصائصه المقاسة (العرض،
 /// الحواف، الخلفية، الحدّ، الزوايا، الظلّ، الشفافية) تمرّ من مستند التصميم
 /// إلى التطبيق كما كتبها الموظف، وغيابها يترك القسم كما كان.
-Widget? buildHomeDocumentSection(PublishedSection section) {
+Widget? buildHomeDocumentSection(
+  BuildContext context,
+  PublishedSection section,
+) {
   if (!section.visible) return null;
   final Widget? native = switch (section.type) {
     DesignWidgetTypes.header => HomeSection(
@@ -108,7 +114,7 @@ Widget? buildHomeDocumentSection(PublishedSection section) {
       child: HomeCategoriesSection(
         title: _localizedTitle(section),
         showTitle: section.flagProperty('showTitle', fallback: true),
-        titleStyle: _titleStyle(section),
+        titleStyle: _titleStyle(context, section),
       ),
     ),
     DesignWidgetTypes.promoBanner => HomeSection(
@@ -128,10 +134,10 @@ Widget? buildHomeDocumentSection(PublishedSection section) {
       child: HomeBundlesSection(
         title: _localizedTitle(section),
         showTitle: section.flagProperty('showTitle', fallback: true),
-        titleStyle: _titleStyle(section),
+        titleStyle: _titleStyle(context, section),
       ),
     ),
-    DesignWidgetTypes.productStrip => _productStrip(section),
+    DesignWidgetTypes.productStrip => _productStrip(context, section),
     DesignWidgetTypes.productGrid =>
       // شبكة المنتجات ترسم عارية مثل المحتوى الحر، فتُغلّف أعلى الصفحة
       // أو يحشوها عمودها بـ inset.
@@ -142,7 +148,7 @@ Widget? buildHomeDocumentSection(PublishedSection section) {
       // خاص، وابن حقيقي (شريط بانر) يبقى بنفس تخطيطه.
       DesignSectionRenderers.column(
         section,
-        childBuilder: buildHomeDocumentSection,
+        childBuilder: (child) => buildHomeDocumentSection(context, child),
       ),
     DesignWidgetTypes.row => DesignSectionRenderers.build(section),
     DesignWidgetTypes.text ||
@@ -187,7 +193,7 @@ List<BannerModel>? _draftBanners(PublishedSection section) {
 String? _localizedTitle(PublishedSection section) =>
     section.localizedText('title');
 
-Widget? _productStrip(PublishedSection section) {
+Widget? _productStrip(BuildContext context, PublishedSection section) {
   final maxItems = section.numberProperty('maxItems')?.round() ?? 10;
   final showPrice = section.flagProperty('showPrice', fallback: true);
   final showViewMore = section.flagProperty('showViewMore', fallback: true);
@@ -199,7 +205,7 @@ Widget? _productStrip(PublishedSection section) {
           maxItems: maxItems,
           showPrice: showPrice,
           showViewMore: showViewMore,
-          titleStyle: _titleStyle(section),
+          titleStyle: _titleStyle(context, section),
         ),
       );
     case DesignDataSources.recommendations:
@@ -209,7 +215,7 @@ Widget? _productStrip(PublishedSection section) {
           maxItems: maxItems,
           showPrice: showPrice,
           showViewMore: showViewMore,
-          titleStyle: _titleStyle(section),
+          titleStyle: _titleStyle(context, section),
         ),
       );
     default:
@@ -218,14 +224,23 @@ Widget? _productStrip(PublishedSection section) {
 }
 
 /// نمط العنوان من مستند التصميم؛ الغائب يعني نمط القسم كما كان.
-TextStyle? _titleStyle(PublishedSection section) {
-  final size = section.numberProperty('titleSize');
+TextStyle? _titleStyle(BuildContext context, PublishedSection section) {
+  final size = AppTypographyConstraints.fontSize(
+    section.numberProperty('titleSize'),
+  );
   final color = _hexColor(section.property('titleColor'));
   if (size == null && color == null) return null;
   return AppFonts.inheriting(
     size: size ?? AppFontSizes.size18,
     weight: AppFontWeights.semiBold,
-  ).copyWith(color: color);
+  ).copyWith(
+    color: color == null
+        ? null
+        : context.readableForeground(
+            color,
+            Theme.of(context).scaffoldBackgroundColor,
+          ),
+  );
 }
 
 Color? _hexColor(String? hex) {

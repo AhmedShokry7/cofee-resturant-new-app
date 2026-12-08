@@ -1,7 +1,241 @@
+import 'package:new_coffee/core/app_version.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
+
+const Set<String> _themeScreenKeys = {
+  'splash',
+  'welcome',
+  'onboarding',
+  'auth',
+  'sign_up',
+  'forget_password',
+  'reset_password',
+  'phone_auth',
+  'email_auth',
+  'home',
+  'categories',
+  'see_all_products',
+  'search',
+  'product_details',
+  'cart',
+  'favourites',
+  'settings',
+  'checkout',
+  'shipping_addresses',
+  'add_address',
+  'payment_method',
+  'add_card',
+  'payment_success',
+  'e_receipt',
+  'coupon',
+  'orders',
+  'edit_profile',
+  'saved_cards',
+  'addresses',
+  'address_form',
+  'loyalty',
+  'subscription_plans',
+  'subscription_details',
+  'cashier_subscription',
+  'notifications',
+  'notification_settings',
+  'help',
+  'privacy',
+  'my_bundles',
+  'customer_bundle_editor',
+  'my_reservations',
+  'reservation_form',
+  'event_request_form',
+  'my_product_subscriptions',
+  'product_subscription_form',
+  'assistant_memory',
+};
+
+/// The preset is an allowlisted built-in renderer. Missing values preserve the
+/// existing customer UI as Classic; remote configuration never names code.
+enum DesignPreset {
+  classic('classic'),
+  modern('modern');
+
+  const DesignPreset(this.key);
+  final String key;
+
+  static DesignPreset? parse(Object? value) => switch (value) {
+    'classic' => classic,
+    'modern' => modern,
+    _ => null,
+  };
+}
+
+enum DesignMotionPreset {
+  reduced('reduced'),
+  standard('standard'),
+  expressive('expressive');
+
+  const DesignMotionPreset(this.key);
+  final String key;
+
+  static DesignMotionPreset? parse(Object? value) => switch (value) {
+    'reduced' => reduced,
+    'standard' => standard,
+    'expressive' => expressive,
+    _ => null,
+  };
+}
+
+enum DesignSpacingScale {
+  compact('compact', 0.92),
+  balanced('balanced', 1),
+  spacious('spacious', 1.12);
+
+  const DesignSpacingScale(this.key, this.factor);
+  final String key;
+  final double factor;
+
+  static DesignSpacingScale? parse(Object? value) => switch (value) {
+    'compact' => compact,
+    'balanced' => balanced,
+    'spacious' => spacious,
+    _ => null,
+  };
+}
+
+enum DesignRadiusScale {
+  defaultScale('default', 1),
+  sharp('sharp', 0.5),
+  soft('soft', 1.25),
+  round('round', 1.75),
+  pill('pill', 3);
+
+  const DesignRadiusScale(this.key, this.factor);
+  final String key;
+  final double factor;
+
+  static DesignRadiusScale? parse(Object? value) => switch (value) {
+    'default' => defaultScale,
+    'sharp' => sharp,
+    'soft' => soft,
+    'round' => round,
+    'pill' => pill,
+    _ => null,
+  };
+}
+
+enum ProductCardVariant {
+  classic('classic'),
+  editorial('editorial'),
+  compact('compact');
+
+  const ProductCardVariant(this.key);
+  final String key;
+
+  static ProductCardVariant? parse(Object? value) => switch (value) {
+    'classic' => classic,
+    'editorial' => editorial,
+    'compact' => compact,
+    _ => null,
+  };
+}
+
+enum HomeHeaderVariant {
+  classic('classic'),
+  editorial('editorial');
+
+  const HomeHeaderVariant(this.key);
+  final String key;
+
+  static HomeHeaderVariant? parse(Object? value) => switch (value) {
+    'classic' => classic,
+    'editorial' => editorial,
+    _ => null,
+  };
+}
+
+enum BottomNavigationVariant {
+  classic('classic'),
+  floating('floating');
+
+  const BottomNavigationVariant(this.key);
+  final String key;
+
+  static BottomNavigationVariant? parse(Object? value) => switch (value) {
+    'classic' => classic,
+    'floating' => floating,
+    _ => null,
+  };
+}
+
+/// Typed values for the first shared customer components covered by presets.
+/// Every variant maps to an app-owned implementation.
+class DesignComponentVariants {
+  const DesignComponentVariants({
+    this.productCard = ProductCardVariant.classic,
+    this.homeHeader = HomeHeaderVariant.classic,
+    this.bottomNavigation = BottomNavigationVariant.classic,
+  });
+
+  static const none = DesignComponentVariants();
+  static const modern = DesignComponentVariants(
+    productCard: ProductCardVariant.editorial,
+    homeHeader: HomeHeaderVariant.editorial,
+    bottomNavigation: BottomNavigationVariant.floating,
+  );
+
+  final ProductCardVariant productCard;
+  final HomeHeaderVariant homeHeader;
+  final BottomNavigationVariant bottomNavigation;
+
+  bool get isNeutral =>
+      productCard == ProductCardVariant.classic &&
+      homeHeader == HomeHeaderVariant.classic &&
+      bottomNavigation == BottomNavigationVariant.classic;
+
+  Map<String, String> toJson({bool includeClassic = false}) => {
+    if (includeClassic || productCard != ProductCardVariant.classic)
+      'product_card': productCard.key,
+    if (includeClassic || homeHeader != HomeHeaderVariant.classic)
+      'home_header': homeHeader.key,
+    if (includeClassic || bottomNavigation != BottomNavigationVariant.classic)
+      'bottom_navigation': bottomNavigation.key,
+  };
+
+  static DesignComponentVariants? tryFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    const keys = {'product_card', 'home_header', 'bottom_navigation'};
+    if (raw.keys.any((key) => key is! String || !keys.contains(key))) {
+      return null;
+    }
+    final productCard = raw.containsKey('product_card')
+        ? ProductCardVariant.parse(raw['product_card'])
+        : ProductCardVariant.classic;
+    final homeHeader = raw.containsKey('home_header')
+        ? HomeHeaderVariant.parse(raw['home_header'])
+        : HomeHeaderVariant.classic;
+    final bottomNavigation = raw.containsKey('bottom_navigation')
+        ? BottomNavigationVariant.parse(raw['bottom_navigation'])
+        : BottomNavigationVariant.classic;
+    if (productCard == null || homeHeader == null || bottomNavigation == null) {
+      return null;
+    }
+    return DesignComponentVariants(
+      productCard: productCard,
+      homeHeader: homeHeader,
+      bottomNavigation: bottomNavigation,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is DesignComponentVariants &&
+      other.productCard == productCard &&
+      other.homeHeader == homeHeader &&
+      other.bottomNavigation == bottomNavigation;
+
+  @override
+  int get hashCode => Object.hash(productCard, homeHeader, bottomNavigation);
+}
 
 /// أدوار الألوان التي يملكها مستند التصميم المنشور.
 ///
@@ -44,7 +278,18 @@ class PublishedTheme {
     this.appNameAr,
     this.appNameEn,
     this.logoUrl,
-  });
+    this.minimumAppVersion,
+    this.preset = DesignPreset.classic,
+    this.motionPreset = DesignMotionPreset.standard,
+    this.spacingScale = DesignSpacingScale.balanced,
+    this.radiusScale = DesignRadiusScale.defaultScale,
+    DesignComponentVariants? componentVariants,
+    this.screenPresets = const <String, DesignPreset>{},
+  }) : componentVariants =
+           componentVariants ??
+           (preset == DesignPreset.modern
+               ? DesignComponentVariants.modern
+               : DesignComponentVariants.none);
 
   static const PublishedTheme none = PublishedTheme();
 
@@ -59,6 +304,16 @@ class PublishedTheme {
   final String? appNameEn;
   final String? logoUrl;
 
+  /// Minimum customer build that can safely render this published design.
+  final String? minimumAppVersion;
+
+  final DesignPreset preset;
+  final DesignMotionPreset motionPreset;
+  final DesignSpacingScale spacingScale;
+  final DesignRadiusScale radiusScale;
+  final DesignComponentVariants componentVariants;
+  final Map<String, DesignPreset> screenPresets;
+
   /// اسم الهوية للغة المعروضة، مع السقوط على اللغة الأخرى ثم null.
   String? brandName({required bool isArabic}) {
     final preferred = (isArabic ? appNameAr : appNameEn)?.trim();
@@ -70,7 +325,17 @@ class PublishedTheme {
   bool get hasBrand =>
       _nonEmpty(appNameAr) || _nonEmpty(appNameEn) || _nonEmpty(logoUrl);
 
-  bool get isNeutral => colors.isEmpty && textFactor == 1 && !hasBrand;
+  bool get isNeutral =>
+      colors.isEmpty &&
+      textFactor == 1 &&
+      !hasBrand &&
+      minimumAppVersion == null &&
+      preset == DesignPreset.classic &&
+      motionPreset == DesignMotionPreset.standard &&
+      spacingScale == DesignSpacingScale.balanced &&
+      radiusScale == DesignRadiusScale.defaultScale &&
+      componentVariants.isNeutral &&
+      screenPresets.isEmpty;
 
   static bool _nonEmpty(String? value) =>
       value != null && value.trim().isNotEmpty;
@@ -88,6 +353,22 @@ class PublishedTheme {
         if (_nonEmpty(appNameAr)) 'name_ar': appNameAr!.trim(),
         if (_nonEmpty(appNameEn)) 'name_en': appNameEn!.trim(),
         if (_nonEmpty(logoUrl)) 'logo_url': logoUrl!.trim(),
+      },
+    if (minimumAppVersion != null) 'min_app_version': minimumAppVersion,
+    if (preset != DesignPreset.classic) 'preset': preset.key,
+    if (motionPreset != DesignMotionPreset.standard)
+      'motion_preset': motionPreset.key,
+    if (spacingScale != DesignSpacingScale.balanced)
+      'spacing_scale': spacingScale.key,
+    if (radiusScale != DesignRadiusScale.defaultScale)
+      'radius_scale': radiusScale.key,
+    if (!componentVariants.isNeutral || preset == DesignPreset.modern)
+      'component_variants': componentVariants.toJson(
+        includeClassic: preset == DesignPreset.modern,
+      ),
+    if (screenPresets.isNotEmpty)
+      'screen_overrides': {
+        for (final entry in screenPresets.entries) entry.key: entry.value.key,
       },
   };
 
@@ -109,6 +390,19 @@ class PublishedTheme {
 
   Color? color(ThemeColorRole role) => colors[role];
 
+  /// Returns the selected built-in preset for one known page. Missing or
+  /// unknown keys inherit the global preset, preserving Classic by default.
+  DesignPreset presetForScreen(String screenKey) =>
+      screenPresets[screenKey] ?? preset;
+
+  DesignComponentVariants componentVariantsForScreen(String screenKey) {
+    final override = screenPresets[screenKey];
+    if (override == null) return componentVariants;
+    return override == DesignPreset.modern
+        ? DesignComponentVariants.modern
+        : DesignComponentVariants.none;
+  }
+
   /// تساوي بالمحتوى: إعادة قراءة أعطت الطبقة نفسها لا تُعيد بناء الشاشة كلها.
   @override
   bool operator ==(Object other) =>
@@ -117,6 +411,13 @@ class PublishedTheme {
       other.appNameAr == appNameAr &&
       other.appNameEn == appNameEn &&
       other.logoUrl == logoUrl &&
+      other.minimumAppVersion == minimumAppVersion &&
+      other.preset == preset &&
+      other.motionPreset == motionPreset &&
+      other.spacingScale == spacingScale &&
+      other.radiusScale == radiusScale &&
+      other.componentVariants == componentVariants &&
+      _sameScreenPresets(other.screenPresets) &&
       _sameColors(other.colors);
 
   @override
@@ -128,7 +429,24 @@ class PublishedTheme {
     appNameAr,
     appNameEn,
     logoUrl,
+    minimumAppVersion,
+    preset,
+    motionPreset,
+    spacingScale,
+    radiusScale,
+    componentVariants,
+    Object.hashAllUnordered(
+      screenPresets.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
   );
+
+  bool _sameScreenPresets(Map<String, DesignPreset> other) {
+    if (other.length != screenPresets.length) return false;
+    for (final entry in screenPresets.entries) {
+      if (other[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
 
   bool _sameColors(Map<ThemeColorRole, Color> other) {
     if (other.length != colors.length) return false;
@@ -146,8 +464,9 @@ class PublishedTheme {
   /// اللون يُتجاهلان دورًا دورًا، ولا يُهجر المستند كله لأجلهما.
   static PublishedTheme fromJson(Object? raw) {
     if (raw is! Map) return none;
+    final map = raw;
     final colors = <ThemeColorRole, Color>{};
-    final rawColors = raw['colors'];
+    final rawColors = map['colors'];
     if (rawColors is Map) {
       for (final entry in rawColors.entries) {
         final role = ThemeColorRole.ofKey(entry.key);
@@ -155,22 +474,162 @@ class PublishedTheme {
         if (role != null && color != null) colors[role] = color;
       }
     }
-    final scale = raw['text_scale'];
+    final scale = map['text_scale'];
     final factor = scale is String ? _textFactors[scale] : null;
-    final brand = raw['brand'] is Map ? raw['brand'] as Map : null;
+    final brand = map['brand'] is Map ? map['brand'] as Map : null;
     String? text(Object? value) =>
         value is String && value.trim().isNotEmpty ? value.trim() : null;
     final appNameAr = text(brand?['name_ar']);
     final appNameEn = text(brand?['name_en']);
     final logoUrl = text(brand?['logo_url']);
+    final minimumAppVersion = map['min_app_version'];
+    final preset = DesignPreset.parse(map['preset']) ?? DesignPreset.classic;
+    final screenPresets = <String, DesignPreset>{};
+    final rawScreenOverrides = map['screen_overrides'];
+    if (rawScreenOverrides is Map) {
+      for (final entry in rawScreenOverrides.entries) {
+        final screenPreset = DesignPreset.parse(entry.value);
+        if (entry.key is String &&
+            _themeScreenKeys.contains(entry.key) &&
+            screenPreset != null) {
+          screenPresets[entry.key as String] = screenPreset;
+        }
+      }
+    }
     final theme = PublishedTheme(
       colors: colors,
       textFactor: factor ?? 1,
       appNameAr: appNameAr,
       appNameEn: appNameEn,
       logoUrl: logoUrl,
+      minimumAppVersion: minimumAppVersion is String ? minimumAppVersion : null,
+      preset: preset,
+      motionPreset:
+          DesignMotionPreset.parse(map['motion_preset']) ??
+          DesignMotionPreset.standard,
+      spacingScale:
+          DesignSpacingScale.parse(map['spacing_scale']) ??
+          DesignSpacingScale.balanced,
+      radiusScale:
+          DesignRadiusScale.parse(map['radius_scale']) ??
+          DesignRadiusScale.defaultScale,
+      componentVariants: map.containsKey('component_variants')
+          ? DesignComponentVariants.tryFromJson(map['component_variants']) ??
+                DesignComponentVariants.none
+          : preset == DesignPreset.modern
+          ? DesignComponentVariants.modern
+          : DesignComponentVariants.none,
+      screenPresets: screenPresets,
     );
     return theme.isNeutral ? none : theme;
+  }
+
+  /// Strictly accepts only renderer-owned keys and bounded values so invalid
+  /// remote configuration falls back as a whole instead of half applying.
+  static bool isValid(Object? raw) {
+    if (raw is! Map) return false;
+    const keys = {
+      'colors',
+      'text_scale',
+      'radius_scale',
+      'brand',
+      'preset',
+      'motion_preset',
+      'spacing_scale',
+      'component_variants',
+      'min_app_version',
+      'screen_overrides',
+    };
+    if (raw.keys.any((key) => key is! String || !keys.contains(key))) {
+      return false;
+    }
+    if (raw.containsKey('preset') &&
+        DesignPreset.parse(raw['preset']) == null) {
+      return false;
+    }
+    if (raw.containsKey('motion_preset') &&
+        DesignMotionPreset.parse(raw['motion_preset']) == null) {
+      return false;
+    }
+    if (raw.containsKey('spacing_scale') &&
+        DesignSpacingScale.parse(raw['spacing_scale']) == null) {
+      return false;
+    }
+    if (raw.containsKey('component_variants') &&
+        DesignComponentVariants.tryFromJson(raw['component_variants']) ==
+            null) {
+      return false;
+    }
+    if (raw.containsKey('screen_overrides')) {
+      final overrides = raw['screen_overrides'];
+      if (overrides is! Map ||
+          overrides.keys.any(
+            (key) => key is! String || !_themeScreenKeys.contains(key),
+          ) ||
+          overrides.values.any((value) => DesignPreset.parse(value) == null)) {
+        return false;
+      }
+    }
+    if (raw.containsKey('min_app_version') &&
+        (raw['min_app_version'] is! String ||
+            !AppVersion.isValid(raw['min_app_version'] as String))) {
+      return false;
+    }
+    final colors = raw['colors'];
+    if (raw.containsKey('colors')) {
+      if (colors is! Map) return false;
+      for (final entry in colors.entries) {
+        if (entry.key is! String ||
+            ThemeColorRole.ofKey(entry.key as String) == null ||
+            _color(entry.value) == null ||
+            (entry.value as String).replaceFirst('#', '').length != 6 &&
+                (entry.value as String).replaceFirst('#', '').length != 8) {
+          return false;
+        }
+      }
+    }
+    if (raw.containsKey('text_scale') &&
+        (raw['text_scale'] is! String ||
+            !_textFactors.containsKey(raw['text_scale']))) {
+      return false;
+    }
+    if (raw.containsKey('radius_scale') &&
+        !const {
+          'default',
+          'sharp',
+          'soft',
+          'round',
+          'pill',
+        }.contains(raw['radius_scale'])) {
+      return false;
+    }
+    if (raw.containsKey('brand')) {
+      final brand = raw['brand'];
+      if (brand is! Map ||
+          brand.keys.any(
+            (key) => !const {'name_ar', 'name_en', 'logo_url'}.contains(key),
+          )) {
+        return false;
+      }
+      for (final entry in brand.entries) {
+        if (entry.value is! String || (entry.value as String).length > 2048) {
+          return false;
+        }
+        if (entry.key == 'name_ar' || entry.key == 'name_en') {
+          if ((entry.value as String).length > 80) return false;
+        }
+        if (entry.key == 'logo_url') {
+          final uri = Uri.tryParse(entry.value as String);
+          if (uri == null ||
+              !const {'http', 'https'}.contains(uri.scheme) ||
+              !uri.hasAuthority ||
+              uri.userInfo.isNotEmpty) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
   }
 
   /// مضاعفات الخط: الأرقام نفسها في سجل الأدمن، فاسم المقياس عقد بين الطرفين لا
@@ -479,7 +938,7 @@ class PublishedDesign {
   };
 
   /// المستندات المنشورة التي يقرأها هذا التطبيق. 1 بلا طبقة شكل، و2 بها.
-  static const int readableSchemaVersion = 2;
+  static const int readableSchemaVersion = 3;
 
   /// تساوي بالمحتوى: طبعة أعادت اللوحة نشرها كما كانت لا تحرّك شاشة الزبون.
   @override
@@ -520,11 +979,35 @@ class PublishedDesign {
       );
 
   /// null عند صف غير موجود، أو كائن غير مستند، أو مخطط أحدث من التطبيق.
-  static PublishedDesign? fromJson(Object? raw) {
+  static PublishedDesign? fromJson(
+    Object? raw, {
+    String appVersion = AppVersion.current,
+  }) {
     if (raw is! Map) return null;
     final version = raw['schema_version'];
     if (version is! num || version < 1) return null;
     if (version > readableSchemaVersion) return null;
+    final rawTheme = raw['theme'];
+    if (rawTheme is Map && version < 3) {
+      const v3Keys = {
+        'preset',
+        'spacing_scale',
+        'motion_preset',
+        'component_variants',
+        'min_app_version',
+        'screen_overrides',
+      };
+      if (rawTheme.keys.any((key) => v3Keys.contains(key))) return null;
+    }
+    if (rawTheme != null && !PublishedTheme.isValid(rawTheme)) return null;
+    if (rawTheme is Map &&
+        rawTheme['min_app_version'] is String &&
+        !AppVersion.isAtLeast(
+          appVersion,
+          rawTheme['min_app_version'] as String,
+        )) {
+      return null;
+    }
     return PublishedDesign(
       schemaVersion: version.round(),
       theme: PublishedTheme.fromJson(raw['theme']),

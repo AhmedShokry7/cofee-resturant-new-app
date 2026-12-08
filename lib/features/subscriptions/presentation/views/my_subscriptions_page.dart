@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -43,8 +44,8 @@ class _MySubscriptionsPageState extends State<MySubscriptionsPage> {
   >
   _read() async {
     final result = await Future.wait<Object>([
-      SubscriptionRepositoryImpl().mySubscriptions(),
-      ProductSubscriptionRepository().listMine(),
+      context.read<SubscriptionRepository>().mySubscriptions(),
+      context.read<ProductSubscriptionReader>().listMine(),
     ]);
     return (
       plans: result[0] as List<CustomerSubscription>,

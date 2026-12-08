@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -13,10 +14,12 @@ class FaqCard extends StatelessWidget {
 
   /// Leading for a paragraph the customer reads once, so the answer stays
   /// legible without eating the tile.
-  static const double answerLineHeight = 1.5;
-
   @override
   Widget build(BuildContext context) {
+    final answerLineHeight = context.usesModernCustomerTheme
+        ? Theme.of(context).textTheme.bodyMedium?.height ??
+              AppTextHeights.m3BodyMedium
+        : AppTextHeights.body;
     return Container(
       margin: EdgeInsets.only(bottom: AppSpacing.md),
       clipBehavior: Clip.antiAlias,
@@ -28,8 +31,8 @@ class FaqCard extends StatelessWidget {
       child: ExpansionTile(
         shape: const Border(),
         collapsedShape: const Border(),
-        iconColor: AppColor.primaryColor,
-        collapsedIconColor: AppColor.greyColor,
+        iconColor: context.customerPrimary,
+        collapsedIconColor: context.customerOnSurfaceVariant,
         title: Text(faq.question, style: AppFonts.medium16(context)),
         childrenPadding: EdgeInsets.fromLTRB(
           AppSpacing.lg,
@@ -40,8 +43,10 @@ class FaqCard extends StatelessWidget {
         children: [
           Text(
             faq.answer,
-            style: AppFonts.regular14(context)
-                .copyWith(color: AppColor.greyColor, height: answerLineHeight),
+            style: AppFonts.regular14(context).copyWith(
+              color: context.customerOnSurfaceVariant,
+              height: answerLineHeight,
+            ),
           ),
         ],
       ),

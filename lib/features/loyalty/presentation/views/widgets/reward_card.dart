@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -8,6 +9,9 @@ import 'package:new_coffee/features/loyalty/data/model/reward_model.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_image.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/theme/design_motion_scope.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 class RewardCard extends StatelessWidget {
   const RewardCard({
@@ -15,6 +19,7 @@ class RewardCard extends StatelessWidget {
     required this.reward,
     required this.locked,
     this.busy = false,
+    this.redeeming = false,
     this.onRedeem,
   });
 
@@ -23,6 +28,7 @@ class RewardCard extends StatelessWidget {
 
   /// Another reward is being spent, so this card cannot start a second spend.
   final bool busy;
+  final bool redeeming;
   final VoidCallback? onRedeem;
 
   @override
@@ -31,25 +37,30 @@ class RewardCard extends StatelessWidget {
     // its own surface, never by an Opacity over the subtree: dimming the whole
     // card to 55% takes the title and the points cost below the contrast a
     // customer needs to read them.
+    final theme = context.maybeRead<DesignCubit>()?.state.theme;
+    final radiusFactor = theme?.radiusScale.factor ?? 1;
+    final spacingFactor = theme?.spacingScale.factor ?? 1;
     return Container(
-      margin: EdgeInsets.only(bottom: AppSpacing.md),
-      padding: EdgeInsets.all(AppSpacing.md),
+      margin: EdgeInsets.only(bottom: AppSpacing.md * spacingFactor),
+      padding: EdgeInsets.all(AppSpacing.md * spacingFactor),
       decoration: BoxDecoration(
         color: locked ? AppColor.lightGreyColor : AppColor.cardSurface,
-        borderRadius: BorderRadius.circular(AppRadius.r16),
+        borderRadius: BorderRadius.circular(AppRadius.r16 * radiusFactor),
         border: Border.all(color: AppColor.borderColor),
       ),
       child: Row(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+            borderRadius: BorderRadius.circular(
+              AppDimensions.cardRadius * radiusFactor,
+            ),
             child: SizedBox(
               height: AppSizes.px56,
               width: AppSizes.px56,
               child: _RewardThumb(reward: reward, muted: locked),
             ),
           ),
-          SizedBox(width: AppSpacing.md),
+          SizedBox(width: AppSpacing.md * spacingFactor),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -60,18 +71,18 @@ class RewardCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                SizedBox(height: AppSpacing.xs),
+                SizedBox(height: AppSpacing.xs * spacingFactor),
                 Row(
                   children: [
                     if (reward.type != RewardTargetType.product) ...[
                       _RewardTypeBadge(type: reward.type, muted: locked),
-                      SizedBox(width: AppSpacing.xs),
+                      SizedBox(width: AppSpacing.xs * spacingFactor),
                     ],
                     Flexible(
                       child: Text(
                         S.points(reward.pointsCost),
                         style: AppFonts.medium14(context)
-                            .copyWith(color: AppColor.primaryColor),
+                            .copyWith(color: context.customerPrimary),
                       ),
                     ),
                   ],
@@ -79,21 +90,24 @@ class RewardCard extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(width: AppSpacing.sm),
+          SizedBox(width: AppSpacing.sm * spacingFactor),
           if (locked)
             Text(
               S.locked,
               style: AppFonts.medium14(context)
-                  .copyWith(color: AppColor.iconOnLight),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             )
           else
             Semantics(
               button: true,
+              enabled: !busy,
+              liveRegion: redeeming,
               // Naming the reward as well as the action, because several of
               // these cards sit one under another.
-              label: '${S.redeem}: ${reward.name}',
+              label:
+                  '${redeeming ? S.redeemingReward : S.redeem}: ${reward.name}',
               child: Material(
-                color: AppColor.primaryColor,
+                color: context.customerPrimary,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
                 child: InkWell(
                   // The spend this tap starts is already in flight.
@@ -108,11 +122,40 @@ class RewardCard extends StatelessWidget {
                     constraints: const BoxConstraints(
                       minHeight: AppDimensions.tapTargetMin,
                     ),
-                    padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                    child: Text(
-                      S.redeem,
-                      style: AppFonts.medium14(context)
-                          .copyWith(color: AppColor.whiteColor),
+                    padding: EdgeInsets.symmetric(
+                      horizontal:
+                          (redeeming ? AppSpacing.sm : AppSpacing.lg) *
+                          spacingFactor,
+                    ),
+                    child: AnimatedSwitcher(
+                      duration: DesignMotionScope.isReduced(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
+                      child: redeeming
+                          ? DesignMotionScope.isReduced(context)
+                                ? Text(
+                                    S.redeemingReward,
+                                    key: const ValueKey('processing'),
+                                    style: AppFonts.medium14(context).copyWith(
+                                      color: context.customerOnPrimary,
+                                    ),
+                                  )
+                                : SizedBox(
+                                    key: const ValueKey('redeeming'),
+                                    width: AppSizes.px18,
+                                    height: AppSizes.px18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: context.customerOnPrimary,
+                                      semanticsLabel: S.redeemingReward,
+                                    ),
+                                  )
+                          : Text(
+                              S.redeem,
+                              key: const ValueKey('redeem'),
+                              style: AppFonts.medium14(context)
+                                  .copyWith(color: context.customerOnPrimary),
+                            ),
                     ),
                   ),
                 ),
@@ -135,13 +178,17 @@ class _RewardThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconColor = muted ? AppColor.greyColor : AppColor.primaryColor;
+    final iconColor = muted
+        ? context.customerOnSurfaceVariant
+        : context.customerPrimary;
     final product = reward.product;
     if (product != null) return ProductImageView(product: product);
     final image = reward.image;
     if (image != null) return DbImage(image: image, iconSize: AppSizes.px22);
     return ColoredBox(
-      color: AppColor.primaryColor.withValues(alpha: 0.08),
+      color: context.customerPrimary.withValues(
+        alpha: AppOpacity.subtleSurface,
+      ),
       child: Center(
         child: Icon(
           _rewardTypeIcon(reward.type),
@@ -161,15 +208,20 @@ class _RewardTypeBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = muted ? AppColor.greyColor : AppColor.primaryColor;
+    final tint = muted
+        ? context.customerOnSurfaceVariant
+        : context.customerPrimary;
+    final theme = context.maybeRead<DesignCubit>()?.state.theme;
+    final radiusFactor = theme?.radiusScale.factor ?? 1;
+    final spacingFactor = theme?.spacingScale.factor ?? 1;
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs + AppSpacing.xxs,
+        horizontal: (AppSpacing.xs + AppSpacing.xxs) * spacingFactor,
         vertical: AppSizes.px1,
       ),
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppRadius.r6),
+        color: tint.withValues(alpha: AppOpacity.subtleSurface),
+        borderRadius: BorderRadius.circular(AppRadius.r6 * radiusFactor),
       ),
       child: Text(
         switch (type) {

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
@@ -32,9 +32,9 @@ class ProductPrice extends StatelessWidget {
         PriceLabel(
           amount: product.price,
           style: AppFonts.semiBold14(context)
-              .copyWith(color: AppColor.primaryColor),
+              .copyWith(color: context.customerPrimary),
           iconSize: AppSizes.px14,
-          iconColor: AppColor.primaryColor,
+          iconColor: context.customerPrimary,
         ),
         // The struck number is the price before the discount (or the admin's
         // compare-at price). Nothing else marks a promotion — the percentage
@@ -62,7 +62,7 @@ class ProductOldPrice extends StatelessWidget {
     return Text(
       product.hasOldPrice ? Formatters.amount(product.oldPrice!) : '\u00A0',
       style: AppFonts.regular12(context).copyWith(
-        color: AppColor.greyColor,
+        color: context.customerOnSurfaceVariant,
         // The strike belongs to a real price only; on the blank placeholder
         // it would draw a stray dash.
         decoration: product.hasOldPrice

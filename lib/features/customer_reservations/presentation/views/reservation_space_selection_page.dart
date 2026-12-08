@@ -1,4 +1,6 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -7,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
+import 'package:new_coffee/shared/utils/direction_aware_icons.dart';
 
 /// Full selection list for branches with more than ten matching spaces.
 /// Each page keeps a fixed ten-place slice so the form remains easy to scan.
@@ -50,7 +53,7 @@ class _ReservationSpaceSelectionPageState
         actions: [
           CustomTextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('إغلاق'),
+            child: Text(S.reservationCloseImage),
           ),
         ],
       ),
@@ -63,7 +66,7 @@ class _ReservationSpaceSelectionPageState
     return Scaffold(
       appBar: AppBar(
         leading: const AppBackButton(),
-        title: const Text('اختيار غرفة أو طاولة'),
+        title: Text(S.reservationSpaceSelectionTitle),
       ),
       body: Column(
         children: [
@@ -76,8 +79,8 @@ class _ReservationSpaceSelectionPageState
             ),
             child: Row(
               children: [
-                const Expanded(child: Text('اختر المكان الأنسب لحجزك')),
-                Text('${widget.spaces.length} أماكن'),
+                Expanded(child: Text(S.reservationSpaceSelectionHint)),
+                Text(S.reservationSpaceCount(widget.spaces.length)),
               ],
             ),
           ),
@@ -98,7 +101,9 @@ class _ReservationSpaceSelectionPageState
                 final imageUrl = '${space['image_url'] ?? ''}'.trim();
                 return Material(
                   color: selected
-                      ? colors.primaryContainer.withValues(alpha: .35)
+                      ? colors.primaryContainer.withValues(
+                          alpha: AppOpacity.borderTint,
+                        )
                       : colors.surface,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppRadius.r16),
@@ -137,9 +142,9 @@ class _ReservationSpaceSelectionPageState
                                   top: 6,
                                   end: 6,
                                   child: CustomIconButton.filled(
-                                    tooltip: 'عرض الصورة',
+                                    tooltip: S.reservationViewImage,
                                     style: IconButton.styleFrom(
-                                      backgroundColor: AppColor.primaryColor,
+                                      backgroundColor: context.customerPrimary,
                                       shape: const CircleBorder(),
                                     ),
                                     onPressed: () => _showPhoto(space),
@@ -179,7 +184,11 @@ class _ReservationSpaceSelectionPageState
                                     ?.copyWith(fontWeight: AppFontWeights.bold),
                               ),
                               const SizedBox(height: AppSizes.px3),
-                              Text('سعة ${space['capacity'] ?? '—'} أشخاص'),
+                              Text(
+                                S.reservationSpaceCapacity(
+                                  '${space['capacity'] ?? '—'}',
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -206,8 +215,8 @@ class _ReservationSpaceSelectionPageState
                       onPressed: _page == 0
                           ? null
                           : () => setState(() => _page--),
-                      icon: const Icon(AppIcons.back),
-                      label: const Text('السابق'),
+                      icon: Icon(DirectionAwareIcons.back(context)),
+                      label: Text(S.reservationPreviousPage),
                     ),
                     const Spacer(),
                     Text('${_page + 1} / $_pageCount'),
@@ -216,8 +225,8 @@ class _ReservationSpaceSelectionPageState
                       onPressed: _page + 1 >= _pageCount
                           ? null
                           : () => setState(() => _page++),
-                      icon: const Icon(AppIcons.forward),
-                      label: const Text('التالي'),
+                      icon: Icon(DirectionAwareIcons.forward(context)),
+                      label: Text(S.reservationNextPage),
                     ),
                   ],
                 ),

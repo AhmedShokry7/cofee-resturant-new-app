@@ -1,5 +1,6 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -82,11 +83,11 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => widget.onApply(),
                 style: AppFonts.regular14(context)
-                    .copyWith(color: AppColor.inputTextColor),
+                    .copyWith(color: context.customerOnSurface),
                 decoration: InputDecoration(
                   hintText: S.promoCode,
                   hintStyle: AppFonts.regular14(context)
-                      .copyWith(color: AppColor.inputTextColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                   contentPadding: EdgeInsets.symmetric(
                     horizontal: AppSpacing.lg,
                     vertical: AppSpacing.sm,
@@ -99,7 +100,7 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
                           icon: Icon(
                             AppIcons.close,
                             size: AppSizes.px18,
-                            color: AppColor.greyColor,
+                            color: context.customerOnSurfaceVariant,
                           ),
                         ),
                   suffixIconConstraints: BoxConstraints(
@@ -111,15 +112,15 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
                     borderSide: BorderSide(
                       color: widget.error == null
                           ? AppColor.borderColor
-                          : AppColor.errorColor,
+                          : context.customerError,
                     ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                     borderSide: BorderSide(
                       color: widget.error == null
-                          ? AppColor.primaryColor
-                          : AppColor.errorColor,
+                          ? context.customerPrimary
+                          : context.customerError,
                     ),
                   ),
                 ),
@@ -134,13 +135,13 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
                   vertical: AppSpacing.sm,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColor.primaryColor,
+                  color: context.customerPrimary,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Text(
                   S.apply,
                   style: AppFonts.medium14(context)
-                      .copyWith(color: AppColor.whiteColor),
+                      .copyWith(color: context.customerOnPrimary),
                 ),
               ),
             ),
@@ -154,14 +155,14 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
               Icon(
                 AppIcons.alert,
                 size: AppSizes.px14,
-                color: AppColor.errorColor,
+                color: context.customerError,
               ),
               SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(
                   widget.error!,
                   style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.errorColor),
+                      .copyWith(color: context.customerError),
                 ),
               ),
             ],

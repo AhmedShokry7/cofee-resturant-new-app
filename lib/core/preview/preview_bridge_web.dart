@@ -12,11 +12,12 @@
 
 import 'dart:js_interop';
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:web/web.dart' as web;
 
 import 'package:new_coffee/core/preview/preview_bridge.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 
 /// Handles postMessage communication with the parent window.
 class PreviewBridge {
@@ -78,7 +79,10 @@ class PreviewBridge {
         }
         _handlers[message.type.value]?.call(message);
       } catch (error) {
-        debugPrint('[PreviewBridge] رسالة غير صالحة: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'preview_bridge.inbound_message',
+          error: error,
+        );
       }
     }
 

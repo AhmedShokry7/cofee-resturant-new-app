@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/menu/presentation/manager/product_details/product_details_cubit.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -20,8 +20,10 @@ class ProductDescription extends StatelessWidget {
         .watch<ProductDetailsCubit>()
         .state
         .showFullDescription;
-    final style = AppFonts.regular14(context)
-        .copyWith(color: AppColor.greyColor, height: AppTextHeights.body);
+    final style = AppFonts.regular14(context).copyWith(
+      color: context.customerOnSurfaceVariant,
+      height: AppTextHeights.body,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -52,7 +54,7 @@ class ProductDescription extends StatelessWidget {
                   child: Text(
                     isExpanded ? S.readLess : S.readMore,
                     style: AppFonts.medium14(context).copyWith(
-                      color: AppColor.primaryColor,
+                      color: context.customerPrimary,
                       decoration: TextDecoration.underline,
                     ),
                   ),

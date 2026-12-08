@@ -1,0 +1,1459 @@
+{
+  "schema": "customer-design-system-ast-exceptions/1",
+  "purpose": "One reviewed record per legacy AST candidate occurrence; new candidates require review.",
+  "summary": {
+    "occurrence_count": 161,
+    "unique_file_category_evidence_groups": 121
+  },
+  "occurrences": [
+    {
+      "file": "lib/core/locale/app_locale.dart",
+      "category": "fixed text direction",
+      "line": 44,
+      "source_evidence": "TextDirection.rtl",
+      "screen_or_component": "AppLocale",
+      "existing_value": "TextDirection.rtl",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/core/locale/app_locale.dart",
+      "category": "fixed text direction",
+      "line": 44,
+      "source_evidence": "TextDirection.ltr",
+      "screen_or_component": "AppLocale",
+      "existing_value": "TextDirection.ltr",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/assistant/presentation/views/assistant_memory_page.dart",
+      "category": "semantic color override",
+      "line": 98,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "_AssistantMemoryView",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/assistant/presentation/views/widgets/assistant_bubbles.dart",
+      "category": "semantic color override",
+      "line": 35,
+      "source_evidence": "context.customerOnPrimary",
+      "screen_or_component": "AssistantMessageBubble",
+      "existing_value": "color: context.customerOnPrimary",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/assistant/presentation/views/widgets/assistant_feedback_row.dart",
+      "category": "semantic color override",
+      "line": 69,
+      "source_evidence": "context.customerOnSurface",
+      "screen_or_component": "AssistantFeedbackRow",
+      "existing_value": "color: context.customerOnSurface",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/assistant/presentation/views/widgets/assistant_input_bar.dart",
+      "category": "semantic color override",
+      "line": 49,
+      "source_evidence": "context.customerOnSurface",
+      "screen_or_component": "_AssistantInputBarState",
+      "existing_value": "color: context.customerOnSurface",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/auth/presentation/views/widgets/auth_social_login.dart",
+      "category": "semantic typography override",
+      "line": 119,
+      "source_evidence": "AppFontWeights.medium",
+      "screen_or_component": "_ChoiceTile",
+      "existing_value": "fontWeight: AppFontWeights.medium",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/auth/presentation/views/widgets/auth_switch_prompt.dart",
+      "category": "semantic color override",
+      "line": 29,
+      "source_evidence": "context.customerOnSurface",
+      "screen_or_component": "AuthSwitchPrompt",
+      "existing_value": "color: context.customerOnSurface",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/auth/presentation/views/widgets/auth_switch_prompt.dart",
+      "category": "semantic text decoration",
+      "line": 50,
+      "source_evidence": "TextDecoration.underline",
+      "screen_or_component": "AuthSwitchPrompt",
+      "existing_value": "decoration: TextDecoration.underline",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/auth/presentation/views/widgets/login_page_body.dart",
+      "category": "semantic text decoration",
+      "line": 172,
+      "source_evidence": "TextDecoration.underline",
+      "screen_or_component": "_LoginPageBodyState",
+      "existing_value": "decoration: TextDecoration.underline",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/auth/presentation/views/widgets/otp_code_input.dart",
+      "category": "semantic color override",
+      "line": 138,
+      "source_evidence": "context.customerOnSurface",
+      "screen_or_component": "_OtpCodeInputState",
+      "existing_value": "color: context.customerOnSurface",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/bundles/presentation/views/bundle_details_page.dart",
+      "category": "semantic text decoration",
+      "line": 233,
+      "source_evidence": "struck ? TextDecoration.lineThrough : null",
+      "screen_or_component": "_PriceRow",
+      "existing_value": "decoration: struck ? TextDecoration.lineThrough : null",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/bundles/presentation/views/widgets/bundle_list_tile.dart",
+      "category": "semantic text decoration",
+      "line": 98,
+      "source_evidence": "TextDecoration.lineThrough",
+      "screen_or_component": "BundleListTile",
+      "existing_value": "decoration: TextDecoration.lineThrough",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/checkout/presentation/views/payment_success_page.dart",
+      "category": "semantic color override",
+      "line": 48,
+      "source_evidence": "context.customerSecondary",
+      "screen_or_component": "PaymentSuccessPage",
+      "existing_value": "color: context.customerSecondary",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/checkout/presentation/views/widgets/address_tile.dart",
+      "category": "semantic color override",
+      "line": 116,
+      "source_evidence": "context.customerOnPrimaryContainer",
+      "screen_or_component": "AddressTile",
+      "existing_value": "color: context.customerOnPrimaryContainer",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/checkout/presentation/views/widgets/coupon_breakdown.dart",
+      "category": "semantic typography override",
+      "line": 153,
+      "source_evidence": "AppFontSizes.size10",
+      "screen_or_component": "_LineRow",
+      "existing_value": "fontSize: 10",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
+      "category": "semantic color override",
+      "line": 133,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "OutOfZoneNotice",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
+      "category": "semantic text decoration",
+      "line": 152,
+      "source_evidence": "TextDecoration.underline",
+      "screen_or_component": "OutOfZoneNotice",
+      "existing_value": "decoration: TextDecoration.underline",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/checkout/presentation/views/widgets/payment_method_page_body.dart",
+      "category": "semantic color override",
+      "line": 57,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "PaymentMethodPageBody",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/checkout/presentation/views/widgets/payment_method_page_body.dart",
+      "category": "semantic color override",
+      "line": 100,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "PaymentMethodPageBody",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/checkout/presentation/views/widgets/payment_method_page_body.dart",
+      "category": "semantic color override",
+      "line": 227,
+      "source_evidence": "context.customerOnPrimaryContainer",
+      "screen_or_component": "_SavedCardRow",
+      "existing_value": "color: context.customerOnPrimaryContainer",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/checkout/presentation/views/widgets/promo_code_field.dart",
+      "category": "semantic color override",
+      "line": 86,
+      "source_evidence": "context.customerOnSurface",
+      "screen_or_component": "_PromoCodeFieldState",
+      "existing_value": "color: context.customerOnSurface",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/checkout/presentation/views/widgets/promo_code_field.dart",
+      "category": "semantic color override",
+      "line": 144,
+      "source_evidence": "context.customerOnPrimary",
+      "screen_or_component": "_PromoCodeFieldState",
+      "existing_value": "color: context.customerOnPrimary",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/checkout/presentation/views/widgets/promo_code_field.dart",
+      "category": "semantic color override",
+      "line": 165,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "_PromoCodeFieldState",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/content/presentation/views/widgets/faq_card.dart",
+      "category": "semantic typography override",
+      "line": 48,
+      "source_evidence": "answerLineHeight",
+      "screen_or_component": "FaqCard",
+      "existing_value": "height: answerLineHeight",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/content/presentation/views/widgets/legal_document_view.dart",
+      "category": "semantic typography override",
+      "line": 37,
+      "source_evidence": "bodyLineHeight",
+      "screen_or_component": "LegalDocumentView",
+      "existing_value": "height: bodyLineHeight",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/content/presentation/views/widgets/legal_document_view.dart",
+      "category": "semantic color override",
+      "line": 36,
+      "source_evidence": "context.customerSecondaryText",
+      "screen_or_component": "LegalDocumentView",
+      "existing_value": "color: context.customerSecondaryText",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/coupon/presentation/views/widgets/coupon_card.dart",
+      "category": "semantic typography override",
+      "line": 160,
+      "source_evidence": "FontStyle.italic",
+      "screen_or_component": "CouponCard",
+      "existing_value": "fontStyle: FontStyle.italic",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/coupon/presentation/views/widgets/coupon_card.dart",
+      "category": "semantic color override",
+      "line": 229,
+      "source_evidence": "color",
+      "screen_or_component": "_StatusChip",
+      "existing_value": "color: color",
+      "review_reason": "Carries a state-derived component color through its shared renderer; Modern state colors resolve from semantic theme roles and Classic retains its established appearance."
+    },
+    {
+      "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
+      "category": "semantic color override",
+      "line": 64,
+      "source_evidence": "ctx.customerError",
+      "screen_or_component": "_MyBundlesView",
+      "existing_value": "color: ctx.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
+      "category": "semantic color override",
+      "line": 201,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "_MyBundlesView",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/event_reminder_home_section.dart",
+      "category": "semantic typography override",
+      "line": 111,
+      "source_evidence": "AppFontWeights.bold",
+      "screen_or_component": "_ReminderState",
+      "existing_value": "fontWeight: AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic color override",
+      "line": 159,
+      "source_evidence": "ctx.customerError",
+      "screen_or_component": "_MyReservationsViewState",
+      "existing_value": "color: ctx.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic typography override",
+      "line": 430,
+      "source_evidence": "AppFontWeights.bold",
+      "screen_or_component": "_MyReservationsViewState",
+      "existing_value": "fontWeight: AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic typography override",
+      "line": 471,
+      "source_evidence": "AppFontWeights.bold",
+      "screen_or_component": "_MyReservationsViewState",
+      "existing_value": "fontWeight: AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic typography override",
+      "line": 552,
+      "source_evidence": "AppFontWeights.semiBold",
+      "screen_or_component": "_MyReservationsViewState",
+      "existing_value": "fontWeight: AppFontWeights.semiBold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic typography override",
+      "line": 609,
+      "source_evidence": "AppFontWeights.semiBold",
+      "screen_or_component": "_MyReservationsViewState",
+      "existing_value": "fontWeight: AppFontWeights.semiBold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic typography override",
+      "line": 622,
+      "source_evidence": "AppFontWeights.bold",
+      "screen_or_component": "_MyReservationsViewState",
+      "existing_value": "fontWeight: AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic typography override",
+      "line": 768,
+      "source_evidence": "AppFontWeights.bold",
+      "screen_or_component": "_MyReservationsViewState",
+      "existing_value": "fontWeight: AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic typography override",
+      "line": 886,
+      "source_evidence": "AppFontWeights.bold",
+      "screen_or_component": "_ReservationsOverview",
+      "existing_value": "fontWeight: AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic color override",
+      "line": 885,
+      "source_evidence": "colors.onPrimary",
+      "screen_or_component": "_ReservationsOverview",
+      "existing_value": "color: colors.onPrimary",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic typography override",
+      "line": 931,
+      "source_evidence": "AppFontWeights.semiBold",
+      "screen_or_component": "_OverviewCount",
+      "existing_value": "fontWeight: AppFontWeights.semiBold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic color override",
+      "line": 930,
+      "source_evidence": "context.customerOnPrimaryOverlay",
+      "screen_or_component": "_OverviewCount",
+      "existing_value": "color: context.customerOnPrimaryOverlay",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic typography override",
+      "line": 959,
+      "source_evidence": "AppFontWeights.bold",
+      "screen_or_component": "_ReservationsSectionTitle",
+      "existing_value": "fontWeight: AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic typography override",
+      "line": 975,
+      "source_evidence": "AppFontWeights.bold",
+      "screen_or_component": "_ReservationsSectionTitle",
+      "existing_value": "fontWeight: AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic typography override",
+      "line": 1080,
+      "source_evidence": "AppFontWeights.bold",
+      "screen_or_component": "_EventSpaceOptionCard",
+      "existing_value": "fontWeight: AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic typography override",
+      "line": 1132,
+      "source_evidence": "AppFontWeights.bold",
+      "screen_or_component": "_StatusPill",
+      "existing_value": "fontWeight: AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "category": "semantic color override",
+      "line": 1132,
+      "source_evidence": "color",
+      "screen_or_component": "_StatusPill",
+      "existing_value": "color: color",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
+      "category": "semantic typography override",
+      "line": 316,
+      "source_evidence": "AppFontWeights.bold",
+      "screen_or_component": "_ReservationFormPageState",
+      "existing_value": "fontWeight: AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
+      "category": "semantic typography override",
+      "line": 447,
+      "source_evidence": "AppFontWeights.bold",
+      "screen_or_component": "_ReservationFormPageState",
+      "existing_value": "fontWeight: AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/customer_reservations/presentation/views/reservation_space_selection_page.dart",
+      "category": "semantic typography override",
+      "line": 184,
+      "source_evidence": "AppFontWeights.bold",
+      "screen_or_component": "_ReservationSpaceSelectionPageState",
+      "existing_value": "fontWeight: AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/category_circle_item.dart",
+      "category": "semantic typography override",
+      "line": 135,
+      "source_evidence": "AppTextHeights.body",
+      "screen_or_component": "CategoryCircleItem",
+      "existing_value": "height: 1.5",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/category_circle_item.dart",
+      "category": "semantic color override",
+      "line": 134,
+      "source_evidence": "context.customerOnSurface",
+      "screen_or_component": "CategoryCircleItem",
+      "existing_value": "color: context.customerOnSurface",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+      "category": "fixed text direction",
+      "line": 106,
+      "source_evidence": "TextDirection.ltr",
+      "screen_or_component": "home",
+      "existing_value": "TextDirection.ltr",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+      "category": "fixed text direction",
+      "line": 107,
+      "source_evidence": "TextDirection.rtl",
+      "screen_or_component": "home",
+      "existing_value": "TextDirection.rtl",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+      "category": "semantic color override",
+      "line": 141,
+      "source_evidence": "color",
+      "screen_or_component": "home",
+      "existing_value": "color: color",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+      "category": "semantic typography override",
+      "line": 180,
+      "source_evidence": "size",
+      "screen_or_component": "_DesignText",
+      "existing_value": "fontSize: size",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+      "category": "semantic typography override",
+      "line": 181,
+      "source_evidence": "_weight(section.property('weight'))",
+      "screen_or_component": "_DesignText",
+      "existing_value": "fontWeight: _weight(section.property('weight'))",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+      "category": "semantic typography override",
+      "line": 187,
+      "source_evidence": "AppTypographyConstraints.lineHeight(section.numberProperty('lineHeight')) ?? AppTextHeights.body",
+      "screen_or_component": "_DesignText",
+      "existing_value": "height: AppTypographyConstraints.lineHeight(section.numberProperty('lineHeight')) ?? AppTextHeights.body",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+      "category": "semantic typography override",
+      "line": 183,
+      "source_evidence": "AppTypographyConstraints.letterSpacing(section.numberProperty('letterSpacing'))",
+      "screen_or_component": "_DesignText",
+      "existing_value": "letterSpacing: AppTypographyConstraints.letterSpacing(section.numberProperty('letterSpacing'))",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+      "category": "semantic color override",
+      "line": 182,
+      "source_evidence": "color",
+      "screen_or_component": "_DesignText",
+      "existing_value": "color: color",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+      "category": "semantic typography override",
+      "line": 221,
+      "source_evidence": "titleSize",
+      "screen_or_component": "_DesignHeading",
+      "existing_value": "fontSize: titleSize",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+      "category": "semantic typography override",
+      "line": 293,
+      "source_evidence": "AppTypographyConstraints.fontSize(section.numberProperty('fontSize'))",
+      "screen_or_component": "_DesignButton",
+      "existing_value": "fontSize: AppTypographyConstraints.fontSize(section.numberProperty('fontSize'))",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
+      "category": "semantic color override",
+      "line": 296,
+      "source_evidence": "context.readableForeground(style == 'outline' ? background : foreground, style == 'primary' ? background : Theme.of(context).scaffoldBackgroundColor)",
+      "screen_or_component": "_DesignButton",
+      "existing_value": "color: context.readableForeground(style == 'outline' ? background : foreground, style == 'primary' ? background : Theme.of(context).scaffoldBackgroundColor)",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/home_bundles_section.dart",
+      "category": "semantic text decoration",
+      "line": 147,
+      "source_evidence": "TextDecoration.lineThrough",
+      "screen_or_component": "_BundleCard",
+      "existing_value": "decoration: TextDecoration.lineThrough",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/home_document_sections.dart",
+      "category": "semantic color override",
+      "line": 237,
+      "source_evidence": "color == null ? null : context.readableForeground(color, Theme.of(context).scaffoldBackgroundColor)",
+      "screen_or_component": "home",
+      "existing_value": "color: color == null ? null : context.readableForeground(color, Theme.of(context).scaffoldBackgroundColor)",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/home_header.dart",
+      "category": "semantic typography override",
+      "line": 255,
+      "source_evidence": "AppTextHeights.inset",
+      "screen_or_component": "_NotificationBell",
+      "existing_value": "height: 1.0",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/home_header.dart",
+      "category": "semantic color override",
+      "line": 254,
+      "source_evidence": "context.customerOnError",
+      "screen_or_component": "_NotificationBell",
+      "existing_value": "color: context.customerOnError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/home/presentation/views/widgets/home_section_title.dart",
+      "category": "semantic typography override",
+      "line": 39,
+      "source_evidence": "modern ? style.fontSize : (style.fontSize ?? AppFontSizes.size16) - AppSizes.px2",
+      "screen_or_component": "HomeSectionTitle",
+      "existing_value": "fontSize: modern ? style.fontSize : (style.fontSize ?? AppFontSizes.size16) - AppSizes.px2",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/location/presentation/widgets/location_picker.dart",
+      "category": "semantic text decoration",
+      "line": 554,
+      "source_evidence": "TextDecoration.underline",
+      "screen_or_component": "_LocationPickerState",
+      "existing_value": "decoration: TextDecoration.underline",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/loyalty/presentation/views/loyalty_page.dart",
+      "category": "semantic color override",
+      "line": 361,
+      "source_evidence": "context.customerOnPrimary",
+      "screen_or_component": "_BalanceCard",
+      "existing_value": "color: context.customerOnPrimary",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/loyalty/presentation/views/widgets/reward_card.dart",
+      "category": "semantic color override",
+      "line": 140,
+      "source_evidence": "context.customerOnPrimary",
+      "screen_or_component": "RewardCard",
+      "existing_value": "color: context.customerOnPrimary",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/loyalty/presentation/views/widgets/reward_card.dart",
+      "category": "semantic color override",
+      "line": 157,
+      "source_evidence": "context.customerOnPrimary",
+      "screen_or_component": "RewardCard",
+      "existing_value": "color: context.customerOnPrimary",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/loyalty/presentation/views/widgets/reward_card.dart",
+      "category": "semantic typography override",
+      "line": 233,
+      "source_evidence": "AppFontWeights.semiBold",
+      "screen_or_component": "_RewardTypeBadge",
+      "existing_value": "fontWeight: AppFontWeights.semiBold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/loyalty/presentation/views/widgets/reward_card.dart",
+      "category": "semantic color override",
+      "line": 233,
+      "source_evidence": "tint",
+      "screen_or_component": "_RewardTypeBadge",
+      "existing_value": "color: tint",
+      "review_reason": "Carries a state-derived component color through its shared renderer; Modern state colors resolve from semantic theme roles and Classic retains its established appearance."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/product_details_page.dart",
+      "category": "opacity method",
+      "line": 182,
+      "source_evidence": "progress",
+      "screen_or_component": "_FadingBarBackground",
+      "existing_value": "withValues(progress)",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/product_details_page.dart",
+      "category": "opacity method",
+      "line": 185,
+      "source_evidence": "progress",
+      "screen_or_component": "_FadingBarBackground",
+      "existing_value": "withValues(progress)",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_card.dart",
+      "category": "semantic color override",
+      "line": 211,
+      "source_evidence": "context.customerOnSurface",
+      "screen_or_component": "ProductCard",
+      "existing_value": "color: context.customerOnSurface",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_card.dart",
+      "category": "semantic text decoration",
+      "line": 382,
+      "source_evidence": "TextDecoration.lineThrough",
+      "screen_or_component": "ProductCard",
+      "existing_value": "decoration: TextDecoration.lineThrough",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_description.dart",
+      "category": "semantic typography override",
+      "line": 25,
+      "source_evidence": "AppTextHeights.body",
+      "screen_or_component": "ProductDescription",
+      "existing_value": "height: 1.5",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_description.dart",
+      "category": "fixed text direction",
+      "line": 33,
+      "source_evidence": "TextDirection.ltr",
+      "screen_or_component": "ProductDescription",
+      "existing_value": "TextDirection.ltr",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_description.dart",
+      "category": "semantic text decoration",
+      "line": 58,
+      "source_evidence": "TextDecoration.underline",
+      "screen_or_component": "ProductDescription",
+      "existing_value": "decoration: TextDecoration.underline",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
+      "category": "semantic text decoration",
+      "line": 276,
+      "source_evidence": "TextDecoration.lineThrough",
+      "screen_or_component": "_DetailsSheet",
+      "existing_value": "decoration: TextDecoration.lineThrough",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
+      "category": "semantic color override",
+      "line": 467,
+      "source_evidence": "context.customerOnPrimary",
+      "screen_or_component": "_ModernProductHeading",
+      "existing_value": "color: context.customerOnPrimary",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
+      "category": "semantic color override",
+      "line": 475,
+      "source_evidence": "context.customerOnPrimary",
+      "screen_or_component": "_ModernProductHeading",
+      "existing_value": "color: context.customerOnPrimary",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
+      "category": "semantic text decoration",
+      "line": 484,
+      "source_evidence": "TextDecoration.lineThrough",
+      "screen_or_component": "_ModernProductHeading",
+      "existing_value": "decoration: TextDecoration.lineThrough",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
+      "category": "semantic color override",
+      "line": 521,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "_UnavailableBanner",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_details_bottom_bar.dart",
+      "category": "semantic color override",
+      "line": 42,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "ProductDetailsBottomBar",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/menu/presentation/views/widgets/product_price.dart",
+      "category": "semantic text decoration",
+      "line": 68,
+      "source_evidence": "product.hasOldPrice ? TextDecoration.lineThrough : TextDecoration.none",
+      "screen_or_component": "ProductOldPrice",
+      "existing_value": "decoration: product.hasOldPrice ? TextDecoration.lineThrough : TextDecoration.none",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/notifications/presentation/views/widgets/notifications_page_body.dart",
+      "category": "fixed text direction",
+      "line": 98,
+      "source_evidence": "TextDirection.rtl",
+      "screen_or_component": "NotificationsPageBody",
+      "existing_value": "TextDirection.rtl",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/notifications/presentation/views/widgets/notifications_page_body.dart",
+      "category": "semantic color override",
+      "line": 118,
+      "source_evidence": "context.customerOnError",
+      "screen_or_component": "NotificationsPageBody",
+      "existing_value": "color: context.customerOnError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/notifications/presentation/views/widgets/notification_tile.dart",
+      "category": "semantic typography override",
+      "line": 93,
+      "source_evidence": "isRead ? AppFontWeights.semiBold : AppFontWeights.bold",
+      "screen_or_component": "NotificationTile",
+      "existing_value": "fontWeight: isRead ? AppFontWeights.semiBold : AppFontWeights.bold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/orders/presentation/views/widgets/leave_review_view.dart",
+      "category": "semantic color override",
+      "line": 126,
+      "source_evidence": "context.customerOnSurface",
+      "screen_or_component": "_LeaveReviewViewState",
+      "existing_value": "color: context.customerOnSurface",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/orders/presentation/views/widgets/order_card.dart",
+      "category": "semantic color override",
+      "line": 495,
+      "source_evidence": "context.customerOnPrimary",
+      "screen_or_component": "_PillButton",
+      "existing_value": "color: context.customerOnPrimary",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/orders/presentation/views/widgets/order_status_badge.dart",
+      "category": "semantic color override",
+      "line": 54,
+      "source_evidence": "color",
+      "screen_or_component": "OrderStatusBadge",
+      "existing_value": "color: color",
+      "review_reason": "Carries a state-derived component color through its shared renderer; Modern state colors resolve from semantic theme roles and Classic retains its established appearance."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "semantic color override",
+      "line": 411,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "_CardPaymentView",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "semantic color override",
+      "line": 752,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "_MoyasarCardEntryState",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "semantic color override",
+      "line": 764,
+      "source_evidence": "context.customerOnPrimary",
+      "screen_or_component": "_MoyasarCardEntryState",
+      "existing_value": "color: context.customerOnPrimary",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "fixed text direction",
+      "line": 1018,
+      "source_evidence": "TextDirection.rtl",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "TextDirection.rtl",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "gradient",
+      "line": 1026,
+      "source_evidence": "const LinearGradient(colors: [AppColor.stcPayStart, AppColor.stcPayEnd], begin: Alignment.topRight, end: Alignment.bottomLeft)",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "colors: [AppColor.stcPayStart, AppColor.stcPayEnd], begin: Alignment.topRight, end: Alignment.bottomLeft",
+      "review_reason": "Preserves the named payment-provider or card-network visual identity; the style is limited to provider-branded surfaces and uses centralized brand tokens."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "fixed text direction",
+      "line": 1057,
+      "source_evidence": "TextDirection.ltr",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "TextDirection.ltr",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "semantic color override",
+      "line": 1063,
+      "source_evidence": "AppColor.whiteColor",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "color: 4294967295",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "semantic color override",
+      "line": 1072,
+      "source_evidence": "AppColor.stcPaySoft",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "color: 4293515511",
+      "review_reason": "Preserves the named payment-provider or card-network visual identity; the style is limited to provider-branded surfaces and uses centralized brand tokens."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "semantic color override",
+      "line": 1089,
+      "source_evidence": "AppColor.stcPaySoft",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "color: 4293515511",
+      "review_reason": "Preserves the named payment-provider or card-network visual identity; the style is limited to provider-branded surfaces and uses centralized brand tokens."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "fixed text direction",
+      "line": 1094,
+      "source_evidence": "TextDirection.rtl",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "TextDirection.rtl",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "fixed text direction",
+      "line": 1094,
+      "source_evidence": "TextDirection.ltr",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "TextDirection.ltr",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "semantic color override",
+      "line": 1096,
+      "source_evidence": "AppColor.whiteColor",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "color: 4294967295",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "fixed text direction",
+      "line": 1128,
+      "source_evidence": "TextDirection.ltr",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "TextDirection.ltr",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "user-facing string candidate",
+      "line": 1140,
+      "source_evidence": "'••••••'",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "hintText: ••••••",
+      "review_reason": "The AST rule matched a resource identifier or input-format example; the value is not a design token or visual style."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "fixed text direction",
+      "line": 1161,
+      "source_evidence": "TextDirection.ltr",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "TextDirection.ltr",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "user-facing string candidate",
+      "line": 1173,
+      "source_evidence": "'05x xxx xxxx'",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "hintText: 05x xxx xxxx",
+      "review_reason": "The AST rule matched a resource identifier or input-format example; the value is not a design token or visual style."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "category": "semantic color override",
+      "line": 1211,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "_StcPayCheckoutState",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/widgets/card_preview.dart",
+      "category": "semantic typography override",
+      "line": 66,
+      "source_evidence": "AppLetterSpacings.brand",
+      "screen_or_component": "CardPreview",
+      "existing_value": "letterSpacing: 1.0",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/widgets/card_preview.dart",
+      "category": "semantic color override",
+      "line": 65,
+      "source_evidence": "AppColor.whiteColor",
+      "screen_or_component": "CardPreview",
+      "existing_value": "color: 4294967295",
+      "review_reason": "Preserves the named payment-provider or card-network visual identity; the style is limited to provider-branded surfaces and uses centralized brand tokens."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/widgets/card_preview.dart",
+      "category": "semantic typography override",
+      "line": 78,
+      "source_evidence": "AppLetterSpacings.number",
+      "screen_or_component": "CardPreview",
+      "existing_value": "letterSpacing: 2.0",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/widgets/card_preview.dart",
+      "category": "semantic color override",
+      "line": 77,
+      "source_evidence": "AppColor.whiteColor",
+      "screen_or_component": "CardPreview",
+      "existing_value": "color: 4294967295",
+      "review_reason": "Preserves the named payment-provider or card-network visual identity; the style is limited to provider-branded surfaces and uses centralized brand tokens."
+    },
+    {
+      "file": "lib/features/payment/presentation/views/widgets/card_preview.dart",
+      "category": "semantic color override",
+      "line": 130,
+      "source_evidence": "AppColor.whiteColor",
+      "screen_or_component": "_CardField",
+      "existing_value": "color: 4294967295",
+      "review_reason": "Preserves the named payment-provider or card-network visual identity; the style is limited to provider-branded surfaces and uses centralized brand tokens."
+    },
+    {
+      "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
+      "category": "semantic typography override",
+      "line": 96,
+      "source_evidence": "AppFontWeights.semiBold",
+      "screen_or_component": "_ProductSubscriptionsView",
+      "existing_value": "fontWeight: AppFontWeights.semiBold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
+      "category": "semantic color override",
+      "line": 127,
+      "source_evidence": "ctx.customerError",
+      "screen_or_component": "_ProductSubscriptionsView",
+      "existing_value": "color: ctx.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
+      "category": "semantic color override",
+      "line": 410,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "_ProductSubscriptionsView",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
+      "category": "semantic typography override",
+      "line": 437,
+      "source_evidence": "AppFontWeights.semiBold",
+      "screen_or_component": "_ProductSubscriptionsView",
+      "existing_value": "fontWeight: AppFontWeights.semiBold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/product_subscriptions/presentation/views/product_subscription_summary_card.dart",
+      "category": "semantic typography override",
+      "line": 69,
+      "source_evidence": "AppFontWeights.semiBold",
+      "screen_or_component": "ProductSubscriptionSummaryCard",
+      "existing_value": "fontWeight: AppFontWeights.semiBold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/product_subscriptions/presentation/views/product_subscription_summary_card.dart",
+      "category": "semantic typography override",
+      "line": 84,
+      "source_evidence": "AppFontWeights.semiBold",
+      "screen_or_component": "ProductSubscriptionSummaryCard",
+      "existing_value": "fontWeight: AppFontWeights.semiBold",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/product_subscriptions/presentation/views/product_subscription_summary_card.dart",
+      "category": "fixed text direction",
+      "line": 89,
+      "source_evidence": "TextDirection.rtl",
+      "screen_or_component": "ProductSubscriptionSummaryCard",
+      "existing_value": "TextDirection.rtl",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/features/splash/presentation/views/widgets/splash_brand_mark.dart",
+      "category": "semantic color override",
+      "line": 95,
+      "source_evidence": "context.readableForeground(SplashSettings.colorFromHex(settings.textColor, fallback: AppColor.inkDefault), SplashSettings.colorFromHex(settings.backgroundColor, fallback: AppColor.background))",
+      "screen_or_component": "SplashBrandMark",
+      "existing_value": "color: context.readableForeground(SplashSettings.colorFromHex(settings.textColor, fallback: AppColor.inkDefault), SplashSettings.colorFromHex(settings.backgroundColor, fallback: AppColor.background))",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/subscriptions/presentation/views/cashier_subscription_consume_page.dart",
+      "category": "semantic color override",
+      "line": 85,
+      "source_evidence": "context.customerOnSurface",
+      "screen_or_component": "_ConsumeForm",
+      "existing_value": "color: context.customerOnSurface",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/subscriptions/presentation/views/cashier_subscription_consume_page.dart",
+      "category": "semantic color override",
+      "line": 91,
+      "source_evidence": "context.customerOnSurface",
+      "screen_or_component": "_ConsumeForm",
+      "existing_value": "color: context.customerOnSurface",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/subscriptions/presentation/views/cashier_subscription_consume_page.dart",
+      "category": "semantic color override",
+      "line": 98,
+      "source_evidence": "context.customerOnSurface",
+      "screen_or_component": "_ConsumeForm",
+      "existing_value": "color: context.customerOnSurface",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
+      "category": "semantic color override",
+      "line": 350,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "_SubscriptionPreorderPageState",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
+      "category": "semantic color override",
+      "line": 357,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "_SubscriptionPreorderPageState",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
+      "category": "semantic color override",
+      "line": 448,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "_ProductSelectionTile",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/features/welcome/presentation/views/widgets/welcome_hero_image.dart",
+      "category": "asset path",
+      "line": 32,
+      "source_evidence": "AppImages.welcomeImage",
+      "screen_or_component": "WelcomeHeroImage",
+      "existing_value": "assets/images/welcome_page.png",
+      "review_reason": "The AST rule matched a resource identifier or input-format example; the value is not a design token or visual style."
+    },
+    {
+      "file": "lib/features/welcome/presentation/views/widgets/welcome_view_text_body.dart",
+      "category": "semantic typography override",
+      "line": 53,
+      "source_evidence": "AppTypographyConstraints.fontSize(node?.numberProperty('size'))",
+      "screen_or_component": "WelcomeViewTextBody",
+      "existing_value": "fontSize: AppTypographyConstraints.fontSize(node?.numberProperty('size'))",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/welcome/presentation/views/widgets/welcome_view_text_body.dart",
+      "category": "semantic typography override",
+      "line": 56,
+      "source_evidence": "AppTypographyConstraints.lineHeight(node?.numberProperty('lineHeight'))",
+      "screen_or_component": "WelcomeViewTextBody",
+      "existing_value": "height: AppTypographyConstraints.lineHeight(node?.numberProperty('lineHeight'))",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/welcome/presentation/views/widgets/welcome_view_text_body.dart",
+      "category": "semantic color override",
+      "line": 52,
+      "source_evidence": "color",
+      "screen_or_component": "WelcomeViewTextBody",
+      "existing_value": "color: color",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/welcome/presentation/views/widgets/welcome_view_text_title.dart",
+      "category": "semantic typography override",
+      "line": 66,
+      "source_evidence": "size",
+      "screen_or_component": "WelcomeViewTextTitle",
+      "existing_value": "fontSize: size",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/welcome/presentation/views/widgets/welcome_view_text_title.dart",
+      "category": "semantic typography override",
+      "line": 74,
+      "source_evidence": "weightFor('highlight')",
+      "screen_or_component": "WelcomeViewTextTitle",
+      "existing_value": "fontWeight: weightFor('highlight')",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/welcome/presentation/views/widgets/welcome_view_text_title.dart",
+      "category": "semantic typography override",
+      "line": 83,
+      "source_evidence": "size",
+      "screen_or_component": "WelcomeViewTextTitle",
+      "existing_value": "fontSize: size",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/welcome/presentation/views/widgets/welcome_view_text_title.dart",
+      "category": "semantic typography override",
+      "line": 91,
+      "source_evidence": "weightFor('rest')",
+      "screen_or_component": "WelcomeViewTextTitle",
+      "existing_value": "fontWeight: weightFor('rest')",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/features/welcome/presentation/views/widgets/welcome_view_text_title.dart",
+      "category": "semantic color override",
+      "line": 84,
+      "source_evidence": "context.readableForeground(colorFor(node?.property('restColor'), context.customerOnSurface), Theme.of(context).scaffoldBackgroundColor)",
+      "screen_or_component": "WelcomeViewTextTitle",
+      "existing_value": "color: context.readableForeground(colorFor(node?.property('restColor'), context.customerOnSurface), Theme.of(context).scaffoldBackgroundColor)",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/utils/direction_aware_icons.dart",
+      "category": "fixed text direction",
+      "line": 22,
+      "source_evidence": "TextDirection.rtl",
+      "screen_or_component": "DirectionAwareIcons",
+      "existing_value": "TextDirection.rtl",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/shared/utils/direction_aware_icons.dart",
+      "category": "fixed text direction",
+      "line": 31,
+      "source_evidence": "TextDirection.rtl",
+      "screen_or_component": "DirectionAwareIcons",
+      "existing_value": "TextDirection.rtl",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
+      "category": "gradient",
+      "line": 244,
+      "source_evidence": "const LinearGradient(colors: [AppColor.successColorDeep, AppColor.successColor])",
+      "screen_or_component": "_AddToCartButtonVisual",
+      "existing_value": "colors: [AppColor.successColorDeep, AppColor.successColor]",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
+      "category": "gradient",
+      "line": 251,
+      "source_evidence": "const LinearGradient(colors: [AppColor.errorColorDeep, AppColor.errorColor])",
+      "screen_or_component": "_AddToCartButtonVisual",
+      "existing_value": "colors: [AppColor.errorColorDeep, AppColor.errorColor]",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
+      "category": "semantic color override",
+      "line": 342,
+      "source_evidence": "color",
+      "screen_or_component": "_AddToCartButtonVisual",
+      "existing_value": "color: color",
+      "review_reason": "Carries a state-derived component color through its shared renderer; Modern state colors resolve from semantic theme roles and Classic retains its established appearance."
+    },
+    {
+      "file": "lib/shared/widgets/app_back_button.dart",
+      "category": "fixed text direction",
+      "line": 28,
+      "source_evidence": "TextDirection.rtl",
+      "screen_or_component": "AppBackButton",
+      "existing_value": "TextDirection.rtl",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    },
+    {
+      "file": "lib/shared/widgets/custom_btn.dart",
+      "category": "semantic color override",
+      "line": 223,
+      "source_evidence": "fgColor",
+      "screen_or_component": "CustomBtn",
+      "existing_value": "color: fgColor",
+      "review_reason": "Preserves the shared component’s supported caller styling contract; default foreground, input and hint roles resolve from Material 3 theme roles with the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/widgets/custom_btn.dart",
+      "category": "semantic color override",
+      "line": 224,
+      "source_evidence": "fgColor",
+      "screen_or_component": "CustomBtn",
+      "existing_value": "color: fgColor",
+      "review_reason": "Preserves the shared component’s supported caller styling contract; default foreground, input and hint roles resolve from Material 3 theme roles with the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/widgets/custom_text_form_field.dart",
+      "category": "semantic color override",
+      "line": 186,
+      "source_evidence": "textColor",
+      "screen_or_component": "_CustomTextFormFieldState",
+      "existing_value": "color: textColor",
+      "review_reason": "Preserves the shared component’s supported caller styling contract; default foreground, input and hint roles resolve from Material 3 theme roles with the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/widgets/custom_text_form_field.dart",
+      "category": "semantic color override",
+      "line": 187,
+      "source_evidence": "textColor",
+      "screen_or_component": "_CustomTextFormFieldState",
+      "existing_value": "color: textColor",
+      "review_reason": "Preserves the shared component’s supported caller styling contract; default foreground, input and hint roles resolve from Material 3 theme roles with the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/widgets/custom_text_form_field.dart",
+      "category": "semantic color override",
+      "line": 193,
+      "source_evidence": "hintColor",
+      "screen_or_component": "_CustomTextFormFieldState",
+      "existing_value": "color: hintColor",
+      "review_reason": "Preserves the shared component’s supported caller styling contract; default foreground, input and hint roles resolve from Material 3 theme roles with the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/widgets/custom_text_form_field.dart",
+      "category": "semantic color override",
+      "line": 194,
+      "source_evidence": "hintColor",
+      "screen_or_component": "_CustomTextFormFieldState",
+      "existing_value": "color: hintColor",
+      "review_reason": "Preserves the shared component’s supported caller styling contract; default foreground, input and hint roles resolve from Material 3 theme roles with the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/widgets/custom_text_form_field.dart",
+      "category": "semantic color override",
+      "line": 196,
+      "source_evidence": "hintColor",
+      "screen_or_component": "_CustomTextFormFieldState",
+      "existing_value": "color: hintColor",
+      "review_reason": "Preserves the shared component’s supported caller styling contract; default foreground, input and hint roles resolve from Material 3 theme roles with the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/widgets/custom_text_form_field.dart",
+      "category": "semantic color override",
+      "line": 197,
+      "source_evidence": "hintColor",
+      "screen_or_component": "_CustomTextFormFieldState",
+      "existing_value": "color: hintColor",
+      "review_reason": "Preserves the shared component’s supported caller styling contract; default foreground, input and hint roles resolve from Material 3 theme roles with the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/widgets/custom_text_form_field.dart",
+      "category": "semantic color override",
+      "line": 223,
+      "source_evidence": "context.customerError",
+      "screen_or_component": "_CustomTextFormFieldState",
+      "existing_value": "color: context.customerError",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/widgets/design_text.dart",
+      "category": "semantic typography override",
+      "line": 64,
+      "source_evidence": "AppTypographyConstraints.fontSize(size)",
+      "screen_or_component": "DesignText",
+      "existing_value": "fontSize: AppTypographyConstraints.fontSize(size)",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/shared/widgets/design_text.dart",
+      "category": "semantic typography override",
+      "line": 62,
+      "source_evidence": "weight",
+      "screen_or_component": "DesignText",
+      "existing_value": "fontWeight: weight",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/shared/widgets/design_text.dart",
+      "category": "semantic typography override",
+      "line": 63,
+      "source_evidence": "AppTypographyConstraints.lineHeight(lineHeight)",
+      "screen_or_component": "DesignText",
+      "existing_value": "height: AppTypographyConstraints.lineHeight(lineHeight)",
+      "review_reason": "Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface."
+    },
+    {
+      "file": "lib/shared/widgets/search_text_field.dart",
+      "category": "semantic color override",
+      "line": 30,
+      "source_evidence": "context.customerOnSurface",
+      "screen_or_component": "SearchTextField",
+      "existing_value": "color: context.customerOnSurface",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/widgets/skip_btn.dart",
+      "category": "semantic typography override",
+      "line": 46,
+      "source_evidence": "AppTextHeights.tight",
+      "screen_or_component": "SkipBtn",
+      "existing_value": "height: 1.15",
+      "review_reason": "Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback."
+    },
+    {
+      "file": "lib/shared/widgets/skip_btn.dart",
+      "category": "semantic text decoration",
+      "line": 47,
+      "source_evidence": "TextDecoration.underline",
+      "screen_or_component": "SkipBtn",
+      "existing_value": "decoration: TextDecoration.underline",
+      "review_reason": "Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice."
+    }
+  ]
+}

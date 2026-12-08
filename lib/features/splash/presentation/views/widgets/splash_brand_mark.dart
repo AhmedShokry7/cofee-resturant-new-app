@@ -1,6 +1,7 @@
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/motion_tokens.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -91,9 +92,15 @@ class SplashBrandMark extends StatelessWidget {
                           _ => AppFontWeights.regular,
                         },
                       ).copyWith(
-                        color: SplashSettings.colorFromHex(
-                          settings.textColor,
-                          fallback: AppColor.inkDefault,
+                        color: context.readableForeground(
+                          SplashSettings.colorFromHex(
+                            settings.textColor,
+                            fallback: AppColor.inkDefault,
+                          ),
+                          SplashSettings.colorFromHex(
+                            settings.backgroundColor,
+                            fallback: AppColor.background,
+                          ),
                         ),
                       ),
                 ),

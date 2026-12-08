@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -5,6 +6,9 @@ import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 /// One category on the home row: a circle carrying its picture or its glyph,
 /// with the name under it.
@@ -24,7 +28,7 @@ class CategoryCircleItem extends StatelessWidget {
   final VoidCallback onTap;
 
   /// The circle's edge - the same mark size every other category tile uses.
-  static const double diameter = AppDimensions.categoryTile + AppSizes.px12;
+  static const double diameter = AppDimensions.categoryTile + AppSizes.px4;
 
   /// The air between two circles.
   ///
@@ -32,7 +36,7 @@ class CategoryCircleItem extends StatelessWidget {
   /// than a list of separate tiles, but the circles need enough space that the
   /// name under one does not sit against the circle next to it while the row is
   /// moving.
-  static const double gap = AppSpacing.md;
+  static const double gap = AppSpacing.sm;
 
   /// The room one chip takes along the row. The row hands this to `itemExtent`,
   /// so every chip is exactly the same width and one full turn of the loop is
@@ -44,7 +48,13 @@ class CategoryCircleItem extends StatelessWidget {
   /// It follows the text size the customer picked, because a row that kept a
   /// fixed allowance would cut the descenders off a large-font setting.
   static double labelHeight(BuildContext context) {
-    final size = AppFonts.medium12(context).fontSize ?? AppFontSizes.size12;
+    final size =
+        AppFonts.of(
+          context,
+          size: AppFontSizes.size11,
+          weight: AppFontWeights.medium,
+        ).fontSize ??
+        AppFontSizes.size11;
     // Names such as "Cold Coffee" should wrap beneath the image instead of
     // being cut off after the first word. Keep the row and its skeleton sized
     // for both lines, including the customer's accessibility text scale.
@@ -61,6 +71,12 @@ class CategoryCircleItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final imageUrl = category.imageUrl?.trim() ?? '';
+    final modern =
+        context.maybeRead<DesignCubit>()?.state.theme.presetForScreen('home') ==
+        DesignPreset.modern;
+    final modernShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.r20),
+    );
     // The chip is one target: its own label names it, so the semantics only has
     // to say that pressing it does something.
     return Semantics(
@@ -71,7 +87,7 @@ class CategoryCircleItem extends StatelessWidget {
           onTap: onTap,
           // Ink that follows the shape being pressed. A square splash behind a
           // circle reads as a bug the moment anyone taps it.
-          customBorder: const CircleBorder(),
+          customBorder: modern ? modernShape : const CircleBorder(),
           child: Column(
             children: [
               Container(
@@ -79,9 +95,14 @@ class CategoryCircleItem extends StatelessWidget {
                 width: diameter,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
+                  shape: modern ? BoxShape.rectangle : BoxShape.circle,
+                  borderRadius: modern
+                      ? BorderRadius.circular(AppRadius.r20)
+                      : null,
                   color: AppColor.lightGreyColor,
-                  border: Border.all(color: AppColor.primaryRing),
+                  border: Border.all(
+                    color: modern ? AppColor.borderColor : AppColor.primaryRing,
+                  ),
                   boxShadow: AppShadows.tile,
                 ),
                 // The database picture when the row carries one, otherwise the
@@ -90,10 +111,10 @@ class CategoryCircleItem extends StatelessWidget {
                 child: imageUrl.isEmpty
                     ? Icon(
                         category.icon,
-                        size: AppSizes.px26,
-                        color: AppColor.primaryColor,
+                        size: AppSizes.px24,
+                        color: context.customerPrimary,
                       )
-                    : DbImage(image: imageUrl, iconSize: AppSizes.px26),
+                    : DbImage(image: imageUrl, iconSize: AppSizes.px24),
               ),
               SizedBox(height: gap),
               SizedBox(
@@ -104,10 +125,15 @@ class CategoryCircleItem extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppFonts.medium12(context).copyWith(
-                    color: AppColor.textPrimaryDefault,
-                    height: AppTextHeights.body,
-                  ),
+                  style:
+                      AppFonts.of(
+                        context,
+                        size: AppFontSizes.size11,
+                        weight: AppFontWeights.medium,
+                      ).copyWith(
+                        color: context.customerOnSurface,
+                        height: AppTextHeights.body,
+                      ),
                 ),
               ),
             ],

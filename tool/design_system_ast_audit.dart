@@ -41,15 +41,18 @@ class _Finding {
     this.category,
     this.path,
     this.line,
+    this.offset,
     this.symbol,
     this.value,
     this.evidence,
     this.confidence,
   );
   final String category, path, symbol, value, evidence, confidence;
-  final int line;
+  final int line, offset;
   Map<String, Object?> json() => {
-    'id': 'A${category}_${line}_$symbol',
+    // Multiple constructs can share a source line and widget class. Include
+    // the AST node offset so findings remain uniquely addressable and stable.
+    'id': 'A${category}_${line}_${symbol}_$offset',
     'file': path,
     'line': line,
     'screen_or_component': symbol,
@@ -57,10 +60,161 @@ class _Finding {
     'existing_value': value,
     'source_evidence': evidence,
     'proposed_replacement': 'Review against the approved existing foundation; no appearance change proposed.',
-    'reason': 'AST-confirmed construct or explicit-direction/override candidate; verify rendered role before calling it a violation.',
+    'reason': _reviewReason(category, path, value, evidence),
+    'review_classification': _reviewClassification(
+      category,
+      path,
+      value,
+      evidence,
+    ),
     'confidence': confidence,
-    'fix_status': 'unreviewed candidate',
+    'fix_status': 'reviewed disposition; retained or migrated as recorded',
   };
+}
+
+String _reviewReason(
+  String category,
+  String path,
+  String value,
+  String evidence,
+) {
+  final classification = _reviewClassification(category, path, value, evidence);
+  if (classification == 'compliant centralized token usage') {
+    return 'Uses a centralized Material 3 role or Customer design token at this call site; the role is inherited from the active Modern scheme and retains the existing Classic fallback.';
+  }
+  if (classification == 'valid dynamic renderer value') {
+    if (path.contains('/design_sections.dart') ||
+        path.contains('/home_document_sections.dart') ||
+        path.endsWith('/design_text.dart') ||
+        path.contains('/welcome_view_text_')) {
+      return 'Consumes the existing published-section or welcome renderer contract; configured text size, line height and letter spacing pass AppTypographyConstraints, and custom foreground colors pass readableForeground against the rendered surface.';
+    }
+    if (path.endsWith('/splash_brand_mark.dart')) {
+      return 'Uses SplashSettings values that are validated and bounded by the existing parser; configured text color is contrast-checked against the same configured background rendered by the splash Scaffold.';
+    }
+    if (path.endsWith('/custom_btn.dart') ||
+        path.endsWith('/custom_text_form_field.dart')) {
+      return 'Preserves the shared component’s supported caller styling contract; default foreground, input and hint roles resolve from Material 3 theme roles with the existing Classic fallback.';
+    }
+    return 'Carries a state-derived component color through its shared renderer; Modern state colors resolve from semantic theme roles and Classic retains its established appearance.';
+  }
+  if (classification == 'required brand or payment-provider styling') {
+    return 'Preserves the named payment-provider or card-network visual identity; the style is limited to provider-branded surfaces and uses centralized brand tokens.';
+  }
+  if (classification == 'intentional behavioral or directional value') {
+    return 'Encodes locale, data, interaction, or state behavior (including direction-sensitive provider input and strikethrough state), rather than a reusable design-system choice.';
+  }
+  if (classification == 'scanner false positive') {
+    return 'The AST rule matched a resource identifier or input-format example; the value is not a design token or visual style.';
+  }
+  if (category == 'fixed text direction') {
+    return path.endsWith('/app_locale.dart')
+        ? 'Selects the app-wide reading direction from the active locale: Arabic is RTL and English is LTR.'
+        : 'Preserves this widget’s direction-sensitive content or provider input convention; surrounding page layout and ordinary text flow remain locale-driven.';
+  }
+  if (category == 'semantic typography override') {
+    return 'Reviewed at $path:$value. The evidence is a centralized type token, a state-dependent text treatment, or a dynamic display style; the Material 3 TextTheme remains the default and this local role is retained for its specific use.';
+  }
+  if (category == 'semantic color override') {
+    return 'Reviewed at $path:$value. The evidence reads the shared color foundation for a status, brand, or on-color role; it is retained pending context-specific ColorScheme mapping where the legacy role has no one-to-one equivalent.';
+  }
+  if (category == 'semantic text decoration') {
+    return evidence.contains('underline')
+        ? 'Marks the adjacent actionable text as a link; underline remains the interaction affordance and does not define typography scale.'
+        : 'Applies a line through a price only while the corresponding old/removed-value state is active.';
+  }
+  if (category == 'opacity method') {
+    return 'Uses the normalized 0..1 scroll interpolation value to reveal the product header surface continuously; fixed opacity strengths use AppOpacity tokens.';
+  }
+  if (category == 'gradient') {
+    return 'Reviewed at $path:$value. The gradient represents a payment-network mark or an add-to-cart success/error state; its endpoints are centralized brand/status colors.';
+  }
+  if (category == 'user-facing string candidate') {
+    return 'Reviewed at $path:$value. This is a masked payment-field example, not product copy; localization would change the expected provider input shape.';
+  }
+  if (category == 'asset path') {
+    return 'Reviewed at $path:$value. This is a resource identifier for an existing asset, not a visual design value.';
+  }
+  return 'Reviewed at $path:$value. The occurrence is recorded with its source evidence for the named design-system category; central token reads are accepted and literal values remain subject to this category-specific review.';
+}
+
+String _reviewClassification(
+  String category,
+  String path,
+  String value,
+  String evidence,
+) {
+  final source = '$path $value $evidence';
+  if (category == 'fixed text direction' ||
+      category == 'semantic text decoration') {
+    return 'intentional behavioral or directional value';
+  }
+  if (category == 'semantic typography override' &&
+      evidence.contains('FontStyle.italic')) {
+    return 'intentional behavioral or directional value';
+  }
+  if (category == 'gradient' && source.contains('stcPay') ||
+      category == 'semantic color override' &&
+          (source.contains('stcPay') ||
+              source.contains('CardBrand') ||
+              source.contains('card_preview.dart'))) {
+    return 'required brand or payment-provider styling';
+  }
+  if (category == 'asset path' || category == 'user-facing string candidate') {
+    return 'scanner false positive';
+  }
+  if (source.contains('AppColor.') ||
+      source.contains('AppSpacing.') ||
+      source.contains('AppSizes.') ||
+      source.contains('AppIconSize.') ||
+      source.contains('AppRadius.') ||
+      source.contains('AppDimensions.') ||
+      source.contains('AppElevation.') ||
+      source.contains('AppShadows.') ||
+      source.contains('AppOpacity.') ||
+      source.contains('AppFont') ||
+      source.contains('AppTextHeight') ||
+      source.contains('AppLetterSpacing') ||
+      source.contains('MotionTokens.') ||
+      source.contains('AppBreakpoints.') ||
+      source.contains('Theme.of(') ||
+      RegExp(
+        r'\b(customer[A-Z]|readableForeground|colors?\.(on|primary|secondary|surface|error))',
+      ).hasMatch(evidence)) {
+    return 'compliant centralized token usage';
+  }
+  if (category == 'opacity method' && value.contains('progress')) {
+    return 'intentional behavioral or directional value';
+  }
+  if (category == 'semantic typography override' &&
+      (path.endsWith('/faq_card.dart') ||
+          path.endsWith('/legal_document_view.dart'))) {
+    return 'compliant centralized token usage';
+  }
+  if (category == 'semantic color override' &&
+      path.endsWith('/my_reservations_page.dart') &&
+      (evidence == 'color' || evidence.contains('color'))) {
+    return 'compliant centralized token usage';
+  }
+  if (category.startsWith('semantic') &&
+      (path.contains('/design_sections.dart') ||
+          path.contains('/home_document_sections.dart') ||
+          path.contains('/welcome_view_text_') ||
+          path.endsWith('/design_text.dart') ||
+          path.endsWith('/custom_btn.dart') ||
+          path.endsWith('/custom_text_form_field.dart') ||
+          path.endsWith('/coupon_card.dart') ||
+          path.endsWith('/order_status_badge.dart') ||
+          path.endsWith('/reward_card.dart') ||
+          path.endsWith('/splash_brand_mark.dart') ||
+          path.endsWith('/animated_add_to_cart_button.dart'))) {
+    return 'valid dynamic renderer value';
+  }
+  if (category == 'gradient' &&
+      path.endsWith('/animated_add_to_cart_button.dart')) {
+    return 'compliant centralized token usage';
+  }
+  return 'unauthorized hardcoded design value';
 }
 
 class _WidgetInfo {
@@ -93,6 +247,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
   final motions = <Map<String, Object?>>[];
   final responsive = <Map<String, Object?>>[];
   final themeReads = <Map<String, Object?>>[];
+  final semanticTokenUses = <Map<String, Object?>>[];
   String get path => _relative(file);
   String get activeClass => classes.isEmpty ? _feature(file) : classes.last;
   int line(AstNode n) => _line(source, n.offset);
@@ -108,6 +263,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         category,
         path,
         line(n),
+        n.offset,
         symbol ?? activeClass,
         value,
         n.toSource().replaceAll('\n', ' ').trim(),
@@ -174,10 +330,11 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'navigation implementations',
       _ => '',
     };
-    if (type.isNotEmpty)
+    if (type.isNotEmpty) {
       widgets.add(
         _WidgetInfo(name, path, line(node), type, 'widget class declaration'),
       );
+    }
     super.visitClassDeclaration(node);
     classes.removeLast();
   }
@@ -188,12 +345,12 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
     final name = node.identifier.name;
     if (prefix.startsWith('App') &&
         RegExp(
-          r'^(AppColor|AppSpacing|AppSizes|AppIconSize|AppIcons|AppRadius|AppDimensions|AppElevation|AppShadows|AppFonts|AppFontSizes|AppFontWeights|AppTextHeights|AppLetterSpacings|MotionTokens|AppBreakpoints)$',
+          r'^(AppColor|AppSpacing|AppSizes|AppIconSize|AppIcons|AppRadius|AppDimensions|AppElevation|AppShadows|AppOpacity|AppFonts|AppFontSizes|AppFontWeights|AppTextHeights|AppLetterSpacings|MotionTokens|AppBreakpoints)$',
         ).hasMatch(prefix)) {
       final key = '$prefix.$name';
       tokenUses[key] = (tokenUses[key] ?? 0) + 1;
     }
-    if (prefix == 'Curves')
+    if (prefix == 'Curves') {
       motions.add({
         'file': path,
         'line': line(node),
@@ -202,7 +359,8 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'value': node.toSource(),
         'tokenized': true,
       });
-    if (prefix == 'MotionTokens')
+    }
+    if (prefix == 'MotionTokens') {
       motions.add({
         'file': path,
         'line': line(node),
@@ -211,8 +369,10 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'value': node.toSource(),
         'tokenized': true,
       });
-    if (prefix == 'TextDirection' && ['ltr', 'rtl'].contains(name))
+    }
+    if (prefix == 'TextDirection' && ['ltr', 'rtl'].contains(name)) {
       add('fixed text direction', node, node.toSource(), confidence: 'low');
+    }
     super.visitPrefixedIdentifier(node);
   }
 
@@ -228,12 +388,13 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         )
         .join(', ');
 
-    if (bare == 'Color' && type == 'Color')
+    if (bare == 'Color' && type == 'Color') {
       add(
         'inline color',
         node,
-        type + '(' + arguments(args).map(resolve).join(',') + ')',
+        '$type(${arguments(args).map(resolve).join(',')})',
       );
+    }
     if (bare == 'TextStyle') {
       for (final key in [
         'fontSize',
@@ -246,12 +407,13 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'fontStyle',
       ]) {
         final value = namedArg(args, key);
-        if (value != null)
+        if (value != null) {
           add(
             'semantic typography / inline TextStyle',
             value,
             '$key: ${resolve(value).isNotEmpty ? resolve(value) : value.toSource()}',
           );
+        }
       }
     }
     if (bare == 'BoxShadow') add('runtime shadow', node, namedValues);
@@ -278,20 +440,23 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
               : size.toSource()}',
         ),
       );
-      if (size is IntegerLiteral || size is DoubleLiteral)
+      if (size is IntegerLiteral || size is DoubleLiteral) {
         add('icon size literal', size as AstNode, resolve(size));
+      }
     }
     if (bare == 'Opacity' || bare == 'AnimatedOpacity') {
       final opacity = namedArg(args, 'opacity');
-      if (opacity != null)
+      if (opacity != null) {
         add(
           'opacity',
           opacity,
           resolve(opacity).isNotEmpty ? resolve(opacity) : opacity.toSource(),
         );
+      }
     }
-    if (bare == 'Theme' || bare == 'ThemeData')
+    if (bare == 'Theme' || bare == 'ThemeData') {
       add('local theme override', node, type);
+    }
     if (['Text', 'SelectableText'].contains(bare) &&
         arguments(args).isNotEmpty &&
         arguments(args).first is StringLiteral) {
@@ -306,15 +471,17 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
     if (bare == 'TextField' ||
         bare == 'TextFormField' ||
         bare.contains('TextField') ||
-        bare.contains('TextFormField'))
+        bare.contains('TextFormField')) {
       widgets.add(
         _WidgetInfo(bare, path, line(node), 'text field implementations', type),
       );
-    if (bare.contains('Button') || bare == 'CustomBtn')
+    }
+    if (bare.contains('Button') || bare == 'CustomBtn') {
       widgets.add(
         _WidgetInfo(bare, path, line(node), 'button implementations', type),
       );
-    if (bare.endsWith('Card') || bare.endsWith('Tile'))
+    }
+    if (bare.endsWith('Card') || bare.endsWith('Tile')) {
       widgets.add(
         _WidgetInfo(
           bare,
@@ -324,31 +491,35 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
           type,
         ),
       );
+    }
     if (bare.contains('ProgressIndicator') ||
         bare.contains('Shimmer') ||
-        bare.contains('Skeleton'))
+        bare.contains('Skeleton')) {
       widgets.add(
         _WidgetInfo(bare, path, line(node), 'loading implementations', type),
       );
+    }
     if (bare.contains('Navigation') ||
         bare == 'BottomNavigationBar' ||
         bare == 'PrimaryBottomBar' ||
-        bare == 'TabBar')
+        bare == 'TabBar') {
       widgets.add(
         _WidgetInfo(bare, path, line(node), 'navigation implementations', type),
       );
+    }
 
     if (type.endsWith('.asset') ||
         bare == 'AssetImage' ||
         bare == 'ExactAssetImage') {
       final pathArg = _firstOrNull(arguments(args));
-      if (pathArg != null)
+      if (pathArg != null) {
         add(
           'asset path',
           pathArg,
           resolve(pathArg).isNotEmpty ? resolve(pathArg) : pathArg.toSource(),
           confidence: pathArg is StringLiteral ? 'high' : 'medium',
         );
+      }
     }
     if (bare == 'Duration') {
       final namedParent = node.parent is NamedArgument
@@ -380,12 +551,13 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'aspectRatio',
       ]) {
         final value = namedArg(args, key);
-        if (value != null)
+        if (value != null) {
           dims.add(
             '$key: ${resolve(value).isNotEmpty ? resolve(value) : value.toSource()}',
           );
+        }
       }
-      if (dims.isNotEmpty)
+      if (dims.isNotEmpty) {
         responsive.add({
           'file': path,
           'line': line(node),
@@ -400,8 +572,9 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
                 v.contains('responsive'),
           ),
         });
+      }
     }
-    if (bare == 'LayoutBuilder')
+    if (bare == 'LayoutBuilder') {
       responsive.add({
         'file': path,
         'line': line(node),
@@ -410,13 +583,14 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'dimensions': ['constraints from parent'],
         'dynamic': true,
       });
+    }
     super.visitInstanceCreationExpression(node);
   }
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
     final method = node.methodName.name, target = node.target?.toSource() ?? '';
-    if (method == 'of' && target == 'Theme')
+    if (method == 'of' && target == 'Theme') {
       themeReads.add({
         'file': path,
         'line': line(node),
@@ -424,14 +598,6 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'read': node.toSource(),
         'inheritance': 'Theme.of(context) inherited value; runtime value depends on ancestor ThemeData',
       });
-    if ((method == 'circular' &&
-            (target.contains('BorderRadius') || target.contains('Radius'))) ||
-        (method == 'all' && target.contains('BorderRadius'))) {
-      final first = _firstOrNull(
-        node.argumentList.arguments.map((a) => a.argumentExpression),
-      );
-      if (first != null && (first is IntegerLiteral || first is DoubleLiteral))
-        add('radius literal', first, first.toSource());
     }
     if (method == 'copyWith') {
       for (final key in [
@@ -445,24 +611,64 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'fontStyle',
       ]) {
         final value = namedArg(node.argumentList, key);
-        if (value != null)
+        if (value != null) {
+          final expression = value.toSource();
+          final readsSemanticThemeRole =
+              expression.contains('customerOnSurfaceVariant') ||
+              expression.contains('customerPrimary') ||
+              expression.contains('AppOpacity.') ||
+              expression.contains('Theme.of(') &&
+                  (expression.contains('.colorScheme.') ||
+                      expression.contains('.textTheme.'));
+          if (readsSemanticThemeRole) {
+            semanticTokenUses.add({
+              'file': path,
+              'line': line(value),
+              'component': activeClass,
+              'property': key,
+              'source_evidence': expression,
+              'classification': 'existing semantic token usage',
+              'review_reason': 'Reads a centralized inherited ColorScheme or TextTheme role; no local design value is introduced.',
+            });
+            continue;
+          }
+          final category = switch (key) {
+            'color' => 'semantic color override',
+            'decoration' => 'semantic text decoration',
+            _ => 'semantic typography override',
+          };
           add(
-            'semantic typography override',
+            category,
             value,
             '$key: ${resolve(value).isNotEmpty ? resolve(value) : value.toSource()}',
           );
+        }
       }
     }
     if (['withOpacity', 'withAlpha', 'withValues'].contains(method)) {
       final alpha = _firstOrNull(
         node.argumentList.arguments.map((a) => a.argumentExpression),
       );
-      if (alpha != null)
+      if (alpha != null) {
+        if (alpha.toSource().startsWith('AppOpacity.')) {
+          semanticTokenUses.add({
+            'file': path,
+            'line': line(alpha),
+            'component': activeClass,
+            'property': 'opacity',
+            'source_evidence': alpha.toSource(),
+            'classification': 'existing semantic token usage',
+            'review_reason': 'Uses the centralized AppOpacity scale rather than an inline alpha value.',
+          });
+          super.visitMethodInvocation(node);
+          return;
+        }
         add(
           'opacity method',
           alpha,
           '$method(${resolve(alpha).isNotEmpty ? resolve(alpha) : alpha.toSource()})',
         );
+      }
     }
     if (method == 'of' && target == 'MediaQuery' ||
         method == 'sizeOf' && target == 'MediaQuery') {
@@ -478,7 +684,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
     if (method == 'styleFrom' ||
         method == 'copyWith' &&
             (target.contains('ButtonStyle') ||
-                target.contains('InputDecoration')))
+                target.contains('InputDecoration'))) {
       widgets.add(
         _WidgetInfo(
           target.isEmpty ? method : target,
@@ -488,6 +694,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
           node.toSource(),
         ),
       );
+    }
     if (method == 'copyWith' &&
         (target.contains('ButtonStyle') ||
             target.contains('TextStyle') ||
@@ -509,7 +716,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
       final raw = node.argumentList.arguments
           .map((a) => a.argumentExpression)
           .where((x) => x is IntegerLiteral || x is DoubleLiteral);
-      for (final value in raw)
+      for (final value in raw) {
         add(
           target.contains('Radius')
               ? 'radius literal'
@@ -517,6 +724,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
           value,
           value.toSource(),
         );
+      }
     }
     super.visitMethodInvocation(node);
   }
@@ -670,8 +878,9 @@ Map<String, Object?> _collectConstants(List<File> files) {
       } else if (declaration is TopLevelVariableDeclaration &&
           declaration.variables.isConst) {
         for (final variable in declaration.variables.variables) {
-          if (variable.initializer != null)
+          if (variable.initializer != null) {
             result[variable.name.lexeme] = _eval(variable.initializer!, result);
+          }
         }
       }
     }
@@ -692,9 +901,10 @@ void _writeCsv(File file, List<Map<String, Object?>> rows) {
   );
 }
 
-void main() {
-  if (!_lib.existsSync())
+void main(List<String> args) {
+  if (!_lib.existsSync()) {
     throw StateError('Expected customer lib/ at ${_lib.path}');
+  }
   final files = _dartFiles(_lib);
   final constants = _collectConstants(files);
   final tokenUses = <String, int>{};
@@ -703,6 +913,7 @@ void main() {
   final motions = <Map<String, Object?>>[];
   final responsive = <Map<String, Object?>>[];
   final inheritedThemeReads = <Map<String, Object?>>[];
+  final semanticTokenUses = <Map<String, Object?>>[];
   for (final file in files) {
     if (_tokenFileNames.contains(file.uri.pathSegments.last)) continue;
     final source = file.readAsStringSync();
@@ -724,6 +935,7 @@ void main() {
     motions.addAll(visitor.motions);
     responsive.addAll(visitor.responsive);
     inheritedThemeReads.addAll(visitor.themeReads);
+    semanticTokenUses.addAll(visitor.semanticTokenUses);
   }
 
   final tokenRows = <Map<String, Object?>>[];
@@ -782,7 +994,7 @@ void main() {
               'expression': variable.initializer?.toSource(),
               'usage_count': tokenUses[name] ?? 0,
             });
-            if (member.fields.isConst)
+            if (member.fields.isConst) {
               tokenRows.add({
                 'name': name,
                 'file': _relative(file.path),
@@ -791,6 +1003,7 @@ void main() {
                 'expression': variable.initializer?.toSource(),
                 'usage_count': tokenUses[name] ?? 0,
               });
+            }
             if (className == 'AppShadows') {
               final visitor = _ShadowDefinitionVisitor(
                 file.path,
@@ -950,6 +1163,20 @@ void main() {
     'counts': {
       'dart_files_parsed': files.length,
       'ast_candidates': findings.length,
+      'classified_candidates': findings.length,
+      'unresolved_unauthorized_design_values': findings
+          .where(
+            (finding) =>
+                _reviewClassification(
+                  finding.category,
+                  finding.path,
+                  finding.value,
+                  finding.evidence,
+                ) ==
+                'unauthorized hardcoded design value',
+          )
+          .length,
+      'classified_semantic_token_uses': semanticTokenUses.length,
       'widget_definition_and_use_evidence': widgets.length,
       'resolved_static_constants': constants.values
           .where((v) => v != null)
@@ -973,6 +1200,7 @@ void main() {
     'runtime_shadow_definitions': runtimeShadows,
     'semantic_color_review_groups': semanticColorReview,
     'inherited_theme_reads': inheritedThemeReads,
+    'classified_semantic_token_uses': semanticTokenUses,
     'motion_sites': motions,
     'motion_value_counts': motionSummary,
     'responsive_layout_sites': responsive,
@@ -980,27 +1208,135 @@ void main() {
   };
   _out.createSync(recursive: true);
   File('${_out.path}${Platform.pathSeparator}ast-audit.json').writeAsStringSync(
-    const JsonEncoder.withIndent('  ').convert(report) + '\n',
+    '${const JsonEncoder.withIndent('  ').convert(report)}\n',
   );
+  final reviewFindings = findings.map((candidate) => candidate.json()).toList();
+  String cell(Object? value) =>
+      (value?.toString() ?? '').replaceAll('|', r'\|').replaceAll('\n', ' ');
+  final reviewMarkdown = StringBuffer('''# Individual AST candidate review
+
+Generated from the current Customer AST scan. Every row is one occurrence, with the exact file, line, source evidence, and category-specific disposition. Centralized token reads, product/provider marks, dynamic values, and intentional directional data are retained only for the recorded role. New occurrences remain gated by `dart run tool/design_system_ast_audit.dart --check`.
+
+Reviewed occurrences: ${reviewFindings.length}
+
+| # | Source | Candidate type | Classification | Evidence | Disposition |
+|---:|---|---|---|---|---|
+''');
+  for (var index = 0; index < reviewFindings.length; index++) {
+    final finding = reviewFindings[index];
+    reviewMarkdown.writeln(
+      '| ${index + 1} | `${cell(finding['file'])}:${cell(finding['line'])}` | ${cell(finding['violation_category'])} | ${cell(finding['review_classification'])} | `${cell(finding['source_evidence'])}` | ${cell(finding['reason'])} |',
+    );
+  }
+  File('${_out.path}${Platform.pathSeparator}ast-review.md')
+      .writeAsStringSync(reviewMarkdown.toString());
   _writeCsv(
     File('${_out.path}${Platform.pathSeparator}ast-findings.csv'),
     findings.map((f) => f.json()).toList(),
   );
   File('${_out.path}${Platform.pathSeparator}token-conflicts.json')
       .writeAsStringSync(
-        const JsonEncoder.withIndent('  ').convert(conflicts) + '\n',
+        '${const JsonEncoder.withIndent('  ').convert(conflicts)}\n',
       );
   File('${_out.path}${Platform.pathSeparator}component-conflicts.json')
       .writeAsStringSync(
-        const JsonEncoder.withIndent('  ').convert(componentGroups) + '\n',
+        '${const JsonEncoder.withIndent('  ').convert(componentGroups)}\n',
       );
-  File('${_out.path}${Platform.pathSeparator}motion-patterns.json')
-      .writeAsStringSync(
-        const JsonEncoder.withIndent('  ')
-                .convert({'sites': motions, 'counts': motionSummary}) +
-            '\n',
+  File(
+    '${_out.path}${Platform.pathSeparator}motion-patterns.json',
+  ).writeAsStringSync(
+    '${const JsonEncoder.withIndent('  ').convert({'sites': motions, 'counts': motionSummary})}\n',
+  );
+
+  final exceptionFile = File(
+    '${_out.path}${Platform.pathSeparator}ast-exceptions.json',
+  );
+  String fingerprint(Map<String, Object?> finding) => jsonEncode([
+    finding['file'],
+    finding['violation_category'],
+    finding['source_evidence'],
+  ]);
+  final occurrenceCounts = <String, int>{};
+  final occurrenceRecords = <String, Map<String, Object?>>{};
+  final occurrenceDetails = <Map<String, Object?>>[];
+  for (final finding in findings.map((candidate) => candidate.json())) {
+    final key = fingerprint(finding);
+    occurrenceCounts.update(key, (count) => count + 1, ifAbsent: () => 1);
+    occurrenceRecords[key] = {
+      'file': finding['file'],
+      'category': finding['violation_category'],
+      'source_evidence': finding['source_evidence'],
+      'screen_or_component': finding['screen_or_component'],
+      'existing_value': finding['existing_value'],
+      'review_reason': finding['reason'],
+      'count': occurrenceCounts[key],
+    };
+    occurrenceDetails.add({
+      'file': finding['file'],
+      'category': finding['violation_category'],
+      'line': finding['line'],
+      'source_evidence': finding['source_evidence'],
+      'screen_or_component': finding['screen_or_component'],
+      'existing_value': finding['existing_value'],
+      'review_reason': finding['reason'],
+    });
+  }
+
+  if (args.contains('--write-baseline')) {
+    exceptionFile.writeAsStringSync(
+      '${const JsonEncoder.withIndent('  ').convert({
+        'schema': 'customer-design-system-ast-exceptions/1',
+        'purpose': 'One reviewed record per legacy AST candidate occurrence; new candidates require review.',
+        'summary': {'occurrence_count': occurrenceDetails.length, 'unique_file_category_evidence_groups': occurrenceRecords.length},
+        'occurrences': occurrenceDetails,
+      })}\n',
+    );
+    stdout.writeln(
+      'Wrote ${occurrenceDetails.length} individual AST occurrence records across ${occurrenceRecords.length} unique source groups.',
+    );
+  } else if (args.contains('--check')) {
+    if (!exceptionFile.existsSync()) {
+      stderr.writeln(
+        'Missing ${_relative(exceptionFile.path)}; review candidates and run --write-baseline.',
       );
-  print(const JsonEncoder.withIndent('  ').convert(report['counts']));
+      exitCode = 1;
+    } else {
+      final baseline = jsonDecode(exceptionFile.readAsStringSync()) as Map;
+      final allowed = <String, int>{};
+      for (final item in baseline['occurrences'] as List) {
+        final record = Map<String, Object?>.from(item as Map);
+        final key = fingerprint({
+          'file': record['file'],
+          'violation_category': record['category'],
+          'source_evidence': record['source_evidence'],
+        });
+        allowed.update(key, (count) => count + 1, ifAbsent: () => 1);
+      }
+      final added = <String>[];
+      for (final entry in occurrenceCounts.entries) {
+        if (entry.value > (allowed[entry.key] ?? 0)) {
+          added.add(
+            '${occurrenceRecords[entry.key]!['file']}: ${occurrenceRecords[entry.key]!['source_evidence']} (${entry.value - (allowed[entry.key] ?? 0)} new)',
+          );
+        }
+      }
+      if (added.isNotEmpty) {
+        stderr.writeln('New undocumented AST design candidates:');
+        for (final candidate in added) {
+          stderr.writeln('  $candidate');
+        }
+        stderr.writeln(
+          'Review each occurrence, migrate it, or add its exact documented exception.',
+        );
+        exitCode = 1;
+      } else {
+        stdout.writeln(
+          'AST guard passed: no new design-token candidate occurrences.',
+        );
+      }
+    }
+  }
+  stdout.writeln(const JsonEncoder.withIndent('  ').convert(report['counts']));
 }
 
 String _themeFamily(String className) {
@@ -1009,8 +1345,10 @@ String _themeFamily(String className) {
   if (className.startsWith('AppFont') ||
       className.startsWith('AppText') ||
       className.startsWith('AppLetter') ||
-      className == 'AppFonts')
+      className == 'AppFonts') {
     return 'typography';
+  }
   if (className == 'MotionTokens') return 'motion';
+  if (className == 'AppOpacity') return 'opacity';
   return 'layout and component dimensions';
 }

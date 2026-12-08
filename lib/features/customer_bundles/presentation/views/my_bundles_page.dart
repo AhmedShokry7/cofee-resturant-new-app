@@ -1,6 +1,7 @@
 import 'package:new_coffee/shared/widgets/refresh_on_return.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -60,7 +61,7 @@ class _MyBundlesView extends StatelessWidget {
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(
               S.delete,
-              style: AppFonts.base(ctx).copyWith(color: AppColor.errorColor),
+              style: AppFonts.base(ctx).copyWith(color: ctx.customerError),
             ),
           ),
         ],
@@ -141,7 +142,7 @@ class _MyBundlesView extends StatelessWidget {
                               b.isFavorite
                                   ? AppIcons.favourite
                                   : AppIcons.bundle,
-                              color: b.isFavorite ? AppColor.errorColor : null,
+                              color: b.isFavorite ? context.customerError : null,
                             )
                           : BundleProductImageStrip(
                               items: b.items,
@@ -197,7 +198,7 @@ class _MyBundlesView extends StatelessWidget {
                           child: Text(
                             S.delete,
                             style: AppFonts.base(context)
-                                .copyWith(color: AppColor.errorColor),
+                                .copyWith(color: context.customerError),
                           ),
                         ),
                       ],

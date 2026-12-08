@@ -5,12 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
+import 'package:new_coffee/core/theme/theme_class.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
 
 import 'v3_tokens.dart';
 
-enum V3StudioTab { components, screens, tokens, contrast }
+enum V3StudioTab { components, m3Components, screens, tokens, contrast }
 
 const v3Families = <String>[
   'Buttons and icon buttons',
@@ -93,6 +97,10 @@ class _V3StudioState extends State<V3Studio> {
   double _height = 52;
   double _iconSize = 24;
   double _motion = 220;
+  bool _m3Checked = true;
+  bool _m3Switch = true;
+  int _m3Navigation = 0;
+  String _m3Radio = 'pickup';
   Color _primaryOverride = const Color(0xff007E69);
   final _colorController = TextEditingController(text: '#007E69');
   String? _exportText;
@@ -113,6 +121,7 @@ class _V3StudioState extends State<V3Studio> {
   Widget build(BuildContext context) {
     final page = switch (_tab) {
       V3StudioTab.components => _componentsPage(),
+      V3StudioTab.m3Components => _m3ComponentsPage(),
       V3StudioTab.screens => _screensPage(),
       V3StudioTab.tokens => _tokensPage(),
       V3StudioTab.contrast => _contrastPage(),
@@ -134,94 +143,102 @@ class _V3StudioState extends State<V3Studio> {
     );
   }
 
-  Widget _toolbar() => Container(
-    color: const Color(0xffFFFFFF),
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+  Widget _toolbar() => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).width < 600 ? 220 : 190,
+    ),
+    child: Container(
+      color: const Color(0xffFFFFFF),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Ghem & Sohob · V3 visual review',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text(
+                  'Ghem & Sohob · V3 visual review',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                ),
+                _pill(
+                  'Published identity · #007C63',
+                  const Color(0xffE5F3EF),
+                  const Color(0xff075A49),
+                ),
+                _pill(
+                  'Candidates · #007E69 / #65D6BD',
+                  const Color(0xffF0F7F4),
+                  const Color(0xff3B5B4F),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _exportJson,
+                  icon: const Icon(Icons.download_outlined, size: 18),
+                  label: const Text('Export JSON'),
+                ),
+              ],
             ),
-            _pill(
-              'Published identity · #007C63',
-              const Color(0xffE5F3EF),
-              const Color(0xff075A49),
-            ),
-            _pill(
-              'Candidates · #007E69 / #65D6BD',
-              const Color(0xffF0F7F4),
-              const Color(0xff3B5B4F),
-            ),
-            OutlinedButton.icon(
-              onPressed: _exportJson,
-              icon: const Icon(Icons.download_outlined, size: 18),
-              label: const Text('Export JSON'),
+            if (_exportText != null) _exportPanel(),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final entry in V3StudioTab.values)
+                  ChoiceChip(
+                    label: Text(switch (entry) {
+                      V3StudioTab.components => 'Components',
+                      V3StudioTab.m3Components => 'Live M3 components',
+                      V3StudioTab.screens => 'Routes',
+                      V3StudioTab.tokens => 'Editable tokens',
+                      V3StudioTab.contrast => 'Contrast gate',
+                    }),
+                    selected: _tab == entry,
+                    onSelected: (_) => setState(() => _tab = entry),
+                  ),
+                _drop<CatalogAppearance>(
+                  'Appearance',
+                  _appearance,
+                  CatalogAppearance.values,
+                  (v) => setState(() => _appearance = v),
+                  (v) => v.name,
+                ),
+                _drop<bool>(
+                  'Language',
+                  _arabic,
+                  const [true, false],
+                  (v) => setState(() => _arabic = v),
+                  (v) => v ? 'العربية · RTL' : 'English · LTR',
+                ),
+                _drop<double>(
+                  'Viewport',
+                  _viewport,
+                  const <double>[320, 360, 390, 430, 768, 1024],
+                  (v) => setState(() => _viewport = v),
+                  (v) => '${v.toInt()} px',
+                ),
+                _drop<double>(
+                  'Text scale',
+                  _textScale,
+                  const [1, 1.15, 1.3, 1.5, 2],
+                  (v) => setState(() => _textScale = v),
+                  (v) => '${v.toStringAsFixed(v == 1 ? 0 : 2)}×',
+                ),
+                _drop<CatalogSide>(
+                  'Compare',
+                  _side,
+                  CatalogSide.values,
+                  (v) => setState(() => _side = v),
+                  (v) => v == CatalogSide.current ? 'Current' : 'Proposed',
+                ),
+              ],
             ),
           ],
         ),
-        if (_exportText != null) _exportPanel(),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            for (final entry in V3StudioTab.values)
-              ChoiceChip(
-                label: Text(switch (entry) {
-                  V3StudioTab.components => 'Components',
-                  V3StudioTab.screens => 'Routes',
-                  V3StudioTab.tokens => 'Editable tokens',
-                  V3StudioTab.contrast => 'Contrast gate',
-                }),
-                selected: _tab == entry,
-                onSelected: (_) => setState(() => _tab = entry),
-              ),
-            _drop<CatalogAppearance>(
-              'Appearance',
-              _appearance,
-              CatalogAppearance.values,
-              (v) => setState(() => _appearance = v),
-              (v) => v.name,
-            ),
-            _drop<bool>(
-              'Language',
-              _arabic,
-              const [true, false],
-              (v) => setState(() => _arabic = v),
-              (v) => v ? 'العربية · RTL' : 'English · LTR',
-            ),
-            _drop<double>(
-              'Viewport',
-              _viewport,
-              const <double>[320, 360, 390, 430, 768, 1024],
-              (v) => setState(() => _viewport = v),
-              (v) => '${v.toInt()} px',
-            ),
-            _drop<double>(
-              'Text scale',
-              _textScale,
-              const [1, 1.15, 1.3, 1.5, 2],
-              (v) => setState(() => _textScale = v),
-              (v) => '${v.toStringAsFixed(v == 1 ? 0 : 2)}×',
-            ),
-            _drop<CatalogSide>(
-              'Compare',
-              _side,
-              CatalogSide.values,
-              (v) => setState(() => _side = v),
-              (v) => v == CatalogSide.current ? 'Current' : 'Proposed',
-            ),
-          ],
-        ),
-      ],
+      ),
     ),
   );
 
@@ -716,6 +733,326 @@ class _V3StudioState extends State<V3Studio> {
           ),
         ),
       ],
+    ),
+  );
+
+  Widget _m3ComponentsPage() {
+    final dark = _appearance == CatalogAppearance.dark;
+    final theme = dark
+        ? ThemeClass.dark(preset: DesignPreset.modern)
+        : ThemeClass.light(preset: DesignPreset.modern);
+    return Theme(
+      data: theme,
+      child: Builder(
+        builder: (context) {
+          final colors = theme.colorScheme;
+          final semantic = theme.extension<AppSemanticColors>()!;
+          return Scaffold(
+            backgroundColor: colors.surface,
+            appBar: AppBar(
+              title: const Text('Material 3 · live component states'),
+              actions: [
+                IconButton(
+                  tooltip: 'Show state feedback',
+                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('State feedback is active')),
+                  ),
+                  icon: const Icon(Icons.notifications_outlined),
+                ),
+              ],
+            ),
+            bottomNavigationBar: NavigationBar(
+              selectedIndex: _m3Navigation,
+              onDestinationSelected: (index) =>
+                  setState(() => _m3Navigation = index),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home),
+                  label: 'Home',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.shopping_bag_outlined),
+                  selectedIcon: Icon(Icons.shopping_bag),
+                  label: 'Orders',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline),
+                  selectedIcon: Icon(Icons.person),
+                  label: 'Account',
+                ),
+              ],
+            ),
+            body: Directionality(
+              textDirection: _arabic ? TextDirection.rtl : TextDirection.ltr,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: math.min(
+                      _viewport,
+                      AppBreakpoints.contentMaxWidth,
+                    ),
+                  ),
+                  child: MediaQuery(
+                    data: MediaQuery.of(context)
+                        .copyWith(textScaler: TextScaler.linear(_textScale)),
+                    child: ListView(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      children: [
+                        Text(
+                          'Modern uses the customer theme roles',
+                          style: theme.textTheme.headlineSmall,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'These are live Flutter controls with the same theme used by the app. '
+                          'Try the toggles, focus a field, open the dialog, or change the gallery controls above.',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        _m3Section(
+                          context,
+                          'Buttons and interactive states',
+                          Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.sm,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: () => ScaffoldMessenger.of(context)
+                                    .showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Primary action confirmed',
+                                        ),
+                                      ),
+                                    ),
+                                icon: const Icon(Icons.check),
+                                label: const Text('Continue'),
+                              ),
+                              FilledButton.tonal(
+                                onPressed: () {},
+                                child: const Text('Secondary'),
+                              ),
+                              OutlinedButton(
+                                onPressed: () {},
+                                child: const Text('Outlined'),
+                              ),
+                              TextButton(
+                                onPressed: () {},
+                                child: const Text('Text action'),
+                              ),
+                              const FilledButton(
+                                onPressed: null,
+                                child: Text('Disabled'),
+                              ),
+                              IconButton.filledTonal(
+                                tooltip: 'Add one item',
+                                onPressed: () {},
+                                icon: const Icon(Icons.add),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        _m3Section(
+                          context,
+                          'Text fields, selection and text scaling',
+                          Column(
+                            children: [
+                              const TextField(
+                                decoration: InputDecoration(
+                                  labelText: 'Delivery note',
+                                  hintText: 'Add a longer note for the branch',
+                                  prefixIcon: Icon(Icons.edit_outlined),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              const TextField(
+                                decoration: InputDecoration(
+                                  labelText: 'Unavailable field',
+                                  enabled: false,
+                                ),
+                              ),
+                              CheckboxListTile(
+                                value: _m3Checked,
+                                onChanged: (value) =>
+                                    setState(() => _m3Checked = value ?? false),
+                                title: const Text('Save this location'),
+                              ),
+                              SwitchListTile(
+                                value: _m3Switch,
+                                onChanged: (value) =>
+                                    setState(() => _m3Switch = value),
+                                title: const Text('Order updates'),
+                              ),
+                              RadioListTile<String>(
+                                value: 'pickup',
+                                groupValue: _m3Radio,
+                                onChanged: (value) => setState(
+                                  () => _m3Radio = value ?? 'pickup',
+                                ),
+                                title: const Text('Pick up at branch'),
+                              ),
+                              RadioListTile<String>(
+                                value: 'delivery',
+                                groupValue: _m3Radio,
+                                onChanged: (value) => setState(
+                                  () => _m3Radio = value ?? 'delivery',
+                                ),
+                                title: const Text('Deliver to address'),
+                              ),
+                              Wrap(
+                                spacing: AppSpacing.sm,
+                                children: [
+                                  for (final label in [
+                                    'Coffee',
+                                    'Tea',
+                                    'Pastry',
+                                  ])
+                                    ChoiceChip(
+                                      label: Text(label),
+                                      selected: _family == label,
+                                      onSelected: (_) =>
+                                          setState(() => _family = label),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        _m3Section(
+                          context,
+                          'Semantic status and recovery surfaces',
+                          Column(
+                            children: [
+                              _m3Status(
+                                colors.surfaceContainerLow,
+                                colors.onSurface,
+                                Icons.check_circle_outline,
+                                'Order received · success role',
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              _m3Status(
+                                semantic.warningContainer,
+                                semantic.onWarningContainer,
+                                Icons.warning_amber_outlined,
+                                'Branch is busy · warning role',
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              _m3Status(
+                                semantic.informationContainer,
+                                semantic.onInformationContainer,
+                                Icons.info_outline,
+                                'Your saved card remains available · information role',
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: FilledButton.tonal(
+                                      onPressed: () => showDialog<void>(
+                                        context: context,
+                                        builder: (context) => AlertDialog(
+                                          title: const Text('Cancel order?'),
+                                          content: const Text(
+                                            'This preview keeps the action local and does not submit an order.',
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(context),
+                                              child: const Text('Keep order'),
+                                            ),
+                                            FilledButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(context),
+                                              child: const Text(
+                                                'Close preview',
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      child: const Text('Open dialog'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: () =>
+                                          showModalBottomSheet<void>(
+                                            context: context,
+                                            builder: (context) => SafeArea(
+                                              child: Padding(
+                                                padding: const EdgeInsets.all(
+                                                  AppSpacing.xl,
+                                                ),
+                                                child: Text(
+                                                  'Material bottom sheet',
+                                                  style: theme
+                                                      .textTheme
+                                                      .titleLarge,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      child: const Text('Open sheet'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _m3Section(BuildContext context, String title, Widget child) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: AppSpacing.md),
+          child,
+        ],
+      ),
+    ),
+  );
+
+  Widget _m3Status(
+    Color background,
+    Color foreground,
+    IconData icon,
+    String message,
+  ) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Row(
+        children: [
+          Icon(icon, color: foreground),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(message, style: TextStyle(color: foreground)),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -1777,10 +2114,10 @@ class V3RoutePreview extends StatelessWidget {
             ),
             child: Directionality(
               textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
-            child: Material(
-              color: t.canvas,
-              child: SafeArea(child: _routeFrame(context, t, width)),
-            ),
+              child: Material(
+                color: t.canvas,
+                child: SafeArea(child: _routeFrame(context, t, width)),
+              ),
             ),
           ),
         );

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/content/presentation/manager/legal_document/legal_document_cubit.dart';
 import 'package:new_coffee/features/content/presentation/views/widgets/content_page_shell.dart';
@@ -14,12 +14,14 @@ class LegalDocumentView extends StatelessWidget {
   const LegalDocumentView({super.key});
 
   /// Leading for a wall of prose the customer scans rather than reads closely.
-  static const double bodyLineHeight = 1.6;
-
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<LegalDocumentCubit, LegalDocumentState>(
       builder: (context, state) {
+        final bodyLineHeight = context.usesModernCustomerTheme
+            ? Theme.of(context).textTheme.bodyMedium?.height ??
+                  AppTextHeights.m3BodyMedium
+            : AppTextHeights.legalDocument;
         return ContentPageShell(
           title: S.privacyPolicy,
           isLoading: state.isLoading,
@@ -30,9 +32,10 @@ class LegalDocumentView extends StatelessWidget {
             padding: AppLayout.pageBody,
             child: Text(
               state.document?.content ?? S.policyUnavailable,
-              style: AppFonts.regular14(
-                context,
-              ).copyWith(color: AppColor.secondryColor, height: bodyLineHeight),
+              style: AppFonts.regular14(context).copyWith(
+                color: context.customerSecondaryText,
+                height: bodyLineHeight,
+              ),
             ),
           ),
         );

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -49,7 +50,7 @@ class LabeledValueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labelStyle = AppFonts.regular14(context)
-        .copyWith(color: AppColor.greyColor);
+        .copyWith(color: context.customerOnSurfaceVariant);
 
     final valueStyle =
         (big
@@ -60,7 +61,7 @@ class LabeledValueRow extends StatelessWidget {
                 ? AppFonts.semiBold16(context)
                 : AppFonts.semiBold14(context))
             .copyWith(
-              color: emphasized ? AppColor.primaryColor : AppColor.blackColor,
+              color: emphasized ? context.customerPrimary : context.customerOnSurface,
             );
 
     final labelWidget = Text(label, style: labelStyle);

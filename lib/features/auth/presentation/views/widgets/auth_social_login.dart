@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -29,7 +30,7 @@ class AuthSocialLogin extends StatelessWidget {
               child: Text(
                 label ?? S.orSignInWith,
                 style: AppFonts.regular14(context)
-                    .copyWith(color: AppColor.greyColor),
+                    .copyWith(color: context.customerOnSurfaceVariant),
               ),
             ),
             const Expanded(child: Divider()),
@@ -102,7 +103,11 @@ class _ChoiceTile extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: AppSizes.px26, color: AppColor.greyColor),
+                Icon(
+                  icon,
+                  size: AppSizes.px26,
+                  color: context.customerOnSurfaceVariant,
+                ),
                 SizedBox(width: AppSpacing.xs),
                 Flexible(
                   child: Text(
@@ -110,7 +115,7 @@ class _ChoiceTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppFonts.regular14(context).copyWith(
-                      color: AppColor.greyColor,
+                      color: context.customerOnSurfaceVariant,
                       fontWeight: AppFontWeights.medium,
                     ),
                   ),

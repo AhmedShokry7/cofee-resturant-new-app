@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -25,7 +26,7 @@ class AuthSwitchPrompt extends StatelessWidget {
         Text(
           question,
           style: AppFonts.regular14(context)
-              .copyWith(color: AppColor.blackColor),
+              .copyWith(color: context.customerOnSurface),
         ),
         // The underlined word is the whole link, so it is the whole target:
         // a bare gesture over 14px of text is easy to miss and says nothing to
@@ -45,7 +46,7 @@ class AuthSwitchPrompt extends StatelessWidget {
                 child: Text(
                   actionText,
                   style: AppFonts.medium14(context).copyWith(
-                    color: AppColor.primaryColor,
+                    color: context.customerPrimary,
                     decoration: TextDecoration.underline,
                   ),
                 ),

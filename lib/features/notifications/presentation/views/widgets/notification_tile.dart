@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -63,7 +64,7 @@ class NotificationTile extends StatelessWidget {
                     child: Container(
                       width: AppSizes.px3,
                       decoration: BoxDecoration(
-                        color: AppColor.primaryColor,
+                        color: context.customerPrimary,
                         borderRadius: BorderRadius.circular(AppRadius.r4),
                       ),
                     ),
@@ -104,14 +105,14 @@ class NotificationTile extends StatelessWidget {
                                       top: AppSpacing.xs,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: AppColor.primaryColor,
+                                      color: context.customerPrimary,
                                       shape: BoxShape.circle,
                                     ),
                                   ),
                                 if (isSelected)
                                   Icon(
                                     AppIcons.checkmarkCircle,
-                                    color: AppColor.primaryColor,
+                                    color: context.customerPrimary,
                                     size: AppSizes.px20,
                                   ),
                               ],
@@ -121,8 +122,9 @@ class NotificationTile extends StatelessWidget {
                               notification.body,
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
-                              style: AppFonts.regular14(context)
-                                  .copyWith(color: AppColor.greyColor),
+                              style: AppFonts.regular14(context).copyWith(
+                                color: context.customerOnSurfaceVariant,
+                              ),
                             ),
                             SizedBox(height: AppSpacing.sm),
                             Row(
@@ -130,20 +132,22 @@ class NotificationTile extends StatelessWidget {
                                 Icon(
                                   AppIcons.calendar,
                                   size: AppSizes.px14,
-                                  color: AppColor.greyColor,
+                                  color: context.customerOnSurfaceVariant,
                                 ),
                                 SizedBox(width: AppSpacing.xs),
                                 Text(
                                   notification.time,
-                                  style: AppFonts.regular12(context)
-                                      .copyWith(color: AppColor.greyColor),
+                                  style: AppFonts.regular12(context).copyWith(
+                                    color: context.customerOnSurfaceVariant,
+                                  ),
                                 ),
                                 const Spacer(),
                                 if (!isRead)
                                   Text(
                                     'جديد',
-                                    style: AppFonts.semiBold12(context)
-                                        .copyWith(color: AppColor.primaryColor),
+                                    style: AppFonts.semiBold12(
+                                      context,
+                                    ).copyWith(color: context.customerPrimary),
                                   ),
                               ],
                             ),
@@ -182,13 +186,15 @@ class _Lead extends StatelessWidget {
         height: size,
         width: size,
         decoration: BoxDecoration(
-          color: AppColor.primaryColor.withValues(alpha: 0.1),
+          color: context.customerPrimary.withValues(
+            alpha: AppOpacity.tintedSurface,
+          ),
           borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
         ),
         child: Icon(
           notification.icon,
           size: AppSizes.px22,
-          color: AppColor.primaryColor,
+          color: context.customerPrimary,
         ),
       );
     }

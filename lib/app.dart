@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_localizations
-    show GlobalMaterialLocalizations, GlobalWidgetsLocalizations;
+    show GlobalWidgetsLocalizations;
+import 'package:flutter_map/flutter_map.dart';
 
 import 'package:new_coffee/core/di/app_providers.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
@@ -15,8 +17,12 @@ import 'package:new_coffee/core/navigation/app_routes.dart';
 import 'package:new_coffee/core/navigation/root_navigator.dart';
 import 'package:new_coffee/core/startup/app_bootstrap.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
+import 'package:new_coffee/core/theme/design_motion_scope.dart';
 import 'package:new_coffee/core/theme/theme_mode_cubit.dart';
 import 'package:new_coffee/core/theme/theme_rebuild.dart';
+import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
+import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
+import 'package:new_coffee/features/product_subscriptions/data/repositories/product_subscription_repository.dart';
 import 'package:new_coffee/features/design/data/design_applier.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_state.dart';
@@ -33,6 +39,11 @@ class MyApp extends StatefulWidget {
     this.onboardingDone = false,
     this.initialThemeMode,
     this.previewMode = false,
+    this.previewCatalogRepository,
+    this.previewSubscriptionRepository,
+    this.previewProductSubscriptionReader,
+    this.previewMapTileProvider,
+    this.previewSignedIn = false,
   });
 
   /// The route the saved session left the customer on.
@@ -45,6 +56,16 @@ class MyApp extends StatefulWidget {
   /// leave it null so the customer's saved preference is still read.
   final ThemeMode? initialThemeMode;
   final bool previewMode;
+
+  /// Optional deterministic catalogue for an isolated app preview. Ignored
+  /// outside preview mode and null during normal application launches.
+  final CatalogRepository? previewCatalogRepository;
+
+  /// Isolated fixtures used by synthetic route and visual-verification runs.
+  final SubscriptionRepository? previewSubscriptionRepository;
+  final ProductSubscriptionReader? previewProductSubscriptionReader;
+  final TileProvider? previewMapTileProvider;
+  final bool previewSignedIn;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -74,6 +95,12 @@ class _MyAppState extends State<MyApp> {
       create: (_) => ThemeModeCubit(initialMode: widget.initialThemeMode),
       child: AppProviders(
         previewMode: widget.previewMode,
+        previewCatalogRepository: widget.previewCatalogRepository,
+        previewSubscriptionRepository: widget.previewSubscriptionRepository,
+        previewProductSubscriptionReader:
+            widget.previewProductSubscriptionReader,
+        previewMapTileProvider: widget.previewMapTileProvider,
+        previewSignedIn: widget.previewSignedIn,
         // A publish can happen while this app is in the background (the admin
         // editor is a separate app). Re-read on resume as a fallback even if
         // the Realtime channel was unavailable on that network.
@@ -107,7 +134,11 @@ class _MyAppState extends State<MyApp> {
                                 design.brandName(AppLocale.instance.isArabic) ??
                                 S.appName,
                             themeMode: themeMode,
-                            darkTheme: ThemeClass.dark(),
+                            darkTheme: ThemeClass.dark(
+                              radiusScale: design.theme.radiusScale,
+                              spacingScale: design.theme.spacingScale,
+                              preset: design.theme.preset,
+                            ),
                             locale: AppLocale.instance.locale,
                             supportedLocales: const [
                               Locale('ar'),
@@ -116,19 +147,26 @@ class _MyAppState extends State<MyApp> {
                             localizationsDelegates: const [
                               GlobalMaterialLocalizations.delegate,
                               flutter_localizations
-                                  .GlobalMaterialLocalizations.delegate,
-                              flutter_localizations
-                                  .GlobalWidgetsLocalizations.delegate,
+                                  .GlobalWidgetsLocalizations
+                                  .delegate,
                               GlobalCupertinoLocalizations.delegate,
                             ],
                             debugShowCheckedModeBanner: false,
-                            theme: ThemeClass.light(),
-                            builder: (context, child) => applyDesignTextScale(
-                              context: context,
-                              factor: design.textFactor,
-                              child: Directionality(
-                                textDirection: AppLocale.instance.textDirection,
-                                child: child ?? const SizedBox.shrink(),
+                            theme: ThemeClass.light(
+                              radiusScale: design.theme.radiusScale,
+                              spacingScale: design.theme.spacingScale,
+                              preset: design.theme.preset,
+                            ),
+                            builder: (context, child) => DesignMotionScope(
+                              preset: design.theme.motionPreset,
+                              child: applyDesignTextScale(
+                                context: context,
+                                factor: design.textFactor,
+                                child: Directionality(
+                                  textDirection:
+                                      AppLocale.instance.textDirection,
+                                  child: child ?? const SizedBox.shrink(),
+                                ),
                               ),
                             ),
                             navigatorKey: rootNavigatorKey,

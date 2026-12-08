@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -120,7 +121,7 @@ class _BundleCard extends StatelessWidget {
                 Text(
                   bundle.subtitle,
                   style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.greyColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -134,25 +135,25 @@ class _BundleCard extends StatelessWidget {
                           PriceLabel(
                             amount: bundle.price,
                             style: AppFonts.semiBold14(context)
-                                .copyWith(color: AppColor.primaryColor),
+                                .copyWith(color: context.customerPrimary),
                             iconSize: AppSizes.px14,
-                            iconColor: AppColor.primaryColor,
+                            iconColor: context.customerPrimary,
                           ),
                           if (original > bundle.price)
                             PriceLabel(
                               amount: original,
                               style: AppFonts.regular12(context).copyWith(
-                                color: AppColor.greyColor,
+                                color: context.customerOnSurfaceVariant,
                                 decoration: TextDecoration.lineThrough,
                               ),
                               iconSize: AppSizes.px12,
-                              iconColor: AppColor.greyColor,
+                              iconColor: context.customerOnSurfaceVariant,
                             ),
                           if (original > bundle.price)
                             Text(
                               '${S.youSave}: ${Formatters.price(original - bundle.price)}',
                               style: AppFonts.semiBold12(context)
-                                  .copyWith(color: AppColor.primaryColor),
+                                  .copyWith(color: context.customerPrimary),
                             ),
                         ],
                       ),

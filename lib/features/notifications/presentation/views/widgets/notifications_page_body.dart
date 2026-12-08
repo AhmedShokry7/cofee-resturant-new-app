@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
 import 'package:new_coffee/features/notifications/presentation/manager/notifications/notifications_cubit.dart';
@@ -103,19 +103,19 @@ class NotificationsPageBody extends StatelessWidget {
             margin: EdgeInsetsDirectional.only(bottom: AppSpacing.md),
             padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             decoration: BoxDecoration(
-              color: AppColor.errorColor,
+              color: context.customerError,
               borderRadius: BorderRadius.circular(AppRadius.r16),
             ),
             alignment: Alignment.centerLeft,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(AppIcons.delete, color: AppColor.whiteColor),
+                Icon(AppIcons.delete, color: context.customerOnError),
                 SizedBox(width: AppSpacing.xs),
                 Text(
                   S.delete,
                   style: AppFonts.base(context)
-                      .copyWith(color: AppColor.whiteColor),
+                      .copyWith(color: context.customerOnError),
                 ),
               ],
             ),
