@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
-import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/features/websites/domain/customer_website.dart';
 import 'package:admin_app/features/websites/domain/customer_website_repository.dart';
@@ -13,6 +12,7 @@ import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
 import 'package:admin_app/shared/widgets/admin_pagination.dart';
 import 'package:admin_app/shared/widgets/admin_read_only_hint.dart';
+import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 
@@ -135,7 +135,7 @@ class _WebsiteList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView.separated(
     itemCount: records.length,
-    separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+    separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
     itemBuilder: (context, index) => _WebsiteCard(website: records[index]),
   );
 }
@@ -148,42 +148,31 @@ class _WebsiteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
     final title = website.title.trim().isEmpty
         ? S.websiteUntitled
         : website.title;
-    return Card(
-      margin: EdgeInsets.zero,
-      color: dark ? AppColor.darkSurface : AppColor.surfaceColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: BorderSide(
-          color: dark ? AppColor.darkBorder : AppColor.adminCardBorder,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(title, style: theme.textTheme.titleMedium),
-            if (website.description.trim().isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.xs),
-              Text(website.description),
-            ],
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.lg,
-              runSpacing: AppSpacing.xs,
-              children: [
-                _Field(label: S.websiteCustomerId, value: website.userId),
-                _Field(label: S.email, value: website.contactEmail),
-                _Field(label: S.websitePhone, value: website.contactPhone),
-                _Field(label: S.websiteTheme, value: website.theme),
-              ],
-            ),
+    return AdminDirectoryPanel(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: theme.textTheme.titleMedium),
+          if (website.description.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(website.description),
           ],
-        ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.lg,
+            runSpacing: AppSpacing.xs,
+            children: [
+              _Field(label: S.websiteCustomerId, value: website.userId),
+              _Field(label: S.email, value: website.contactEmail),
+              _Field(label: S.websitePhone, value: website.contactPhone),
+              _Field(label: S.websiteTheme, value: website.theme),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -151,7 +151,7 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
               title: Text(S.selectProduct),
               content: SizedBox(
                 width: AppDimensions.dialogBodyWidthMedium,
-                height: 400,
+                height: AppSizes.px400,
                 child: Column(
                   children: [
                     TextField(
@@ -218,7 +218,7 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
                                         ),
                                       ),
                                       const SizedBox(width: AppSizes.px4),
-                                      const CurrencyIcon(size: 12),
+                                      const CurrencyIcon(size: AppSizes.px12),
                                     ],
                                   ),
                                   selected: product.id == currentId,
@@ -416,7 +416,7 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
       title: Text(widget.initialBundle != null ? S.editBundle : S.addBundle),
       content: SizedBox(
         width: AppDimensions.dialogBodyWidthExtra,
-        height: 560,
+        height: AppSizes.px560,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -529,7 +529,7 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
                     ),
                   ),
                   const SizedBox(width: AppSizes.px4),
-                  const CurrencyIcon(size: 12),
+                  const CurrencyIcon(size: AppSizes.px12),
                   const Spacer(),
                   TextButton(
                     onPressed: total > 0 ? _useTotalAsPrice : null,
@@ -614,7 +614,7 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
                                   ),
                                 ),
                                 const SizedBox(width: AppSizes.px4),
-                                const CurrencyIcon(size: 12),
+                                const CurrencyIcon(size: AppSizes.px12),
                               ],
                             ),
                           ],
@@ -622,7 +622,7 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       SizedBox(
-                        width: 80,
+                        width: AppSizes.px80,
                         child: TextField(
                           controller: TextEditingController(
                             text: _components[i].quantity.toString(),
@@ -660,7 +660,7 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                           const SizedBox(width: AppSizes.px4),
-                          const CurrencyIcon(size: 12),
+                          const CurrencyIcon(size: AppSizes.px12),
                         ],
                       ),
                       const SizedBox(width: AppSpacing.sm),

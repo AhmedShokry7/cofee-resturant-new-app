@@ -36,7 +36,7 @@ class OrderItemImage extends StatelessWidget {
       color: dark ? AppColor.darkSurfaceContainer : AppColor.adminTableHeader,
       child: AppIcon(
         AppIcons.shoppingBag01,
-        size: 18,
+        size: AppSizes.px18,
         color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
       ),
     );

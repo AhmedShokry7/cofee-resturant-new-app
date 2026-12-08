@@ -91,7 +91,7 @@ class KitchenToolbar extends StatelessWidget {
                 ),
                 icon: const AppIcon(
                   AppIcons.cancel01,
-                  size: 18,
+                  size: AppSizes.px18,
                   color: AppColor.adminMuted,
                 ),
               )
@@ -151,7 +151,7 @@ class KitchenToolbar extends StatelessWidget {
           child: selected
               ? const AppIcon(
                   AppIcons.tick01,
-                  size: 15,
+                  size: AppSizes.px15,
                   color: AppColor.adminAccent,
                 )
               : null,

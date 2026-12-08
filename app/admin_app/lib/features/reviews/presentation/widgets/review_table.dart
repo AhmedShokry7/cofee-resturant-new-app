@@ -78,7 +78,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: dark ? AppColor.darkSurfaceContainer : AppColor.adminTableHeader,
@@ -155,7 +155,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         onTap: onOpen,
         child: Container(
-          height: 78,
+          height: AppSizes.px78,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border(
@@ -171,7 +171,10 @@ class _Row extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        ReviewStars(rating: review.rating.toDouble(), size: 11),
+                        ReviewStars(
+                          rating: review.rating.toDouble(),
+                          size: AppSizes.px11,
+                        ),
                         const SizedBox(width: AppSizes.px6),
                         Text(
                           reviewAverageValue(review.rating.toDouble()),
@@ -219,7 +222,7 @@ class _Row extends StatelessWidget {
                   children: [
                     AdminNetworkThumb(
                       imageUrl: review.product.imageUrl,
-                      size: 34,
+                      size: AppSizes.px34,
                     ),
                     const SizedBox(width: AppSizes.px8),
                     Expanded(
@@ -263,7 +266,7 @@ class _Row extends StatelessWidget {
                   children: [
                     AdminAvatarImage(
                       url: review.customer.avatarUrl,
-                      size: 28,
+                      size: AppSizes.px28,
                       fallbackText: initial,
                     ),
                     const SizedBox(width: AppSizes.px8),

@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
-import 'package:admin_app/core/theme/app_color.dart';
+import 'package:admin_app/core/theme/admin_density_theme.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 
@@ -28,12 +29,25 @@ class AdminSegmentedControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final radius = BorderRadius.circular(AppRadius.pill);
+    final density = AdminDensityTheme.of(context);
+    final profileHeight = density.filterChipHeight;
+    final touchPlatform = switch (defaultTargetPlatform) {
+      TargetPlatform.android ||
+      TargetPlatform.iOS ||
+      TargetPlatform.fuchsia => true,
+      _ => false,
+    };
+    final controlHeight = touchPlatform
+        ? (profileHeight < density.touchTargetMin
+              ? density.touchTargetMin
+              : profileHeight)
+        : profileHeight;
     return Material(
       color: adminTintedSurfaceColor(theme),
       borderRadius: radius,
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
-        height: AppSizes.px30,
+        height: controlHeight,
         child: Padding(
           padding: const EdgeInsets.all(AppSizes.px2),
           child: Row(
@@ -57,8 +71,8 @@ class AdminSegmentedControl extends StatelessWidget {
       child: Ink(
         decoration: BoxDecoration(
           color: isSelected
-              ? (adminIsDark(theme) ? AppColor.darkCard : AppColor.whiteColor)
-              : AppColor.transparent,
+              ? theme.colorScheme.surface
+              : theme.colorScheme.surfaceContainerLow,
           borderRadius: radius,
         ),
         child: InkWell(
@@ -66,21 +80,20 @@ class AdminSegmentedControl extends StatelessWidget {
             if (!isSelected) onChanged(option);
           },
           borderRadius: radius,
+          focusColor: theme.colorScheme.primary.withValues(alpha: .12),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
             child: Center(
               child: Text(
                 option,
                 maxLines: 1,
-                style: TextStyle(
+                style: theme.textTheme.labelMedium?.copyWith(
                   color: isSelected
-                      ? AppColor.adminAccent
-                      : adminMutedColor(theme),
-                  fontSize: AppFontSizes.size10_5,
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant,
                   fontWeight: isSelected
                       ? AppFontWeights.semiBold
                       : AppFontWeights.medium,
-                  height: AppTextHeights.line1_3,
                 ),
               ),
             ),

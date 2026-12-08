@@ -48,7 +48,7 @@ class NotificationPushSetupDialog extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 780),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px780),
         child: SizedBox(
           height: height,
           child: Column(
@@ -158,7 +158,7 @@ class _Intro extends StatelessWidget {
         children: [
           AppIcon(
             AppIcons.informationCircle,
-            size: 16,
+            size: AppSizes.px16,
             color: adminFlagForeground(theme, AppColor.adminInfo),
           ),
           const SizedBox(width: AppSizes.px8),
@@ -206,7 +206,7 @@ class _Note extends StatelessWidget {
         children: [
           AppIcon(
             AppIcons.password,
-            size: 16,
+            size: AppSizes.px16,
             color: adminFlagForeground(theme, AppColor.adminWarning),
           ),
           const SizedBox(width: AppSizes.px8),
@@ -255,8 +255,8 @@ class _SetupStep extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 24,
-                height: 24,
+                width: AppSizes.px24,
+                height: AppSizes.px24,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: adminFlagBackground(
@@ -368,7 +368,7 @@ class _CodeBlock extends StatelessWidget {
             ),
             icon: AppIcon(
               AppIcons.copy01,
-              size: 15,
+              size: AppSizes.px15,
               color: adminMutedColor(theme),
             ),
           ),

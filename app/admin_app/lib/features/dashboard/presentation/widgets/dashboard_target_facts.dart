@@ -89,7 +89,7 @@ class DashboardTargetFacts extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppSizes.px6),
-        CurrencyIcon(size: 15, color: color),
+        CurrencyIcon(size: AppSizes.px15, color: color),
       ],
     );
   }

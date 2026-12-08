@@ -61,7 +61,7 @@ class ReviewDetailsDialog extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px760),
         child: SizedBox(
           height: height,
           child: Column(

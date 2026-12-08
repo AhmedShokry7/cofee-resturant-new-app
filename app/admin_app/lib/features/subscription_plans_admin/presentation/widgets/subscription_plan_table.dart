@@ -58,7 +58,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: dark ? AppColor.darkSurfaceContainer : AppColor.adminTableHeader,
@@ -129,7 +129,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          height: 58,
+          height: AppSizes.px58,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border(
@@ -145,15 +145,15 @@ class _Row extends StatelessWidget {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(AppRadius.md),
                       child: SizedBox(
-                        width: 36,
-                        height: 36,
+                        width: AppSizes.px36,
+                        height: AppSizes.px36,
                         child: plan.imageUrl == null || plan.imageUrl!.isEmpty
                             ? Container(
                                 alignment: Alignment.center,
                                 color: adminTintedSurfaceColor(theme),
                                 child: AppIcon(
                                   AppIcons.package,
-                                  size: 16,
+                                  size: AppSizes.px16,
                                   color: dark
                                       ? AppColor.darkTextSecondary
                                       : AppColor.adminMuted,
@@ -167,7 +167,7 @@ class _Row extends StatelessWidget {
                                   color: adminTintedSurfaceColor(theme),
                                   child: const AppIcon(
                                     AppIcons.package,
-                                    size: 16,
+                                    size: AppSizes.px16,
                                   ),
                                 ),
                               ),
@@ -284,7 +284,7 @@ class _Row extends StatelessWidget {
                     message: S.subscriptionPlanEditAction,
                     child: AppIcon(
                       AppIcons.edit01,
-                      size: 16,
+                      size: AppSizes.px16,
                       color: AppColor.adminMuted,
                     ),
                   ),
@@ -331,7 +331,7 @@ class _TextCell extends StatelessWidget {
       children: [
         Flexible(child: text),
         const SizedBox(width: AppSizes.px4),
-        const CurrencyIcon(size: 12),
+        const CurrencyIcon(size: AppSizes.px12),
       ],
     );
   }
@@ -376,7 +376,7 @@ class _TwoLineCell extends StatelessWidget {
             children: [
               Flexible(child: primaryText),
               const SizedBox(width: AppSizes.px4),
-              const CurrencyIcon(size: 12),
+              const CurrencyIcon(size: AppSizes.px12),
             ],
           )
         else

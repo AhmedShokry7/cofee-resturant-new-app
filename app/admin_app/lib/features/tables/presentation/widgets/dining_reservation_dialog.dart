@@ -577,7 +577,7 @@ class _PickerField extends StatelessWidget {
           ),
           child: Row(
             children: [
-              AppIcon(icon, size: 15, color: adminMutedColor(theme)),
+              AppIcon(icon, size: AppSizes.px15, color: adminMutedColor(theme)),
               const SizedBox(width: AppSizes.px8),
               Expanded(
                 child: Column(

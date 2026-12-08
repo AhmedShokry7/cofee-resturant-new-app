@@ -26,7 +26,7 @@ class _RatingBanner extends StatelessWidget {
               Expanded(
                 child: ReviewStars(
                   rating: review.rating.toDouble(),
-                  size: 19,
+                  size: AppSizes.px19,
                   showValue: true,
                 ),
               ),
@@ -35,8 +35,8 @@ class _RatingBanner extends StatelessWidget {
           ),
           const SizedBox(height: AppSizes.px8),
           Wrap(
-            spacing: 8,
-            runSpacing: 5,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (review.isVerifiedPurchase)
@@ -67,7 +67,7 @@ class _MetaChip extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppIcon(icon, size: 12, color: adminMutedColor(theme)),
+        AppIcon(icon, size: AppSizes.px12, color: adminMutedColor(theme)),
         const SizedBox(width: AppSizes.px4),
         Text(
           label,
@@ -138,7 +138,10 @@ class _ProductCard extends StatelessWidget {
       title: S.reviewsDetailsProduct,
       child: Row(
         children: [
-          AdminNetworkThumb(imageUrl: review.product.imageUrl, size: 44),
+          AdminNetworkThumb(
+            imageUrl: review.product.imageUrl,
+            size: AppSizes.px44,
+          ),
           const SizedBox(width: AppSizes.px10),
           Expanded(
             child: Column(

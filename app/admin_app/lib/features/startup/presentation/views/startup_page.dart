@@ -46,7 +46,7 @@ class StartupPage extends StatelessWidget {
                 const SizedBox(
                   width: AppDimensions.indicatorSize,
                   height: AppDimensions.indicatorSize,
-                  child: CircularProgressIndicator(strokeWidth: 2.4),
+                  child: CircularProgressIndicator(strokeWidth: AppSizes.px2_4),
                 ),
             ],
           ),

@@ -251,7 +251,7 @@ class _RatingFilterChip extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.star_rounded,
-                  size: 13,
+                  size: AppSizes.px13,
                   color: AppColor.adminWarning,
                 ),
                 const SizedBox(width: AppSizes.px6),
@@ -265,7 +265,11 @@ class _RatingFilterChip extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSizes.px6),
-                AppIcon(AppIcons.cancel01, size: 12, color: foreground),
+                AppIcon(
+                  AppIcons.cancel01,
+                  size: AppSizes.px12,
+                  color: foreground,
+                ),
               ],
             ),
           ),

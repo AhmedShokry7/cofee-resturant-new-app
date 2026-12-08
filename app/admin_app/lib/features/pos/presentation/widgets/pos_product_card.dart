@@ -143,7 +143,7 @@ class PosProductCard extends StatelessWidget {
                                         ),
                                         const SizedBox(width: AppSizes.px4),
                                         CurrencyIcon(
-                                          size: 13,
+                                          size: AppSizes.px13,
                                           color: adminFlagForeground(
                                             theme,
                                             AppColor.adminAccent,
@@ -209,7 +209,7 @@ class PosProductCard extends StatelessWidget {
                                           ),
                                           const SizedBox(width: AppSizes.px4),
                                           CurrencyIcon(
-                                            size: 11,
+                                            size: AppSizes.px11,
                                             color: adminMutedColor(theme),
                                           ),
                                         ],
@@ -306,8 +306,8 @@ class _ProductImage extends StatelessWidget {
             top: 8,
             start: 8,
             child: Container(
-              width: 22,
-              height: 22,
+              width: AppSizes.px22,
+              height: AppSizes.px22,
               alignment: Alignment.center,
               decoration: const BoxDecoration(
                 color: AppColor.adminAccent,
@@ -315,7 +315,7 @@ class _ProductImage extends StatelessWidget {
               ),
               child: const AppIcon(
                 AppIcons.star,
-                size: 12,
+                size: AppSizes.px12,
                 color: AppColor.whiteColor,
               ),
             ),
@@ -353,7 +353,11 @@ class _MetaChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppIcon(icon, size: 10, color: adminFlagForeground(theme, color)),
+          AppIcon(
+            icon,
+            size: AppSizes.px10,
+            color: adminFlagForeground(theme, color),
+          ),
           const SizedBox(width: AppSizes.px2),
           Text(
             label,

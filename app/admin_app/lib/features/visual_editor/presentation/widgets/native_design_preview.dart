@@ -130,7 +130,7 @@ class NativeDesignPreview extends StatelessWidget {
 
   Color get _borderColor =>
       _roleColor(DesignColorRole.border) ??
-      (_darkPreview ? Color(0xff3A3A3A) : AppColor.adminControlBorder);
+      (_darkPreview ? AppColor.darkBorder : AppColor.adminControlBorder);
 
   // ---------------------------------------------------------------- الشجرة
 
@@ -224,7 +224,7 @@ class NativeDesignPreview extends StatelessWidget {
         (spacing == null ? 55.0 : (_numProp(spacing, 'curveDepth') ?? 55))
             .clamp(0.0, 140.0);
     final panelColor =
-        _hexColor(spacing?.property('panelColor')) ?? Colors.white;
+        _hexColor(spacing?.property('panelColor')) ?? AppColor.whiteColor;
     final horizontal = spacing == null
         ? 32.0
         : (_numProp(spacing, 'paddingHorizontal') ?? 32.0);
@@ -422,7 +422,7 @@ class NativeDesignPreview extends StatelessWidget {
               ),
             ),
             if (questionText.isNotEmpty) ...[
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSizes.px2),
               Text(
                 questionText,
                 style: TextStyle(
@@ -450,7 +450,7 @@ class NativeDesignPreview extends StatelessWidget {
   );
 
   Widget _searchField(String hint) => Container(
-    constraints: const BoxConstraints(minHeight: 44),
+    constraints: const BoxConstraints(minHeight: AppSizes.px44),
     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
     decoration: BoxDecoration(
       color: _bg,
@@ -459,7 +459,7 @@ class NativeDesignPreview extends StatelessWidget {
     ),
     child: Row(
       children: [
-        Icon(AppIcons.search01, size: 20, color: _textSecondary),
+        Icon(AppIcons.search01, size: AppSizes.px20, color: _textSecondary),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
@@ -481,7 +481,7 @@ class NativeDesignPreview extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 72),
+        constraints: const BoxConstraints(minHeight: AppSizes.px72),
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
           color: _surface,
@@ -490,7 +490,7 @@ class NativeDesignPreview extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(AppIcons.layers01, size: 20, color: _accent),
+            Icon(AppIcons.layers01, size: AppSizes.px20, color: _accent),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Column(
@@ -552,14 +552,18 @@ class NativeDesignPreview extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(AppIcons.promotion, size: 28, color: Colors.white),
+                      Icon(
+                        AppIcons.promotion,
+                        size: AppSizes.px28,
+                        color: AppColor.whiteColor,
+                      ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         'عرض اليوم',
                         style: TextStyle(
                           fontSize: AppFontSizes.size14 * _textFactor,
                           fontWeight: AppFontWeights.semiBold,
-                          color: Colors.white,
+                          color: AppColor.whiteColor,
                         ),
                       ),
                     ],
@@ -617,7 +621,7 @@ class NativeDesignPreview extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          Icon(Icons.chevron_left, size: 16, color: _textSecondary),
+          Icon(Icons.chevron_left, size: AppSizes.px16, color: _textSecondary),
         ],
       ),
     );
@@ -635,7 +639,7 @@ class NativeDesignPreview extends StatelessWidget {
         show: c.properties['showTitle'] as bool? ?? true,
       ),
       SizedBox(
-        height: 76,
+        height: AppSizes.px76,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           physics: const NeverScrollableScrollPhysics(),
@@ -648,11 +652,15 @@ class NativeDesignPreview extends StatelessWidget {
               CircleAvatar(
                 radius: 24,
                 backgroundColor: _surface,
-                child: Icon(AppIcons.folder01, size: 20, color: _accent),
+                child: Icon(
+                  AppIcons.folder01,
+                  size: AppSizes.px20,
+                  color: _accent,
+                ),
               ),
               const SizedBox(height: AppSpacing.xxs),
               SizedBox(
-                width: 52,
+                width: AppSizes.px52,
                 child: Text(
                   'تصنيف ${index + 1}',
                   textAlign: TextAlign.center,
@@ -691,15 +699,15 @@ class NativeDesignPreview extends StatelessWidget {
             alignment: Alignment.center,
             child: Icon(
               AppIcons.shoppingBag01,
-              size: 24,
+              size: AppSizes.px24,
               color: _textSecondary,
             ),
           ),
         ),
         const SizedBox(height: AppSpacing.xs),
         Container(
-          height: 9,
-          width: 64,
+          height: AppSizes.px9,
+          width: AppSizes.px64,
           decoration: BoxDecoration(
             color: _textSecondary.withAlpha(70),
             borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -734,7 +742,7 @@ class NativeDesignPreview extends StatelessWidget {
         show: true,
       ),
       SizedBox(
-        height: 150,
+        height: AppSizes.px150,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           physics: const NeverScrollableScrollPhysics(),
@@ -776,7 +784,7 @@ class NativeDesignPreview extends StatelessWidget {
                               end: col < columns - 1 ? AppSpacing.sm : 0,
                             ),
                             child: SizedBox(
-                              height: 150,
+                              height: AppSizes.px150,
                               child: _productCard(
                                 showPrice:
                                     c.properties['showPrice'] as bool? ?? true,
@@ -817,7 +825,7 @@ class NativeDesignPreview extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.lg,
-                          0,
+                          AppSpacing.none,
                           AppSpacing.lg,
                           AppSpacing.xs,
                         ),
@@ -852,13 +860,13 @@ class NativeDesignPreview extends StatelessWidget {
     child: Row(
       children: [
         Container(
-          width: 36,
-          height: 36,
+          width: AppSizes.px36,
+          height: AppSizes.px36,
           decoration: BoxDecoration(
             color: _accent.withAlpha(30),
             shape: BoxShape.circle,
           ),
-          child: Icon(AppIcons.cube, size: 18, color: _accent),
+          child: Icon(AppIcons.cube, size: AppSizes.px18, color: _accent),
         ),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
@@ -867,8 +875,8 @@ class NativeDesignPreview extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                height: 9,
-                width: 80,
+                height: AppSizes.px9,
+                width: AppSizes.px80,
                 decoration: BoxDecoration(
                   color: _textSecondary.withAlpha(70),
                   borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -981,12 +989,12 @@ class NativeDesignPreview extends StatelessWidget {
     final bg = savedBackground?.toARGB32() == 0xFF2E7D32
         ? _accent
         : savedBackground ?? _accent;
-    final fg = _hex(c.property('textColor')) ?? Colors.white;
+    final fg = _hex(c.property('textColor')) ?? AppColor.whiteColor;
     final hasIcon = ((c.properties['icon'] as String?) ?? '').isNotEmpty;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: SizedBox(
-        height: 40,
+        height: AppSizes.px40,
         child: Material(
           color: style == 'primary' ? bg : Colors.transparent,
           shape: RoundedRectangleBorder(
@@ -1000,7 +1008,7 @@ class NativeDesignPreview extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (hasIcon) ...[
-                  Icon(Icons.touch_app, size: 14, color: fg),
+                  Icon(Icons.touch_app, size: AppSizes.px14, color: fg),
                   const SizedBox(width: AppSpacing.xs),
                 ],
                 Text(
@@ -1043,7 +1051,11 @@ class NativeDesignPreview extends StatelessWidget {
         height: height,
         color: _surface,
         alignment: Alignment.center,
-        child: Icon(AppIcons.image01, size: 28, color: _textSecondary),
+        child: Icon(
+          AppIcons.image01,
+          size: AppSizes.px28,
+          color: _textSecondary,
+        ),
       );
     } else {
       child = Image.network(
@@ -1057,7 +1069,11 @@ class NativeDesignPreview extends StatelessWidget {
           height: height,
           color: _surface,
           alignment: Alignment.center,
-          child: Icon(AppIcons.image01, size: 28, color: _textSecondary),
+          child: Icon(
+            AppIcons.image01,
+            size: AppSizes.px28,
+            color: _textSecondary,
+          ),
         ),
       );
     }
@@ -1203,7 +1219,11 @@ class NativeDesignPreview extends StatelessWidget {
               height: imageHeight,
               alignment: Alignment.center,
               color: _surface,
-              child: Icon(AppIcons.image01, size: 30, color: _textSecondary),
+              child: Icon(
+                AppIcons.image01,
+                size: AppSizes.px30,
+                color: _textSecondary,
+              ),
             ),
           )
         : Image.network(
@@ -1262,10 +1282,10 @@ class NativeDesignPreview extends StatelessWidget {
                 fontSize: size,
                 color: _hex(c.property('textColor')) ?? _textPrimary,
                 fontWeight: switch (c.property('textWeight')) {
-                  'light' => FontWeight.w300,
-                  'medium' => FontWeight.w500,
-                  'bold' => FontWeight.bold,
-                  _ => FontWeight.normal,
+                  'light' => AppFontWeights.light,
+                  'medium' => AppFontWeights.medium,
+                  'bold' => AppFontWeights.bold,
+                  _ => AppFontWeights.regular,
                 },
               ),
             ),
@@ -1298,7 +1318,7 @@ class NativeDesignPreview extends StatelessWidget {
             key: ValueKey('$animation:$animationDuration'),
             tween: Tween<double>(begin: 0, end: 1),
             duration: Duration(milliseconds: animationDuration.clamp(0, 5000)),
-            curve: Curves.easeOutCubic,
+            curve: AppMotion.emphasized,
             child: splashContent,
             builder: (context, progress, child) => Opacity(
               opacity: progress,
@@ -1311,7 +1331,7 @@ class NativeDesignPreview extends StatelessWidget {
     return Container(
       constraints: BoxConstraints(minHeight: previewSize.height),
       width: double.infinity,
-      color: _hex(c.property('backgroundColor')) ?? Colors.white,
+      color: _hex(c.property('backgroundColor')) ?? AppColor.whiteColor,
       padding: EdgeInsets.symmetric(
         horizontal: _numProp(c, 'contentPaddingHorizontal') ?? 24,
         vertical: _numProp(c, 'contentPaddingVertical') ?? 24,
@@ -1351,7 +1371,11 @@ class NativeDesignPreview extends StatelessWidget {
         errorBuilder: (_, _, _) => ColoredBox(
           color: _surface,
           child: Center(
-            child: Icon(AppIcons.image01, size: 32, color: _textSecondary),
+            child: Icon(
+              AppIcons.image01,
+              size: AppSizes.px32,
+              color: _textSecondary,
+            ),
           ),
         ),
       );
@@ -1363,7 +1387,11 @@ class NativeDesignPreview extends StatelessWidget {
         errorBuilder: (_, _, _) => Container(
           color: _surface,
           alignment: Alignment.center,
-          child: Icon(AppIcons.image01, size: 28, color: _textSecondary),
+          child: Icon(
+            AppIcons.image01,
+            size: AppSizes.px28,
+            color: _textSecondary,
+          ),
         ),
       );
     }
@@ -1390,12 +1418,12 @@ class NativeDesignPreview extends StatelessWidget {
       _ => TextAlign.center,
     };
     final weight = switch (c.property('textWeight')) {
-      'light' => FontWeight.w300,
-      'regular' => FontWeight.normal,
-      'medium' => FontWeight.w500,
-      'semibold' => FontWeight.w600,
-      'bold' => FontWeight.bold,
-      _ => FontWeight.w600,
+      'light' => AppFontWeights.light,
+      'regular' => AppFontWeights.regular,
+      'medium' => AppFontWeights.medium,
+      'semibold' => AppFontWeights.semiBold,
+      'bold' => AppFontWeights.bold,
+      _ => AppFontWeights.semiBold,
     };
     if (highlight.isEmpty && rest.isEmpty) {
       return Padding(
@@ -1450,7 +1478,8 @@ class NativeDesignPreview extends StatelessWidget {
     final height = (_numProp(c, 'height') ?? 52).clamp(32.0, 100.0);
     final outlined = c.property('style') == 'outlined';
     final background = _hexColor(c.property('backgroundColor')) ?? _accent;
-    final foreground = _hexColor(c.property('textColor')) ?? Colors.white;
+    final foreground =
+        _hexColor(c.property('textColor')) ?? AppColor.whiteColor;
     return SizedBox(
       width: double.infinity,
       height: height,
@@ -1500,14 +1529,14 @@ class NativeDesignPreview extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(_radius('md')),
             child: SizedBox(
-              height: 120,
+              height: AppSizes.px120,
               child: url.isEmpty
                   ? Container(
                       color: _bg,
                       alignment: Alignment.center,
                       child: Icon(
                         AppIcons.image01,
-                        size: 24,
+                        size: AppSizes.px24,
                         color: _textSecondary,
                       ),
                     )
@@ -1519,7 +1548,7 @@ class NativeDesignPreview extends StatelessWidget {
                         alignment: Alignment.center,
                         child: Icon(
                           AppIcons.image01,
-                          size: 24,
+                          size: AppSizes.px24,
                           color: _textSecondary,
                         ),
                       ),
@@ -1579,7 +1608,7 @@ class NativeDesignPreview extends StatelessWidget {
           if (i > 0) const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Container(
-              height: 40,
+              height: AppSizes.px40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: _bg,
@@ -1745,7 +1774,7 @@ class NativeDesignPreview extends StatelessWidget {
         borderRadius: radius,
         border: (borderColor != null || borderWidth != null)
             ? Border.all(
-                color: borderColor ?? const Color(0xFF000000),
+                color: borderColor ?? AppColor.blackColor,
                 width: borderWidth ?? 1,
               )
             : null,

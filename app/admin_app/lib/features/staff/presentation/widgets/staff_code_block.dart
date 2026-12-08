@@ -103,7 +103,7 @@ class StaffCodeBlock extends StatelessWidget {
             ),
             icon: AppIcon(
               AppIcons.link01,
-              size: 16,
+              size: AppSizes.px16,
               color: adminMutedColor(theme),
             ),
           ),
@@ -117,7 +117,7 @@ class StaffCodeBlock extends StatelessWidget {
             ),
             icon: AppIcon(
               AppIcons.copy01,
-              size: 16,
+              size: AppSizes.px16,
               color: adminMutedColor(theme),
             ),
           ),

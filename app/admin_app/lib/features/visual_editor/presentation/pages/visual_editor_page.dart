@@ -11,6 +11,8 @@ import 'package:admin_app/features/visual_editor/presentation/widgets/visual_edi
 import 'package:admin_app/features/visual_editor/presentation/widgets/studio_single_row_toolbar.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_theme_tokens.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 
 /// صفحة المحرر المرئي — مساحة عمل استوديو كاملة:
 /// شريط أدوات علوي، لوحة الطبقات، مسرح معاينة حيّة، ومفتش الخصائص.
@@ -61,7 +63,7 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
                 conflict.knownRevision,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSizes.px12),
             Text(S.visualEditorConflictOptions),
           ],
         ),
@@ -169,7 +171,7 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
                       final wideWorkspace = constraints.maxWidth >= 1180;
                       if (wideWorkspace) {
                         return Padding(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(AppSpacing.lg),
                           child: Directionality(
                             textDirection: Directionality.of(context),
                             child: Row(
@@ -209,14 +211,14 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 14),
+                                const SizedBox(width: AppSizes.px14),
                                 Expanded(
                                   child: Directionality(
                                     textDirection: TextDirection.rtl,
                                     child: _buildPreviewStage(state),
                                   ),
                                 ),
-                                const SizedBox(width: 14),
+                                const SizedBox(width: AppSizes.px14),
                                 SizedBox(
                                   width: (constraints.maxWidth * .23)
                                       .clamp(310.0, 368.0)
@@ -271,7 +273,7 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
                             bottom: 14,
                             left: 14,
                             child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 200),
+          duration: AppMotion.normal,
                               transitionBuilder: (child, animation) =>
                                   FadeTransition(
                                     opacity: animation,
@@ -301,7 +303,7 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
                             bottom: 14,
                             right: 14,
                             child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 200),
+          duration: AppMotion.normal,
                               transitionBuilder: (child, animation) =>
                                   FadeTransition(
                                     opacity: animation,
@@ -390,8 +392,8 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
               child: Center(
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
                   ),
                   decoration: BoxDecoration(
                     color: VisualEditorTokens.surface(context)
@@ -409,28 +411,28 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
                     children: [
                       Icon(
                         _device.icon,
-                        size: 14,
+                        size: AppSizes.px14,
                         color: VisualEditorTokens.primaryOliveGreen,
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSizes.px6),
                       Text(
                         '${_device.label} • ${_device.width.round()} × ${_device.height.round()} px',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: AppFontSizes.size11,
                           fontWeight: AppFontWeights.medium,
                           color: VisualEditorTokens.text(context),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSizes.px8),
                       Container(
-                        width: 1,
-                        height: 12,
+                        width: AppSizes.px1,
+                        height: AppSizes.px12,
                         color: VisualEditorTokens.border(context),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSizes.px8),
                       Container(
-                        width: 6,
-                        height: 6,
+                        width: AppSizes.px6,
+                        height: AppSizes.px6,
                         decoration: BoxDecoration(
                           color: _interactive
                               ? VisualEditorTokens.statusSuccess
@@ -438,11 +440,11 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
                           shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: 5),
+                      const SizedBox(width: AppSizes.px5),
                       Text(
                         _interactive ? 'تفاعلي' : 'تصميم',
                         style: TextStyle(
-                          fontSize: 10.5,
+                          fontSize: AppFontSizes.size10_5,
                           fontWeight: AppFontWeights.medium,
                           color: VisualEditorTokens.textMuted(context),
                         ),
@@ -551,12 +553,12 @@ class _FloatingPanelButton extends StatelessWidget {
             onTap: onPressed,
             borderRadius: BorderRadius.circular(VisualEditorTokens.radiusLg),
             child: Padding(
-              padding: const EdgeInsets.all(11),
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Icon(
                 icon,
-                size: 19,
+                size: AppSizes.px19,
                 color: active
-                    ? Colors.white
+                    ? AppColor.whiteColor
                     : VisualEditorTokens.textMuted(context),
               ),
             ),

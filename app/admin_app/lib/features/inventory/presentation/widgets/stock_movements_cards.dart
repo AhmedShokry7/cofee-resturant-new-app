@@ -78,8 +78,8 @@ class _MovementCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 42,
-                    height: 42,
+                    width: AppSizes.px42,
+                    height: AppSizes.px42,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: adminIsDark(theme)
@@ -89,7 +89,7 @@ class _MovementCard extends StatelessWidget {
                     ),
                     child: AppIcon(
                       stockMovementTypeIcon(type),
-                      size: 20,
+                      size: AppSizes.px20,
                       color: adminFlagForeground(theme, typeColor),
                     ),
                   ),
@@ -141,7 +141,7 @@ class _MovementCard extends StatelessWidget {
                 children: [
                   AppIcon(
                     AppIcons.package,
-                    size: 14,
+                    size: AppSizes.px14,
                     color: adminMutedColor(theme),
                   ),
                   const SizedBox(width: AppSizes.px6),
@@ -176,8 +176,8 @@ class _MovementCard extends StatelessWidget {
                 builder: (context, constraints) {
                   final width = (constraints.maxWidth - 16) / 3;
                   return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
                     children: [
                       SizedBox(
                         width: width,
@@ -217,7 +217,7 @@ class _MovementCard extends StatelessWidget {
                 children: [
                   AppIcon(
                     AppIcons.store01,
-                    size: 13,
+                    size: AppSizes.px13,
                     color: adminMutedColor(theme),
                   ),
                   const SizedBox(width: AppSizes.px4),
@@ -235,7 +235,7 @@ class _MovementCard extends StatelessWidget {
                   ),
                   AppIcon(
                     AppIcons.user,
-                    size: 13,
+                    size: AppSizes.px13,
                     color: adminMutedColor(theme),
                   ),
                   const SizedBox(width: AppSizes.px4),
@@ -259,7 +259,7 @@ class _MovementCard extends StatelessWidget {
                   children: [
                     AppIcon(
                       AppIcons.invoice01,
-                      size: 13,
+                      size: AppSizes.px13,
                       color: adminMutedColor(theme),
                     ),
                     const SizedBox(width: AppSizes.px4),
@@ -311,7 +311,7 @@ class _StatBox extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppIcon(icon, size: 14, color: adminMutedColor(theme)),
+          AppIcon(icon, size: AppSizes.px14, color: adminMutedColor(theme)),
           const SizedBox(width: AppSizes.px6),
           Expanded(
             child: Column(
@@ -344,7 +344,7 @@ class _StatBox extends StatelessWidget {
                     ),
                     if (isMoney) ...[
                       const SizedBox(width: AppSizes.px4),
-                      CurrencyIcon(size: 13, color: valueColor),
+                      CurrencyIcon(size: AppSizes.px13, color: valueColor),
                     ],
                   ],
                 ),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 /// Interactive bars for bounded rows returned by scoped reporting RPCs.
 class AdminAssistantProductChart extends StatefulWidget {
@@ -52,7 +53,7 @@ class _AdminAssistantProductChartState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSizes.px12),
         Text(
           widget.branchOrders
               ? (widget.arabic ? 'عدد الطلبات حسب الفرع' : 'Orders by branch')
@@ -61,16 +62,16 @@ class _AdminAssistantProductChartState
                     : 'Units sold by product'),
           style: theme.textTheme.labelMedium,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSizes.px8),
         for (var index = 0; index < rows.length; index++)
           InkWell(
             onTap: () => setState(() => _selected = index),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
               child: Row(
                 children: [
                   SizedBox(
-                    width: 96,
+                    width: AppSizes.px96,
                     child: Text(
                       name(rows[index]),
                       maxLines: 1,
@@ -91,13 +92,13 @@ class _AdminAssistantProductChartState
                           : theme.colorScheme.secondary,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSizes.px8),
                   Text('${rows[index][widget.metricKey]}'),
                 ],
               ),
             ),
           ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSizes.px6),
         Text(
           '${name(selected)} · ${widget.branchOrders ? (widget.arabic ? 'إجمالي الطلبات' : 'Order total') : (widget.arabic ? 'مبيعات الأصناف' : 'Item sales')}: '
           '${selected[widget.detailKey] ?? '—'} ${selected['currency_code'] ?? ''}',

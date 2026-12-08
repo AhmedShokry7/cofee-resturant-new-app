@@ -69,7 +69,7 @@ class NotificationDetailsDialog extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px800),
         child: SizedBox(
           height: height,
           child: Column(

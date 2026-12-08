@@ -199,7 +199,7 @@ class CouponCodeChip extends StatelessWidget {
               const SizedBox(width: AppSizes.px6),
               AppIcon(
                 AppIcons.copy01,
-                size: 13,
+                size: AppSizes.px13,
                 color: onDark ? AppColor.white70 : adminMutedColor(theme),
               ),
             ],
@@ -257,7 +257,7 @@ class CouponUsageMeter extends StatelessWidget {
         ),
         const SizedBox(height: AppSizes.px6),
         SizedBox(
-          width: 102,
+          width: AppSizes.px102,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.xs),
             child: LinearProgressIndicator(

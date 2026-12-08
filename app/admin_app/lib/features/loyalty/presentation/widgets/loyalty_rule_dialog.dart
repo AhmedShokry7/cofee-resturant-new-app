@@ -99,7 +99,7 @@ class _LoyaltyRuleDialogState extends State<LoyaltyRuleDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px560),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -185,8 +185,8 @@ class _LoyaltyRuleDialogState extends State<LoyaltyRuleDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: AppSizes.px34,
+            height: AppSizes.px34,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: adminFlagBackground(
@@ -198,7 +198,7 @@ class _LoyaltyRuleDialogState extends State<LoyaltyRuleDialog> {
             ),
             child: AppIcon(
               AppIcons.gift,
-              size: 17,
+              size: AppSizes.px17,
               color: adminFlagForeground(theme, AppColor.adminAccent),
             ),
           ),
@@ -326,7 +326,7 @@ class _LoyaltyRuleDialogState extends State<LoyaltyRuleDialog> {
         children: [
           AppIcon(
             AppIcons.informationCircle,
-            size: 15,
+            size: AppSizes.px15,
             color: adminMutedColor(theme),
           ),
           const SizedBox(width: AppSizes.px8),
@@ -387,7 +387,7 @@ class _LoyaltyRuleDialogState extends State<LoyaltyRuleDialog> {
             children: [
               AppIcon(
                 AppIcons.chartLineData01,
-                size: 15,
+                size: AppSizes.px15,
                 color: adminFlagForeground(theme, AppColor.adminAccent),
               ),
               const SizedBox(width: AppSizes.px6),
@@ -465,7 +465,7 @@ class _LoyaltyRuleDialogState extends State<LoyaltyRuleDialog> {
       children: [
         AppIcon(
           icon,
-          size: 14,
+          size: AppSizes.px14,
           color: adminFlagForeground(theme, AppColor.adminAccent),
         ),
         const SizedBox(width: AppSizes.px8),

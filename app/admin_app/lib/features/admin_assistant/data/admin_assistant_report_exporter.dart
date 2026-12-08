@@ -7,6 +7,8 @@ import 'package:admin_app/core/services/app_pdf.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:admin_app/core/theme/typography.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 /// Exports only the bounded, server-projected result cards shown in a task.
 /// Internal identifiers and direct customer contact details are excluded.
@@ -116,16 +118,19 @@ class AdminAssistantReportExporter {
             arabic ? 'تقرير مساعد الإدارة' : 'Administration assistant report',
             style: pw.TextStyle(
               color: AppPdf.ink,
-              fontSize: 18,
+              fontSize: AppFontSizes.size18,
               fontWeight: pw.FontWeight.bold,
             ),
           ),
-          pw.SizedBox(height: 6),
+          pw.SizedBox(height: AppSizes.px6),
           pw.Text(
             DateTime.now().toIso8601String().split('T').first,
-            style: pw.TextStyle(color: AppPdf.muted, fontSize: 9),
+            style: pw.TextStyle(
+              color: AppPdf.muted,
+              fontSize: AppFontSizes.size9,
+            ),
           ),
-          pw.SizedBox(height: 18),
+          pw.SizedBox(height: AppSizes.px18),
           pw.TableHelper.fromTextArray(
             headers: rows.first,
             data: rows.skip(1).toList(),
@@ -134,7 +139,10 @@ class AdminAssistantReportExporter {
               color: AppPdf.ink,
               fontWeight: pw.FontWeight.bold,
             ),
-            cellStyle: pw.TextStyle(color: AppPdf.body, fontSize: 8),
+            cellStyle: pw.TextStyle(
+              color: AppPdf.body,
+              fontSize: AppFontSizes.size8,
+            ),
             cellPadding: const pw.EdgeInsets.all(6),
             border: pw.TableBorder.all(color: AppPdf.hairline, width: 0.4),
           ),

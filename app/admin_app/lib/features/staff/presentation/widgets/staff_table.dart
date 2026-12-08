@@ -86,7 +86,7 @@ class _Header extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = adminIsDark(theme);
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: adminTintedSurfaceColor(theme),
@@ -157,7 +157,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         onTap: onManage,
         child: Container(
-          height: 58,
+          height: AppSizes.px58,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border(
@@ -293,7 +293,7 @@ class HrEmployeeFileAction extends StatelessWidget {
       padding: EdgeInsets.zero,
       visualDensity: VisualDensity.compact,
     ),
-    icon: const AppIcon(AppIcons.folder01, size: 16),
+    icon: const AppIcon(AppIcons.folder01, size: AppSizes.px16),
   );
 }
 
@@ -324,7 +324,7 @@ class StaffPermissionAction extends StatelessWidget {
       ),
       icon: AppIcon(
         canManage ? AppIcons.userSettings01 : AppIcons.eyeIcon,
-        size: 16,
+        size: AppSizes.px16,
         color: canManage ? accent : adminMutedColor(theme),
       ),
     );
@@ -352,7 +352,7 @@ class StaffEditAction extends StatelessWidget {
         padding: EdgeInsets.zero,
         visualDensity: VisualDensity.compact,
       ),
-      icon: AppIcon(AppIcons.edit01, size: 16, color: accent),
+      icon: AppIcon(AppIcons.edit01, size: AppSizes.px16, color: accent),
     );
   }
 }
@@ -373,6 +373,6 @@ class StaffRemoveAction extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       foregroundColor: Theme.of(context).colorScheme.error,
     ),
-    icon: const AppIcon(AppIcons.delete01, size: 16),
+    icon: const AppIcon(AppIcons.delete01, size: AppSizes.px16),
   );
 }

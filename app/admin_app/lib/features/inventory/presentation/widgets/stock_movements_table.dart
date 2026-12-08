@@ -68,7 +68,7 @@ class _Header extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = adminIsDark(theme);
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: adminTintedSurfaceColor(theme),
@@ -148,7 +148,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         onTap: onOpen,
         child: Container(
-          height: 68,
+          height: AppSizes.px68,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border(
@@ -252,7 +252,7 @@ class _Row extends StatelessWidget {
                     message: S.stockMovementDetailsTitle,
                     child: AppIcon(
                       rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                      size: 16,
+                      size: AppSizes.px16,
                       color: adminMutedColor(theme),
                     ),
                   ),
@@ -276,8 +276,8 @@ class _MovementIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      width: 38,
-      height: 38,
+      width: AppSizes.px38,
+      height: AppSizes.px38,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: adminIsDark(theme)
@@ -287,7 +287,7 @@ class _MovementIcon extends StatelessWidget {
       ),
       child: AppIcon(
         stockMovementTypeIcon(type),
-        size: 18,
+        size: AppSizes.px18,
         color: adminFlagForeground(theme, color),
       ),
     );
@@ -335,7 +335,7 @@ class _ValueCell extends StatelessWidget {
             ),
             if (valueIsMoney) ...[
               const SizedBox(width: AppSizes.px4),
-              CurrencyIcon(size: 13, color: valueColor),
+              CurrencyIcon(size: AppSizes.px13, color: valueColor),
             ],
           ],
         ),
@@ -356,7 +356,7 @@ class _ValueCell extends StatelessWidget {
             ),
             if (captionIsMoney) ...[
               const SizedBox(width: AppSizes.px4),
-              CurrencyIcon(size: 10, color: captionColor),
+              CurrencyIcon(size: AppSizes.px10, color: captionColor),
             ],
           ],
         ),

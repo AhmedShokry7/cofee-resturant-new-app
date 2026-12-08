@@ -72,7 +72,7 @@ class _AssistantLauncherButtonState extends State<AssistantLauncherButton> {
       children: [
         if (hint != null) ...[
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 260),
+            constraints: const BoxConstraints(maxWidth: AppSizes.px260),
             child: Semantics(
               button: true,
               label: hint,
@@ -123,7 +123,7 @@ class _AssistantLauncherButtonState extends State<AssistantLauncherButton> {
                 child: SizedBox.square(
                   dimension: 56,
                   child: Padding(
-                    padding: const EdgeInsets.all(5),
+                    padding: const EdgeInsets.all(AppSpacing.xs),
                     child: Image.asset(
                       AppImages.aiBot,
                       key: const ValueKey('assistant_launcher_image'),

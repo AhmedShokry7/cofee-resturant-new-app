@@ -6,6 +6,7 @@ import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dart';
 import 'package:admin_app/features/visual_editor/presentation/manager/visual_editor_cubit.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_theme_tokens.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 /// أدوات لغة ووضع تطبيق العميل داخل المعاينة فقط.
 ///
@@ -48,8 +49,8 @@ class PreviewDisplayControls extends StatelessWidget {
             dark: dark,
           ),
           Container(
-            width: 1,
-            height: 14,
+            width: AppSizes.px1,
+            height: AppSizes.px14,
             color: VisualEditorTokens.border(context),
           ),
           _PreviewChip(
@@ -94,17 +95,20 @@ class _PreviewChip extends StatelessWidget {
             onTap: onTap,
             borderRadius: BorderRadius.circular(VisualEditorTokens.radiusPill),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5.5),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 13, color: muted),
+                  Icon(icon, size: AppSizes.px13, color: muted),
                   if (label != null) ...[
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSizes.px4),
                     Text(
                       label!,
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: AppFontSizes.size10_5,
                         fontWeight: AppFontWeights.bold,
                         color: VisualEditorTokens.text(context),
                       ),

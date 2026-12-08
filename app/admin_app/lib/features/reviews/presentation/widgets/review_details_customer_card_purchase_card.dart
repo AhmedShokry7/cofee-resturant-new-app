@@ -15,7 +15,7 @@ class _CustomerCard extends StatelessWidget {
         children: [
           AdminAvatarImage(
             url: review.customer.avatarUrl,
-            size: 40,
+            size: AppSizes.px40,
             fallbackText: reviewCustomerInitial(review),
           ),
           const SizedBox(width: AppSizes.px10),

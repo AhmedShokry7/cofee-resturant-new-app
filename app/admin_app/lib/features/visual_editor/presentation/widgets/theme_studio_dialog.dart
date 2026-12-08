@@ -316,7 +316,7 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
     return AlertDialog(
       title: Text(S.visualEditorThemeStudio),
       content: SizedBox(
-        width: 480,
+        width: AppSizes.px480,
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -436,7 +436,7 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
                                   ? const SizedBox.square(
                                       dimension: 18,
                                       child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                                        strokeWidth: AppSizes.px2,
                                       ),
                                     )
                                   : Text(S.visualEditorModernApprovalSubmit),
@@ -524,7 +524,7 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
                       '${S.visualEditorThemeSchema(savedPreset.theme.requiresV3 ? DesignContract.readableSchemaVersion : DesignContract.legacyThemeSchemaVersion)}',
                     ),
                     trailing: Wrap(
-                      spacing: 0,
+                      spacing: AppSpacing.none,
                       children: [
                         IconButton(
                           tooltip: S.visualEditorThemePresetApply,
@@ -640,10 +640,10 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
                             onPressed: _uploadingLogo ? null : _pickLogo,
                             icon: _uploadingLogo
                                 ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
+                                    width: AppSizes.px16,
+                                    height: AppSizes.px16,
                                     child: CircularProgressIndicator(
-                                      strokeWidth: 2,
+                                      strokeWidth: AppSizes.px2,
                                     ),
                                   )
                                 : const Icon(Icons.upload_file_outlined),
@@ -659,7 +659,7 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                     child: _logoUrl.text.trim().isEmpty
                         ? Image.asset(
                             AppImages.logo,
@@ -669,7 +669,7 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
                           )
                         : AdminNetworkThumb(
                             imageUrl: _logoUrl.text.trim(),
-                            size: 56,
+                            size: AppSizes.px56,
                           ),
                   ),
                 ],
@@ -1137,13 +1137,13 @@ class _RoleColorRowState extends State<_RoleColorRow> {
             )
           : Colors.transparent;
       return Container(
-        padding: const EdgeInsets.all(6),
+        padding: const EdgeInsets.all(AppSpacing.xs),
         decoration: BoxDecoration(
-          color: dark ? AppColor.darkSurface : Colors.white,
+          color: dark ? AppColor.darkSurface : AppColor.whiteColor,
           border: Border.all(
             color: dark ? AppColor.darkBorder : AppColor.adminControlBorder,
           ),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1152,17 +1152,17 @@ class _RoleColorRowState extends State<_RoleColorRow> {
               _labels[widget.role]!,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10, color: body),
+              style: TextStyle(fontSize: AppFontSizes.size10, color: body),
             ),
             const Spacer(),
             Row(
               children: [
                 Expanded(
                   child: Container(
-                    height: 20,
+                    height: AppSizes.px20,
                     decoration: BoxDecoration(
                       color: color,
-                      borderRadius: BorderRadius.circular(5),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                       border: Border.all(
                         color: dark
                             ? AppColor.darkBorder
@@ -1179,7 +1179,7 @@ class _RoleColorRowState extends State<_RoleColorRow> {
                   ),
                   tooltip: S.visualEditorThemeStudio,
                   onPressed: _showPicker,
-                  icon: const Icon(Icons.palette_outlined, size: 17),
+                  icon: const Icon(Icons.palette_outlined, size: AppSizes.px17),
                 ),
               ],
             ),
@@ -1347,7 +1347,7 @@ class _ScaleDropdown extends StatelessWidget {
         }
         return Row(
           children: [
-            SizedBox(width: 120, child: labelText),
+            SizedBox(width: AppSizes.px120, child: labelText),
             Expanded(child: dropdown),
           ],
         );

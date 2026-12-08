@@ -92,7 +92,7 @@ class _ReviewCard extends StatelessWidget {
                 children: [
                   ReviewStars(
                     rating: review.rating.toDouble(),
-                    size: 13,
+                    size: AppSizes.px13,
                     showValue: true,
                   ),
                   const Spacer(),
@@ -145,7 +145,7 @@ class _ReviewCard extends StatelessWidget {
               _ContextRow(
                 leading: AdminNetworkThumb(
                   imageUrl: review.product.imageUrl,
-                  size: 30,
+                  size: AppSizes.px30,
                 ),
                 title: reviewProductName(review),
                 detail:
@@ -158,7 +158,7 @@ class _ReviewCard extends StatelessWidget {
               _ContextRow(
                 leading: AdminAvatarImage(
                   url: review.customer.avatarUrl,
-                  size: 26,
+                  size: AppSizes.px26,
                   fallbackText: initial,
                 ),
                 title: reviewCustomerName(review),
@@ -166,8 +166,8 @@ class _ReviewCard extends StatelessWidget {
               ),
               const SizedBox(height: AppSizes.px10),
               Wrap(
-                spacing: 8,
-                runSpacing: 6,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   if (review.isVerifiedPurchase)
@@ -252,7 +252,7 @@ class _Meta extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppIcon(icon, size: 11, color: adminMutedColor(theme)),
+        AppIcon(icon, size: AppSizes.px11, color: adminMutedColor(theme)),
         const SizedBox(width: AppSizes.px4),
         Text(
           label,

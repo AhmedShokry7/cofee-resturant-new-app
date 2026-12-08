@@ -64,7 +64,7 @@ class OrderDetailStatusControl extends StatelessWidget {
             width: AppSizes.px18,
             height: AppSizes.px18,
             child: CircularProgressIndicator(
-              strokeWidth: 2,
+              strokeWidth: AppSizes.px2,
               color: AppColor.adminAccent,
             ),
           ),

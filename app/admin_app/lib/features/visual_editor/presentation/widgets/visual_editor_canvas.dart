@@ -8,6 +8,8 @@ import 'package:admin_app/features/visual_editor/domain/preview_protocol.dart';
 import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/preview_panel.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_theme_tokens.dart';
+import 'package:admin_app/core/theme/app_color.dart';
+import 'package:admin_app/core/theme/typography.dart';
 
 /// مساحة المعاينة المركزية مع أدوات اختيار حجم الجهاز وإطار الهاتف.
 class VisualEditorCanvas extends StatelessWidget {
@@ -78,7 +80,7 @@ class VisualEditorCanvas extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final canvasColor = dark
         ? VisualEditorTokens.darkCanvasBg
-        : const Color(0xFFF4EFE6);
+        : VisualEditorTokens.canvas(context);
 
     return Container(
       color: canvasColor,
@@ -95,14 +97,14 @@ class VisualEditorCanvas extends StatelessWidget {
           Positioned.fill(
             child: InteractiveViewer(
               scaleEnabled: false,
-              boundaryMargin: const EdgeInsets.all(100),
+              boundaryMargin: const EdgeInsets.all(AppSpacing.huge64),
               minScale: 0.5,
               maxScale: 2.5,
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.lg,
-                    vertical: 40,
+                    vertical: AppSpacing.huge40,
                   ),
                   // PreviewPanel computes fitScale * zoom from the available
                   // device viewport. Passing zoom here as well applied it a
@@ -165,19 +167,21 @@ class VisualEditorCanvas extends StatelessWidget {
                                   child: Center(
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 9,
+                                        horizontal: AppSpacing.md,
+                                        vertical: AppSpacing.sm,
                                       ),
                                       decoration: BoxDecoration(
                                         color: VisualEditorTokens
                                             .primaryOliveGreen,
-                                        borderRadius: BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.lg,
+                                        ),
                                       ),
                                       child: const Text(
                                         'أفلت المكوّن لإضافته إلى الصفحة',
                                         style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
+                                          color: AppColor.whiteColor,
+                                          fontSize: AppFontSizes.size12,
                                         ),
                                       ),
                                     ),
@@ -209,8 +213,8 @@ class _CoffeeLeavesWatermarkPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = dark
-          ? Colors.white.withAlpha(7)
-          : const Color(0xFF6E473B).withAlpha(12)
+          ? AppColor.whiteColor.withAlpha(7)
+          : VisualEditorTokens.secondaryCoffeeBrown.withAlpha(12)
       ..style = PaintingStyle.fill;
 
     // رسم ورقة قهوة في الزاوية العلوية اليمنى

@@ -305,7 +305,7 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
           suffixIcon: IconButton(
             tooltip: HrEmployeeStrings.date,
             onPressed: () => _pickDate(controller),
-            icon: const AppIcon(AppIcons.calendar01, size: 18),
+            icon: const AppIcon(AppIcons.calendar01, size: AppSizes.px18),
           ),
         ),
   );

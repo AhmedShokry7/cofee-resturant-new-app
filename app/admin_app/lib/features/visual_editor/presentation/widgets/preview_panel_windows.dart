@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:webview_windows/webview_windows.dart';
 
 import 'package:admin_app/core/error/admin_error_log.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/features/visual_editor/domain/preview_protocol.dart';
 import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dart';
 
@@ -163,7 +164,7 @@ Future<void> _initController(
       return;
     }
     await controller.initialize();
-    await controller.setBackgroundColor(const Color(0x00000000));
+    await controller.setBackgroundColor(AppColor.transparent);
     // Subscribe before loading: the preview can send PREVIEW_READY as soon as
     // Flutter's first frame is painted. Subscribing after loadUrl races that
     // one-shot handshake and leaves the editor queue permanently unflushed.

@@ -62,8 +62,8 @@ class NotificationToolbar extends StatelessWidget {
           hintText: S.searchNotificationsHint,
         );
         final actions = Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             _FilterMenu<NotificationTypeFilter>(
@@ -123,7 +123,7 @@ class NotificationToolbar extends StatelessWidget {
                 ),
                 icon: const AppIcon(
                   AppIcons.cancel01,
-                  size: 18,
+                  size: AppSizes.px18,
                   color: AppColor.adminMuted,
                 ),
               ),
@@ -235,7 +235,7 @@ class _DateFilterButton extends StatelessWidget {
               ),
               icon: AppIcon(
                 AppIcons.calendar03,
-                size: 17,
+                size: AppSizes.px17,
                 color: active ? AppColor.adminAccent : AppColor.adminMuted,
               ),
             )
@@ -248,7 +248,7 @@ class _DateFilterButton extends StatelessWidget {
               ),
               icon: AppIcon(
                 AppIcons.calendar03,
-                size: 14,
+                size: AppSizes.px14,
                 color: active ? AppColor.adminAccent : AppColor.adminMuted,
               ),
               label: Text(
@@ -302,7 +302,7 @@ class _FilterMenu<T> extends StatelessWidget {
                   child: option == selected
                       ? const AppIcon(
                           AppIcons.tick01,
-                          size: 15,
+                          size: AppSizes.px15,
                           color: AppColor.adminAccent,
                         )
                       : null,

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 class QuantityDialog extends StatefulWidget {
   const QuantityDialog({super.key, this.initial = 1});
@@ -57,7 +58,7 @@ class _OrderQuantityDialogState extends State<QuantityDialog> {
         ),
         if (_error != null)
           Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
             child: Text(
               _error!,
               style: TextStyle(color: Theme.of(context).colorScheme.error),

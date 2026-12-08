@@ -323,7 +323,7 @@ class _AreaHeader extends StatelessWidget {
         children: [
           AppIcon(
             diningAreaIcon(area),
-            size: 14,
+            size: AppSizes.px14,
             color: adminMutedColor(theme),
           ),
           const SizedBox(width: AppSizes.px6),
@@ -413,8 +413,8 @@ class _TableTile extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: AppSizes.px38,
+                height: AppSizes.px38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: adminFlagBackground(
@@ -426,7 +426,7 @@ class _TableTile extends StatelessWidget {
                 ),
                 child: AppIcon(
                   diningTableStatusIcon(table.status),
-                  size: 17,
+                  size: AppSizes.px17,
                   color: adminFlagForeground(theme, statusColor),
                 ),
               ),
@@ -501,7 +501,7 @@ class _TableTile extends StatelessWidget {
                             ),
                             const SizedBox(width: AppSizes.px4),
                             CurrencyIcon(
-                              size: 10,
+                              size: AppSizes.px10,
                               color: adminSubtleColor(theme),
                             ),
                           ],
@@ -531,7 +531,9 @@ class _TableTile extends StatelessWidget {
                       ? const SizedBox(
                           width: AppSizes.px14,
                           height: AppSizes.px14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: AppSizes.px2,
+                          ),
                         )
                       : Text(
                           S.reservationSeat,
@@ -548,7 +550,7 @@ class _TableTile extends StatelessWidget {
                       : (Directionality.of(context) == TextDirection.rtl
                             ? AppIcons.arrowLeft01
                             : AppIcons.arrowRight01),
-                  size: 16,
+                  size: AppSizes.px16,
                   color: selected
                       ? adminFlagForeground(theme, AppColor.adminAccent)
                       : adminMutedColor(theme),
@@ -556,7 +558,7 @@ class _TableTile extends StatelessWidget {
               else
                 AppIcon(
                   AppIcons.password,
-                  size: 15,
+                  size: AppSizes.px15,
                   color: adminMutedColor(theme).withValues(alpha: .6),
                 ),
             ],

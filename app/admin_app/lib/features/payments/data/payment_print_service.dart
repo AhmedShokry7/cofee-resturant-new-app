@@ -8,6 +8,8 @@ import 'package:admin_app/core/services/app_pdf_layout.dart';
 import 'package:admin_app/core/utils/formatters.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/payments/data/models/admin_payment.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/typography.dart';
 
 /// يفتح طباعة النظام بكشف أو إيصال، على ويندوز وmacOS وLinux وAndroid وiOS
 /// والويب من نفس المسار: المستند يُرسم PDFًا ثم يُسلَّم إلى نافذة الطباعة.
@@ -84,12 +86,12 @@ Future<pw.Document> buildPaymentReceiptDocument(AdminPayment payment) async {
                       pw.Text(
                         S.paymentReceiptTitle,
                         style: pw.TextStyle(
-                          fontSize: 18,
+                          fontSize: AppFontSizes.size18,
                           fontWeight: pw.FontWeight.bold,
                           color: AppPdf.ink,
                         ),
                       ),
-                      pw.SizedBox(height: 3),
+                      pw.SizedBox(height: AppSizes.px3),
                       pw.Text(
                         '${S.paymentTransactionNumber}: ${payment.id}',
                         style: AppPdfLayout.labelStyle(),
@@ -99,8 +101,8 @@ Future<pw.Document> buildPaymentReceiptDocument(AdminPayment payment) async {
                 ),
                 pw.Container(
                   padding: const pw.EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
                   ),
                   decoration: pw.BoxDecoration(
                     border: pw.Border.all(color: AppPdf.edge),
@@ -110,7 +112,7 @@ Future<pw.Document> buildPaymentReceiptDocument(AdminPayment payment) async {
                   child: pw.Text(
                     status,
                     style: pw.TextStyle(
-                      fontSize: 9.5,
+                      fontSize: AppFontSizes.size9_5,
                       fontWeight: pw.FontWeight.bold,
                       color: AppPdf.accent,
                     ),
@@ -118,11 +120,11 @@ Future<pw.Document> buildPaymentReceiptDocument(AdminPayment payment) async {
                 ),
               ],
             ),
-            pw.SizedBox(height: 16),
+            pw.SizedBox(height: AppSizes.px16),
             pw.Container(
               padding: const pw.EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.md,
               ),
               decoration: pw.BoxDecoration(
                 border: pw.Border.all(color: AppPdf.edge),
@@ -135,12 +137,15 @@ Future<pw.Document> buildPaymentReceiptDocument(AdminPayment payment) async {
                 children: [
                   pw.Text(
                     S.amount,
-                    style: pw.TextStyle(fontSize: 10, color: AppPdf.body),
+                    style: pw.TextStyle(
+                      fontSize: AppFontSizes.size10,
+                      color: AppPdf.body,
+                    ),
                   ),
                   pw.Text(
                     _money(payment.amount, payment.currencyCode),
                     style: pw.TextStyle(
-                      fontSize: 20,
+                      fontSize: AppFontSizes.size20,
                       fontWeight: pw.FontWeight.bold,
                       color: AppPdf.accent,
                     ),
@@ -148,12 +153,12 @@ Future<pw.Document> buildPaymentReceiptDocument(AdminPayment payment) async {
                 ],
               ),
             ),
-            pw.SizedBox(height: 16),
+            pw.SizedBox(height: AppSizes.px16),
             pw.Text(
               S.paymentReceiptDetails,
               style: AppPdfLayout.sectionStyle(),
             ),
-            pw.SizedBox(height: 6),
+            pw.SizedBox(height: AppSizes.px6),
             AppPdfLayout.fieldGrid(paymentReceiptFields(payment)),
             pw.Container(
               margin: const pw.EdgeInsets.only(top: 16),
@@ -163,7 +168,10 @@ Future<pw.Document> buildPaymentReceiptDocument(AdminPayment payment) async {
               ),
               child: pw.Text(
                 '${S.paymentsPrintGeneratedAt}: ${_date(DateTime.now())}',
-                style: pw.TextStyle(fontSize: 9, color: AppPdf.muted),
+                style: pw.TextStyle(
+                  fontSize: AppFontSizes.size9,
+                  color: AppPdf.muted,
+                ),
               ),
             ),
           ],
@@ -273,12 +281,12 @@ Future<pw.Document> buildPaymentStatementDocument(
                 pw.Text(
                   S.paymentsPrintTitle,
                   style: pw.TextStyle(
-                    fontSize: 16,
+                    fontSize: AppFontSizes.size16,
                     fontWeight: pw.FontWeight.bold,
                     color: AppPdf.ink,
                   ),
                 ),
-                pw.SizedBox(height: 3),
+                pw.SizedBox(height: AppSizes.px3),
                 pw.Text(
                   '${S.paymentsPrintGeneratedAt}: ${_date(DateTime.now())}',
                   style: AppPdfLayout.labelStyle(),
@@ -292,16 +300,19 @@ Future<pw.Document> buildPaymentStatementDocument(
           ],
         ),
         if (collected != null) ...[
-          pw.SizedBox(height: 10),
+          pw.SizedBox(height: AppSizes.px10),
           AppPdfLayout.panel([
             AppPdfLayout.summaryRow(S.paymentsPrintCollected, collected),
           ]),
         ],
-        pw.SizedBox(height: 12),
+        pw.SizedBox(height: AppSizes.px12),
         if (rows.isEmpty)
           pw.Text(
             S.noPaymentsYet,
-            style: pw.TextStyle(fontSize: 10, color: AppPdf.faint),
+            style: pw.TextStyle(
+              fontSize: AppFontSizes.size10,
+              color: AppPdf.faint,
+            ),
           ),
         _statementTable(rows),
       ],

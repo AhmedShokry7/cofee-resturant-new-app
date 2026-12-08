@@ -42,7 +42,11 @@ class AdminEmptyState extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppIcon(icon, size: 38, color: muted.withValues(alpha: .6)),
+                  AppIcon(
+                    icon,
+                    size: AppSizes.px38,
+                    color: muted.withValues(alpha: .6),
+                  ),
                   const SizedBox(height: AppSizes.px10),
                   Text(
                     message,

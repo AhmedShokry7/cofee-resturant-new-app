@@ -89,7 +89,7 @@ class _BranchImageDialogState extends State<BranchImageDialog> {
                 borderRadius: BorderRadius.circular(AppRadius.lg),
                 child: SizedBox(
                   width: double.infinity,
-                  height: 260,
+                  height: AppSizes.px260,
                   child: CachedNetworkImage(
                     imageUrl: widget.currentImageUrl!,
                     fit: BoxFit.fill,
@@ -116,7 +116,7 @@ class _BranchImageDialogState extends State<BranchImageDialog> {
               ],
             ] else ...[
               ListTile(
-                leading: const Icon(AppIcons.imageAdd01, size: 20),
+                leading: const Icon(AppIcons.imageAdd01, size: AppSizes.px20),
                 title: Text(S.uploadFromDevice),
                 subtitle: Text(
                   S.imageFormats,
@@ -127,7 +127,7 @@ class _BranchImageDialogState extends State<BranchImageDialog> {
                 onTap: _busy ? null : _pickFromDevice,
               ),
               ListTile(
-                leading: const Icon(AppIcons.link01, size: 20),
+                leading: const Icon(AppIcons.link01, size: AppSizes.px20),
                 title: Text(S.useImageLink),
                 onTap: _busy ? null : _askForLink,
               ),
@@ -138,7 +138,7 @@ class _BranchImageDialogState extends State<BranchImageDialog> {
                 ListTile(
                   leading: const Icon(
                     AppIcons.delete01,
-                    size: 20,
+                    size: AppSizes.px20,
                     color: AppColor.errorColor,
                   ),
                   title: Text(

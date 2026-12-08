@@ -148,7 +148,7 @@ class AdminDialogFooter extends StatelessWidget {
                     width: AppSizes.px14,
                     height: AppSizes.px14,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2,
+                      strokeWidth: AppSizes.px2,
                       color: theme.colorScheme.onPrimary,
                     ),
                   ),

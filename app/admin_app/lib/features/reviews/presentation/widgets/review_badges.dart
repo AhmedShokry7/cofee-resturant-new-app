@@ -90,7 +90,11 @@ class ReviewUnverifiedLabel extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppIcon(AppIcons.circle, size: 11, color: adminMutedColor(theme)),
+          AppIcon(
+            AppIcons.circle,
+            size: AppSizes.px11,
+            color: adminMutedColor(theme),
+          ),
           const SizedBox(width: AppSizes.px4),
           Text(
             S.reviewsUnverified,

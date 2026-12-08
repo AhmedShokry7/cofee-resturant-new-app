@@ -95,7 +95,7 @@ class KitchenTicketCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            height: 3,
+            height: AppSizes.px3,
             color: late
                 ? AppColor.trendNegative
                 : statusColor.withValues(alpha: dark ? .8 : .55),
@@ -139,8 +139,8 @@ class KitchenTicketCard extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSizes.px8),
                 Wrap(
-                  spacing: 5,
-                  runSpacing: 5,
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
                   children: [
                     _MetaPill(
                       icon: kitchenFulfillmentIcon(ticket.fulfillmentType),
@@ -427,7 +427,7 @@ class _KitchenItemRow extends StatelessWidget {
                           padding: const EdgeInsets.only(top: AppSpacing.xxs),
                           child: AppIcon(
                             AppIcons.note,
-                            size: 10,
+                            size: AppSizes.px10,
                             color: adminFlagForeground(
                               theme,
                               AppColor.adminWarning,
@@ -505,7 +505,10 @@ class _ItemCheck extends StatelessWidget {
           child: SizedBox(
             width: AppSizes.px14,
             height: AppSizes.px14,
-            child: CircularProgressIndicator(strokeWidth: 2, color: color),
+            child: CircularProgressIndicator(
+              strokeWidth: AppSizes.px2,
+              color: color,
+            ),
           ),
         ),
       );
@@ -543,13 +546,13 @@ class _ItemCheck extends StatelessWidget {
           child: ready
               ? const AppIcon(
                   AppIcons.tick01,
-                  size: 12,
+                  size: AppSizes.px12,
                   color: AppColor.whiteColor,
                 )
               : preparing
               ? const AppIcon(
                   AppIcons.timer01,
-                  size: 11,
+                  size: AppSizes.px11,
                   color: AppColor.adminInfo,
                 )
               : null,
@@ -588,7 +591,11 @@ class _CustomerNote extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.xxs),
-            child: AppIcon(AppIcons.note, size: 13, color: foreground),
+            child: AppIcon(
+              AppIcons.note,
+              size: AppSizes.px13,
+              color: foreground,
+            ),
           ),
           const SizedBox(width: AppSizes.px6),
           Expanded(
@@ -686,7 +693,7 @@ class _ElapsedChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppIcon(AppIcons.alarmClock, size: 11, color: color),
+          AppIcon(AppIcons.alarmClock, size: AppSizes.px11, color: color),
           const SizedBox(width: AppSizes.px4),
           Text(
             label,
@@ -721,7 +728,7 @@ class _MetaPill extends StatelessWidget {
         ? adminFlagForeground(theme, AppColor.adminInfo)
         : adminMutedColor(theme);
     return Container(
-      constraints: const BoxConstraints(maxWidth: 150),
+      constraints: const BoxConstraints(maxWidth: AppSizes.px150),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xs,
         vertical: AppSpacing.xxs,
@@ -739,7 +746,7 @@ class _MetaPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppIcon(icon, size: 11, color: color),
+          AppIcon(icon, size: AppSizes.px11, color: color),
           const SizedBox(width: AppSizes.px4),
           Flexible(
             child: Text(
@@ -791,7 +798,7 @@ class _TicketAction extends StatelessWidget {
     final foreground = primary ? AppColor.whiteColor : adminBodyColor(theme);
 
     final content = Container(
-      height: 32,
+      height: AppSizes.px32,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: enabled
@@ -811,12 +818,12 @@ class _TicketAction extends StatelessWidget {
               width: AppSizes.px14,
               height: AppSizes.px14,
               child: CircularProgressIndicator(
-                strokeWidth: 2,
+                strokeWidth: AppSizes.px2,
                 color: primary ? AppColor.whiteColor : AppColor.adminAccent,
               ),
             )
           else
-            AppIcon(icon, size: 14, color: foreground),
+            AppIcon(icon, size: AppSizes.px14, color: foreground),
           const SizedBox(width: AppSizes.px6),
           Flexible(
             child: Text(

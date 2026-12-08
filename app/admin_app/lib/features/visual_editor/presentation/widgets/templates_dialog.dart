@@ -54,7 +54,7 @@ class _TemplatesDialogState extends State<TemplatesDialog> {
     return AlertDialog(
       title: Text(S.visualEditorTemplatesTitle),
       content: SizedBox(
-        width: 420,
+        width: AppSizes.px420,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -97,7 +97,9 @@ class _TemplatesDialogState extends State<TemplatesDialog> {
     if (templates == null) {
       return const Padding(
         padding: EdgeInsets.all(AppSpacing.xl),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        child: Center(
+          child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
+        ),
       );
     }
     if (templates.isEmpty) {

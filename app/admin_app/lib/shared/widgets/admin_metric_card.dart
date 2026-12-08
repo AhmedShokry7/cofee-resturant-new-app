@@ -274,7 +274,7 @@ class _MetricBadge extends StatelessWidget {
                         positive
                             ? Icons.trending_up_rounded
                             : Icons.trending_down_rounded,
-                        size: 14,
+                        size: AppSizes.px14,
                         color: trendColor,
                       ),
                     ],

@@ -138,7 +138,7 @@ class _PosOptionsDialogState extends State<_PosOptionsDialog> {
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: 460,
+          maxWidth: AppSizes.px460,
           maxHeight: MediaQuery.sizeOf(context).height * .88,
         ),
         child: Column(
@@ -269,7 +269,10 @@ class _PriceSummary extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSizes.px4),
-                    CurrencyIcon(size: 18, color: adminHeadingColor(theme)),
+                    CurrencyIcon(
+                      size: AppSizes.px18,
+                      color: adminHeadingColor(theme),
+                    ),
                   ],
                 ),
               ],
@@ -435,7 +438,7 @@ class _OptionValueTile extends StatelessWidget {
             onTap: enabled ? onTap : null,
             borderRadius: BorderRadius.circular(AppRadius.md),
             child: Container(
-              constraints: const BoxConstraints(minHeight: 38),
+              constraints: const BoxConstraints(minHeight: AppSizes.px38),
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.sm,
                 vertical: AppSpacing.sm,
@@ -489,7 +492,10 @@ class _OptionValueTile extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppSizes.px4),
-                        CurrencyIcon(size: 11, color: adminMutedColor(theme)),
+                        CurrencyIcon(
+                          size: AppSizes.px11,
+                          color: adminMutedColor(theme),
+                        ),
                       ],
                     ),
                   ],
@@ -513,8 +519,8 @@ class _SelectionMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      width: 17,
-      height: 17,
+      width: AppSizes.px17,
+      height: AppSizes.px17,
       decoration: BoxDecoration(
         color: selected ? AppColor.adminAccent : AppColor.transparent,
         borderRadius: BorderRadius.circular(single ? 999 : 5),
@@ -525,7 +531,11 @@ class _SelectionMark extends StatelessWidget {
         ),
       ),
       child: selected
-          ? const AppIcon(AppIcons.tick01, size: 11, color: AppColor.whiteColor)
+          ? const AppIcon(
+              AppIcons.tick01,
+              size: AppSizes.px11,
+              color: AppColor.whiteColor,
+            )
           : null,
     );
   }
@@ -550,7 +560,7 @@ class _QuantityStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      height: 34,
+      height: AppSizes.px34,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: adminControlBorderColor(theme)),
@@ -610,7 +620,7 @@ class _StepButton extends StatelessWidget {
           height: AppSizes.px32,
           child: AppIcon(
             icon,
-            size: 14,
+            size: AppSizes.px14,
             color: onTap == null
                 ? adminMutedColor(theme).withValues(alpha: .4)
                 : adminBodyColor(theme),
@@ -698,7 +708,10 @@ class _OptionsFooter extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSizes.px4),
-                    CurrencyIcon(size: 17, color: adminHeadingColor(theme)),
+                    CurrencyIcon(
+                      size: AppSizes.px17,
+                      color: adminHeadingColor(theme),
+                    ),
                   ],
                 ),
               ],

@@ -145,7 +145,10 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
                       _candidates = await _repository.candidates();
                       if (mounted) _showRepresentativeDialog();
                     },
-                    icon: const AppIcon(AppIcons.userAdd01, size: 18),
+                    icon: const AppIcon(
+                      AppIcons.userAdd01,
+                      size: AppSizes.px18,
+                    ),
                     label: Text(S.addRepresentative),
                   ),
                   AdminRefreshAction(
@@ -281,11 +284,14 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
               children: [
                 AppIcon(icon, size: AppSizes.px18, color: foreground),
                 const SizedBox(width: AppSpacing.sm),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppFonts.medium14(context).copyWith(color: foreground),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.medium14(context)
+                        .copyWith(color: foreground),
+                  ),
                 ),
               ],
             ),
@@ -1594,7 +1600,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
             : 'Delivery handover',
       ),
       content: SizedBox(
-        width: 600,
+        width: AppSizes.px600,
         child: DeliveryHandoverPanel(
           orderId: order.id,
           repository: _repository,
@@ -1743,7 +1749,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
             existing == null ? S.addRepresentative : S.editRepresentative,
           ),
           content: SizedBox(
-            width: 460,
+            width: AppSizes.px460,
             child: Form(
               key: formKey,
               child: Column(
@@ -2240,14 +2246,17 @@ class _OrderCard extends StatelessWidget {
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         '#${order.number}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AppFonts.semiBold16(context),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
                       AdminStatusBadge(label: statusLabel, color: statusColor),
                     ],
                   ),

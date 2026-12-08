@@ -123,7 +123,7 @@ class _ImagePlaceholder extends StatelessWidget {
       child: Center(
         child: Icon(
           AppIcons.image01,
-          size: 40,
+          size: AppSizes.px40,
           color: dark ? AppColor.darkTextSecondary : AppColor.greyColor,
         ),
       ),
@@ -189,7 +189,7 @@ class _MediaPill extends StatelessWidget {
               const SizedBox(width: AppSizes.px6),
               const Icon(
                 AppIcons.imageAdd01,
-                size: 14,
+                size: AppSizes.px14,
                 color: AppColor.primaryColor,
               ),
             ],

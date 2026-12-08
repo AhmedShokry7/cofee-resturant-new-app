@@ -122,7 +122,7 @@ class _LoyaltyRewardTargetPickerState extends State<LoyaltyRewardTargetPicker> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px560),
         child: SizedBox(
           height: height,
           child: Column(
@@ -180,7 +180,7 @@ class _LoyaltyRewardTargetPickerState extends State<LoyaltyRewardTargetPicker> {
                       ),
                       icon: AppIcon(
                         AppIcons.cancel01,
-                        size: 18,
+                        size: AppSizes.px18,
                         color: adminMutedColor(theme),
                       ),
                     ),
@@ -357,7 +357,7 @@ class _TargetTile extends StatelessWidget {
               children: [
                 AdminNetworkThumb(
                   imageUrl: target.imageUrl,
-                  size: 38,
+                  size: AppSizes.px38,
                   icon: _typeIcon(target.type),
                 ),
                 const SizedBox(width: AppSizes.px10),
@@ -418,7 +418,7 @@ class _TargetTile extends StatelessWidget {
                 const SizedBox(width: AppSizes.px8),
                 AppIcon(
                   selected ? AppIcons.checkmarkCircle02 : AppIcons.circle,
-                  size: 18,
+                  size: AppSizes.px18,
                   color: selected
                       ? AppColor.adminAccent
                       : adminMutedColor(theme),
@@ -453,7 +453,7 @@ class _EmptyList extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppIcon(AppIcons.search01, size: 26, color: muted),
+            AppIcon(AppIcons.search01, size: AppSizes.px26, color: muted),
             const SizedBox(height: AppSizes.px8),
             Text(
               hasTargets ? S.loyaltyNoTargetsFound : S.loyaltyProductsEmpty,

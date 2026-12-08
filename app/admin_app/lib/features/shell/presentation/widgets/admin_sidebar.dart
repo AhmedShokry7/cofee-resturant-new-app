@@ -211,7 +211,7 @@ class _SignOutButton extends StatelessWidget {
             children: [
               Icon(
                 AppIcons.logout01,
-                size: 18,
+                size: AppSizes.px18,
                 color: Theme.of(context).brightness == Brightness.dark
                     ? AppColor.darkText
                     : AppColor.whiteColor,

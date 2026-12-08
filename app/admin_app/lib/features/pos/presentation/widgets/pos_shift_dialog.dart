@@ -167,7 +167,7 @@ class _ShiftFooter extends StatelessWidget {
             onPressed: busy ? null : () => _openHistory(context),
             icon: AppIcon(
               AppIcons.transactionHistory,
-              size: 16,
+              size: AppSizes.px16,
               color: theme.colorScheme.primary,
             ),
             label: Text(
@@ -187,7 +187,7 @@ class _ShiftFooter extends StatelessWidget {
               style: _outlinedStyle(theme),
               icon: AppIcon(
                 AppIcons.arrowDownLeft01,
-                size: 15,
+                size: AppSizes.px15,
                 color: adminBodyColor(theme),
               ),
               label: Text(
@@ -206,7 +206,7 @@ class _ShiftFooter extends StatelessWidget {
               style: _outlinedStyle(theme),
               icon: AppIcon(
                 AppIcons.arrowUpRight01,
-                size: 15,
+                size: AppSizes.px15,
                 color: adminBodyColor(theme),
               ),
               label: Text(
@@ -229,7 +229,7 @@ class _ShiftFooter extends StatelessWidget {
               ),
               icon: const AppIcon(
                 AppIcons.password,
-                size: 15,
+                size: AppSizes.px15,
                 color: AppColor.whiteColor,
               ),
               label: Text(
@@ -409,8 +409,8 @@ class _ShiftHero extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: AppSizes.px38,
+                height: AppSizes.px38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: adminFlagBackground(
@@ -423,7 +423,11 @@ class _ShiftHero extends StatelessWidget {
                     color: AppColor.adminAccent.withValues(alpha: .3),
                   ),
                 ),
-                child: AppIcon(AppIcons.cashier, size: 18, color: accent),
+                child: AppIcon(
+                  AppIcons.cashier,
+                  size: AppSizes.px18,
+                  color: accent,
+                ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -624,7 +628,7 @@ class _ShiftMetric extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      constraints: const BoxConstraints(minHeight: 74),
+      constraints: const BoxConstraints(minHeight: AppSizes.px74),
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
@@ -643,7 +647,12 @@ class _ShiftMetric extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AdminIconTile(icon: icon, tint: tint, surface: surface, size: 24),
+          AdminIconTile(
+            icon: icon,
+            tint: tint,
+            surface: surface,
+            size: AppSizes.px24,
+          ),
           const SizedBox(height: AppSizes.px6),
           if (money)
             _MoneyValue(
@@ -779,8 +788,8 @@ class _MovementRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Container(
-          width: 30,
-          height: 30,
+          width: AppSizes.px30,
+          height: AppSizes.px30,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: adminFlagBackground(theme, color, surface),
@@ -788,7 +797,7 @@ class _MovementRow extends StatelessWidget {
           ),
           child: AppIcon(
             incoming ? AppIcons.arrowDownLeft01 : AppIcons.arrowUpRight01,
-            size: 15,
+            size: AppSizes.px15,
             color: adminFlagForeground(theme, color),
           ),
         ),
@@ -862,7 +871,11 @@ class _NoteCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppIcon(AppIcons.note01, size: 15, color: adminMutedColor(theme)),
+          AppIcon(
+            AppIcons.note01,
+            size: AppSizes.px15,
+            color: adminMutedColor(theme),
+          ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
@@ -986,8 +999,8 @@ class _OpenShiftFormState extends State<_OpenShiftForm> {
             child: Row(
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: AppSizes.px40,
+                  height: AppSizes.px40,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: adminFlagBackground(
@@ -999,7 +1012,7 @@ class _OpenShiftFormState extends State<_OpenShiftForm> {
                   ),
                   child: AppIcon(
                     AppIcons.cashier,
-                    size: 19,
+                    size: AppSizes.px19,
                     color: adminFlagForeground(theme, AppColor.adminAccent),
                   ),
                 ),
@@ -1117,7 +1130,7 @@ class _OpenShiftFormState extends State<_OpenShiftForm> {
                         width: AppSizes.px14,
                         height: AppSizes.px14,
                         child: CircularProgressIndicator(
-                          strokeWidth: 2,
+                          strokeWidth: AppSizes.px2,
                           color: AppColor.whiteColor,
                         ),
                       ),
@@ -1187,7 +1200,7 @@ class _CashierPicker extends StatelessWidget {
           style: itemStyle,
           icon: AppIcon(
             AppIcons.arrowDown01,
-            size: 16,
+            size: AppSizes.px16,
             color: adminMutedColor(theme),
           ),
           dropdownColor: theme.colorScheme.surface,
@@ -1638,7 +1651,7 @@ class _VarianceStrip extends StatelessWidget {
                 : balanced
                 ? AppIcons.checkmarkCircle01
                 : AppIcons.alert,
-            size: 16,
+            size: AppSizes.px16,
             color: adminFlagForeground(theme, color),
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -1875,8 +1888,8 @@ class _ReportHero extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: AppSizes.px38,
+                height: AppSizes.px38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: adminFlagBackground(
@@ -1888,7 +1901,7 @@ class _ReportHero extends StatelessWidget {
                 ),
                 child: AppIcon(
                   AppIcons.receiptDollar,
-                  size: 18,
+                  size: AppSizes.px18,
                   color: adminFlagForeground(theme, AppColor.adminAccent),
                 ),
               ),
@@ -2209,8 +2222,8 @@ class _ShiftHistoryTile extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: AppSizes.px34,
+                height: AppSizes.px34,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: adminFlagBackground(
@@ -2222,7 +2235,7 @@ class _ShiftHistoryTile extends StatelessWidget {
                 ),
                 child: AppIcon(
                   AppIcons.receiptDollar,
-                  size: 16,
+                  size: AppSizes.px16,
                   color: adminFlagForeground(theme, AppColor.adminAccent),
                 ),
               ),
@@ -2284,7 +2297,10 @@ class _ShiftHistoryTile extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppSizes.px4),
-                        CurrencyIcon(size: 10, color: adminBodyColor(theme)),
+                        CurrencyIcon(
+                          size: AppSizes.px10,
+                          color: adminBodyColor(theme),
+                        ),
                       ],
                     ),
                   ],
@@ -2295,7 +2311,7 @@ class _ShiftHistoryTile extends StatelessWidget {
                 Directionality.of(context) == TextDirection.rtl
                     ? AppIcons.arrowLeft01
                     : AppIcons.arrowRight01,
-                size: 15,
+                size: AppSizes.px15,
                 color: adminMutedColor(theme),
               ),
             ],

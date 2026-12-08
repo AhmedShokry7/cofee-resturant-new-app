@@ -7,6 +7,8 @@ import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/features/visual_editor/data/design_image_upload.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/typography.dart';
 
 class EmailDesignPage extends StatefulWidget {
   const EmailDesignPage({super.key, required this.canManage});
@@ -194,20 +196,20 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
         filled: true,
         fillColor: dark ? AppColor.darkSurface : theme.colorScheme.surface,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           borderSide: BorderSide(
             color: dark ? AppColor.darkBorder : AppColor.borderColor,
           ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           borderSide: BorderSide(
             color: dark ? AppColor.darkBorder : AppColor.borderColor,
           ),
         ),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 13,
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.md,
         ),
       ),
       validator: (value) {
@@ -245,10 +247,10 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
         border: Border.all(
           color: dark ? AppColor.darkBorder : AppColor.adminCardBorder,
         ),
@@ -260,15 +262,19 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: AppSizes.px38,
+                height: AppSizes.px38,
                 decoration: BoxDecoration(
                   color: theme.colorScheme.primary.withValues(alpha: .10),
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
-                child: Icon(icon, color: theme.colorScheme.primary, size: 20),
+                child: Icon(
+                  icon,
+                  color: theme.colorScheme.primary,
+                  size: AppSizes.px20,
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSizes.px12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,10 +282,10 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                     Text(
                       title,
                       style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: AppFontWeights.bold,
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: AppSizes.px3),
                     Text(
                       subtitle,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -291,7 +297,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: AppSizes.px18),
           child,
         ],
       ),
@@ -303,8 +309,8 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
       final columns = constraints.maxWidth >= 620 ? 2 : 1;
       final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
       return Wrap(
-        spacing: 12,
-        runSpacing: 12,
+        spacing: AppSpacing.md,
+        runSpacing: AppSpacing.md,
         children: [
           for (final child in children) SizedBox(width: width, child: child),
         ],
@@ -315,14 +321,14 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
   Widget _header() {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(AppSpacing.xxl),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xff087F68), Color(0xff075947)],
+          colors: [AppColor.primaryColor, AppColor.sidebarActiveBackground],
           begin: AlignmentDirectional.topStart,
           end: AlignmentDirectional.bottomEnd,
         ),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -330,60 +336,62 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: AppSizes.px48,
+                height: AppSizes.px48,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .15),
-                  borderRadius: BorderRadius.circular(15),
+                  color: AppColor.whiteColor.withValues(alpha: .15),
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
                 ),
                 child: const Icon(
                   Icons.mark_email_read_outlined,
-                  color: Colors.white,
+                  color: AppColor.whiteColor,
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: AppSizes.px14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .14),
-                        borderRadius: BorderRadius.circular(30),
+                        color: AppColor.whiteColor.withValues(alpha: .14),
+                        borderRadius: BorderRadius.circular(
+                          AppRadius.extraLarge,
+                        ),
                       ),
                       child: Text(
                         _tr('إعدادات رسائل OTP', 'OTP EMAIL SETTINGS'),
                         style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
+                          color: AppColor.whiteColor,
+                          fontSize: AppFontSizes.size10,
+                          fontWeight: AppFontWeights.bold,
                           letterSpacing: .7,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 9),
+                    const SizedBox(height: AppSizes.px9),
                     Text(
                       _tr(
                         'تصميم رسائل رمز التحقق',
                         'Verification code email design',
                       ),
                       style: theme.textTheme.headlineSmall?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
+                        color: AppColor.whiteColor,
+                        fontWeight: AppFontWeights.extraBold,
                       ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: AppSizes.px5),
                     Text(
                       _tr(
                         'خصّص شكل ومحتوى رسالة رمز التحقق التي تصل للعميل عند إنشاء حسابه.',
                         'Customize the look and copy of the one-time verification code email sent when a customer signs up.',
                       ),
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: Colors.white.withValues(alpha: .84),
+                        color: AppColor.whiteColor.withValues(alpha: .84),
                         height: 1.5,
                       ),
                     ),
@@ -393,31 +401,33 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
             ],
           );
           final actions = Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
               IconButton.filledTonal(
                 onPressed: _loading ? null : _load,
                 tooltip: _tr('إعادة تحميل الإعدادات', 'Reload settings'),
                 style: IconButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: .14),
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppColor.whiteColor.withValues(alpha: .14),
+                  foregroundColor: AppColor.whiteColor,
                 ),
                 icon: const Icon(Icons.refresh),
               ),
               FilledButton.icon(
                 onPressed: _saving ? null : _save,
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xff075947),
+                  backgroundColor: AppColor.whiteColor,
+                  foregroundColor: AppColor.sidebarActiveBackground,
                 ),
                 icon: _saving
                     ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        width: AppSizes.px16,
+                        height: AppSizes.px16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: AppSizes.px2,
+                        ),
                       )
-                    : const Icon(Icons.save_outlined, size: 18),
+                    : const Icon(Icons.save_outlined, size: AppSizes.px18),
                 label: Text(
                   _saving
                       ? _tr('جارٍ الحفظ…', 'Saving…')
@@ -431,7 +441,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 title,
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSizes.px18),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: actions,
@@ -442,7 +452,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
           return Row(
             children: [
               Expanded(child: title),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppSizes.px16),
               actions,
             ],
           );
@@ -473,9 +483,9 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
             required: true,
           ),
         ]),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSizes.px12),
         _logoSource(),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSizes.px12),
         _responsiveFields([
           _field(
             'logoUrl',
@@ -488,7 +498,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
             keyboardType: TextInputType.number,
           ),
         ]),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSizes.px4),
         Material(
           color: Colors.transparent,
           child: SwitchListTile.adaptive(
@@ -514,16 +524,16 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
     return Row(
       children: [
         Container(
-          width: 58,
-          height: 58,
+          width: AppSizes.px58,
+          height: AppSizes.px58,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           child: url.startsWith('https://')
               ? ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                   child: Image.network(
                     url,
                     width: 54,
@@ -533,9 +543,9 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                         const Icon(Icons.broken_image_outlined),
                   ),
                 )
-              : const Icon(Icons.image_outlined, size: 25),
+              : const Icon(Icons.image_outlined, size: AppSizes.px25),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSizes.px12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -544,7 +554,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                 _tr('معاينة الشعار', 'Logo preview'),
                 style: theme.textTheme.titleSmall,
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: AppSizes.px3),
               Text(
                 url.isEmpty
                     ? _tr(
@@ -562,16 +572,16 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
             ],
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSizes.px8),
         OutlinedButton.icon(
           onPressed: _uploading ? null : _uploadLogo,
           icon: _uploading
               ? const SizedBox(
-                  width: 15,
-                  height: 15,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  width: AppSizes.px15,
+                  height: AppSizes.px15,
+                  child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
                 )
-              : const Icon(Icons.upload_outlined, size: 18),
+              : const Icon(Icons.upload_outlined, size: AppSizes.px18),
           label: Text(_tr('رفع شعار', 'Upload logo')),
         ),
       ],
@@ -605,8 +615,8 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
               ('otpCodeColor', 'لون رمز OTP', 'OTP code color'),
             ];
             return Wrap(
-              spacing: 12,
-              runSpacing: 14,
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.md,
               children: [
                 for (final item in items)
                   SizedBox(
@@ -617,8 +627,8 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                         Row(
                           children: [
                             Container(
-                              width: 15,
-                              height: 15,
+                              width: AppSizes.px15,
+                              height: AppSizes.px15,
                               decoration: BoxDecoration(
                                 color: _previewColor(item.$1),
                                 shape: BoxShape.circle,
@@ -627,7 +637,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 7),
+                            const SizedBox(width: AppSizes.px7),
                             Expanded(
                               child: Text(
                                 _tr(item.$2, item.$3),
@@ -636,7 +646,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 7),
+                        const SizedBox(height: AppSizes.px7),
                         _field(item.$1, '#078A75'),
                       ],
                     ),
@@ -645,7 +655,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
             );
           },
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSizes.px14),
         _responsiveFields([
           _field(
             'cardRadius',
@@ -658,7 +668,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
               labelText: _tr('تخطيط الرسالة', 'Email layout'),
               filled: true,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
             ),
             items: [
@@ -696,8 +706,8 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
           children: [
             ChoiceChip(
               label: Text(_tr('العربية', 'Arabic')),
@@ -711,34 +721,34 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSizes.px14),
         _variables(),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSizes.px14),
         _field(
           _contentArabic ? 'signupSubjectAr' : 'signupSubjectEn',
           _tr('عنوان البريد (Subject)', 'Email subject'),
           required: true,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSizes.px12),
         _field(
           _contentArabic ? 'signupTitleAr' : 'signupTitleEn',
           _tr('عنوان الرسالة', 'Email heading'),
           required: true,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSizes.px12),
         _field(
           _contentArabic ? 'signupBodyAr' : 'signupBodyEn',
           _tr('نص الرسالة', 'Email message'),
           lines: 4,
           required: true,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSizes.px12),
         _field(
           _contentArabic ? 'otpLabelAr' : 'otpLabelEn',
           _tr('وصف رمز التحقق', 'Verification code label'),
           required: true,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSizes.px12),
         _field(
           _contentArabic ? 'footerAr' : 'footerEn',
           _tr('التذييل', 'Footer'),
@@ -769,10 +779,10 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
   Widget _variables() {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: theme.colorScheme.primaryContainer.withValues(alpha: .35),
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -780,10 +790,10 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
           Text(
             _tr('متغيرات قابلة للإدراج', 'Available placeholders'),
             style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+              fontWeight: AppFontWeights.bold,
             ),
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: AppSizes.px3),
           Text(
             _tr(
               'اضغط على متغير لإضافته في موضع المؤشر داخل الحقل المحدد.',
@@ -791,10 +801,10 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
             ),
             style: theme.textTheme.bodySmall,
           ),
-          const SizedBox(height: 9),
+          const SizedBox(height: AppSizes.px9),
           Wrap(
-            spacing: 7,
-            runSpacing: 6,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
             children: [
               for (final value in [
                 '{{customer_name}}',
@@ -808,7 +818,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                 ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSizes.px4),
           Text(
             _tr(
               'تُستبدل تلقائيًا ببيانات العميل ورمز التحقق وقت الإرسال.',
@@ -827,10 +837,10 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
     final theme = Theme.of(context);
     final previewArabic = _previewArabic ?? _ar;
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
         border: Border.all(
           color: theme.brightness == Brightness.dark
               ? AppColor.darkBorder
@@ -843,19 +853,19 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
           Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: AppSizes.px36,
+                height: AppSizes.px36,
                 decoration: BoxDecoration(
                   color: theme.colorScheme.primary.withValues(alpha: .10),
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 child: Icon(
                   Icons.visibility_outlined,
                   color: theme.colorScheme.primary,
-                  size: 19,
+                  size: AppSizes.px19,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSizes.px10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -863,7 +873,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                     Text(
                       _tr('معاينة الرسالة', 'Email preview'),
                       style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: AppFontWeights.bold,
                       ),
                     ),
                     Text(
@@ -877,9 +887,9 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSizes.px14),
           Wrap(
-            spacing: 7,
+            spacing: AppSpacing.sm,
             children: [
               ChoiceChip(
                 label: Text(_tr('عربي', 'Arabic')),
@@ -893,7 +903,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSizes.px14),
           _previewEmail(previewArabic),
         ],
       ),
@@ -928,7 +938,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: _previewColor('backgroundColor'),
-          borderRadius: BorderRadius.circular(15),
+          borderRadius: BorderRadius.circular(AppRadius.xl),
           border: Border.all(
             color: theme.brightness == Brightness.dark
                 ? AppColor.darkBorder
@@ -938,48 +948,51 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
         child: Column(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.md,
+              ),
               color: theme.brightness == Brightness.dark
                   ? AppColor.darkSurfaceContainer
-                  : const Color(0xffE9EFEC),
+                  : AppColor.adminTableHeader,
               child: Row(
                 children: [
                   for (final color in [
-                    const Color(0xffEB6A5E),
-                    const Color(0xffF4BF4F),
-                    const Color(0xff62C554),
+                    AppColor.errorColor,
+                    AppColor.adminWarning,
+                    AppColor.trendPositive,
                   ]) ...[
                     Container(
-                      width: 8,
-                      height: 8,
+                      width: AppSizes.px8,
+                      height: AppSizes.px8,
                       decoration: BoxDecoration(
                         color: color,
                         shape: BoxShape.circle,
                       ),
                     ),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: AppSizes.px5),
                   ],
                   const Spacer(),
                   Text(
                     _tr('معاينة البريد الوارد', 'INBOX PREVIEW'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       letterSpacing: .6,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: AppFontWeights.bold,
                     ),
                   ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpacing.md),
                     decoration: BoxDecoration(
                       color: _previewColor('surfaceColor'),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -990,17 +1003,17 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSizes.px4),
                         Text(
                           subject,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: AppFontWeights.bold,
                             color: _previewColor('textColor'),
                           ),
                         ),
-                        const SizedBox(height: 7),
+                        const SizedBox(height: AppSizes.px7),
                         Text(
                           _tr('من: ', 'From: ') + appName,
                           style: theme.textTheme.bodySmall?.copyWith(
@@ -1010,9 +1023,9 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSizes.px10),
                   Container(
-                    padding: const EdgeInsets.all(18),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     decoration: BoxDecoration(
                       color: _previewColor('surfaceColor'),
                       borderRadius: BorderRadius.circular(radius),
@@ -1037,7 +1050,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                                   const SizedBox.shrink(),
                             ),
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: AppSizes.px10),
                         ],
                         Center(
                           child: Text(
@@ -1045,12 +1058,12 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: _previewColor('primaryColor'),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
+                              fontWeight: AppFontWeights.bold,
+                              fontSize: AppFontSizes.size15,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: AppSizes.px18),
                         Text(
                           _controller(
                             arabic ? 'signupTitleAr' : 'signupTitleEn',
@@ -1058,11 +1071,11 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: _previewColor('textColor'),
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
+                            fontSize: AppFontSizes.size20,
+                            fontWeight: AppFontWeights.bold,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSizes.px8),
                         Text(
                           body,
                           textAlign: TextAlign.center,
@@ -1071,7 +1084,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                             height: 1.6,
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: AppSizes.px18),
                         Text(
                           _controller(arabic ? 'otpLabelAr' : 'otpLabelEn')
                               .text,
@@ -1079,21 +1092,21 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                           style: TextStyle(
                             color: _previewColor('textColor')
                                 .withValues(alpha: .72),
-                            fontSize: 12,
+                            fontSize: AppFontSizes.size12,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSizes.px8),
                         Directionality(
                           textDirection: TextDirection.ltr,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              vertical: 15,
-                              horizontal: 10,
+                              vertical: AppSpacing.lg,
+                              horizontal: AppSpacing.sm,
                             ),
                             decoration: BoxDecoration(
                               color: _previewColor('otpCodeColor')
                                   .withValues(alpha: .08),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(AppRadius.lg),
                               border: Border.all(
                                 color: _previewColor('otpCodeColor')
                                     .withValues(alpha: .20),
@@ -1104,14 +1117,14 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: _previewColor('otpCodeColor'),
-                                fontSize: 27,
+                                fontSize: AppFontSizes.size27,
                                 letterSpacing: 9,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: AppFontWeights.extraBold,
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: AppSizes.px14),
                         FilledButton(
                           onPressed: null,
                           style: FilledButton.styleFrom(
@@ -1119,14 +1132,14 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                           ),
                           child: Text(_tr('تأكيد البريد', 'Verify email')),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: AppSizes.px14),
                         Text(
                           footer,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: _previewColor('textColor')
                                 .withValues(alpha: .60),
-                            fontSize: 11,
+                            fontSize: AppFontSizes.size11,
                             height: 1.5,
                           ),
                         ),
@@ -1174,12 +1187,12 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                   children: [
                     _header(),
                     if (_error != null) ...[
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppSizes.px14),
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(AppSpacing.md),
                         decoration: BoxDecoration(
                           color: Theme.of(context).colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.lg),
                         ),
                         child: Row(
                           children: [
@@ -1187,7 +1200,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                               Icons.error_outline,
                               color: Theme.of(context).colorScheme.error,
                             ),
-                            const SizedBox(width: 9),
+                            const SizedBox(width: AppSizes.px9),
                             Expanded(
                               child: Text(
                                 _error!,
@@ -1200,16 +1213,16 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 18),
+                    const SizedBox(height: AppSizes.px18),
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final editor = Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _identitySection(),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: AppSizes.px14),
                             _styleSection(),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: AppSizes.px14),
                             _otpSection(),
                           ],
                         );
@@ -1218,7 +1231,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               editor,
-                              const SizedBox(height: 14),
+                              const SizedBox(height: AppSizes.px14),
                               _previewPanel(),
                             ],
                           );
@@ -1227,23 +1240,23 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(flex: 6, child: editor),
-                            const SizedBox(width: 16),
+                            const SizedBox(width: AppSizes.px16),
                             Expanded(flex: 5, child: _previewPanel()),
                           ],
                         );
                       },
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: AppSizes.px18),
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: FilledButton.icon(
                         onPressed: _saving ? null : _save,
                         icon: _saving
                             ? const SizedBox(
-                                width: 16,
-                                height: 16,
+                                width: AppSizes.px16,
+                                height: AppSizes.px16,
                                 child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                                  strokeWidth: AppSizes.px2,
                                 ),
                               )
                             : const Icon(Icons.save_outlined),

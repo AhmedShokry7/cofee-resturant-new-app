@@ -117,7 +117,7 @@ class _ReservationCancellationPolicyDialogState
     title: Text(S.reservationCancellationPolicy),
     content: _loading
         ? const SizedBox(
-            height: 72,
+            height: AppSizes.px72,
             child: Center(child: CircularProgressIndicator()),
           )
         : SizedBox(
@@ -126,7 +126,7 @@ class _ReservationCancellationPolicyDialogState
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(widget.branch.nameFor(AppLocale.instance.language)),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSizes.px12),
                 TextField(
                   controller: _tableHours,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -137,7 +137,7 @@ class _ReservationCancellationPolicyDialogState
                     helperText: S.reservationPolicyHoursHint,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSizes.px12),
                 TextField(
                   controller: _eventHours,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -149,7 +149,7 @@ class _ReservationCancellationPolicyDialogState
                   ),
                 ),
                 if (_error != null) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSizes.px12),
                   Text(
                     _error!,
                     style: TextStyle(

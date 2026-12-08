@@ -135,6 +135,37 @@ void main() {
     );
   });
 
+  testWidgets('page header follows a live language change', (tester) async {
+    Widget app() => ListenableBuilder(
+      listenable: AppLocale.instance,
+      builder: (context, _) => MaterialApp(
+        home: Scaffold(
+          body: OrderPageBody(
+            orders: <AdminOrder>[_order()],
+            search: '',
+            onSearchChanged: (_) {},
+            onChangeStatus: (_, _) {},
+            onOpen: (_) {},
+            onRefresh: () async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(app());
+    expect(find.text('Orders'), findsOneWidget);
+    expect(
+      find.text('Review orders, update their status, and track paid revenue.'),
+      findsOneWidget,
+    );
+
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    await tester.pumpAndSettle();
+
+    expect(find.text('الطلبات'), findsOneWidget);
+    expect(find.text('تابع جميع طلبات متجرك من مكان واحد.'), findsOneWidget);
+  });
+
   testWidgets('pull to refresh asks the directory for the rows again', (
     tester,
   ) async {

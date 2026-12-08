@@ -72,15 +72,15 @@ class _PlanCard extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     child: SizedBox(
-                      width: 48,
-                      height: 48,
+                      width: AppSizes.px48,
+                      height: AppSizes.px48,
                       child: plan.imageUrl == null || plan.imageUrl!.isEmpty
                           ? Container(
                               alignment: Alignment.center,
                               color: adminTintedSurfaceColor(theme),
                               child: AppIcon(
                                 AppIcons.package,
-                                size: 18,
+                                size: AppSizes.px18,
                                 color: dark
                                     ? AppColor.darkTextSecondary
                                     : AppColor.adminMuted,
@@ -94,7 +94,7 @@ class _PlanCard extends StatelessWidget {
                                 color: adminTintedSurfaceColor(theme),
                                 child: const AppIcon(
                                   AppIcons.package,
-                                  size: 18,
+                                  size: AppSizes.px18,
                                 ),
                               ),
                             ),
@@ -134,7 +134,7 @@ class _PlanCard extends StatelessWidget {
                   const SizedBox(width: AppSizes.px2),
                   AppIcon(
                     AppIcons.edit01,
-                    size: 16,
+                    size: AppSizes.px16,
                     color: AppColor.adminMuted,
                   ),
                 ],
@@ -162,7 +162,7 @@ class _PlanCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: AppSizes.px4),
-                            const CurrencyIcon(size: 14),
+                            const CurrencyIcon(size: AppSizes.px14),
                           ],
                         ),
                         Text(
@@ -233,7 +233,7 @@ class _PlanCard extends StatelessWidget {
                           ),
                           if (subscriptionPlanBonusIsMoney(plan)) ...[
                             const SizedBox(width: AppSizes.px4),
-                            const CurrencyIcon(size: 12),
+                            const CurrencyIcon(size: AppSizes.px12),
                           ],
                         ],
                       ),
@@ -259,7 +259,7 @@ class _PlanCard extends StatelessWidget {
               const SizedBox(height: AppSizes.px8),
               Row(
                 children: [
-                  AppIcon(AppIcons.store01, size: 13, color: muted),
+                  AppIcon(AppIcons.store01, size: AppSizes.px13, color: muted),
                   const SizedBox(width: AppSizes.px6),
                   Expanded(
                     child: Text(
@@ -273,7 +273,7 @@ class _PlanCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  AppIcon(AppIcons.package, size: 13, color: muted),
+                  AppIcon(AppIcons.package, size: AppSizes.px13, color: muted),
                   const SizedBox(width: AppSizes.px6),
                   Expanded(
                     child: Text(

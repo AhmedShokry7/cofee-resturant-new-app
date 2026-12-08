@@ -36,7 +36,7 @@ class ProductOptionResetButton extends StatelessWidget {
       ),
       icon: AppIcon(
         AppIcons.undo,
-        size: 15,
+        size: AppSizes.px15,
         color: adminMutedColor(Theme.of(context)),
       ),
     );

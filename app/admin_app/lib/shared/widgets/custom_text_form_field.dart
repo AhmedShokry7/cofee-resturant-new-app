@@ -123,7 +123,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
               children: [
                 Expanded(child: input),
                 const SizedBox(width: AppSpacing.sm),
-                const CurrencyIcon(size: 14),
+                const CurrencyIcon(size: AppSizes.px14),
               ],
             )
           else

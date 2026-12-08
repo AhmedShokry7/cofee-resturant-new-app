@@ -9,6 +9,8 @@ import 'package:admin_app/features/visual_editor/presentation/widgets/preview_di
 import 'package:admin_app/features/visual_editor/presentation/widgets/preview_panel.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_theme_tokens.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_toolbar.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 
 /// شريط الأدوات العلوي للاستوديو — صف أفقي واحد قابل للتمرير على كل العروض.
 ///
@@ -61,7 +63,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
       bool accent = false,
     }) {
       final foreground = accent
-          ? Colors.white
+          ? AppColor.whiteColor
           : run == null
           ? VisualEditorTokens.textMuted(context).withValues(alpha: 0.55)
           : VisualEditorTokens.text(context);
@@ -69,7 +71,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
         key: ValueKey('studio-tool-$id'),
         child: TextButton.icon(
           onPressed: run,
-          icon: Icon(icon, size: 15),
+          icon: Icon(icon, size: AppSizes.px15),
           label: Text(label, maxLines: 1, softWrap: false),
           style: TextButton.styleFrom(
             foregroundColor: foreground,
@@ -77,7 +79,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
                 ? VisualEditorTokens.primaryOliveGreen
                 : Colors.transparent,
             disabledForegroundColor: accent
-                ? Colors.white.withValues(alpha: 0.8)
+                ? AppColor.whiteColor.withValues(alpha: 0.8)
                 : foreground,
             disabledBackgroundColor: accent
                 ? VisualEditorTokens.primaryOliveGreen.withValues(alpha: 0.35)
@@ -86,7 +88,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
               fontSize: AppFontSizes.size11_5,
               fontWeight: AppFontWeights.medium,
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
             minimumSize: const Size(0, 34),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             shape: RoundedRectangleBorder(
@@ -109,8 +111,8 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
           boxShadow: [
             BoxShadow(
               color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.black.withValues(alpha: 0.3)
-                  : const Color(0x0A22332B),
+                  ? AppColor.blackColor.withValues(alpha: 0.3)
+                  : AppColor.inkWashFaint,
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -122,7 +124,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
             child: ConstrainedBox(
               constraints: BoxConstraints(minWidth: constraints.maxWidth),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 child: Row(
                   key: const ValueKey('studio-toolbar-row'),
                   mainAxisSize: MainAxisSize.max,
@@ -151,7 +153,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
                             child: Row(
                               children: [
                                 Icon(d.icon, size: d.iconSize, color: muted),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: AppSizes.px10),
                                 // التسمية مرنة حتى لا يفيض صف القائمة
                                 // في القوائم الضيقة قرب حواف الشاشة.
                                 Flexible(
@@ -161,7 +163,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: AppSizes.px10),
                                 Text(
                                   '${d.width.round()}×${d.height.round()}',
                                   style: TextStyle(
@@ -174,7 +176,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
                           ),
                       ],
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: AppSizes.px10),
                     // ——— الصفحة ———
                     _menu<String>(
                       'pages',
@@ -185,7 +187,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
                       widget.onPageChanged,
                       _categorizedPageItems(),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: AppSizes.px10),
                     // ——— القوالب ———
                     _pill(
                       'templates',
@@ -300,14 +302,14 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
             children: [
               Icon(
                 categoryIcon,
-                size: 13,
+                size: AppSizes.px13,
                 color: VisualEditorTokens.textMuted(context),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSizes.px6),
               Text(
                 categoryLabel,
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: AppFontSizes.size10_5,
                   fontWeight: AppFontWeights.semiBold,
                   color: VisualEditorTokens.textMuted(context),
                   letterSpacing: 0.3,
@@ -326,7 +328,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
               p.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5),
+              style: const TextStyle(fontSize: AppFontSizes.size12_5),
             ),
           ),
         );
@@ -341,7 +343,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
           child: Text(
             'صفحات أخرى',
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: AppFontSizes.size10_5,
               fontWeight: AppFontWeights.semiBold,
               color: VisualEditorTokens.textMuted(context),
             ),
@@ -357,7 +359,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
               p.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5),
+              style: const TextStyle(fontSize: AppFontSizes.size12_5),
             ),
           ),
         );
@@ -384,7 +386,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
         borderRadius: BorderRadius.circular(VisualEditorTokens.radiusMd),
       ),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 32),
+        constraints: const BoxConstraints(minHeight: AppSizes.px32),
         padding: const EdgeInsetsDirectional.only(start: 10, end: 6),
         decoration: BoxDecoration(
           color: VisualEditorTokens.surfaceSecondary(context),
@@ -394,10 +396,14 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 15, color: VisualEditorTokens.textMuted(context)),
-            const SizedBox(width: 6),
+            Icon(
+              icon,
+              size: AppSizes.px15,
+              color: VisualEditorTokens.textMuted(context),
+            ),
+            const SizedBox(width: AppSizes.px6),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 150),
+              constraints: const BoxConstraints(maxWidth: AppSizes.px150),
               child: Text(
                 label,
                 maxLines: 1,
@@ -410,10 +416,10 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
                 ),
               ),
             ),
-            const SizedBox(width: 2),
+            const SizedBox(width: AppSizes.px2),
             Icon(
               AppIcons.arrowDown01,
-              size: 14,
+              size: AppSizes.px14,
               color: VisualEditorTokens.textMuted(context),
             ),
           ],
@@ -434,7 +440,7 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
             onTap: onTap,
             borderRadius: BorderRadius.circular(VisualEditorTokens.radiusPill),
             child: Container(
-              constraints: const BoxConstraints(minHeight: 32),
+              constraints: const BoxConstraints(minHeight: AppSizes.px32),
               padding: const EdgeInsetsDirectional.only(start: 10, end: 10),
               decoration: BoxDecoration(
                 color: VisualEditorTokens.surfaceSecondary(context),
@@ -448,10 +454,10 @@ class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
                 children: [
                   Icon(
                     icon,
-                    size: 15,
+                    size: AppSizes.px15,
                     color: VisualEditorTokens.textMuted(context),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSizes.px6),
                   Text(
                     label,
                     maxLines: 1,
@@ -488,11 +494,11 @@ class _BrandBlock extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 30,
-          height: 30,
+          width: AppSizes.px30,
+          height: AppSizes.px30,
           decoration: BoxDecoration(
             gradient: VisualEditorTokens.primaryGradient,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(AppRadius.md),
             boxShadow: [
               BoxShadow(
                 color: VisualEditorTokens.primaryOliveGreen.withValues(
@@ -503,9 +509,13 @@ class _BrandBlock extends StatelessWidget {
               ),
             ],
           ),
-          child: const Icon(AppIcons.paintBrush, size: 15, color: Colors.white),
+          child: const Icon(
+            AppIcons.paintBrush,
+            size: AppSizes.px15,
+            color: AppColor.whiteColor,
+          ),
         ),
-        const SizedBox(width: 9),
+        const SizedBox(width: AppSizes.px9),
         Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -521,19 +531,19 @@ class _BrandBlock extends StatelessWidget {
                 height: 1.2,
               ),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: AppSizes.px3),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 6,
-                  height: 6,
+                  width: AppSizes.px6,
+                  height: AppSizes.px6,
                   decoration: BoxDecoration(
                     color: statusColor,
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSizes.px4),
                 Text(
                   dirty ? S.studioUnsaved : S.studioSaved,
                   maxLines: 1,
@@ -563,8 +573,8 @@ class _ToolbarDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 1,
-      height: 22,
+      width: AppSizes.px1,
+      height: AppSizes.px22,
       color: VisualEditorTokens.border(context),
     );
   }

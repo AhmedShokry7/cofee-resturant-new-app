@@ -8,6 +8,7 @@ import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/features/visual_editor/data/visual_editor_image_asset_repository.dart';
 import 'package:admin_app/shared/widgets/category_image_dialog.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 Future<String?> showVisualEditorImageAssetPicker({
   required BuildContext context,
@@ -80,8 +81,8 @@ class _ImageAssetPickerDialogState extends State<_ImageAssetPickerDialog> {
     return AlertDialog(
       title: Text(S.visualEditorImageLibraryTitle),
       content: SizedBox(
-        width: 680,
-        height: 560,
+        width: AppSizes.px680,
+        height: AppSizes.px560,
         child: Column(
           children: [
             TextField(
@@ -96,7 +97,7 @@ class _ImageAssetPickerDialogState extends State<_ImageAssetPickerDialog> {
               ),
               onChanged: (value) => setState(() => _filter = value.trim()),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSizes.px8),
             Expanded(
               child: FutureBuilder<List<VisualEditorImageAsset>>(
                 future: _assets,
@@ -152,10 +153,10 @@ class _ImageAssetPickerDialogState extends State<_ImageAssetPickerDialog> {
   Widget _assetTile(VisualEditorImageAsset asset) {
     return ListTile(
       leading: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         child: SizedBox(
-          width: 56,
-          height: 48,
+          width: AppSizes.px56,
+          height: AppSizes.px48,
           child: CachedNetworkImage(
             imageUrl: asset.imageUrl,
             fit: BoxFit.cover,

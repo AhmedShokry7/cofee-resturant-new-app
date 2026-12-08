@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 
@@ -102,7 +103,7 @@ class ProductCardPriceRow extends StatelessWidget {
         RecordActionBox(
           onTap: onMore,
           radiusEnd: true,
-          child: const CurrencyIcon(size: 14),
+          child: const CurrencyIcon(size: AppSizes.px14),
         ),
       ],
     );

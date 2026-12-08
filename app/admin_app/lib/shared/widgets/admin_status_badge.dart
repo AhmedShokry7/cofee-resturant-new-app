@@ -60,8 +60,8 @@ class AdminStatusBadge extends StatelessWidget {
             ),
             const SizedBox(width: AppSizes.px6),
             Container(
-              width: 5,
-              height: 5,
+              width: AppSizes.px5,
+              height: AppSizes.px5,
               decoration: BoxDecoration(
                 color: foreground,
                 borderRadius: BorderRadius.circular(AppRadius.xs),

@@ -172,14 +172,14 @@ class VisualEditorTokens {
     return [
       BoxShadow(
         color: isDark
-            ? Colors.black.withValues(alpha: 0.35)
+            ? AppColor.blackColor.withValues(alpha: 0.35)
             : const Color(0x1422332B),
         blurRadius: 18,
         offset: const Offset(0, 6),
       ),
       BoxShadow(
         color: isDark
-            ? Colors.black.withValues(alpha: 0.2)
+            ? AppColor.blackColor.withValues(alpha: 0.2)
             : const Color(0x0A22332B),
         blurRadius: 6,
         offset: const Offset(0, 2),
@@ -206,7 +206,7 @@ class VisualEditorTokens {
     return [
       BoxShadow(
         color: isDark
-            ? Colors.black.withValues(alpha: 0.3)
+            ? AppColor.blackColor.withValues(alpha: 0.3)
             : const Color(0x0C2C4C38),
         blurRadius: 10,
         offset: const Offset(0, 3),
@@ -219,7 +219,7 @@ class VisualEditorTokens {
     return [
       BoxShadow(
         color: isDark
-            ? Colors.black.withValues(alpha: 0.5)
+            ? AppColor.blackColor.withValues(alpha: 0.5)
             : const Color(0x1F22332D),
         blurRadius: 28,
         spreadRadius: 2,
@@ -227,7 +227,7 @@ class VisualEditorTokens {
       ),
       BoxShadow(
         color: isDark
-            ? Colors.black.withValues(alpha: 0.3)
+            ? AppColor.blackColor.withValues(alpha: 0.3)
             : const Color(0x0D22332D),
         blurRadius: 10,
         offset: const Offset(0, 4),

@@ -50,7 +50,7 @@ class ProductOptionGroupSection extends StatelessWidget {
     return AdminSectionCard(
       title: group.nameFor(AppLocale.instance.language),
       subtitle: '$type · $requirement',
-      leading: const AppIcon(AppIcons.layers01, size: 16),
+      leading: const AppIcon(AppIcons.layers01, size: AppSizes.px16),
       count: group.values.length,
       trailing: Tooltip(
         message: group.isAttached

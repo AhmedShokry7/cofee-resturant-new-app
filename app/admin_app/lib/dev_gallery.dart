@@ -17,6 +17,7 @@ import 'package:admin_app/shared/widgets/admin_filter_button.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_labeled_value.dart';
 import 'package:admin_app/shared/widgets/admin_metric_card.dart';
+import 'package:admin_app/shared/widgets/admin_master_detail_layout.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
 import 'package:admin_app/shared/widgets/admin_progress_bar.dart';
 import 'package:admin_app/shared/widgets/admin_read_only_hint.dart';
@@ -206,7 +207,7 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
       children: styles
           .map(
             (sample) => SizedBox(
-              width: 190,
+              width: AppSizes.px190,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -247,12 +248,12 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
   );
 
   Widget _swatch(String name, Color color) => SizedBox(
-    width: 150,
+    width: AppSizes.px150,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          height: 36,
+          height: AppSizes.px36,
           decoration: BoxDecoration(
             color: color,
             borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -352,7 +353,7 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       SizedBox(
-        width: 240,
+        width: AppSizes.px240,
         child: AdminSearchField(
           controller: TextEditingController(),
           onChanged: (_) {},
@@ -407,7 +408,7 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
     runSpacing: AppSpacing.sm,
     children: [
       SizedBox(
-        width: 260,
+        width: AppSizes.px260,
         child: AdminMetricCard(
           label: 'إجمالي الرواتب',
           value: '١١,٥٠٠',
@@ -418,7 +419,7 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
         ),
       ),
       SizedBox(
-        width: 260,
+        width: AppSizes.px260,
         child: AdminMetricCard(
           label: 'حضور اليوم',
           value: '١٤',
@@ -428,7 +429,7 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
         ),
       ),
       SizedBox(
-        width: 260,
+        width: AppSizes.px260,
         child: AdminMetricCard(
           label: 'غياب',
           value: '٠',
@@ -438,7 +439,7 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
         ),
       ),
       SizedBox(
-        width: 260,
+        width: AppSizes.px260,
         child: AdminMetricCard(
           label: 'مدمجة بسطر واحد',
           value: '١٤',
@@ -692,30 +693,24 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
     ],
   );
 
-  Widget _patternMasterDetail() => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      SizedBox(width: 260, child: AdminDirectoryPanel(child: _patternRows())),
-      const SizedBox(width: AppSpacing.md),
-      Expanded(
-        child: AdminDirectoryPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('لوحة التفاصيل', style: _style(AppFontSizes.size13)),
-              const SizedBox(height: AppSpacing.sm),
-              AdminLabeledValue(
-                label: 'الحالة',
-                child: AdminStatusBadge(
-                  label: 'معلّق',
-                  color: AppColor.adminWarning,
-                ),
-              ),
-            ],
+  Widget _patternMasterDetail() => AdminMasterDetailLayout(
+    listPane: AdminDirectoryPanel(child: _patternRows()),
+    detailPane: AdminDirectoryPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('لوحة التفاصيل', style: _style(AppFontSizes.size13)),
+          const SizedBox(height: AppSpacing.sm),
+          AdminLabeledValue(
+            label: 'الحالة',
+            child: AdminStatusBadge(
+              label: 'معلّق',
+              color: AppColor.adminWarning,
+            ),
           ),
-        ),
+        ],
       ),
-    ],
+    ),
   );
 }
 

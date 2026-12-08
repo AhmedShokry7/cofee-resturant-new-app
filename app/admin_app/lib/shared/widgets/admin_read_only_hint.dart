@@ -26,7 +26,11 @@ class AdminReadOnlyHint extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppIcon(AppIcons.password, size: 14, color: adminMutedColor(theme)),
+          AppIcon(
+            AppIcons.password,
+            size: AppSizes.px14,
+            color: adminMutedColor(theme),
+          ),
           const SizedBox(width: AppSizes.px6),
           Expanded(
             child: Text(

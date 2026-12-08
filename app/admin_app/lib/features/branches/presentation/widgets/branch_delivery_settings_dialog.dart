@@ -333,8 +333,8 @@ class _DialogHeader extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 48,
-            height: 48,
+            width: AppSizes.px48,
+            height: AppSizes.px48,
             decoration: BoxDecoration(
               color: AppColor.primaryColor,
               borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -492,8 +492,8 @@ class _ZoneCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: AppSizes.px44,
+            height: AppSizes.px44,
             decoration: BoxDecoration(
               color: AppColor.primaryColor.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(AppRadius.md),
@@ -590,7 +590,7 @@ class _Detail extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icon, size: 15, color: AppColor.greyColor),
+      Icon(icon, size: AppSizes.px15, color: AppColor.greyColor),
       const SizedBox(width: AppSizes.px4),
       Text(
         money == null ? text : '$text:',
@@ -604,7 +604,7 @@ class _Detail extends StatelessWidget {
               ?.copyWith(fontWeight: AppFontWeights.semiBold),
         ),
         const SizedBox(width: AppSizes.px4),
-        const CurrencyIcon(size: 12),
+        const CurrencyIcon(size: AppSizes.px12),
       ],
     ],
   );
@@ -651,15 +651,15 @@ class _EmptyZones extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 76,
-            height: 76,
+            width: AppSizes.px76,
+            height: AppSizes.px76,
             decoration: BoxDecoration(
               color: AppColor.primaryColor.withValues(alpha: 0.08),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.delivery_dining,
-              size: 38,
+              size: AppSizes.px38,
               color: AppColor.primaryColor,
             ),
           ),

@@ -308,9 +308,9 @@ class _LoadingRow extends StatelessWidget {
     return Row(
       children: [
         const SizedBox(
-          width: 16,
-          height: 16,
-          child: CircularProgressIndicator(strokeWidth: 2),
+          width: AppSizes.px16,
+          height: AppSizes.px16,
+          child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
         ),
         const SizedBox(width: AppSizes.px8),
         Text(

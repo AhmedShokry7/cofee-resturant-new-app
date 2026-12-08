@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_color.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 /// Opens the same HSV palette used by Theme Studio and returns the confirmed
 /// color as an RGB hex value. Dismissing the dialog leaves the property intact.
@@ -22,7 +23,7 @@ Future<String?> showVisualEditorColorPicker({
           scrollable: true,
           title: Text(S.visualEditorPickColor),
           content: SizedBox(
-            width: 320,
+            width: AppSizes.px320,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -44,21 +45,21 @@ Future<String?> showVisualEditorColorPicker({
                     portraitOnly: true,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSizes.px12),
                 Row(
                   children: [
                     Container(
-                      width: 28,
-                      height: 28,
+                      width: AppSizes.px28,
+                      height: AppSizes.px28,
                       decoration: BoxDecoration(
                         color: selectedColor,
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         border: Border.all(
                           color: Theme.of(context).dividerColor,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSizes.px8),
                     SelectableText(hex),
                   ],
                 ),

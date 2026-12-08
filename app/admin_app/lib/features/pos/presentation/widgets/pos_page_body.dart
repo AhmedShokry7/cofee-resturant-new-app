@@ -297,7 +297,7 @@ class _BranchPicker extends StatelessWidget {
                   child: option.id == branch.id
                       ? const AppIcon(
                           AppIcons.tick01,
-                          size: 15,
+                          size: AppSizes.px15,
                           color: AppColor.adminAccent,
                         )
                       : null,
@@ -364,7 +364,7 @@ class _ShiftButton extends StatelessWidget {
         onTap: onPressed,
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 240),
+          constraints: const BoxConstraints(maxWidth: AppSizes.px240),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.xs,
@@ -383,7 +383,7 @@ class _ShiftButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppIcon(AppIcons.cashier, size: 17, color: accent),
+              AppIcon(AppIcons.cashier, size: AppSizes.px17, color: accent),
               const SizedBox(width: AppSizes.px8),
               Flexible(
                 child: Column(
@@ -413,7 +413,7 @@ class _ShiftButton extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppSizes.px4),
-                        CurrencyIcon(size: 10, color: muted),
+                        CurrencyIcon(size: AppSizes.px10, color: muted),
                         Flexible(
                           child: Text(
                             ' • ${S.posShiftSince(posClock(shift.openedAt))}',
@@ -471,8 +471,8 @@ class _CartBar extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: AppSizes.px38,
+                height: AppSizes.px38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: adminFlagBackground(
@@ -484,7 +484,7 @@ class _CartBar extends StatelessWidget {
                 ),
                 child: AppIcon(
                   AppIcons.shoppingBag01,
-                  size: 18,
+                  size: AppSizes.px18,
                   color: adminFlagForeground(theme, AppColor.adminAccent),
                 ),
               ),
@@ -521,7 +521,7 @@ class _CartBar extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppSizes.px4),
-                        const CurrencyIcon(size: 12),
+                        const CurrencyIcon(size: AppSizes.px12),
                       ],
                     ),
                   ],

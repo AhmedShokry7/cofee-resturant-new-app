@@ -256,7 +256,7 @@ class _SetupBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppIcon(AppIcons.alert, size: 16, color: foreground),
+          AppIcon(AppIcons.alert, size: AppSizes.px16, color: foreground),
           const SizedBox(width: AppSizes.px8),
           Expanded(
             child: Column(

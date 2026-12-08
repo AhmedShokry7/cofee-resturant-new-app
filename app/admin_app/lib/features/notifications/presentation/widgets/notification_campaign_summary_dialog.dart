@@ -38,7 +38,7 @@ class _CampaignSummaryDialog extends StatelessWidget {
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: 640,
+          maxWidth: AppSizes.px640,
           maxHeight: screen.height * .86,
         ),
         child: Column(

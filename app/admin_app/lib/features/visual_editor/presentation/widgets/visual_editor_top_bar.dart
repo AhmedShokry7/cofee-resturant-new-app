@@ -10,6 +10,7 @@ import 'package:admin_app/features/visual_editor/presentation/widgets/preview_di
 import 'package:admin_app/features/visual_editor/presentation/widgets/preview_panel.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_theme_tokens.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_toolbar.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 
 /// الشريط العلوي الاحترافي للمحرر المرئي المطابق تماماً للصورة المرجعية.
 ///
@@ -76,7 +77,9 @@ class VisualEditorTopBar extends StatelessWidget {
         border: Border(bottom: BorderSide(color: borderColor, width: 1.0)),
         boxShadow: [
           BoxShadow(
-            color: dark ? Colors.black.withAlpha(60) : const Color(0x06000000),
+            color: dark
+                ? AppColor.blackColor.withAlpha(60)
+                : AppColor.inkWashFaint,
             blurRadius: 4,
             offset: const Offset(0, 1.5),
           ),
@@ -96,14 +99,22 @@ class VisualEditorTopBar extends StatelessWidget {
             _buildToolActionButtons(context, dark, textMuted),
 
             const SizedBox(width: AppSpacing.md),
-            Container(width: 1, height: 24, color: borderColor),
+            Container(
+              width: AppSizes.px1,
+              height: AppSizes.px24,
+              color: borderColor,
+            ),
             const SizedBox(width: AppSpacing.md),
 
             // 2. الجانب الأوسط: أدوات العرض والتكبير وحالة الحفظ
             _buildDeviceAndZoomGroup(context, dark, textMuted, textPrimary),
 
             const SizedBox(width: AppSpacing.md),
-            Container(width: 1, height: 24, color: borderColor),
+            Container(
+              width: AppSizes.px1,
+              height: AppSizes.px24,
+              color: borderColor,
+            ),
             const SizedBox(width: AppSpacing.md),
 
             // 3. الجانب الأيسر: لغة ومظهر تطبيق العميل داخل المعاينة فقط
@@ -124,8 +135,8 @@ class VisualEditorTopBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 32,
-          height: 32,
+          width: AppSizes.px32,
+          height: AppSizes.px32,
           decoration: BoxDecoration(
             color: VisualEditorTokens.secondaryCoffeeLight,
             borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
@@ -138,7 +149,7 @@ class VisualEditorTopBar extends StatelessWidget {
             child: Icon(
               Icons.coffee_rounded,
               color: VisualEditorTokens.secondaryCoffeeBrown,
-              size: 18,
+              size: AppSizes.px18,
             ),
           ),
         ),
@@ -150,16 +161,20 @@ class VisualEditorTopBar extends StatelessWidget {
             Text(
               S.visualEditor,
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: AppFontSizes.size13_5,
                 fontWeight: AppFontWeights.bold,
                 color: textPrimary,
                 height: 1.1,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSizes.px2),
             Text(
               'تصميم تطبيق العميل',
-              style: TextStyle(fontSize: 10, color: textMuted, height: 1.1),
+              style: TextStyle(
+                fontSize: AppFontSizes.size10,
+                color: textMuted,
+                height: 1.1,
+              ),
             ),
           ],
         ),
@@ -278,7 +293,7 @@ class VisualEditorTopBar extends StatelessWidget {
           child: Text(
             'الجهاز والمعاينة',
             style: TextStyle(
-              fontSize: 10,
+              fontSize: AppFontSizes.size10,
               fontWeight: AppFontWeights.semiBold,
               color: textMuted,
             ),
@@ -310,7 +325,7 @@ class VisualEditorTopBar extends StatelessWidget {
             onTap: onFitToScreen,
             borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
             child: Container(
-              padding: const EdgeInsets.all(5),
+              padding: const EdgeInsets.all(AppSpacing.xs),
               decoration: BoxDecoration(
                 color: dark
                     ? VisualEditorTokens.darkSurfaceSecondary
@@ -325,7 +340,7 @@ class VisualEditorTopBar extends StatelessWidget {
               ),
               child: Icon(
                 Icons.fit_screen_outlined,
-                size: 14,
+                size: AppSizes.px14,
                 color: textMuted,
               ),
             ),
@@ -376,7 +391,10 @@ class VisualEditorTopBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
           decoration: BoxDecoration(
             color: statusColor.withAlpha(dark ? 45 : 18),
             borderRadius: BorderRadius.circular(VisualEditorTokens.radiusXl),
@@ -385,12 +403,12 @@ class VisualEditorTopBar extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(statusIcon, size: 12, color: statusColor),
-              const SizedBox(width: 4),
+              Icon(statusIcon, size: AppSizes.px12, color: statusColor),
+              const SizedBox(width: AppSizes.px4),
               Text(
                 statusText,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: AppFontSizes.size10,
                   fontWeight: AppFontWeights.medium,
                   color: statusColor,
                 ),
@@ -398,7 +416,7 @@ class VisualEditorTopBar extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: AppSizes.px4),
         EditorConnectionStatus(
           connection: state.previewConnection,
           reason: state.previewStatusMessage,
@@ -427,7 +445,10 @@ class VisualEditorTopBar extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
           decoration: BoxDecoration(
             color: isActive
                 ? (dark
@@ -449,16 +470,16 @@ class VisualEditorTopBar extends StatelessWidget {
             children: [
               Icon(
                 icon,
-                size: 13,
+                size: AppSizes.px13,
                 color: isActive
                     ? VisualEditorTokens.primaryOliveGreen
                     : VisualEditorTokens.text(context),
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: AppSizes.px5),
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: AppFontSizes.size11,
                   fontWeight: isActive
                       ? AppFontWeights.bold
                       : AppFontWeights.medium,

@@ -86,7 +86,7 @@ class AdminRingPainter extends CustomPainter {
       tip + const Offset(0, 1),
       knob,
       Paint()
-        ..color = const Color(0x33000000)
+        ..color = AppColor.black20
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
     );
     canvas.drawCircle(tip, knob, Paint()..color = AppColor.whiteColor);

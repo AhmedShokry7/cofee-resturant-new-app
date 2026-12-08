@@ -95,7 +95,7 @@ class _PosReceiptDialogState extends State<_PosReceiptDialog> {
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: 520,
+          maxWidth: AppSizes.px520,
           maxHeight: MediaQuery.sizeOf(context).height * .9,
         ),
         child: Column(
@@ -189,13 +189,13 @@ class _PosReceiptDialogState extends State<_PosReceiptDialog> {
                                 width: AppSizes.px16,
                                 height: AppSizes.px16,
                                 child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                                  strokeWidth: AppSizes.px2,
                                   color: AppColor.whiteColor,
                                 ),
                               )
                             : const AppIcon(
                                 AppIcons.printer,
-                                size: 16,
+                                size: AppSizes.px16,
                                 color: AppColor.whiteColor,
                               ),
                         label: Text(
@@ -244,8 +244,8 @@ class _SuccessBanner extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: AppSizes.px40,
+            height: AppSizes.px40,
             alignment: Alignment.center,
             decoration: const BoxDecoration(
               color: AppColor.trendPositive,
@@ -253,7 +253,7 @@ class _SuccessBanner extends StatelessWidget {
             ),
             child: const AppIcon(
               AppIcons.tick02,
-              size: 20,
+              size: AppSizes.px20,
               color: AppColor.whiteColor,
             ),
           ),
@@ -286,7 +286,7 @@ class _SuccessBanner extends StatelessWidget {
                   children: [
                     AppIcon(
                       AppIcons.chefHat,
-                      size: 13,
+                      size: AppSizes.px13,
                       color: adminFlagForeground(theme, AppColor.trendPositive),
                     ),
                     const SizedBox(width: AppSizes.px6),
@@ -343,8 +343,8 @@ class _DetailGrid extends StatelessWidget {
       builder: (context, constraints) {
         final width = (constraints.maxWidth - 8) / 2;
         return Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
           children: [
             for (final field in fields)
               SizedBox(
@@ -417,7 +417,7 @@ class _DetailField extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSizes.px4),
-                CurrencyIcon(size: 12, color: adminBodyColor(theme)),
+                CurrencyIcon(size: AppSizes.px12, color: adminBodyColor(theme)),
               ],
             )
           else
@@ -504,7 +504,7 @@ class _ReceiptLineTile extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          constraints: const BoxConstraints(minWidth: 24),
+          constraints: const BoxConstraints(minWidth: AppSizes.px24),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.xs,
             vertical: AppSpacing.xxs,
@@ -582,7 +582,7 @@ class _ReceiptLineTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSizes.px4),
-              CurrencyIcon(size: 12, color: adminBodyColor(theme)),
+              CurrencyIcon(size: AppSizes.px12, color: adminBodyColor(theme)),
             ],
           ),
         ),
@@ -685,7 +685,7 @@ class _TotalsCard extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSizes.px4),
                     CurrencyIcon(
-                      size: 20,
+                      size: AppSizes.px20,
                       color: adminFlagForeground(theme, AppColor.adminAccent),
                     ),
                   ],
@@ -727,7 +727,7 @@ class _TaxInvoiceCard extends StatelessWidget {
           children: [
             AppIcon(
               AppIcons.alert,
-              size: 16,
+              size: AppSizes.px16,
               color: adminFlagForeground(theme, AppColor.adminWarning),
             ),
             const SizedBox(width: AppSizes.px8),
@@ -803,7 +803,7 @@ class _TaxInvoiceCard extends StatelessWidget {
             children: [
               AppIcon(
                 AppIcons.qrCode,
-                size: 16,
+                size: AppSizes.px16,
                 color: adminFlagForeground(theme, AppColor.adminAccent),
               ),
               const SizedBox(width: AppSizes.px6),
@@ -908,7 +908,7 @@ class _AmountRow extends StatelessWidget {
               ),
               const SizedBox(width: AppSizes.px4),
               CurrencyIcon(
-                size: 12,
+                size: AppSizes.px12,
                 color: valueColor ?? adminBodyColor(theme),
               ),
             ],

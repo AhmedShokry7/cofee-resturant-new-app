@@ -51,6 +51,27 @@ class AppearancePage extends StatelessWidget {
             ListenableBuilder(
               listenable: AppTheme.instance,
               builder: (context, _) => AdminSectionCard(
+                title: S.appearanceDensityTitle,
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    for (final density in AppDensity.values)
+                      _ChoiceTile(
+                        key: ValueKey('density-${density.name}'),
+                        icon: _densityIcon(density),
+                        label: _densityLabel(density),
+                        selected: AppTheme.instance.density == density,
+                        onTap: () => AppTheme.instance.setDensity(density),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            ListenableBuilder(
+              listenable: AppTheme.instance,
+              builder: (context, _) => AdminSectionCard(
                 title: S.appearanceFontTitle,
                 child: Column(
                   children: [
@@ -80,6 +101,18 @@ class AppearancePage extends StatelessWidget {
     AppThemeMode.dark => S.themeDark,
   };
 
+  static String _densityLabel(AppDensity density) => switch (density) {
+    AppDensity.compact => S.densityCompact,
+    AppDensity.standard => S.densityStandard,
+    AppDensity.comfortable => S.densityComfortable,
+  };
+
+  static IconData _densityIcon(AppDensity density) => switch (density) {
+    AppDensity.compact => AppIcons.layers01,
+    AppDensity.standard => AppIcons.gridView,
+    AppDensity.comfortable => AppIcons.dashboardSquare01,
+  };
+
   static IconData _modeIcon(AppThemeMode mode) => switch (mode) {
     AppThemeMode.system => AppIcons.smartPhone01,
     AppThemeMode.light => AppIcons.sun03,
@@ -107,21 +140,27 @@ class _ChoiceTile extends StatelessWidget {
     return _TileFrame(
       selected: selected,
       onTap: onTap,
-      width: 160,
+      width: AppDimensions.appearanceChoiceWidth,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           AppIcon(
             icon,
-            size: 18,
-            color: selected ? AppColor.adminAccent : adminMutedColor(theme),
+            size: AppSizes.px18,
+            color: selected
+                ? theme.colorScheme.primary
+                : adminMutedColor(theme),
           ),
           const SizedBox(width: AppSpacing.sm),
-          Text(
-            label,
-            style: TextStyle(
-              fontWeight: AppFontWeights.semiBold,
-              color: adminHeadingColor(theme),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: AppFontWeights.semiBold,
+                color: adminHeadingColor(theme),
+              ),
             ),
           ),
         ],
@@ -176,7 +215,7 @@ class _FontTile extends StatelessWidget {
           if (selected)
             const AppIcon(
               AppIcons.checkmarkCircle01,
-              size: 20,
+              size: AppSizes.px20,
               color: AppColor.adminAccent,
             ),
         ],
@@ -208,7 +247,7 @@ class _TileFrame extends StatelessWidget {
         color: selected
             ? (dark
                   ? adminTintedSurfaceColor(theme)
-                  : AppColor.adminAccentSurface)
+                  : theme.colorScheme.primaryContainer)
             : Colors.transparent,
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: InkWell(
@@ -223,7 +262,7 @@ class _TileFrame extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(
                 color: selected
-                    ? AppColor.adminAccent
+                    ? theme.colorScheme.primary
                     : adminControlBorderColor(theme),
                 width: selected ? 1.5 : 1,
               ),

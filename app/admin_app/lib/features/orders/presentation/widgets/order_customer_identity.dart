@@ -20,7 +20,7 @@ class OrderCustomerIdentity extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        AdminAvatarImage(url: avatarUrl, size: 44),
+        AdminAvatarImage(url: avatarUrl, size: AppSizes.px44),
         const SizedBox(width: AppSizes.px10),
         Expanded(
           child: Text(

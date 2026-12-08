@@ -78,7 +78,10 @@ class _HrEmployeeFileDialogState extends State<HrEmployeeFileDialog> {
       insetPadding: const EdgeInsets.all(AppSpacing.md),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 940, maxHeight: height),
+        constraints: BoxConstraints(
+          maxWidth: AppSizes.px940,
+          maxHeight: height,
+        ),
         child: BlocProvider<HrEmployeeCubit>.value(
           value: _cubit,
           child: BlocBuilder<HrEmployeeCubit, HrEmployeeState>(
@@ -272,7 +275,7 @@ Widget _employment(
         child: FilledButton.icon(
           key: const Key('hr-employment-edit'),
           onPressed: onEdit,
-          icon: const AppIcon(AppIcons.edit01, size: 16),
+          icon: const AppIcon(AppIcons.edit01, size: AppSizes.px16),
           label: Text(HrEmployeeStrings.editEmployment),
         ),
       ),
@@ -309,7 +312,7 @@ Widget _organization(
         alignment: AlignmentDirectional.centerEnd,
         child: OutlinedButton.icon(
           onPressed: onEdit,
-          icon: const AppIcon(AppIcons.edit01, size: 16),
+          icon: const AppIcon(AppIcons.edit01, size: AppSizes.px16),
           label: Text(HrEmployeeStrings.editEmployment),
         ),
       ),
@@ -497,7 +500,7 @@ Widget _item(String label, Object? value) => Padding(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       SizedBox(
-        width: 180,
+        width: AppSizes.px180,
         child: Text(
           label,
           style: const TextStyle(

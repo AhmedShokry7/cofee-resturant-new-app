@@ -52,7 +52,7 @@ class AdminFeaturePlaceholder extends StatelessWidget {
                         ),
                         child: Icon(
                           destination.icon,
-                          size: 36,
+                          size: AppSizes.px36,
                           color: AppColor.primaryColor,
                         ),
                       ),

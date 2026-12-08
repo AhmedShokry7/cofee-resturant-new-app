@@ -501,7 +501,7 @@ class _PropertySection extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: AppFontSizes.size11_5,
                 fontWeight: AppFontWeights.semiBold,
                 color: dark ? AppColor.darkText : AppColor.adminHeading,
               ),
@@ -576,7 +576,7 @@ class _ExtraPropsGroup extends StatelessWidget {
                     color: body,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSizes.px4),
                 _ExtraPropField(
                   propKey: entry.key,
                   value: entry.value,
@@ -653,7 +653,7 @@ class _ExtraPropFieldState extends State<_ExtraPropField> {
           propertyKey: widget.propKey,
           value: v,
         ),
-        activeThumbColor: const Color(0xFF5A6A3A),
+        activeThumbColor: AppColor.primaryColor,
       );
     }
     // رقمي
@@ -673,7 +673,7 @@ class _ExtraPropFieldState extends State<_ExtraPropField> {
         },
         decoration: _inputDecoration(widget.dark),
         style: TextStyle(
-          fontSize: 12,
+          fontSize: AppFontSizes.size12,
           color: widget.dark ? AppColor.darkText : AppColor.adminBody,
         ),
       );
@@ -688,7 +688,7 @@ class _ExtraPropFieldState extends State<_ExtraPropField> {
       ),
       decoration: _inputDecoration(widget.dark),
       style: TextStyle(
-        fontSize: 12,
+        fontSize: AppFontSizes.size12,
         color: widget.dark ? AppColor.darkText : AppColor.adminBody,
       ),
     );
@@ -696,7 +696,10 @@ class _ExtraPropFieldState extends State<_ExtraPropField> {
 
   InputDecoration _inputDecoration(bool dark) => InputDecoration(
     isDense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    contentPadding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.sm,
+      vertical: AppSpacing.sm,
+    ),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.sm),
       borderSide: BorderSide(
@@ -711,10 +714,12 @@ class _ExtraPropFieldState extends State<_ExtraPropField> {
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      borderSide: const BorderSide(color: Color(0xFF5A6A3A)),
+      borderSide: const BorderSide(color: AppColor.primaryColor),
     ),
     filled: true,
-    fillColor: dark ? AppColor.darkSurfaceContainer : const Color(0xFFF9F7F4),
+    fillColor: dark
+        ? AppColor.darkSurfaceContainer
+        : VisualEditorTokens.bgWarmOffWhite,
   );
 }
 
@@ -1076,8 +1081,8 @@ class _BannerDraftControlsState extends State<_BannerDraftControls> {
             child: Row(
               children: [
                 Container(
-                  width: 24,
-                  height: 24,
+                  width: AppSizes.px24,
+                  height: AppSizes.px24,
                   decoration: BoxDecoration(
                     color: VisualEditorTokens.accentSurface(context),
                     borderRadius: BorderRadius.circular(
@@ -1086,16 +1091,16 @@ class _BannerDraftControlsState extends State<_BannerDraftControls> {
                   ),
                   child: Icon(
                     AppIcons.promotion,
-                    size: 14,
+                    size: AppSizes.px14,
                     color: AppColor.primaryColor,
                   ),
                 ),
-                const SizedBox(width: 7),
+                const SizedBox(width: AppSizes.px7),
                 Expanded(
                   child: Text(
                     S.banners,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: AppFontSizes.size12_5,
                       fontWeight: AppFontWeights.semiBold,
                       color: VisualEditorTokens.text(context),
                     ),
@@ -1103,8 +1108,8 @@ class _BannerDraftControlsState extends State<_BannerDraftControls> {
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xxs,
                   ),
                   decoration: BoxDecoration(
                     color: VisualEditorTokens.surfaceSecondary(context),
@@ -1118,7 +1123,7 @@ class _BannerDraftControlsState extends State<_BannerDraftControls> {
                   child: Text(
                     '$count/10',
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: AppFontSizes.size10,
                       fontWeight: AppFontWeights.medium,
                       color: muted,
                     ),
@@ -1172,7 +1177,7 @@ class _BannerDraftControlsState extends State<_BannerDraftControls> {
               child: Center(
                 child: SizedBox.square(
                   dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
                 ),
               ),
             ),
@@ -1222,7 +1227,7 @@ class _BannerDraftControlsState extends State<_BannerDraftControls> {
                     },
               borderRadius: BorderRadius.circular(VisualEditorTokens.radiusMd),
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 9),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(
                     VisualEditorTokens.radiusMd,
@@ -1236,10 +1241,10 @@ class _BannerDraftControlsState extends State<_BannerDraftControls> {
                   children: [
                     Icon(
                       AppIcons.add01,
-                      size: 15,
+                      size: AppSizes.px15,
                       color: count >= 10 ? muted : AppColor.primaryColor,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSizes.px6),
                     Text(
                       count >= 10
                           ? (AppLocale.instance.isArabic
@@ -1247,7 +1252,7 @@ class _BannerDraftControlsState extends State<_BannerDraftControls> {
                                 : 'Maximum 10 banners')
                           : S.addBanner,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppFontSizes.size11_5,
                         fontWeight: AppFontWeights.semiBold,
                         color: count >= 10 ? muted : AppColor.primaryColor,
                       ),
@@ -1333,8 +1338,8 @@ class _BannerDraftItem extends StatelessWidget {
                         VisualEditorTokens.radiusSm,
                       ),
                       child: SizedBox(
-                        width: 64,
-                        height: 64,
+                        width: AppSizes.px64,
+                        height: AppSizes.px64,
                         child: hasImage
                             ? CachedNetworkImage(
                                 imageUrl: imageUrl,
@@ -1348,13 +1353,13 @@ class _BannerDraftItem extends StatelessWidget {
                     if (uploading)
                       Positioned.fill(
                         child: ColoredBox(
-                          color: Colors.black.withValues(alpha: 0.4),
+                          color: AppColor.blackColor.withValues(alpha: 0.4),
                           child: const Center(
                             child: SizedBox.square(
                               dimension: 18,
                               child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
+                                strokeWidth: AppSizes.px2,
+                                color: AppColor.whiteColor,
                               ),
                             ),
                           ),
@@ -1374,7 +1379,7 @@ class _BannerDraftItem extends StatelessWidget {
                           child: Text(
                             '${S.banners} ${index + 1}',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: AppFontSizes.size12,
                               fontWeight: AppFontWeights.semiBold,
                               color: body,
                             ),
@@ -1386,17 +1391,17 @@ class _BannerDraftItem extends StatelessWidget {
                             VisualEditorTokens.radiusSm,
                           ),
                           child: Padding(
-                            padding: const EdgeInsets.all(3),
+                            padding: const EdgeInsets.all(AppSpacing.xxs),
                             child: Icon(
                               AppIcons.delete01,
-                              size: 15,
+                              size: AppSizes.px15,
                               color: muted,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSizes.px4),
                     Text(
                       hasImage
                           ? (AppLocale.instance.isArabic
@@ -1405,7 +1410,10 @@ class _BannerDraftItem extends StatelessWidget {
                           : (AppLocale.instance.isArabic
                                 ? 'لا صورة بعد — انقر المربع لرفعها'
                                 : 'No image yet — tap to upload'),
-                      style: TextStyle(fontSize: 10, color: muted),
+                      style: TextStyle(
+                        fontSize: AppFontSizes.size10,
+                        color: muted,
+                      ),
                     ),
                   ],
                 ),
@@ -1427,7 +1435,7 @@ class _BannerDraftItem extends StatelessWidget {
                 ? targetType
                 : 'none',
             isDense: true,
-            style: TextStyle(fontSize: 12, color: body),
+            style: TextStyle(fontSize: AppFontSizes.size12, color: body),
             decoration: _targetDecoration(context, S.targetType),
             items: [
               DropdownMenuItem(value: 'none', child: Text(S.none)),
@@ -1467,7 +1475,10 @@ class _BannerDraftItem extends StatelessWidget {
                       ),
                       initialValue: ids.contains(targetId) ? targetId : null,
                       isDense: true,
-                      style: TextStyle(fontSize: 12, color: body),
+                      style: TextStyle(
+                        fontSize: AppFontSizes.size12,
+                        color: body,
+                      ),
                       decoration: _targetDecoration(
                         context,
                         targetType == 'category'
@@ -1495,7 +1506,7 @@ class _BannerDraftItem extends StatelessWidget {
                     TextFormField(
                       key: ValueKey('banner-target-id-$targetId'),
                       initialValue: targetId,
-                      style: const TextStyle(fontSize: 12),
+                      style: const TextStyle(fontSize: AppFontSizes.size12),
                       decoration: _targetDecoration(
                         context,
                         AppLocale.instance.isArabic
@@ -1514,7 +1525,7 @@ class _BannerDraftItem extends StatelessWidget {
             TextFormField(
               key: ValueKey('banner-target-url-$targetUrl'),
               initialValue: targetUrl,
-              style: const TextStyle(fontSize: 12),
+              style: const TextStyle(fontSize: AppFontSizes.size12),
               decoration: _targetDecoration(context, S.targetUrl),
               onChanged: onTargetUrlChanged,
             ),
@@ -1527,20 +1538,25 @@ class _BannerDraftItem extends StatelessWidget {
   Widget _uploadPlaceholder(BuildContext context, bool dark, Color muted) =>
       ColoredBox(
         color: VisualEditorTokens.surfaceSecondary(context),
-        child: Center(child: Icon(AppIcons.upload01, size: 18, color: muted)),
+        child: Center(
+          child: Icon(AppIcons.upload01, size: AppSizes.px18, color: muted),
+        ),
       );
 
   InputDecoration _targetDecoration(BuildContext context, String label) =>
       InputDecoration(
         labelText: label,
         labelStyle: TextStyle(
-          fontSize: 11,
+          fontSize: AppFontSizes.size11,
           color: VisualEditorTokens.textMuted(context),
         ),
         isDense: true,
         filled: true,
         fillColor: VisualEditorTokens.surfaceSecondary(context),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.sm,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
           borderSide: BorderSide(color: VisualEditorTokens.border(context)),
@@ -1579,12 +1595,12 @@ class _BannerBehaviorRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 13, color: muted),
-          const SizedBox(width: 7),
+          Icon(icon, size: AppSizes.px13, color: muted),
+          const SizedBox(width: AppSizes.px7),
           Expanded(
             child: Text(
               label,
-              style: TextStyle(fontSize: 11.5, color: muted),
+              style: TextStyle(fontSize: AppFontSizes.size11_5, color: muted),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1592,7 +1608,7 @@ class _BannerBehaviorRow extends StatelessWidget {
           Switch(
             value: value,
             activeTrackColor: AppColor.primaryColor,
-            activeThumbColor: Colors.white,
+            activeThumbColor: AppColor.whiteColor,
             onChanged: onChanged,
           ),
         ],
@@ -1639,9 +1655,9 @@ class _PropertyGroup extends StatelessWidget {
         if (groupLabel != null) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              0,
+              AppSpacing.none,
               AppSpacing.sm,
-              0,
+              AppSpacing.none,
               AppSpacing.xs,
             ),
             child: _GroupLabel(label: groupLabel!),
@@ -1908,10 +1924,10 @@ class _PropertyField extends StatelessWidget {
                     onTap: onReset,
                     borderRadius: BorderRadius.circular(AppRadius.xs),
                     child: Padding(
-                      padding: const EdgeInsets.all(2),
+                      padding: const EdgeInsets.all(AppSpacing.xxs),
                       child: Icon(
                         AppIcons.refresh,
-                        size: 12,
+                        size: AppSizes.px12,
                         color: Theme.of(context).brightness == Brightness.dark
                             ? AppColor.darkTextSecondary
                             : AppColor.adminMuted,
@@ -2200,8 +2216,12 @@ class _BilingualPropertyFieldState extends State<_BilingualPropertyField> {
                     ),
                     borderRadius: BorderRadius.circular(AppRadius.xs),
                     child: Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: Icon(AppIcons.refresh, size: 12, color: muted),
+                      padding: const EdgeInsets.all(AppSpacing.xxs),
+                      child: Icon(
+                        AppIcons.refresh,
+                        size: AppSizes.px12,
+                        color: muted,
+                      ),
                     ),
                   ),
                 ),
@@ -2251,7 +2271,7 @@ class _BilingualPropertyFieldState extends State<_BilingualPropertyField> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.xs,
-                  vertical: 2,
+                  vertical: AppSpacing.xxs,
                 ),
                 child: Text(
                   _separate
@@ -2518,7 +2538,7 @@ class _ColorInputState extends State<_ColorInput> {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final color = _parseColor(widget.value) ?? Colors.white;
+    final color = _parseColor(widget.value) ?? AppColor.whiteColor;
     return Row(
       children: [
         Semantics(
@@ -2530,8 +2550,8 @@ class _ColorInputState extends State<_ColorInput> {
               onTap: () => _showPicker(context, color),
               borderRadius: BorderRadius.circular(AppRadius.sm),
               child: Container(
-                width: 42,
-                height: 38,
+                width: AppSizes.px42,
+                height: AppSizes.px38,
                 decoration: BoxDecoration(
                   color: color,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -2543,7 +2563,7 @@ class _ColorInputState extends State<_ColorInput> {
                 ),
                 child: Icon(
                   AppIcons.paintBrush,
-                  size: 18,
+                  size: AppSizes.px18,
                   color: color.computeLuminance() > 0.5
                       ? AppColor.adminBody
                       : AppColor.whiteColor,
@@ -2711,7 +2731,7 @@ class _SplashColorInputState extends State<_SplashColorInput> {
 
   @override
   Widget build(BuildContext context) {
-    final color = _parseSplashColor(widget.value) ?? Colors.white;
+    final color = _parseSplashColor(widget.value) ?? AppColor.whiteColor;
     return Row(
       children: [
         Semantics(
@@ -2723,8 +2743,8 @@ class _SplashColorInputState extends State<_SplashColorInput> {
               onTap: () => _showPicker(context, color),
               borderRadius: BorderRadius.circular(AppRadius.sm),
               child: Container(
-                width: 42,
-                height: 38,
+                width: AppSizes.px42,
+                height: AppSizes.px38,
                 decoration: BoxDecoration(
                   color: color,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -2736,7 +2756,7 @@ class _SplashColorInputState extends State<_SplashColorInput> {
                 ),
                 child: Icon(
                   AppIcons.paintBrush,
-                  size: 18,
+                  size: AppSizes.px18,
                   color: color.computeLuminance() > 0.5
                       ? AppColor.adminBody
                       : AppColor.whiteColor,
@@ -2748,7 +2768,7 @@ class _SplashColorInputState extends State<_SplashColorInput> {
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: SizedBox(
-            height: 38,
+            height: AppSizes.px38,
             child: TextField(
               key: ValueKey('${widget.pickerKey}-hex'),
               controller: _controller,
@@ -2887,7 +2907,7 @@ class _SplashImageInputState extends State<_SplashImageInput> {
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.sm),
           child: SizedBox(
-            height: 150,
+            height: AppSizes.px150,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -2953,7 +2973,7 @@ class _SplashImageInputState extends State<_SplashImageInput> {
               onPressed: () => widget.onVisibilityChanged(!widget.imageVisible),
               icon: Icon(
                 widget.imageVisible ? AppIcons.eyeOff : AppIcons.eye,
-                size: 14,
+                size: AppSizes.px14,
               ),
               label: Text(
                 widget.imageVisible
@@ -2983,24 +3003,24 @@ class _SplashImageInputState extends State<_SplashImageInput> {
               setState(() => _error = null);
               widget.onChanged('');
             },
-            icon: Icon(AppIcons.remove01, size: 14),
+            icon: Icon(AppIcons.remove01, size: AppSizes.px14),
             label: Text(widget.clearLabel),
           ),
         if (widget.browseImages != null)
           OutlinedButton.icon(
             onPressed: _uploading ? null : _browse,
-            icon: const Icon(AppIcons.image01, size: 14),
+            icon: const Icon(AppIcons.image01, size: AppSizes.px14),
             label: Text(S.visualEditorImageLibrary),
           ),
         OutlinedButton.icon(
           onPressed: _uploading ? null : _upload,
           icon: _uploading
               ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  width: AppSizes.px14,
+                  height: AppSizes.px14,
+                  child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
                 )
-              : Icon(AppIcons.image01, size: 14),
+              : Icon(AppIcons.image01, size: AppSizes.px14),
           label: Text(
             _uploading ? S.visualEditorUploadingImage : S.visualEditorPickImage,
           ),
@@ -3114,7 +3134,7 @@ class _ImageUrlInputState extends State<_ImageUrlInput> {
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.sm),
             child: SizedBox(
-              height: 120,
+              height: AppSizes.px120,
               child: ColoredBox(
                 color: dark
                     ? AppColor.darkSurfaceContainer
@@ -3150,7 +3170,7 @@ class _ImageUrlInputState extends State<_ImageUrlInput> {
               setState(() => _error = null);
               widget.onChanged('');
             },
-            icon: Icon(AppIcons.remove01, size: 14),
+            icon: Icon(AppIcons.remove01, size: AppSizes.px14),
             label: Text(widget.clearLabel),
           ),
         ],
@@ -3171,7 +3191,7 @@ class _ImageUrlInputState extends State<_ImageUrlInput> {
         if (widget.browseImages != null) ...[
           OutlinedButton.icon(
             onPressed: _uploading ? null : _browseImages,
-            icon: const Icon(AppIcons.image01, size: 14),
+            icon: const Icon(AppIcons.image01, size: AppSizes.px14),
             label: Text(S.visualEditorImageLibrary),
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -3180,11 +3200,11 @@ class _ImageUrlInputState extends State<_ImageUrlInput> {
           onPressed: _uploading ? null : _pickAndUpload,
           icon: _uploading
               ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  width: AppSizes.px14,
+                  height: AppSizes.px14,
+                  child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
                 )
-              : Icon(AppIcons.image01, size: 14),
+              : Icon(AppIcons.image01, size: AppSizes.px14),
           label: Text(
             _uploading ? S.visualEditorUploadingImage : S.visualEditorPickImage,
             style: TextStyle(fontSize: AppFontSizes.size12),

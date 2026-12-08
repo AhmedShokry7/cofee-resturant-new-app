@@ -40,7 +40,7 @@ class CustomerPageBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const CustomerPageHeader(),
+          CustomerPageHeader(),
           if (errorMessage != null)
             AdminInlineError(message: errorMessage!, onRetry: onRefresh),
           const SizedBox(height: AppSizes.px8),

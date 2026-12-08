@@ -615,7 +615,7 @@ class _CartHeader extends StatelessWidget {
       children: [
         AppIcon(
           AppIcons.shoppingBag01,
-          size: 18,
+          size: AppSizes.px18,
           color: adminMutedColor(theme),
         ),
         const SizedBox(width: AppSizes.px6),
@@ -715,7 +715,7 @@ class _CartHeader extends StatelessWidget {
                   children: [
                     AppIcon(
                       AppIcons.clock01,
-                      size: 13,
+                      size: AppSizes.px13,
                       color: adminFlagForeground(theme, AppColor.adminWarning),
                     ),
                     const SizedBox(width: AppSizes.px4),
@@ -753,12 +753,12 @@ class _CartHeader extends StatelessWidget {
               onTap: canClear ? onClear : null,
               borderRadius: BorderRadius.circular(AppRadius.md),
               child: SizedBox(
-                width: 40,
-                height: 40,
+                width: AppSizes.px40,
+                height: AppSizes.px40,
                 child: Center(
                   child: AppIcon(
                     AppIcons.delete02,
-                    size: 19,
+                    size: AppSizes.px19,
                     color: canClear
                         ? adminFlagForeground(theme, AppColor.errorColor)
                         : adminMutedColor(theme).withValues(alpha: .4),
@@ -838,7 +838,7 @@ class _CartHeaderAction extends StatelessWidget {
       child: SizedBox(
         key: Key(keyName),
         width: actionWidth,
-        height: 40,
+        height: AppSizes.px40,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -860,7 +860,7 @@ class _CartHeaderAction extends StatelessWidget {
                     onTap: enabled ? onPressed : null,
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     child: SizedBox(
-                      height: 40,
+                      height: AppSizes.px40,
                       child: Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: label == null ? 0 : AppSpacing.xs,
@@ -869,18 +869,20 @@ class _CartHeaderAction extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             SizedBox(
-                              width: 40,
+                              width: AppSizes.px40,
                               child: Center(
                                 child: AppIcon(
                                   icon,
-                                  size: 18,
+                                  size: AppSizes.px18,
                                   color: foreground,
                                 ),
                               ),
                             ),
                             if (label != null)
                               ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 80),
+                                constraints: const BoxConstraints(
+                                  maxWidth: AppSizes.px80,
+                                ),
                                 child: Text(
                                   label!,
                                   maxLines: 1,
@@ -917,12 +919,12 @@ class _CartHeaderAction extends StatelessWidget {
                       onTap: enabled ? onClear : null,
                       customBorder: const CircleBorder(),
                       child: SizedBox(
-                        width: 16,
-                        height: 16,
+                        width: AppSizes.px16,
+                        height: AppSizes.px16,
                         child: Center(
                           child: AppIcon(
                             AppIcons.cancel01,
-                            size: 10,
+                            size: AppSizes.px10,
                             color: adminFlagForeground(
                               theme,
                               AppColor.errorColor,
@@ -1036,7 +1038,10 @@ class _CartLineTile extends StatelessWidget {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AdminNetworkThumb(imageUrl: line.product.imageUrl, size: 48),
+          AdminNetworkThumb(
+            imageUrl: line.product.imageUrl,
+            size: AppSizes.px48,
+          ),
           const SizedBox(width: AppSizes.px10),
           Expanded(
             child: Column(
@@ -1094,7 +1099,10 @@ class _CartLineTile extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AdminNetworkThumb(imageUrl: line.product.imageUrl, size: 48),
+                AdminNetworkThumb(
+                  imageUrl: line.product.imageUrl,
+                  size: AppSizes.px48,
+                ),
                 const SizedBox(width: AppSizes.px4),
                 Expanded(
                   child: Column(
@@ -1159,7 +1167,7 @@ class _MiniStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      height: 27,
+      height: AppSizes.px27,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: adminControlBorderColor(theme)),
@@ -1219,7 +1227,7 @@ class _StepIcon extends StatelessWidget {
           height: AppSizes.px26,
           child: AppIcon(
             icon,
-            size: 12,
+            size: AppSizes.px12,
             color: onTap == null
                 ? adminMutedColor(theme).withValues(alpha: .4)
                 : adminBodyColor(theme),
@@ -1295,7 +1303,7 @@ class _CustomerCard extends StatelessWidget {
         children: [
           AdminAvatarImage(
             url: selected.avatarUrl,
-            size: 32,
+            size: AppSizes.px32,
             borderRadius: BorderRadius.circular(AppRadius.md),
             fallbackText: _initialsFor(selected.fullName),
           ),
@@ -1330,8 +1338,8 @@ class _CustomerCard extends StatelessWidget {
                 ],
                 const SizedBox(height: AppSizes.px4),
                 Wrap(
-                  spacing: 4,
-                  runSpacing: 3,
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xxs,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     _CustomerTag(
@@ -1367,7 +1375,7 @@ class _CustomerCard extends StatelessWidget {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 foregroundColor: foreground,
               ),
-              icon: const AppIcon(AppIcons.edit01, size: 13),
+              icon: const AppIcon(AppIcons.edit01, size: AppSizes.px13),
             )
           else
             TextButton(
@@ -1396,7 +1404,7 @@ class _CustomerCard extends StatelessWidget {
             ),
             icon: AppIcon(
               AppIcons.delete01,
-              size: 14,
+              size: AppSizes.px14,
               color: enabled
                   ? adminMutedColor(theme)
                   : adminMutedColor(theme).withValues(alpha: .4),
@@ -1444,8 +1452,8 @@ class _EmptyCustomerCard extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 28,
-                height: 28,
+                width: AppSizes.px28,
+                height: AppSizes.px28,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surface,
@@ -1453,7 +1461,7 @@ class _EmptyCustomerCard extends StatelessWidget {
                 ),
                 child: AppIcon(
                   AppIcons.userAdd01,
-                  size: 14,
+                  size: AppSizes.px14,
                   color: adminFlagForeground(theme, AppColor.adminAccent),
                 ),
               ),
@@ -1490,7 +1498,7 @@ class _EmptyCustomerCard extends StatelessWidget {
               if (!compact) const SizedBox(width: AppSizes.px6),
               AppIcon(
                 rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                size: 15,
+                size: AppSizes.px15,
                 color: adminMutedColor(theme),
               ),
             ],
@@ -1548,8 +1556,8 @@ class _DineInHeader extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 24,
-          height: 24,
+          width: AppSizes.px24,
+          height: AppSizes.px24,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: adminFlagBackground(
@@ -1561,7 +1569,7 @@ class _DineInHeader extends StatelessWidget {
           ),
           child: AppIcon(
             AppIcons.store01,
-            size: 13,
+            size: AppSizes.px13,
             color: adminFlagForeground(theme, AppColor.adminAccent),
           ),
         ),
@@ -1689,8 +1697,8 @@ class _SelectedTableCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: AppSizes.px30,
+            height: AppSizes.px30,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: adminFlagBackground(
@@ -1702,7 +1710,7 @@ class _SelectedTableCard extends StatelessWidget {
             ),
             child: AppIcon(
               diningTableStatusIcon(table.status),
-              size: 15,
+              size: AppSizes.px15,
               color: adminFlagForeground(theme, statusColor),
             ),
           ),
@@ -1768,7 +1776,10 @@ class _SelectedTableCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: AppSizes.px4),
-                      CurrencyIcon(size: 10, color: adminSubtleColor(theme)),
+                      CurrencyIcon(
+                        size: AppSizes.px10,
+                        color: adminSubtleColor(theme),
+                      ),
                     ],
                   ),
                 ] else ...[
@@ -1807,7 +1818,7 @@ class _SelectedTableCard extends StatelessWidget {
                   AppColor.adminAccent,
                 ),
               ),
-              icon: const AppIcon(AppIcons.edit01, size: 13),
+              icon: const AppIcon(AppIcons.edit01, size: AppSizes.px13),
             )
           else
             TextButton(
@@ -1839,7 +1850,7 @@ class _SelectedTableCard extends StatelessWidget {
             ),
             icon: AppIcon(
               AppIcons.delete01,
-              size: 14,
+              size: AppSizes.px14,
               color: enabled
                   ? adminMutedColor(theme)
                   : adminMutedColor(theme).withValues(alpha: .4),
@@ -1883,8 +1894,8 @@ class _EmptyTableCard extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 28,
-                height: 28,
+                width: AppSizes.px28,
+                height: AppSizes.px28,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surface,
@@ -1892,7 +1903,7 @@ class _EmptyTableCard extends StatelessWidget {
                 ),
                 child: AppIcon(
                   AppIcons.table01,
-                  size: 14,
+                  size: AppSizes.px14,
                   color: adminFlagForeground(theme, AppColor.adminAccent),
                 ),
               ),
@@ -1929,7 +1940,7 @@ class _EmptyTableCard extends StatelessWidget {
               const SizedBox(width: AppSizes.px6),
               AppIcon(
                 rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                size: 15,
+                size: AppSizes.px15,
                 color: adminMutedColor(theme),
               ),
             ],
@@ -1972,7 +1983,7 @@ class _TableNotice extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppIcon(icon, size: 16, color: adminMutedColor(theme)),
+          AppIcon(icon, size: AppSizes.px16, color: adminMutedColor(theme)),
           const SizedBox(width: AppSizes.px8),
           Expanded(
             child: Column(
@@ -2006,7 +2017,7 @@ class _TableNotice extends StatelessWidget {
             const SizedBox(
               width: AppSizes.px14,
               height: AppSizes.px14,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
             ),
           ] else if (onAction != null && actionLabel != null) ...[
             const SizedBox(width: AppSizes.px6),
@@ -2089,8 +2100,8 @@ class _PaymentSelector extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Wrap(
-          spacing: 6,
-          runSpacing: 6,
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
           children: [
             if (state.cashMethod != null)
               _PaymentChip(
@@ -2206,7 +2217,7 @@ class _PaymentSelector extends StatelessWidget {
             children: [
               Expanded(
                 child: SizedBox(
-                  height: 48,
+                  height: AppSizes.px48,
                   child: TextField(
                     key: const Key('pos-cash-received'),
                     controller: cashReceivedController,
@@ -2232,7 +2243,7 @@ class _PaymentSelector extends StatelessWidget {
                           end: AppSpacing.md,
                         ),
                         child: CurrencyIcon(
-                          size: 14,
+                          size: AppSizes.px14,
                           color: adminMutedColor(theme),
                         ),
                       ),
@@ -2246,8 +2257,8 @@ class _PaymentSelector extends StatelessWidget {
           ),
           const SizedBox(height: AppSizes.px6),
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
             children: [
               for (final amount in _quickDenominations)
                 _QuickCashChip(
@@ -2350,7 +2361,7 @@ class _PaymentChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppIcon(icon, size: 13, color: foreground),
+              AppIcon(icon, size: AppSizes.px13, color: foreground),
               const SizedBox(width: AppSizes.px6),
               Text(
                 label,
@@ -2390,7 +2401,11 @@ class _CheckoutError extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AppIcon(AppIcons.alert, size: 14, color: AppColor.errorColor),
+          const AppIcon(
+            AppIcons.alert,
+            size: AppSizes.px14,
+            color: AppColor.errorColor,
+          ),
           const SizedBox(width: AppSizes.px6),
           Expanded(
             child: Text(
@@ -2579,7 +2594,7 @@ class _CheckoutHint extends StatelessWidget {
       children: [
         AppIcon(
           AppIcons.informationCircle,
-          size: 13,
+          size: AppSizes.px13,
           color: adminFlagForeground(theme, AppColor.adminWarning),
         ),
         const SizedBox(width: AppSizes.px6),
@@ -2631,7 +2646,7 @@ class _CheckoutButton extends StatelessWidget {
                     width: AppSizes.px16,
                     height: AppSizes.px16,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2,
+                      strokeWidth: AppSizes.px2,
                       color: AppColor.whiteColor,
                     ),
                   ),
@@ -2649,7 +2664,7 @@ class _CheckoutButton extends StatelessWidget {
                 children: [
                   const AppIcon(
                     AppIcons.tick02,
-                    size: 16,
+                    size: AppSizes.px16,
                     color: AppColor.whiteColor,
                   ),
                   const SizedBox(width: AppSizes.px8),
@@ -2706,7 +2721,7 @@ class _CashChangeBox extends StatelessWidget {
 
     return Container(
       key: const Key('pos-cash-change-box'),
-      height: 40,
+      height: AppSizes.px40,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
       decoration: BoxDecoration(
         color: hasChange || hasRemaining
@@ -2745,7 +2760,7 @@ class _CashChangeBox extends StatelessWidget {
                 ),
                 const SizedBox(width: AppSizes.px6),
                 CurrencyIcon(
-                  size: 14,
+                  size: AppSizes.px14,
                   color: hasChange || hasRemaining
                       ? adminFlagForeground(theme, accent)
                       : adminHeadingColor(theme),
@@ -2856,7 +2871,7 @@ class _HoldOrderButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AppIcon(AppIcons.pause, size: 15, color: foreground),
+            AppIcon(AppIcons.pause, size: AppSizes.px15, color: foreground),
             const SizedBox(width: AppSizes.px6),
             Flexible(
               child: Text(
@@ -2900,7 +2915,7 @@ class _HeldOrdersInlineList extends StatelessWidget {
             children: [
               AppIcon(
                 AppIcons.clock01,
-                size: 14,
+                size: AppSizes.px14,
                 color: adminFlagForeground(theme, AppColor.adminWarning),
               ),
               const SizedBox(width: AppSizes.px6),
@@ -2959,7 +2974,12 @@ class _HeldOrdersDialog extends StatelessWidget {
     final theme = Theme.of(context);
     return AlertDialog(
       titlePadding: const EdgeInsetsDirectional.fromSTEB(18, 16, 12, 8),
-      contentPadding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+      contentPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
       title: Row(
         children: [
           Expanded(
@@ -2991,7 +3011,7 @@ class _HeldOrdersDialog extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(),
             icon: AppIcon(
               AppIcons.cancel01,
-              size: 16,
+              size: AppSizes.px16,
               color: adminMutedColor(theme),
             ),
           ),
@@ -3000,7 +3020,7 @@ class _HeldOrdersDialog extends StatelessWidget {
       content: SizedBox(
         width: AppDimensions.dialogFormWidth,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 380),
+          constraints: const BoxConstraints(maxHeight: AppSizes.px380),
           child: state.heldOrders.isEmpty
               ? Center(child: Text(S.posNoHeldOrders))
               : ListView.separated(
@@ -3094,7 +3114,7 @@ class _HeldOrderTile extends StatelessWidget {
               ),
               const SizedBox(width: AppSizes.px4),
               CurrencyIcon(
-                size: 9,
+                size: AppSizes.px9,
                 color: adminFlagForeground(theme, AppColor.adminAccent),
               ),
             ],
@@ -3142,7 +3162,7 @@ class _HeldOrderTile extends StatelessWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const AppIcon(AppIcons.play, size: 13),
+                      const AppIcon(AppIcons.play, size: AppSizes.px13),
                       const SizedBox(width: AppSizes.px4),
                       Flexible(
                         child: Text(
@@ -3171,7 +3191,7 @@ class _HeldOrderTile extends StatelessWidget {
                 ),
                 icon: AppIcon(
                   AppIcons.delete01,
-                  size: 14,
+                  size: AppSizes.px14,
                   color: adminMutedColor(theme),
                 ),
               ),

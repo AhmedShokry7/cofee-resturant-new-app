@@ -189,7 +189,7 @@ class _AdminSearchFieldState extends State<_AdminSearchField> {
             ),
             prefixIcon: Icon(
               AppIcons.search01,
-              size: 18,
+              size: AppSizes.px18,
               color: theme.iconTheme.color,
             ),
             prefixIconConstraints: const BoxConstraints(
@@ -201,7 +201,7 @@ class _AdminSearchFieldState extends State<_AdminSearchField> {
                     tooltip: S.clearSearch,
                     icon: Icon(
                       AppIcons.cancel01,
-                      size: 18,
+                      size: AppSizes.px18,
                       color: theme.iconTheme.color,
                     ),
                     onPressed: () {

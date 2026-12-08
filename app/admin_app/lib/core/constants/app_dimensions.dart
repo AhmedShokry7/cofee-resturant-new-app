@@ -111,6 +111,10 @@ abstract final class AppRadius {
 abstract final class AppSizes {
   AppSizes._();
 
+  /// Zero extent for components that explicitly collapse at a breakpoint.
+  static const double none = 0.0;
+  static const double px1_5 = 1.5;
+
   /// خط رفيع بمقدار بكسل واحد.
   static const double px1 = 1.0;
   static const double px2 = 2.0;
@@ -139,6 +143,92 @@ abstract final class AppSizes {
   static const double px52 = 52.0;
   static const double px56 = 56.0;
   static const double px64 = 64.0;
+  static const double px1_6 = 1.6;
+  static const double px102 = 102.0;
+  static const double px104 = 104.0;
+  static const double px110 = 110.0;
+  static const double px112 = 112.0;
+  static const double px116 = 116.0;
+  static const double px120 = 120.0;
+  static const double px132 = 132.0;
+  static const double px152 = 152.0;
+  static const double px180 = 180.0;
+  static const double px2_4 = 2.4;
+  static const double px2_5 = 2.5;
+  static const double px200 = 200.0;
+  static const double px230 = 230.0;
+  static const double px232 = 232.0;
+  static const double px258 = 258.0;
+  static const double px270 = 270.0;
+  static const double px280 = 280.0;
+  static const double px3_5 = 3.5;
+  static const double px320 = 320.0;
+  static const double px328 = 328.0;
+  static const double px360 = 360.0;
+  static const double px37 = 37.0;
+  static const double px400 = 400.0;
+  static const double px460 = 460.0;
+  static const double px520 = 520.0;
+  static const double px54 = 54.0;
+  static const double px58 = 58.0;
+  static const double px60 = 60.0;
+  static const double px600 = 600.0;
+  static const double px68 = 68.0;
+  static const double px70 = 70.0;
+  static const double px76 = 76.0;
+  static const double px78 = 78.0;
+  static const double px820 = 820.0;
+  static const double px90 = 90.0;
+  static const double px900 = 900.0;
+  static const double px92 = 92.0;
+  static const double px940 = 940.0;
+  static const double px96 = 96.0;
+  static const double px3 = 3.0;
+  static const double px5 = 5.0;
+  static const double px7 = 7.0;
+  static const double px9 = 9.0;
+  static const double px10_5 = 10.5;
+  static const double px11 = 11.0;
+  static const double px11_5 = 11.5;
+  static const double px13 = 13.0;
+  static const double px15 = 15.0;
+  static const double px17 = 17.0;
+  static const double px19 = 19.0;
+  static const double px21 = 21.0;
+  static const double px25 = 25.0;
+  static const double px27 = 27.0;
+  static const double px29 = 29.0;
+  static const double px46 = 46.0;
+  static const double px62 = 62.0;
+  static const double px72 = 72.0;
+  static const double px74 = 74.0;
+  static const double px80 = 80.0;
+  static const double px84 = 84.0;
+  static const double px88 = 88.0;
+  static const double px124 = 124.0;
+  static const double px150 = 150.0;
+  static const double px160 = 160.0;
+  static const double px170 = 170.0;
+  static const double px190 = 190.0;
+  static const double px220 = 220.0;
+  static const double px240 = 240.0;
+  static const double px260 = 260.0;
+  static const double px310 = 310.0;
+  static const double px380 = 380.0;
+  static const double px420 = 420.0;
+  static const double px480 = 480.0;
+  static const double px560 = 560.0;
+  static const double px620 = 620.0;
+  static const double px640 = 640.0;
+  static const double px680 = 680.0;
+  static const double px720 = 720.0;
+  static const double px760 = 760.0;
+  static const double px780 = 780.0;
+  static const double px800 = 800.0;
+  static const double px860 = 860.0;
+  static const double px920 = 920.0;
+  static const double px960 = 960.0;
+  static const double px1000 = 1000.0;
 }
 
 /// مدد ومنحنيات الحركة المعتمدة. الواجهات لا تكتب `Duration` ولا
@@ -183,7 +273,9 @@ abstract final class AppDimensions {
 
   // أعرض الاستخدام المشترك
   static const double formMaxWidth = 420.0;
+  static const double appearanceChoiceWidth = 160.0;
   static const double sidebarWidth = 248.0;
+  static const double masterDetailListWidth = 260.0;
   static const double sidebarLogoSize = AppSizes.px56;
   static const double adminToolbarHeight = AppSizes.px64;
   static const double compactSearchToolbarHeight = AppSizes.px52;
@@ -407,6 +499,9 @@ abstract final class AppDimensions {
   static const double dialogBodyHeightPicker = 300.0;
   static const double dialogBodyHeightForm = 400.0;
   static const double dialogBodyHeightTall = 560.0;
+
+  /// The large inset around objects in the visual editor canvas preview.
+  static const double visualEditorCanvasInset = 100.0;
 
   /// ارتفاع كانفس الدليل في تخطيط الهاتف: كل صفحة تختار المستوى الذي يستوعب
   /// جدولها قبل أن تمرر الصفحة، فتبقى الأرقام في مكان واحد.

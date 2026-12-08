@@ -94,7 +94,7 @@ class _CouponCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  CouponDiscountTile(coupon: coupon, size: 46),
+                  CouponDiscountTile(coupon: coupon, size: AppSizes.px46),
                   const SizedBox(width: AppSizes.px10),
                   Expanded(
                     child: Column(
@@ -174,8 +174,8 @@ class _CouponCard extends StatelessWidget {
                 builder: (context, constraints) {
                   final width = (constraints.maxWidth - 10) / 2;
                   return Wrap(
-                    spacing: 10,
-                    runSpacing: 11,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.md,
                     children: [
                       SizedBox(
                         width: width,
@@ -255,7 +255,7 @@ class _Stat extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppIcon(icon, size: 14, color: adminMutedColor(theme)),
+        AppIcon(icon, size: AppSizes.px14, color: adminMutedColor(theme)),
         const SizedBox(width: AppSizes.px6),
         Expanded(
           child: Column(
@@ -283,7 +283,10 @@ class _Stat extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSizes.px4),
-                    const CurrencyIcon(size: 12, color: AppColor.adminAmount),
+                    const CurrencyIcon(
+                      size: AppSizes.px12,
+                      color: AppColor.adminAmount,
+                    ),
                   ],
                 )
               else

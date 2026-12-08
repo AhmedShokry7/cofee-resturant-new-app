@@ -70,7 +70,7 @@ class _StaffInvitationsDialogState extends State<StaffInvitationsDialog> {
     return AlertDialog(
       title: Text(S.staffInvitations),
       content: SizedBox(
-        width: 520,
+        width: AppSizes.px520,
         child: BlocBuilder<AdminStaffCubit, AdminStaffState>(
           buildWhen: (previous, current) =>
               previous.invitations != current.invitations ||

@@ -109,7 +109,7 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
                 ],
               ] else ...[
                 ListTile(
-                  leading: const Icon(AppIcons.imageAdd01, size: 20),
+                  leading: const Icon(AppIcons.imageAdd01, size: AppSizes.px20),
                   title: Text(S.uploadFromDevice),
                   subtitle: Text(
                     S.imageFormats,
@@ -121,7 +121,7 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
                 ),
                 if (widget.allowLink) ...[
                   ListTile(
-                    leading: const Icon(AppIcons.link01, size: 20),
+                    leading: const Icon(AppIcons.link01, size: AppSizes.px20),
                     title: Text(S.useImageLink),
                     onTap: _busy ? null : _askForLink,
                   ),
@@ -133,7 +133,7 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
                   ListTile(
                     leading: const Icon(
                       AppIcons.delete01,
-                      size: 20,
+                      size: AppSizes.px20,
                       color: AppColor.errorColor,
                     ),
                     title: Text(

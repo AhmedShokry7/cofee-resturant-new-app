@@ -653,12 +653,12 @@ class _PreviewStatusOverlay extends StatelessWidget {
         children: [
           if (connection == PreviewConnection.connecting)
             const SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
+              width: AppSizes.px28,
+              height: AppSizes.px28,
+              child: CircularProgressIndicator(strokeWidth: AppSizes.px2_5),
             )
           else
-            Icon(icon, size: 40, color: muted),
+            Icon(icon, size: AppSizes.px40, color: muted),
           const SizedBox(height: AppSpacing.md),
           Text(
             title,
@@ -685,7 +685,7 @@ class _PreviewStatusOverlay extends StatelessWidget {
             const SizedBox(height: AppSpacing.lg),
             TextButton.icon(
               onPressed: onRetry,
-              icon: Icon(Icons.refresh, size: 16, color: accent),
+              icon: Icon(Icons.refresh, size: AppSizes.px16, color: accent),
               label: Text(
                 'إعادة تحميل المعاينة',
                 style: TextStyle(fontSize: AppFontSizes.size12, color: accent),
@@ -696,14 +696,14 @@ class _PreviewStatusOverlay extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton.icon(
               onPressed: onSwitchToNative,
-              icon: const Icon(Icons.flash_on, size: 15),
+              icon: const Icon(Icons.flash_on, size: AppSizes.px15),
               label: const Text('المعاينة المباشرة الفورية'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF5A6A3A),
-                side: const BorderSide(color: Color(0xFF5A6A3A)),
+                foregroundColor: AppColor.primaryColor,
+                side: const BorderSide(color: AppColor.primaryColor),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
                 ),
               ),
             ),

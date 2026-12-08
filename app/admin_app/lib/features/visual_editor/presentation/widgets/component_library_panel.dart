@@ -194,7 +194,7 @@ class _ComponentTile extends StatelessWidget {
         elevation: 6,
         borderRadius: BorderRadius.circular(AppRadius.sm),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 220),
+          constraints: const BoxConstraints(maxWidth: AppSizes.px220),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.sm),
             child: Text(entry.displayName),

@@ -37,7 +37,7 @@ class AdminStatTile extends StatelessWidget {
     final heading = dark ? AppColor.darkText : AppColor.adminHeading;
     final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
     return Container(
-      constraints: const BoxConstraints(minHeight: 84),
+      constraints: const BoxConstraints(minHeight: AppSizes.px84),
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,

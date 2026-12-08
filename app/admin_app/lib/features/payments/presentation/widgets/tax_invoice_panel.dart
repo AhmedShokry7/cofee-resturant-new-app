@@ -469,12 +469,12 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
                 labelText: S.financeSearch,
                 prefixIcon: const Padding(
                   padding: EdgeInsets.all(AppSpacing.sm),
-                  child: AppIcon(AppIcons.search01, size: 18),
+                  child: AppIcon(AppIcons.search01, size: AppSizes.px18),
                 ),
                 suffixIcon: IconButton(
                   tooltip: S.financeSearch,
                   onPressed: _load,
-                  icon: const AppIcon(AppIcons.search01, size: 18),
+                  icon: const AppIcon(AppIcons.search01, size: AppSizes.px18),
                 ),
               ),
             ),
@@ -510,7 +510,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
           width: dateWidth,
           child: OutlinedButton.icon(
             onPressed: () => _chooseDate(true),
-            icon: const AppIcon(AppIcons.calendar01, size: 17),
+            icon: const AppIcon(AppIcons.calendar01, size: AppSizes.px17),
             label: Text(
               '${S.financeFromDate}: ${_dateOnlyLabel(_from)}',
               maxLines: 1,
@@ -522,7 +522,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
           width: dateWidth,
           child: OutlinedButton.icon(
             onPressed: () => _chooseDate(false),
-            icon: const AppIcon(AppIcons.calendar01, size: 17),
+            icon: const AppIcon(AppIcons.calendar01, size: AppSizes.px17),
             label: Text(
               '${S.financeUntilDate}: ${_dateOnlyLabel(_until)}',
               maxLines: 1,
@@ -536,7 +536,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
             onPressed: showSearch
                 ? (_invoices.isEmpty ? null : _exportInvoices)
                 : _export,
-            icon: const AppIcon(AppIcons.download01, size: 17),
+            icon: const AppIcon(AppIcons.download01, size: AppSizes.px17),
             label: Text(
               showSearch ? S.financeInvoiceExport : S.financeExport,
               maxLines: 1,
@@ -547,7 +547,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
         IconButton(
           tooltip: S.refresh,
           onPressed: _busy ? null : _load,
-          icon: const AppIcon(AppIcons.refresh, size: 18),
+          icon: const AppIcon(AppIcons.refresh, size: AppSizes.px18),
         ),
       ];
 
@@ -720,7 +720,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
     children: [
       Text(_money(value)),
       const SizedBox(width: AppSpacing.xs),
-      const CurrencyIcon(size: 14),
+      const CurrencyIcon(size: AppSizes.px14),
     ],
   );
 
@@ -735,14 +735,14 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
       IconButton(
         tooltip: S.financeInvoiceDetails,
         onPressed: () => _showInvoice(invoice),
-        icon: const AppIcon(AppIcons.eyeIcon, size: 18),
+        icon: const AppIcon(AppIcons.eyeIcon, size: AppSizes.px18),
       ),
       IconButton(
         tooltip: S.financeDownloadInvoice,
         onPressed: '${invoice['document_status']}' == 'ready'
             ? () => _downloadInvoice(invoice)
             : null,
-        icon: const AppIcon(AppIcons.download02, size: 18),
+        icon: const AppIcon(AppIcons.download02, size: AppSizes.px18),
       ),
     ],
   );
@@ -800,7 +800,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
                 children: [
                   TextButton.icon(
                     onPressed: () => _showInvoice(invoice),
-                    icon: const AppIcon(AppIcons.eyeIcon, size: 16),
+                    icon: const AppIcon(AppIcons.eyeIcon, size: AppSizes.px16),
                     label: Text(S.financeInvoiceDetails),
                   ),
                   IconButton(
@@ -808,7 +808,10 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
                     onPressed: canDownload
                         ? () => _downloadInvoice(invoice)
                         : null,
-                    icon: const AppIcon(AppIcons.download02, size: 18),
+                    icon: const AppIcon(
+                      AppIcons.download02,
+                      size: AppSizes.px18,
+                    ),
                   ),
                 ],
               ),
@@ -906,7 +909,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
                 alignment: Alignment.center,
                 child: const AppIcon(
                   AppIcons.chartLineData01,
-                  size: 20,
+                  size: AppSizes.px20,
                   color: AppColor.primaryColor,
                 ),
               ),
@@ -1172,7 +1175,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
     padding: const EdgeInsetsDirectional.only(start: AppSpacing.xs),
     child: Row(
       children: [
-        AppIcon(icon, size: 18, color: AppColor.primaryColor),
+        AppIcon(icon, size: AppSizes.px18, color: AppColor.primaryColor),
         const SizedBox(width: AppSpacing.xs),
         Text(title, style: Theme.of(context).textTheme.titleSmall),
       ],
@@ -1271,7 +1274,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
               alignment: Alignment.center,
               child: const AppIcon(
                 AppIcons.shield01,
-                size: 20,
+                size: AppSizes.px20,
                 color: AppColor.primaryColor,
               ),
             );
@@ -1291,7 +1294,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
             );
             final editButton = OutlinedButton.icon(
               onPressed: _save,
-              icon: const AppIcon(AppIcons.edit01, size: 17),
+              icon: const AppIcon(AppIcons.edit01, size: AppSizes.px17),
               label: Text(S.financeEditTaxSettings),
             );
 
@@ -1387,7 +1390,11 @@ class _InvoiceMetricCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               alignment: Alignment.center,
-              child: AppIcon(icon, size: 19, color: AppColor.primaryColor),
+              child: AppIcon(
+                icon,
+                size: AppSizes.px19,
+                color: AppColor.primaryColor,
+              ),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
@@ -1416,7 +1423,7 @@ class _InvoiceMetricCard extends StatelessWidget {
                       ),
                       if (money) ...[
                         const SizedBox(width: AppSpacing.xs),
-                        const CurrencyIcon(size: 14),
+                        const CurrencyIcon(size: AppSizes.px14),
                       ],
                     ],
                   ),
@@ -1445,7 +1452,7 @@ class _SummaryAmount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 150,
+    width: AppSizes.px150,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1470,7 +1477,7 @@ class _SummaryAmount extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
-            const CurrencyIcon(size: 14),
+            const CurrencyIcon(size: AppSizes.px14),
           ],
         ),
       ],
@@ -1494,7 +1501,7 @@ class _InvoiceCardAmount extends StatelessWidget {
         children: [
           Text(amount, style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(width: AppSpacing.xs),
-          const CurrencyIcon(size: 13),
+          const CurrencyIcon(size: AppSizes.px13),
         ],
       ),
     ],
@@ -1618,7 +1625,7 @@ class _InvoiceDetailsDialog extends StatelessWidget {
         ],
       ),
       content: SizedBox(
-        width: 900,
+        width: AppSizes.px900,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: maxHeight),
           child: SingleChildScrollView(
@@ -1714,7 +1721,7 @@ class _InvoiceDetailsDialog extends StatelessWidget {
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: SizedBox(
-                    width: 360,
+                    width: AppSizes.px360,
                     child: Column(
                       children: [
                         _InvoiceAmountRow(
@@ -1765,7 +1772,7 @@ class _InvoiceDetailsDialog extends StatelessWidget {
         ),
         FilledButton.icon(
           onPressed: onDownload,
-          icon: const AppIcon(AppIcons.download01, size: 17),
+          icon: const AppIcon(AppIcons.download01, size: AppSizes.px17),
           label: Text(S.financeDownloadInvoice),
         ),
       ],
@@ -1848,7 +1855,7 @@ class _InvoiceAmountRow extends StatelessWidget {
           style: emphasized ? Theme.of(context).textTheme.titleSmall : null,
         ),
         const SizedBox(width: AppSpacing.xs),
-        const CurrencyIcon(size: 14),
+        const CurrencyIcon(size: AppSizes.px14),
       ],
     ),
   );

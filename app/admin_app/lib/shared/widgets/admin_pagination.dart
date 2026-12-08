@@ -156,8 +156,8 @@ class _PaginationControls extends StatelessWidget {
       onTap: () => onChanged(number - 1),
       borderRadius: BorderRadius.circular(AppRadius.md),
       child: Container(
-        width: 27,
-        height: 27,
+        width: AppSizes.px27,
+        height: AppSizes.px27,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? AppColor.adminAccentSurface : AppColor.transparent,
@@ -224,7 +224,9 @@ class _PaginationArrow extends StatelessWidget {
         child: SizedBox(
           width: AppSizes.px28,
           height: AppSizes.px28,
-          child: Center(child: AppIcon(icon, size: 16, color: color)),
+          child: Center(
+            child: AppIcon(icon, size: AppSizes.px16, color: color),
+          ),
         ),
       ),
     );

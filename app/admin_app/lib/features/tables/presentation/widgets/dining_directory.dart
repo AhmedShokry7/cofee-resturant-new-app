@@ -152,7 +152,7 @@ class _DiningDirectoryState extends State<DiningDirectory> {
               ),
               const SizedBox(width: AppSizes.px14),
               SizedBox(
-                width: 328,
+                width: AppSizes.px328,
                 child: AdminDirectoryPanel(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
@@ -246,12 +246,12 @@ class _DiningDirectoryState extends State<DiningDirectory> {
               segments: const [
                 ButtonSegment(
                   value: false,
-                  icon: AppIcon(AppIcons.table01, size: 14),
+                  icon: AppIcon(AppIcons.table01, size: AppSizes.px14),
                   label: Text('بطاقات الأماكن'),
                 ),
                 ButtonSegment(
                   value: true,
-                  icon: AppIcon(AppIcons.mapPin, size: 14),
+                  icon: AppIcon(AppIcons.mapPin, size: AppSizes.px14),
                   label: Text('مخطط 2D'),
                 ),
               ],
@@ -276,7 +276,7 @@ class _DiningDirectoryState extends State<DiningDirectory> {
               ),
               icon: const AppIcon(
                 AppIcons.cancel01,
-                size: 13,
+                size: AppSizes.px13,
                 color: AppColor.adminMuted,
               ),
               label: Text(
@@ -468,8 +468,8 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
               padding: const EdgeInsetsDirectional.fromSTEB(4, 0, 4, 8),
               child: Row(
                 children: [
-                  const AppIcon(AppIcons.mapPin, size: 16),
-                  const SizedBox(width: 7),
+                  const AppIcon(AppIcons.mapPin, size: AppSizes.px16),
+                  const SizedBox(width: AppSizes.px7),
                   Expanded(
                     child: Text(
                       widget.canManage
@@ -509,7 +509,7 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
                     start: 18,
                     end: 18,
                     child: Container(
-                      height: 54,
+                      height: AppSizes.px54,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: adminTintedSurfaceColor(theme),
@@ -528,8 +528,8 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const AppIcon(AppIcons.door01, size: 15),
-                        const SizedBox(width: 6),
+                        const AppIcon(AppIcons.door01, size: AppSizes.px15),
+                        const SizedBox(width: AppSizes.px6),
                         Text(
                           'المدخل',
                           style: TextStyle(color: adminMutedColor(theme)),
@@ -596,8 +596,11 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
             ),
             child: Container(
               width: nodeWidth,
-              height: 70,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              height: AppSizes.px70,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(
                   table.area == DiningArea.privateRoom ? 14 : 28,
@@ -614,10 +617,10 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
                     table.area == DiningArea.privateRoom
                         ? AppIcons.door01
                         : AppIcons.table01,
-                    size: 18,
+                    size: AppSizes.px18,
                     color: accent,
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: AppSizes.px3),
                   Text(
                     table.name,
                     maxLines: 1,
@@ -746,7 +749,7 @@ class _ViewSwitch extends StatelessWidget {
             children: [
               AppIcon(
                 icon,
-                size: 14,
+                size: AppSizes.px14,
                 color: selected ? AppColor.adminAccent : foreground,
               ),
               const SizedBox(width: AppSizes.px6),
@@ -802,8 +805,8 @@ class _AreaChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+      spacing: AppSpacing.xs,
+      runSpacing: AppSpacing.xs,
       children: [
         _AreaChip(
           label: S.tablesAreaAll,
@@ -876,7 +879,7 @@ class _AreaChip extends StatelessWidget {
             children: [
               AppIcon(
                 icon,
-                size: 13,
+                size: AppSizes.px13,
                 color: selected ? AppColor.adminAccent : foreground,
               ),
               const SizedBox(width: AppSizes.px6),
@@ -944,7 +947,7 @@ class _BranchChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final chip = Container(
-      constraints: const BoxConstraints(maxWidth: 170),
+      constraints: const BoxConstraints(maxWidth: AppSizes.px170),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.sm,
@@ -971,7 +974,7 @@ class _BranchChip extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSizes.px6),
-          AppIcon(icon, size: 15, color: adminMutedColor(theme)),
+          AppIcon(icon, size: AppSizes.px15, color: adminMutedColor(theme)),
         ],
       ),
     );
@@ -994,7 +997,7 @@ class _BranchChip extends StatelessWidget {
                   child: branch.id == selectedId
                       ? const AppIcon(
                           AppIcons.tick01,
-                          size: 15,
+                          size: AppSizes.px15,
                           color: AppColor.adminAccent,
                         )
                       : null,
@@ -1038,8 +1041,8 @@ class _RefreshButton extends StatelessWidget {
           onTap: busy ? null : onPressed,
           borderRadius: BorderRadius.circular(AppRadius.md),
           child: Container(
-            width: 37,
-            height: 37,
+            width: AppSizes.px37,
+            height: AppSizes.px37,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: theme.colorScheme.surface,
@@ -1051,13 +1054,13 @@ class _RefreshButton extends StatelessWidget {
                     width: AppSizes.px14,
                     height: AppSizes.px14,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2,
+                      strokeWidth: AppSizes.px2,
                       color: adminMutedColor(theme),
                     ),
                   )
                 : AppIcon(
                     AppIcons.refresh,
-                    size: 16,
+                    size: AppSizes.px16,
                     color: adminMutedColor(theme),
                   ),
           ),

@@ -77,7 +77,7 @@ class RecordValueBox extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     return Container(
-      constraints: const BoxConstraints(minWidth: 0),
+      constraints: const BoxConstraints(minWidth: AppSizes.none),
       height: AppDimensions.recordFieldHeight,
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
@@ -142,7 +142,7 @@ class RecordTextFieldBox extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     return Container(
-      constraints: const BoxConstraints(minWidth: 0),
+      constraints: const BoxConstraints(minWidth: AppSizes.none),
       height: AppDimensions.recordFieldHeight,
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
@@ -204,7 +204,7 @@ class RecordSelectBox extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minWidth: 0),
+          constraints: const BoxConstraints(minWidth: AppSizes.none),
           height: AppDimensions.recordFieldHeight,
           decoration: BoxDecoration(
             border: Border.all(color: _fieldBorder(dark)),
@@ -228,7 +228,7 @@ class RecordSelectBox extends StatelessWidget {
               ),
               Icon(
                 AppIcons.arrowDown01,
-                size: 13,
+                size: AppSizes.px13,
                 color: dark ? AppColor.darkTextSecondary : AppColor.greyColor,
               ),
               const SizedBox(width: AppSizes.px8),
@@ -290,7 +290,7 @@ class RecordActionBox extends StatelessWidget {
               child ??
               Icon(
                 icon,
-                size: 15,
+                size: AppSizes.px15,
                 color: active
                     ? _actionText(dark)
                     : (dark ? AppColor.darkTextSecondary : AppColor.greyColor),
@@ -343,7 +343,7 @@ class RecordActionLabelBox extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 15, color: foreground),
+              Icon(icon, size: AppSizes.px15, color: foreground),
               const SizedBox(width: AppSizes.px6),
               Text(
                 label,

@@ -47,8 +47,8 @@ class AuditToolbar extends StatelessWidget {
           hintText: S.auditSearchHint,
         );
         final actions = Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             PopupMenuButton<AuditDomainFilter>(
@@ -65,7 +65,7 @@ class AuditToolbar extends StatelessWidget {
                           child: option == domain
                               ? const AppIcon(
                                   AppIcons.tick01,
-                                  size: 15,
+                                  size: AppSizes.px15,
                                   color: AppColor.adminAccent,
                                 )
                               : null,
@@ -120,7 +120,7 @@ class AuditToolbar extends StatelessWidget {
                 ),
                 icon: const AppIcon(
                   AppIcons.cancel01,
-                  size: 18,
+                  size: AppSizes.px18,
                   color: AppColor.adminMuted,
                 ),
               ),

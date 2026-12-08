@@ -206,7 +206,7 @@ class _InventoryCategoriesDialogState extends State<InventoryCategoriesDialog> {
                   child: FilledButton.icon(
                     key: const Key('inventory-category-add'),
                     onPressed: _saving ? null : _create,
-                    icon: const Icon(AppIcons.add01, size: 18),
+                    icon: const Icon(AppIcons.add01, size: AppSizes.px18),
                     label: Text(S.inventoryCategoryAdd),
                   ),
                 ),
@@ -247,7 +247,10 @@ class _InventoryCategoriesDialogState extends State<InventoryCategoriesDialog> {
                                     onPressed: _saving
                                         ? null
                                         : () => _rename(category.value),
-                                    icon: const Icon(AppIcons.edit01, size: 18),
+                                    icon: const Icon(
+                                      AppIcons.edit01,
+                                      size: AppSizes.px18,
+                                    ),
                                   ),
                                 if (widget.onDelete != null)
                                   IconButton(
@@ -260,7 +263,7 @@ class _InventoryCategoriesDialogState extends State<InventoryCategoriesDialog> {
                                         : () => _delete(category),
                                     icon: const Icon(
                                       AppIcons.delete01,
-                                      size: 18,
+                                      size: AppSizes.px18,
                                     ),
                                   ),
                               ],

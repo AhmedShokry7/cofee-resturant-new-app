@@ -55,8 +55,8 @@ class NotificationBulkBar extends StatelessWidget {
         runSpacing: AppSpacing.sm,
         children: [
           SizedBox(
-            width: 36,
-            height: 36,
+            width: AppSizes.px36,
+            height: AppSizes.px36,
             child: Checkbox(
               key: const Key('notification-select-page'),
               tristate: true,
@@ -112,16 +112,16 @@ class NotificationBulkBar extends StatelessWidget {
             ),
             icon: busy
                 ? const SizedBox(
-                    width: 16,
-                    height: 16,
+                    width: AppSizes.px16,
+                    height: AppSizes.px16,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2,
+                      strokeWidth: AppSizes.px2,
                       color: AppColor.whiteColor,
                     ),
                   )
                 : const AppIcon(
                     AppIcons.delete02,
-                    size: 16,
+                    size: AppSizes.px16,
                     color: AppColor.whiteColor,
                   ),
             label: Text(

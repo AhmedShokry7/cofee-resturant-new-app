@@ -194,23 +194,7 @@ String _previewText(EditableComponent c) {
 /// لون أيقونة حسب نوع المكوّن
 Color _colorForType(String type, {bool selected = false, required bool dark}) {
   if (selected) return VisualEditorTokens.primaryOliveGreen;
-  return switch (type) {
-    'text' => const Color(0xFF2563EB), // أزرق — نص
-    'heading' => const Color(0xFF7C3AED), // بنفسجي — عنوان
-    'button' => const Color(0xFF059669), // أخضر — زر
-    'image' => const Color(0xFFD97706), // برتقالي — صورة
-    'spacer' => const Color(0xFF9CA3AF), // رمادي — مسافة
-    'divider' => const Color(0xFF6B7280), // رمادي غامق — فاصل
-    'header' => const Color(0xFF1D4ED8), // أزرق غامق — شريط التطبيق
-    'searchBar' => const Color(0xFF0891B2), // سماوي — بحث
-    'bannerCarousel' => const Color(0xFFB45309), // بني — بانر
-    'categoryList' => const Color(0xFF4F46E5), // بنفسجي — فئات
-    'productStrip' => const Color(0xFFB91C1C), // أحمر — منتجات
-    'productGrid' => const Color(0xFFB91C1C), // أحمر — منتجات
-    'promoBanner' => const Color(0xFFD97706), // برتقالي — عروض
-    'bundleList' => const Color(0xFF0F766E), // أخضر مزرق — حزم
-    _ => dark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280),
-  };
+  return VisualEditorTokens.widgetTypeColor(type, isDark: dark);
 }
 
 class ComponentTreePanel extends StatefulWidget {
@@ -321,7 +305,7 @@ class _ComponentTreePanelState extends State<ComponentTreePanel> {
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.sm,
-                vertical: 6,
+                vertical: AppSpacing.xs,
               ),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -344,8 +328,8 @@ class _ComponentTreePanelState extends State<ComponentTreePanel> {
                           ),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xs,
                             ),
                             decoration: BoxDecoration(
                               color: widget.splashGroup == group
@@ -367,7 +351,7 @@ class _ComponentTreePanelState extends State<ComponentTreePanel> {
                             child: Text(
                               group,
                               style: TextStyle(
-                                fontSize: 10.5,
+                                fontSize: AppFontSizes.size10_5,
                                 fontWeight: widget.splashGroup == group
                                     ? AppFontWeights.bold
                                     : AppFontWeights.regular,
@@ -504,12 +488,12 @@ class _SearchBar extends StatelessWidget {
         decoration: InputDecoration(
           hintText: 'ابحث في العناصر…',
           hintStyle: TextStyle(
-            fontSize: 11.5,
+            fontSize: AppFontSizes.size11_5,
             color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
           ),
           prefixIcon: Icon(
             Icons.search_rounded,
-            size: 16,
+            size: AppSizes.px16,
             color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
           ),
           suffixIcon: query.isNotEmpty
@@ -517,7 +501,7 @@ class _SearchBar extends StatelessWidget {
                   onTap: () => onChanged(''),
                   child: Icon(
                     Icons.close_rounded,
-                    size: 14,
+                    size: AppSizes.px14,
                     color: dark
                         ? AppColor.darkTextSecondary
                         : AppColor.adminMuted,
@@ -526,8 +510,8 @@ class _SearchBar extends StatelessWidget {
               : null,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 8,
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.sm,
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(VisualEditorTokens.radiusMd),
@@ -551,10 +535,10 @@ class _SearchBar extends StatelessWidget {
           filled: true,
           fillColor: dark
               ? AppColor.darkSurfaceContainer
-              : const Color(0xFFF9F7F4),
+              : VisualEditorTokens.bgWarmOffWhite,
         ),
         style: TextStyle(
-          fontSize: 12,
+          fontSize: AppFontSizes.size12,
           color: dark ? AppColor.darkText : AppColor.adminBody,
         ),
       ),
@@ -582,11 +566,16 @@ class _CountBar extends StatelessWidget {
     final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
     final label = isFiltering ? '$filtered من $total عنصر' : '$total عنصر';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 6, AppSpacing.md, 2),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.xxs,
+      ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 10,
+          fontSize: AppFontSizes.size10,
           fontWeight: AppFontWeights.medium,
           color: muted,
         ),
@@ -622,19 +611,19 @@ class _QuickAddBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
             child: Text(
               'إضافة عنصر جديد',
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: AppFontSizes.size10_5,
                 fontWeight: AppFontWeights.semiBold,
                 color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
               ),
             ),
           ),
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
             children: [
               for (final (type, label, icon) in _quickAddTypes)
                 _QuickAddChip(
@@ -674,12 +663,12 @@ class _BottomAddBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
             child: Row(
               children: [
                 Icon(
                   Icons.add_circle_outline_rounded,
-                  size: 13,
+                  size: AppSizes.px13,
                   color: dark
                       ? AppColor.darkTextSecondary
                       : AppColor.adminMuted,
@@ -691,7 +680,7 @@ class _BottomAddBar extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: AppFontSizes.size10_5,
                       fontWeight: AppFontWeights.semiBold,
                       color: dark
                           ? AppColor.darkTextSecondary
@@ -747,7 +736,10 @@ class _QuickAddChip extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.sm),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -756,12 +748,12 @@ class _QuickAddChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 12, color: color),
-            const SizedBox(width: 4),
+            Icon(icon, size: AppSizes.px12, color: color),
+            const SizedBox(width: AppSizes.px4),
             Text(
               label,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: AppFontSizes.size11,
                 fontWeight: AppFontWeights.medium,
                 color: color,
               ),
@@ -789,7 +781,7 @@ class _EmptySearch extends StatelessWidget {
         children: [
           Icon(
             Icons.search_off_rounded,
-            size: 32,
+            size: AppSizes.px32,
             color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -797,7 +789,7 @@ class _EmptySearch extends StatelessWidget {
             'لا نتائج لـ "$query"',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: AppFontSizes.size12,
               color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
             ),
           ),
@@ -916,7 +908,7 @@ class _ComponentRow extends StatelessWidget {
 
     final selectedBg = dark
         ? VisualEditorTokens.primaryOliveGreen.withValues(alpha: 0.22)
-        : const Color(0xFFE8F5EE);
+        : VisualEditorTokens.accentSurface(context);
     final rowBg = isSelected ? selectedBg : Colors.transparent;
 
     final muted = dark
@@ -930,7 +922,10 @@ class _ComponentRow extends StatelessWidget {
     final imagePreviewUrl = _imagePreviewUrl(component);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: AppSpacing.xxs,
+      ),
       child: Material(
         color: rowBg,
         borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
@@ -965,12 +960,12 @@ class _ComponentRow extends StatelessWidget {
                     // مؤشر التحديد الرأسي
                     if (isSelected)
                       Container(
-                        width: 3.5,
-                        height: 22,
+                        width: AppSizes.px3_5,
+                        height: AppSizes.px22,
                         margin: const EdgeInsetsDirectional.only(end: 5),
                         decoration: BoxDecoration(
                           color: VisualEditorTokens.primaryOliveGreen,
-                          borderRadius: BorderRadius.circular(2),
+                          borderRadius: BorderRadius.circular(AppRadius.xs),
                         ),
                       ),
 
@@ -980,7 +975,7 @@ class _ComponentRow extends StatelessWidget {
                         padding: const EdgeInsetsDirectional.only(end: 5),
                         child: Icon(
                           Icons.subdirectory_arrow_right_rounded,
-                          size: 13,
+                          size: AppSizes.px13,
                           color: muted,
                         ),
                       ),
@@ -992,12 +987,12 @@ class _ComponentRow extends StatelessWidget {
                         width: 28,
                         height: 28,
                         fit: BoxFit.cover,
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         icon: _iconForType(component.componentType),
                       )
                     else if (isSplash && isVisible)
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         child: Image.asset(
                           AppImages.logo,
                           width: 28,
@@ -1007,13 +1002,13 @@ class _ComponentRow extends StatelessWidget {
                       )
                     else
                       Container(
-                        width: 28,
-                        height: 28,
+                        width: AppSizes.px28,
+                        height: AppSizes.px28,
                         decoration: BoxDecoration(
                           color: typeColor.withValues(
                             alpha: dark ? 0.18 : 0.12,
                           ),
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                           border: Border.all(
                             color: typeColor.withValues(
                               alpha: dark ? 0.4 : 0.25,
@@ -1023,11 +1018,11 @@ class _ComponentRow extends StatelessWidget {
                         ),
                         child: Icon(
                           _iconForType(component.componentType),
-                          size: 14,
+                          size: AppSizes.px14,
                           color: typeColor,
                         ),
                       ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSizes.px8),
 
                     // ► الاسم والمعاينة
                     Expanded(
@@ -1044,13 +1039,13 @@ class _ComponentRow extends StatelessWidget {
                                       : entry?.displayName ??
                                             component.componentType,
                                   style: TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: AppFontSizes.size11_5,
                                     fontWeight: isSelected
                                         ? AppFontWeights.bold
                                         : AppFontWeights.semiBold,
                                     color: isSelected
                                         ? (dark
-                                              ? Colors.white
+                                              ? AppColor.whiteColor
                                               : VisualEditorTokens
                                                     .primaryOliveGreen)
                                         : bodyColor,
@@ -1060,18 +1055,20 @@ class _ComponentRow extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: AppSizes.px4),
                               Flexible(
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 0.5,
+                                    horizontal: AppSpacing.xs,
+                                    vertical: AppSpacing.xxs,
                                   ),
                                   decoration: BoxDecoration(
                                     color: VisualEditorTokens.surfaceSecondary(
                                       context,
                                     ),
-                                    borderRadius: BorderRadius.circular(4),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.sm,
+                                    ),
                                     border: Border.all(
                                       color: VisualEditorTokens.border(context),
                                       width: 0.6,
@@ -1080,7 +1077,7 @@ class _ComponentRow extends StatelessWidget {
                                   child: Text(
                                     component.componentType,
                                     style: TextStyle(
-                                      fontSize: 8.5,
+                                      fontSize: AppFontSizes.size8_5,
                                       fontFamily: 'monospace',
                                       color: muted,
                                     ),
@@ -1091,11 +1088,11 @@ class _ComponentRow extends StatelessWidget {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 1.5),
+                          const SizedBox(height: AppSizes.px1_5),
                           Text(
                             previewStr,
                             style: TextStyle(
-                              fontSize: 9.5,
+                              fontSize: AppFontSizes.size9_5,
                               color: muted,
                               height: 1.2,
                             ),
@@ -1142,7 +1139,7 @@ class _ComponentRow extends StatelessWidget {
                                 children: [
                                   Icon(
                                     AppIcons.delete01,
-                                    size: 16,
+                                    size: AppSizes.px16,
                                     color: AppColor.errorColor,
                                   ),
                                   const SizedBox(width: AppSpacing.xs),
@@ -1166,7 +1163,7 @@ class _ComponentRow extends StatelessWidget {
                           padding: const EdgeInsetsDirectional.only(start: 4),
                           child: Icon(
                             Icons.drag_indicator,
-                            size: 15,
+                            size: AppSizes.px15,
                             color: muted,
                           ),
                         ),
@@ -1240,7 +1237,7 @@ class _ActionButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.sm),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.xs),
-            child: Icon(icon, size: 14, color: color),
+            child: Icon(icon, size: AppSizes.px14, color: color),
           ),
         ),
       ),
@@ -1282,18 +1279,18 @@ class _PanelHeader extends StatelessWidget {
         children: [
           // شارة الأيقونة المتدرّجة
           Container(
-            width: 28,
-            height: 28,
+            width: AppSizes.px28,
+            height: AppSizes.px28,
             decoration: BoxDecoration(
               color: VisualEditorTokens.accentSurface(context),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(
                 color: VisualEditorTokens.accentBorder(context),
               ),
             ),
             child: Icon(
               icon,
-              size: 15,
+              size: AppSizes.px15,
               color: VisualEditorTokens.primaryOliveGreen,
             ),
           ),
@@ -1302,7 +1299,7 @@ class _PanelHeader extends StatelessWidget {
             child: Text(
               title,
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: AppFontSizes.size12_5,
                 fontWeight: AppFontWeights.semiBold,
                 color: heading,
               ),
@@ -1314,7 +1311,10 @@ class _PanelHeader extends StatelessWidget {
           if (count != null)
             Container(
               margin: const EdgeInsetsDirectional.only(end: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xxs,
+              ),
               decoration: BoxDecoration(
                 color: VisualEditorTokens.surfaceSecondary(context),
                 borderRadius: BorderRadius.circular(
@@ -1325,7 +1325,7 @@ class _PanelHeader extends StatelessWidget {
               child: Text(
                 '$count',
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: AppFontSizes.size10_5,
                   fontWeight: AppFontWeights.bold,
                   color: muted,
                 ),
@@ -1339,14 +1339,14 @@ class _PanelHeader extends StatelessWidget {
                 message: 'إضافة عنصر',
                 child: InkWell(
                   onTap: onAddTap,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   child: Container(
-                    padding: const EdgeInsets.all(5),
+                    padding: const EdgeInsets.all(AppSpacing.xs),
                     decoration: BoxDecoration(
                       color: isAddActive
                           ? VisualEditorTokens.accentSurface(context)
                           : VisualEditorTokens.primaryOliveGreen,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                       border: isAddActive
                           ? Border.all(
                               color: VisualEditorTokens.accentBorder(context),
@@ -1355,10 +1355,10 @@ class _PanelHeader extends StatelessWidget {
                     ),
                     child: Icon(
                       isAddActive ? Icons.close_rounded : Icons.add_rounded,
-                      size: 15,
+                      size: AppSizes.px15,
                       color: isAddActive
                           ? VisualEditorTokens.primaryOliveGreen
-                          : Colors.white,
+                          : AppColor.whiteColor,
                     ),
                   ),
                 ),

@@ -51,7 +51,7 @@ class DashboardSalesAmount extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSizes.px4),
-            CurrencyIcon(size: 20, color: adminMutedColor(theme)),
+            CurrencyIcon(size: AppSizes.px20, color: adminMutedColor(theme)),
           ],
         ),
         if (delta != null) ...[

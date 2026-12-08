@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:admin_app/core/constants/app_dimensions.dart';
+
 /// The three appearances the admin app can render.
 enum AppThemeMode {
   system,
@@ -47,6 +49,7 @@ class AppTheme extends ChangeNotifier {
   static final AppTheme instance = AppTheme._();
   static const _preferenceKey = 'admin_theme_mode';
   static const _fontPreferenceKey = 'admin_font_family';
+  static const _densityPreferenceKey = 'admin_density';
 
   AppThemeMode _mode = AppThemeMode.system;
 
@@ -64,11 +67,19 @@ class AppTheme extends ChangeNotifier {
 
   AdminFontFamily get font => _font;
 
+  AppDensity _density = AppDensity.standard;
+
+  AppDensity get density => _density;
+
   /// Loads the saved appearance, defaulting to the platform setting.
   Future<void> initialize() async {
     final preferences = await SharedPreferences.getInstance();
     _mode = AppThemeMode.fromName(preferences.getString(_preferenceKey));
     _font = AdminFontFamily.fromName(preferences.getString(_fontPreferenceKey));
+    _density = AppDensity.values.firstWhere(
+      (value) => value.name == preferences.getString(_densityPreferenceKey),
+      orElse: () => AppDensity.standard,
+    );
   }
 
   Future<void> setMode(AppThemeMode value) async {
@@ -87,6 +98,14 @@ class AppTheme extends ChangeNotifier {
     notifyListeners();
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_fontPreferenceKey, value.name);
+  }
+
+  Future<void> setDensity(AppDensity value) async {
+    if (_density == value) return;
+    _density = value;
+    notifyListeners();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_densityPreferenceKey, value.name);
   }
 
   @visibleForTesting

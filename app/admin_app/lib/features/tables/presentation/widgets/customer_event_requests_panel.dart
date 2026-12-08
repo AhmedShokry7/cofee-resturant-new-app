@@ -93,7 +93,10 @@ class CustomerEventRequestsPanel extends StatelessWidget {
             ),
         ];
         return Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 12),
+          padding: const EdgeInsets.only(
+            top: AppSpacing.sm,
+            bottom: AppSpacing.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: rows,
@@ -131,22 +134,22 @@ class CustomerEventRequestsPanel extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.xxl),
         onTap: () => _showDetails(context, row),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: AppSizes.px44,
+                    height: AppSizes.px44,
                     decoration: BoxDecoration(
                       color: colors.primary.withValues(alpha: .10),
                       borderRadius: BorderRadius.circular(AppRadius.xl),
                     ),
                     child: AppIcon(occasionIcon, color: colors.primary),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSizes.px12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -165,22 +168,22 @@ class CustomerEventRequestsPanel extends StatelessWidget {
                 ],
               ),
               if (spaceImageUrl != null) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSizes.px12),
                 _spaceThumbnail(context, spaceImageUrl),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSizes.px12),
               if (isConfirmed &&
                   eventTime != null &&
                   eventTime.isAfter(DateTime.now())) ...[
                 _upcomingBanner(context, eventTime),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSizes.px4),
               ],
               _CustomerSummary(
                 name: customerName,
                 phone: customerPhone,
                 branch: branchName,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSizes.px10),
               Row(
                 children: [
                   Text(
@@ -190,11 +193,11 @@ class CustomerEventRequestsPanel extends StatelessWidget {
                       fontWeight: AppFontWeights.bold,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSizes.px8),
                   Expanded(child: Divider(color: colors.outlineVariant)),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSizes.px6),
               if (eventTime != null)
                 _RequestDetailLine(
                   icon: AppIcons.calendar01,
@@ -226,16 +229,16 @@ class CustomerEventRequestsPanel extends StatelessWidget {
                 ),
               if (_text(row['customer_note']) != null)
                 _CustomerNote(note: '${row['customer_note']}'),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSizes.px6),
               if (status == 'quoted') ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSizes.px6),
                 _OfferSummary(
                   amount: '${row['quote_amount'] ?? ''} ${S.currency}',
                   note: S.eventWaitingCustomer,
                 ),
               ],
               if (status == 'confirmed' && row['quote_amount'] != null) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSizes.px6),
                 _OfferSummary(
                   amount: '${row['quote_amount']} ${S.currency}',
                   note: S.eventOfferDetails,
@@ -244,7 +247,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
               if (status == 'rejected' &&
                   _text(row['rejection_reason'] ?? row['quote_note']) != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 7),
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
                   child: Text(
                     '${S.eventRejectionReason}: ${row['rejection_reason'] ?? row['quote_note']}',
                     maxLines: 2,
@@ -257,7 +260,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
               if (canHandle)
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
-                  spacing: 8,
+                  spacing: AppSpacing.sm,
                   children: [
                     TextButton(
                       onPressed: () => _reject(context, '${row['id']}'),
@@ -319,8 +322,11 @@ class CustomerEventRequestsPanel extends StatelessWidget {
     final minutes = remaining.inMinutes.remainder(60);
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
       decoration: BoxDecoration(
         color: (isSoon ? colors.error : colors.primary).withValues(alpha: .10),
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -329,10 +335,10 @@ class CustomerEventRequestsPanel extends StatelessWidget {
         children: [
           AppIcon(
             isSoon ? AppIcons.alert01 : AppIcons.clock01,
-            size: 18,
+            size: AppSizes.px18,
             color: isSoon ? colors.error : colors.primary,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSizes.px8),
           Expanded(
             child: Text(
               isSoon
@@ -357,7 +363,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
       height: 116,
       fit: BoxFit.cover,
       errorBuilder: (_, _, _) => Container(
-        height: 116,
+        height: AppSizes.px116,
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         alignment: Alignment.center,
         child: AppIcon(
@@ -656,7 +662,10 @@ class _RequestStatusBadge extends StatelessWidget {
         ? colors.error
         : colors.primary;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: .12),
         borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -685,11 +694,11 @@ class _RequestDetailLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
       child: Row(
         children: [
-          AppIcon(icon, size: 15, color: theme.colorScheme.primary),
-          const SizedBox(width: 8),
+          AppIcon(icon, size: AppSizes.px15, color: theme.colorScheme.primary),
+          const SizedBox(width: AppSizes.px8),
           Flexible(
             flex: 2,
             child: Text(
@@ -701,7 +710,7 @@ class _RequestDetailLine extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSizes.px8),
           Flexible(
             flex: 3,
             child: Text(
@@ -736,7 +745,10 @@ class _CustomerSummary extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.sm,
+      ),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .45),
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -753,7 +765,7 @@ class _CustomerSummary extends StatelessWidget {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSizes.px2),
                 Text(
                   name,
                   maxLines: 1,
@@ -765,7 +777,7 @@ class _CustomerSummary extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSizes.px8),
           Flexible(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -805,8 +817,11 @@ class _CustomerNote extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(top: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      margin: const EdgeInsets.only(top: AppSpacing.xxs),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.sm,
+      ),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .45),
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -840,7 +855,10 @@ class _OfferSummary extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.sm,
+      ),
       decoration: BoxDecoration(
         color: colors.primary.withValues(alpha: .08),
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -853,7 +871,7 @@ class _OfferSummary extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSizes.px8),
           Text(
             amount,
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -967,7 +985,7 @@ class _RejectEventDialogState extends State<_RejectEventDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(S.eventRejectBody),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSizes.px12),
         TextField(
           controller: _controller,
           autofocus: true,
@@ -1022,24 +1040,32 @@ class _EventRequestDetailsDialog extends StatelessWidget {
     final customerName = _text(row['customer_name']) ?? '—';
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xl,
+        vertical: AppSpacing.xxl,
+      ),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.xxxl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px680),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 8, 12),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.md,
+              ),
               child: Row(
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: AppSizes.px44,
+                    height: AppSizes.px44,
                     decoration: BoxDecoration(
                       color: colors.primary.withValues(alpha: .12),
                       borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -1049,7 +1075,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                       color: colors.primary,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSizes.px12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1073,7 +1099,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSizes.px8),
                   _RequestStatusBadge(status: status),
                   IconButton(
                     tooltip: S.close,
@@ -1086,7 +1112,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
             const Divider(height: 1),
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(AppSpacing.xl),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1100,17 +1126,17 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                           : S.eventNoOfferSent,
                     ),
                     if (options.length > 1) ...[
-                      const SizedBox(height: 22),
+                      const SizedBox(height: AppSizes.px22),
                       _sectionTitle(
                         context,
                         S.eventOfferedSpaces(options.length),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: AppSizes.px10),
                       _optionsStrip(context, options, selectedId),
                     ],
-                    const SizedBox(height: 22),
+                    const SizedBox(height: AppSizes.px22),
                     _sectionTitle(context, S.eventDateTitle),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: AppSizes.px10),
                     _infoGrid([
                       _InfoTile(
                         icon: AppIcons.calendar01,
@@ -1139,9 +1165,9 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                         value: budget == null ? '—' : '$budget ${S.currency}',
                       ),
                     ]),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: AppSizes.px22),
                     _sectionTitle(context, S.eventCustomerDetails),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: AppSizes.px10),
                     _infoGrid([
                       _InfoTile(
                         icon: AppIcons.user,
@@ -1159,9 +1185,9 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                         value: branch,
                       ),
                     ]),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: AppSizes.px22),
                     _sectionTitle(context, S.eventOfferDetails),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: AppSizes.px10),
                     _infoGrid([
                       _InfoTile(
                         icon: AppIcons.money01,
@@ -1202,7 +1228,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                     ])
                       if (_text(note.$3) != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: 10),
+                          padding: const EdgeInsets.only(top: AppSpacing.sm),
                           child: _InfoTile(
                             icon: note.$1,
                             label: note.$2,
@@ -1211,7 +1237,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                         ),
                     if (created != null)
                       Padding(
-                        padding: const EdgeInsets.only(top: 18),
+                        padding: const EdgeInsets.only(top: AppSpacing.lg),
                         child: Text(
                           '${S.eventSubmittedAt}: ${_formatDate(created)}',
                           style: theme.textTheme.bodySmall?.copyWith(
@@ -1225,7 +1251,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
             ),
             const Divider(height: 1),
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton(
@@ -1253,8 +1279,8 @@ class _EventRequestDetailsDialog extends StatelessWidget {
           ? (constraints.maxWidth - 10) / 2
           : constraints.maxWidth;
       return Wrap(
-        spacing: 10,
-        runSpacing: 10,
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.sm,
         children: [
           for (final tile in tiles) SizedBox(width: width, child: tile),
         ],
@@ -1277,8 +1303,12 @@ class _EventRequestDetailsDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppIcon(AppIcons.image01, size: 40, color: colors.onSurfaceVariant),
-            const SizedBox(height: 8),
+            AppIcon(
+              AppIcons.image01,
+              size: AppSizes.px40,
+              color: colors.onSurfaceVariant,
+            ),
+            const SizedBox(height: AppSizes.px8),
             Text(
               emptyLabel,
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -1292,7 +1322,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.xxl),
       child: SizedBox(
-        height: 220,
+        height: AppSizes.px220,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -1320,7 +1350,12 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                     ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 36, 16, 14),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.xxxl,
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1360,17 +1395,17 @@ class _EventRequestDetailsDialog extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return SizedBox(
-      height: 132,
+      height: AppSizes.px132,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: options.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        separatorBuilder: (_, _) => const SizedBox(width: AppSizes.px10),
         itemBuilder: (context, index) {
           final option = options[index];
           final isSelected = '${option['id']}' == selectedId;
           final imageUrl = '${option['image_url'] ?? ''}'.trim();
           return Container(
-            width: 160,
+            width: AppSizes.px160,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -1383,7 +1418,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  height: 70,
+                  height: AppSizes.px70,
                   width: double.infinity,
                   child: imageUrl.isEmpty
                       ? ColoredBox(
@@ -1402,7 +1437,12 @@ class _EventRequestDetailsDialog extends StatelessWidget {
                         ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.sm,
+                    AppSpacing.sm,
+                    AppSpacing.sm,
+                    AppSpacing.sm,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1450,7 +1490,7 @@ class _InfoTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -1460,15 +1500,15 @@ class _InfoTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: AppSizes.px34,
+            height: AppSizes.px34,
             decoration: BoxDecoration(
               color: colors.primary.withValues(alpha: .12),
               borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
-            child: AppIcon(icon, color: colors.primary, size: 18),
+            child: AppIcon(icon, color: colors.primary, size: AppSizes.px18),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSizes.px10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1479,7 +1519,7 @@ class _InfoTile extends StatelessWidget {
                     color: colors.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSizes.px2),
                 Text(
                   value,
                   style: theme.textTheme.bodyMedium?.copyWith(

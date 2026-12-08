@@ -354,7 +354,7 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
       title: Text(widget.initialBanner != null ? S.editBanner : S.addBanner),
       content: SizedBox(
         width: AppDimensions.dialogBodyWidthFull,
-        height: 560,
+        height: AppSizes.px560,
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -375,7 +375,7 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                     child: SizedBox(
                       width: double.infinity,
-                      height: 220,
+                      height: AppSizes.px220,
                       child: _imageUrl != null && _imageUrl!.trim().isNotEmpty
                           ? CachedNetworkImage(
                               imageUrl: _imageUrl!,

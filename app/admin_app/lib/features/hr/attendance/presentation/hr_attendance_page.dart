@@ -368,7 +368,7 @@ class _SessionTableHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
         color: dark ? AppColor.darkSurfaceContainer : AppColor.adminTableHeader,
@@ -422,7 +422,7 @@ class _SessionRow extends StatelessWidget {
     final lateMinutes = _asInt(row['late_minutes']);
     final earlyMinutes = _asInt(row['early_minutes']);
     return Container(
-      height: 56,
+      height: AppSizes.px56,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: borderColor)),
@@ -728,12 +728,15 @@ class _CorrectionCard extends StatelessWidget {
             children: [
               TextButton.icon(
                 onPressed: reviewing ? null : () => _review(context, false),
-                icon: const AppIcon(AppIcons.cancel01, size: 16),
+                icon: const AppIcon(AppIcons.cancel01, size: AppSizes.px16),
                 label: Text(S.hrReject),
               ),
               FilledButton.icon(
                 onPressed: reviewing ? null : () => _review(context, true),
-                icon: const AppIcon(AppIcons.checkmarkCircle01, size: 16),
+                icon: const AppIcon(
+                  AppIcons.checkmarkCircle01,
+                  size: AppSizes.px16,
+                ),
                 label: Text(S.hrApprove),
               ),
             ],

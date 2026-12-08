@@ -11,6 +11,8 @@ import 'package:admin_app/features/visual_editor/presentation/widgets/component_
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_image_asset_picker.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_theme_tokens.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_toolbar.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 
 /// تبويبات الشريط الجانبي الأيسر بأسلوب FlutterFlow
 enum FlutterFlowLeftTab { layers, pages, components, theme, assets, templates }
@@ -80,7 +82,10 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
             _buildNavigationRail(context),
 
             // فاصل خفيف
-            Container(width: 1, color: VisualEditorTokens.border(context)),
+            Container(
+              width: AppSizes.px1,
+              color: VisualEditorTokens.border(context),
+            ),
 
             // 2. مساحة محتوى الأداة النشطة (Layers / Pages / Components)
             Expanded(child: _buildActiveWorkspace(context)),
@@ -93,11 +98,11 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
   // --- 1. شريط الأيقونات الرأسي (FlutterFlow Rail) ---
   Widget _buildNavigationRail(BuildContext context) {
     return Container(
-      width: 58,
+      width: AppSizes.px58,
       color: VisualEditorTokens.railBg(context),
       child: Column(
         children: [
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSizes.px10),
           _railButton(
             tab: FlutterFlowLeftTab.layers,
             icon: Icons.layers_rounded,
@@ -117,10 +122,13 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
             label: 'المكونات',
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.sm,
+            ),
             child: Divider(
               height: 1,
-              color: Colors.white.withValues(alpha: 0.12),
+              color: AppColor.whiteColor.withValues(alpha: 0.12),
             ),
           ),
           _railActionButton(
@@ -147,20 +155,20 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
           ),
           const Spacer(),
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
             child: Tooltip(
               message: 'استوديو FlutterFlow للقهوة',
               child: Container(
-                width: 28,
-                height: 28,
+                width: AppSizes.px28,
+                height: AppSizes.px28,
                 decoration: BoxDecoration(
                   gradient: VisualEditorTokens.primaryGradient,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.auto_awesome,
-                  size: 14,
-                  color: Colors.white,
+                  size: AppSizes.px14,
+                  color: AppColor.whiteColor,
                 ),
               ),
             ),
@@ -183,18 +191,24 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
         message: tooltip,
         waitDuration: const Duration(milliseconds: 300),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.xs,
+            horizontal: AppSpacing.xs,
+          ),
           child: InkWell(
             onTap: () => setState(() => _activeTab = tab),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+          duration: AppMotion.fast,
+              padding: const EdgeInsets.symmetric(
+                vertical: AppSpacing.sm,
+                horizontal: AppSpacing.xs,
+              ),
               decoration: BoxDecoration(
                 color: isSelected
                     ? VisualEditorTokens.primaryOliveGreen
                     : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
@@ -211,22 +225,22 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                 children: [
                   Icon(
                     icon,
-                    size: 20,
+                    size: AppSizes.px20,
                     color: isSelected
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.65),
+                        ? AppColor.whiteColor
+                        : AppColor.whiteColor.withValues(alpha: 0.65),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: AppSizes.px3),
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: 9,
+                      fontSize: AppFontSizes.size9,
                       fontWeight: isSelected
                           ? AppFontWeights.bold
                           : AppFontWeights.medium,
                       color: isSelected
-                          ? Colors.white
-                          : Colors.white.withValues(alpha: 0.65),
+                          ? AppColor.whiteColor
+                          : AppColor.whiteColor.withValues(alpha: 0.65),
                     ),
                   ),
                 ],
@@ -250,27 +264,33 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
         message: tooltip,
         waitDuration: const Duration(milliseconds: 300),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.xs,
+            horizontal: AppSpacing.xs,
+          ),
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+              padding: const EdgeInsets.symmetric(
+                vertical: AppSpacing.sm,
+                horizontal: AppSpacing.xs,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     icon,
-                    size: 19,
-                    color: Colors.white.withValues(alpha: 0.65),
+                    size: AppSizes.px19,
+                    color: AppColor.whiteColor.withValues(alpha: 0.65),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: AppSizes.px3),
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: 9,
+                      fontSize: AppFontSizes.size9,
                       fontWeight: AppFontWeights.medium,
-                      color: Colors.white.withValues(alpha: 0.65),
+                      color: AppColor.whiteColor.withValues(alpha: 0.65),
                     ),
                   ),
                 ],
@@ -353,21 +373,21 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
           child: Row(
             children: [
               Container(
-                width: 28,
-                height: 28,
+                width: AppSizes.px28,
+                height: AppSizes.px28,
                 decoration: BoxDecoration(
                   color: VisualEditorTokens.primaryOliveGreen.withValues(
                     alpha: 0.15,
                   ),
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: const Icon(
                   Icons.grid_view_rounded,
-                  size: 16,
+                  size: AppSizes.px16,
                   color: VisualEditorTokens.primaryOliveGreen,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSizes.px8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -396,26 +416,26 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
 
         // حقل البحث السريع في الصفحات
         Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(AppSpacing.sm),
           child: TextField(
             onChanged: (v) => setState(() => _pageSearchQuery = v),
             decoration: InputDecoration(
               hintText: 'ابحث في صفحات التطبيق…',
               hintStyle: TextStyle(
-                fontSize: 11.5,
+                fontSize: AppFontSizes.size11_5,
                 color: VisualEditorTokens.textMuted(context),
               ),
               prefixIcon: Icon(
                 Icons.search_rounded,
-                size: 16,
+                size: AppSizes.px16,
                 color: VisualEditorTokens.textMuted(context),
               ),
               isDense: true,
               filled: true,
               fillColor: VisualEditorTokens.surfaceSecondary(context),
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 8,
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.sm,
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(
@@ -445,14 +465,17 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                 ),
               ),
             ),
-            style: const TextStyle(fontSize: 12),
+            style: const TextStyle(fontSize: AppFontSizes.size12),
           ),
         ),
 
         // قائمة الصفحات المصنفة
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
             children: [
               for (final (catTitle, catIcon, pageIds)
                   in editorPageCategories) ...[
@@ -485,30 +508,32 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                           children: [
                             Icon(
                               catIcon,
-                              size: 14,
+                              size: AppSizes.px14,
                               color: VisualEditorTokens.primaryOliveGreen,
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: AppSizes.px6),
                             Text(
                               catTitle,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: AppFontSizes.size11,
                                 fontWeight: AppFontWeights.bold,
                                 color: VisualEditorTokens.text(context),
                                 letterSpacing: 0.2,
                               ),
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: AppSizes.px6),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 1.5,
+                                horizontal: AppSpacing.xs,
+                                vertical: AppSpacing.xxs,
                               ),
                               decoration: BoxDecoration(
                                 color: VisualEditorTokens.surfaceSecondary(
                                   context,
                                 ),
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.lg,
+                                ),
                                 border: Border.all(
                                   color: VisualEditorTokens.border(context),
                                   width: 0.8,
@@ -517,7 +542,7 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                               child: Text(
                                 '${filtered.length}',
                                 style: TextStyle(
-                                  fontSize: 9,
+                                  fontSize: AppFontSizes.size9,
                                   fontWeight: AppFontWeights.medium,
                                   color: VisualEditorTokens.textMuted(context),
                                 ),
@@ -544,7 +569,7 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
     final pageComponents = widget.state.getComponentsForPage(page.pageId);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
       child: Material(
         color: isSelected
             ? VisualEditorTokens.accentSurface(context)
@@ -558,7 +583,10 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
           },
           borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.sm,
+            ),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
               border: isSelected
@@ -571,12 +599,12 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                   isSelected
                       ? Icons.phone_android_rounded
                       : Icons.smartphone_outlined,
-                  size: 16,
+                  size: AppSizes.px16,
                   color: isSelected
                       ? VisualEditorTokens.primaryOliveGreen
                       : VisualEditorTokens.textMuted(context),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSizes.px8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -584,7 +612,7 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                       Text(
                         page.label,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppFontSizes.size12,
                           fontWeight: isSelected
                               ? AppFontWeights.bold
                               : AppFontWeights.medium,
@@ -593,22 +621,22 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                               : VisualEditorTokens.text(context),
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSizes.px2),
                       Row(
                         children: [
                           Text(
                             page.routeName,
                             style: TextStyle(
-                              fontSize: 9.5,
+                              fontSize: AppFontSizes.size9_5,
                               color: VisualEditorTokens.textMuted(context),
                               fontFamily: 'monospace',
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSizes.px8),
                           Text(
                             '• ${pageComponents.length} عنصر',
                             style: TextStyle(
-                              fontSize: 9.5,
+                              fontSize: AppFontSizes.size9_5,
                               color: VisualEditorTokens.textMuted(context),
                             ),
                           ),
@@ -620,18 +648,18 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                 if (isSelected)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
+                      horizontal: AppSpacing.xs,
+                      vertical: AppSpacing.xxs,
                     ),
                     decoration: BoxDecoration(
                       color: VisualEditorTokens.primaryOliveGreen,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
                     child: const Text(
                       'نشطة',
                       style: TextStyle(
-                        fontSize: 9,
-                        color: Colors.white,
+                        fontSize: AppFontSizes.size9,
+                        color: AppColor.whiteColor,
                         fontWeight: AppFontWeights.bold,
                       ),
                     ),
@@ -681,21 +709,21 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
           child: Row(
             children: [
               Container(
-                width: 28,
-                height: 28,
+                width: AppSizes.px28,
+                height: AppSizes.px28,
                 decoration: BoxDecoration(
                   color: VisualEditorTokens.primaryOliveGreen.withValues(
                     alpha: 0.15,
                   ),
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: const Icon(
                   Icons.widgets_rounded,
-                  size: 16,
+                  size: AppSizes.px16,
                   color: VisualEditorTokens.primaryOliveGreen,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSizes.px8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -726,7 +754,7 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
 
         // شريط البحث وتصفية الفئات
         Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(AppSpacing.sm),
           child: Column(
             children: [
               TextField(
@@ -734,20 +762,20 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                 decoration: InputDecoration(
                   hintText: 'ابحث في عناصر الواجهة…',
                   hintStyle: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppFontSizes.size11_5,
                     color: VisualEditorTokens.textMuted(context),
                   ),
                   prefixIcon: Icon(
                     Icons.search_rounded,
-                    size: 16,
+                    size: AppSizes.px16,
                     color: VisualEditorTokens.textMuted(context),
                   ),
                   isDense: true,
                   filled: true,
                   fillColor: VisualEditorTokens.surfaceSecondary(context),
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.sm,
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(
@@ -768,21 +796,21 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                     ),
                   ),
                 ),
-                style: const TextStyle(fontSize: 12),
+                style: const TextStyle(fontSize: AppFontSizes.size12),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSizes.px8),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
                     _filterChip('all', 'الكل'),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: AppSizes.px5),
                     _filterChip('layout', 'التخطيط'),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: AppSizes.px5),
                     _filterChip('content', 'المحتوى'),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: AppSizes.px5),
                     _filterChip('restaurant', 'المتجر'),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: AppSizes.px5),
                     _filterChip('navigation', 'التنقل'),
                   ],
                 ),
@@ -796,11 +824,11 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
           child: filtered.isEmpty
               ? Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Text(
                       'لا توجد عناصر مطابقة',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: AppFontSizes.size12,
                         color: VisualEditorTokens.textMuted(context),
                       ),
                     ),
@@ -808,8 +836,8 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                 )
               : ListView.builder(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
                   ),
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
@@ -830,14 +858,17 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
     final isSelected = _componentCategory == category;
     return InkWell(
       onTap: () => setState(() => _componentCategory = category),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadius.xxl),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
         decoration: BoxDecoration(
           color: isSelected
               ? VisualEditorTokens.primaryOliveGreen
               : VisualEditorTokens.surfaceSecondary(context),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadius.xxl),
           border: Border.all(
             color: isSelected
                 ? VisualEditorTokens.primaryOliveGreen
@@ -848,11 +879,13 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 10.5,
+            fontSize: AppFontSizes.size10_5,
             fontWeight: isSelected
                 ? AppFontWeights.bold
                 : AppFontWeights.regular,
-            color: isSelected ? Colors.white : VisualEditorTokens.text(context),
+            color: isSelected
+                ? AppColor.whiteColor
+                : VisualEditorTokens.text(context),
           ),
         ),
       ),
@@ -867,9 +900,9 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
     final icon = _iconForType(entry.componentType);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
       child: Container(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(AppSpacing.sm),
         decoration: BoxDecoration(
           color: VisualEditorTokens.surfaceSecondary(context),
           borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
@@ -881,21 +914,21 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
         child: Row(
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: AppSizes.px34,
+              height: AppSizes.px34,
               decoration: BoxDecoration(
                 color: VisualEditorTokens.primaryOliveGreen.withValues(
                   alpha: 0.12,
                 ),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: Icon(
                 icon,
-                size: 18,
+                size: AppSizes.px18,
                 color: VisualEditorTokens.primaryOliveGreen,
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSizes.px8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -903,25 +936,25 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                   Text(
                     entry.displayName,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: AppFontSizes.size12,
                       fontWeight: AppFontWeights.bold,
                       color: VisualEditorTokens.text(context),
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppSizes.px2),
                   Text(
                     entry.description,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: AppFontSizes.size10,
                       color: VisualEditorTokens.textMuted(context),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSizes.px6),
             FilledButton.tonal(
               onPressed: isAllowed
                   ? () {
@@ -933,8 +966,8 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
                   : null,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 0,
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.none,
                 ),
                 minimumSize: const Size(0, 30),
                 visualDensity: VisualDensity.compact,
@@ -948,12 +981,12 @@ class _FlutterFlowLeftSidebarState extends State<FlutterFlowLeftSidebar> {
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.add, size: 14),
-                  SizedBox(width: 2),
+                  Icon(Icons.add, size: AppSizes.px14),
+                  SizedBox(width: AppSizes.px2),
                   Text(
                     'إضافة',
                     style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: AppFontSizes.size10_5,
                       fontWeight: AppFontWeights.bold,
                     ),
                   ),

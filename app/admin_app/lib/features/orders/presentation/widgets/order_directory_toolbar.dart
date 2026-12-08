@@ -73,8 +73,8 @@ class OrderDirectoryToolbar extends StatelessWidget {
   }
 
   Widget _actions({required bool compact}) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
+    spacing: AppSpacing.sm,
+    runSpacing: AppSpacing.sm,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       AdminExportButton(
@@ -115,7 +115,7 @@ class OrderDirectoryToolbar extends StatelessWidget {
           ),
           icon: const AppIcon(
             AppIcons.cancel01,
-            size: 18,
+            size: AppSizes.px18,
             color: AppColor.adminMuted,
           ),
         ),

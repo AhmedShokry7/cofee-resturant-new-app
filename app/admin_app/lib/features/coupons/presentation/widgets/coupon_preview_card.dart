@@ -68,8 +68,8 @@ class CouponPreviewCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 30,
-                height: 30,
+                width: AppSizes.px30,
+                height: AppSizes.px30,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: AppColor.whiteColor.withValues(alpha: .14),
@@ -77,7 +77,7 @@ class CouponPreviewCard extends StatelessWidget {
                 ),
                 child: const AppIcon(
                   AppIcons.ticket01,
-                  size: 16,
+                  size: AppSizes.px16,
                   color: AppColor.whiteColor,
                 ),
               ),
@@ -163,7 +163,7 @@ class CouponPreviewCard extends StatelessWidget {
                 ),
                 const SizedBox(width: AppSizes.px6),
                 CurrencyIcon(
-                  size: 20,
+                  size: AppSizes.px20,
                   color: AppColor.whiteColor.withValues(alpha: .9),
                 ),
               ],
@@ -235,7 +235,11 @@ class CouponPreviewCard extends StatelessWidget {
   }) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      AppIcon(icon, size: 14, color: AppColor.whiteColor.withValues(alpha: .8)),
+      AppIcon(
+        icon,
+        size: AppSizes.px14,
+        color: AppColor.whiteColor.withValues(alpha: .8),
+      ),
       const SizedBox(width: AppSizes.px8),
       Expanded(
         child: Column(
@@ -271,7 +275,10 @@ class CouponPreviewCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSizes.px4),
-                  const CurrencyIcon(size: 11, color: AppColor.whiteColor),
+                  const CurrencyIcon(
+                    size: AppSizes.px11,
+                    color: AppColor.whiteColor,
+                  ),
                 ],
               ),
             if (caption != null)

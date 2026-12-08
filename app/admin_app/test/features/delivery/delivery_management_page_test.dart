@@ -287,10 +287,7 @@ void main() {
       matchesGoldenFile('goldens/delivery_orders_mobile_en.png'),
     );
 
-    final representativesTab = find.widgetWithText(
-      ChoiceChip,
-      S.deliveryRepresentativesTab,
-    );
+    final representativesTab = find.text(S.deliveryRepresentativesTab);
     await tester.ensureVisible(representativesTab);
     await tester.pumpAndSettle();
     await tester.tap(representativesTab);
@@ -301,17 +298,14 @@ void main() {
       matchesGoldenFile('goldens/delivery_representatives_mobile_en.png'),
     );
 
-    final settingsTab = find.widgetWithText(ChoiceChip, S.deliverySettings);
+    final settingsTab = find.text(S.deliverySettings);
     await tester.ensureVisible(settingsTab);
     await tester.pumpAndSettle();
     await tester.tap(settingsTab);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     // Keep this snapshot at the stable transition into the settings content.
-    await tester.drag(
-      find.byKey(deliveryPageScrollKey),
-      const Offset(0, -160),
-    );
+    await tester.drag(find.byKey(deliveryPageScrollKey), const Offset(0, -160));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -325,7 +319,7 @@ void main() {
     final repository = _FixtureDeliveryRepository();
     await _mountFixture(tester, repository);
 
-    final assign = find.widgetWithText(OutlinedButton, S.deliveryAssign).first;
+    final assign = find.widgetWithText(FilledButton, S.deliveryAssign).first;
     await tester.ensureVisible(assign);
     await tester.pumpAndSettle();
     await tester.tap(assign);
@@ -363,7 +357,7 @@ void main() {
           ];
     await _mountFixture(tester, repository);
 
-    final assign = find.widgetWithText(OutlinedButton, S.deliveryAssign).first;
+    final assign = find.widgetWithText(FilledButton, S.deliveryAssign).first;
     await tester.ensureVisible(assign);
     await tester.pumpAndSettle();
     await tester.tap(assign);
@@ -385,9 +379,9 @@ void main() {
     final repository = _FixtureDeliveryRepository();
     await _mountFixture(tester, repository);
 
-    final assignedNumber = find.text('#FIXTURE-ASSIGNED');
-    await tester.ensureVisible(assignedNumber);
-    await tester.tap(assignedNumber);
+    final details = find.widgetWithText(TextButton, 'Details').last;
+    await tester.ensureVisible(details);
+    await tester.tap(details);
     await tester.pumpAndSettle();
     final handover = find.text('Handover');
     expect(handover, findsOneWidget);
@@ -443,7 +437,7 @@ void main() {
     final repository = _FixtureDeliveryRepository(includeCashOrder: true);
     await _mountFixture(tester, repository);
 
-    final historyTab = find.widgetWithText(ChoiceChip, 'Delivery history');
+    final historyTab = find.text('Delivery history');
     await tester.ensureVisible(historyTab);
     await tester.tap(historyTab);
     await tester.pumpAndSettle();
@@ -475,7 +469,7 @@ void main() {
     final repository = _FixtureDeliveryRepository();
     await _mountFixture(tester, repository);
 
-    final settingsTab = find.widgetWithText(ChoiceChip, S.deliverySettings);
+    final settingsTab = find.text(S.deliverySettings);
     await tester.ensureVisible(settingsTab);
     await tester.pumpAndSettle();
     await tester.tap(settingsTab);

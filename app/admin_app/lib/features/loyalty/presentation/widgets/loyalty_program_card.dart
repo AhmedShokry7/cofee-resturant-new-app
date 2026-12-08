@@ -58,8 +58,8 @@ class LoyaltyProgramCard extends StatelessWidget {
           );
           if (current == null) return header;
           final stats = Wrap(
-            spacing: 26,
-            runSpacing: 6,
+            spacing: AppSpacing.xxl,
+            runSpacing: AppSpacing.xs,
             alignment: WrapAlignment.spaceBetween,
             children: _stats(current),
           );
@@ -125,8 +125,8 @@ class _Header extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 38,
-          height: 38,
+          width: AppSizes.px38,
+          height: AppSizes.px38,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: adminFlagBackground(
@@ -138,7 +138,7 @@ class _Header extends StatelessWidget {
           ),
           child: AppIcon(
             AppIcons.gift,
-            size: 18,
+            size: AppSizes.px18,
             color: adminFlagForeground(theme, AppColor.adminAccent),
           ),
         ),
@@ -204,7 +204,7 @@ class _Header extends StatelessWidget {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 foregroundColor: AppColor.adminAccent,
               ),
-              icon: const Icon(AppIcons.edit01, size: 16),
+              icon: const Icon(AppIcons.edit01, size: AppSizes.px16),
             )
           else
             TextButton.icon(
@@ -229,7 +229,7 @@ class _Header extends StatelessWidget {
                   fontWeight: AppFontWeights.bold,
                 ),
               ),
-              icon: const Icon(AppIcons.edit01, size: 16),
+              icon: const Icon(AppIcons.edit01, size: AppSizes.px16),
               label: Text(
                 current == null ? S.loyaltyProgramSetup : S.loyaltyProgramEdit,
                 maxLines: 1,

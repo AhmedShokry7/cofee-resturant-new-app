@@ -93,9 +93,14 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
                     icon: state.saving
                         ? const SizedBox.square(
                             dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: AppSizes.px2,
+                            ),
                           )
-                        : const AppIcon(AppIcons.checkmarkCircle01, size: 17),
+                        : const AppIcon(
+                            AppIcons.checkmarkCircle01,
+                            size: AppSizes.px17,
+                          ),
                     label: Text(S.hrSettingsSave),
                   ),
                 ],
@@ -109,7 +114,9 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
                     children: [
                       Center(
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 960),
+                          constraints: const BoxConstraints(
+                            maxWidth: AppSizes.px960,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [

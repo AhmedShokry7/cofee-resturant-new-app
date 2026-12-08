@@ -51,7 +51,7 @@ class OrderProductPickerTile extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppSizes.px4),
-        const CurrencyIcon(size: 13),
+        const CurrencyIcon(size: AppSizes.px13),
       ],
     ),
     onTap: onTap,
@@ -61,7 +61,7 @@ class OrderProductPickerTile extends StatelessWidget {
     color: AppColor.secondaryColor,
     child: AppIcon(
       AppIcons.shoppingBag01,
-      size: 20,
+      size: AppSizes.px20,
       color: AppColor.primaryColor,
     ),
   );

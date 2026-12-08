@@ -378,7 +378,7 @@ class _DiningTableDialogState extends State<_DiningTableDialog> {
                                       height: 160,
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, _, _) => Container(
-                                        height: 90,
+                                        height: AppSizes.px90,
                                         alignment: Alignment.center,
                                         color: adminTintedSurfaceColor(theme),
                                         child: const Text(
@@ -394,15 +394,15 @@ class _DiningTableDialogState extends State<_DiningTableDialog> {
                                       : _uploadImage,
                                   icon: _uploadingImage
                                       ? const SizedBox(
-                                          width: 16,
-                                          height: 16,
+                                          width: AppSizes.px16,
+                                          height: AppSizes.px16,
                                           child: CircularProgressIndicator(
-                                            strokeWidth: 2,
+                                            strokeWidth: AppSizes.px2,
                                           ),
                                         )
                                       : const AppIcon(
                                           AppIcons.imageAdd01,
-                                          size: 17,
+                                          size: AppSizes.px17,
                                         ),
                                   label: Text(
                                     _uploadingImage
@@ -433,7 +433,7 @@ class _DiningTableDialogState extends State<_DiningTableDialog> {
                             children: [
                               AppIcon(
                                 AppIcons.checkmarkCircle02,
-                                size: 16,
+                                size: AppSizes.px16,
                                 color: _active
                                     ? AppColor.trendPositive
                                     : adminMutedColor(theme),
@@ -498,8 +498,8 @@ class _AreaPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
       children: [
         for (final area in DiningArea.values)
           _AreaOption(
@@ -559,7 +559,7 @@ class _AreaOption extends StatelessWidget {
             children: [
               AppIcon(
                 diningAreaIcon(area),
-                size: 15,
+                size: AppSizes.px15,
                 color: selected
                     ? adminFlagForeground(theme, AppColor.adminAccent)
                     : adminMutedColor(theme),

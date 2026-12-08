@@ -409,7 +409,7 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 860),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px860),
         child: SizedBox(
           height: height,
           child: Form(
@@ -513,7 +513,7 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
               children: [
                 AppIcon(
                   _audienceIcon(audience),
-                  size: 14,
+                  size: AppSizes.px14,
                   color: adminMutedColor(theme),
                 ),
                 const SizedBox(width: AppSizes.px8),
@@ -593,7 +593,7 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
           child: SizedBox(
             width: AppSizes.px16,
             height: AppSizes.px16,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
           ),
         ),
       );
@@ -613,7 +613,7 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
       );
     }
     return Container(
-      constraints: const BoxConstraints(maxHeight: 190),
+      constraints: const BoxConstraints(maxHeight: AppSizes.px190),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: adminCardBorderColor(theme)),
@@ -638,7 +638,7 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
                 children: [
                   AdminAvatarImage(
                     url: customer.avatarUrl,
-                    size: 26,
+                    size: AppSizes.px26,
                     fallbackText: _customerInitial(customer),
                   ),
                   const SizedBox(width: AppSizes.px8),
@@ -707,7 +707,7 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
         children: [
           const AppIcon(
             AppIcons.userCheck01,
-            size: 17,
+            size: AppSizes.px17,
             color: AppColor.adminAccent,
           ),
           const SizedBox(width: AppSizes.px10),
@@ -757,7 +757,7 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
           padding: EdgeInsets.only(top: AppSpacing.xs),
           child: AppIcon(
             AppIcons.email,
-            size: 13,
+            size: AppSizes.px13,
             color: AppColor.adminWarning,
           ),
         ),
@@ -809,8 +809,8 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
       );
     }
     return Wrap(
-      spacing: 8,
-      runSpacing: 2,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xxs,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
@@ -934,8 +934,8 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
       children: [
         if (url == null)
           Container(
-            width: 56,
-            height: 56,
+            width: AppSizes.px56,
+            height: AppSizes.px56,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: adminTintedSurfaceColor(theme),
@@ -944,7 +944,7 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
             ),
             child: const AppIcon(
               AppIcons.imageAdd01,
-              size: 20,
+              size: AppSizes.px20,
               color: AppColor.greyColor,
             ),
           )
@@ -969,7 +969,7 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
               ),
               icon: AppIcon(
                 url == null ? AppIcons.imageAdd01 : AppIcons.edit01,
-                size: 14,
+                size: AppSizes.px14,
                 color: AppColor.adminAccent,
               ),
               label: Text(
@@ -1004,7 +1004,7 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
                   children: [
                     AppIcon(
                       notificationDestinationIcon(destination),
-                      size: 14,
+                      size: AppSizes.px14,
                       color: adminMutedColor(theme),
                     ),
                     const SizedBox(width: AppSizes.px8),
@@ -1030,7 +1030,7 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
             children: [
               AppIcon(
                 notificationDestinationIcon(_destination),
-                size: 15,
+                size: AppSizes.px15,
                 color: theme.colorScheme.primary,
               ),
               const SizedBox(width: AppSizes.px8),
@@ -1096,8 +1096,8 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
               children: [
                 if (picture == null)
                   Container(
-                    width: 34,
-                    height: 34,
+                    width: AppSizes.px34,
+                    height: AppSizes.px34,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: adminFlagBackground(
@@ -1109,14 +1109,14 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
                     ),
                     child: AppIcon(
                       notificationTypeIcon(_type),
-                      size: 17,
+                      size: AppSizes.px17,
                       color: adminFlagForeground(theme, typeColor),
                     ),
                   )
                 else
                   AdminNetworkThumb(
                     imageUrl: picture,
-                    size: 34,
+                    size: AppSizes.px34,
                     icon: notificationTypeIcon(_type),
                   ),
                 const SizedBox(width: AppSizes.px10),
@@ -1259,7 +1259,7 @@ class _LabeledDropdown<T> extends StatelessWidget {
           isExpanded: true,
           icon: AppIcon(
             AppIcons.arrowDown01,
-            size: 16,
+            size: AppSizes.px16,
             color: adminMutedColor(theme),
           ),
           style: TextStyle(
@@ -1307,7 +1307,7 @@ class _TypeItem extends StatelessWidget {
       children: [
         AppIcon(
           notificationTypeIcon(type),
-          size: 14,
+          size: AppSizes.px14,
           color: adminFlagForeground(theme, color),
         ),
         const SizedBox(width: AppSizes.px8),
@@ -1342,7 +1342,7 @@ class _SelectedCustomer extends StatelessWidget {
         children: [
           AdminAvatarImage(
             url: customer.avatarUrl,
-            size: 28,
+            size: AppSizes.px28,
             fallbackText: initial,
           ),
           const SizedBox(width: AppSizes.px8),
@@ -1391,7 +1391,7 @@ class _SelectedCustomer extends StatelessWidget {
             ),
             icon: AppIcon(
               AppIcons.cancel01,
-              size: 15,
+              size: AppSizes.px15,
               color: adminMutedColor(theme),
             ),
           ),
@@ -1419,7 +1419,7 @@ class _InlineMessage extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          AppIcon(icon, size: 14, color: color),
+          AppIcon(icon, size: AppSizes.px14, color: color),
           const SizedBox(width: AppSizes.px6),
           Flexible(
             child: Text(

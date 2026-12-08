@@ -68,7 +68,7 @@ class AdminMorePage extends StatelessWidget {
                   ? 'كل صفحات التطبيق في مكان واحد، مقسّمة فئات.'
                   : 'Every page of the app in one place, grouped by area.',
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSizes.px14),
             for (final section in order) ...[
               _SectionLabel(title: section),
               _SectionGrid(
@@ -76,7 +76,7 @@ class AdminMorePage extends StatelessWidget {
                 selectedId: selectedId,
                 onSelect: onSelect,
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSizes.px18),
             ],
           ],
         ),
@@ -184,12 +184,15 @@ class _DestinationCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.lg,
+          ),
           child: Column(
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: AppSizes.px46,
+                height: AppSizes.px46,
                 decoration: BoxDecoration(
                   color: dark
                       ? AppColor.primaryColor.withValues(alpha: .18)
@@ -198,11 +201,11 @@ class _DestinationCard extends StatelessWidget {
                 ),
                 child: Icon(
                   destination.icon,
-                  size: 22,
+                  size: AppSizes.px22,
                   color: dark ? AppColor.secondaryColor : AppColor.primaryColor,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSizes.px10),
               Text(
                 destination.label,
                 textAlign: TextAlign.center,
@@ -214,7 +217,7 @@ class _DestinationCard extends StatelessWidget {
                   color: dark ? AppColor.darkText : AppColor.adminHeading,
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: AppSizes.px3),
               Text(
                 _subtitleFor(destination.id),
                 textAlign: TextAlign.center,

@@ -39,6 +39,18 @@ void main() {
       expect(dark.colorScheme.errorContainer, isNotNull);
       expect(dark.textTheme.displayLarge?.color, dark.colorScheme.onSurface);
       expect(dark.textTheme.bodyMedium?.color, dark.colorScheme.onSurface);
+      expect(
+        light.datePickerTheme.rangeSelectionBackgroundColor,
+        light.colorScheme.primaryContainer,
+      );
+      expect(
+        dark.datePickerTheme.rangePickerHeaderBackgroundColor,
+        dark.colorScheme.primary,
+      );
+      expect(
+        light.timePickerTheme.dialBackgroundColor,
+        light.colorScheme.surfaceContainerHighest,
+      );
     });
 
     test('maps the Material 3 type ramp to semantic Admin roles', () {

@@ -315,7 +315,10 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.storefront_outlined, size: 18),
+                      const Icon(
+                        Icons.storefront_outlined,
+                        size: AppSizes.px18,
+                      ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
@@ -488,7 +491,7 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.md),
                 child: SizedBox(
-                  height: 280,
+                  height: AppSizes.px280,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                     child: FlutterMap(
@@ -555,7 +558,7 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                                   child: const Icon(
                                     Icons.storefront,
                                     color: AppColor.mapBranchPin,
-                                    size: 30,
+                                    size: AppSizes.px30,
                                   ),
                                 ),
                               if (!_drawn)
@@ -566,7 +569,7 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                                   child: const Icon(
                                     Icons.location_on,
                                     color: AppColor.mapZonePin,
-                                    size: 34,
+                                    size: AppSizes.px34,
                                   ),
                                 ),
                             ],

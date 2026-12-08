@@ -106,7 +106,7 @@ class _SubscriptionPlanProductPickerState
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px560),
         child: SizedBox(
           height: height,
           child: Column(
@@ -166,7 +166,7 @@ class _SubscriptionPlanProductPickerState
                       ),
                       icon: AppIcon(
                         AppIcons.cancel01,
-                        size: 18,
+                        size: AppSizes.px18,
                         color: dark
                             ? AppColor.darkTextSecondary
                             : AppColor.adminMuted,
@@ -349,7 +349,7 @@ class _ProductTile extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppSizes.px4),
-                        const CurrencyIcon(size: 11),
+                        const CurrencyIcon(size: AppSizes.px11),
                       ],
                     ),
                   ],
@@ -393,7 +393,11 @@ class _Thumb extends StatelessWidget {
     final url = imageUrl?.trim();
     final fallback = ColoredBox(
       color: adminTintedSurfaceColor(theme),
-      child: AppIcon(AppIcons.cube, size: 16, color: adminMutedColor(theme)),
+      child: AppIcon(
+        AppIcons.cube,
+        size: AppSizes.px16,
+        color: adminMutedColor(theme),
+      ),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.md),
@@ -427,7 +431,11 @@ class _EmptyList extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppIcon(AppIcons.search01, size: 26, color: adminMutedColor(theme)),
+            AppIcon(
+              AppIcons.search01,
+              size: AppSizes.px26,
+              color: adminMutedColor(theme),
+            ),
             const SizedBox(height: AppSizes.px8),
             Text(
               hasProducts

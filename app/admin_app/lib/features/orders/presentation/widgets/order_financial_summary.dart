@@ -104,7 +104,7 @@ class OrderFinancialSummary extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
-          const CurrencyIcon(size: 11),
+          const CurrencyIcon(size: AppSizes.px11),
         ],
       ),
     );

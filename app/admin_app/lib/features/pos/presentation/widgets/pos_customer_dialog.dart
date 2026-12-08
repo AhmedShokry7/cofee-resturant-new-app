@@ -318,7 +318,7 @@ class _PosCustomerDialogState extends State<_PosCustomerDialog> {
                 children: [
                   AppIcon(
                     AppIcons.store01,
-                    size: 15,
+                    size: AppSizes.px15,
                     color: adminMutedColor(theme),
                   ),
                   const SizedBox(width: AppSizes.px8),
@@ -486,7 +486,7 @@ class _ModeSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      height: 40,
+      height: AppSizes.px40,
       padding: const EdgeInsets.all(AppSpacing.xxs),
       decoration: BoxDecoration(
         color: adminTintedSurfaceColor(theme),
@@ -558,7 +558,7 @@ class _ModeSegment extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppIcon(icon, size: 14, color: foreground),
+              AppIcon(icon, size: AppSizes.px14, color: foreground),
               const SizedBox(width: AppSizes.px6),
               Flexible(
                 child: Text(
@@ -635,7 +635,7 @@ class _CustomerTile extends StatelessWidget {
             children: [
               AdminAvatarImage(
                 url: customer.avatarUrl,
-                size: 42,
+                size: AppSizes.px42,
                 borderRadius: BorderRadius.circular(AppRadius.lg),
                 fallbackText: _initials,
               ),
@@ -670,8 +670,8 @@ class _CustomerTile extends StatelessWidget {
                     ],
                     const SizedBox(height: AppSizes.px6),
                     Wrap(
-                      spacing: 5,
-                      runSpacing: 4,
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         _CustomerBadge(
@@ -710,13 +710,13 @@ class _CustomerTile extends StatelessWidget {
               if (selected)
                 const AppIcon(
                   AppIcons.tick02,
-                  size: 16,
+                  size: AppSizes.px16,
                   color: AppColor.adminAccent,
                 )
               else
                 AppIcon(
                   rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                  size: 15,
+                  size: AppSizes.px15,
                   color: adminMutedColor(theme),
                 ),
             ],
@@ -758,7 +758,7 @@ class _CustomerBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            AppIcon(icon!, size: 10, color: foreground),
+            AppIcon(icon!, size: AppSizes.px10, color: foreground),
             const SizedBox(width: AppSizes.px4),
           ],
           Text(
@@ -797,8 +797,8 @@ class _CustomerErrorState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 46,
-              height: 46,
+              width: AppSizes.px46,
+              height: AppSizes.px46,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: AppColor.errorColor.withValues(alpha: .08),
@@ -806,7 +806,7 @@ class _CustomerErrorState extends StatelessWidget {
               ),
               child: const AppIcon(
                 AppIcons.alert,
-                size: 22,
+                size: AppSizes.px22,
                 color: AppColor.errorColor,
               ),
             ),
@@ -823,7 +823,7 @@ class _CustomerErrorState extends StatelessWidget {
             const SizedBox(height: AppSizes.px10),
             OutlinedButton.icon(
               onPressed: onRetry,
-              icon: const Icon(AppIcons.refresh, size: 15),
+              icon: const Icon(AppIcons.refresh, size: AppSizes.px15),
               label: Text(S.retry),
             ),
             AdminCreateButton(label: S.posCustomerAddTab, onPressed: onAdd),

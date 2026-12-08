@@ -38,7 +38,7 @@ class OrderFilterDropdown extends StatelessWidget {
         fontSize: AppFontSizes.size11,
         height: AppTextHeights.line1_5,
       ),
-      icon: AppIcon(AppIcons.arrowDown01, size: 16, color: muted),
+      icon: AppIcon(AppIcons.arrowDown01, size: AppSizes.px16, color: muted),
       dropdownColor: theme.colorScheme.surface,
       borderRadius: BorderRadius.circular(AppRadius.md),
       decoration: InputDecoration(

@@ -183,11 +183,13 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
                       ? const SizedBox(
                           width: AppSizes.px20,
                           height: AppSizes.px20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: AppSizes.px2,
+                          ),
                         )
                       : const Icon(
                           AppIcons.location01,
-                          size: 20,
+                          size: AppSizes.px20,
                           color: AppColor.primaryColor,
                         ),
                 ),
@@ -221,7 +223,7 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
                         height: 40,
                         child: Icon(
                           AppIcons.location01,
-                          size: 36,
+                          size: AppSizes.px36,
                           color: AppColor.primaryColor,
                         ),
                       ),

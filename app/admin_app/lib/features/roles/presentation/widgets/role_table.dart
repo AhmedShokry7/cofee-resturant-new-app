@@ -64,7 +64,7 @@ class _Header extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = adminIsDark(theme);
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: adminTintedSurfaceColor(theme),
@@ -114,7 +114,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         onTap: onManage,
         child: Container(
-          height: 58,
+          height: AppSizes.px58,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border(
@@ -243,7 +243,7 @@ class _RoleActionButton extends StatelessWidget {
       ),
       icon: AppIcon(
         canManage ? AppIcons.userSettings01 : AppIcons.eyeIcon,
-        size: 16,
+        size: AppSizes.px16,
         color: canManage ? accent : adminMutedColor(theme),
       ),
     );

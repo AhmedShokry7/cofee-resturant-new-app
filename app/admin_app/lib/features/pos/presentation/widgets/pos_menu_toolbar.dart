@@ -55,7 +55,7 @@ class PosMenuToolbar extends StatelessWidget {
             Row(
               children: [
                 if (wide)
-                  SizedBox(width: 360, child: search)
+                  SizedBox(width: AppSizes.px360, child: search)
                 else
                   Expanded(child: search),
                 if (wide) ...[
@@ -130,7 +130,7 @@ class _CategoryRailState extends State<_CategoryRail> {
   Widget build(BuildContext context) {
     final language = AppLocale.instance.language;
     return SizedBox(
-      height: 68,
+      height: AppSizes.px68,
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(
           scrollbars: false,
@@ -223,7 +223,7 @@ class _CategoryCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadius.lg),
           child: Container(
-            width: 152,
+            width: AppSizes.px152,
             padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -237,7 +237,7 @@ class _CategoryCard extends StatelessWidget {
               children: [
                 AdminNetworkThumb(
                   imageUrl: imageUrl,
-                  size: 46,
+                  size: AppSizes.px46,
                   icon: icon ?? AppIcons.coffee01,
                 ),
                 const SizedBox(width: AppSizes.px8),

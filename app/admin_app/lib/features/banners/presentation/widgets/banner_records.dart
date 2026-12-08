@@ -151,7 +151,10 @@ class _BannerCard extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(AppIcons.imageAdd01, size: 16),
+                              const Icon(
+                                AppIcons.imageAdd01,
+                                size: AppSizes.px16,
+                              ),
                               const SizedBox(width: AppSpacing.xs),
                               Text(S.changeImage),
                             ],
@@ -225,7 +228,10 @@ class _BannerCard extends StatelessWidget {
                           IconButton(
                             tooltip: S.edit,
                             visualDensity: VisualDensity.compact,
-                            icon: const Icon(AppIcons.edit01, size: 18),
+                            icon: const Icon(
+                              AppIcons.edit01,
+                              size: AppSizes.px18,
+                            ),
                             onPressed: onEdit,
                           ),
                         if (onDelete != null)
@@ -234,7 +240,7 @@ class _BannerCard extends StatelessWidget {
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(
                               AppIcons.delete01,
-                              size: 18,
+                              size: AppSizes.px18,
                               color: AppColor.errorColor,
                             ),
                             onPressed: onDelete,

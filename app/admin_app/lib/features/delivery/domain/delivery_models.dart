@@ -69,7 +69,8 @@ class DeliveryOrder {
 
   String get total => '${json['grand_total'] ?? ''}';
   double get cashDueAmount => _amount(json['cash_due']);
-  double get cashCollectedAmount => _amount(cashCollection?['collected_amount']);
+  double get cashCollectedAmount =>
+      _amount(cashCollection?['collected_amount']);
   String get cashDue => '${json['cash_due'] ?? 0}';
   bool get hasCashDue =>
       (json['cash_due'] as num?)?.toDouble().compareTo(0) == 1;

@@ -48,7 +48,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
         color: adminTintedSurfaceColor(theme),
@@ -92,7 +92,7 @@ class _Row extends StatelessWidget {
     final muted = adminMutedColor(theme);
     final contact = member.contactLine;
     return Container(
-      height: 56,
+      height: AppSizes.px56,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: adminRowBorderColor(theme))),
@@ -204,7 +204,7 @@ class _PointsCell extends StatelessWidget {
       children: [
         AppIcon(
           AppIcons.star,
-          size: 14,
+          size: AppSizes.px14,
           color: active ? AppColor.adminAccent : adminMutedColor(theme),
         ),
         const SizedBox(width: AppSizes.px6),

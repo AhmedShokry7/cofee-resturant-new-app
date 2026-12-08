@@ -155,7 +155,7 @@ class OrderCard extends StatelessWidget {
                       ],
                       icon: AppIcon(
                         AppIcons.moreHorizontalCircle01,
-                        size: 18,
+                        size: AppSizes.px18,
                         color: dark
                             ? AppColor.darkTextSecondary
                             : AppColor.adminMuted,
@@ -163,7 +163,7 @@ class OrderCard extends StatelessWidget {
                     ),
                   AppIcon(
                     rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                    size: 16,
+                    size: AppSizes.px16,
                     color: AppColor.adminMuted,
                   ),
                 ],
@@ -184,7 +184,10 @@ class OrderCard extends StatelessWidget {
                 ),
               Row(
                 children: [
-                  AdminAvatarImage(url: order.customerAvatarUrl, size: 38),
+                  AdminAvatarImage(
+                    url: order.customerAvatarUrl,
+                    size: AppSizes.px38,
+                  ),
                   const SizedBox(width: AppSizes.px10),
                   Expanded(
                     child: Column(
@@ -256,7 +259,7 @@ class OrderCard extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: AppSizes.px4),
-                          const CurrencyIcon(size: 13),
+                          const CurrencyIcon(size: AppSizes.px13),
                         ],
                       ),
                     ),
@@ -311,7 +314,7 @@ class OrderCard extends StatelessWidget {
                   alignment: AlignmentDirectional.centerEnd,
                   child: OutlinedButton.icon(
                     onPressed: onRefundAndCancel,
-                    icon: const Icon(AppIcons.payment01, size: 16),
+                    icon: const Icon(AppIcons.payment01, size: AppSizes.px16),
                     label: Text(
                       order.refundMethod == 'counter'
                           ? S.orderCounterRefund

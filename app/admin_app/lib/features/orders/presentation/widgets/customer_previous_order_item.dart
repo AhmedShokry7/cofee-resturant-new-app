@@ -61,7 +61,7 @@ class CustomerPreviousOrderItem extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSizes.px4),
-                  const CurrencyIcon(size: 10),
+                  const CurrencyIcon(size: AppSizes.px10),
                 ],
               ),
               const SizedBox(height: AppSizes.px6),
@@ -83,7 +83,7 @@ class CustomerPreviousOrderItem extends StatelessWidget {
                   ),
                   AppIcon(
                     rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                    size: 13,
+                    size: AppSizes.px13,
                     color: adminSubtleColor(theme),
                   ),
                 ],

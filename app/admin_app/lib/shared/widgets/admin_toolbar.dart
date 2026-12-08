@@ -234,7 +234,7 @@ class AdminToolbarSurface extends StatelessWidget {
               width: AppSizes.px16,
               height: AppSizes.px16,
               child: CircularProgressIndicator(
-                strokeWidth: 2,
+                strokeWidth: AppSizes.px2,
                 color: foreground,
               ),
             )

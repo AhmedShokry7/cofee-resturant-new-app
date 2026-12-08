@@ -136,7 +136,7 @@ class _BranchProductPricingDialogState
       title: Text(S.branchPricingFor(branchName)),
       content: SizedBox(
         width: AppDimensions.dialogBodyWidthExtraWide,
-        height: 560,
+        height: AppSizes.px560,
         child: Column(
           children: [
             TextField(
@@ -203,10 +203,13 @@ class _BranchProductPricingDialogState
                                 ),
                               ),
                               const SizedBox(width: AppSizes.px4),
-                              const CurrencyIcon(size: 12),
+                              const CurrencyIcon(size: AppSizes.px12),
                             ],
                           ),
-                          trailing: const Icon(Icons.edit_outlined, size: 18),
+                          trailing: const Icon(
+                            Icons.edit_outlined,
+                            size: AppSizes.px18,
+                          ),
                           onTap: () => _editDiscount(product),
                         );
                       },
@@ -409,7 +412,7 @@ class _BranchProductDiscountDialogState
               ? const SizedBox(
                   width: AppDimensions.spinnerSize,
                   height: AppDimensions.spinnerSize,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
                 )
               : Text(S.save),
         ),

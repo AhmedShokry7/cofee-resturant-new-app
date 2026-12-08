@@ -87,7 +87,7 @@ class _SubscriptionDetailsDialogState extends State<SubscriptionDetailsDialog> {
       builder: (context) => AlertDialog(
         icon: const AppIcon(
           AppIcons.delete01,
-          size: 26,
+          size: AppSizes.px26,
           color: AppColor.errorColor,
         ),
         title: Text(S.subscriptionsRemoveTitle),
@@ -146,7 +146,7 @@ class _SubscriptionDetailsDialogState extends State<SubscriptionDetailsDialog> {
       builder: (context) => AlertDialog(
         icon: const AppIcon(
           AppIcons.alert,
-          size: 26,
+          size: AppSizes.px26,
           color: AppColor.errorColor,
         ),
         title: Text(S.subscriptionsCancelTitle),
@@ -226,7 +226,7 @@ class _SubscriptionDetailsDialogState extends State<SubscriptionDetailsDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px760),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -344,7 +344,7 @@ class _DialogHeader extends StatelessWidget {
             ),
             icon: AppIcon(
               AppIcons.cancel01,
-              size: 18,
+              size: AppSizes.px18,
               color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
             ),
           ),
@@ -374,7 +374,7 @@ class _CustomerPanel extends StatelessWidget {
       ),
       child: Row(
         children: [
-          SubscriptionAvatar(subscription: subscription, size: 46),
+          SubscriptionAvatar(subscription: subscription, size: AppSizes.px46),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
@@ -817,7 +817,7 @@ class _InfoRow extends StatelessWidget {
                 ),
                 if (isMoney) ...[
                   const SizedBox(width: AppSpacing.xs),
-                  const CurrencyIcon(size: 12),
+                  const CurrencyIcon(size: AppSizes.px12),
                 ],
               ],
             ),
@@ -856,7 +856,7 @@ class _UsageSection extends StatelessWidget {
                 child: SizedBox(
                   width: AppDimensions.spinnerSize,
                   height: AppDimensions.spinnerSize,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
                 ),
               ),
             )
@@ -932,8 +932,8 @@ class _UsageRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: AppSizes.px30,
+            height: AppSizes.px30,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: adminTintedSurfaceColor(theme),
@@ -941,7 +941,7 @@ class _UsageRow extends StatelessWidget {
             ),
             child: AppIcon(
               AppIcons.coffee02,
-              size: 15,
+              size: AppSizes.px15,
               color: adminMutedColor(theme),
             ),
           ),
@@ -1005,7 +1005,7 @@ class _UsageRow extends StatelessWidget {
           ),
           const SizedBox(width: AppSizes.px8),
           SizedBox(
-            width: 92,
+            width: AppSizes.px92,
             child: Text(
               subscriptionDateTime(usage.createdAt),
               textAlign: TextAlign.end,
@@ -1061,13 +1061,13 @@ class _DialogFooter extends StatelessWidget {
               width: AppSizes.px14,
               height: AppSizes.px14,
               child: CircularProgressIndicator(
-                strokeWidth: 2,
+                strokeWidth: AppSizes.px2,
                 color: AppColor.whiteColor,
               ),
             )
           : const AppIcon(
               AppIcons.cancel01,
-              size: 16,
+              size: AppSizes.px16,
               color: AppColor.whiteColor,
             ),
       label: Text(
@@ -1119,7 +1119,7 @@ class _DialogFooter extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
             ),
-            icon: const AppIcon(AppIcons.delete01, size: 15),
+            icon: const AppIcon(AppIcons.delete01, size: AppSizes.px15),
             label: Text(S.subscriptionsRemoveAction),
           ),
           TextButton(

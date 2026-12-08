@@ -11,6 +11,8 @@ import 'package:admin_app/features/pos/domain/entities/pos_receipt.dart';
 import 'package:admin_app/features/pos/domain/entities/pos_order_result.dart';
 import 'package:admin_app/features/pos/data/pos_invoice_qr.dart';
 import 'package:admin_app/features/pos/presentation/widgets/pos_format.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/typography.dart';
 
 /// فاتورة الضريبية المبسطة تُطبع من نفس المسار على كل الأجهزة: تُرسم PDFًا
 /// وتُسلَّم إلى نافذة طباعة النظام (أو إلى معاينة الطباعة على الهاتف).
@@ -180,7 +182,7 @@ Future<pw.Document> buildPosReceiptDocument(PosReceipt receipt) async {
               _documentTitle(result),
               textAlign: pw.TextAlign.center,
               style: const pw.TextStyle(
-                fontSize: 17,
+                fontSize: AppFontSizes.size17,
                 fontWeight: pw.FontWeight.bold,
               ),
             ),
@@ -190,7 +192,7 @@ Future<pw.Document> buildPosReceiptDocument(PosReceipt receipt) async {
                 textAlign: pw.TextAlign.center,
                 style: AppPdfLayout.labelStyle(),
               ),
-            pw.SizedBox(height: 12),
+            pw.SizedBox(height: AppSizes.px12),
             if (sellerLines.isNotEmpty) ...[
               AppPdfLayout.panel([
                 for (final (index, line) in sellerLines.indexed)
@@ -205,10 +207,10 @@ Future<pw.Document> buildPosReceiptDocument(PosReceipt receipt) async {
                     ),
                   ),
               ]),
-              pw.SizedBox(height: 12),
+              pw.SizedBox(height: AppSizes.px12),
             ],
             AppPdfLayout.fieldGrid(posReceiptDetails(receipt)),
-            pw.SizedBox(height: 14),
+            pw.SizedBox(height: AppSizes.px14),
             pw.Table(
               border: AppPdfLayout.tableBorder(),
               children: [
@@ -226,8 +228,8 @@ Future<pw.Document> buildPosReceiptDocument(PosReceipt receipt) async {
                       AppPdfLayout.cell(line.quantity),
                       pw.Container(
                         padding: const pw.EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 5,
+                          horizontal: AppSpacing.xs,
+                          vertical: AppSpacing.xs,
                         ),
                         child: pw.Column(
                           crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -235,7 +237,7 @@ Future<pw.Document> buildPosReceiptDocument(PosReceipt receipt) async {
                             pw.Text(
                               line.name,
                               style: const pw.TextStyle(
-                                fontSize: 10,
+                                fontSize: AppFontSizes.size10,
                                 fontWeight: pw.FontWeight.bold,
                               ),
                             ),
@@ -243,7 +245,7 @@ Future<pw.Document> buildPosReceiptDocument(PosReceipt receipt) async {
                               pw.Text(
                                 detail,
                                 style: pw.TextStyle(
-                                  fontSize: 8.5,
+                                  fontSize: AppFontSizes.size8_5,
                                   color: AppPdf.muted,
                                 ),
                               ),
@@ -256,17 +258,17 @@ Future<pw.Document> buildPosReceiptDocument(PosReceipt receipt) async {
                   ),
               ],
             ),
-            pw.SizedBox(height: 12),
+            pw.SizedBox(height: AppSizes.px12),
             AppPdfLayout.panel([
               for (final (label, value, grand) in posReceiptTotals(receipt))
                 AppPdfLayout.summaryRow(label, value, grand: grand),
             ]),
             if (qrData != null) ...[
-              pw.SizedBox(height: 12),
+              pw.SizedBox(height: AppSizes.px12),
               pw.Container(
                 padding: const pw.EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 9,
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.sm,
                 ),
                 decoration: pw.BoxDecoration(
                   border: pw.Border.all(color: AppPdf.edge),
@@ -284,11 +286,14 @@ Future<pw.Document> buildPosReceiptDocument(PosReceipt receipt) async {
                       // رمز ZATCA للتحقق الآلي، فلا يُطبع محتواه Base64 تحت المربع.
                       drawText: false,
                     ),
-                    pw.SizedBox(width: 12),
+                    pw.SizedBox(width: AppSizes.px12),
                     pw.Expanded(
                       child: pw.Text(
                         S.posInvoiceQrCaption,
-                        style: pw.TextStyle(fontSize: 9, color: AppPdf.body),
+                        style: pw.TextStyle(
+                          fontSize: AppFontSizes.size9,
+                          color: AppPdf.body,
+                        ),
                       ),
                     ),
                   ],
@@ -296,18 +301,24 @@ Future<pw.Document> buildPosReceiptDocument(PosReceipt receipt) async {
               ),
             ],
             if (qrData == null) ...[
-              pw.SizedBox(height: 12),
+              pw.SizedBox(height: AppSizes.px12),
               AppPdfLayout.panel([
                 pw.Text(
                   S.posVatNumberMissing,
-                  style: pw.TextStyle(fontSize: 9.5, color: AppPdf.warning),
+                  style: pw.TextStyle(
+                    fontSize: AppFontSizes.size9_5,
+                    color: AppPdf.warning,
+                  ),
                 ),
               ]),
             ],
             if (note.isNotEmpty) ...[
-              pw.SizedBox(height: 12),
+              pw.SizedBox(height: AppSizes.px12),
               AppPdfLayout.panel([
-                pw.Text(note, style: pw.TextStyle(fontSize: 9.5)),
+                pw.Text(
+                  note,
+                  style: pw.TextStyle(fontSize: AppFontSizes.size9_5),
+                ),
               ], title: S.posOrderNote),
             ],
             pw.Container(
@@ -321,20 +332,26 @@ Future<pw.Document> buildPosReceiptDocument(PosReceipt receipt) async {
                   pw.Text(
                     S.posReceiptThanks,
                     style: pw.TextStyle(
-                      fontSize: 11,
+                      fontSize: AppFontSizes.size11,
                       fontWeight: pw.FontWeight.bold,
                       color: AppPdf.accent,
                     ),
                   ),
-                  pw.SizedBox(height: 3),
+                  pw.SizedBox(height: AppSizes.px3),
                   pw.Text(
                     S.posTaxInvoiceCompliance,
                     textAlign: pw.TextAlign.center,
-                    style: pw.TextStyle(fontSize: 8.5, color: AppPdf.muted),
+                    style: pw.TextStyle(
+                      fontSize: AppFontSizes.size8_5,
+                      color: AppPdf.muted,
+                    ),
                   ),
                   pw.Text(
                     _date(DateTime.now()),
-                    style: pw.TextStyle(fontSize: 8.5, color: AppPdf.muted),
+                    style: pw.TextStyle(
+                      fontSize: AppFontSizes.size8_5,
+                      color: AppPdf.muted,
+                    ),
                   ),
                 ],
               ),

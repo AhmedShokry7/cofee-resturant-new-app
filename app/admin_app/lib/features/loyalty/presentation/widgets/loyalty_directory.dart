@@ -425,7 +425,7 @@ class _LoyaltyTabs extends StatelessWidget {
           onTap: () => onChanged(value),
           borderRadius: BorderRadius.circular(AppRadius.md),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 29),
+            constraints: const BoxConstraints(minHeight: AppSizes.px29),
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
               vertical: AppSpacing.xs,
@@ -517,7 +517,7 @@ class _ActivityWindowNote extends StatelessWidget {
         children: [
           AppIcon(
             AppIcons.informationCircle,
-            size: 14,
+            size: AppSizes.px14,
             color: adminMutedColor(theme),
           ),
           const SizedBox(width: AppSizes.px6),

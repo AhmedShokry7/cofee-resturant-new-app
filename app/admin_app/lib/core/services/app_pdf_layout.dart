@@ -1,6 +1,8 @@
 import 'package:pdf/widgets.dart' as pw;
 
 import 'package:admin_app/core/services/app_pdf.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/typography.dart';
 
 /// الأشكال التي تتكرر في كل مستند مطبوع: خانة بعنوان وقيمة، وسطر مجموع، ولوحة
 /// محاطة، وعنوان قسم. تُكتب مرة واحدة حتى لا يختلف كشف الدفع عن فاتورة
@@ -13,7 +15,7 @@ abstract final class AppPdfLayout {
   static const double gap = 6;
 
   static pw.TextStyle labelStyle() =>
-      pw.TextStyle(fontSize: 8.5, color: AppPdf.muted);
+      pw.TextStyle(fontSize: AppFontSizes.size8_5, color: AppPdf.muted);
 
   static pw.TextStyle valueStyle({bool strong = true}) => pw.TextStyle(
     fontSize: strong ? 10 : 9.5,
@@ -22,14 +24,17 @@ abstract final class AppPdfLayout {
   );
 
   static pw.TextStyle sectionStyle() => pw.TextStyle(
-    fontSize: 11,
+    fontSize: AppFontSizes.size11,
     fontWeight: pw.FontWeight.bold,
     color: AppPdf.amount,
   );
 
   /// خانة واحدة: تسمية صغيرة فوقها وقيمتها تحتها، داخل إطار فاتح.
   static pw.Widget field(String label, String value) => pw.Container(
-    padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+    padding: const pw.EdgeInsets.symmetric(
+      horizontal: AppSpacing.sm,
+      vertical: AppSpacing.xs,
+    ),
     decoration: pw.BoxDecoration(
       border: pw.Border.all(color: AppPdf.hairline),
       borderRadius: pw.BorderRadius.circular(6),
@@ -39,7 +44,7 @@ abstract final class AppPdfLayout {
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Text(label, style: labelStyle()),
-        pw.SizedBox(height: 2),
+        pw.SizedBox(height: AppSizes.px2),
         pw.Text(value, style: valueStyle(), maxLines: 3),
       ],
     ),
@@ -80,7 +85,7 @@ abstract final class AppPdfLayout {
     String value, {
     bool grand = false,
   }) => pw.Container(
-    padding: const pw.EdgeInsets.symmetric(vertical: 2),
+    padding: const pw.EdgeInsets.symmetric(vertical: AppSpacing.xxs),
     decoration: grand
         ? pw.BoxDecoration(
             border: pw.Border(top: pw.BorderSide(color: AppPdf.edge)),
@@ -116,7 +121,10 @@ abstract final class AppPdfLayout {
   /// لوحة بعنوان وخلفية فاتحة، تحيط بمجموعة أسطر.
   static pw.Widget panel(List<pw.Widget> children, {String? title}) =>
       pw.Container(
-        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const pw.EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.sm,
+        ),
         decoration: pw.BoxDecoration(
           color: AppPdf.surface,
           border: pw.Border.all(color: AppPdf.edge),
@@ -127,7 +135,7 @@ abstract final class AppPdfLayout {
           children: [
             if (title != null) ...[
               pw.Text(title, style: sectionStyle()),
-              pw.SizedBox(height: 6),
+              pw.SizedBox(height: AppSizes.px6),
             ],
             ...children,
           ],
@@ -148,11 +156,11 @@ abstract final class AppPdfLayout {
             pw.Text(
               title,
               style: const pw.TextStyle(
-                fontSize: 18,
+                fontSize: AppFontSizes.size18,
                 fontWeight: pw.FontWeight.bold,
               ),
             ),
-            pw.SizedBox(height: 2),
+            pw.SizedBox(height: AppSizes.px2),
             pw.Text(subtitle, style: labelStyle()),
           ],
         ),
@@ -165,7 +173,10 @@ abstract final class AppPdfLayout {
     bool strong = false,
     bool numeric = false,
   }) => pw.Container(
-    padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+    padding: const pw.EdgeInsets.symmetric(
+      horizontal: AppSpacing.xs,
+      vertical: AppSpacing.xs,
+    ),
     color: header ? AppPdf.edge : null,
     child: pw.Text(
       text,

@@ -167,7 +167,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1000),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px1000),
         child: SizedBox(
           height: height,
           child: Column(
@@ -217,7 +217,10 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
                             child: _form(),
                           ),
                         ),
-                        Container(width: 1, color: adminRowBorderColor(theme)),
+                        Container(
+                          width: AppSizes.px1,
+                          color: adminRowBorderColor(theme),
+                        ),
                         Expanded(
                           flex: 2,
                           child: ColoredBox(
@@ -281,7 +284,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
                 suffixIcon: IconButton(
                   tooltip: S.couponsCodeGenerate,
                   onPressed: _saving ? null : _generateCode,
-                  icon: const Icon(AppIcons.refresh, size: 18),
+                  icon: const Icon(AppIcons.refresh, size: AppSizes.px18),
                 ),
                 bottomPadding: 4,
               ),
@@ -390,7 +393,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
                     label: Text(S.couponsDiscountTypePercentage),
                     icon: AppIcon(
                       AppIcons.percent,
-                      size: 14,
+                      size: AppSizes.px14,
                       color: adminBodyColor(theme),
                     ),
                   ),
@@ -399,7 +402,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
                     label: Text(S.couponsDiscountTypeFixed),
                     icon: AppIcon(
                       AppIcons.coins01,
-                      size: 14,
+                      size: AppSizes.px14,
                       color: adminBodyColor(theme),
                     ),
                   ),
@@ -686,8 +689,8 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: AppSizes.px30,
+            height: AppSizes.px30,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: adminFlagBackground(
@@ -699,7 +702,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
             ),
             child: AppIcon(
               AppIcons.ticket01,
-              size: 15,
+              size: AppSizes.px15,
               color: adminFlagForeground(theme, AppColor.adminAccent),
             ),
           ),
@@ -730,7 +733,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
       children: [
         Row(
           children: [
-            AppIcon(icon, size: 14, color: AppColor.adminAccent),
+            AppIcon(icon, size: AppSizes.px14, color: AppColor.adminAccent),
             const SizedBox(width: AppSizes.px6),
             Text(
               title,
@@ -790,8 +793,8 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
           child: Row(
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: AppSizes.px34,
+                height: AppSizes.px34,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: adminFlagBackground(
@@ -805,7 +808,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
                   _scope == AdminCouponScope.category
                       ? AppIcons.tag01
                       : AppIcons.package,
-                  size: 16,
+                  size: AppSizes.px16,
                   color: adminFlagForeground(theme, AppColor.adminAccent),
                 ),
               ),
@@ -856,7 +859,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
               const SizedBox(width: AppSizes.px4),
               AppIcon(
                 AppIcons.arrowRight01,
-                size: 15,
+                size: AppSizes.px15,
                 color: adminMutedColor(theme),
               ),
             ],
@@ -894,13 +897,13 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
             onTap: _saving ? null : () => _pickDate(start: start),
             borderRadius: BorderRadius.circular(AppDimensions.fieldRadius),
             child: Container(
-              height: 46,
+              height: AppSizes.px46,
               padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
               child: Row(
                 children: [
                   AppIcon(
                     AppIcons.calendar03,
-                    size: 16,
+                    size: AppSizes.px16,
                     color: adminMutedColor(theme),
                   ),
                   const SizedBox(width: AppSizes.px8),
@@ -938,7 +941,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
                       ),
                       icon: AppIcon(
                         AppIcons.cancel01,
-                        size: 14,
+                        size: AppSizes.px14,
                         color: adminMutedColor(theme),
                       ),
                     )
@@ -947,7 +950,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
                       padding: const EdgeInsetsDirectional.only(end: 8),
                       child: AppIcon(
                         AppIcons.calendarAdd01,
-                        size: 16,
+                        size: AppSizes.px16,
                         color: adminMutedColor(theme),
                       ),
                     ),

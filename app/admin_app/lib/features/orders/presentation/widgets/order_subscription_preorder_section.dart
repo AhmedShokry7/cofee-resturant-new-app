@@ -8,6 +8,7 @@ import 'package:admin_app/features/orders/presentation/widgets/order_fulfillment
 import 'package:admin_app/features/orders/presentation/widgets/order_format.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 /// Shows the plan balance linked to this order when `admin_orders()` includes
 /// its `subscription_preorder` summary.
@@ -23,7 +24,7 @@ class OrderSubscriptionPreorderSection extends StatelessWidget {
 
     return AdminSectionCard(
       title: S.orderSubscriptionPreorder,
-      leading: const AppIcon(AppIcons.coffee01, size: 18),
+      leading: const AppIcon(AppIcons.coffee01, size: AppSizes.px18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
