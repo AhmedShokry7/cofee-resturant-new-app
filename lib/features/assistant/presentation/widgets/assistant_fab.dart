@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -64,7 +65,7 @@ class _AssistantFabView extends StatelessWidget {
       child: FloatingActionButton(
         onPressed: () => _open(context, context.read<AssistantFabCubit>()),
         tooltip: S.assistantOpenAction,
-        backgroundColor: AppColor.primaryColor,
+        backgroundColor: context.customerPrimary,
         elevation: AppElevation.floating,
         shape: const CircleBorder(),
         child: Image.asset(

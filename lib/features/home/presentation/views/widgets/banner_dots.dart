@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -28,7 +29,7 @@ class BannerDots extends StatelessWidget {
           width: _width,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppSizes.px1),
-            color: isActive ? AppColor.primaryColor : AppColor.borderColor,
+            color: isActive ? context.customerPrimary : AppColor.borderColor,
           ),
         );
       }),

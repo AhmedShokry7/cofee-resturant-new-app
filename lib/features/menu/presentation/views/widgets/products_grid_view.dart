@@ -1,6 +1,6 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_card.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -193,7 +193,7 @@ class _ProductsGridViewState extends State<ProductsGridView> {
                   width: AppSpacing.xl,
                   child: CircularProgressIndicator(
                     strokeWidth: AppDimensions.spinnerStroke,
-                    color: AppColor.primaryColor,
+                    color: context.customerPrimary,
                   ),
                 ),
               ),

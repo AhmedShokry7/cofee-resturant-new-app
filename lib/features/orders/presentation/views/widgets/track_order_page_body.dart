@@ -133,7 +133,7 @@ class _EstimatedArrival extends StatelessWidget {
       padding: EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.primaryContainer
-            .withValues(alpha: .45),
+            .withValues(alpha: AppOpacity.inactiveTrack),
         borderRadius: BorderRadius.circular(AppRadius.r16),
       ),
       child: Column(

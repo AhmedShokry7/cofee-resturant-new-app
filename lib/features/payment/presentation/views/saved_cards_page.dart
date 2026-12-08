@@ -1,5 +1,6 @@
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -187,14 +188,14 @@ class _ReadFailedBanner extends StatelessWidget {
           Icon(
             AppIcons.information,
             size: AppIconSize.lg,
-            color: AppColor.greyColor,
+            color: context.customerOnSurfaceVariant,
           ),
           SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               message,
               style: AppFonts.regular14(context)
-                  .copyWith(color: AppColor.greyColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             ),
           ),
           // A named control, not a bare glyph: the tap re-reads the list.

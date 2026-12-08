@@ -1,10 +1,10 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/shared/widgets/refresh_on_return.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -59,12 +59,14 @@ class LoyaltyRewardsPage extends StatelessWidget {
                 ),
                 padding: EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: AppColor.primaryColor.withValues(alpha: 0.08),
+                  color: context.customerPrimary.withValues(
+                    alpha: AppOpacity.subtleSurface,
+                  ),
                   borderRadius: BorderRadius.circular(AppRadius.r12),
                 ),
                 child: Row(
                   children: [
-                    Icon(AppIcons.gift, color: AppColor.primaryColor),
+                    Icon(AppIcons.gift, color: context.customerPrimary),
                     SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(

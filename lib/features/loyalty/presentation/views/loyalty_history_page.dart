@@ -1,6 +1,7 @@
 import 'package:new_coffee/shared/widgets/refresh_on_return.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -107,13 +108,13 @@ class _HistoryEntry extends StatelessWidget {
             width: AppSizes.px44,
             height: AppSizes.px44,
             decoration: BoxDecoration(
-              color: (earned ? AppColor.greenColor : AppColor.primaryColor)
-                  .withValues(alpha: 0.1),
+              color: (earned ? AppColor.greenColor : context.customerPrimary)
+                  .withValues(alpha: AppOpacity.tintedSurface),
               borderRadius: BorderRadius.circular(AppRadius.r12 * radiusFactor),
             ),
             child: Icon(
               earned ? AppIcons.arrowUp : AppIcons.arrowDown,
-              color: earned ? AppColor.greenColor : AppColor.primaryColor,
+              color: earned ? AppColor.greenColor : context.customerPrimary,
             ),
           ),
           SizedBox(width: AppSpacing.md * spacingFactor),
@@ -126,7 +127,7 @@ class _HistoryEntry extends StatelessWidget {
                 Text(
                   _formatWhen(transaction.date),
                   style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.greyColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                 ),
               ],
             ),
@@ -139,7 +140,7 @@ class _HistoryEntry extends StatelessWidget {
               Text(
                 '${earned ? '+' : '-'}${S.points(transaction.points.abs())}',
                 style: AppFonts.semiBold16(context).copyWith(
-                  color: earned ? AppColor.greenColor : AppColor.primaryColor,
+                  color: earned ? AppColor.greenColor : context.customerPrimary,
                 ),
               ),
               if (transaction.balanceAfter != null) ...[
@@ -147,7 +148,7 @@ class _HistoryEntry extends StatelessWidget {
                 Text(
                   '${S.yourBalance}: ${S.points(transaction.balanceAfter!)}',
                   style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.greyColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                 ),
               ],
             ],

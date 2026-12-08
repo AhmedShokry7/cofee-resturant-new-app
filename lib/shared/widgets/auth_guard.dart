@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/core/preview/preview_session_scope.dart';
 import 'package:new_coffee/features/auth/presentation/views/auth_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/sign_up_page.dart';
 
@@ -18,7 +19,9 @@ class AuthGuard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (SupabaseService.isSignedIn) return child;
+    if (PreviewSessionScope.signedInOf(context) || SupabaseService.isSignedIn) {
+      return child;
+    }
 
     final origin = originRoute ?? ModalRoute.of(context)?.settings.name;
     return AuthRequiredView(originRoute: origin);

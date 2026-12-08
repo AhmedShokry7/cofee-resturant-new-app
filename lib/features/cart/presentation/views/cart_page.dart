@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -279,7 +280,7 @@ class _SummaryRow extends StatelessWidget {
     final valueStyle =
         (total ? AppFonts.semiBold16(context) : AppFonts.regular16(context))
             .copyWith(
-              color: total ? AppColor.primaryColor : AppColor.blackColor,
+              color: total ? context.customerPrimary : context.customerOnSurface,
             );
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -288,7 +289,7 @@ class _SummaryRow extends StatelessWidget {
           label,
           style:
               (total ? AppFonts.medium16(context) : AppFonts.regular16(context))
-                  .copyWith(color: AppColor.greyColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
         ),
         PriceLabel(
           amount: priceValue,

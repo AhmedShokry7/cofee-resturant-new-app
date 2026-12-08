@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -148,7 +149,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
               values: _prices,
               min: _minBound,
               max: _maxBound,
-              activeColor: AppColor.primaryColor,
+              activeColor: context.customerPrimary,
               labels: RangeLabels(
                 Formatters.price(_prices.start),
                 Formatters.price(_prices.end),
@@ -161,16 +162,16 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
                 PriceLabel(
                   amount: _prices.start,
                   style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.greyColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                   iconSize: 12,
-                  iconColor: AppColor.greyColor,
+                  iconColor: context.customerOnSurfaceVariant,
                 ),
                 PriceLabel(
                   amount: _prices.end,
                   style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.greyColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                   iconSize: 12,
-                  iconColor: AppColor.greyColor,
+                  iconColor: context.customerOnSurfaceVariant,
                 ),
               ],
             ),
@@ -181,7 +182,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
                   child: CustomBtn(
                     text: S.reset,
                     variant: BtnVariant.secondary,
-                    textColor: AppColor.primaryColor,
+                    textColor: context.customerPrimary,
                     onPressed: _reset,
                   ),
                 ),
@@ -219,13 +220,15 @@ class _ChoiceChip extends StatelessWidget {
           vertical: AppSpacing.sm,
         ),
         decoration: BoxDecoration(
-          color: selected ? AppColor.primaryColor : AppColor.lightGreyColor,
+          color: selected ? context.customerPrimary : AppColor.lightGreyColor,
           borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
         child: Text(
           label,
           style: AppFonts.medium12(context).copyWith(
-            color: selected ? AppColor.whiteColor : AppColor.greyColor,
+            color: selected
+                ? AppColor.whiteColor
+                : context.customerOnSurfaceVariant,
           ),
         ),
       ),

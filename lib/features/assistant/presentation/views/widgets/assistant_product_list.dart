@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/navigation/root_navigator.dart';
@@ -74,9 +75,9 @@ class AssistantProductList extends StatelessWidget {
                         PriceLabel(
                           amount: product.price,
                           style: AppFonts.regular12(context)
-                              .copyWith(color: AppColor.primaryColor),
+                              .copyWith(color: context.customerPrimary),
                           iconSize: 12,
-                          iconColor: AppColor.primaryColor,
+                          iconColor: context.customerPrimary,
                         ),
                       ],
                     ),
@@ -94,7 +95,7 @@ class AssistantProductList extends StatelessWidget {
                   Icon(
                     DirectionAwareIcons.forward(context),
                     size: AppSizes.px18,
-                    color: AppColor.greyColor,
+                    color: context.customerOnSurfaceVariant,
                   ),
                 ],
               ),

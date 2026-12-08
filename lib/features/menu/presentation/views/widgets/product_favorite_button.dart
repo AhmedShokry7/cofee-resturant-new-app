@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -47,7 +48,9 @@ class ProductFavoriteButton extends StatelessWidget {
                   icon: isFavorite
                       ? AppIcons.favouriteFilled
                       : AppIcons.favourite,
-                  color: isFavorite ? AppColor.errorColor : AppColor.greyColor,
+                  color: isFavorite
+                      ? context.customerError
+                      : context.customerOnSurfaceVariant,
                 ),
               ),
             ),
@@ -76,7 +79,7 @@ class _FavoriteVisual extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppColor.whiteColor.withValues(alpha: 0.9),
+        color: AppColor.whiteColor.withValues(alpha: AppOpacity.glassControl),
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,

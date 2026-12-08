@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,7 +38,7 @@ class QuantityStepper extends StatelessWidget {
           CustomIconButton(
             onPressed: onDecrement,
             icon: const Icon(AppIcons.minus),
-            color: AppColor.primaryColor,
+            color: context.customerPrimary,
             iconSize: AppSizes.px18,
             tooltip: S.quantityDecrease,
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -49,7 +50,7 @@ class QuantityStepper extends StatelessWidget {
           CustomIconButton(
             onPressed: onIncrement,
             icon: const Icon(AppIcons.add),
-            color: AppColor.primaryColor,
+            color: context.customerPrimary,
             iconSize: AppSizes.px18,
             tooltip: S.quantityIncrease,
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),

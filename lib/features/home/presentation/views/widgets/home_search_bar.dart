@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -41,7 +42,7 @@ class HomeSearchBar extends StatelessWidget {
                   child: Text(
                     hintText ?? S.searchHint,
                     style: AppFonts.regular14(context)
-                        .copyWith(color: AppColor.greyColor),
+                        .copyWith(color: context.customerOnSurfaceVariant),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

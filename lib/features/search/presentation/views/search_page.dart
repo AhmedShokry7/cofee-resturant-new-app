@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -78,7 +79,7 @@ class _SearchView extends StatelessWidget {
                             children: [
                               Icon(
                                 AppIcons.filter,
-                                color: AppColor.primaryColor,
+                                color: context.customerPrimary,
                               ),
                               if (state.hasActiveFilters)
                                 Positioned(
@@ -88,7 +89,7 @@ class _SearchView extends StatelessWidget {
                                     width: AppSizes.px8,
                                     height: AppSizes.px8,
                                     decoration: BoxDecoration(
-                                      color: AppColor.primaryColor,
+                                      color: context.customerPrimary,
                                       shape: BoxShape.circle,
                                       border: Border.all(
                                         color: AppColor.cardSurface,
@@ -133,7 +134,7 @@ class _SearchView extends StatelessWidget {
                           child: Icon(
                             AppIcons.search,
                             size: AppSpacing.xl,
-                            color: AppColor.primaryColor,
+                            color: context.customerPrimary,
                           ),
                         ),
                         SizedBox(height: AppSpacing.lg),
@@ -147,7 +148,7 @@ class _SearchView extends StatelessWidget {
                           S.searchPromptHint,
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: AppColor.textSecondary),
+                              ?.copyWith(color: context.customerOnSurfaceVariant),
                         ),
                       ],
                     ),

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/config/app_config.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -172,7 +173,7 @@ class _UnavailableDbImage extends StatelessWidget {
     child: Center(
       child: Icon(
         AppIcons.imageMissing,
-        color: AppColor.greyColor,
+        color: context.customerOnSurfaceVariant,
         size: iconSize,
       ),
     ),

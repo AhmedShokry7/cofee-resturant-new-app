@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -74,7 +75,7 @@ class OrderItemCard extends StatelessWidget {
                     maxLines: modern ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppFonts.regular12(context)
-                        .copyWith(color: AppColor.greyColor),
+                        .copyWith(color: context.customerOnSurfaceVariant),
                   ),
                 ],
                 SizedBox(height: AppSpacing.xs * spacingFactor),
@@ -83,15 +84,15 @@ class OrderItemCard extends StatelessWidget {
                     Text(
                       '$quantity × ',
                       style: AppFonts.regular12(context)
-                          .copyWith(color: AppColor.greyColor),
+                          .copyWith(color: context.customerOnSurfaceVariant),
                     ),
                     Expanded(
                       child: PriceLabel(
                         amount: effectiveUnit,
                         style: AppFonts.regular12(context)
-                            .copyWith(color: AppColor.greyColor),
+                            .copyWith(color: context.customerOnSurfaceVariant),
                         iconSize: 12,
-                        iconColor: AppColor.greyColor,
+                        iconColor: context.customerOnSurfaceVariant,
                       ),
                     ),
                     if (unitPrice == null)
@@ -100,9 +101,9 @@ class OrderItemCard extends StatelessWidget {
                       PriceLabel(
                         amount: effectiveUnit * quantity,
                         style: AppFonts.semiBold14(context)
-                            .copyWith(color: AppColor.primaryColor),
+                            .copyWith(color: context.customerPrimary),
                         iconSize: 14,
-                        iconColor: AppColor.primaryColor,
+                        iconColor: context.customerPrimary,
                       ),
                   ],
                 ),

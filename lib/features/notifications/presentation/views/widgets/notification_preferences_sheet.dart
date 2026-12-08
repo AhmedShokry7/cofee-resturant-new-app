@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -51,7 +52,7 @@ class NotificationPreferencesPanel extends StatelessWidget {
             Text(
               S.notificationPreferencesHint,
               style: AppFonts.regular16(context)
-                  .copyWith(color: AppColor.greyColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             ),
             SizedBox(height: AppSpacing.lg),
             BlocBuilder<NotificationsCubit, NotificationsState>(
@@ -119,7 +120,8 @@ class _EmailSwitchRow extends StatelessWidget {
       title: Text(S.preferenceEmail, style: AppFonts.semiBold16(context)),
       subtitle: Text(
         S.preferenceEmailHint,
-        style: AppFonts.regular14(context).copyWith(color: AppColor.greyColor),
+        style: AppFonts.regular14(context)
+            .copyWith(color: context.customerOnSurfaceVariant),
       ),
       contentPadding: EdgeInsets.zero,
     );
@@ -166,7 +168,8 @@ class _PreferenceRow extends StatelessWidget {
       title: Text(title, style: AppFonts.semiBold16(context)),
       subtitle: Text(
         subtitle,
-        style: AppFonts.regular14(context).copyWith(color: AppColor.greyColor),
+        style: AppFonts.regular14(context)
+            .copyWith(color: context.customerOnSurfaceVariant),
       ),
       contentPadding: EdgeInsets.zero,
     );

@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/auth/presentation/manager/phone_auth/phone_auth_cubit.dart';
@@ -97,7 +97,7 @@ class _PhoneAuthPageBodyState extends State<PhoneAuthPageBody> {
                       subtitle?.text ?? S.phoneAuthSubtitle,
                       textAlign: TextAlign.center,
                       style: AppFonts.regular14(context)
-                          .copyWith(color: AppColor.greyColor),
+                          .copyWith(color: context.customerOnSurfaceVariant),
                     ),
                   SizedBox(height: AuthSpacings.headerGap),
                   CustomTextFormField(

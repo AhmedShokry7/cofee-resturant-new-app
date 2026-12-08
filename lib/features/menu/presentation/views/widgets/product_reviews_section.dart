@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,13 +51,13 @@ class _ProductRating extends StatelessWidget {
               Icon(
                 AppIcons.star,
                 size: AppSizes.px16,
-                color: AppColor.primaryColor,
+                color: context.customerPrimary,
               ),
               SizedBox(width: AppSpacing.xs),
               Text(
                 rating,
                 style: AppFonts.semiBold14(context)
-                    .copyWith(color: AppColor.textSecondary),
+                    .copyWith(color: context.customerOnSurfaceVariant),
               ),
             ],
           ),

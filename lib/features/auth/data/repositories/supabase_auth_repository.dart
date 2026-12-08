@@ -495,8 +495,16 @@ class SupabaseAuthRepository
         id: cached.id,
         name: cached.name,
         email: user.email,
-        phone: user.phoneConfirmedAt != null ? user.phone : null,
-        phoneVerified: user.phoneConfirmedAt != null,
+        phone:
+            user.phoneConfirmedAt != null &&
+                cached.phoneVerified &&
+                cached.phone == user.phone
+            ? user.phone
+            : null,
+        phoneVerified:
+            user.phoneConfirmedAt != null &&
+            cached.phoneVerified &&
+            cached.phone == user.phone,
       );
     }
     final domain = _toDomain(user);

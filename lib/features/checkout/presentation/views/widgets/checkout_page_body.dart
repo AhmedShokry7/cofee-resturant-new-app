@@ -1,5 +1,6 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'dart:async';
@@ -136,7 +137,10 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
                     children: [
                       Row(
                         children: [
-                          Icon(AppIcons.receipt, color: AppColor.primaryColor),
+                          Icon(
+                            AppIcons.receipt,
+                            color: context.customerPrimary,
+                          ),
                           SizedBox(width: AppSpacing.sm),
                           Text(
                             S.checkoutOrderSummary,
@@ -270,7 +274,9 @@ class _AppliedCouponRow extends StatelessWidget {
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: AppColor.primaryColor.withValues(alpha: 0.08),
+        color: context.customerPrimary.withValues(
+          alpha: AppOpacity.subtleSurface,
+        ),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
@@ -279,7 +285,7 @@ class _AppliedCouponRow extends StatelessWidget {
             child: Text(
               code,
               style: AppFonts.medium14(context)
-                  .copyWith(color: AppColor.primaryColor),
+                  .copyWith(color: context.customerPrimary),
             ),
           ),
           GestureDetector(
@@ -287,7 +293,7 @@ class _AppliedCouponRow extends StatelessWidget {
             child: Icon(
               AppIcons.close,
               size: AppSizes.px20,
-              color: AppColor.primaryColor,
+              color: context.customerPrimary,
             ),
           ),
         ],
@@ -452,8 +458,9 @@ class _OrderSummary extends StatelessWidget {
                           padding: EdgeInsets.only(top: AppSpacing.xs),
                           child: Text(
                             S.vatIncluded,
-                            style: AppFonts.regular12(context)
-                                .copyWith(color: AppColor.greyColor),
+                            style: AppFonts.regular12(
+                              context,
+                            ).copyWith(color: context.customerOnSurfaceVariant),
                           ),
                         ),
                       ),
@@ -504,7 +511,7 @@ class _OrderSummary extends StatelessWidget {
                             Formatters.price(freeThreshold),
                           ),
                           style: AppFonts.regular12(context)
-                              .copyWith(color: AppColor.textSecondary),
+                              .copyWith(color: context.customerOnSurfaceVariant),
                         ),
                       ),
                     ),
@@ -525,7 +532,7 @@ class _OrderSummary extends StatelessWidget {
                       child: Text(
                         S.vatIncluded,
                         style: AppFonts.regular12(context)
-                            .copyWith(color: AppColor.greyColor),
+                            .copyWith(color: context.customerOnSurfaceVariant),
                       ),
                     ),
                   ),

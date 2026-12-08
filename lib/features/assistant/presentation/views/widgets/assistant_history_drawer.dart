@@ -1,5 +1,6 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -74,8 +75,8 @@ class AssistantHistoryDrawer extends StatelessWidget {
                     icon: const Icon(AppIcons.add),
                     label: Text(S.assistantNewChat),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColor.primaryColor,
-                      side: BorderSide(color: AppColor.primaryColor),
+                      foregroundColor: context.customerPrimary,
+                      side: BorderSide(color: context.customerPrimary),
                     ),
                   ),
                 ),
@@ -88,8 +89,9 @@ class AssistantHistoryDrawer extends StatelessWidget {
                           ),
                           child: Text(
                             S.assistantEmptyHistory,
-                            style: AppFonts.regular14(context)
-                                .copyWith(color: AppColor.greyColor),
+                            style: AppFonts.regular14(
+                              context,
+                            ).copyWith(color: context.customerOnSurfaceVariant),
                           ),
                         )
                       : ListView.builder(
@@ -149,7 +151,7 @@ class AssistantChatRow extends StatelessWidget {
       trailing: CustomIconButton(
         onPressed: onDelete,
         icon: const Icon(AppIcons.delete),
-        color: AppColor.greyColor,
+        color: context.customerOnSurfaceVariant,
         tooltip: S.assistantChatDelete,
       ),
     );

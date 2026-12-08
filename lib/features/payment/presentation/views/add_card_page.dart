@@ -1,5 +1,6 @@
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -272,14 +273,14 @@ class _UnavailableNotice extends StatelessWidget {
             Icon(
               AppIcons.cardNotAccepted,
               size: AppIconSize.xxxl,
-              color: AppColor.greyColor,
+              color: context.customerOnSurfaceVariant,
             ),
             SizedBox(height: AppSpacing.md),
             Text(
               message ?? S.cardSavingNotConfigured,
               textAlign: TextAlign.center,
               style: AppFonts.regular14(context)
-                  .copyWith(color: AppColor.greyColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             ),
             SizedBox(height: AppSpacing.lg),
             CustomBtn(

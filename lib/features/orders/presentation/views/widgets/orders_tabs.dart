@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -50,8 +51,8 @@ class OrdersTabs extends StatelessWidget {
                                 textAlign: TextAlign.center,
                                 style: AppFonts.medium16(context).copyWith(
                                   color: current == status
-                                      ? AppColor.primaryColor
-                                      : AppColor.greyColor,
+                                      ? context.customerPrimary
+                                      : context.customerOnSurfaceVariant,
                                 ),
                               ),
                             ),
@@ -59,7 +60,7 @@ class OrdersTabs extends StatelessWidget {
                               height: AppSpacing.xs,
                               decoration: BoxDecoration(
                                 color: current == status
-                                    ? AppColor.primaryColor
+                                    ? context.customerPrimary
                                     : AppColor.transparent,
                                 borderRadius: BorderRadius.vertical(
                                   top: Radius.circular(AppRadius.r8),

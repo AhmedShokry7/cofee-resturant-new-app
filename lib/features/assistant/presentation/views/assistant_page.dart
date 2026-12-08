@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -318,7 +319,7 @@ class _AssistantConversationSavedNotice extends StatelessWidget {
     ),
     child: Row(
       children: [
-        Icon(AppIcons.information, color: AppColor.primaryColor),
+        Icon(AppIcons.information, color: context.customerPrimary),
         SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(

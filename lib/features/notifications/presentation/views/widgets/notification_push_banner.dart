@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -50,13 +51,15 @@ class NotificationPushBanner extends StatelessWidget {
                     height: AppSizes.px32,
                     width: AppSizes.px32,
                     decoration: BoxDecoration(
-                      color: AppColor.primaryColor.withValues(alpha: 0.1),
+                      color: context.customerPrimary.withValues(
+                        alpha: AppOpacity.tintedSurface,
+                      ),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       AppIcons.notificationOff,
                       size: AppSizes.px18,
-                      color: AppColor.primaryColor,
+                      color: context.customerPrimary,
                     ),
                   ),
                   SizedBox(width: AppSpacing.md),
@@ -71,8 +74,9 @@ class NotificationPushBanner extends StatelessWidget {
                         SizedBox(height: AppSpacing.xs),
                         Text(
                           S.notificationPushPausedHint,
-                          style: AppFonts.regular12(context)
-                              .copyWith(color: AppColor.greyColor),
+                          style: AppFonts.regular12(
+                            context,
+                          ).copyWith(color: context.customerOnSurfaceVariant),
                         ),
                       ],
                     ),
@@ -81,7 +85,7 @@ class NotificationPushBanner extends StatelessWidget {
                   Text(
                     S.turnOnNotifications,
                     style: AppFonts.semiBold14(context)
-                        .copyWith(color: AppColor.primaryColor),
+                        .copyWith(color: context.customerPrimary),
                   ),
                 ],
               ),

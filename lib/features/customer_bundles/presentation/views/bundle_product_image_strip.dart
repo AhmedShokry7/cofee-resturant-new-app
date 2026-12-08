@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/customer_bundles/data/model/customer_bundle.dart';
@@ -24,7 +24,11 @@ class BundleProductImageStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final visible = items.take(maxImages).toList(growable: false);
     if (visible.isEmpty) {
-      return Icon(AppIcons.bundle, color: AppColor.greyColor, size: imageSize);
+      return Icon(
+        AppIcons.bundle,
+        color: context.customerOnSurfaceVariant,
+        size: imageSize,
+      );
     }
     return SizedBox(
       height: imageSize,
@@ -43,7 +47,7 @@ class BundleProductImageStrip extends StatelessWidget {
                         width: imageSize,
                         height: imageSize,
                       )
-                    : _placeholder(imageSize),
+                    : _placeholder(context, imageSize),
               ),
             ),
             if (index < visible.length - 1 ||
@@ -56,7 +60,9 @@ class BundleProductImageStrip extends StatelessWidget {
               height: imageSize,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: AppColor.greyColor.withValues(alpha: .12),
+                color: context.customerOnSurfaceVariant.withValues(
+                  alpha: AppOpacity.statusSurface,
+                ),
                 borderRadius: BorderRadius.circular(AppRadius.r8),
               ),
               child: Text(
@@ -69,9 +75,15 @@ class BundleProductImageStrip extends StatelessWidget {
     );
   }
 
-  Widget _placeholder(double size) => Container(
-    color: AppColor.greyColor.withValues(alpha: .10),
+  Widget _placeholder(BuildContext context, double size) => Container(
+    color: context.customerOnSurfaceVariant.withValues(
+      alpha: AppOpacity.tintedSurface,
+    ),
     alignment: Alignment.center,
-    child: Icon(AppIcons.coffee, size: size * .55, color: AppColor.greyColor),
+    child: Icon(
+      AppIcons.coffee,
+      size: size * .55,
+      color: context.customerOnSurfaceVariant,
+    ),
   );
 }

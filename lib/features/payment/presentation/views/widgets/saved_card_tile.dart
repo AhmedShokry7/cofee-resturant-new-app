@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -33,7 +34,9 @@ class SavedCardTile extends StatelessWidget {
         color: AppColor.cardSurface,
         borderRadius: BorderRadius.circular(AppRadius.r16),
         border: Border.all(
-          color: card.isDefault ? AppColor.primaryColor : AppColor.borderColor,
+          color: card.isDefault
+              ? context.customerPrimary
+              : AppColor.borderColor,
           width: card.isDefault
               ? AppDimensions.fieldBorderWidthActive
               : AppDimensions.fieldBorderWidth,
@@ -45,12 +48,14 @@ class SavedCardTile extends StatelessWidget {
             height: AppSizes.px44,
             width: AppSizes.px44,
             decoration: BoxDecoration(
-              color: AppColor.primaryColor.withValues(alpha: 0.1),
+              color: context.customerPrimary.withValues(
+                alpha: AppOpacity.tintedSurface,
+              ),
               borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
             ),
             child: Icon(
               AppIcons.creditCard,
-              color: AppColor.primaryColor,
+              color: context.customerPrimary,
               size: AppSizes.px22,
             ),
           ),
@@ -83,7 +88,7 @@ class SavedCardTile extends StatelessWidget {
                 Text(
                   card.maskedNumber,
                   style: AppFonts.regular14(context)
-                      .copyWith(color: AppColor.greyColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                 ),
               ],
             ),
@@ -143,7 +148,11 @@ class _TrailingAction extends StatelessWidget {
           // one and not the icon's own outline.
           child: SizedBox.square(
             dimension: AppDimensions.tapTargetMin,
-            child: Icon(icon, size: AppSizes.px20, color: AppColor.greyColor),
+            child: Icon(
+              icon,
+              size: AppSizes.px20,
+              color: context.customerOnSurfaceVariant,
+            ),
           ),
         ),
       ),
@@ -160,13 +169,15 @@ class _DefaultBadge extends StatelessWidget {
         vertical: AppSpacing.xxs,
       ),
       decoration: BoxDecoration(
-        color: AppColor.primaryColor.withValues(alpha: 0.1),
+        color: context.customerPrimary.withValues(
+          alpha: AppOpacity.tintedSurface,
+        ),
         borderRadius: BorderRadius.circular(AppRadius.r20),
       ),
       child: Text(
         S.defaultCardBadge,
         style: AppFonts.medium12(context)
-            .copyWith(color: AppColor.primaryColor),
+            .copyWith(color: context.customerPrimary),
       ),
     );
   }
