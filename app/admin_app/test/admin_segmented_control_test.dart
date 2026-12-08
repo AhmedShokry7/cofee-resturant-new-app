@@ -1,7 +1,6 @@
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/shared/widgets/admin_segmented_control.dart';
 import 'package:admin_app/core/theme/theme_class.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

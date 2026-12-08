@@ -89,30 +89,5 @@ class MainBottomBar extends StatelessWidget {
         ),
       ),
     );
-    if (!floating) return bar;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 10),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColor.cardSurface,
-              border: Border.all(color: AppColor.borderColor),
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x16000000),
-                  blurRadius: 18,
-                  offset: Offset(0, 5),
-                ),
-              ],
-            ),
-            child: bar,
-          ),
-        ),
-      ),
-    );
   }
 }

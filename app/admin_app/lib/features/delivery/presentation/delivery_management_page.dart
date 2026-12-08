@@ -387,8 +387,9 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
                   lastDate: DateTime.now().add(const Duration(days: 1)),
                   initialDateRange: _dateRange,
                 );
-                if (range != null && mounted)
+                if (range != null && mounted) {
                   setState(() => _dateRange = range);
+                }
               },
               icon: const AppIcon(AppIcons.calendar01, size: AppSizes.px18),
               label: Text(
@@ -1097,7 +1098,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
                         ),
                         infoLine(
                           _label('التحصيل النقدي', 'Cash collection'),
-                          '${cashStatus}${order.cashCollection == null ? '' : ' · ${deliveryAmountText(order.cashCollectedAmount)}'}',
+                          '$cashStatus${order.cashCollection == null ? '' : ' · ${deliveryAmountText(order.cashCollectedAmount)}'}',
                         ),
                       ],
                     ),

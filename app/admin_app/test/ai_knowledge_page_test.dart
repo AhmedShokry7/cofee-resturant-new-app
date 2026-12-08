@@ -179,17 +179,6 @@ class _AiKnowledgeRepositoryFake extends AiKnowledgeRepository {
   };
 }
 
-class _FailingKeyTestRepository extends _AiKnowledgeRepositoryFake {
-  @override
-  Future<Map<String, dynamic>> testProviderKey({
-    required String channel,
-    required String provider,
-    required String model,
-    required String baseUrl,
-    String? apiKey,
-  }) async => throw const AiProviderKeyTestException('provider_unavailable');
-}
-
 class _TextOnlyToolRepository extends _AiKnowledgeRepositoryFake {
   @override
   Future<Map<String, dynamic>> testAdminToolCalling({

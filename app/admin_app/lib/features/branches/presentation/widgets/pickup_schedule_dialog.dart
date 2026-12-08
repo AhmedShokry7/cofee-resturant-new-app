@@ -394,8 +394,9 @@ class _WindowFormState extends State<_WindowForm> {
               p < 0 ||
               p > 480 ||
               opens.hour * 60 + opens.minute >=
-                  closes.hour * 60 + closes.minute)
+                  closes.hour * 60 + closes.minute) {
             return;
+          }
           Navigator.pop(context, {
             'id': widget.window?['id'],
             'weekday': weekday,
@@ -512,8 +513,9 @@ class _ExceptionFormState extends State<_ExceptionForm> {
                   c < 1 ||
                   c > 500 ||
                   opens.hour * 60 + opens.minute >=
-                      closes.hour * 60 + closes.minute))
+                      closes.hour * 60 + closes.minute)) {
             return;
+          }
           Navigator.pop(context, {
             'date':
                 '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',

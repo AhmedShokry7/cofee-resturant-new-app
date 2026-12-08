@@ -53,7 +53,8 @@ void main() {
   });
 
   group('عقدة المنشور إلى مكوّن العميل', () {
-    test('كل نوع يعرفه الهاتف يعطي مكوّنه الحقيقي', () {
+    testWidgets('كل نوع يعرفه الهاتف يعطي مكوّنه الحقيقي', (tester) async {
+      final context = await _buildTestContext(tester);
       const expected = <String, Type>{
         DesignWidgetTypes.header: HomeHeader,
         DesignWidgetTypes.searchBar: HomeSearchBar,
@@ -64,15 +65,19 @@ void main() {
       };
       for (final entry in expected.entries) {
         expect(
-          _rendered(buildHomeDocumentSection(_section(entry.key))),
+          _rendered(buildHomeDocumentSection(context, _section(entry.key))),
           entry.value,
           reason: 'نوع ${entry.key} لا يرسم مكوّنه في شاشة الزبون.',
         );
       }
     });
 
-    test('خصائص بانرات المعاينة تصل إلى شريط العميل ولا تغيّر المنشور', () {
+    testWidgets('خصائص بانرات المعاينة تصل إلى شريط العميل ولا تغيّر المنشور', (
+      tester,
+    ) async {
+      final context = await _buildTestContext(tester);
       final widget = buildHomeDocumentSection(
+        context,
         PublishedSection(
           id: 'banner-draft',
           type: DesignWidgetTypes.bannerCarousel,
@@ -95,13 +100,20 @@ void main() {
       expect(carousel.previewBanners!.single.targetId, 'product-1');
 
       final regular = _unwrap(
-        buildHomeDocumentSection(_section(DesignWidgetTypes.bannerCarousel)),
+        buildHomeDocumentSection(
+          context,
+          _section(DesignWidgetTypes.bannerCarousel),
+        ),
       ) as HomeBannerSection;
       expect(regular.previewBanners, isNull);
     });
 
-    test('عناوين أقسام المتجر المخصصة تصل إلى مكوّناتها الحقيقية', () {
+    testWidgets('عناوين أقسام المتجر المخصصة تصل إلى مكوّناتها الحقيقية', (
+      tester,
+    ) async {
+      final context = await _buildTestContext(tester);
       final category = buildHomeDocumentSection(
+        context,
         PublishedSection(
           id: 'categories',
           type: DesignWidgetTypes.categoryList,
@@ -115,6 +127,7 @@ void main() {
       expect((_unwrap(category) as HomeCategoriesSection).title, 'اختياراتنا');
 
       final featured = buildHomeDocumentSection(
+        context,
         PublishedSection(
           id: 'featured',
           type: DesignWidgetTypes.productStrip,
@@ -125,6 +138,7 @@ void main() {
       expect((_unwrap(featured) as HomePopularSection).title, 'الأكثر مبيعًا');
 
       final bundles = buildHomeDocumentSection(
+        context,
         PublishedSection(
           id: 'bundles',
           type: DesignWidgetTypes.bundleList,
@@ -134,10 +148,14 @@ void main() {
       expect((_unwrap(bundles) as HomeBundlesSection).title, 'Coffee bundles');
     });
 
-    test('شريطا المنتجات نوع واحد والفصل بمصدر البيانات وحده', () {
+    testWidgets('شريطا المنتجات نوع واحد والفصل بمصدر البيانات وحده', (
+      tester,
+    ) async {
+      final context = await _buildTestContext(tester);
       expect(
         _rendered(
           buildHomeDocumentSection(
+            context,
             _section(
               DesignWidgetTypes.productStrip,
               dataSource: DesignDataSources.featured,
@@ -149,6 +167,7 @@ void main() {
       expect(
         _rendered(
           buildHomeDocumentSection(
+            context,
             _section(
               DesignWidgetTypes.productStrip,
               dataSource: DesignDataSources.recommendations,
@@ -161,6 +180,7 @@ void main() {
       // أحدهما يخلط ترشيحات الزبون بصفّ الأكثر مبيعًا.
       expect(
         buildHomeDocumentSection(
+          context,
           _section(
             DesignWidgetTypes.productStrip,
             dataSource: 'catalog.newest',
@@ -169,31 +189,39 @@ void main() {
         isNull,
       );
       expect(
-        buildHomeDocumentSection(_section(DesignWidgetTypes.productStrip)),
+        buildHomeDocumentSection(
+          context,
+          _section(DesignWidgetTypes.productStrip),
+        ),
         isNull,
       );
     });
 
-    test('الإخفاء قرار ظاهر، والنوع المجهول لا يستبدل بصندوق', () {
+    testWidgets('الإخفاء قرار ظاهر، والنوع المجهول لا يستبدل بصندوق', (
+      tester,
+    ) async {
+      final context = await _buildTestContext(tester);
       expect(
         buildHomeDocumentSection(
+          context,
           _section(DesignWidgetTypes.header, visible: false),
         ),
         isNull,
       );
       expect(
-        buildHomeDocumentSection(_section('section.countdown_timer')),
+        buildHomeDocumentSection(context, _section('section.countdown_timer')),
         isNull,
       );
       // جذر الصفحة نوعٌ في المستند لا قسمٌ على الشاشة: لا يُرسم منه صندوق.
       expect(
-        buildHomeDocumentSection(_section(DesignWidgetTypes.pageHome)),
+        buildHomeDocumentSection(context, _section(DesignWidgetTypes.pageHome)),
         isNull,
       );
     });
 
-    test('القائمة تحفظ الترتيب وتسقط ما لا يُرسم', () {
-      final sections = buildHomeDocumentSections(<PublishedSection>[
+    testWidgets('القائمة تحفظ الترتيب وتسقط ما لا يُرسم', (tester) async {
+      final context = await _buildTestContext(tester);
+      final sections = buildHomeDocumentSections(context, <PublishedSection>[
         _section(DesignWidgetTypes.header),
         _section('section.loyalty_wheel'),
         _section(DesignWidgetTypes.bannerCarousel, visible: false),
@@ -213,7 +241,8 @@ void main() {
   });
 
   group('المستند المنشور إلى أقسام الصفحة الرئيسية', () {
-    test('جذر page.home يعطي أبناءه بترتيبهم المنشور', () {
+    testWidgets('جذر page.home يعطي أبناءه بترتيبهم المنشور', (tester) async {
+      final context = await _buildTestContext(tester);
       final design = PublishedDesign.fromJson(
         _document(<Map<String, Object?>>[
           _node('a', DesignWidgetTypes.header),
@@ -242,7 +271,10 @@ void main() {
       );
       // النشر الذي لم يمس شيئًا يرسم ترتيب اليوم حرفيًا.
       expect(
-        buildHomeDocumentSections(design.homeSections).map(_rendered).toList(),
+        buildHomeDocumentSections(
+          context,
+          design.homeSections,
+        ).map(_rendered).toList(),
         _todaysHomeOrder,
         reason: 'المستند الافتراضي المنشور لا يغيّر شاشة الزبون — الوعد الأول.',
       );
@@ -250,7 +282,10 @@ void main() {
       expect(design.schemaVersion, 2);
     });
 
-    test('لا صفحة رئيسية، أو جذر ليس صفحتها، أو ابن بلا نوع', () {
+    testWidgets('لا صفحة رئيسية، أو جذر ليس صفحتها، أو ابن بلا نوع', (
+      tester,
+    ) async {
+      final context = await _buildTestContext(tester);
       expect(
         PublishedDesign.fromJson(<String, Object?>{
           'schema_version': 2,
@@ -303,7 +338,8 @@ void main() {
       );
     });
 
-    test('مخطط أحدث لا يُقرأ، و1 بلا أقسام يعمل', () {
+    testWidgets('مخطط أحدث لا يُقرأ، و1 بلا أقسام يعمل', (tester) async {
+      final context = await _buildTestContext(tester);
       final pages = _document(<Map<String, Object?>>[
         _node('a', DesignWidgetTypes.header),
       ])['pages'];
@@ -447,7 +483,8 @@ void main() {
       expect(find.byType(Text), findsNothing);
     });
 
-    test('عمود بابن حقيقي يرسم ابنه الحقيقي لا بديلًا', () {
+    testWidgets('عمود بابن حقيقي يرسم ابنه الحقيقي لا بديلًا', (tester) async {
+      final context = await _buildTestContext(tester);
       // عمود يحمل شريط بانر: الشريط نفسه، لا صندوق بديل.
       final column = PublishedSection.fromJson(
         _nestedNode('c3', DesignWidgetTypes.column, <Object?>[
@@ -455,14 +492,16 @@ void main() {
         ]),
       )!;
       expect(
-        _rendered(buildHomeDocumentSection(column.children.first)),
+        _rendered(buildHomeDocumentSection(context, column.children.first)),
         HomeBannerSection,
       );
     });
 
-    test('شبكة منتجات بمصدر مجهول لا تُرسم ولا تُخمّن', () {
+    testWidgets('شبكة منتجات بمصدر مجهول لا تُرسم ولا تُخمّن', (tester) async {
+      final context = await _buildTestContext(tester);
       expect(
         buildHomeDocumentSection(
+          context,
           _section(
             DesignWidgetTypes.productGrid,
             dataSource: 'categoryProducts',
@@ -473,7 +512,8 @@ void main() {
       );
     });
 
-    test('الخصائص والأبناء تحفظ في التسلسل الراجع', () {
+    testWidgets('الخصائص والأبناء تحفظ في التسلسل الراجع', (tester) async {
+      final context = await _buildTestContext(tester);
       final design = PublishedDesign.fromJson(
         _document([
           _nestedNode('c1', DesignWidgetTypes.column, <Object?>[
@@ -558,6 +598,21 @@ Map<String, Object?> _nestedNode(
 
 /// ضخ أقسام المستند في شاشة حقيقية: الرسم الكامل لا الاستدعاء الجاف،
 /// فالمحرّك قد يبدأ ويدرك أن لا شيء يرسم.
+Future<BuildContext> _buildTestContext(WidgetTester tester) async {
+  late BuildContext context;
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (value) {
+          context = value;
+          return const SizedBox.shrink();
+        },
+      ),
+    ),
+  );
+  return context;
+}
+
 Future<void> _pumpHome(
   WidgetTester tester,
   List<Map<String, Object?>> nodes,
@@ -565,11 +620,13 @@ Future<void> _pumpHome(
   final design = PublishedDesign.fromJson(_document(nodes))!;
   await tester.pumpWidget(
     MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: buildHomeDocumentSections(design.homeSections),
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: buildHomeDocumentSections(context, design.homeSections),
+            ),
           ),
         ),
       ),

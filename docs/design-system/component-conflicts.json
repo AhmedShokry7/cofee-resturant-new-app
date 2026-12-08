@@ -34,7 +34,7 @@
       {
         "name": "AppBackButton",
         "file": "lib/features/assistant/presentation/views/assistant_memory_page.dart",
-        "line": 52,
+        "line": 51,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
@@ -174,7 +174,7 @@
       {
         "name": "AppBackButton",
         "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
-        "line": 79,
+        "line": 78,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
@@ -565,7 +565,7 @@
       {
         "name": "Icon",
         "file": "lib/features/assistant/presentation/views/assistant_memory_page.dart",
-        "line": 146,
+        "line": 145,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
@@ -642,7 +642,7 @@
       {
         "name": "Icon",
         "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-        "line": 472,
+        "line": 471,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
@@ -705,14 +705,14 @@
       {
         "name": "Icon",
         "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
-        "line": 121,
+        "line": 120,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
-        "line": 215,
+        "line": 214,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
@@ -754,14 +754,14 @@
       {
         "name": "Icon",
         "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-        "line": 823,
+        "line": 824,
         "group": "icon uses and sizes",
         "evidence": "size: 18.0"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-        "line": 851,
+        "line": 852,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
@@ -1006,7 +1006,7 @@
       {
         "name": "Icon",
         "file": "lib/features/subscriptions/presentation/views/my_subscriptions_page.dart",
-        "line": 148,
+        "line": 144,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
@@ -1068,7 +1068,7 @@
       {
         "name": "TextButton",
         "file": "lib/features/assistant/presentation/views/assistant_memory_page.dart",
-        "line": 152,
+        "line": 151,
         "group": "inline component styling",
         "evidence": "TextButton.styleFrom(foregroundColor: context.customerError)"
       },
@@ -1085,13 +1085,6 @@
         "line": 71,
         "group": "inline component styling",
         "evidence": "IconButton.styleFrom(backgroundColor: context.customerPrimary, minimumSize: Size.square(AppDimensions.tapTargetMin), padding: EdgeInsets.zero)"
-      },
-      {
-        "name": "IconButton",
-        "file": "lib/features/assistant/presentation/views/widgets/assistant_input_bar.dart",
-        "line": 69,
-        "group": "inline component styling",
-        "evidence": "IconButton.styleFrom(backgroundColor: AppColor.primaryColor, minimumSize: Size(AppSpacing.xxxl, AppSpacing.xxxl), fixedSize: Size(AppSpacing.xxxl, AppSpacing.xxxl), padding: EdgeInsets.zero)"
       },
       {
         "name": "IconButton",
@@ -1144,7 +1137,7 @@
       {
         "name": "AssistantFeedbackRow",
         "file": "lib/features/assistant/presentation/views/widgets/assistant_feedback_row.dart",
-        "line": 13,
+        "line": 12,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
@@ -1214,7 +1207,7 @@
       {
         "name": "_AppliedCouponRow",
         "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-        "line": 258,
+        "line": 257,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
@@ -1235,7 +1228,7 @@
       {
         "name": "ResolvedZoneCard",
         "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-        "line": 19,
+        "line": 18,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
@@ -1653,14 +1646,14 @@
       {
         "name": "LinearProgressIndicator",
         "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-        "line": 359,
+        "line": 358,
         "group": "loading implementations",
         "evidence": "LinearProgressIndicator"
       },
       {
         "name": "LinearProgressIndicator",
         "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-        "line": 381,
+        "line": 380,
         "group": "loading implementations",
         "evidence": "LinearProgressIndicator"
       },

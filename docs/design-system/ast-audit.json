@@ -50,9 +50,9 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_98__AssistantMemoryView_3862",
+      "id": "Asemantic color override_97__AssistantMemoryView_3710",
       "file": "lib/features/assistant/presentation/views/assistant_memory_page.dart",
-      "line": 98,
+      "line": 97,
       "screen_or_component": "_AssistantMemoryView",
       "violation_category": "semantic color override",
       "existing_value": "color: context.customerError",
@@ -64,7 +64,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_35_AssistantMessageBubble_1409",
+      "id": "Asemantic color override_35_AssistantMessageBubble_1375",
       "file": "lib/features/assistant/presentation/views/widgets/assistant_bubbles.dart",
       "line": 35,
       "screen_or_component": "AssistantMessageBubble",
@@ -78,9 +78,9 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_69_AssistantFeedbackRow_2703",
+      "id": "Asemantic color override_68_AssistantFeedbackRow_2580",
       "file": "lib/features/assistant/presentation/views/widgets/assistant_feedback_row.dart",
-      "line": 69,
+      "line": 68,
       "screen_or_component": "AssistantFeedbackRow",
       "violation_category": "semantic color override",
       "existing_value": "color: context.customerOnSurface",
@@ -92,7 +92,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_49__AssistantInputBarState_1560",
+      "id": "Asemantic color override_49__AssistantInputBarState_1512",
       "file": "lib/features/assistant/presentation/views/widgets/assistant_input_bar.dart",
       "line": 49,
       "screen_or_component": "_AssistantInputBarState",
@@ -204,7 +204,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_48_PaymentSuccessPage_2194",
+      "id": "Asemantic color override_48_PaymentSuccessPage_2147",
       "file": "lib/features/checkout/presentation/views/payment_success_page.dart",
       "line": 48,
       "screen_or_component": "PaymentSuccessPage",
@@ -246,9 +246,9 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_133_OutOfZoneNotice_4918",
+      "id": "Asemantic color override_132_OutOfZoneNotice_4862",
       "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-      "line": 133,
+      "line": 132,
       "screen_or_component": "OutOfZoneNotice",
       "violation_category": "semantic color override",
       "existing_value": "color: context.customerError",
@@ -260,9 +260,9 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic text decoration_152_OutOfZoneNotice_5637",
+      "id": "Asemantic text decoration_151_OutOfZoneNotice_5581",
       "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-      "line": 152,
+      "line": 151,
       "screen_or_component": "OutOfZoneNotice",
       "violation_category": "semantic text decoration",
       "existing_value": "decoration: TextDecoration.underline",
@@ -428,9 +428,9 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_64__MyBundlesView_2810",
+      "id": "Asemantic color override_63__MyBundlesView_2754",
       "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
-      "line": 64,
+      "line": 63,
       "screen_or_component": "_MyBundlesView",
       "violation_category": "semantic color override",
       "existing_value": "color: ctx.customerError",
@@ -442,9 +442,9 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_201__MyBundlesView_8477",
+      "id": "Asemantic color override_200__MyBundlesView_8421",
       "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
-      "line": 201,
+      "line": 200,
       "screen_or_component": "_MyBundlesView",
       "violation_category": "semantic color override",
       "existing_value": "color: context.customerError",
@@ -542,33 +542,7 @@
     {
       "id": "Asemantic typography override_622__MyReservationsViewState_27692",
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 558,
-      "screen_or_component": "_MyReservationsViewState",
-      "violation_category": "semantic typography override",
-      "existing_value": "color: Theme.of(context).colorScheme.onErrorContainer",
-      "source_evidence": "Theme.of(context).colorScheme.onErrorContainer",
-      "proposed_replacement": "Review against the approved existing foundation; no appearance change proposed.",
-      "reason": "AST-confirmed construct or explicit-direction/override candidate; verify rendered role before calling it a violation.",
-      "confidence": "medium",
-      "fix_status": "unreviewed candidate"
-    },
-    {
-      "id": "Asemantic typography override_608__MyReservationsViewState_26200",
-      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 608,
-      "screen_or_component": "_MyReservationsViewState",
-      "violation_category": "semantic typography override",
-      "existing_value": "fontWeight: AppFontWeights.semiBold",
-      "source_evidence": "AppFontWeights.semiBold",
-      "proposed_replacement": "Review against the approved existing foundation; no appearance change proposed.",
-      "reason": "AST-confirmed construct or explicit-direction/override candidate; verify rendered role before calling it a violation.",
-      "confidence": "medium",
-      "fix_status": "unreviewed candidate"
-    },
-    {
-      "id": "Asemantic typography override_621__MyReservationsViewState_27012",
-      "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 621,
+      "line": 622,
       "screen_or_component": "_MyReservationsViewState",
       "violation_category": "semantic typography override",
       "existing_value": "fontWeight: AppFontWeights.bold",
@@ -762,7 +736,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic typography override_135_CategoryCircleItem_5819",
+      "id": "Asemantic typography override_135_CategoryCircleItem_5685",
       "file": "lib/features/home/presentation/views/widgets/category_circle_item.dart",
       "line": 135,
       "screen_or_component": "CategoryCircleItem",
@@ -776,7 +750,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_134_CategoryCircleItem_5759",
+      "id": "Asemantic color override_134_CategoryCircleItem_5626",
       "file": "lib/features/home/presentation/views/widgets/category_circle_item.dart",
       "line": 134,
       "screen_or_component": "CategoryCircleItem",
@@ -972,7 +946,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic typography override_255__NotificationBell_9471",
+      "id": "Asemantic typography override_255__NotificationBell_9217",
       "file": "lib/features/home/presentation/views/widgets/home_header.dart",
       "line": 255,
       "screen_or_component": "_NotificationBell",
@@ -986,7 +960,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_254__NotificationBell_9421",
+      "id": "Asemantic color override_254__NotificationBell_9168",
       "file": "lib/features/home/presentation/views/widgets/home_header.dart",
       "line": 254,
       "screen_or_component": "_NotificationBell",
@@ -1000,9 +974,9 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic typography override_39_HomeSectionTitle_1253",
+      "id": "Asemantic typography override_40_HomeSectionTitle_1270",
       "file": "lib/features/home/presentation/views/widgets/home_section_title.dart",
-      "line": 39,
+      "line": 40,
       "screen_or_component": "HomeSectionTitle",
       "violation_category": "semantic typography override",
       "existing_value": "fontSize: modern ? style.fontSize : (style.fontSize ?? AppFontSizes.size16) - AppSizes.px2",
@@ -1042,7 +1016,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_140_RewardCard_6089",
+      "id": "Asemantic color override_140_RewardCard_5950",
       "file": "lib/features/loyalty/presentation/views/widgets/reward_card.dart",
       "line": 140,
       "screen_or_component": "RewardCard",
@@ -1056,7 +1030,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_157_RewardCard_7033",
+      "id": "Asemantic color override_157_RewardCard_6877",
       "file": "lib/features/loyalty/presentation/views/widgets/reward_card.dart",
       "line": 157,
       "screen_or_component": "RewardCard",
@@ -1070,7 +1044,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic typography override_233__RewardTypeBadge_9388",
+      "id": "Asemantic typography override_233__RewardTypeBadge_9156",
       "file": "lib/features/loyalty/presentation/views/widgets/reward_card.dart",
       "line": 233,
       "screen_or_component": "_RewardTypeBadge",
@@ -1084,7 +1058,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_233__RewardTypeBadge_9370",
+      "id": "Asemantic color override_233__RewardTypeBadge_9138",
       "file": "lib/features/loyalty/presentation/views/widgets/reward_card.dart",
       "line": 233,
       "screen_or_component": "_RewardTypeBadge",
@@ -1098,7 +1072,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Aopacity method_182__FadingBarBackground_8041",
+      "id": "Aopacity method_182__FadingBarBackground_7860",
       "file": "lib/features/menu/presentation/views/product_details_page.dart",
       "line": 182,
       "screen_or_component": "_FadingBarBackground",
@@ -1112,7 +1086,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Aopacity method_185__FadingBarBackground_8185",
+      "id": "Aopacity method_185__FadingBarBackground_8001",
       "file": "lib/features/menu/presentation/views/product_details_page.dart",
       "line": 185,
       "screen_or_component": "_FadingBarBackground",
@@ -1126,7 +1100,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_211_ProductCard_9475",
+      "id": "Asemantic color override_211_ProductCard_9265",
       "file": "lib/features/menu/presentation/views/widgets/product_card.dart",
       "line": 211,
       "screen_or_component": "ProductCard",
@@ -1140,7 +1114,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic text decoration_382_ProductCard_16506",
+      "id": "Asemantic text decoration_382_ProductCard_16125",
       "file": "lib/features/menu/presentation/views/widgets/product_card.dart",
       "line": 382,
       "screen_or_component": "ProductCard",
@@ -1196,7 +1170,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic text decoration_276__DetailsSheet_10947",
+      "id": "Asemantic text decoration_276__DetailsSheet_10672",
       "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
       "line": 276,
       "screen_or_component": "_DetailsSheet",
@@ -1210,7 +1184,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_467__ModernProductHeading_17402",
+      "id": "Asemantic color override_467__ModernProductHeading_16936",
       "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
       "line": 467,
       "screen_or_component": "_ModernProductHeading",
@@ -1224,7 +1198,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_475__ModernProductHeading_17711",
+      "id": "Asemantic color override_475__ModernProductHeading_17237",
       "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
       "line": 475,
       "screen_or_component": "_ModernProductHeading",
@@ -1238,7 +1212,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic text decoration_484__ModernProductHeading_18188",
+      "id": "Asemantic text decoration_484__ModernProductHeading_17705",
       "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
       "line": 484,
       "screen_or_component": "_ModernProductHeading",
@@ -1252,7 +1226,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_521__UnavailableBanner_19188",
+      "id": "Asemantic color override_521__UnavailableBanner_18668",
       "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
       "line": 521,
       "screen_or_component": "_UnavailableBanner",
@@ -1548,59 +1522,7 @@
     {
       "id": "Afixed text direction_1128__StcPayCheckoutState_40672",
       "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-      "line": 1093,
-      "screen_or_component": "_StcPayCheckoutState",
-      "violation_category": "fixed text direction",
-      "existing_value": "TextDirection.ltr",
-      "source_evidence": "TextDirection.ltr",
-      "proposed_replacement": "Review against the approved existing foundation; no appearance change proposed.",
-      "reason": "AST-confirmed construct or explicit-direction/override candidate; verify rendered role before calling it a violation.",
-      "confidence": "low",
-      "fix_status": "unreviewed candidate"
-    },
-    {
-      "id": "Asemantic typography override_1095__StcPayCheckoutState_38354",
-      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-      "line": 1095,
-      "screen_or_component": "_StcPayCheckoutState",
-      "violation_category": "semantic typography override",
-      "existing_value": "color: 4294967295",
-      "source_evidence": "AppColor.whiteColor",
-      "proposed_replacement": "Review against the approved existing foundation; no appearance change proposed.",
-      "reason": "AST-confirmed construct or explicit-direction/override candidate; verify rendered role before calling it a violation.",
-      "confidence": "medium",
-      "fix_status": "unreviewed candidate"
-    },
-    {
-      "id": "Asemantic typography override_1118__StcPayCheckoutState_39149",
-      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-      "line": 1118,
-      "screen_or_component": "_StcPayCheckoutState",
-      "violation_category": "semantic typography override",
-      "existing_value": "color: AppColor.textSecondary",
-      "source_evidence": "AppColor.textSecondary",
-      "proposed_replacement": "Review against the approved existing foundation; no appearance change proposed.",
-      "reason": "AST-confirmed construct or explicit-direction/override candidate; verify rendered role before calling it a violation.",
-      "confidence": "medium",
-      "fix_status": "unreviewed candidate"
-    },
-    {
-      "id": "Afixed text direction_1127__StcPayCheckoutState_39465",
-      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-      "line": 1127,
-      "screen_or_component": "_StcPayCheckoutState",
-      "violation_category": "fixed text direction",
-      "existing_value": "TextDirection.ltr",
-      "source_evidence": "TextDirection.ltr",
-      "proposed_replacement": "Review against the approved existing foundation; no appearance change proposed.",
-      "reason": "AST-confirmed construct or explicit-direction/override candidate; verify rendered role before calling it a violation.",
-      "confidence": "low",
-      "fix_status": "unreviewed candidate"
-    },
-    {
-      "id": "Auser-facing string candidate_1139__StcPayCheckoutState_39947",
-      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-      "line": 1139,
+      "line": 1128,
       "screen_or_component": "_StcPayCheckoutState",
       "violation_category": "fixed text direction",
       "existing_value": "TextDirection.ltr",
@@ -1738,7 +1660,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic typography override_96__ProductSubscriptionsView_4001",
+      "id": "Asemantic typography override_96__ProductSubscriptionsView_3906",
       "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
       "line": 96,
       "screen_or_component": "_ProductSubscriptionsView",
@@ -1752,7 +1674,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_127__ProductSubscriptionsView_5113",
+      "id": "Asemantic color override_127__ProductSubscriptionsView_4987",
       "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
       "line": 127,
       "screen_or_component": "_ProductSubscriptionsView",
@@ -1766,7 +1688,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic color override_410__ProductSubscriptionsView_17187",
+      "id": "Asemantic color override_410__ProductSubscriptionsView_16778",
       "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
       "line": 410,
       "screen_or_component": "_ProductSubscriptionsView",
@@ -1780,7 +1702,7 @@
       "fix_status": "reviewed disposition; retained or migrated as recorded"
     },
     {
-      "id": "Asemantic typography override_437__ProductSubscriptionsView_18625",
+      "id": "Asemantic typography override_437__ProductSubscriptionsView_18189",
       "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
       "line": 437,
       "screen_or_component": "_ProductSubscriptionsView",
@@ -4217,7 +4139,7 @@
       "line": 63,
       "value": 4.0,
       "expression": "4.0",
-      "usage_count": 202
+      "usage_count": 207
     },
     {
       "name": "AppSpacing.sm",
@@ -5822,7 +5744,7 @@
     {
       "name": "AppTextHeights.inset",
       "file": "lib/core/theme/typography.dart",
-      "line": 87,
+      "line": 85,
       "value": 1.0,
       "expression": "1.0",
       "usage_count": 1
@@ -6614,7 +6536,7 @@
     {
       "name": "AppColor.warningColor",
       "file": "lib/core/theme/app_color.dart",
-      "line": 148,
+      "line": 122,
       "family": "color",
       "kind": "static const",
       "resolved_value": 4287774734,
@@ -8494,7 +8416,7 @@
     {
       "name": "AppSpacing.sectionGap",
       "file": "lib/core/theme/tokens.dart",
-      "line": 45,
+      "line": 42,
       "family": "layout and component dimensions",
       "kind": "static const",
       "resolved_value": 24,
@@ -8639,7 +8561,7 @@
       "kind": "static const",
       "resolved_value": 4.0,
       "expression": "4.0",
-      "usage_count": 202
+      "usage_count": 207
     },
     {
       "name": "AppSpacing.sm",
@@ -10684,7 +10606,7 @@
     {
       "name": "AppTextHeights.legalDocument",
       "file": "lib/core/theme/typography.dart",
-      "line": 83,
+      "line": 81,
       "family": "typography",
       "kind": "static const",
       "resolved_value": 1.6,
@@ -10694,7 +10616,7 @@
     {
       "name": "AppTextHeights.inset",
       "file": "lib/core/theme/typography.dart",
-      "line": 87,
+      "line": 85,
       "family": "typography",
       "kind": "static const",
       "resolved_value": 1.0,
@@ -12105,7 +12027,7 @@
         {
           "name": "AppBackButton",
           "file": "lib/features/assistant/presentation/views/assistant_memory_page.dart",
-          "line": 52,
+          "line": 51,
           "group": "button implementations",
           "evidence": "AppBackButton"
         },
@@ -12245,7 +12167,7 @@
         {
           "name": "AppBackButton",
           "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
-          "line": 79,
+          "line": 78,
           "group": "button implementations",
           "evidence": "AppBackButton"
         },
@@ -12636,7 +12558,7 @@
         {
           "name": "Icon",
           "file": "lib/features/assistant/presentation/views/assistant_memory_page.dart",
-          "line": 146,
+          "line": 145,
           "group": "icon uses and sizes",
           "evidence": "size: implicit"
         },
@@ -12713,7 +12635,7 @@
         {
           "name": "Icon",
           "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-          "line": 472,
+          "line": 471,
           "group": "icon uses and sizes",
           "evidence": "size: implicit"
         },
@@ -12776,14 +12698,14 @@
         {
           "name": "Icon",
           "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
-          "line": 121,
+          "line": 120,
           "group": "icon uses and sizes",
           "evidence": "size: implicit"
         },
         {
           "name": "Icon",
           "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
-          "line": 215,
+          "line": 214,
           "group": "icon uses and sizes",
           "evidence": "size: implicit"
         },
@@ -12825,14 +12747,14 @@
         {
           "name": "Icon",
           "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-          "line": 823,
+          "line": 824,
           "group": "icon uses and sizes",
           "evidence": "size: 18.0"
         },
         {
           "name": "Icon",
           "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-          "line": 851,
+          "line": 852,
           "group": "icon uses and sizes",
           "evidence": "size: implicit"
         },
@@ -13077,7 +12999,7 @@
         {
           "name": "Icon",
           "file": "lib/features/subscriptions/presentation/views/my_subscriptions_page.dart",
-          "line": 148,
+          "line": 144,
           "group": "icon uses and sizes",
           "evidence": "size: implicit"
         },
@@ -13139,7 +13061,7 @@
         {
           "name": "TextButton",
           "file": "lib/features/assistant/presentation/views/assistant_memory_page.dart",
-          "line": 152,
+          "line": 151,
           "group": "inline component styling",
           "evidence": "TextButton.styleFrom(foregroundColor: context.customerError)"
         },
@@ -13156,13 +13078,6 @@
           "line": 71,
           "group": "inline component styling",
           "evidence": "IconButton.styleFrom(backgroundColor: context.customerPrimary, minimumSize: Size.square(AppDimensions.tapTargetMin), padding: EdgeInsets.zero)"
-        },
-        {
-          "name": "IconButton",
-          "file": "lib/features/assistant/presentation/views/widgets/assistant_input_bar.dart",
-          "line": 69,
-          "group": "inline component styling",
-          "evidence": "IconButton.styleFrom(backgroundColor: AppColor.primaryColor, minimumSize: Size(AppSpacing.xxxl, AppSpacing.xxxl), fixedSize: Size(AppSpacing.xxxl, AppSpacing.xxxl), padding: EdgeInsets.zero)"
         },
         {
           "name": "IconButton",
@@ -13215,7 +13130,7 @@
         {
           "name": "AssistantFeedbackRow",
           "file": "lib/features/assistant/presentation/views/widgets/assistant_feedback_row.dart",
-          "line": 13,
+          "line": 12,
           "group": "card and tile implementations",
           "evidence": "widget class declaration"
         },
@@ -13285,7 +13200,7 @@
         {
           "name": "_AppliedCouponRow",
           "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-          "line": 258,
+          "line": 257,
           "group": "card and tile implementations",
           "evidence": "widget class declaration"
         },
@@ -13306,7 +13221,7 @@
         {
           "name": "ResolvedZoneCard",
           "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-          "line": 19,
+          "line": 18,
           "group": "card and tile implementations",
           "evidence": "widget class declaration"
         },
@@ -13724,14 +13639,14 @@
         {
           "name": "LinearProgressIndicator",
           "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-          "line": 359,
+          "line": 358,
           "group": "loading implementations",
           "evidence": "LinearProgressIndicator"
         },
         {
           "name": "LinearProgressIndicator",
           "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-          "line": 381,
+          "line": 380,
           "group": "loading implementations",
           "evidence": "LinearProgressIndicator"
         },
@@ -14805,16 +14720,6 @@
           "usage_count": 1
         },
         {
-          "name": "AppColor.discoverBlack",
-          "file": "lib/core/theme/app_color.dart",
-          "line": 141,
-          "family": "color",
-          "kind": "static const",
-          "resolved_value": 4279571733,
-          "expression": "Color(0xFF151515)",
-          "usage_count": 1
-        },
-        {
           "name": "AppColor.darkText",
           "file": "lib/core/theme/app_color.dart",
           "line": 214,
@@ -15510,7 +15415,7 @@
     },
     {
       "file": "lib/features/assistant/presentation/views/widgets/assistant_feedback_row.dart",
-      "line": 68,
+      "line": 67,
       "component": "AssistantFeedbackRow",
       "read": "Theme.of(context)",
       "inheritance": "Theme.of(context) inherited value; runtime value depends on ancestor ThemeData"
@@ -15650,7 +15555,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 270,
+      "line": 272,
       "component": "_MyReservationsViewState",
       "read": "Theme.of(context)",
       "inheritance": "Theme.of(context) inherited value; runtime value depends on ancestor ThemeData"
@@ -15720,63 +15625,63 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 614,
+      "line": 615,
       "component": "_MyReservationsViewState",
       "read": "Theme.of(context)",
       "inheritance": "Theme.of(context) inherited value; runtime value depends on ancestor ThemeData"
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 618,
+      "line": 619,
       "component": "_MyReservationsViewState",
       "read": "Theme.of(context)",
       "inheritance": "Theme.of(context) inherited value; runtime value depends on ancestor ThemeData"
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 635,
+      "line": 636,
       "component": "_MyReservationsViewState",
       "read": "Theme.of(context)",
       "inheritance": "Theme.of(context) inherited value; runtime value depends on ancestor ThemeData"
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 735,
+      "line": 736,
       "component": "_MyReservationsViewState",
       "read": "Theme.of(context)",
       "inheritance": "Theme.of(context) inherited value; runtime value depends on ancestor ThemeData"
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 763,
+      "line": 764,
       "component": "_MyReservationsViewState",
       "read": "Theme.of(context)",
       "inheritance": "Theme.of(context) inherited value; runtime value depends on ancestor ThemeData"
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 796,
+      "line": 797,
       "component": "_MyReservationsViewState",
       "read": "Theme.of(context)",
       "inheritance": "Theme.of(context) inherited value; runtime value depends on ancestor ThemeData"
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 800,
+      "line": 801,
       "component": "_MyReservationsViewState",
       "read": "Theme.of(context)",
       "inheritance": "Theme.of(context) inherited value; runtime value depends on ancestor ThemeData"
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 809,
+      "line": 810,
       "component": "_MyReservationsViewState",
       "read": "Theme.of(context)",
       "inheritance": "Theme.of(context) inherited value; runtime value depends on ancestor ThemeData"
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 864,
+      "line": 865,
       "component": "_ReservationsOverview",
       "read": "Theme.of(context)",
       "inheritance": "Theme.of(context) inherited value; runtime value depends on ancestor ThemeData"
@@ -15818,7 +15723,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 967,
+      "line": 968,
       "component": "_ReservationsSectionTitle",
       "read": "Theme.of(context)",
       "inheritance": "Theme.of(context) inherited value; runtime value depends on ancestor ThemeData"
@@ -16028,7 +15933,7 @@
     },
     {
       "file": "lib/features/home/presentation/views/widgets/home_section_title.dart",
-      "line": 29,
+      "line": 30,
       "component": "HomeSectionTitle",
       "read": "Theme.of(context)",
       "inheritance": "Theme.of(context) inherited value; runtime value depends on ancestor ThemeData"
@@ -16354,7 +16259,7 @@
     },
     {
       "file": "lib/features/assistant/presentation/views/assistant_memory_page.dart",
-      "line": 124,
+      "line": 123,
       "component": "_AssistantMemoryView",
       "property": "color",
       "source_evidence": "context.customerOnSurfaceVariant",
@@ -16741,7 +16646,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-      "line": 278,
+      "line": 277,
       "component": "_AppliedCouponRow",
       "property": "opacity",
       "source_evidence": "AppOpacity.subtleSurface",
@@ -16750,7 +16655,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-      "line": 288,
+      "line": 287,
       "component": "_AppliedCouponRow",
       "property": "color",
       "source_evidence": "context.customerPrimary",
@@ -16759,7 +16664,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-      "line": 463,
+      "line": 462,
       "component": "_OrderSummary",
       "property": "color",
       "source_evidence": "context.customerOnSurfaceVariant",
@@ -16768,7 +16673,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-      "line": 514,
+      "line": 513,
       "component": "_OrderSummary",
       "property": "color",
       "source_evidence": "context.customerOnSurfaceVariant",
@@ -16777,7 +16682,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-      "line": 535,
+      "line": 534,
       "component": "_OrderSummary",
       "property": "color",
       "source_evidence": "context.customerOnSurfaceVariant",
@@ -16885,7 +16790,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-      "line": 36,
+      "line": 35,
       "component": "ResolvedZoneCard",
       "property": "opacity",
       "source_evidence": "AppOpacity.lowEmphasisSurface",
@@ -16894,7 +16799,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-      "line": 41,
+      "line": 40,
       "component": "ResolvedZoneCard",
       "property": "opacity",
       "source_evidence": "AppOpacity.mutedBorder",
@@ -16903,7 +16808,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-      "line": 60,
+      "line": 59,
       "component": "ResolvedZoneCard",
       "property": "color",
       "source_evidence": "context.customerPrimary",
@@ -16912,7 +16817,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-      "line": 71,
+      "line": 70,
       "component": "ResolvedZoneCard",
       "property": "color",
       "source_evidence": "context.customerOnSurfaceVariant",
@@ -16921,7 +16826,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-      "line": 78,
+      "line": 77,
       "component": "ResolvedZoneCard",
       "property": "color",
       "source_evidence": "context.customerOnSurfaceVariant",
@@ -16930,7 +16835,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-      "line": 86,
+      "line": 85,
       "component": "ResolvedZoneCard",
       "property": "color",
       "source_evidence": "context.customerOnSurfaceVariant",
@@ -16939,7 +16844,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-      "line": 112,
+      "line": 111,
       "component": "OutOfZoneNotice",
       "property": "opacity",
       "source_evidence": "AppOpacity.subtleSurface",
@@ -16948,7 +16853,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-      "line": 115,
+      "line": 114,
       "component": "OutOfZoneNotice",
       "property": "opacity",
       "source_evidence": "AppOpacity.borderTint",
@@ -16957,7 +16862,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-      "line": 142,
+      "line": 141,
       "component": "OutOfZoneNotice",
       "property": "color",
       "source_evidence": "context.customerOnSurfaceVariant",
@@ -16966,7 +16871,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/delivery_zone_status.dart",
-      "line": 151,
+      "line": 150,
       "component": "OutOfZoneNotice",
       "property": "color",
       "source_evidence": "context.customerPrimary",
@@ -17488,7 +17393,7 @@
     },
     {
       "file": "lib/features/home/presentation/views/widgets/home_section_title.dart",
-      "line": 38,
+      "line": 39,
       "component": "HomeSectionTitle",
       "property": "color",
       "source_evidence": "context.customerOnSurfaceVariant",
@@ -19234,7 +19139,7 @@
     },
     {
       "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-      "line": 106,
+      "line": 105,
       "component": "_CheckoutPageBodyState",
       "widget": "SizedBox",
       "dimensions": [
@@ -19465,7 +19370,7 @@
     },
     {
       "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
-      "line": 116,
+      "line": 115,
       "component": "_MyBundlesView",
       "widget": "SizedBox",
       "dimensions": [
@@ -19806,7 +19711,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 628,
+      "line": 629,
       "component": "_MyReservationsViewState",
       "widget": "SizedBox",
       "dimensions": [
@@ -19816,7 +19721,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 632,
+      "line": 633,
       "component": "_MyReservationsViewState",
       "widget": "SizedBox",
       "dimensions": [
@@ -19826,7 +19731,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 707,
+      "line": 708,
       "component": "_MyReservationsViewState",
       "widget": "SizedBox",
       "dimensions": [
@@ -19836,7 +19741,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 757,
+      "line": 758,
       "component": "_MyReservationsViewState",
       "widget": "SizedBox",
       "dimensions": [
@@ -19846,7 +19751,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 777,
+      "line": 778,
       "component": "_MyReservationsViewState",
       "widget": "SizedBox",
       "dimensions": [
@@ -19856,7 +19761,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 782,
+      "line": 783,
       "component": "_MyReservationsViewState",
       "widget": "SizedBox",
       "dimensions": [
@@ -19866,7 +19771,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 788,
+      "line": 789,
       "component": "_MyReservationsViewState",
       "widget": "SizedBox",
       "dimensions": [
@@ -19876,7 +19781,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 805,
+      "line": 806,
       "component": "_MyReservationsViewState",
       "widget": "SizedBox",
       "dimensions": [
@@ -19886,7 +19791,7 @@
     },
     {
       "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-      "line": 817,
+      "line": 818,
       "component": "_MyReservationsViewState",
       "widget": "SizedBox",
       "dimensions": [
@@ -20117,7 +20022,7 @@
     },
     {
       "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-      "line": 1110,
+      "line": 1101,
       "component": "_StcPayCheckoutState",
       "widget": "SizedBox",
       "dimensions": [
@@ -20168,16 +20073,6 @@
     {
       "file": "lib/features/payment/presentation/views/card_payment_page.dart",
       "line": 1218,
-      "component": "_StcPayCheckoutState",
-      "widget": "SizedBox",
-      "dimensions": [
-        "width: 9"
-      ],
-      "dynamic": false
-    },
-    {
-      "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-      "line": 1217,
       "component": "_StcPayCheckoutState",
       "widget": "SizedBox",
       "dimensions": [

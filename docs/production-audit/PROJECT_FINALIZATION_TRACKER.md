@@ -2,7 +2,7 @@
 
 **Target:** Existing Supabase project `webzzasosevzymftgszn`; New Coffee Customer and Admin apps  
 **Last updated:** 2026-12-08 (Asia/Riyadh)  
-**Overall status:** Backend is ready for Customer/Admin integration. The approved 13-function batch and 21 forward-only database repairs are applied and verified. The legacy checkout phone-verification bypass is closed while idempotent replay remains intact. Full final suites/builds remain deferred until the three workstreams are integrated.
+**Overall status:** Customer, Admin, and Backend sources are integrated on `codex/final-project-integration`. Recommendation is **NO-GO**: the Customer full suite did not complete and observed failures remain; Customer/catalog visual golden mismatches remain; no authenticated hosted workflow, Tap/FCM provider test, isolated full restore, physical-device journey, or performance profile is verified. No release artifacts were built. See [`INTEGRATION_MANIFEST_20261208.md`](INTEGRATION_MANIFEST_20261208.md) for exact source references, test evidence, recovery, and limits.
 **Scope guard:** Preserve all current visuals and existing uncommitted work. The separate UI workstream owns visual changes. Classic stays active; Modern stays unpublished. No business-row changes, provider operations, or repetitive release builds. Edge Function deployments are limited to the owner's exact approved batch.
 
 ## Live remediation update — 2026-12-08
@@ -91,28 +91,28 @@ This section supersedes earlier remote-write prohibitions and the blanket restor
 
 ## Phase 4 — Backend integration and verification
 
-**Status:** Local contracts and selected live authorization contracts verified; complete hosted workflow verification remains incomplete and provider actions stay disabled.  
+**Status:** Backend closure is integrated; Edge source tests, entrypoint checks, selected local contracts, and previously authorized live checks are verified. Authenticated end-to-end workflows remain unverified and provider actions stay disabled.
 **Completion criteria:** Customer/Admin workflows verified against reconciled backend, with synthetic identities/fixtures and safe cleanup; Edge Function compatibility confirmed. Cover authentication, staff/branch/customer isolation, catalog/inventory, checkout/payment/refunds, coupon/loyalty, subscriptions/reservations, orders/delivery, marketing/notifications, HR/finance, AI and Theme Studio history/permissions/rollback.
 
-**Locally verified evidence:** The approved 13 Edge Function suites passed 321/321 Deno tests and all 13 entrypoints passed `deno check`; safe unauthenticated probes passed their expected status checks. These are not authenticated hosted workflow tests. Earlier broad-suite counts in `FINAL_PRODUCTION_READINESS_REPORT.md` are historical snapshots. Historical customer/Admin test skips and the unresolved Admin visual golden are documented in the existing reports; the golden is owned by the UI workstream.
+**Locally verified evidence:** The complete local Edge Function tree passed **358 Deno tests**, and all **19** function entrypoints passed `deno check`. Customer auth, secure token storage, rate-limit, payment redirect, migration chain, Theme Studio schema/parity, address offline rendering, and SQL/repository contracts passed focused tests. The integrated Admin suite passed **1,742 tests with 5 classified skips and no failures**. These are not authenticated hosted workflow tests. The Customer full suite was interrupted after **1,658 passes, 44 skips, and 22 observed failures** because the inherited preview capture test stopped making progress; several failures were fixed and passed focused reruns, but a complete post-fix Customer run has not been completed. Customer visual route goldens and the design-system catalog have unresolved mismatches. Customer analysis has zero errors and 33 remaining info/warning diagnostics; Admin analysis reports no issues. Customer AST governance passes with 525 files, 161 classified findings, and zero unresolved values; Admin AST scanner ratchet passes. See the integration manifest for the exact commands and limits.
 
 **External/approval items:** The approved Edge deployment batch is complete. Live provider calls, financial/refund actions, real customer notifications, and subscription writes remain excluded from verification. No real operations were run.
 
 ## Phase 5 — Close the engineering backlog
 
-**Status:** In progress as a bounded closure pass; no new broad audit.  
+**Status:** Integration-specific compiler, analyzer, AST, provider-fixture, and SQL newline defects were closed. Release backlog remains open for the failed/incomplete Customer and visual gates plus external operational prerequisites. No unrelated broad refactor was performed.
 **Completion criteria:** Classify every existing authoritative backlog item as completed/verified, release-blocking, externally blocked, deferred non-critical, or UI-workstream owned. Fix confirmed non-visual release blockers only; preserve all unrelated dirty work. Resolve analyzer or functional regressions tied to confirmed issues.
 
 **Sources of truth:** Existing final readiness report, `REMAINING_ISSUES_REGISTER.md`, `RELEASE_BLOCKERS.md`, migration reconciliation artifacts, and the UI workstream tracker. Reconcile duplicate/stale entries once; do not create speculative refactoring tasks.
 
 ## Phase 6 — Comprehensive final verification
 
-**Status:** Deferred until residual implementation review closes.  
+**Status:** Partially completed; release acceptance is **not met**. Admin, Edge, AST, and focused security/theme contracts passed. Customer full-suite run was interrupted and observed failures; catalog visual goldens failed. Isolated DB replay/concurrency, authenticated hosted E2E, dependency/security scan, physical device/browser, accessibility/performance/memory profiling remain unverified or externally blocked.
 **Completion criteria:** One coordinated run of Customer/Admin Flutter suites, Edge Function suite, clean migration replay, DB authorization/concurrency contracts, static analysis, dependency/security checks, authenticated E2E, and available device/browser/performance/memory verification. Record skips, failures, blocked tests and unverified environments accurately.
 
 ## Phase 7 — Final release artifacts
 
-**Status:** Deferred until engineering implementation and comprehensive verification are complete; no repetitive builds were run during remediation.  
+**Status:** **Not built** because applicable release gates did not pass. No APK/AAB/Admin Web artifact paths, hashes, or release startup claims exist for this integration revision.
 **Completion criteria:** One final Customer APK/AAB and Admin Web build (plus supported platforms); verify release config, signing, artifact integrity, secret exposure, and exact source revision. iOS/macOS-dependent outputs require an appropriate host. No repetitive intermediate release builds.
 
 ## Remaining owner actions

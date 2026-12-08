@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final migration = File(
     'supabase/migrations/20261206100000_customer_product_subscription_admin_scope.sql',
-  ).readAsStringSync();
+  ).readAsStringSync().replaceAll('\r\n', '\n');
   final rlsMigration = File(
     'supabase/migrations/20261207130000_customer_product_subscription_rls_scope.sql',
-  ).readAsStringSync();
+  ).readAsStringSync().replaceAll('\r\n', '\n');
   final repository = File(
     'lib/features/product_subscriptions/data/repositories/product_subscription_repository.dart',
   ).readAsStringSync();

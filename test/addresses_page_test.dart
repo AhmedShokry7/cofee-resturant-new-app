@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
@@ -12,6 +13,10 @@ import 'package:new_coffee/features/addresses/data/model/address_model.dart';
 import 'package:new_coffee/features/addresses/data/repositories/address_repository.dart';
 import 'package:new_coffee/features/location/data/model/place_suggestion.dart';
 import 'package:new_coffee/features/location/data/repositories/place_search_repository.dart';
+
+import 'support/fixture_map_tile_provider.dart';
+
+late FixtureMapTileProvider _mapTiles;
 
 class _FakeAddressRepository implements AddressRepository {
   _FakeAddressRepository({
@@ -141,6 +146,7 @@ Future<void> _pumpPage(
     MultiRepositoryProvider(
       providers: [
         RepositoryProvider<AddressRepository>.value(value: repository),
+        RepositoryProvider<TileProvider>.value(value: _mapTiles),
         // Mirrors AppProviders: the geocoder sits above the Navigator so the
         // pushed form can resolve a typed place name on confirm.
         RepositoryProvider<PlaceSearchRepository>.value(
@@ -171,6 +177,10 @@ Future<void> _expireSnackBar(WidgetTester tester) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    _mapTiles = await FixtureMapTileProvider.create();
+  });
 
   setUp(() {
     AppLocale.instance.debugSet(AppLanguage.english);

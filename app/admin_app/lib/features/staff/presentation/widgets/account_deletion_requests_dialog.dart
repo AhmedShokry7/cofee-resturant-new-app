@@ -53,16 +53,19 @@ class _AccountDeletionRequestsDialogState
         'process-account-deletion',
         body: {'request_id': id},
       );
-      if (result.status < 200 || result.status >= 300)
+      if (result.status < 200 || result.status >= 300) {
         throw StateError('processing failed');
-      if (mounted)
+      }
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(S.deletionCompleted)));
+      }
       await load();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(S.deletionFailed)));
+      }
       await load();
     }
   }

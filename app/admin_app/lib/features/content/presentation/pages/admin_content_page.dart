@@ -149,11 +149,12 @@ class _AdminContentPageState extends State<AdminContentPage> {
       FaqContent item => await _cubit.saveFaqItem(item),
       OnboardingSlideContent item => await _cubit.saveOnboardingSlide(item),
     };
-    if (mounted)
+    if (mounted) {
       _showMessage(
         ok ? S.contentSaveSucceeded : S.contentActionFailed,
         error: !ok,
       );
+    }
   }
 
   Future<void> _setEnabled(_ContentRowData row, bool enabled) async {
