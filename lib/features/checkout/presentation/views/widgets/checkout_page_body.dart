@@ -1,5 +1,6 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'dart:async';
@@ -19,6 +20,11 @@ import 'package:new_coffee/features/checkout/presentation/views/widgets/coupon_b
 import 'package:new_coffee/shared/widgets/labeled_value_row.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/features/main/presentation/views/main_page.dart';
+import 'package:new_coffee/shared/widgets/empty_state.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 class CheckoutPageBody extends StatefulWidget {
   const CheckoutPageBody({super.key});
@@ -64,29 +70,51 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: AppLayout.pageBody,
-      children: [
-        Text(S.pickupBranch, style: AppFonts.semiBold16(context)),
-        SizedBox(height: AppSpacing.md),
-        const Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: BranchSelector(),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        const _PickupSchedulePicker(),
-        SizedBox(height: AppSpacing.lg),
-        const Divider(),
-        SizedBox(height: AppSpacing.lg),
-        const DeliveryFulfillmentSection(),
-        const _DeliveryAddressSection(),
-        SizedBox(height: AppSpacing.lg),
-        Text(S.orderList, style: AppFonts.semiBold16(context)),
-        SizedBox(height: AppSpacing.md),
-        BlocBuilder<CartCubit, CartState>(
-          builder: (context, state) {
-            return Column(
-              children: state.items
+    final modern =
+        context.maybeRead<DesignCubit>()?.state.theme.presetForScreen(
+          'checkout',
+        ) ==
+        DesignPreset.modern;
+    return BlocBuilder<CartCubit, CartState>(
+      builder: (context, cart) {
+        if (cart.items.isEmpty) {
+          if (cart.isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return EmptyState(
+            icon: AppIcons.cart,
+            title: S.cartEmpty,
+            subtitle: S.cartEmptyHint,
+            actionLabel: S.browseMenu,
+            onAction: () => Navigator.of(context).pushNamedAndRemoveUntil(
+              MainPage.routeName,
+              (_) => false,
+              arguments: 'categories',
+            ),
+          );
+        }
+
+        return ListView(
+          padding: AppLayout.pageBody,
+          children: [
+            Text(S.pickupBranch, style: AppFonts.semiBold16(context)),
+            SizedBox(height: AppSpacing.md),
+            const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: BranchSelector(),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            const _PickupSchedulePicker(),
+            SizedBox(height: AppSpacing.lg),
+            const Divider(),
+            SizedBox(height: AppSpacing.lg),
+            const DeliveryFulfillmentSection(),
+            const _DeliveryAddressSection(),
+            SizedBox(height: AppSpacing.lg),
+            Text(S.orderList, style: AppFonts.semiBold16(context)),
+            SizedBox(height: AppSpacing.md),
+            Column(
+              children: cart.items
                   .map(
                     (item) => OrderItemCard(
                       product: item.product,
@@ -96,14 +124,43 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
                     ),
                   )
                   .toList(),
-            );
-          },
-        ),
-        SizedBox(height: AppSpacing.md),
-        const _CouponSection(),
-        SizedBox(height: AppSpacing.md),
-        const _OrderSummary(),
-      ],
+            ),
+            SizedBox(height: AppSpacing.md),
+            const _CouponSection(),
+            SizedBox(height: AppSpacing.md),
+            if (modern)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            AppIcons.receipt,
+                            color: context.customerPrimary,
+                          ),
+                          SizedBox(width: AppSpacing.sm),
+                          Text(
+                            S.checkoutOrderSummary,
+                            style: AppFonts.semiBold16(context),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: AppSpacing.md),
+                      const Divider(),
+                      SizedBox(height: AppSpacing.sm),
+                      const _OrderSummary(),
+                    ],
+                  ),
+                ),
+              )
+            else
+              const _OrderSummary(),
+          ],
+        );
+      },
     );
   }
 }
@@ -217,7 +274,9 @@ class _AppliedCouponRow extends StatelessWidget {
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: AppColor.primaryColor.withValues(alpha: 0.08),
+        color: context.customerPrimary.withValues(
+          alpha: AppOpacity.subtleSurface,
+        ),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
@@ -226,7 +285,7 @@ class _AppliedCouponRow extends StatelessWidget {
             child: Text(
               code,
               style: AppFonts.medium14(context)
-                  .copyWith(color: AppColor.primaryColor),
+                  .copyWith(color: context.customerPrimary),
             ),
           ),
           GestureDetector(
@@ -234,7 +293,7 @@ class _AppliedCouponRow extends StatelessWidget {
             child: Icon(
               AppIcons.close,
               size: AppSizes.px20,
-              color: AppColor.primaryColor,
+              color: context.customerPrimary,
             ),
           ),
         ],
@@ -399,8 +458,9 @@ class _OrderSummary extends StatelessWidget {
                           padding: EdgeInsets.only(top: AppSpacing.xs),
                           child: Text(
                             S.vatIncluded,
-                            style: AppFonts.regular12(context)
-                                .copyWith(color: AppColor.greyColor),
+                            style: AppFonts.regular12(
+                              context,
+                            ).copyWith(color: context.customerOnSurfaceVariant),
                           ),
                         ),
                       ),
@@ -451,7 +511,7 @@ class _OrderSummary extends StatelessWidget {
                             Formatters.price(freeThreshold),
                           ),
                           style: AppFonts.regular12(context)
-                              .copyWith(color: AppColor.textSecondary),
+                              .copyWith(color: context.customerOnSurfaceVariant),
                         ),
                       ),
                     ),
@@ -472,7 +532,7 @@ class _OrderSummary extends StatelessWidget {
                       child: Text(
                         S.vatIncluded,
                         style: AppFonts.regular12(context)
-                            .copyWith(color: AppColor.greyColor),
+                            .copyWith(color: context.customerOnSurfaceVariant),
                       ),
                     ),
                   ),

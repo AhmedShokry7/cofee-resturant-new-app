@@ -8,8 +8,17 @@ class CustomerReservationsCubit extends Cubit<CustomerReservationsState> {
   CustomerReservationsCubit(this._repo)
     : super(const CustomerReservationsState());
   final CustomerReservationRepository _repo;
+  int _loadGeneration = 0;
+
+  String _safeError(Object error) =>
+      error is StateError &&
+          error.message == S.reservationCancellationWindowClosed
+      ? S.reservationCancellationWindowClosed
+      : S.issueRetry;
 
   Future<void> load() async {
+    if (isClosed) return;
+    final generation = ++_loadGeneration;
     emit(
       state.copyWith(
         status: CustomerReservationsStatus.loading,
@@ -20,7 +29,9 @@ class CustomerReservationsCubit extends Cubit<CustomerReservationsState> {
       final reservationsFuture = _repo.listMine();
       final eventsFuture = _repo.listMyEventRequests();
       final items = await reservationsFuture;
+      if (isClosed || generation != _loadGeneration) return;
       final events = await eventsFuture;
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: CustomerReservationsStatus.loaded,
@@ -28,34 +39,39 @@ class CustomerReservationsCubit extends Cubit<CustomerReservationsState> {
           eventRequests: events,
         ),
       );
-    } catch (e) {
+    } catch (error) {
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: CustomerReservationsStatus.failure,
-          error: e.toString(),
+          error: _safeError(error),
         ),
       );
     }
   }
 
   Future<void> cancel(String id) async {
+    if (isClosed) return;
     try {
       await _repo.cancel(id);
       await load();
-    } catch (e) {
-      emit(state.copyWith(error: e.toString()));
+    } catch (error) {
+      if (isClosed) return;
+      emit(state.copyWith(error: _safeError(error)));
     }
   }
 
   Future<void> cancelEventRequest(String id) async {
+    if (isClosed) return;
     try {
       final cancelled = await _repo.cancelEventRequest(id);
       if (!cancelled) {
         throw StateError(S.reservationCancellationWindowClosed);
       }
       await load();
-    } catch (e) {
-      emit(state.copyWith(error: e.toString()));
+    } catch (error) {
+      if (isClosed) return;
+      emit(state.copyWith(error: _safeError(error)));
     }
   }
 
@@ -64,6 +80,7 @@ class CustomerReservationsCubit extends Cubit<CustomerReservationsState> {
     required bool accept,
     String? spaceId,
   }) async {
+    if (isClosed) return;
     try {
       final result = await _repo.respondToEventQuote(
         id,
@@ -72,6 +89,7 @@ class CustomerReservationsCubit extends Cubit<CustomerReservationsState> {
       );
       if (result['ok'] != true) {
         final reason = '${result['reason'] ?? ''}';
+        if (isClosed) return;
         emit(
           state.copyWith(
             error: switch (reason) {
@@ -86,8 +104,9 @@ class CustomerReservationsCubit extends Cubit<CustomerReservationsState> {
         );
       }
       await load();
-    } catch (e) {
-      emit(state.copyWith(error: e.toString()));
+    } catch (error) {
+      if (isClosed) return;
+      emit(state.copyWith(error: _safeError(error)));
     }
   }
 }

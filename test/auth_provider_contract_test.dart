@@ -9,6 +9,7 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/session_repository.dart';
 import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/shared/utils/cache_manager.dart';
 import 'package:new_coffee/features/auth/data/model/auth_exception.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/features/auth/data/repositories/supabase_auth_repository.dart';
@@ -291,6 +292,29 @@ void main() {
   });
 
   group('signing out', () {
+    test('clears only the signing-out customer purchase cache', () async {
+      final cache = CacheManager();
+      cache.clear();
+      cache.set('home_purchase_signals_${_uid}_branch-a', {'coffee': 1});
+      cache.set('home_purchase_signals_other-customer_branch-a', {'tea': 1});
+      SupabaseService.debugSetClient(
+        _client(seen: [], signupReturnsSession: true, hasCustomerRow: true),
+      );
+      final repository = SupabaseAuthRepository();
+      await repository.signIn(email: _email, password: 'secret123');
+
+      await repository.signOut();
+
+      expect(cache.contains('home_purchase_signals_${_uid}_branch-a'), isFalse);
+      expect(
+        cache.get<Map<String, int>>(
+          'home_purchase_signals_other-customer_branch-a',
+        ),
+        {'tea': 1},
+      );
+      cache.clear();
+    });
+
     test('leaves no profile behind on the device', () async {
       SupabaseService.debugSetClient(
         _client(seen: [], signupReturnsSession: true, hasCustomerRow: true),

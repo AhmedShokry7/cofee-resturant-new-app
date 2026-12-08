@@ -540,9 +540,8 @@ void main() {
     const authScreenKey = ValueKey('auth_screen');
 
     Future<void> pumpSettings(WidgetTester tester, AuthRepository auth) async {
-      // Tall enough for the full settings list including the Language and
-      // My Addresses entries added below the privacy policy row.
-      tester.view.physicalSize = const Size(360, 1150) * 3.0;
+      // Tall enough for the grouped settings sections and logout confirmation.
+      tester.view.physicalSize = const Size(360, 1800) * 3.0;
       tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -566,7 +565,20 @@ void main() {
       await tester.pump();
     }
 
+    Future<void> revealLogout(WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        find.text(S.logOut),
+        240,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
     Future<void> openAndConfirm(WidgetTester tester) async {
+      await revealLogout(tester);
       await tester.tap(find.text(S.logOut));
       await tester.pumpAndSettle();
       await tester.tap(find.text(S.confirmLogout));
@@ -582,6 +594,7 @@ void main() {
       final gate = Completer<void>();
       auth.signOutGate = gate.future;
 
+      await revealLogout(tester);
       await tester.tap(find.text(S.logOut));
       await tester.pumpAndSettle();
       await tester.tap(find.text(S.confirmLogout));

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
@@ -34,8 +34,10 @@ class OnBoardingDots extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: isActive
-                  ? AppColor.primaryColor
-                  : AppColor.greyColor.withValues(alpha: .5),
+                  ? context.customerPrimary
+                  : context.customerOnSurfaceVariant.withValues(
+                      alpha: AppOpacity.mutedIcon,
+                    ),
             ),
             duration: MotionTokens.contentMorph,
             curve: MotionTokens.entranceCurve,

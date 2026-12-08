@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/products_grid_view.dart';
@@ -47,7 +47,7 @@ class SeeAllProductsPage extends StatelessWidget {
               child: Text(
                 args.subtitle!,
                 style: AppFonts.regular14(context)
-                    .copyWith(color: AppColor.greyColor),
+                    .copyWith(color: context.customerOnSurfaceVariant),
               ),
             ),
           ],
@@ -58,7 +58,10 @@ class SeeAllProductsPage extends StatelessWidget {
                     title: S.noProductsFound,
                     subtitle: S.tryAgainLater,
                   )
-                : ProductsGridView(products: args.products),
+                : ProductsGridView(
+                    products: args.products,
+                    designScreenKey: 'see_all_products',
+                  ),
           ),
         ],
       ),

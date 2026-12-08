@@ -8,13 +8,16 @@ import 'package:new_coffee/core/services/shared_pref.dart';
 
 import 'package:new_coffee/core/config/app_config.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/core/services/pending_card_token_store.dart';
 import 'package:new_coffee/features/auth/data/model/auth_exception.dart';
+import 'package:new_coffee/features/auth/data/model/auth_diagnostics.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/auth/data/repositories/signup_email_otp_repository.dart';
 import 'package:new_coffee/features/auth/data/repositories/signup_phone_repository.dart';
 import 'package:new_coffee/features/notifications/data/services/push_service.dart';
+import 'package:new_coffee/shared/utils/cache_manager.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 // The Supabase SDK ships its own AuthUser and AuthException. This layer deals
 // in the app's domain types, so the SDK's copies are hidden to keep every
@@ -131,9 +134,7 @@ class SupabaseAuthRepository
       // A phone becomes part of the account only after Supabase confirms it.
       // Signup metadata is customer supplied text and must never masquerade as
       // a verified phone identity.
-      phone: user.phoneConfirmedAt != null
-          ? user.phone
-          : null,
+      phone: user.phoneConfirmedAt != null ? user.phone : null,
       phoneVerified: user.phoneConfirmedAt != null,
     );
   }
@@ -172,11 +173,20 @@ class SupabaseAuthRepository
   /// sign the manager in and then fail on the first screen that needs a
   /// customer, which reads like broken data rather than like the wrong app.
   Future<void> _requireCustomerAccount(String uid) async {
-    final rows = await _client
-        .from('profiles')
-        .select('id')
-        .eq('id', uid)
-        .limit(1);
+    final List<dynamic> rows;
+    try {
+      rows = await _client.from('profiles').select('id').eq('id', uid).limit(1);
+    } catch (_) {
+      // Sign-in has already persisted a provider session. If account
+      // classification fails, close it before propagating the lookup failure
+      // so the UI cannot report a failed sign-in with an active session.
+      try {
+        await _client.auth.signOut();
+      } catch (_) {
+        // signOut clears the local session before its best-effort server call.
+      }
+      rethrow;
+    }
     if (rows.isNotEmpty) return;
     try {
       await _client.auth.signOut();
@@ -360,6 +370,19 @@ class SupabaseAuthRepository
     // Without this the notifications of the customer who signs out would keep
     // arriving on a phone the next person uses.
     await PushService.unregister();
+    final signingOutUserId = _client.auth.currentUser?.id;
+    if (signingOutUserId != null) {
+      try {
+        await PendingCardTokenStore().delete(signingOutUserId);
+      } catch (error) {
+        // A secure-storage failure must not strand the user in an active
+        // session; keep the failure diagnostic free of the token and user ID.
+        AuthDiagnostics.recordFailure(
+          operation: 'pending_card_token_cleanup',
+          error: error,
+        );
+      }
+    }
     await _client.auth.signOut();
     // A Google account that was used in this process stays remembered by
     // Credential Manager after the Supabase session is gone, so the next person
@@ -375,7 +398,10 @@ class SupabaseAuthRepository
         // The Supabase session really ended, so the logout must not be
         // reported as a failure - but the next person on this phone may still
         // be offered this account, and that has to be readable.
-        debugPrint('[GoogleSignIn] credential state not cleared: $error');
+        AuthDiagnostics.recordFailure(
+          operation: 'google_credential_cleanup',
+          error: error,
+        );
       }
     }
     // The profile cache is this customer's name, email and phone in plain text
@@ -383,6 +409,13 @@ class SupabaseAuthRepository
     // the next person's identity file on a phone the previous customer handed
     // over.
     await _clearCachedProfile();
+    // Purchase-derived recommendations are user-scoped and disposable. Drop
+    // them at the same boundary as the session and cached profile.
+    if (signingOutUserId != null) {
+      CacheManager().removeWhereStartingWith(
+        'home_purchase_signals_${signingOutUserId}_',
+      );
+    }
   }
 
   @override
@@ -462,12 +495,14 @@ class SupabaseAuthRepository
         id: cached.id,
         name: cached.name,
         email: user.email,
-        phone: user.phoneConfirmedAt != null &&
+        phone:
+            user.phoneConfirmedAt != null &&
                 cached.phoneVerified &&
                 cached.phone == user.phone
             ? user.phone
             : null,
-        phoneVerified: user.phoneConfirmedAt != null &&
+        phoneVerified:
+            user.phoneConfirmedAt != null &&
             cached.phoneVerified &&
             cached.phone == user.phone,
       );
@@ -579,11 +614,7 @@ class SupabaseAuthRepository
       await _ensureGoogleInitialized();
       account = await GoogleSignIn.instance.authenticate();
     } on GoogleSignInException catch (error) {
-      _logGoogleFailure(
-        'GoogleSignInException',
-        error.code.name,
-        error.description,
-      );
+      _logGoogleFailure('GoogleSignInException');
       if (error.code == GoogleSignInExceptionCode.canceled) {
         // Credential Manager reports two very different things as `canceled`:
         // the customer closing the account sheet, and the framework refusing
@@ -618,12 +649,12 @@ class SupabaseAuthRepository
       // Credential Manager reports a misconfigured client as a platform error
       // rather than a GoogleSignInException, so this branch is what a release
       // build actually hits.
-      _logGoogleFailure('PlatformException', error.code, error.message);
+      _logGoogleFailure('PlatformException');
       throw AuthException('google_sign_in_failed: ${error.code}');
     }
     final idToken = account.authentication.idToken;
     if (idToken == null || idToken.isEmpty) {
-      _logGoogleFailure('MissingIdToken', account.id, 'no id token issued');
+      _logGoogleFailure('MissingIdToken');
       throw const AuthException('google_sign_in_missing_token');
     }
     // No nonce is sent to Supabase here, and that is deliberate.
@@ -672,11 +703,8 @@ class SupabaseAuthRepository
   /// hands its output to a connected DevTools session, and a phone driven
   /// straight from `adb` has none. `debugPrint` is throttled but it is what
   /// actually arrives, in debug and in release.
-  static void _logGoogleFailure(String kind, String code, String? description) {
-    debugPrint(
-      '[GoogleSignIn] Google sign-in failed: kind=$kind code=$code'
-      '${description == null || description.isEmpty ? '' : ' description=$description'}',
-    );
+  static void _logGoogleFailure(String kind) {
+    debugPrint('[GoogleSignIn] Google sign-in failed: kind=$kind');
   }
 
   /// The Credential Manager reason hidden inside a `canceled` message, or null

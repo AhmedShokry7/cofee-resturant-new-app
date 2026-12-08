@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/on_boarding/data/model/on_boarding_model.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
@@ -46,14 +46,14 @@ class OnBoardingSlide extends StatelessWidget {
           slide.title,
           textAlign: TextAlign.center,
           style: AppFonts.semiBold24(context)
-              .copyWith(color: AppColor.primaryColor),
+              .copyWith(color: context.customerPrimary),
         ),
         SizedBox(height: AppSpacing.xs),
         Text(
           slide.body,
           textAlign: TextAlign.center,
           style: AppFonts.regular16(context)
-              .copyWith(color: AppColor.greyColor),
+              .copyWith(color: context.customerOnSurfaceVariant),
         ),
       ],
     );

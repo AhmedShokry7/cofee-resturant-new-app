@@ -1,13 +1,16 @@
 import 'package:flutter/foundation.dart';
+
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:new_coffee/core/config/app_config.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/core/services/pending_card_token_store.dart';
 import 'package:new_coffee/features/payment/data/model/saved_card_model.dart';
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -82,11 +85,53 @@ abstract class SavedCardsRepository {
   Future<void> setDefaultCard(String id);
 }
 
+/// Sends a tokenization request with a bounded wait and a customer-safe error.
+/// The card data is passed only to the provider transport and never included in
+/// diagnostics or exception text.
+@visibleForTesting
+Future<T> requestCardToken<T>(
+  Future<T> Function() request, {
+  Duration timeout = const Duration(seconds: 30),
+  void Function()? onTimeout,
+}) async {
+  try {
+    return await request().timeout(
+      timeout,
+      onTimeout: () {
+        onTimeout?.call();
+        throw TimeoutException('Card tokenization timed out.');
+      },
+    );
+  } catch (_) {
+    throw const SaveCardException(
+      AppCopy.saveCardFailed,
+      failure: SaveCardFailure.temporary,
+    );
+  }
+}
+
+@visibleForTesting
+void requireSavedCardOwnerSession(
+  String expectedUserId,
+  String? currentUserId,
+) {
+  if (currentUserId != expectedUserId) {
+    throw const SaveCardException(
+      AppCopy.cardSaveNotAllowed,
+      failure: SaveCardFailure.notSignedIn,
+    );
+  }
+}
+
 class SupabaseSavedCardsRepository implements SavedCardsRepository {
-  SupabaseSavedCardsRepository({SupabaseClient? client})
-    : _client = client ?? SupabaseService.client;
+  SupabaseSavedCardsRepository({
+    SupabaseClient? client,
+    PendingCardTokenStore? pendingTokenStore,
+  }) : _client = client ?? SupabaseService.client,
+       _pendingTokenStore = pendingTokenStore ?? PendingCardTokenStore();
 
   final SupabaseClient _client;
+  final PendingCardTokenStore _pendingTokenStore;
 
   void _requireSignedIn() {
     if (_client.auth.currentUser == null) {
@@ -126,6 +171,7 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
     required String holderName,
   }) async {
     _requireSignedIn();
+    final userId = _client.auth.currentUser!.id;
     // Cardholder data goes directly from the app to Moyasar with its public
     // key. Supabase only receives the resulting token ID after 3DS.
     final key = MoyasarCheckoutConfig.publishableKey;
@@ -135,63 +181,73 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
         failure: SaveCardFailure.notConfigured,
       );
     }
+    final tokenClient = http.Client();
     final http.Response tokenResponse;
     try {
-      tokenResponse = await http.post(
-        Uri.parse('https://api.moyasar.com/v1/tokens'),
-        headers: {
-          'Authorization': 'Basic ${base64Encode(utf8.encode('$key:'))}',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({
-          'name': holderName,
-          'number': number,
-          'month': int.parse(expiryMonth),
-          'year': int.parse(expiryYear),
-          'cvc': cvv,
-          'callback_url':
-              '${AppConfig.supabaseUrl}/functions/v1/moyasar-token-callback',
-          'metadata': {'user_id': _client.auth.currentUser!.id},
-        }),
+      tokenResponse = await requestCardToken(
+        () => tokenClient.post(
+          Uri.parse('https://api.moyasar.com/v1/tokens'),
+          headers: {
+            'Authorization': 'Basic ${base64Encode(utf8.encode('$key:'))}',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'name': holderName,
+            'number': number,
+            'month': int.parse(expiryMonth),
+            'year': int.parse(expiryYear),
+            'cvc': cvv,
+            'callback_url':
+                '${AppConfig.supabaseUrl}/functions/v1/moyasar-token-callback',
+            'metadata': {'user_id': userId},
+          }),
+        ),
+        onTimeout: tokenClient.close,
       );
-    } catch (_) {
-      throw const SaveCardException(
-        AppCopy.saveCardFailed,
-        failure: SaveCardFailure.temporary,
-      );
+    } finally {
+      tokenClient.close();
     }
     if (tokenResponse.statusCode < 200 || tokenResponse.statusCode >= 300) {
-      throw const SaveCardException(
-        AppCopy.cardDeclined,
-        failure: SaveCardFailure.declined,
-      );
+      throw classifyTokenizationStatus(tokenResponse.statusCode);
     }
-    final token = jsonDecode(tokenResponse.body);
-    if (token is! Map || token['id'] is! String ||
+    final Object? decodedToken;
+    try {
+      decodedToken = jsonDecode(tokenResponse.body);
+    } on FormatException {
+      throw const SaveCardException(AppCopy.saveCardFailed);
+    }
+    final token = decodedToken;
+    if (token is! Map ||
+        token['id'] is! String ||
         token['verification_url'] is! String) {
       throw const SaveCardException(AppCopy.saveCardFailed);
     }
     final tokenId = token['id'] as String;
-    final userId = _client.auth.currentUser!.id;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('moyasar_pending_card_$userId', tokenId);
+    await _pendingTokenStore.write(userId, tokenId);
+    _requireSameSignedInUser(userId);
     final verificationUrl = Uri.tryParse(token['verification_url'] as String);
     if (verificationUrl == null || verificationUrl.scheme != 'https') {
       throw const SaveCardException(AppCopy.saveCardFailed);
     }
-    final launched = await launchUrl(
-      verificationUrl,
-      mode: LaunchMode.inAppBrowserView,
-    );
+    final bool launched;
+    try {
+      launched = await launchUrl(
+        verificationUrl,
+        mode: LaunchMode.inAppBrowserView,
+      );
+    } catch (_) {
+      throw const SaveCardException(AppCopy.saveCardFailed);
+    }
     if (!launched) throw const SaveCardException(AppCopy.saveCardFailed);
     // The function fetches the token with Moyasar's secret key on every try.
     // Only an active, 3DS-verified token can become a saved card.
     for (var attempt = 0; attempt < 150; attempt++) {
       await Future<void>.delayed(const Duration(seconds: 2));
+      _requireSameSignedInUser(userId);
       try {
         final card = await _storeVerifiedCard(tokenId);
         if (card != null) {
-          await prefs.remove('moyasar_pending_card_$userId');
+          await _pendingTokenStore.delete(userId);
           return card;
         }
       } on FunctionException catch (error) {
@@ -212,6 +268,10 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
     throw const SaveCardException(AppCopy.saveCardFailed);
   }
 
+  void _requireSameSignedInUser(String expectedUserId) {
+    requireSavedCardOwnerSession(expectedUserId, _client.auth.currentUser?.id);
+  }
+
   Future<SavedCardModel?> _storeVerifiedCard(String tokenId) async {
     final response = await _client.functions.invoke(
       'moyasar-save-card',
@@ -227,13 +287,11 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
   }
 
   Future<void> _recoverPendingCard(String userId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'moyasar_pending_card_$userId';
-    final tokenId = prefs.getString(key);
+    final tokenId = await _pendingTokenStore.read(userId);
     if (tokenId == null || tokenId.isEmpty) return;
     try {
       final saved = await _storeVerifiedCard(tokenId);
-      if (saved != null) await prefs.remove(key);
+      if (saved != null) await _pendingTokenStore.delete(userId);
     } on FunctionException catch (error) {
       // A pending 3DS challenge is still retryable on the next visit. Invalid
       // or rejected tokens are removed so they cannot block the card list.
@@ -241,7 +299,7 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
           error.status != 409 &&
           error.status != 502 &&
           error.status != 503) {
-        await prefs.remove(key);
+        await _pendingTokenStore.delete(userId);
       }
     } catch (_) {
       // Card listing remains available during a temporary network failure.
@@ -287,6 +345,34 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
     return classifyCode(code);
   }
 
+  /// Keeps transport and provider availability failures retryable instead of
+  /// telling a customer that their card was declined when the provider is down.
+  @visibleForTesting
+  static SaveCardException classifyTokenizationStatus(int status) {
+    if (status == 401 || status == 403 || status == 404) {
+      return SaveCardException(
+        AppCopy.cardSavingNotConfigured,
+        failure: SaveCardFailure.notConfigured,
+      );
+    }
+    if (status == 408 || status == 429 || status >= 500) {
+      return SaveCardException(
+        AppCopy.saveCardFailed,
+        failure: SaveCardFailure.temporary,
+      );
+    }
+    if (status == 422) {
+      return SaveCardException(
+        AppCopy.cardDeclined,
+        failure: SaveCardFailure.declined,
+      );
+    }
+    return SaveCardException(
+      AppCopy.saveCardFailed,
+      failure: SaveCardFailure.temporary,
+    );
+  }
+
   /// Maps the function's stable code to the customer's language, and to the
   /// failure category the cubit stores alongside it.
   ///
@@ -330,7 +416,10 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
     } on FunctionsHttpException catch (error) {
       throw classifyDeleteHttpError(error);
     } catch (error) {
-      debugPrint('Delete card failed before a response: $error');
+      SafeDiagnostics.recordFailure(
+        operation: 'saved_cards.delete_request',
+        error: error,
+      );
       throw SaveCardException(
         AppCopy.cardDeleteFailed,
         failure: SaveCardFailure.temporary,
@@ -358,12 +447,15 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
     required Object? data,
   }) {
     if (status == 200 && data is Map && data['deleted'] == true) return null;
-    final reason = data is Map ? data['error'] : null;
-    debugPrint('moyasar-delete-card refused: status=$status error=$reason');
-    return SaveCardException(
+    final failure = SaveCardException(
       AppCopy.cardDeleteFailed,
       failure: SaveCardFailure.temporary,
     );
+    SafeDiagnostics.recordFailure(
+      operation: 'saved_cards.delete_refused',
+      error: failure,
+    );
+    return failure;
   }
 
   @override
@@ -392,7 +484,7 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
     final name = code?.toString() ?? '';
     if (name == 'PGRST202' || name == '42883') {
       debugPrint(
-        'set_default_card is not in the database schema ($name). '
+        'set_default_card is not in the database schema (missing_rpc). '
         'Apply supabase/proposals/223_public_bridge_set_default_card.',
       );
       return SaveCardException(

@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -43,7 +44,7 @@ class StarRating extends StatelessWidget {
                   isActive ? AppIcons.star : AppIcons.starOff,
                   size: AppSizes.px36,
                   color: isActive
-                      ? AppColor.primaryColor
+                      ? context.customerPrimary
                       : AppColor.borderColor,
                 ),
               ),

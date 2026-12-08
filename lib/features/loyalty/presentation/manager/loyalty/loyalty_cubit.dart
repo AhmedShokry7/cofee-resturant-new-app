@@ -180,7 +180,7 @@ class LoyaltyCubit extends Cubit<LoyaltyState> {
       // Same rule for failures: a stale error must not overwrite a fresh
       // balance.
       if (generation != _loadGeneration) return;
-      emit(state.copyWith(isLoading: false, error: error.toString()));
+      emit(state.copyWith(isLoading: false, error: S.couldNotLoadLoyalty));
       addError(error, stackTrace);
     }
   }
@@ -303,12 +303,20 @@ class LoyaltyCubit extends Cubit<LoyaltyState> {
     // twice: `redeem_loyalty_reward` accepts no idempotency key, so this flag
     // is the only guard.
     if (state.isRedeeming) return RedeemOutcome.inProgress;
-    emit(state.copyWith(isRedeeming: true, clearError: true));
+    emit(
+      state.copyWith(
+        isRedeeming: true,
+        redeemingRewardId: reward.id,
+        clearError: true,
+      ),
+    );
     try {
       if (state.isGuest) return await _redeemGuest(reward);
       return await _redeemOnServer(reward);
     } finally {
-      if (!isClosed) emit(state.copyWith(isRedeeming: false));
+      if (!isClosed) {
+        emit(state.copyWith(isRedeeming: false, clearRedeemingRewardId: true));
+      }
     }
   }
 

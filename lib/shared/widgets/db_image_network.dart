@@ -27,6 +27,8 @@ abstract class DbNetworkImage extends StatelessWidget {
     required this.alignment,
     this.width,
     this.height,
+    this.memCacheWidth,
+    this.memCacheHeight,
     required this.iconSize,
   });
 
@@ -35,5 +37,7 @@ abstract class DbNetworkImage extends StatelessWidget {
   final Alignment alignment;
   final double? width;
   final double? height;
+  final int? memCacheWidth;
+  final int? memCacheHeight;
   final double iconSize;
 }

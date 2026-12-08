@@ -91,6 +91,36 @@ void main() {
       expect(find.text('On the way.'), findsOneWidget);
     });
 
+    testWidgets('search matches localized questions and answers', (
+      tester,
+    ) async {
+      await _pumpHelp(
+        tester,
+        _FakeContentRepository(
+          publishedFaqs: const [
+            FaqModel(
+              question: 'Where is my order?',
+              answer: 'Track it in Orders.',
+            ),
+            FaqModel(question: 'How do I pay?', answer: 'Card or cash.'),
+          ],
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField), 'track');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(FaqCard), findsOneWidget);
+      expect(find.text('Where is my order?'), findsOneWidget);
+      expect(find.text('How do I pay?'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'not here');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(FaqCard), findsNothing);
+      expect(find.text(S.noResults), findsOneWidget);
+    });
+
     testWidgets('a failed read says so in the customer\'s words and retries', (
       tester,
     ) async {

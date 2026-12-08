@@ -1,17 +1,23 @@
-# Ghem & Sohob — unified design system audit
+# Ghem & Sohob — Customer Material 3 system
 
-This is a source and runtime evidence package for the customer Flutter app. The AST scanner is complementary to Design Token Lints and reads every `lib/**/*.dart` file. Inventory counts are candidate records, not verified defects; the tools have overlapping coverage and no coverage percentage is reported.
+This directory contains both inherited audit artifacts and the current isolated Material 3 implementation evidence. Historical audit counts and route screenshots below describe the copied checkout; they are not the current implementation result. The route and visual status in [SCREEN_COMPLIANCE_MATRIX.md](SCREEN_COMPLIANCE_MATRIX.md), [VISUAL_QA_REPORT.md](VISUAL_QA_REPORT.md), and [verification.md](verification.md) supersedes those earlier observations.
 
-## Current evidence
+## Inherited audit snapshot
 
-- 516 Dart source files parsed; 74 page/view source candidates; 51 unique route classes found in the static route map and argument dispatcher. Static registration does not establish runtime reachability.
-- 38 static customer routes were rendered in both Arabic and English at phone (390 × 844) and wide (1280 × 800) sizes (152 actual PNGs) using the root app, packaged fonts/assets and offline preview repositories. Contact sheets were overview-reviewed. This is baseline evidence only: 3 static routes and argument-based routes remain unvisited, and no screen has completed the full viewport/state/accessibility matrix.
-- 249 source token entries and 16 asset files; 345 lexical candidates, 420 AST candidate records, and 110 Design Token Lints records (all accepted by the configured baseline, which records rather than fixes raw values). Candidate sources overlap.
-- AST evidence includes 148 responsive-layout/dimension sites, 96 inherited `Theme.of(context)` reads, 51 motion sites, 15 repeated token-value groups (including value-resolved colors), 88 `AppIcons` glyph aliases, 10 asset-path constants, 7 semantic-color role groups, and one explicit physical inset candidate. These require contextual review.
+- 523 Dart source files parsed; 74 page/view source candidates; 51 unique route classes found in the static route map and argument dispatcher. Static registration does not establish runtime reachability.
+- The inherited route pass rendered 38 static customer routes in Arabic and English at 390 × 844 and 1280 × 800 (152 PNGs). Three routes and argument-driven cases were skipped in that historical pass. The current M3 test now covers all 41 registered routes plus 10 argument destinations.
+- 249 source token entries and 16 asset files; 345 lexical candidates, 406 AST candidate records, and 110 Design Token Lints records (all accepted by the configured baseline, which records rather than fixes raw values). Candidate sources overlap.
+- AST evidence includes 147 responsive-layout/dimension sites, 97 inherited `Theme.of(context)` reads, 71 motion sites, 14 repeated token-value groups (including value-resolved colors), 88 `AppIcons` glyph aliases, 10 asset-path constants, 7 semantic-color role groups, and one explicit physical inset candidate. These require contextual review.
 - Widgetbook 3.25.0 is installed in an isolated tooling package. Golden tests passed and persisted bilingual 480 × 900 screenshots for the real shared controls: [buttons](../../tools/design_system_catalog/test/screenshots/catalog-buttons.png) and [fields](../../tools/design_system_catalog/test/screenshots/catalog-fields.png). These are component previews, not customer-screen captures.
-- The root customer app blank web render is still undiagnosed. Flutter runtime assets were served, while the browser automation service timed out before console/DOM inspection; the issue is recorded as blocked evidence rather than attributed to a speculative cause.
+- The audit dashboard, manifests, and inherited screenshots remain source-inventory artifacts; they should not be read as evidence that a current Modern screen failed or passed.
 - The local route harness is [customer_screen_audit_test.dart](../../test/customer_screen_audit_test.dart); its capture manifest, skipped screens, fixture conditions and route-specific screenshot paths are in [route-capture-manifest.json](route-capture-manifest.json).
-- No code migration or rendered app change has been made. Confirmed violations remain 0 because candidate validation is incomplete; that is not a pass result.
+
+## Current implementation
+
+- Modern applies a complete light/dark Material 3 `ColorScheme`, IBM Plex Sans Arabic Material 3 type scale, centralized component themes, semantic layout/motion tokens, and 48dp shared control targets. Classic remains the fallback; Modern is still preview-only.
+- Subscription and address screens use the existing DI boundary with synthetic offline fixtures. Production repositories and network tile behavior remain configured in production DI.
+- Current route, fixture, screenshot, and remaining limitations are recorded in the three current reports linked above. No app-wide compliance percentage is reported.
+- `ast-review.md` contains individual dispositions for the 179 current AST candidate occurrences; run the scanner guard to catch new occurrences.
 
 ## Artifacts
 

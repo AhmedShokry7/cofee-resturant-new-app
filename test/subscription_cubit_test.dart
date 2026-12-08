@@ -257,7 +257,8 @@ void main() {
 
       expect(cubit.state.subscription?.id, 'sub-1');
       expect(cubit.state.usage, isNull);
-      expect(cubit.state.usageError, isNotNull);
+      expect(cubit.state.usageError, 'failed');
+      expect(cubit.state.usageError, isNot(contains('offline')));
       expect(cubit.state.loadError, isNull);
       await cubit.close();
     });
@@ -272,7 +273,8 @@ void main() {
         await cubit.load();
 
         expect(cubit.state.loading, isFalse);
-        expect(cubit.state.loadError, isNotNull);
+        expect(cubit.state.loadError, 'failed');
+        expect(cubit.state.loadError, isNot(contains('offline')));
         await cubit.close();
       },
     );
@@ -410,7 +412,8 @@ void main() {
       expect(await cubit.cancel(), isFalse);
 
       expect(cubit.state.subscription?.id, 'sub-1');
-      expect(cubit.state.actionError, isNotNull);
+      expect(cubit.state.actionError, 'failed');
+      expect(cubit.state.actionError, isNot(contains('offline')));
       expect(cubit.state.loadError, isNull);
       expect(cubit.state.isMutating, isFalse);
       await cubit.close();
@@ -454,7 +457,8 @@ void main() {
       expect(await cubit.showQr(), isFalse);
 
       expect(cubit.state.qrToken, isNull);
-      expect(cubit.state.qrError, isNotNull);
+      expect(cubit.state.qrError, 'failed');
+      expect(cubit.state.qrError, isNot(contains('offline')));
       expect(cubit.state.subscription?.id, 'sub-1');
       expect(cubit.state.loadError, isNull);
       await cubit.close();

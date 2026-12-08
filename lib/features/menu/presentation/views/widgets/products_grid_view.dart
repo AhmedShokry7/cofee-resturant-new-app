@@ -1,6 +1,6 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_card.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -9,6 +9,7 @@ class ProductsGridView extends StatefulWidget {
   const ProductsGridView({
     super.key,
     required this.products,
+    this.designScreenKey = 'categories',
     this.padding,
     this.shrinkWrap = false,
     this.physics,
@@ -20,6 +21,7 @@ class ProductsGridView extends StatefulWidget {
   });
 
   final List<ProductModel> products;
+  final String designScreenKey;
   final EdgeInsetsGeometry? padding;
   final bool shrinkWrap;
   final ScrollPhysics? physics;
@@ -165,10 +167,13 @@ class _ProductsGridViewState extends State<ProductsGridView> {
               maxCrossAxisExtent: AppBreakpoints.productCardMaxWidth,
               crossAxisSpacing: AppSpacing.md,
               mainAxisSpacing: AppSpacing.md,
-              childAspectRatio: ProductCard.cardAspectRatio,
+              mainAxisExtent: ProductCard.cardHeight,
             ),
             delegate: SliverChildBuilderDelegate(
-              (context, index) => ProductCard(product: widget.products[index]),
+              (context, index) => ProductCard(
+                product: widget.products[index],
+                designScreenKey: widget.designScreenKey,
+              ),
               childCount: shown,
             ),
           ),
@@ -188,7 +193,7 @@ class _ProductsGridViewState extends State<ProductsGridView> {
                   width: AppSpacing.xl,
                   child: CircularProgressIndicator(
                     strokeWidth: AppDimensions.spinnerStroke,
-                    color: AppColor.primaryColor,
+                    color: context.customerPrimary,
                   ),
                 ),
               ),

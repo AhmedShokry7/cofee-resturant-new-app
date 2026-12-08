@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/shared/utils/direction_aware_icons.dart';
@@ -55,7 +56,7 @@ class ProfileMenuTile extends StatelessWidget {
                       AppIcon(
                         icon,
                         size: AppIconSize.xxl,
-                        color: AppColor.primaryColor,
+                        color: context.customerPrimary,
                       ),
                       SizedBox(width: AppSpacing.md),
                       Expanded(
@@ -74,8 +75,9 @@ class ProfileMenuTile extends StatelessWidget {
                               ExcludeSemantics(
                                 child: Text(
                                   subtitle!,
-                                  style: AppFonts.regular12(context)
-                                      .copyWith(color: AppColor.greyColor),
+                                  style: AppFonts.regular12(context).copyWith(
+                                    color: context.customerOnSurfaceVariant,
+                                  ),
                                 ),
                               ),
                             ],

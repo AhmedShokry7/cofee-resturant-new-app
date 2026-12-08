@@ -2,12 +2,14 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/assistant/presentation/widgets/assistant_fab.dart';
 import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
@@ -84,17 +86,25 @@ void main() {
     testWidgets('is a proper elevated circular FAB with the bot icon', (
       tester,
     ) async {
+      final semanticsHandle = tester.ensureSemantics();
       SharedPreferences.setMockInitialValues({});
       await _setSurface(tester);
       await _pump(tester, const Scaffold(floatingActionButton: AssistantFab()));
       await tester.pump();
 
+      expect(find.byTooltip(S.assistantOpenAction), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsOneWidget);
+      final semantics = tester.getSemantics(find.byType(FloatingActionButton));
+      expect(
+        semantics.getSemanticsData().hasAction(SemanticsAction.tap),
+        isTrue,
+      );
+      expect(semantics.getSemanticsData().tooltip, S.assistantOpenAction);
       final fab = tester.widget<FloatingActionButton>(
         find.byType(FloatingActionButton),
       );
       expect(fab.shape, isA<CircleBorder>());
-      expect(fab.backgroundColor, AppColor.whiteColor);
+      expect(fab.backgroundColor, AppColor.primaryColor);
       expect(fab.elevation, 6);
       expect(find.byKey(const ValueKey('assistant_fab_image')), findsOneWidget);
 
@@ -105,6 +115,7 @@ void main() {
       expect(surface.contains(rect.bottomRight), isTrue);
 
       await _disposeFab(tester);
+      semanticsHandle.dispose();
     });
 
     testWidgets('home page owns the FAB in its scaffold slot', (tester) async {

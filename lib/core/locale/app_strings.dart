@@ -255,11 +255,16 @@ class S {
       : 'Categories will appear here once they are added';
   static String get noProductsYet =>
       _ar ? 'لا توجد منتجات بعد' : 'No products yet';
+  static String get homeCatalogEmptyHint => _ar
+      ? 'ستظهر المشروبات هنا عند جاهزية القائمة.'
+      : 'Drinks will appear here once the menu is ready.';
   static String productsIn(String label) => _ar
       ? 'ستظهر المنتجات في $label هنا'
       : 'Products in $label will appear here';
   static String get couldNotLoadCategories =>
       _ar ? 'تعذر تحميل التصنيفات' : 'Could not load categories';
+  static String get couldNotLoadBranches =>
+      _ar ? 'تعذر تحميل الفروع' : 'Could not load branches';
 
   /// A banner or a notification can name a category the catalogue no longer has -
   /// deleted or unpublished between the two reads. "No categories yet" would
@@ -275,6 +280,11 @@ class S {
   static String get addToCart => _ar ? 'أضف إلى السلة' : 'Add to Cart';
   static String get unavailable => _ar ? 'غير متوفر' : 'Unavailable';
   static String get quantity => _ar ? 'الكمية' : 'Quantity';
+  static String get quantityIncrease =>
+      _ar ? 'زيادة الكمية' : 'Increase quantity';
+  static String get quantityDecrease =>
+      _ar ? 'تقليل الكمية' : 'Decrease quantity';
+  static String get clearSearch => _ar ? 'مسح البحث' : 'Clear search';
   static String caloriesValue(int value) =>
       _ar ? '$value سعرة حرارية' : '$value kcal';
   static String get caloriesUnavailable =>
@@ -303,6 +313,7 @@ class S {
   static String get cartEmptyHint => _ar
       ? 'أضف قهوتك المفضلة من القائمة'
       : 'Add your favorite coffee from the menu';
+  static String get browseMenu => _ar ? 'تصفح القائمة' : 'Browse menu';
   static String get subTotal => _ar ? 'المجموع الفرعي' : 'Sub-Total';
   static String get totalCost => _ar ? 'التكلفة الإجمالية' : 'Total Cost';
   static String get promoCode => _ar ? 'كود الخصم' : 'Promo Code';
@@ -335,6 +346,8 @@ class S {
   static String get shippingAddress =>
       _ar ? 'عنوان التوصيل' : 'Shipping Address';
   static String get orderList => _ar ? 'قائمة الطلب' : 'Order List';
+  static String get checkoutOrderSummary =>
+      _ar ? 'ملخص الطلب' : 'Order summary';
   static String get continueToPayment =>
       _ar ? 'المتابعة للدفع' : 'Continue to Payment';
   static String get confirmPayment => _ar ? 'تأكيد الدفع' : 'Confirm Payment';
@@ -692,6 +705,10 @@ class S {
 
   // ---------- Favorites ----------
   static String get favorites => navFavorites;
+  static String get addToFavorites =>
+      _ar ? 'إضافة إلى المفضلة' : 'Add to favorites';
+  static String get removeFromFavorites =>
+      _ar ? 'إزالة من المفضلة' : 'Remove from favorites';
   static String get noFavorites =>
       _ar ? 'لا توجد مفضلة بعد' : 'No favorites yet';
   static String get favoritesHint => _ar
@@ -722,6 +739,7 @@ class S {
   static String points(int value) => _ar ? '$value نقطة' : '$value points';
   static String get pointsWord => _ar ? 'نقطة' : 'points';
   static String get redeem => _ar ? 'استبدال' : 'Redeem';
+  static String get redeemingReward => _ar ? 'جارٍ الاستبدال' : 'Redeeming';
   static String get locked => _ar ? 'مغلق' : 'Locked';
   static String get keepCollectingToUnlock =>
       _ar ? 'واصل الجمع لفتح المكافآت' : 'Keep collecting to unlock rewards';
@@ -755,6 +773,8 @@ class S {
   static String get loyaltyNoRewards => _ar
       ? 'لا توجد مكافآت متاحة حاليًا'
       : 'No rewards are available right now';
+  static String get loyaltyBrowseMenu =>
+      _ar ? 'استكشف القائمة' : 'Explore the menu';
   static String get yourBalance => _ar ? 'رصيدك' : 'Your Balance';
   static String get guestWalletDevice =>
       _ar ? 'محفظة الضيف على هذا الجهاز' : 'Guest wallet on this device';
@@ -813,6 +833,9 @@ class S {
   // ---------- Payment & cards ----------
   static String get payment => _ar ? 'الدفع' : 'Payment';
   static String get paymentMethod => _ar ? 'طريقة الدفع' : 'Payment Method';
+  static String get onlinePaymentUnavailable => _ar
+      ? 'الدفع الإلكتروني غير متاح الآن. ارجع واختر طريقة دفع أخرى.'
+      : 'Online payment is unavailable right now. Go back and choose another payment method.';
   static String get addCard => _ar ? 'إضافة بطاقة' : 'Add Card';
   static String get cardHolder => _ar ? 'اسم الحامل' : 'CARD HOLDER';
   static String get expires => _ar ? 'تنتهي في' : 'EXPIRES';
@@ -929,6 +952,47 @@ class S {
   static String get paymentRetryLater => _ar
       ? 'تعذّر إتمام الدفع. حاول مرة أخرى.'
       : 'Payment failed. Please try again.';
+  static String get stcPaySecureFast =>
+      _ar ? 'دفع سريع وآمن' : 'Fast, secure payment';
+  static String get paymentAmountDue => _ar ? 'المبلغ المطلوب' : 'Amount due';
+  static String get stcVerifyPhone =>
+      _ar ? 'تحقق من رقمك' : 'Verify your number';
+  static String get stcPayWithProvider =>
+      _ar ? 'ادفع باستخدام إس تي سي باي' : 'Pay with STC Pay';
+  static String get stcOtpInstruction => _ar
+      ? 'أدخل رمز التحقق المرسل إلى رقم الجوال لإكمال الدفع.'
+      : 'Enter the verification code sent to your phone to complete payment.';
+  static String get stcPhoneInstruction => _ar
+      ? 'أدخل رقم جوالك المسجل في إس تي سي باي وسنرسل لك رمز تحقق.'
+      : 'Enter the mobile number registered with STC Pay to receive a verification code.';
+  static String get invalidSaudiPhone => _ar
+      ? 'أدخل رقم جوال سعودي صحيحًا يبدأ بـ 05.'
+      : 'Enter a valid Saudi mobile number starting with 05.';
+  static String get invalidVerificationCode => _ar
+      ? 'أدخل رمز التحقق المكوّن من 6 أرقام.'
+      : 'Enter the 6-digit verification code.';
+  static String get sendVerificationCode =>
+      _ar ? 'إرسال رمز التحقق' : 'Send verification code';
+  static String confirmStcPayment(String amount) =>
+      _ar ? 'تأكيد الدفع · $amount' : 'Confirm payment · $amount';
+  static String get changePhoneNumber =>
+      _ar ? 'تغيير رقم الجوال' : 'Change phone number';
+  static String get securePaymentData => _ar
+      ? 'بيانات الدفع محمية ومشفرة'
+      : 'Payment details are protected and encrypted';
+  static String get verifyingPaymentCode => _ar ? 'جارٍ التحقق…' : 'Verifying…';
+  static String get invalidStcOtp => _ar
+      ? 'رمز التحقق غير صحيح. راجعه وحاول مرة أخرى.'
+      : 'That code is incorrect. Check it and try again.';
+  static String get stcOtpVerificationFailed => _ar
+      ? 'تعذّر تأكيد رمز التحقق. راجعه وحاول مرة أخرى.'
+      : 'We could not verify the code. Check it and try again.';
+  static String get stcPaymentStartFailed => _ar
+      ? 'تعذّر بدء الدفع عبر إس تي سي باي. تحقق من رقم الجوال وحاول مرة أخرى.'
+      : 'We could not start STC Pay. Check the mobile number and try again.';
+  static String get stcConnectionFailed => _ar
+      ? 'تعذّر الاتصال بخدمة الدفع. تحقق من اتصالك وحاول مرة أخرى.'
+      : 'Could not reach the payment service. Check your connection and try again.';
 
   // ---------- Auth ----------
   static String get signIn => _ar ? 'تسجيل الدخول' : 'Sign In';
@@ -1026,6 +1090,13 @@ class S {
 
   // ---------- Profile ----------
   static String get yourProfile => _ar ? 'حسابك' : 'Your Profile';
+  static String get settingsSectionAccount => _ar ? 'الحساب' : 'Account';
+  static String get settingsSectionActivity =>
+      _ar ? 'طلباتك ومزاياك' : 'Orders & rewards';
+  static String get settingsSectionPreferences =>
+      _ar ? 'التفضيلات' : 'Preferences';
+  static String get settingsSectionSupport =>
+      _ar ? 'الدعم والخصوصية' : 'Support & privacy';
   static String get help => _ar ? 'المساعدة' : 'Help';
   static String get customerReviews =>
       _ar ? 'تقييمات العملاء' : 'Customer reviews';
@@ -1267,6 +1338,10 @@ class S {
   // ---------- Assistant ----------
   static String get askAnything => _ar ? 'اسألني أي شيء؟' : 'Ask me anything?';
   static String get assistantTitle => _ar ? 'مساعد القهوة' : 'Coffee Assistant';
+  static String get assistantOpenAction =>
+      _ar ? 'فتح مساعد القهوة' : 'Open coffee assistant';
+  static String get assistantSendMessage =>
+      _ar ? 'إرسال الرسالة' : 'Send message';
   static String get open => _ar ? 'فتح' : 'Open';
 
   /// Under an answer that was read from the shop's own documents. Each source
@@ -1302,6 +1377,18 @@ class S {
   };
 
   static String get assistantMemoryDelete => _ar ? 'حذف' : 'Delete';
+  static String get assistantFeedbackPositive =>
+      _ar ? 'إجابة مفيدة' : 'Helpful answer';
+  static String get assistantFeedbackNegative =>
+      _ar ? 'إجابة غير مفيدة' : 'Unhelpful answer';
+  static String get assistantFeedbackDialogTitle =>
+      _ar ? 'ما الذي يحتاج إلى تصحيح؟' : 'What should be corrected?';
+  static String get assistantFeedbackDialogHint =>
+      _ar ? 'اكتب التصحيح إن رغبت، أو تخطَّ' : 'Add a correction, or skip';
+  static String get assistantFeedbackSkip => _ar ? 'تخطَّ' : 'Skip';
+  static String get assistantFeedbackSubmit => _ar ? 'إرسال' : 'Send';
+  static String get assistantThinking =>
+      _ar ? 'المساعد يجهز رده' : 'Assistant is preparing a reply';
   static String get assistantMemoryDeleteAll =>
       _ar ? 'حذف كل ذاكرتي' : 'Delete all my memory';
   static String get assistantMemoryDeletedAll => _ar
@@ -1659,6 +1746,44 @@ class S {
   static String get roomReservation => _ar ? 'حجز غرفة' : 'Room reservation';
   static String get reservationSpace =>
       _ar ? 'الغرفة أو الطاولة' : 'Room or table';
+  static String get reservationSpaceChoice =>
+      _ar ? 'حجز طاولة أو غرفة' : 'Book a table or room';
+  static String get reservationSpaceChoiceHint => _ar
+      ? 'حجز عادي لموعد وعدد ضيوف محدد'
+      : 'Reserve a table for a specific time and party size';
+  static String get reservationSpaceSelectionTitle =>
+      _ar ? 'اختيار غرفة أو طاولة' : 'Choose a room or table';
+  static String get reservationSpaceSelectionHint => _ar
+      ? 'اختر المكان الأنسب لحجزك'
+      : 'Choose the best space for your booking';
+  static String reservationSpaceCount(int count) {
+    if (!_ar) return count == 1 ? '1 place' : '$count places';
+    if (count == 1) return 'مكان واحد';
+    if (count == 2) return 'مكانان';
+    if (count >= 3 && count <= 10) return '$count أماكن';
+    return '$count مكانًا';
+  }
+
+  static String reservationSpaceCapacity(String capacity) =>
+      _ar ? 'سعة $capacity أشخاص' : 'Capacity: $capacity people';
+  static String get reservationPreviousPage => _ar ? 'السابق' : 'Previous';
+  static String get reservationNextPage => _ar ? 'التالي' : 'Next';
+  static String get reservationCloseImage => _ar ? 'إغلاق' : 'Close';
+  static String get reservationViewImage => _ar ? 'عرض الصورة' : 'View image';
+  static String get reservationEventChoiceHint => _ar
+      ? 'عيد ميلاد أو تخرج أو تجمع مع عرض سعر من الفرع'
+      : 'Birthday, graduation, or gathering with a quote from the branch';
+  static String get reservationCancelEventTitle =>
+      _ar ? 'إلغاء طلب المناسبة؟' : 'Cancel event request?';
+  static String get reservationCancelEventMessage => _ar
+      ? 'لن يمكن استعادة الطلب بعد الإلغاء.'
+      : 'You cannot restore this request after cancelling it.';
+  static String get reservationDeclineOffer =>
+      _ar ? 'رفض العرض' : 'Decline offer';
+  static String get reservationAcceptOffer =>
+      _ar ? 'قبول وتأكيد الحجز' : 'Accept and confirm booking';
+  static String get reservationOfferDeclined =>
+      _ar ? 'تم رفض العرض' : 'Offer declined';
   static String get noPreference => _ar ? 'بدون تفضيل' : 'No preference';
   static String get partySize => _ar ? 'عدد الأشخاص' : 'Party size';
   static String get reservationNote => _ar ? 'ملاحظة' : 'Note';
@@ -1741,6 +1866,9 @@ class S {
       _ar ? 'تعذر تحميل الاشتراكات' : 'Could not load subscriptions';
   static String get couldNotCreateProductSubscription =>
       _ar ? 'تعذر إنشاء الاشتراك' : 'Could not create subscription';
+  static String get productSubscriptionUpdateFailed => _ar
+      ? 'تعذر تحديث الاشتراك. حاول مرة أخرى.'
+      : 'Could not update subscription. Please try again.';
   static String get selectProductsFirst => _ar
       ? 'اختر المنتجات التي تريد تكرار طلبها'
       : 'Choose products for your recurring order';

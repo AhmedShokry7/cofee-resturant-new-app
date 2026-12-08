@@ -92,7 +92,7 @@ void main() {
         headers: {'content-type': 'application/json'},
       );
     }
-    if (uri.path.endsWith('/rpc/search_products')) {
+    if (uri.path.endsWith('/functions/v1/catalog-search')) {
       return http.Response(
         jsonEncode(<Map<String, dynamic>>[
           <String, dynamic>{

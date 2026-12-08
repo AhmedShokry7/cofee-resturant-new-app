@@ -5,10 +5,13 @@
 // answer: nothing is written for a customer who never agreed, a preference
 // they stated is written once they did, and taking the agreement back deletes
 // the island rather than muting it.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/assistant/data/assistant_conversation_log.dart';
 import 'package:new_coffee/features/assistant/data/assistant_retrieval.dart';
 import 'package:new_coffee/features/assistant/data/assistant_server_memory.dart';
@@ -63,10 +66,18 @@ class _FakeStore implements AssistantMemoryStore {
     this.memoryEnabled = false,
     this.webSearchEnabled = false,
     List<AssistantMemoryItem>? items,
+    this.consentError,
+    this.setConsentError,
+    this.forgetError,
+    this.eraseError,
   }) : items = items ?? [];
 
   bool memoryEnabled;
   bool webSearchEnabled;
+  final Object? setConsentError;
+  final Object? forgetError;
+  final Object? eraseError;
+  final Object? consentError;
   final List<({String role, String text})> logged = [];
   final List<({AssistantMemoryKind kind, String key, bool isSecret})>
   remembered = [];
@@ -77,17 +88,21 @@ class _FakeStore implements AssistantMemoryStore {
   int setConsentCount = 0;
 
   @override
-  Future<AssistantMemoryConsent> consent() async => AssistantMemoryConsent(
-    memoryEnabled: memoryEnabled,
-    webSearchEnabled: webSearchEnabled,
-    version: memoryEnabled ? 'v1' : '',
-  );
+  Future<AssistantMemoryConsent> consent() async {
+    if (consentError != null) throw consentError!;
+    return AssistantMemoryConsent(
+      memoryEnabled: memoryEnabled,
+      webSearchEnabled: webSearchEnabled,
+      version: memoryEnabled ? 'v1' : '',
+    );
+  }
 
   @override
   Future<void> setConsent({
     required bool memory,
     bool webSearch = false,
   }) async {
+    if (setConsentError != null) throw setConsentError!;
     setConsentCount++;
     memoryEnabled = memory;
     webSearchEnabled = webSearch;
@@ -116,12 +131,14 @@ class _FakeStore implements AssistantMemoryStore {
 
   @override
   Future<int> forget({String? id, String? key}) async {
+    if (forgetError != null) throw forgetError!;
     items.removeWhere((item) => item.id == id || item.key == key);
     return 1;
   }
 
   @override
   Future<void> erase() async {
+    if (eraseError != null) throw eraseError!;
     eraseCount++;
     items = [];
   }
@@ -254,7 +271,8 @@ void main() {
 
   /// The island is read in the background so the greeting never waits; a test
   /// that needs it gives it the same room.
-  Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 50));
+  Future<void> settle() =>
+      Future<void>.delayed(const Duration(milliseconds: 50));
 
   group('the consent gate', () {
     test('nothing is written for a customer who never agreed', () async {
@@ -268,22 +286,48 @@ void main() {
       expect(store.remembered, isEmpty);
     });
 
-    test('a stated preference is remembered once the customer agreed', () async {
-      final store = _FakeStore(memoryEnabled: true);
-      final cubit = await openChat(store);
+    test(
+      'unknown consent fails closed for assistant personalization',
+      () async {
+        final store = _FakeStore(
+          memoryEnabled: true,
+          items: [
+            _memory(
+              id: 'm-1',
+              kind: AssistantMemoryKind.fact,
+              key: 'name:first',
+              value: 'Ahmed',
+            ),
+          ],
+          consentError: StateError('private backend detail'),
+        );
+        final cubit = await openChat(store);
+        await settle();
 
-      await cubit.sendMessage('انا بحب اللاتيه');
-      await settle();
+        expect(cubit.state.consent.memoryEnabled, isFalse);
+        expect(cubit.state.memories, isEmpty);
+      },
+    );
 
-      expect(
-        store.remembered.map((memory) => memory.key),
-        contains('prefers:latte'),
-      );
-      expect(
-        store.logged.map((turn) => turn.role),
-        containsAllInOrder(['user', 'assistant']),
-      );
-    });
+    test(
+      'a stated preference is remembered once the customer agreed',
+      () async {
+        final store = _FakeStore(memoryEnabled: true);
+        final cubit = await openChat(store);
+
+        await cubit.sendMessage('انا بحب اللاتيه');
+        await settle();
+
+        expect(
+          store.remembered.map((memory) => memory.key),
+          contains('prefers:latte'),
+        );
+        expect(
+          store.logged.map((turn) => turn.role),
+          containsAllInOrder(['user', 'assistant']),
+        );
+      },
+    );
 
     test('taking consent back deletes the island', () async {
       final store = _FakeStore(
@@ -340,8 +384,7 @@ void main() {
       expect(
         client.lastSystem,
         isNot(contains('Menu (name | category | price in SAR')),
-        reason:
-            'the menu is not dumped when the shop already answered the question',
+        reason: 'the menu is not dumped when the shop already answered the question',
       );
     });
 
@@ -358,9 +401,7 @@ void main() {
       final answer = cubit.state.messages.lastWhere(
         (message) => message.role == MessageRole.assistant,
       );
-      expect(answer.sources.map((source) => source.sourceId), [
-        'faq-hours',
-      ]);
+      expect(answer.sources.map((source) => source.sourceId), ['faq-hours']);
     });
 
     test('a customer memory is only read back when consent is on', () async {
@@ -389,35 +430,41 @@ void main() {
       expect(client.lastSystem, contains('[preference] prefers:لاتيه'));
     });
 
-    test('a personalised answer is never offered to the shared cache', () async {
-      final client = _RecordingClient();
-      final cubit = await openChat(
-        _FakeStore(memoryEnabled: true),
-        llmClient: client,
-      );
-      await settle();
+    test(
+      'a personalised answer is never offered to the shared cache',
+      () async {
+        final client = _RecordingClient();
+        final cubit = await openChat(
+          _FakeStore(memoryEnabled: true),
+          llmClient: client,
+        );
+        await settle();
 
-      await cubit.sendMessage('ايه رأيك في طقس اليوم؟');
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+        await cubit.sendMessage('ايه رأيك في طقس اليوم؟');
+        await Future<void>.delayed(const Duration(milliseconds: 200));
 
-      expect(client.lastPersonal, isTrue);
-      expect(
-        client.lastLearn,
-        isFalse,
-        reason: "an answer built from one customer is not every customer's",
-      );
-    });
+        expect(client.lastPersonal, isTrue);
+        expect(
+          client.lastLearn,
+          isFalse,
+          reason: "an answer built from one customer is not every customer's",
+        );
+      },
+    );
 
-    test('the internet is not read for a customer who did not allow it', () async {
-      final client = _RecordingClient();
-      final cubit = await openChat(_FakeStore(), llmClient: client);
-      await settle();
+    test(
+      'the internet is not read for a customer who did not allow it',
+      () async {
+        final client = _RecordingClient();
+        final cubit = await openChat(_FakeStore(), llmClient: client);
+        await settle();
 
-      await cubit.sendMessage('ايه رأيك في طقس اليوم؟');
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+        await cubit.sendMessage('ايه رأيك في طقس اليوم؟');
+        await Future<void>.delayed(const Duration(milliseconds: 200));
 
-      expect(client.lastWebSearch, isFalse);
-    });
+        expect(client.lastWebSearch, isFalse);
+      },
+    );
 
     test('the internet is read when the customer allowed it and the shop was silent', () async {
       final client = _RecordingClient();
@@ -504,6 +551,30 @@ void main() {
   });
 
   group('the review screen', () {
+    test('failed consent load is an error, not an empty memory list', () async {
+      final store = _FakeStore(
+        memoryEnabled: true,
+        items: [
+          _memory(
+            id: 'm-1',
+            kind: AssistantMemoryKind.fact,
+            key: 'name:first',
+            value: 'Ahmed',
+          ),
+        ],
+        consentError: StateError('private backend detail'),
+      );
+      final cubit = AssistantMemoryCubit(store: store);
+      addTearDown(cubit.close);
+
+      await cubit.load();
+
+      expect(cubit.state.loading, isFalse);
+      expect(cubit.state.loadFailed, isTrue);
+      expect(cubit.state.memories, isEmpty);
+      expect(cubit.state.errorMessage, S.tryAgainLater);
+    });
+
     test('it loads the island and forgets one row on request', () async {
       final store = _FakeStore(
         memoryEnabled: true,
@@ -532,6 +603,96 @@ void main() {
       expect(cubit.state.memories.single.key, 'health:allergy');
     });
 
+    test(
+      'a failed forget keeps the row and exposes a safe retry message',
+      () async {
+        final item = _memory(
+          id: 'm-1',
+          kind: AssistantMemoryKind.fact,
+          key: 'name:first',
+          value: 'Ahmed',
+        );
+        final store = _FakeStore(
+          memoryEnabled: true,
+          items: [item],
+          forgetError: StateError('private backend detail'),
+        );
+        final cubit = AssistantMemoryCubit(store: store);
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        await cubit.forget(item);
+
+        expect(cubit.state.memories, [item]);
+        expect(cubit.state.errorMessage, S.tryAgainLater);
+        expect(
+          cubit.state.errorMessage,
+          isNot(contains('private backend detail')),
+        );
+      },
+    );
+
+    test('a failed erase does not claim the memory was deleted', () async {
+      final item = _memory(
+        id: 'm-1',
+        kind: AssistantMemoryKind.fact,
+        key: 'name:first',
+        value: 'Ahmed',
+      );
+      final store = _FakeStore(
+        memoryEnabled: true,
+        items: [item],
+        eraseError: StateError('private backend detail'),
+      );
+      final cubit = AssistantMemoryCubit(store: store);
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      await cubit.eraseAll();
+
+      expect(cubit.state.memories, [item]);
+      expect(cubit.state.erased, isFalse);
+      expect(cubit.state.errorMessage, S.tryAgainLater);
+    });
+
+    test('turning memory off keeps data visible if erasure fails', () async {
+      final item = _memory(
+        id: 'm-1',
+        kind: AssistantMemoryKind.fact,
+        key: 'name:first',
+        value: 'Ahmed',
+      );
+      final store = _FakeStore(
+        memoryEnabled: true,
+        items: [item],
+        eraseError: StateError('private backend detail'),
+      );
+      final cubit = AssistantMemoryCubit(store: store);
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      await cubit.setMemoryEnabled(false);
+
+      expect(cubit.state.consent.memoryEnabled, isFalse);
+      expect(cubit.state.memories, [item]);
+      expect(cubit.state.errorMessage, S.tryAgainLater);
+    });
+
+    test('a failed consent write preserves the confirmed choice', () async {
+      final store = _FakeStore(
+        memoryEnabled: true,
+        setConsentError: StateError('private backend detail'),
+      );
+      final cubit = AssistantMemoryCubit(store: store);
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      await cubit.setMemoryEnabled(false);
+
+      expect(cubit.state.consent.memoryEnabled, isTrue);
+      expect(cubit.state.errorMessage, S.tryAgainLater);
+    });
+
     test('turning memory off from the review screen deletes it', () async {
       final store = _FakeStore(
         memoryEnabled: true,
@@ -555,6 +716,45 @@ void main() {
       expect(cubit.state.consent.memoryEnabled, isFalse);
     });
 
+    test(
+      'concurrent consent changes keep database operations in tap order',
+      () async {
+        final store = _SequencedConsentStore(
+          memoryEnabled: true,
+          items: [
+            _memory(
+              id: 'm-1',
+              kind: AssistantMemoryKind.fact,
+              key: 'name:first',
+              value: 'Ahmed',
+            ),
+          ],
+        );
+        final cubit = AssistantMemoryCubit(store: store);
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        final disable = cubit.setMemoryEnabled(false);
+        await store.firstConsentStarted.future;
+        final enable = cubit.setMemoryEnabled(true);
+        await Future<void>.delayed(Duration.zero);
+        expect(store.setConsentCount, 1);
+
+        store.consentGates[0].complete();
+        await store.eraseStarted.future;
+        expect(store.setConsentCount, 1);
+        store.eraseGate.complete();
+
+        await store.secondConsentStarted.future;
+        store.consentGates[1].complete();
+        await Future.wait([disable, enable]);
+
+        expect(store.eraseCount, 1);
+        expect(store.memoryEnabled, isTrue);
+        expect(cubit.state.consent.memoryEnabled, isTrue);
+      },
+    );
+
     test('a signed-out device has no island to show', () async {
       final cubit = AssistantMemoryCubit(store: _FakeStore(), signedIn: false);
       addTearDown(cubit.close);
@@ -565,4 +765,36 @@ void main() {
       expect(cubit.state.signedIn, isFalse);
     });
   });
+}
+
+class _SequencedConsentStore extends _FakeStore {
+  _SequencedConsentStore({required super.memoryEnabled, super.items})
+    : consentGates = [Completer<void>(), Completer<void>()];
+
+  final List<Completer<void>> consentGates;
+  final Completer<void> eraseGate = Completer<void>();
+  final Completer<void> firstConsentStarted = Completer<void>();
+  final Completer<void> secondConsentStarted = Completer<void>();
+  final Completer<void> eraseStarted = Completer<void>();
+
+  @override
+  Future<void> setConsent({
+    required bool memory,
+    bool webSearch = false,
+  }) async {
+    final index = setConsentCount++;
+    if (index == 0) firstConsentStarted.complete();
+    if (index == 1) secondConsentStarted.complete();
+    await consentGates[index].future;
+    memoryEnabled = memory;
+    webSearchEnabled = webSearch;
+  }
+
+  @override
+  Future<void> erase() async {
+    eraseCount++;
+    eraseStarted.complete();
+    await eraseGate.future;
+    items = [];
+  }
 }

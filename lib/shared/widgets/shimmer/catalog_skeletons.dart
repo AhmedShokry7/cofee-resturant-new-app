@@ -8,9 +8,9 @@ import 'package:new_coffee/core/theme/tokens.dart';
 
 /// Skeleton that mirrors [ProductCard] in its grid/carousel variant.
 ///
-/// Layout contract (product_card.dart): finite cell width (or
-/// [AppBreakpoints.productCardMinWidth] when the horizontal parent is
-/// unbounded), the card aspect ratio, `md` padding, [AppRadius.r16] corners, image
+/// Layout contract (product_card.dart): finite cell width (or fixed strip
+/// width when the horizontal parent is unbounded), shared card height, `md`
+/// padding, [AppRadius.r16] corners, image
 /// Expanded with [AppRadius.r12] plus an [AppSizes.px28] favorite badge, then
 /// title / description lines and a price + [AppSizes.px36] add-button row.
 class ProductCardSkeleton extends StatelessWidget {
@@ -31,7 +31,7 @@ class ProductCardSkeleton extends StatelessWidget {
                 : AppDimensions.productCardWidth);
         return SizedBox(
           width: resolved,
-          height: width == null ? null : AppDimensions.productCardHeight,
+          height: ProductCard.cardHeight,
           child: AspectRatio(
             // Mirrors ProductCard.cardAspectRatio (kept literal to avoid a
             // shared -> feature import).
@@ -118,7 +118,7 @@ class ProductsGridSkeleton extends StatelessWidget {
         maxCrossAxisExtent: AppBreakpoints.productCardMaxWidth,
         crossAxisSpacing: AppSpacing.md,
         mainAxisSpacing: AppSpacing.md,
-        childAspectRatio: ProductCard.cardAspectRatio,
+        mainAxisExtent: ProductCard.cardHeight,
       ),
       itemCount: itemCount,
       itemBuilder: (context, index) => const ProductCardSkeleton(),
@@ -127,8 +127,8 @@ class ProductsGridSkeleton extends StatelessWidget {
 }
 
 /// Skeleton carousel mirroring [HomeProductsCarousel]: section title row plus
-/// a horizontal list of fixed [AppDimensions.productCardWidth] product cards whose strip height is
-/// derived from the card aspect ratio, exactly like the real carousel.
+/// a horizontal list of fixed [AppDimensions.productCardWidth] product cards
+/// whose strip height matches the shared card height.
 class ProductsCarouselSkeleton extends StatelessWidget {
   const ProductsCarouselSkeleton({
     super.key,

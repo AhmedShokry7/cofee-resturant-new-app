@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:new_coffee/core/config/app_config.dart';
+import 'package:new_coffee/core/services/supabase_auth_storage.dart';
+import 'package:new_coffee/core/services/pending_card_token_store.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Owns the single [SupabaseClient] for the process.
@@ -143,18 +146,44 @@ class SupabaseService {
   static Future<SupabaseClient?> _doInit() async {
     try {
       AppConfig.debugLogConfiguration();
+      final authOptions = kIsWeb
+          ? const FlutterAuthClientOptions(
+              autoRefreshToken: true,
+              persistSession: true,
+            )
+          : FlutterAuthClientOptions(
+              autoRefreshToken: true,
+              persistSession: true,
+              localStorage: SupabaseAuthStorage.forProject(
+                AppConfig.supabaseUrl,
+              ),
+              pkceAsyncStorage: SupabaseAuthStorage.forProject(
+                AppConfig.supabaseUrl,
+              ),
+            );
       await Supabase.initialize(
         url: AppConfig.supabaseUrl,
         // Publishable key only. It is the current name for the safe-to-ship
         // public role; the older anonKey parameter is deprecated.
         publishableKey: AppConfig.supabasePublishableKey,
-        authOptions: const FlutterAuthClientOptions(
-          autoRefreshToken: true,
-          persistSession: true,
-        ),
+        authOptions: authOptions,
       );
       _client = Supabase.instance.client;
       _watchAuthEvents(_client!);
+      // Older app versions persisted the resumable card token in plaintext
+      // preferences. Migrate it as soon as a native session is restored, even
+      // when the customer does not open the saved-cards screen.
+      final restoredUserId = _client!.auth.currentUser?.id;
+      if (!kIsWeb && restoredUserId != null) {
+        try {
+          await PendingCardTokenStore().migrateForUser(restoredUserId);
+        } catch (error) {
+          SafeDiagnostics.recordFailure(
+            operation: 'pending_card_token_migration',
+            error: error,
+          );
+        }
+      }
       _initialisationError = null;
       return _client;
     } catch (error) {

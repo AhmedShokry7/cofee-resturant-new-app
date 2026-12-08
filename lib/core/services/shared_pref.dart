@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 
 /// Thin wrapper over `SharedPreferences` that never throws.
 ///
@@ -25,7 +25,10 @@ class SharedPref {
     try {
       await prefs.setString(key, value);
     } catch (error) {
-      debugPrint('[SharedPref] write failed for "$key": $error');
+      SafeDiagnostics.recordFailure(
+        operation: 'shared_preferences.write',
+        error: error,
+      );
     }
   }
 
@@ -35,7 +38,10 @@ class SharedPref {
     try {
       return prefs.getString(key);
     } catch (error) {
-      debugPrint('[SharedPref] read failed for "$key": $error');
+      SafeDiagnostics.recordFailure(
+        operation: 'shared_preferences.read',
+        error: error,
+      );
       return null;
     }
   }
@@ -55,7 +61,10 @@ class SharedPref {
       await prefs.setString(key, value);
       return prefs.getString(key) == value;
     } catch (error) {
-      debugPrint('[SharedPref] write failed for "$key": $error');
+      SafeDiagnostics.recordFailure(
+        operation: 'shared_preferences.write_confirmed',
+        error: error,
+      );
       return false;
     }
   }
@@ -65,7 +74,10 @@ class SharedPref {
     try {
       return await SharedPreferences.getInstance();
     } catch (error) {
-      debugPrint('[SharedPref] load failed: $error');
+      SafeDiagnostics.recordFailure(
+        operation: 'shared_preferences.load',
+        error: error,
+      );
       return null;
     }
   }

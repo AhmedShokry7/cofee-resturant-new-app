@@ -171,6 +171,17 @@ class _FakeAddresses implements AddressRepository {
   Future<void> removeAddress(String id) async {}
 }
 
+class _DeferredAddresses extends _FakeAddresses {
+  final List<Completer<List<AddressModel>>> pending = [];
+
+  @override
+  Future<List<AddressModel>> listAddresses() {
+    final completer = Completer<List<AddressModel>>();
+    pending.add(completer);
+    return completer.future;
+  }
+}
+
 class _FakePaymentMethods implements PaymentMethodRepository {
   @override
   Future<List<PaymentMethodModel>> activeMethods() async => const [];
@@ -189,6 +200,30 @@ class _FakeDeliveryZones implements DeliveryZoneRepository {
     required double latitude,
     required double longitude,
   }) async => zones;
+}
+
+class _DeferredDeliveryZones implements DeliveryZoneRepository {
+  final Map<String, List<Completer<List<DeliveryZone>>>> pending = {};
+  final Map<String, Completer<void>> requested = {};
+
+  Future<void> waitForRequest(String branchId) =>
+      requested.putIfAbsent(branchId, Completer<void>.new).future;
+
+  @override
+  Future<List<DeliveryZone>> zonesForBranch(String branchId) {
+    final completer = Completer<List<DeliveryZone>>();
+    pending.putIfAbsent(branchId, () => []).add(completer);
+    final signal = requested.putIfAbsent(branchId, Completer<void>.new);
+    if (!signal.isCompleted) signal.complete();
+    return completer.future;
+  }
+
+  @override
+  Future<List<DeliveryZone>> zonesForPoint({
+    required String branchId,
+    required double latitude,
+    required double longitude,
+  }) async => const [];
 }
 
 class _ThrowingDeliveryZones implements DeliveryZoneRepository {
@@ -289,6 +324,43 @@ class _FakeOrders implements OrdersRepository {
   Future<List<OrderStatusEvent>> orderHistory(String orderId) async => const [];
 }
 
+class _FailedQuoteOrders extends _FakeOrders
+    implements CheckoutQuoteRepository {
+  @override
+  Future<CheckoutQuote> quoteCheckout({
+    required String branchId,
+    required List<PlaceOrderLine> lines,
+    required String fulfillmentType,
+    String? deliveryZoneId,
+    String? addressId,
+    String? couponCode,
+  }) async => throw StateError('private database quote details');
+
+  @override
+  Future<PlacedOrder> placeOrderWithQuote({
+    required String branchId,
+    required List<PlaceOrderLine> lines,
+    required String idempotencyKey,
+    required double expectedTotal,
+    String fulfillmentType = 'pickup',
+    String? deliveryZoneId,
+    String? addressId,
+    String? couponCode,
+    String? note,
+    String? subscriptionRunId,
+    DateTime? scheduledPickupAt,
+  }) => placeOrder(
+    branchId: branchId,
+    lines: lines,
+    idempotencyKey: idempotencyKey,
+    fulfillmentType: fulfillmentType,
+    deliveryZoneId: deliveryZoneId,
+    addressId: addressId,
+    couponCode: couponCode,
+    note: note,
+  );
+}
+
 PlacedOrder _placed({double deliveryFee = 0}) => PlacedOrder(
   orderId: 'oid-1',
   orderNumber: 'ORD-1',
@@ -360,6 +432,38 @@ ValidatedCoupon _validated(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('a stale checkout load cannot replace the newest addresses', () async {
+    final addresses = _DeferredAddresses();
+    final cubit = _cubit(
+      _FakeOrders(result: _placed()),
+      addressesRepository: addresses,
+    );
+    addTearDown(cubit.close);
+
+    // The constructor starts the first load; this starts a newer refresh.
+    final newestLoad = cubit.load();
+    expect(addresses.pending, hasLength(2));
+    addresses.pending[1].complete([_address]);
+    await newestLoad;
+    addresses.pending[0].complete(const []);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(cubit.state.addresses.map((address) => address.id), ['addr-1']);
+  });
+
+  test('a failed checkout quote stores no backend exception details', () async {
+    final cubit = _cubit(_FailedQuoteOrders(), branchId: 'branch-1');
+    addTearDown(cubit.close);
+
+    await cubit.refreshCheckoutQuote([_line('p1')]);
+
+    expect(cubit.state.quoteError, 'failed');
+    expect(
+      cubit.state.quoteError,
+      isNot(contains('private database quote details')),
+    );
+  });
   // ---------- Per-line discount breakdown ----------
 
   test('applying a coupon fetches the per-line breakdown', () async {
@@ -906,6 +1010,39 @@ void main() {
 
     expect(cubit.state.appliedCoupon, isNull);
 
+    await cubit.close();
+  });
+
+  test('late delivery zones from the previous branch are discarded', () async {
+    final orders = _FakeOrders(result: _placed());
+    final zones = _DeferredDeliveryZones();
+    final cubit = _cubit(orders, branchId: 'branch-1', deliveryZones: zones);
+    await zones.waitForRequest('branch-1');
+
+    cubit.setBranch('branch-2');
+    await zones.waitForRequest('branch-2');
+    final branchTwoZone = const DeliveryZone(
+      id: 'zone-branch-2',
+      nameAr: 'منطقة ٢',
+      nameEn: 'Branch 2 zone',
+      deliveryFee: 10,
+    );
+    final branchTwoState = cubit.stream.firstWhere(
+      (state) => state.deliveryZones.singleOrNull?.id == branchTwoZone.id,
+    );
+    for (final request in zones.pending['branch-2']!) {
+      request.complete([branchTwoZone]);
+    }
+    await branchTwoState;
+
+    final branchOneRequests = zones.pending['branch-1']!;
+    for (final request in branchOneRequests) {
+      request.complete([_zone]);
+    }
+    await Future.wait(branchOneRequests.map((request) => request.future));
+
+    expect(cubit.state.deliveryZones.single.id, branchTwoZone.id);
+    expect(cubit.state.selectedDeliveryZone?.id, branchTwoZone.id);
     await cubit.close();
   });
 

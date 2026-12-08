@@ -13,15 +13,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/cart/presentation/views/cart_page.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_card.dart';
 import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
 
 import 'support/mock_product_repository.dart';
+import 'support/fake_design_repository.dart';
 
 /// A catalogue that answers only when the test releases it, standing in for the
 /// round trip a restored cart has to wait on.
@@ -40,8 +44,9 @@ class _SlowCatalog extends MockProductRepository {
 void main() {
   Future<CartCubit> pumpCart(
     WidgetTester tester,
-    CatalogRepository catalog,
-  ) async {
+    CatalogRepository catalog, {
+    DesignCubit? design,
+  }) async {
     tester.view.physicalSize = const Size(360, 690) * 3;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.resetPhysicalSize);
@@ -53,11 +58,11 @@ void main() {
     );
     addTearDown(cubit.close);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: BlocProvider.value(value: cubit, child: const CartPage()),
-      ),
-    );
+    Widget page = BlocProvider.value(value: cubit, child: const CartPage());
+    if (design != null) {
+      page = BlocProvider.value(value: design, child: page);
+    }
+    await tester.pumpWidget(MaterialApp(home: page));
     await tester.pump();
     return cubit;
   }
@@ -95,5 +100,55 @@ void main() {
 
     expect(find.byType(CartLinesSkeleton), findsNothing);
     expect(find.text(S.cartEmpty), findsOneWidget);
+  });
+
+  testWidgets('Modern cart uses the shared rounded summary surface', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'cart_v1_guest': jsonEncode([
+        {'productId': '1', 'quantity': 2},
+      ]),
+    });
+    final design = DesignCubit(
+      repository: FakeDesignRepository(
+        const PublishedDesign(
+          theme: PublishedTheme(
+            screenPresets: {'cart': DesignPreset.modern},
+            spacingScale: DesignSpacingScale.spacious,
+            radiusScale: DesignRadiusScale.soft,
+          ),
+        ),
+      ),
+    );
+    await design.initialLoad;
+    addTearDown(design.close);
+
+    final cart = await pumpCart(
+      tester,
+      const MockProductRepository(),
+      design: design,
+    );
+    await cart.settled;
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Card), findsOneWidget);
+    final summary = tester.widget<Card>(find.byType(Card));
+    expect(
+      (summary.shape! as RoundedRectangleBorder).borderRadius,
+      BorderRadius.circular(AppRadius.r24 * DesignRadiusScale.soft.factor),
+    );
+    expect(
+      summary.margin,
+      EdgeInsets.fromLTRB(
+        AppSpacing.lg * DesignSpacingScale.spacious.factor,
+        AppSpacing.sm * DesignSpacingScale.spacious.factor,
+        AppSpacing.lg * DesignSpacingScale.spacious.factor,
+        AppSpacing.lg * DesignSpacingScale.spacious.factor,
+      ),
+    );
+    expect(find.text(S.proceedToCheckout), findsOneWidget);
+    expect(find.byType(ProductCard), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

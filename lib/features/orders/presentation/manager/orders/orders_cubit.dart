@@ -73,7 +73,10 @@ class OrdersCubit extends Cubit<OrdersState> {
       emit(
         state.copyWith(
           status: status,
-          orders: const [],
+          // Keep the last successful snapshot when a same-tab refresh fails.
+          // The page can still be used offline, while surfacing a retry notice.
+          // A failed tab switch already cleared rows in `_load`.
+          orders: keepRows ? state.orders : const [],
           isLoading: false,
           error: AppCopy.couldNotLoadOrders,
         ),

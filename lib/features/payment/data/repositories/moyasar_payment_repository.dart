@@ -55,10 +55,10 @@ class SupabaseMoyasarPaymentRepository
     final response = await _client.functions.invoke(
       'moyasar-prepare-payment',
       body: {
-        if (orderId != null && orderId.isNotEmpty) 'orderId': orderId,
-        if (subscriptionId != null && subscriptionId.isNotEmpty)
-          'subscriptionId': subscriptionId,
-        if (checkoutDraft != null) 'checkout': checkoutDraft,
+        if (orderId case final id? when id.isNotEmpty) 'orderId': id,
+        if (subscriptionId case final id? when id.isNotEmpty)
+          'subscriptionId': id,
+        'checkout': ?checkoutDraft,
       },
     );
     if (response.data is! Map<String, dynamic>) {
@@ -77,10 +77,10 @@ class SupabaseMoyasarPaymentRepository
     final response = await _client.functions.invoke(
       'moyasar-charge-saved-card',
       body: {
-        if (orderId != null && orderId.isNotEmpty) 'orderId': orderId,
-        if (subscriptionId != null && subscriptionId.isNotEmpty)
-          'subscriptionId': subscriptionId,
-        if (checkoutDraft != null) 'checkout': checkoutDraft,
+        if (orderId case final id? when id.isNotEmpty) 'orderId': id,
+        if (subscriptionId case final id? when id.isNotEmpty)
+          'subscriptionId': id,
+        'checkout': ?checkoutDraft,
         'savedCardId': savedCardId,
       },
     );

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -47,7 +48,7 @@ class BranchSelector extends StatelessWidget {
                 Icon(
                   AppIcons.store,
                   size: AppSpacing.lg,
-                  color: AppColor.primaryColor,
+                  color: context.customerPrimary,
                 ),
                 SizedBox(width: AppSpacing.xs),
                 Flexible(
@@ -57,15 +58,15 @@ class BranchSelector extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: AppFonts.medium12(context).copyWith(
                       color: selected == null
-                          ? AppColor.greyColor
-                          : AppColor.blackColor,
+                          ? context.customerOnSurfaceVariant
+                          : context.customerOnSurface,
                     ),
                   ),
                 ),
                 Icon(
                   AppIcons.arrowDown,
                   size: AppSpacing.lg,
-                  color: AppColor.greyColor,
+                  color: context.customerOnSurfaceVariant,
                 ),
               ],
             ),
@@ -88,7 +89,7 @@ class BranchSelector extends StatelessWidget {
                 title: Text(branch.name),
                 subtitle: branch.address == null ? null : Text(branch.address!),
                 trailing: branch.id == state.selected?.id
-                    ? Icon(AppIcons.checkmark, color: AppColor.primaryColor)
+                    ? Icon(AppIcons.checkmark, color: context.customerPrimary)
                     : null,
                 onTap: () => Navigator.of(sheetContext).pop(branch),
               ),

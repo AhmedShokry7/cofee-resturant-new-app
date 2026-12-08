@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -96,11 +96,11 @@ class _EmailAuthPageBodyState extends State<EmailAuthPageBody> {
                       subtitle?.text ?? S.emailAuthSubtitle,
                       textAlign: TextAlign.center,
                       style: AppFonts.regular14(context)
-                          .copyWith(color: AppColor.greyColor),
+                          .copyWith(color: context.customerOnSurfaceVariant),
                     ),
                   SizedBox(height: AuthSpacings.headerGap),
                   CustomTextFormField(
-                        showFocusTint: false,
+                    showFocusTint: false,
                     controller: _emailController,
                     hint: S.emailHint,
                     icon: AppIcons.mail,

@@ -16,6 +16,7 @@ class LoyaltyState {
     this.isGuest = true,
     this.isLoading = true,
     this.isRedeeming = false,
+    this.redeemingRewardId,
     this.error,
   });
 
@@ -47,6 +48,7 @@ class LoyaltyState {
   /// `loyalty.redeem_loyalty_reward` takes no idempotency key, so the only
   /// thing standing between two quick taps and two free orders is this flag.
   final bool isRedeeming;
+  final String? redeemingRewardId;
   final String? error;
 
   /// The tier in the language the customer reads the app in.
@@ -75,6 +77,8 @@ class LoyaltyState {
     bool? isGuest,
     bool? isLoading,
     bool? isRedeeming,
+    String? redeemingRewardId,
+    bool clearRedeemingRewardId = false,
     String? error,
     bool clearError = false,
   }) => LoyaltyState(
@@ -92,6 +96,9 @@ class LoyaltyState {
     isGuest: isGuest ?? this.isGuest,
     isLoading: isLoading ?? this.isLoading,
     isRedeeming: isRedeeming ?? this.isRedeeming,
+    redeemingRewardId: clearRedeemingRewardId
+        ? null
+        : (redeemingRewardId ?? this.redeemingRewardId),
     error: clearError ? null : (error ?? this.error),
   );
 }

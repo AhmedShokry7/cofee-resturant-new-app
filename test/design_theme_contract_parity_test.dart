@@ -17,6 +17,12 @@ void main() {
       'app/admin_app/lib/features/visual_editor/domain/design_contract.dart';
   const customerModelPath =
       'lib/features/design/data/model/published_design.dart';
+  const themeEngineMigrationPath =
+      'supabase/migrations/20261206223033_dynamic_theme_engine_v3.sql';
+  const appVersionMigrationPath =
+      'supabase/migrations/20261207110000_app_design_min_app_version_gate.sql';
+  const screenOverrideMigrationPath =
+      'supabase/migrations/20261207190000_theme_screen_preset_overrides.sql';
 
   test('الأدوار المكتوبة في المستند هي التي يقرأها الهاتف', () {
     expect(
@@ -41,10 +47,86 @@ void main() {
     }
   });
 
+  test(
+    'preset and built-in renderer variants match admin, customer and SQL',
+    () {
+      final admin = _read(adminContractPath);
+      final customer = _read(customerModelPath);
+      final migration = _read(themeEngineMigrationPath);
+      for (final key in [
+        'classic',
+        'modern',
+        'reduced',
+        'standard',
+        'expressive',
+        'compact',
+        'balanced',
+        'spacious',
+        'product_card',
+        'home_header',
+        'bottom_navigation',
+        'editorial',
+        'floating',
+      ]) {
+        expect(
+          admin,
+          contains("'$key'"),
+          reason: 'Admin contract missing $key',
+        );
+        expect(
+          customer,
+          contains("'$key'"),
+          reason: 'Customer contract missing $key',
+        );
+        expect(
+          migration,
+          contains("'$key'"),
+          reason: 'Database contract missing $key',
+        );
+      }
+    },
+  );
+
   test('المستند الذي لم يُنشر بعد يُقرأ محايدًا في الحزمتين', () {
     // اللوحة تحفظ طبقة فارغة، والقارئ يجيب عنها بلا لون ولا مضاعف.
     expect(_read(adminContractPath), contains('static const DesignTheme none'));
     expect(_customerFactors(_read(customerModelPath)), contains('default'));
+  });
+
+  test('minimum app version is enforced by the customer, editor and SQL', () {
+    final admin = _read(adminContractPath);
+    final customer = _read(customerModelPath);
+    final migration = _read(appVersionMigrationPath);
+    expect(admin, contains("'min_app_version'"));
+    expect(admin, contains('isValidAppVersion'));
+    expect(customer, contains("'min_app_version'"));
+    expect(customer, contains('AppVersion.isAtLeast'));
+    expect(migration, contains("'min_app_version'"));
+    expect(migration, contains('theme_min_app_version'));
+    expect(migration, contains('jsonb_typeof(v_theme ->'));
+  });
+
+  test('screen preset keys match between admin, customer, and SQL', () {
+    final admin = _read(adminContractPath);
+    final customer = _read(customerModelPath);
+    final migration = _read(screenOverrideMigrationPath);
+    final adminScreens = _stringsBetween(
+      admin,
+      start: 'static const List<String> pageKeys = [',
+      end: '];',
+    );
+    final customerScreens = _stringsBetween(
+      customer,
+      start: 'const Set<String> _themeScreenKeys = {',
+      end: '};',
+    );
+    expect(customerScreens, adminScreens);
+    for (final screen in adminScreens) {
+      expect(migration, contains("'$screen'"));
+    }
+    expect(admin, contains("'screen_overrides'"));
+    expect(customer, contains("'screen_overrides'"));
+    expect(migration, contains("'screen_overrides'"));
   });
 
   test('أنواع الأقسام التي ترسمها اللوحة هي التي يرسمها الهاتف', () {

@@ -77,6 +77,46 @@ void main() {
     });
   });
 
+  group('provider tokenization statuses', () {
+    test('provider outages and rate limits stay retryable', () {
+      for (final status in [408, 429, 500, 503]) {
+        expect(
+          SupabaseSavedCardsRepository.classifyTokenizationStatus(status)
+              .failure,
+          SaveCardFailure.temporary,
+          reason: '$status',
+        );
+      }
+    });
+
+    test('only a card validation response is classified as declined', () {
+      expect(
+        SupabaseSavedCardsRepository.classifyTokenizationStatus(422).failure,
+        SaveCardFailure.declined,
+      );
+      expect(
+        SupabaseSavedCardsRepository.classifyTokenizationStatus(400).failure,
+        SaveCardFailure.temporary,
+      );
+    });
+
+    test(
+      'provider key and endpoint failures are not reported as card declines',
+      () {
+        for (final status in [401, 403, 404]) {
+          final failure =
+              SupabaseSavedCardsRepository.classifyTokenizationStatus(status);
+          expect(
+            failure.failure,
+            SaveCardFailure.notConfigured,
+            reason: '$status',
+          );
+          expect(failure.message, S.cardSavingNotConfigured);
+        }
+      },
+    );
+  });
+
   group('provider codes', () {
     test('each maps to its own field message', () {
       final cases = {

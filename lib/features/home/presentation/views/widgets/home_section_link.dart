@@ -1,5 +1,6 @@
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -29,14 +30,18 @@ class HomeSectionLink extends StatelessWidget {
             ),
             decoration: BoxDecoration(
               border: Border.all(
-                color: AppColor.greyColor,
+                color: context.customerOnSurfaceVariant,
                 width: AppSizes.px1,
               ),
               borderRadius: BorderRadius.circular(AppRadius.r6),
             ),
             child: Text(
               label,
-              style: AppFonts.medium12(context),
+              style: AppFonts.of(
+                context,
+                size: AppFontSizes.size11,
+                weight: AppFontWeights.medium,
+              ).copyWith(color: context.customerOnSurfaceVariant),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

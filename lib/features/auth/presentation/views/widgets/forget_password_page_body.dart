@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
@@ -95,11 +95,11 @@ class _ForgetPasswordPageBodyState extends State<ForgetPasswordPageBody> {
                       subtitle?.text ?? S.forgotPasswordSubtitle,
                       textAlign: TextAlign.center,
                       style: AppFonts.regular14(context)
-                          .copyWith(color: AppColor.greyColor),
+                          .copyWith(color: context.customerOnSurfaceVariant),
                     ),
                   SizedBox(height: AuthSpacings.headerGap),
                   CustomTextFormField(
-                        showFocusTint: false,
+                    showFocusTint: false,
                     controller: _emailController,
                     hint: S.emailHint,
                     icon: AppIcons.mail,
@@ -118,10 +118,11 @@ class _ForgetPasswordPageBodyState extends State<ForgetPasswordPageBody> {
                     AuthSwitchPrompt(
                       question: S.rememberPasswordQ,
                       actionText: S.signIn,
-                      onTap: () => Navigator.of(context).pushNamedAndRemoveUntil(
-                        AuthPage.routeName,
-                        (route) => false,
-                      ),
+                      onTap: () => Navigator.of(context)
+                          .pushNamedAndRemoveUntil(
+                            AuthPage.routeName,
+                            (route) => false,
+                          ),
                     ),
                   SizedBox(height: AuthSpacings.bottom),
                 ],

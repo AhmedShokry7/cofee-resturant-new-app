@@ -309,7 +309,7 @@ void main() {
       ])['pages'];
       expect(
         PublishedDesign.fromJson(<String, Object?>{
-          'schema_version': 3,
+          'schema_version': 4,
           'pages': pages,
         }),
         isNull,

@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -39,7 +40,7 @@ class OrderActionBottomBar extends StatelessWidget {
             child: CustomBtn(
               text: cancelText ?? S.cancel,
               variant: BtnVariant.secondary,
-              textColor: AppColor.primaryColor,
+              textColor: context.customerPrimary,
               isLoading: isCancelling,
               onPressed: onCancel,
             ),

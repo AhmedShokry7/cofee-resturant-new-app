@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -27,7 +28,7 @@ class ShippingAddressSection extends StatelessWidget {
                 Icon(
                   AppIcons.location,
                   size: AppSpacing.xl,
-                  color: AppColor.primaryColor,
+                  color: context.customerPrimary,
                 ),
                 SizedBox(width: AppSpacing.md),
                 Expanded(
@@ -42,7 +43,7 @@ class ShippingAddressSection extends StatelessWidget {
                       Text(
                         address?.details ?? '',
                         style: AppFonts.regular14(context)
-                            .copyWith(color: AppColor.greyColor),
+                            .copyWith(color: context.customerOnSurfaceVariant),
                       ),
                     ],
                   ),
@@ -64,7 +65,7 @@ class ShippingAddressSection extends StatelessWidget {
                     child: Text(
                       S.change,
                       style: AppFonts.regular12(context)
-                          .copyWith(color: AppColor.primaryColor),
+                          .copyWith(color: context.customerPrimary),
                     ),
                   ),
                 ),

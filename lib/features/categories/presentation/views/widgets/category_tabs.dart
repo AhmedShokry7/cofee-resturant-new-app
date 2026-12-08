@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -108,8 +109,8 @@ class _CategoryTabsState extends State<CategoryTabs> {
                               categories[index].label,
                               style: AppFonts.medium16(context).copyWith(
                                 color: isSelected
-                                    ? AppColor.primaryColor
-                                    : AppColor.greyColor,
+                                    ? context.customerPrimary
+                                    : context.customerOnSurfaceVariant,
                               ),
                             ),
                           ),
@@ -118,7 +119,7 @@ class _CategoryTabsState extends State<CategoryTabs> {
                           height: AppSizes.px3,
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? AppColor.primaryColor
+                                ? context.customerPrimary
                                 : AppColor.transparent,
                             borderRadius: BorderRadius.vertical(
                               top: Radius.circular(AppRadius.r8),

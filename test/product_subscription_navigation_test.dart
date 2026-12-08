@@ -103,4 +103,74 @@ void main() {
       );
     },
   );
+
+  testWidgets('refresh failure keeps subscriptions visible and can recover', (
+    tester,
+  ) async {
+    var listCalls = 0;
+    final client = SupabaseClient(
+      'https://subscriptions.test',
+      'test-key',
+      authOptions: const FlutterAuthClientOptions(
+        autoRefreshToken: false,
+        persistSession: false,
+      ),
+      httpClient: MockClient((request) async {
+        if (request.url.path.endsWith(
+          '/rpc/list_my_customer_product_subscriptions',
+        )) {
+          listCalls++;
+          if (listCalls == 2) {
+            return http.Response(
+              jsonEncode({'message': 'private backend details'}),
+              500,
+              headers: {'content-type': 'application/json'},
+              request: request,
+            );
+          }
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'one',
+                'branch_id': 'branch',
+                'name': 'Morning coffee',
+                'status': 'active',
+                'recurrence_type': 'daily',
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          );
+        }
+        return http.Response('', 404, request: request);
+      }),
+    );
+    SupabaseService.debugSetClient(client);
+    SupabaseService.debugSetSignedIn(true);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: MyProductSubscriptionsPage()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Morning coffee'), findsOneWidget);
+
+    final refresh = tester
+        .state<RefreshIndicatorState>(
+          find.byKey(const ValueKey('product-subscriptions-refresh')),
+        )
+        .show();
+    await tester.pumpAndSettle();
+    await refresh;
+
+    expect(find.text('Morning coffee'), findsOneWidget);
+    expect(find.text(S.couldNotLoadProductSubscriptions), findsOneWidget);
+    expect(find.text('private backend details'), findsNothing);
+
+    await tester.tap(find.text(S.retry));
+    await tester.pumpAndSettle();
+    expect(find.text('Morning coffee'), findsOneWidget);
+    expect(find.text(S.couldNotLoadProductSubscriptions), findsNothing);
+    expect(listCalls, 3);
+  });
 }

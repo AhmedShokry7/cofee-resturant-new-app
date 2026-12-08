@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
         RealtimeChannel;
 
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/features/design/data/design_applier.dart';
 import 'package:new_coffee/features/design/data/repositories/design_repository.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_state.dart';
@@ -20,7 +21,9 @@ import 'package:new_coffee/features/design/presentation/manager/design/design_st
 /// بلا جواب حين لم يعرف واحدة. عند بلا جواب يُترك ما على الشاشة من شكل — لأن
 /// إقلاعًا طبّق منشورًا ثم انقطعت الشبكة في تحديث لا يعود بالتطبيق إلى الأصل.
 class DesignCubit extends Cubit<DesignState> {
-  DesignCubit({required this._repository}) : super(const DesignState()) {
+  DesignCubit({required DesignRepository repository})
+    : _repository = repository,
+      super(const DesignState()) {
     initialLoad = load();
     _openPublishedChannel();
   }
@@ -73,7 +76,12 @@ class DesignCubit extends Cubit<DesignState> {
           )
           .subscribe();
     } catch (error) {
-      if (kDebugMode) debugPrint('[Design] realtime failed: $error');
+      if (kDebugMode) {
+        SafeDiagnostics.recordFailure(
+          operation: 'design.realtime_subscribe',
+          error: error,
+        );
+      }
     }
   }
 
@@ -85,7 +93,12 @@ class DesignCubit extends Cubit<DesignState> {
       try {
         SupabaseService.client.removeChannel(channel);
       } catch (error) {
-        if (kDebugMode) debugPrint('[Design] realtime close failed: $error');
+        if (kDebugMode) {
+          SafeDiagnostics.recordFailure(
+            operation: 'design.realtime_close',
+            error: error,
+          );
+        }
       }
     }
     return super.close();

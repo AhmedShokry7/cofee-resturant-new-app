@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -21,6 +22,8 @@ class DbCachedNetworkImage extends DbNetworkImage {
     required super.alignment,
     super.width,
     super.height,
+    super.memCacheWidth,
+    super.memCacheHeight,
     required super.iconSize,
   });
 
@@ -32,12 +35,16 @@ class DbCachedNetworkImage extends DbNetworkImage {
       alignment: alignment,
       width: width,
       height: height,
-      memCacheWidth: (width != null && width!.isFinite && width! > 0)
-          ? width!.toInt()
-          : null,
-      memCacheHeight: (height != null && height!.isFinite && height! > 0)
-          ? height!.toInt()
-          : null,
+      memCacheWidth:
+          memCacheWidth ??
+          (width != null && width!.isFinite && width! > 0
+              ? width!.toInt()
+              : null),
+      memCacheHeight:
+          memCacheHeight ??
+          (height != null && height!.isFinite && height! > 0
+              ? height!.toInt()
+              : null),
       // Shimmer fills the exact image bounds so the layout never jumps
       // when the photo arrives. The error/empty states stay static and
       // neutral on purpose: a missing picture is not loading.
@@ -61,7 +68,7 @@ class _UnavailableDbImage extends StatelessWidget {
     child: Center(
       child: Icon(
         AppIcons.imageMissing,
-        color: AppColor.greyColor,
+        color: context.customerOnSurfaceVariant,
         size: iconSize,
       ),
     ),

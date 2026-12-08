@@ -3,11 +3,11 @@ import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
@@ -157,7 +157,7 @@ class _HomePersonalBundlesSectionState
           Text(
             S.personalBundleCurrentPriceNote,
             style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: AppColor.greyColor),
+                ?.copyWith(color: context.customerOnSurfaceVariant),
           ),
           const SizedBox(height: AppSpacing.sm),
           SizedBox(
@@ -247,7 +247,7 @@ class _PersonalBundleCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: AppColor.greyColor),
+                          ?.copyWith(color: context.customerOnSurfaceVariant),
                     ),
                   ),
                 ],

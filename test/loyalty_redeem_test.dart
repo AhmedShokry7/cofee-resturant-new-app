@@ -6,14 +6,23 @@
 // the customer as a shortage of points.
 import 'dart:async';
 
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' as fl;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as mui;
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/locale/locale_rebuild.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/theme/theme_class.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/data/design_applier.dart';
+import 'package:new_coffee/features/design/data/repositories/design_repository.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/loyalty/data/model/reward_model.dart';
@@ -91,13 +100,14 @@ class _FakeLoyaltyRepository implements LoyaltyRepository {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-RewardModel _bundleReward({int cost = 50}) => RewardModel(
-  type: RewardTargetType.bundle,
-  targetId: 'bundle-1',
-  pointsCost: cost,
-  id: 'reward-bundle',
-  nameEn: 'Tasting bundle',
-);
+RewardModel _bundleReward({int cost = 50, String id = 'reward-bundle'}) =>
+    RewardModel(
+      type: RewardTargetType.bundle,
+      targetId: 'bundle-1',
+      pointsCost: cost,
+      id: id,
+      nameEn: 'Tasting bundle',
+    );
 
 /// A product reward carries the full product: a guest device cart cannot
 /// resolve a reward from an id alone.
@@ -120,6 +130,7 @@ void _seedGuestWallet(int balance) {
 }
 
 const _walletKey = 'loyalty_wallet_v1';
+const _loyaltyCaptureKey = ValueKey<String>('loyalty-page-capture');
 
 class _Page {
   _Page(this.cubit, this.cart);
@@ -132,6 +143,8 @@ Future<_Page> _pumpPage(
   WidgetTester tester,
   LoyaltyRepository repository, {
   String? branchId,
+  bool reducedMotion = false,
+  PublishedTheme? theme,
 }) async {
   tester.view.physicalSize = const Size(390, 900) * 3.0;
   tester.view.devicePixelRatio = 3.0;
@@ -146,17 +159,68 @@ Future<_Page> _pumpPage(
 
   final cubit = LoyaltyCubit(repository: repository, branchId: branchId);
   addTearDown(cubit.close);
+  final design = theme == null
+      ? null
+      : DesignCubit(
+          repository: _FixedDesignRepository(PublishedDesign(theme: theme)),
+        );
+  if (design != null) {
+    await design.initialLoad;
+    addTearDown(design.close);
+    addTearDown(() => applyPublishedTheme(PublishedTheme.none));
+  }
 
   await tester.pumpWidget(
-    MultiBlocProvider(
-      providers: [BlocProvider.value(value: cart)],
-      child: MaterialApp(
-        home: BlocProvider.value(value: cubit, child: const LoyaltyPage()),
+    LocaleRebuild(
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: cart),
+          if (design != null) BlocProvider.value(value: design),
+        ],
+        child: MaterialApp(
+          theme: ThemeClass.light(
+            radiusScale: theme?.radiusScale ?? DesignRadiusScale.defaultScale,
+            spacingScale: theme?.spacingScale ?? DesignSpacingScale.balanced,
+          ),
+          locale: Locale(AppLocale.instance.language.code),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: [
+            GlobalMaterialLocalizations.delegate,
+            fl.GlobalWidgetsLocalizations.delegate,
+            mui.GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(disableAnimations: reducedMotion),
+              child: BlocProvider.value(
+                value: cubit,
+                child: RepaintBoundary(
+                  key: _loyaltyCaptureKey,
+                  child: const LoyaltyPage(),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     ),
   );
   await _flush(tester);
   return _Page(cubit, cart);
+}
+
+class _FixedDesignRepository implements DesignRepository {
+  const _FixedDesignRepository(this.design);
+
+  final PublishedDesign design;
+
+  @override
+  Future<PublishedDesign?> published({bool forceRefresh = false}) async =>
+      design;
+
+  @override
+  Future<PublishedDesign?> lastKnown() async => design;
 }
 
 /// The page answers with plain futures, so a few frames carry every pending
@@ -168,6 +232,25 @@ Future<void> _flush(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(() async {
+    final appFont = FontLoader('IBM Plex Sans Arabic')
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Medium.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-SemiBold.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Bold.ttf'));
+    await appFont.load();
+    final icons = FontLoader('packages/hugeicons/HgiStrokeRounded')
+      ..addFont(
+        rootBundle.load(
+          'packages/hugeicons/lib/fonts/hugeicons-stroke-rounded.ttf',
+        ),
+      );
+    await icons.load();
+    final materialIcons = FontLoader('MaterialIcons')
+      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await materialIcons.load();
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     AppLocale.instance.debugSet(AppLanguage.english);
@@ -176,27 +259,37 @@ void main() {
   testWidgets('one tap spends once and a second tap does nothing', (
     tester,
   ) async {
-    final repository = _FakeLoyaltyRepository(rewards: [_bundleReward()]);
+    final repository = _FakeLoyaltyRepository(
+      rewards: [
+        _bundleReward(),
+        _bundleReward(cost: 60, id: 'reward-bundle-2'),
+      ],
+    );
     repository.redeemGate = Completer<int>();
 
     await _pumpPage(tester, repository, branchId: 'branch-1');
 
-    expect(find.text('Tasting bundle'), findsOneWidget);
-    await tester.tap(find.text(S.redeem));
+    expect(find.text('Tasting bundle'), findsNWidgets(2));
+    await tester.tap(find.text(S.redeem).first);
     await tester.pump();
 
     expect(repository.redeemCalls, 1);
     // The card that started the spend stops offering another one.
-    final busyCard = tester.widget<RewardCard>(find.byType(RewardCard));
-    expect(busyCard.busy, isTrue);
-
-    await tester.tap(find.text(S.redeem));
-    await tester.pump();
-
+    final cards = tester.widgetList<RewardCard>(find.byType(RewardCard));
+    expect(cards.first.busy, isTrue);
+    expect(cards.first.redeeming, isTrue);
+    expect(cards.last.busy, isTrue, reason: 'other rewards cannot spend too');
+    expect(cards.last.redeeming, isFalse);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text(S.redeemingReward), findsNothing);
     expect(
-      repository.redeemCalls,
-      1,
-      reason: 'the server takes no idempotency key, so the client is the guard',
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == '${S.redeemingReward}: Tasting bundle' &&
+            widget.properties.liveRegion == true,
+      ),
+      findsOneWidget,
     );
 
     repository.redeemGate!.complete(40);
@@ -204,6 +297,129 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('40'), findsOneWidget);
+    expect(find.text(S.rewardOrderCreated('Tasting bundle')), findsOneWidget);
+  });
+
+  testWidgets('reward rows follow published radius and density scales', (
+    tester,
+  ) async {
+    for (final language in [AppLanguage.english, AppLanguage.arabic]) {
+      AppLocale.instance.debugSet(language);
+      await _pumpPage(
+        tester,
+        _FakeLoyaltyRepository(rewards: [_bundleReward()]),
+        theme: PublishedTheme.none,
+      );
+      expect(find.byType(AppBar), findsOneWidget);
+      final appBarTitles = tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byType(AppBar),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((text) => text.data)
+          .toList();
+      expect(appBarTitles, contains(S.loyaltyPoints), reason: '$appBarTitles');
+      final classicBalance = tester.widget<Container>(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Container &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration! as BoxDecoration).gradient is LinearGradient,
+        ),
+      );
+      expect(
+        (classicBalance.decoration! as BoxDecoration).borderRadius,
+        BorderRadius.circular(AppRadius.r20),
+      );
+      expect(classicBalance.padding, EdgeInsets.all(AppSpacing.xl));
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Classic loyalty layout must have no render exceptions',
+      );
+      await expectLater(
+        find.byKey(_loyaltyCaptureKey),
+        matchesGoldenFile(
+          'screenshots/theme-classic-loyalty-${language.code}.png',
+        ),
+      );
+
+      final repository = _FakeLoyaltyRepository(rewards: [_bundleReward()]);
+      await _pumpPage(
+        tester,
+        repository,
+        theme: const PublishedTheme(
+          radiusScale: DesignRadiusScale.soft,
+          spacingScale: DesignSpacingScale.spacious,
+        ),
+      );
+
+      final row = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.text('Tasting bundle'),
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is Container &&
+                    widget.decoration is BoxDecoration &&
+                    ((widget.decoration! as BoxDecoration).borderRadius ==
+                        BorderRadius.circular(AppRadius.r16 * 1.25)),
+              ),
+            )
+            .first,
+      );
+      expect(row.padding, EdgeInsets.all(AppSpacing.md * 1.12));
+      expect(row.margin, EdgeInsets.only(bottom: AppSpacing.md * 1.12));
+      final modernBalance = tester.widget<Container>(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Container &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration! as BoxDecoration).gradient is LinearGradient,
+        ),
+      );
+      expect(
+        (modernBalance.decoration! as BoxDecoration).borderRadius,
+        BorderRadius.circular(AppRadius.r20 * 1.25),
+      );
+      expect(modernBalance.padding, EdgeInsets.all(AppSpacing.xl * 1.12));
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Modern loyalty layout must have no render exceptions',
+      );
+      await expectLater(
+        find.byKey(_loyaltyCaptureKey),
+        matchesGoldenFile(
+          'screenshots/theme-modern-loyalty-${language.code}.png',
+        ),
+      );
+    }
+  });
+
+  testWidgets('reduced motion keeps localized redemption feedback static', (
+    tester,
+  ) async {
+    final repository = _FakeLoyaltyRepository(rewards: [_bundleReward()]);
+    repository.redeemGate = Completer<int>();
+    await _pumpPage(
+      tester,
+      repository,
+      branchId: 'branch-1',
+      reducedMotion: true,
+    );
+
+    await tester.tap(find.text(S.redeem).first);
+    await tester.pump();
+
+    expect(find.text(S.redeemingReward), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    repository.redeemGate!.complete(40);
+    await _flush(tester);
+    await tester.pumpAndSettle();
     expect(find.text(S.rewardOrderCreated('Tasting bundle')), findsOneWidget);
   });
 
@@ -270,6 +486,7 @@ void main() {
       final first = cubit.redeem(reward);
       await Future<void>.delayed(Duration.zero);
       expect(cubit.state.isRedeeming, isTrue);
+      expect(cubit.state.redeemingRewardId, 'reward-bundle');
 
       expect(await cubit.redeem(reward), RedeemOutcome.inProgress);
       expect(repository.redeemCalls, 1);
@@ -277,6 +494,7 @@ void main() {
       repository.redeemGate!.complete(60);
       await first;
       expect(cubit.state.isRedeeming, isFalse, reason: 'the guard resets');
+      expect(cubit.state.redeemingRewardId, isNull);
     },
   );
 

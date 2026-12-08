@@ -1,6 +1,7 @@
 import 'package:new_coffee/shared/widgets/refresh_on_return.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -12,6 +13,8 @@ import 'package:new_coffee/features/loyalty/data/model/loyalty_transaction.dart'
 import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty_cubit.dart';
 import 'package:new_coffee/shared/widgets/empty_state.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 class LoyaltyHistoryPage extends StatelessWidget {
   const LoyaltyHistoryPage({super.key});
@@ -89,11 +92,14 @@ class _HistoryEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final earned = transaction.points >= 0;
+    final theme = context.maybeRead<DesignCubit>()?.state.theme;
+    final radiusFactor = theme?.radiusScale.factor ?? 1;
+    final spacingFactor = theme?.spacingScale.factor ?? 1;
     return Container(
-      padding: EdgeInsets.all(AppSpacing.md),
+      padding: EdgeInsets.all(AppSpacing.md * spacingFactor),
       decoration: BoxDecoration(
         color: AppColor.cardSurface,
-        borderRadius: BorderRadius.circular(AppRadius.r16),
+        borderRadius: BorderRadius.circular(AppRadius.r16 * radiusFactor),
         border: Border.all(color: AppColor.borderColor),
       ),
       child: Row(
@@ -102,31 +108,31 @@ class _HistoryEntry extends StatelessWidget {
             width: AppSizes.px44,
             height: AppSizes.px44,
             decoration: BoxDecoration(
-              color: (earned ? AppColor.greenColor : AppColor.primaryColor)
-                  .withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(AppRadius.r12),
+              color: (earned ? AppColor.greenColor : context.customerPrimary)
+                  .withValues(alpha: AppOpacity.tintedSurface),
+              borderRadius: BorderRadius.circular(AppRadius.r12 * radiusFactor),
             ),
             child: Icon(
               earned ? AppIcons.arrowUp : AppIcons.arrowDown,
-              color: earned ? AppColor.greenColor : AppColor.primaryColor,
+              color: earned ? AppColor.greenColor : context.customerPrimary,
             ),
           ),
-          SizedBox(width: AppSpacing.md),
+          SizedBox(width: AppSpacing.md * spacingFactor),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(transaction.title, style: AppFonts.medium14(context)),
-                SizedBox(height: AppSpacing.xs),
+                SizedBox(height: AppSpacing.xs * spacingFactor),
                 Text(
                   _formatWhen(transaction.date),
                   style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.greyColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                 ),
               ],
             ),
           ),
-          SizedBox(width: AppSpacing.sm),
+          SizedBox(width: AppSpacing.sm * spacingFactor),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisSize: MainAxisSize.min,
@@ -134,15 +140,15 @@ class _HistoryEntry extends StatelessWidget {
               Text(
                 '${earned ? '+' : '-'}${S.points(transaction.points.abs())}',
                 style: AppFonts.semiBold16(context).copyWith(
-                  color: earned ? AppColor.greenColor : AppColor.primaryColor,
+                  color: earned ? AppColor.greenColor : context.customerPrimary,
                 ),
               ),
               if (transaction.balanceAfter != null) ...[
-                SizedBox(height: AppSpacing.xs),
+                SizedBox(height: AppSpacing.xs * spacingFactor),
                 Text(
                   '${S.yourBalance}: ${S.points(transaction.balanceAfter!)}',
                   style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.greyColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                 ),
               ],
             ],

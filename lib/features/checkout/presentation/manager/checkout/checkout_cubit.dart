@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_copy.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/marketing/data/marketing_event_recorder.dart';
@@ -49,6 +50,8 @@ Future<_CheckoutLoadValue<T>> _loadCheckoutValue<T>(
 }
 
 class CheckoutCubit extends Cubit<CheckoutState> {
+  static const _quoteFailureMarker = 'failed';
+
   CheckoutCubit({
     required this._coupons,
     required AddressRepository addresses,
@@ -79,6 +82,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   String? branchId;
   final _pickupScheduleRepository = const PickupScheduleRepository();
   DateTime? _pickupSlotsDate;
+  int _deliveryZonesRequestId = 0;
+  int _checkoutLoadGeneration = 0;
 
   Future<void> loadPickupSlots(DateTime date) async {
     final branch = branchId?.trim() ?? '';
@@ -101,8 +106,9 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         ),
       );
     } catch (_) {
-      if (!isClosed)
+      if (!isClosed) {
         emit(state.copyWith(pickupSlotsLoading: false, pickupSlots: const []));
+      }
     }
   }
 
@@ -132,7 +138,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         await loadPickupSlots(selected);
       }
     } catch (_) {
-      if (!isClosed)
+      if (!isClosed) {
         emit(
           state.copyWith(
             pickupDaysLoading: false,
@@ -140,13 +146,15 @@ class CheckoutCubit extends Cubit<CheckoutState> {
             pickupSlots: const [],
           ),
         );
+      }
     }
   }
 
   void setScheduledPickup(DateTime? value) {
     if (value != null &&
-        !state.pickupSlots.any((slot) => slot.isAtSameMomentAs(value)))
+        !state.pickupSlots.any((slot) => slot.isAtSameMomentAs(value))) {
       return;
+    }
     emit(
       state.copyWith(
         scheduledPickup: value,
@@ -253,7 +261,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         state.copyWith(
           clearCheckoutQuote: true,
           quoteLoading: false,
-          quoteError: error.toString(),
+          quoteError: _quoteFailureMarker,
         ),
       );
       addError(error, stackTrace);
@@ -299,6 +307,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   }
 
   Future<void> load() async {
+    final generation = ++_checkoutLoadGeneration;
     emit(state.copyWith(isLoading: true, clearError: true));
     // These reads are independent. A coupons or address schema problem must
     // never erase the payment methods returned successfully by Supabase.
@@ -307,7 +316,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       _loadCheckoutValue(_paymentMethods.activeMethods),
       _loadCheckoutValue(_coupons.activeCoupons),
     ]);
-    if (isClosed) return;
+    if (isClosed || generation != _checkoutLoadGeneration) return;
     final addressResult = results[0] as _CheckoutLoadValue<List<AddressModel>>;
     final methodResult =
         results[1] as _CheckoutLoadValue<List<PaymentMethodModel>>;
@@ -361,10 +370,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// permission error) means we could not tell. Both fall back to pickup, but
   /// the failure is recorded in the state and logged so it is not silent.
   Future<void> _loadDeliveryZones() async {
+    final requestId = ++_deliveryZonesRequestId;
     final branch = branchId?.trim() ?? '';
     emit(state.copyWith(deliveryBlocked: false));
     if (branch.isEmpty) {
-      if (isClosed) return;
+      if (isClosed || requestId != _deliveryZonesRequestId) return;
       emit(
         state.copyWith(
           deliveryZones: const [],
@@ -377,7 +387,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     }
     try {
       final zones = await _deliveryZoneRepository.zonesForBranch(branch);
-      if (isClosed) return;
+      if (isClosed || requestId != _deliveryZonesRequestId) return;
       final hasZones = zones.isNotEmpty;
       emit(
         state.copyWith(
@@ -391,7 +401,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         ),
       );
     } catch (error, stackTrace) {
-      if (isClosed) return;
+      if (isClosed || requestId != _deliveryZonesRequestId) return;
       emit(
         state.copyWith(
           deliveryZones: const [],
@@ -400,12 +410,13 @@ class CheckoutCubit extends Cubit<CheckoutState> {
           clearSelectedDeliveryZone: true,
         ),
       );
-      // Log the non-sensitive category so a missing bridge is distinguishable
-      // from "this branch serves no zones". The raw error goes to addError,
-      // which the app has no global observer for yet, so this print is the only
-      // trace of it; no credentials or locations are printed.
+      // Keep the operation and failure type in logs without exposing provider
+      // or backend error details. The Bloc error retains the original trace.
       if (kDebugMode) {
-        debugPrint('Delivery zones unavailable: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'checkout.delivery_zones',
+          error: error,
+        );
       }
       addError(error, stackTrace);
     }

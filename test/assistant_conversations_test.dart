@@ -30,6 +30,26 @@ class _NoOrders implements OrdersRepository {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+class _LoggingMemoryStore extends NoAssistantMemoryStore {
+  int _messageCount = 0;
+
+  @override
+  Future<AssistantMemoryConsent> consent() async =>
+      const AssistantMemoryConsent(memoryEnabled: true);
+
+  @override
+  Future<({String conversationId, String messageId})?> logMessage({
+    String? conversationId,
+    required String role,
+    required String text,
+    String? topic,
+    List<String> sources = const [],
+  }) async => (
+    conversationId: conversationId ?? 'server-conversation',
+    messageId: 'server-message-${++_messageCount}',
+  );
+}
+
 ChatMessage _line(int index, MessageRole role, String text) =>
     ChatMessage(id: 'm$index', role: role, text: text);
 
@@ -247,11 +267,11 @@ void main() {
   });
 
   group('the cubit and the conversations', () {
-    Future<AssistantCubit> openChat() async {
+    Future<AssistantCubit> openChat({AssistantMemoryStore? memoryStore}) async {
       final cubit = AssistantCubit(
         catalog: const MockProductRepository(),
         orders: _NoOrders(),
-        memoryStore: const NoAssistantMemoryStore(),
+        memoryStore: memoryStore ?? const NoAssistantMemoryStore(),
         retrieval: const NoRetrieval(),
       );
       addTearDown(cubit.close);
@@ -305,6 +325,21 @@ void main() {
 
         // The yes belongs to no open question: nothing is confirmed or written.
         expect(cubit.state.messages.last.sourceId, isNot('order-confirmed'));
+      },
+    );
+
+    test(
+      'server message links are released when the active chat changes',
+      () async {
+        final cubit = await openChat(memoryStore: _LoggingMemoryStore());
+        await cubit.sendMessage('الموكا بكام؟');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        expect(cubit.trackedServerMessageCount, 1);
+
+        await cubit.newChat();
+
+        expect(cubit.trackedServerMessageCount, 0);
       },
     );
 

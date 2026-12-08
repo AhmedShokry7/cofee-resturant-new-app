@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -195,7 +196,7 @@ class _InvoicePanel extends StatelessWidget {
             Text(
               message!,
               style: AppFonts.regular14(context)
-                  .copyWith(color: AppColor.greyColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             ),
           if (action != null) ...[
             if (details.isNotEmpty || message != null)

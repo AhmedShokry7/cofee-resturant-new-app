@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -65,7 +66,7 @@ class DeliveryFulfillmentSection extends StatelessWidget {
               Text(
                 S.pickupSelectedFeeHint,
                 style: AppFonts.regular12(context)
-                    .copyWith(color: AppColor.greyColor),
+                    .copyWith(color: context.customerOnSurfaceVariant),
               ),
             ],
             if (deliveryUnavailable) ...[
@@ -73,7 +74,7 @@ class DeliveryFulfillmentSection extends StatelessWidget {
               Text(
                 unavailableMessage,
                 style: AppFonts.regular14(context)
-                    .copyWith(color: AppColor.greyColor),
+                    .copyWith(color: context.customerOnSurfaceVariant),
               ),
             ] else if (state.fulfillment.isDelivery) ...[
               SizedBox(height: AppSpacing.md),
@@ -84,7 +85,7 @@ class DeliveryFulfillmentSection extends StatelessWidget {
                   canChooseManually: state.deliveryZones.length > 1,
                   onChooseManually: () =>
                       _chooseZoneManually(context, cubit, state.deliveryZones),
-                )
+                ),
             ],
           ],
         );
@@ -141,7 +142,7 @@ class DeliveryFulfillmentSection extends StatelessWidget {
                 subtitle: Text(
                   '${deliveryFeeLabel(zone)}  •  ${Formatters.price(zone.deliveryFee)}',
                   style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.greyColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                 ),
                 onTap: () => Navigator.of(sheetContext).pop(zone),
               ),
@@ -170,7 +171,7 @@ class _ZoneResolvingRow extends StatelessWidget {
           child: Text(
             S.deliveryZoneFromAddress,
             style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.greyColor),
+                .copyWith(color: context.customerOnSurfaceVariant),
           ),
         ),
       ],
@@ -201,16 +202,18 @@ class _FulfillmentOption extends StatelessWidget {
           padding: EdgeInsets.symmetric(vertical: AppSizes.px10),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? AppColor.primaryColor : AppColor.cardSurface,
+            color: selected ? context.customerPrimary : AppColor.cardSurface,
             border: Border.all(
-              color: selected ? AppColor.primaryColor : AppColor.borderColor,
+              color: selected ? context.customerPrimary : AppColor.borderColor,
             ),
             borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
           child: Text(
             label,
             style: AppFonts.medium14(context).copyWith(
-              color: selected ? AppColor.whiteColor : AppColor.greyColor,
+              color: selected
+                  ? AppColor.whiteColor
+                  : context.customerOnSurfaceVariant,
             ),
           ),
         ),
@@ -218,4 +221,3 @@ class _FulfillmentOption extends StatelessWidget {
     );
   }
 }
-

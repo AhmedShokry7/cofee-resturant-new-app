@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
+import 'package:new_coffee/core/app_version.dart';
 import 'package:new_coffee/core/navigation/notification_routes.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/notifications/data/repositories/push_repository.dart';
@@ -75,7 +77,10 @@ class PushService {
       await prefs.setBool(_permissionPromptedKey, true);
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PushService] permission request failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'push.permission_request',
+          error: error,
+        );
       }
     }
   }
@@ -99,6 +104,26 @@ class PushService {
   /// Remembers the destination of a tapped notification.
   static void setPendingRoute(NotificationOpen route) {
     _pendingRoute = route;
+  }
+
+  static Object? _activeMainShellOwner;
+
+  /// Whether the authenticated customer shell is mounted and can open pushes.
+  static bool get hasActiveMainShell => _activeMainShellOwner != null;
+
+  /// Marks the shell that currently owns immediate push navigation.
+  ///
+  /// The owner identity prevents an older shell's disposal from clearing the
+  /// readiness of a replacement shell mounted during a route transition.
+  static void activateMainShell(Object owner) {
+    _activeMainShellOwner = owner;
+  }
+
+  /// Clears readiness only when [owner] is still the active shell.
+  static void deactivateMainShell(Object owner) {
+    if (identical(_activeMainShellOwner, owner)) {
+      _activeMainShellOwner = null;
+    }
   }
 
   /// The destination of a tapped notification, and forgets it.
@@ -145,7 +170,10 @@ class PushService {
       return await pushRepository.setPushEnabled(true);
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PushService] setEnabled failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'push.set_enabled',
+          error: error,
+        );
       }
       return false;
     }
@@ -229,7 +257,7 @@ class PushService {
       }
     } catch (error, stackTrace) {
       if (kDebugMode) {
-        debugPrint('[PushService] start failed: $error');
+        SafeDiagnostics.recordFailure(operation: 'push.start', error: error);
         debugPrintStack(stackTrace: stackTrace, maxFrames: 8);
       }
     }
@@ -264,7 +292,10 @@ class PushService {
       await (repository ?? const PushRepositoryImpl()).unregisterToken(token);
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PushService] unregister failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'push.unregister',
+          error: error,
+        );
       }
     }
   }
@@ -324,7 +355,7 @@ class PushService {
       await adoptGrantedPush(repository);
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PushService] enable failed: $error');
+        SafeDiagnostics.recordFailure(operation: 'push.enable', error: error);
       }
     }
   }
@@ -347,7 +378,10 @@ class PushService {
       await repository.setPreferences(pushEnabled: true);
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PushService] push adoption failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'push.adopt_permission',
+          error: error,
+        );
       }
     }
   }
@@ -366,20 +400,12 @@ class PushService {
       return true;
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PushService] register failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'push.register_token',
+          error: error,
+        );
       }
       return false;
     }
   }
-}
-
-/// The version of the build, sent with the token.
-///
-/// It answers the question "which build registered this token", which is the
-/// first question when a customer says the notifications do not arrive. Keep
-/// it in step with the version in pubspec.yaml.
-class AppVersion {
-  AppVersion._();
-
-  static const String current = '1.0.0';
 }

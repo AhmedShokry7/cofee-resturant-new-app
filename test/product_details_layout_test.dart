@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/theme/theme_class.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/features/branch/data/model/branch_model.dart';
 import 'package:new_coffee/features/branch/data/repositories/branch_repository.dart';
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
@@ -14,6 +17,8 @@ import 'package:new_coffee/features/bundles/presentation/views/bundle_details_pa
 import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/features/design/data/design_applier.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/favorites/data/repositories/favorite_repository.dart';
 import 'package:new_coffee/features/favorites/presentation/manager/favorites/favorites_cubit.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
@@ -69,6 +74,9 @@ Future<_Page> _pumpReadyDetails(
   WidgetTester tester,
   ProductModel product, {
   CatalogRepository? catalog,
+  TextDirection textDirection = TextDirection.ltr,
+  DesignPreset preset = DesignPreset.classic,
+  Object? heroTag,
 }) async {
   SharedPreferences.setMockInitialValues({});
   await _setSurface(tester);
@@ -78,16 +86,24 @@ Future<_Page> _pumpReadyDetails(
     catalogRepository: MockProductRepository(),
   );
   final branch = BranchCubit(repository: _FakeBranchRepository());
+  final design = DesignCubit(
+    repository: FakeDesignRepository(
+      PublishedDesign(theme: PublishedTheme(preset: preset)),
+    ),
+  );
+  await design.initialLoad;
   addTearDown(favorites.close);
   addTearDown(cart.close);
   addTearDown(branch.close);
+  addTearDown(design.close);
 
   await tester.pumpWidget(
     // الصفحة تقرأ طبقتها المنشورة من DesignCubit، والاختبار يزوّدها
     // بمستودع زائف يجيب بلا مستند فترسم أصلها.
-    BlocProvider<DesignCubit>(
-      create: (context) => DesignCubit(repository: FakeDesignRepository()),
+    BlocProvider<DesignCubit>.value(
+      value: design,
       child: MaterialApp(
+        theme: ThemeClass.light(preset: preset),
         home: MultiBlocProvider(
           providers: [
             BlocProvider.value(value: branch),
@@ -97,7 +113,10 @@ Future<_Page> _pumpReadyDetails(
               value: catalog ?? MockProductRepository(),
             ),
           ],
-          child: ProductDetailsPage(product: product),
+          child: Directionality(
+            textDirection: textDirection,
+            child: ProductDetailsPage(product: product, heroTag: heroTag),
+          ),
         ),
       ),
     ),
@@ -149,7 +168,41 @@ class _PricedCatalog extends MockProductRepository {
   }
 }
 
+class _BilingualCatalog extends MockProductRepository {
+  _BilingualCatalog(this.product);
+
+  final ProductModel product;
+
+  @override
+  Future<ProductModel?> getById(String id, {String? branchId}) async =>
+      id == product.id ? product : super.getById(id, branchId: branchId);
+}
+
 void main() {
+  setUpAll(() async {
+    final font = FontLoader('IBM Plex Sans Arabic')
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Medium.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-SemiBold.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Bold.ttf'));
+    await font.load();
+    final icons = FontLoader('packages/hugeicons/HgiStrokeRounded')
+      ..addFont(
+        rootBundle.load(
+          'packages/hugeicons/lib/fonts/hugeicons-stroke-rounded.ttf',
+        ),
+      );
+    await icons.load();
+    final materialIcons = FontLoader('MaterialIcons')
+      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await materialIcons.load();
+  });
+
+  tearDown(() {
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    applyPublishedTheme(PublishedTheme.none);
+  });
+
   group('product details skeleton', () {
     testWidgets('mirrors the full-width image plus info column', (
       tester,
@@ -171,6 +224,99 @@ void main() {
   });
 
   group('product details layout', () {
+    testWidgets('captures the populated product under Classic and Modern', (
+      tester,
+    ) async {
+      AppLocale.instance.debugSet(AppLanguage.english);
+      final product = (await _firstProduct()).copyWith(
+        nameAr: 'إسبريسو',
+        nameEn: 'Espresso',
+        categoryAr: 'قهوة ساخنة',
+        categoryEn: 'Hot Coffee',
+        descriptionAr: 'جرعة إسبريسو غنية وقوية من حبوب طازجة مطحونة، تُقدّم مع رغوة ذهبية ناعمة.',
+        descriptionEn: 'A rich and bold single shot of pure espresso, made from freshly ground premium beans.',
+      );
+
+      for (final language in [AppLanguage.english, AppLanguage.arabic]) {
+        AppLocale.instance.debugSet(language);
+        for (final preset in [DesignPreset.classic, DesignPreset.modern]) {
+          applyPublishedTheme(PublishedTheme(preset: preset));
+          await _pumpReadyDetails(
+            tester,
+            product,
+            catalog: _BilingualCatalog(product),
+            preset: preset,
+            textDirection: language.isArabic
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+          );
+          await tester.runAsync(
+            () => precacheImage(
+              AssetImage(product.image),
+              tester.element(find.byType(ProductDetailsBody)),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await expectLater(
+            find.byType(Scaffold),
+            matchesGoldenFile(
+              'screenshots/product-details-${language.code}-${preset.key}.png',
+            ),
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+        }
+      }
+    });
+
+    testWidgets('the detail sheet follows the selected surface preset', (
+      tester,
+    ) async {
+      addTearDown(() => applyPublishedTheme(PublishedTheme.none));
+      final product = await _firstProduct();
+
+      for (final preset in [DesignPreset.classic, DesignPreset.modern]) {
+        applyPublishedTheme(PublishedTheme(preset: preset));
+        await _pumpReadyDetails(tester, product, preset: preset);
+
+        final sheet = tester.widget<Container>(
+          find.byKey(const ValueKey('product-details-sheet')),
+        );
+        final decoration = sheet.decoration! as BoxDecoration;
+        expect(
+          decoration.color,
+          preset == DesignPreset.modern
+              ? AppColor.modernCardSurface
+              : AppColor.cardSurfaceDefault,
+        );
+        expect(find.byType(QuantityStepper), findsOneWidget);
+        expect(find.byType(AnimatedAddToCartButton), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+
+    testWidgets('Modern receives the matching product image Hero tag', (
+      tester,
+    ) async {
+      final product = await _firstProduct();
+      final tag = Object();
+
+      await _pumpReadyDetails(
+        tester,
+        product,
+        preset: DesignPreset.modern,
+        heroTag: tag,
+      );
+      final hero = tester.widget<Hero>(
+        find.byWidgetPredicate(
+          (widget) => widget is Hero && identical(widget.tag, tag),
+        ),
+      );
+      expect(hero.tag, same(tag));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('image spans the full width below the header', (tester) async {
       final product = await _firstProduct();
       await _pumpReadyDetails(tester, product);
@@ -404,7 +550,6 @@ void main() {
         matching: find.byType(IconButton),
       );
       expect(buttons, findsNWidgets(2));
-
       final back = tester.getRect(buttons.first);
       final favourite = tester.getRect(buttons.last);
 

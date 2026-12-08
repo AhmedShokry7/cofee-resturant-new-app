@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -21,7 +22,7 @@ class HomeSearchBar extends StatelessWidget {
       button: true,
       label: S.searchHint,
       child: Material(
-        color: SearchPill.fill(),
+        color: SearchPill.fill(context),
         shape: SearchPill.shape(),
         child: InkWell(
           splashColor: AppColor.transparent,
@@ -35,13 +36,13 @@ class HomeSearchBar extends StatelessWidget {
             padding: SearchPill.padding(),
             child: Row(
               children: [
-                SearchPill.icon(),
+                SearchPill.icon(context),
                 SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     hintText ?? S.searchHint,
                     style: AppFonts.regular14(context)
-                        .copyWith(color: AppColor.greyColor),
+                        .copyWith(color: context.customerOnSurfaceVariant),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
