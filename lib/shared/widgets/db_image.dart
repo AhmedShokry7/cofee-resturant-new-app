@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/config/app_config.dart';
@@ -18,13 +19,15 @@ class DbImage extends StatelessWidget {
   const DbImage({
     super.key,
     required this.image,
-    this.fit = BoxFit.cover,
+    BoxFit fit = BoxFit.fill,
     this.alignment = Alignment.center,
     this.width,
     this.height,
+    this.memCacheWidth,
+    this.memCacheHeight,
     this.borderRadius,
     this.iconSize = 24,
-  });
+  }) : fit = BoxFit.fill;
 
   /// Raw value from the database column. May be a URL, an asset path, or
   /// null/empty when the row carries no picture.
@@ -35,24 +38,17 @@ class DbImage extends StatelessWidget {
   final Alignment alignment;
   final double? width;
   final double? height;
+
+  /// Decode dimensions for native/network image caches. These are kept
+  /// separate from layout dimensions so callers can size the bitmap without
+  /// changing the widget's constraints. Web's HTML image path ignores them.
+  final int? memCacheWidth;
+  final int? memCacheHeight;
   final BorderRadiusGeometry? borderRadius;
   final double iconSize;
 
-  /// The ways a picture can fill its space, with the names the database uses.
-  static BoxFit fitFromName(String? name) {
-    for (final fit in const <BoxFit>[
-      BoxFit.cover,
-      BoxFit.contain,
-      BoxFit.fill,
-      BoxFit.fitWidth,
-      BoxFit.fitHeight,
-      BoxFit.scaleDown,
-      BoxFit.none,
-    ]) {
-      if (fit.name == name) return fit;
-    }
-    return BoxFit.cover;
-  }
+  /// App-wide image presentation fills its allocated bounds.
+  static BoxFit fitFromName(String? name) => BoxFit.fill;
 
   /// The places a picture can sit in its space, with the names the database
   /// uses.
@@ -81,13 +77,33 @@ class DbImage extends StatelessWidget {
   /// pictures keep the cached, shimmered path on the web; every other host
   /// goes through the picture element instead.
   bool _isCorsFriendly(String url) =>
-      url.startsWith(AppConfig.supabaseUrl) ||
+      hasSameHttpOrigin(url, AppConfig.supabaseUrl) ||
       (AppConfig.supabaseReadUrl.isNotEmpty &&
-          url.startsWith(AppConfig.supabaseReadUrl));
+          hasSameHttpOrigin(url, AppConfig.supabaseReadUrl));
+
+  /// Checks the browser security origin rather than a textual URL prefix.
+  /// A hostname suffix such as `project.supabase.co.attacker.example` must not
+  /// be treated as the configured Supabase image host.
+  @visibleForTesting
+  static bool hasSameHttpOrigin(String candidateUrl, String configuredUrl) {
+    final candidate = Uri.tryParse(candidateUrl.trim());
+    final configured = Uri.tryParse(configuredUrl.trim());
+    if (candidate == null || configured == null) return false;
+
+    bool isHttpOrigin(Uri uri) =>
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.hasAuthority &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty;
+
+    if (!isHttpOrigin(candidate) || !isHttpOrigin(configured)) return false;
+    return candidate.origin.toLowerCase() == configured.origin.toLowerCase();
+  }
 
   @override
   Widget build(BuildContext context) {
     final url = image?.trim() ?? '';
+    const displayFit = BoxFit.fill;
     Widget content;
     if (url.isEmpty) {
       content = _UnavailableDbImage(iconSize: iconSize);
@@ -101,32 +117,40 @@ class DbImage extends StatelessWidget {
       content = _isCorsFriendly(url)
           ? DbCachedNetworkImage(
               url: url,
-              fit: fit,
+              fit: displayFit,
               alignment: alignment,
               width: width,
               height: height,
+              memCacheWidth: memCacheWidth,
+              memCacheHeight: memCacheHeight,
               iconSize: iconSize,
             )
           : DbNetworkImageImpl(
               url: url,
-              fit: fit,
+              fit: displayFit,
               alignment: alignment,
               width: width,
               height: height,
+              memCacheWidth: memCacheWidth,
+              memCacheHeight: memCacheHeight,
               iconSize: iconSize,
             );
     } else {
       content = Image.asset(
         url,
-        fit: fit,
+        fit: displayFit,
         width: width,
         height: height,
-        cacheWidth: (width != null && width!.isFinite && width! > 0)
-            ? width!.toInt()
-            : null,
-        cacheHeight: (height != null && height!.isFinite && height! > 0)
-            ? height!.toInt()
-            : null,
+        cacheWidth:
+            memCacheWidth ??
+            (width != null && width!.isFinite && width! > 0
+                ? width!.toInt()
+                : null),
+        cacheHeight:
+            memCacheHeight ??
+            (height != null && height!.isFinite && height! > 0
+                ? height!.toInt()
+                : null),
         errorBuilder: (context, error, stackTrace) =>
             _UnavailableDbImage(iconSize: iconSize),
       );

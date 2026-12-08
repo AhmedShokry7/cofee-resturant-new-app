@@ -126,7 +126,7 @@ class _CampaignSummaryDialog extends StatelessWidget {
                             color: AppColor.adminWarning,
                           ),
                         if (push.lastError != null)
-                          _DetailLine(label: push.lastError!),
+                          _DetailLine(label: S.notificationsDeliveryFailure),
                       ],
                     ),
                     const SizedBox(height: AppSizes.px10),

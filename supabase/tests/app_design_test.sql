@@ -4,17 +4,13 @@
 -- two permission codes that gate it, and the theme block a version-2 document
 -- carries.
 --
--- STATUS: 226 and 227 are applied to the linked project.
---   * Cases 16–23 (the theme block) were RUN on the linked database on
---     2026-11-04 through the Management API (`tools/sbquery.ps1`) and all
---     passed; a deliberately broken expectation was then substituted and did
---     raise `FAIL 17`, so the checks were shown to be live, not decorative.
---     That run carried the fixtures and the theme section only.
---   * Cases 1–15 have NOT been executed here: case 7 deletes a
---     `design.publish` row inside the transaction, and the API session role is
---     `postgres` without DELETE on `identity.role_permissions` (42501), so the
---     file aborts before any check. Run the whole file with `supabase db query
---     --linked -f` or psql, where the role is the service owner.
+-- STATUS: The complete fixture passed in the isolated PostgreSQL 17.12 replay
+-- on 2026-12-08. Its checks cover all cases 1–23, including role-gated draft
+-- and publish RPCs, schema-v3 validation, customer-visible bridge behavior,
+-- and version restore. The synthetic manager permission is removed and
+-- restored inside the transaction; all fixture writes roll back. Earlier
+-- hosted spot checks for cases 16–23 were run on 2026-11-04, but no current
+-- hosted schema or authorization verification is implied by the local replay.
 --
 -- Plain SQL, one transaction, every fixture rolled back at the end, and every
 -- call made as a real role with real JWT claims so the guard arms execute
@@ -33,7 +29,7 @@
 --   EDS  active staff, role `manager` → holds design.edit AND design.publish
 --        after 226. The edit-only case removes the publish row inside this
 --        transaction, so the gate is shown separately without inventing a role.
---   CAS  active staff, role `cashier` → holds neither code.
+--   CAS  active staff, role `cashier` on a synthetic branch → holds neither code.
 --   CUS  a signed-in customer: auth.users row only, no staff row.
 --   DOC  one valid document: home with a section inside the page root.
 --   BAD  documents that break one rule each: unknown page key, a repeated node
@@ -58,6 +54,16 @@ values
   ('ad600000-0000-4000-8000-000000000002', 'ad-cashier@test.local'),
   ('ad600000-0000-4000-8000-000000000003', 'ad-customer@test.local');
 
+insert into core.branches (id, brand_id, code, name_ar, name_en, address)
+values (
+  'ad620000-0000-4000-8000-000000000001',
+  '00000000-0000-4000-8000-000000000001',
+  'APP_DESIGN_TEST',
+  'فرع اختبار التصميم',
+  'App Design Test',
+  'Synthetic fixture'
+);
+
 insert into identity.staff_members (id, user_id, status, full_name, email)
 values
   ('ad610000-0000-4000-8000-000000000001', 'ad600000-0000-4000-8000-000000000001', 'active', 'AD Editor', 'ad-editor@test.local'),
@@ -68,7 +74,8 @@ select 'ad610000-0000-4000-8000-000000000001', r.id, null
 from identity.roles r where r.code = 'manager';
 
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select 'ad610000-0000-4000-8000-000000000002', r.id, null
+select 'ad610000-0000-4000-8000-000000000002', r.id,
+       'ad620000-0000-4000-8000-000000000001'
 from identity.roles r where r.code = 'cashier';
 
 -- ---------------------------------------------------------------------------
@@ -93,13 +100,13 @@ exception when others then
   perform set_config('test.ad_draft_save', 'RAISED:' || sqlstate || ':' || sqlerrm, true);
 end $$;
 
--- 2: a page key the phone cannot open is refused, and the draft from case 1 is
---    still the one stored.
+-- 2: a page key the app does not register is refused, and the draft from case
+--    1 is still the one stored.
 do $$
 declare v jsonb;
 begin
   select public.admin_save_app_design_draft(
-    '{"schema_version":1,"pages":[{"page":"checkout","root":{"id":"page-checkout","type":"page","visible":true,"properties":{},"children":[]}}]}'::jsonb
+    '{"schema_version":1,"pages":[{"page":"remote_widget","root":{"id":"page-remote-widget","type":"page","visible":true,"properties":{},"children":[]}}]}'::jsonb
   ) into v;
   perform set_config('test.ad_bad_page', coalesce(v::text, 'NULL'), true);
 exception when others then
@@ -161,6 +168,7 @@ declare v jsonb;
 begin
   select public.admin_publish_app_design(
     '{"schema_version":1,"pages":[{"page":"home","root":{"id":"page-home","type":"page","visible":true,"properties":{},"children":[{"id":"hero","type":"promo_banner","visible":true,"properties":{"bannerIndex":1},"children":[]}]}}]}'::jsonb,
+    'app-design-test',
     'افتتاحية الاختبار'
   ) into v;
   perform set_config('test.ad_publish', coalesce(v::text, 'NULL'), true);
@@ -171,17 +179,22 @@ end $$;
 -- 7: the same editor, now without the publish row, publishes again. The row is
 --    deleted inside this transaction only, so `design.publish` is shown to be a
 --    gate of its own rather than a second name for `design.edit`.
+reset role;
 delete from identity.role_permissions rp
  using identity.permissions p, identity.roles r
   where rp.role_id = r.id
     and r.code = 'manager'
+    and p.id = rp.permission_id
     and p.code = 'design.publish';
+
+set local role authenticated;
 
 do $$
 declare v jsonb;
 begin
   select public.admin_publish_app_design(
-    '{"schema_version":1,"pages":[{"page":"home","root":{"id":"page-home","type":"page","visible":true,"properties":{},"children":[]}}]}'::jsonb
+    '{"schema_version":1,"pages":[{"page":"home","root":{"id":"page-home","type":"page","visible":true,"properties":{},"children":[]}}]}'::jsonb,
+    'unauthorized-test', null
   ) into v;
   perform set_config('test.ad_publish_denied', coalesce(v::text, 'NULL'), true);
 exception when others then
@@ -201,17 +214,31 @@ exception when others then
   perform set_config('test.ad_draft_after', 'RAISED:' || sqlstate || ':' || sqlerrm, true);
 end $$;
 
+reset role;
+insert into identity.role_permissions (role_id, permission_id)
+select r.id, p.id
+  from identity.roles r
+  join identity.permissions p on p.code = 'design.publish'
+ where r.code = 'manager'
+on conflict do nothing;
+select set_config('request.jwt.claims',
+  '{"sub":"ad600000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+set local role authenticated;
+
 -- 8: publish one more version, then roll the first back. Numbers must grow.
 do $$
 declare v jsonb;
 begin
   select public.admin_publish_app_design(
-    '{"schema_version":1,"pages":[{"page":"categories","root":{"id":"page-categories","type":"page","visible":true,"properties":{},"children":[]}}]}'::jsonb
+    '{"schema_version":1,"pages":[{"page":"categories","root":{"id":"page-categories","type":"page","visible":true,"properties":{},"children":[]}}]}'::jsonb,
+    'second-test', null
   ) into v;
   perform set_config('test.ad_publish_2', coalesce(v::text, 'NULL'), true);
 exception when others then
   perform set_config('test.ad_publish_2', 'RAISED:' || sqlstate || ':' || sqlerrm, true);
 end $$;
+
+reset role;
 
 do $$
 declare v jsonb;
@@ -221,6 +248,8 @@ begin
    where x.note = 'افتتاحية الاختبار';
   perform set_config('test.ad_first_id', v ->> 'id', true);
 end $$;
+
+set local role authenticated;
 
 do $$
 declare v jsonb;
@@ -292,7 +321,8 @@ do $$
 declare v jsonb;
 begin
   select public.admin_publish_app_design(
-    '{"schema_version":1,"pages":[{"page":"home","root":{"id":"x","type":"page","visible":true,"properties":{},"children":[]}}]}'::jsonb
+    '{"schema_version":1,"pages":[{"page":"home","root":{"id":"x","type":"page","visible":true,"properties":{},"children":[]}}]}'::jsonb,
+    'anon-test', null
   ) into v;
   perform set_config('test.ad_anon_publish', coalesce(v::text, 'NULL'), true);
 exception when others then
@@ -431,6 +461,8 @@ end $$;
 -- 7 / 7b. design.publish refused while design.edit still worked: two gates, and
 --         the published row kept the document from case 6.
 -- ---------------------------------------------------------------------------
+reset role;
+
 do $$
 declare
   answer text;
@@ -504,6 +536,8 @@ begin
       current_setting('test.ad_restore_missing');
   end if;
 end $$;
+
+reset role;
 
 -- ---------------------------------------------------------------------------
 -- 10. The list is metadata newest-first and carries no documents: the panel
@@ -663,12 +697,12 @@ exception when others then
   perform set_config('test.adt_theme_on_v1', 'RAISED:' || sqlstate || ':' || sqlerrm, true);
 end $$;
 
--- 20: a document from a builder newer than this database.
+-- 20: schema versions beyond the supported v3 contract are refused.
 do $$
 declare v jsonb;
 begin
   select public.admin_save_app_design_draft(
-    '{"schema_version":3,"pages":[{"page":"home","root":{"id":"page-home","type":"page","visible":true,"properties":{},"children":[]}}]}'::jsonb
+    '{"schema_version":4,"pages":[{"page":"home","root":{"id":"page-home","type":"page","visible":true,"properties":{},"children":[]}}]}'::jsonb
   ) into v;
   perform set_config('test.adt_v3', coalesce(v::text, 'NULL'), true);
 exception when others then
@@ -723,6 +757,8 @@ exception when others then
   perform set_config('test.adt_empty_theme', 'RAISED:' || sqlstate || ':' || sqlerrm, true);
 end $$;
 
+reset role;
+
 do $$
 declare
   answer text;
@@ -754,7 +790,7 @@ begin
 
   answer := current_setting('test.adt_v3');
   if left(answer, 6) <> 'RAISED' or answer not like '%schema_version%' then
-    raise exception 'FAIL 20: a version-3 document answered %', answer;
+    raise exception 'FAIL 20: an unsupported schema version answered %', answer;
   end if;
 
   answer := current_setting('test.adt_unknown_key');

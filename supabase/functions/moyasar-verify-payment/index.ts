@@ -28,9 +28,25 @@ export function monotonicPaymentStatus(
   nextStatus: unknown,
 ): "captured" | "failed" | "pending" {
   const current = normalizedStatus(nextStatus);
-  return priorStatus === "captured" && current !== "captured"
-    ? "captured"
-    : current;
+  const prior = normalizedStatus(priorStatus);
+  if (prior === "captured") return "captured";
+  if (prior === "failed" && current === "pending") return "failed";
+  return current;
+}
+
+export function intentStatusUpdatePath(
+  paymentId: string,
+  nextStatus: "captured" | "failed" | "pending",
+): string {
+  // Pending responses may update only pending rows. Failed and captured
+  // responses may advance pending/failed rows, never captured/finalized rows.
+  const allowedCurrentStatus = nextStatus === "pending"
+    ? "(pending)"
+    : "(pending,failed)";
+  return `/moyasar_checkout_intents?payment_id=eq.${
+    encodeURIComponent(paymentId)
+  }` +
+    `&status=in.${allowedCurrentStatus}`;
 }
 
 export function paymentMatchesTransaction(
@@ -65,11 +81,15 @@ export async function handleRequest(req: Request): Promise<Response> {
   // prefer the intent, including after that transaction exists, so callers
   // receive the finalized order and can finish the UI flow.
   const intents = await serviceFetch(
-    `/moyasar_checkout_intents?select=payment_id,user_id,amount,currency_code,status,order_id&payment_id=eq.${encodeURIComponent(paymentId)}&limit=1`,
+    `/moyasar_checkout_intents?select=payment_id,user_id,amount,currency_code,status,order_id&payment_id=eq.${
+      encodeURIComponent(paymentId)
+    }&limit=1`,
   );
   const intent: any = Array.isArray(intents) ? intents[0] : null;
   const rows = intent ? [] : await serviceFetch(
-    `/payment_transactions?select=id,order_id,subscription_id,status,amount,currency_code,provider_reference&provider=eq.moyasar&provider_reference=eq.${encodeURIComponent(paymentId)}&limit=1`,
+    `/payment_transactions?select=id,order_id,subscription_id,status,amount,currency_code,provider_reference&provider=eq.moyasar&provider_reference=eq.${
+      encodeURIComponent(paymentId)
+    }&limit=1`,
   );
   const tx = Array.isArray(rows) ? rows[0] : null;
   if (!intent && !tx) return json({ error: "Payment not found" }, 404);
@@ -116,6 +136,37 @@ export async function handleRequest(req: Request): Promise<Response> {
     );
   }
 
+  // An automatic compensation already owns this captured intent. Never retry
+  // order finalization or issue another refund while its provider result is
+  // unresolved. A later verification or refund webhook can settle it.
+  if (intent?.status === "refunding") {
+    const expectedRefundMinor = amountInMinorUnits(
+      intent.amount,
+      String(intent.currency_code ?? ""),
+    );
+    const fullRefundConfirmed = expectedRefundMinor > 0 &&
+      Number(payment?.refunded ?? 0) >= expectedRefundMinor;
+    if (fullRefundConfirmed) {
+      try {
+        await serviceFetch("/rpc/complete_moyasar_checkout_refund", {
+          method: "POST",
+          body: JSON.stringify({ p_payment_id: paymentId }),
+        });
+        return json({
+          paymentId,
+          status: "refunded",
+          verified: false,
+          orderPaymentStatus: "failed",
+          finalizedOrder: null,
+          savedCardStatus: "not_requested",
+        });
+      } catch {
+        return json({ error: "Refund confirmation is pending" }, 503);
+      }
+    }
+    return json({ error: "Refund confirmation is pending" }, 503);
+  }
+
   // A delayed verification request must never turn an already captured
   // transaction back into pending/failed. Refunds have their own ledger and
   // must not be represented by regressing the original payment.
@@ -135,7 +186,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (intent) {
       if (intent.status !== "finalized") {
         await serviceFetch(
-          `/moyasar_checkout_intents?payment_id=eq.${encodeURIComponent(paymentId)}&status=neq.finalized`,
+          intentStatusUpdatePath(paymentId, status),
           {
             method: "PATCH",
             body: JSON.stringify({ status, updated_at: now }),
@@ -190,7 +241,9 @@ export async function handleRequest(req: Request): Promise<Response> {
       // status read is unavailable, do not risk refunding a committed order.
       try {
         const latestRows = await serviceFetch(
-          `/moyasar_checkout_intents?select=status,order_id&payment_id=eq.${encodeURIComponent(paymentId)}&limit=1`,
+          `/moyasar_checkout_intents?select=status,order_id&payment_id=eq.${
+            encodeURIComponent(paymentId)
+          }&limit=1`,
         );
         const latest = Array.isArray(latestRows) ? latestRows[0] : null;
         if (latest?.status === "finalized" && latest.order_id) {
@@ -198,18 +251,27 @@ export async function handleRequest(req: Request): Promise<Response> {
             p_payment_id: paymentId,
           });
         } else if (latest?.status === "captured" && !latest.order_id) {
+          const claimed = await serviceFetch(
+            "/rpc/claim_moyasar_checkout_refund",
+            {
+              method: "POST",
+              body: JSON.stringify({ p_payment_id: paymentId }),
+            },
+          );
+          if (claimed !== true) {
+            return json({
+              error: "Payment captured; checkout confirmation is being retried",
+            }, 503);
+          }
           const refund = await moyasarApiRequest(
             `payments/${encodeURIComponent(paymentId)}/refund`,
             { method: "POST", body: JSON.stringify({}) },
           );
           if (Number(refund?.refunded ?? 0) >= Number(payment?.amount ?? 0)) {
-            await serviceFetch(
-              `/moyasar_checkout_intents?payment_id=eq.${encodeURIComponent(paymentId)}`,
-              {
-                method: "PATCH",
-                body: JSON.stringify({ status: "refunded", updated_at: now }),
-              },
-            );
+            await serviceFetch("/rpc/complete_moyasar_checkout_refund", {
+              method: "POST",
+              body: JSON.stringify({ p_payment_id: paymentId }),
+            });
             return json({
               paymentId,
               status: "refunded",
@@ -229,9 +291,9 @@ export async function handleRequest(req: Request): Promise<Response> {
         }, 503);
       }
     } else {
-    return json({
-      error: "Payment recorded by provider; local confirmation pending",
-    }, 503);
+      return json({
+        error: "Payment recorded by provider; local confirmation pending",
+      }, 503);
     }
   }
   // Saving a reusable token is an optional post-payment step. It must never

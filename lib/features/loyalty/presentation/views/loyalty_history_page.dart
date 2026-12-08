@@ -12,6 +12,8 @@ import 'package:new_coffee/features/loyalty/data/model/loyalty_transaction.dart'
 import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty_cubit.dart';
 import 'package:new_coffee/shared/widgets/empty_state.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 class LoyaltyHistoryPage extends StatelessWidget {
   const LoyaltyHistoryPage({super.key});
@@ -89,11 +91,14 @@ class _HistoryEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final earned = transaction.points >= 0;
+    final theme = context.maybeRead<DesignCubit>()?.state.theme;
+    final radiusFactor = theme?.radiusScale.factor ?? 1;
+    final spacingFactor = theme?.spacingScale.factor ?? 1;
     return Container(
-      padding: EdgeInsets.all(AppSpacing.md),
+      padding: EdgeInsets.all(AppSpacing.md * spacingFactor),
       decoration: BoxDecoration(
         color: AppColor.cardSurface,
-        borderRadius: BorderRadius.circular(AppRadius.r16),
+        borderRadius: BorderRadius.circular(AppRadius.r16 * radiusFactor),
         border: Border.all(color: AppColor.borderColor),
       ),
       child: Row(
@@ -104,20 +109,20 @@ class _HistoryEntry extends StatelessWidget {
             decoration: BoxDecoration(
               color: (earned ? AppColor.greenColor : AppColor.primaryColor)
                   .withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(AppRadius.r12),
+              borderRadius: BorderRadius.circular(AppRadius.r12 * radiusFactor),
             ),
             child: Icon(
               earned ? AppIcons.arrowUp : AppIcons.arrowDown,
               color: earned ? AppColor.greenColor : AppColor.primaryColor,
             ),
           ),
-          SizedBox(width: AppSpacing.md),
+          SizedBox(width: AppSpacing.md * spacingFactor),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(transaction.title, style: AppFonts.medium14(context)),
-                SizedBox(height: AppSpacing.xs),
+                SizedBox(height: AppSpacing.xs * spacingFactor),
                 Text(
                   _formatWhen(transaction.date),
                   style: AppFonts.regular12(context)
@@ -126,7 +131,7 @@ class _HistoryEntry extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(width: AppSpacing.sm),
+          SizedBox(width: AppSpacing.sm * spacingFactor),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisSize: MainAxisSize.min,
@@ -138,7 +143,7 @@ class _HistoryEntry extends StatelessWidget {
                 ),
               ),
               if (transaction.balanceAfter != null) ...[
-                SizedBox(height: AppSpacing.xs),
+                SizedBox(height: AppSpacing.xs * spacingFactor),
                 Text(
                   '${S.yourBalance}: ${S.points(transaction.balanceAfter!)}',
                   style: AppFonts.regular12(context)

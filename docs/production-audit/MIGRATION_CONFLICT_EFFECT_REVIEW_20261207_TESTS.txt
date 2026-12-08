@@ -1,0 +1,35 @@
+Migration conflict effect verification — 2026-12-07
+Snapshot: saved read-only Supabase catalog export; no live query performed.
+Schema review SHA-256: C40481ADDF9C9A65B47F5DC77550BE60149BBB889F508478D8AB6706C0520BFA
+Command: .\tools\verify_migration_conflict_effects.ps1 -SnapshotDirectory <private-2026-12-07-snapshot>
+
+PASS review local source exists: 20261124093858
+PASS review snapshot hash matches: 20261124093858
+PASS reviewed source hash matches: 20261124093858
+PASS review local source exists: 20261202090443
+PASS review snapshot hash matches: 20261202090443
+PASS reviewed source hash matches: 20261202090443
+PASS review local source exists: 20261202090552
+PASS review snapshot hash matches: 20261202090552
+PASS reviewed source hash matches: 20261202090552
+PASS review local source exists: 20261202090637
+PASS review snapshot hash matches: 20261202090637
+PASS reviewed source hash matches: 20261202090637
+PASS financial migration contains six API-role revocations
+PASS all six financial helper signatures exist in snapshot
+PASS all six financial helpers revoke PUBLIC execute in snapshot
+PASS no direct anon/authenticated ALL grants on financial helpers
+PASS assistant access routine body matches local migration
+PASS assistant access routine revokes PUBLIC
+PASS assistant access routine grants authenticated execution
+PASS conversation table exists with RLS enabled
+PASS conversation table has four expected constraints
+PASS conversation table has primary and owner-update indexes
+PASS conversation table has no direct row policies
+PASS conversation base table has no anon/authenticated grants
+PASS conversation list function body matches local migration
+PASS conversation save final body matches task-trace migration
+PASS conversation save function body was superseded after initial migration
+PASS conversation list function grants authenticated execution
+PASS conversation save function grants authenticated execution
+Catalog conflict review complete. Results are snapshot-based and do not reconcile ledger names or authorize migration writes.

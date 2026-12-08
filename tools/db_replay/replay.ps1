@@ -4,10 +4,10 @@ param(
   [string]$PgBin = "$env:LOCALAPPDATA\Temp\opencode\pg\pgsql\bin",
   [string]$WorkDir = "$env:LOCALAPPDATA\Temp\opencode\db_replay",
   [int]$Port = 55441,
-  # The seed folder is gone: the demo catalogue was removed (136) and the
-  # reference data became a migration (137). The step stays for the case
-  # where a seed folder is added again.
-  [bool]$IncludeSeed = $true
+  # The canonical replay validates the clean install and its schema assertions
+  # require the demo catalogue to stay empty. Opt in only for explicit seed
+  # behavior checks.
+  [bool]$IncludeSeed = $false
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,7 +44,7 @@ Write-Host "== start =="
 $outLog = Join-Path $WorkDir 'postgres.out.log'
 $errLog = Join-Path $WorkDir 'postgres.err.log'
 Start-Process -FilePath (Join-Path $PgBin 'postgres.exe') `
-  -ArgumentList @('-D', $dataDir, '-p', "$Port", '-c', 'wal_level=logical', '-c', 'listen_addresses=127.0.0.1') `
+  -ArgumentList @('-D', "`"$dataDir`"", '-p', "$Port", '-c', 'wal_level=logical', '-c', 'listen_addresses=127.0.0.1') `
   -RedirectStandardOutput $outLog -RedirectStandardError $errLog -WindowStyle Hidden | Out-Null
 $ready = $false
 for ($i = 0; $i -lt 90; $i++) {
@@ -63,12 +63,14 @@ function Add-Line([string]$Text) {
   Write-Host $Text
 }
 
-function Invoke-Script([string]$File, [string]$Label) {
+function Invoke-Script([string]$File, [string]$Label, [bool]$SingleTransaction = $false) {
   # psql writes its notices to stderr. Redirected, they become error records,
   # and the script stops on the first notice, so the preference is relaxed
   # around the call and the exit code decides whether the file worked.
   $previous = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
+  $transactionArgs = @()
+  if ($SingleTransaction) { $transactionArgs = @('-1') }
 
   # pg_cron cannot be installed on a vanilla PostgreSQL, and the platform
   # provides it on Supabase. The statement is neutralised for the replay; the
@@ -79,9 +81,9 @@ function Invoke-Script([string]$File, [string]$Label) {
     $text = $text -replace 'create extension if not exists pg_cron;', '-- create extension if not exists pg_cron;  -- not installable in the isolated harness'
     $staged = Join-Path $WorkDir ([System.IO.Path]::GetFileName($File))
     [System.IO.File]::WriteAllText($staged, $text)
-    $out = & $psql -v ON_ERROR_STOP=1 -d postgres -f $staged 2>&1
+    $out = & $psql @transactionArgs -v ON_ERROR_STOP=1 -d postgres -f $staged 2>&1
   } else {
-    $out = & $psql -v ON_ERROR_STOP=1 -d postgres -f $File 2>&1
+    $out = & $psql @transactionArgs -v ON_ERROR_STOP=1 -d postgres -f $File 2>&1
   }
   $code = $LASTEXITCODE
   $ErrorActionPreference = $previous
@@ -92,18 +94,24 @@ function Invoke-Script([string]$File, [string]$Label) {
   } else {
     Add-Line "ok   $Label"
   }
+  return ($code -eq 0)
 }
 
 try {
   Write-Host "== bootstrap =="
-  Invoke-Script (Join-Path $PSScriptRoot 'bootstrap.sql') 'bootstrap'
+  if (-not (Invoke-Script (Join-Path $PSScriptRoot 'bootstrap.sql') 'bootstrap')) {
+    Add-Line "STOP replay because the isolated database bootstrap failed."
+    Add-Line "Failures: $failures"
+    $lines | Out-File -FilePath $report -Encoding utf8
+    exit 1
+  }
   # ---------------------------------------------------------------------------
   # The chain, in the order the Supabase CLI applies it: the numeric prefix
   # decides, and a file whose name does not start with digits is skipped.
   # ---------------------------------------------------------------------------
   $files = Get-ChildItem -LiteralPath $migrations -Filter '*.sql' | Where-Object {
     $_.Name -match '^([0-9]+)_(.*)\.sql$'
-  } | Sort-Object { [int]($_.Name -replace '^([0-9]+)_.*$', '$1') }, { $_.Name }
+  } | Sort-Object { [long]($_.Name -replace '^([0-9]+)_.*$', '$1') }, { $_.Name }
 
   $skipped = Get-ChildItem -LiteralPath $migrations -Filter '*.sql' | Where-Object {
     $_.Name -notmatch '^([0-9]+)_(.*)\.sql$'
@@ -117,19 +125,44 @@ try {
   $duplicates = $files | Group-Object { $_.Name -replace '^([0-9]+)_.*$', '$1' } |
     Where-Object { $_.Count -gt 1 }
   if ($duplicates) {
-    $failures++
     foreach ($group in $duplicates) {
+      $failures++
       Add-Line "FAIL duplicate migration version $($group.Name): $($group.Group.Name -join ', ')"
     }
+    Add-Line "Replay stopped before applying migrations because duplicate versions make the chain ambiguous."
+    Add-Line "Failures: $failures"
+    $lines | Out-File -FilePath $report -Encoding utf8
+    exit 1
   } else {
     Add-Line "ok   every migration version is used once"
   }
   Add-Line ""
 
+  $chainFailed = $false
   foreach ($file in $files) {
-    Invoke-Script $file.FullName $file.Name
+    if ($file.Name -eq '20261124104637_phase13_isolated_test_tax_snapshots.sql') {
+      # This migration deliberately adds a synthetic seller profile for the
+      # isolated Phase 1.3 payment tests and references its dedicated test
+      # branch. Recreate that fixture only in this disposable database.
+      if (-not (Invoke-Script (Join-Path $PSScriptRoot 'phase13_test_branch_fixture.sql') 'fixture/phase13_test_branch')) {
+        $chainFailed = $true
+        Add-Line "STOP before $($file.Name); isolated Phase 1.3 branch fixture failed."
+        break
+      }
+    }
+    if (-not (Invoke-Script $file.FullName $file.Name -SingleTransaction $true)) {
+      $chainFailed = $true
+      Add-Line "STOP migration chain after $($file.Name); later migrations and assertions were not run."
+      break
+    }
     $version = $file.Name -replace '^([0-9]+)_.*$', '$1'
     & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
+  }
+
+  if ($chainFailed) {
+    Add-Line "Failures: $failures"
+    $lines | Out-File -FilePath $report -Encoding utf8
+    exit 1
   }
   Add-Line ""
   Add-Line "Skipped by the CLI (the name does not match ^([0-9]+)_(.*).sql$):"
@@ -153,25 +186,176 @@ try {
   $out = & $psql -v ON_ERROR_STOP=1 -v "applied=$($files.Count)" -d postgres -f (Join-Path $PSScriptRoot 'assertions.sql') 2>&1
   $ErrorActionPreference = $previous
   $out | ForEach-Object { Add-Line "     $_" }
-  if ($LASTEXITCODE -ne 0) { $failures++ }
+  $assertionFailures = @($out | ForEach-Object { "$($_)" } | Where-Object {
+    $_.Trim() -eq 'FAIL'
+  })
+  if ($LASTEXITCODE -ne 0 -or $assertionFailures.Count -gt 0) {
+    $failures++
+    Add-Line "FAIL schema assertions: $($assertionFailures.Count) reported FAIL rows; psql exit $LASTEXITCODE"
+  }
 
   Add-Line ""
   Add-Line "== the behaviour tests =="
-  $testFiles = @('cancel_order_test.sql')
+  $testFiles = @(
+    'app_settings_rpc_only_access_test.sql',
+    'app_design_test.sql',
+    'app_design_version_history_pagination_test.sql',
+    'dynamic_theme_engine_v3_contract_test.sql',
+    'dynamic_theme_min_app_version_test.sql',
+    'design_theme_screen_override_test.sql',
+    'app_design_theme_presets_contract_test.sql',
+    'app_design_theme_presets_behavior_test.sql',
+    'modern_theme_owner_approval_runtime_test.sql',
+    'theme_version_restore_runtime_test.sql',
+    'avatars_staff_signed_read_test.sql',
+    'invoice_documents_security_test.sql',
+    'admin_content_view_authenticated_dml_test.sql',
+    'admin_notification_error_redaction_test.sql',
+    'marketing_event_capture_recovery_test.sql',
+    'delivery_status_authorization_contract_test.sql',
+    'customer_websites_admin_read_test.sql',
+    'assistant_memory_privacy_runtime_test.sql',
+    'trigger_function_grants_test.sql',
+    'moyasar_checkout_finalization_test.sql',
+    'moyasar_checkout_refund_claim_test.sql',
+    'customer_staff_separation_test.sql',
+    'admin_ai_execution_receipt_test.sql',
+    'admin_assistant_scoped_reads_test.sql',
+    'update_order_status_authorization_test.sql',
+    'set_default_address_test.sql',
+    'replay_catchup_test.sql',
+    'admin_customer_details_guard_test.sql',
+    'admin_customer_details_order_context_test.sql',
+    'admin_provisioning_test.sql',
+    'admin_scope_and_write_guards_test.sql',
+    'revenue_target_direct_write_policy_test.sql',
+    'admin_hr_dashboard_headcount_permission_test.sql',
+    'admin_dashboard_metrics_test.sql',
+    'trusted_rate_limit_enforcement_test.sql',
+    'trusted_rate_limit_enforcement_runtime_test.sql',
+    'catalog_search_rate_limit_boundary_test.sql',
+    'catalog_search_rate_limit_behavior_test.sql',
+    'coupon_redemption_serialization_test.sql',
+    'coupon_redemptions_branch_scope_test.sql',
+    'admin_orders_branch_scope_test.sql',
+    'customer_product_subscription_authorization_runtime_test.sql',
+    'cancel_order_test.sql'
+  )
   foreach ($testFile in $testFiles) {
     $testPath = Join-Path $repo "supabase\tests\$testFile"
-    if (-not (Test-Path $testPath)) { continue }
+    if (-not (Test-Path -LiteralPath $testPath -PathType Leaf)) {
+      $failures++
+      Add-Line "FAIL missing behavior test: supabase/tests/$testFile"
+      continue
+    }
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     $out = & $psql -v ON_ERROR_STOP=1 -d postgres -f $testPath 2>&1
+    $testFailures = @($out | ForEach-Object { "$_" } | Where-Object {
+      $_.Trim() -match '^FAIL(:|$)'
+    })
     $ErrorActionPreference = $previous
-    if ($LASTEXITCODE -ne 0) {
+    if ($LASTEXITCODE -ne 0 -or $testFailures.Count -gt 0) {
       $failures++
       Add-Line "FAIL tests/$testFile"
-      $out | Select-Object -Last 12 | ForEach-Object { Add-Line "     $_" }
+      if ($testFailures.Count -gt 0) {
+        $testFailures | ForEach-Object { Add-Line "     $_" }
+      } else {
+        $out | Select-Object -Last 12 | ForEach-Object { Add-Line "     $_" }
+      }
     } else {
       Add-Line "ok   tests/$testFile"
     }
+  }
+
+  Add-Line ""
+  Add-Line "== multi-session transaction tests =="
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  $concurrencyFailed = $false
+  try {
+    $out = & (Join-Path $PSScriptRoot 'coupon_concurrency_test.ps1') -PgBin $PgBin -WorkDir $WorkDir -Port $Port 2>&1
+    if (-not $?) { $concurrencyFailed = $true }
+  } catch {
+    $concurrencyFailed = $true
+    $out = @($_.Exception.Message)
+  }
+  $ErrorActionPreference = $previous
+  if ($concurrencyFailed) {
+    $failures++
+    Add-Line "FAIL coupon concurrency behavior"
+    $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
+  } else {
+    Add-Line "ok   coupon concurrency behavior"
+    $out | ForEach-Object { Add-Line "     $_" }
+  }
+
+  $paymentConcurrencyFailed = $false
+  try {
+    $out = & (Join-Path $PSScriptRoot 'payment_finalization_concurrency_test.ps1') -PgBin $PgBin -WorkDir $WorkDir -Port $Port 2>&1
+    if (-not $?) { $paymentConcurrencyFailed = $true }
+  } catch {
+    $paymentConcurrencyFailed = $true
+    $out = @($_.Exception.Message)
+  }
+  if ($paymentConcurrencyFailed) {
+    $failures++
+    Add-Line "FAIL payment finalization concurrency behavior"
+    $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
+  } else {
+    Add-Line "ok   payment finalization concurrency behavior"
+    $out | ForEach-Object { Add-Line "     $_" }
+  }
+
+  $loyaltyConcurrencyFailed = $false
+  try {
+    $out = & (Join-Path $PSScriptRoot 'loyalty_redemption_concurrency_test.ps1') -PgBin $PgBin -WorkDir $WorkDir -Port $Port 2>&1
+    if (-not $?) { $loyaltyConcurrencyFailed = $true }
+  } catch {
+    $loyaltyConcurrencyFailed = $true
+    $out = @($_.Exception.Message)
+  }
+  if ($loyaltyConcurrencyFailed) {
+    $failures++
+    Add-Line "FAIL loyalty redemption concurrency behavior"
+    $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
+  } else {
+    Add-Line "ok   loyalty redemption concurrency behavior"
+    $out | ForEach-Object { Add-Line "     $_" }
+  }
+
+  $designConcurrencyFailed = $false
+  try {
+    $out = & (Join-Path $PSScriptRoot 'design_publish_concurrency_test.ps1') -PgBin $PgBin -WorkDir $WorkDir -Port $Port 2>&1
+    if (-not $?) { $designConcurrencyFailed = $true }
+  } catch {
+    $designConcurrencyFailed = $true
+    $out = @($_.Exception.Message)
+  }
+  if ($designConcurrencyFailed) {
+    $failures++
+    Add-Line "FAIL Theme Studio publish and approval concurrency behavior"
+    $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
+  } else {
+    Add-Line "ok   Theme Studio publish and approval concurrency behavior"
+    $out | ForEach-Object { Add-Line "     $_" }
+  }
+
+  $checkoutRefundConcurrencyFailed = $false
+  try {
+    $out = & (Join-Path $PSScriptRoot 'checkout_refund_claim_concurrency_test.ps1') -PgBin $PgBin -WorkDir $WorkDir -Port $Port 2>&1
+    if (-not $?) { $checkoutRefundConcurrencyFailed = $true }
+  } catch {
+    $checkoutRefundConcurrencyFailed = $true
+    $out = @($_.Exception.Message)
+  }
+  if ($checkoutRefundConcurrencyFailed) {
+    $failures++
+    Add-Line "FAIL checkout refund and finalization concurrency behavior"
+    $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
+  } else {
+    Add-Line "ok   checkout refund and finalization concurrency behavior"
+    $out | ForEach-Object { Add-Line "     $_" }
   }
 
   Add-Line ""

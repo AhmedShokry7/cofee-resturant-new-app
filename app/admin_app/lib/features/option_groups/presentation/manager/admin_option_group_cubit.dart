@@ -46,6 +46,7 @@ class AdminOptionGroupCubit extends Cubit<AdminOptionGroupState> {
   final CatalogData _catalog;
 
   Future<void> load() async {
+    if (isClosed) return;
     emit(
       state.copyWith(status: AdminOptionGroupStatus.loading, clearError: true),
     );
@@ -55,7 +56,9 @@ class AdminOptionGroupCubit extends Cubit<AdminOptionGroupState> {
       final groupsFuture = _loadGroups();
       final catalogFuture = _catalog.loadCatalog();
       final groups = await groupsFuture;
+      if (isClosed) return;
       final snapshot = await catalogFuture;
+      if (isClosed) return;
       emit(
         state.copyWith(
           status: AdminOptionGroupStatus.ready,
@@ -66,6 +69,7 @@ class AdminOptionGroupCubit extends Cubit<AdminOptionGroupState> {
         ),
       );
     } catch (error) {
+      if (isClosed) return;
       emit(
         state.copyWith(
           status: AdminOptionGroupStatus.failure,
@@ -76,7 +80,9 @@ class AdminOptionGroupCubit extends Cubit<AdminOptionGroupState> {
   }
 
   Future<AdminOptionGroup> createGroup(AdminOptionGroup group) async {
+    if (isClosed) return group;
     final created = await _createGroup(group);
+    if (isClosed) return created;
     emit(
       state.copyWith(
         groups: <AdminOptionGroup>[...state.groups, created],
@@ -87,7 +93,9 @@ class AdminOptionGroupCubit extends Cubit<AdminOptionGroupState> {
   }
 
   Future<void> updateGroup(AdminOptionGroup group) async {
+    if (isClosed) return;
     final updated = await _updateGroup(group);
+    if (isClosed) return;
     emit(
       state.copyWith(
         groups: state.groups
@@ -99,7 +107,9 @@ class AdminOptionGroupCubit extends Cubit<AdminOptionGroupState> {
   }
 
   Future<void> deleteGroup(String groupId) async {
+    if (isClosed) return;
     await _deleteGroup(groupId);
+    if (isClosed) return;
     emit(
       state.copyWith(
         groups: state.groups
@@ -111,8 +121,10 @@ class AdminOptionGroupCubit extends Cubit<AdminOptionGroupState> {
   }
 
   Future<void> toggleActive(AdminOptionGroup group) async {
+    if (isClosed) return;
     final next = !group.isActive;
     await _setGroupActive(group.id, next);
+    if (isClosed) return;
     emit(
       state.copyWith(
         groups: state.groups

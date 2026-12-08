@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/bundles/data/bundle_pricing.dart'
     as pricing;
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
@@ -53,7 +54,7 @@ class BundleDetailsCubit extends Cubit<BundleDetailsState> {
       await _loadPairs(members);
     } catch (error, stackTrace) {
       if (isClosed) return;
-      emit(state.copyWith(isLoading: false, error: error.toString()));
+      emit(state.copyWith(isLoading: false, error: S.bundleLoadFailed));
       addError(error, stackTrace);
     }
   }

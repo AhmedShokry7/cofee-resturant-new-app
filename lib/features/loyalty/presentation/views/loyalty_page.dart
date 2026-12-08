@@ -12,11 +12,14 @@ import 'package:new_coffee/features/loyalty/data/model/reward_model.dart';
 import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty_cubit.dart';
 import 'package:new_coffee/features/loyalty/presentation/views/loyalty_history_page.dart';
 import 'package:new_coffee/features/loyalty/presentation/views/loyalty_rewards_page.dart';
+import 'package:new_coffee/features/main/presentation/views/main_page.dart';
 import 'package:new_coffee/features/loyalty/presentation/views/widgets/reward_card.dart';
 import 'package:new_coffee/shared/widgets/empty_state.dart';
 import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 class LoyaltyPage extends StatefulWidget {
   const LoyaltyPage({super.key});
@@ -183,9 +186,28 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
                 if (unlocked.isEmpty && state.rewards.isEmpty)
                   Padding(
                     padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                    child: Text(
-                      S.loyaltyNoRewards,
-                      style: AppFonts.regular14(context),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          S.loyaltyNoRewards,
+                          style: AppFonts.regular14(context),
+                        ),
+                        SizedBox(height: AppSpacing.sm),
+                        CustomTextButton(
+                          onPressed: () => Navigator.of(context)
+                              .pushNamedAndRemoveUntil(
+                                MainPage.routeName,
+                                (_) => false,
+                                arguments: 'categories',
+                              ),
+                          child: DesignText(
+                            S.loyaltyBrowseMenu,
+                            page: 'loyalty',
+                            label: 'loyaltyBrowseMenu',
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 for (final reward in visibleUnlocked)
@@ -195,6 +217,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
                     // One spend at a time: the reward that is being answered
                     // cannot be answered again.
                     busy: state.isRedeeming,
+                    redeeming: state.redeemingRewardId == reward.id,
                     onRedeem: () => _redeem(context, reward),
                   ),
                 if (locked.isNotEmpty) ...[
@@ -303,16 +326,19 @@ class _BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = context.maybeRead<DesignCubit>()?.state.theme;
+    final radiusFactor = theme?.radiusScale.factor ?? 1;
+    final spacingFactor = theme?.spacingScale.factor ?? 1;
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(AppSpacing.xl),
+      padding: EdgeInsets.all(AppSpacing.xl * spacingFactor),
       decoration: BoxDecoration(
         // Not const: the brand colours are read from the CMS at start-up, so a
         // const gradient would freeze the values the app shipped with.
         gradient: LinearGradient(
           colors: [AppColor.primaryColor, AppColor.primaryColorEnd],
         ),
-        borderRadius: BorderRadius.circular(AppRadius.r20),
+        borderRadius: BorderRadius.circular(AppRadius.r20 * radiusFactor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -322,7 +348,7 @@ class _BalanceCard extends StatelessWidget {
             style: AppFonts.regular14(context)
                 .copyWith(color: AppColor.whiteColor.withValues(alpha: 0.85)),
           ),
-          SizedBox(height: AppSpacing.xs),
+          SizedBox(height: AppSpacing.xs * spacingFactor),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -331,9 +357,9 @@ class _BalanceCard extends StatelessWidget {
                 style: AppFonts.semiBold32(context)
                     .copyWith(color: AppColor.whiteColor),
               ),
-              SizedBox(width: AppSpacing.xs),
+              SizedBox(width: AppSpacing.xs * spacingFactor),
               Padding(
-                padding: EdgeInsets.only(bottom: AppSpacing.xs),
+                padding: EdgeInsets.only(bottom: AppSpacing.xs * spacingFactor),
                 child: Text(
                   S.pointsWord,
                   style: AppFonts.medium16(context).copyWith(
@@ -343,13 +369,13 @@ class _BalanceCard extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: AppSpacing.xs),
+          SizedBox(height: AppSpacing.xs * spacingFactor),
           Text(
             earnText,
             style: AppFonts.regular12(context)
                 .copyWith(color: AppColor.whiteColor.withValues(alpha: 0.85)),
           ),
-          SizedBox(height: AppSpacing.xs),
+          SizedBox(height: AppSpacing.xs * spacingFactor),
           Text(
             accountText,
             style: AppFonts.regular12(context)
@@ -370,15 +396,20 @@ class _HistoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final earned = points >= 0;
+    final theme = context.maybeRead<DesignCubit>()?.state.theme;
+    final radiusFactor = theme?.radiusScale.factor ?? 1;
+    final spacingFactor = theme?.spacingScale.factor ?? 1;
     return Container(
-      margin: EdgeInsets.only(bottom: AppSpacing.sm),
+      margin: EdgeInsets.only(bottom: AppSpacing.sm * spacingFactor),
       padding: EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
+        horizontal: AppSpacing.md * spacingFactor,
+        vertical: AppSpacing.sm * spacingFactor,
       ),
       decoration: BoxDecoration(
         color: AppColor.cardSurface,
-        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+        borderRadius: BorderRadius.circular(
+          AppDimensions.cardRadius * radiusFactor,
+        ),
         border: Border.all(color: AppColor.borderColor),
       ),
       child: Row(

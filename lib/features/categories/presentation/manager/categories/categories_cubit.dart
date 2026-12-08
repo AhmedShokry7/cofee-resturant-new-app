@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/di/branch_cubit_binding.dart';
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
@@ -37,6 +38,7 @@ class CategoriesCubit extends Cubit<CategoriesState> {
   }
 
   bool _loadStarted = false;
+  int _loadGeneration = 0;
   final BranchCubitBinding _branchBinding = BranchCubitBinding();
 
   void ensureLoaded() {
@@ -60,29 +62,35 @@ class CategoriesCubit extends Cubit<CategoriesState> {
 
   Future<void> load() async {
     if (isClosed) return;
+    final generation = ++_loadGeneration;
+    final requestedBranchId = branchId;
     emit(state.copyWith(isLoading: true, error: null));
     try {
       // All three queries resolve before isLoading drops. Emitting the
       // categories on their own marked the load finished while products and
       // bundles were still in flight, so the page briefly rendered "no
       // products" for a category it had simply not fetched yet.
-      final cacheBranch = branchId ?? 'base';
+      final cacheBranch = requestedBranchId ?? 'base';
 
       final results = await Future.wait([
         _repository.getCategories(),
-        _repository.getProducts(branchId: branchId, limit: 60),
-        _repository.getBundles(branchId: branchId),
+        _repository.getProducts(branchId: requestedBranchId, limit: 60),
+        _repository.getBundles(branchId: requestedBranchId),
       ]);
       final categories = results[0] as List<CategoryModel>;
       final products = results[1] as List<ProductModel>;
       final bundles = results[2] as List<BundleModel>;
 
-      // Store in cache for subsequent page opens.
+      if (isClosed || generation != _loadGeneration) return;
+
+      // Store in cache for subsequent page opens. Only the current request may
+      // publish the shared category snapshot; branch scoped entries use the
+      // branch captured when that request started.
       CacheManager().set('categories_list', categories);
       CacheManager().set('categories_products_$cacheBranch', products);
       CacheManager().set('categories_bundles_$cacheBranch', bundles);
 
-      if (isClosed) return;
+      if (isClosed || generation != _loadGeneration) return;
 
       // Keep the selected tab valid. The old code did
       // `index.clamp(0, categories.length - 1)`, which throws when the list is
@@ -100,8 +108,8 @@ class CategoriesCubit extends Cubit<CategoriesState> {
         ),
       );
     } catch (error, stackTrace) {
-      if (isClosed) return;
-      emit(state.copyWith(isLoading: false, error: error.toString()));
+      if (isClosed || generation != _loadGeneration) return;
+      emit(state.copyWith(isLoading: false, error: S.couldNotLoadCategories));
       addError(error, stackTrace);
     }
   }

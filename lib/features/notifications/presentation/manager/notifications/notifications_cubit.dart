@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/navigation/notification_routes.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_preferences.dart';
@@ -359,7 +361,10 @@ class NotificationsCubit extends Cubit<NotificationsState> {
           .subscribe();
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[NotificationsCubit] realtime failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'notifications.realtime_subscribe',
+          error: error,
+        );
       }
     }
   }
@@ -372,7 +377,10 @@ class NotificationsCubit extends Cubit<NotificationsState> {
       SupabaseService.client.removeChannel(channel);
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[NotificationsCubit] realtime close failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'notifications.realtime_close',
+          error: error,
+        );
       }
     }
   }
@@ -549,7 +557,9 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     } catch (error, stackTrace) {
       if (isClosed) return;
       if (generation != _loadGeneration) return;
-      emit(state.copyWith(isLoading: false, error: error.toString()));
+      emit(
+        state.copyWith(isLoading: false, error: S.couldNotLoadNotifications),
+      );
       addError(error, stackTrace);
     }
   }
@@ -559,7 +569,6 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     var page = firstPage;
     var limit = pageSize + 1;
     while (true) {
-
       final unread = [
         for (final item in page)
           if (!item.isRead) item.id,

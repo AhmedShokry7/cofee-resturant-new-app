@@ -3,14 +3,14 @@
 // Quota buckets are keyed by the authenticated caller. The request body may
 // choose an endpoint and cost, but can never choose another user's bucket.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import { getUserFromRequest } from "../_shared/moyasar.ts";
 
 const LIMITS: Record<string, number> = {
   place_order: 10,
   replace_cart: 60,
   search: 120,
-  default: 60,
+  coupon_validation: 30,
 };
 const WINDOW_SECONDS = 3600;
 
@@ -26,7 +26,7 @@ type RateLimitDependencies = {
 };
 
 export function getLimit(endpoint: string): number {
-  return LIMITS[endpoint] ?? LIMITS.default;
+  return LIMITS[endpoint] ?? 0;
 }
 
 export async function handleRequest(
@@ -52,12 +52,13 @@ export async function handleRequest(
   }
   if (!userId) return json({ error: "Authentication required" }, 401);
 
-  const endpoint = String(body?.endpoint ?? "default").trim() || "default";
-  const parsedCost = Number(body?.cost ?? 1);
-  const cost = Number.isFinite(parsedCost) && parsedCost > 0
-    ? Math.min(Math.ceil(parsedCost), 100)
-    : 1;
+  const endpoint = typeof body?.endpoint === "string"
+    ? body.endpoint.trim()
+    : "";
   const limit = getLimit(endpoint);
+  if (!limit) return json({ error: "Unsupported endpoint" }, 400);
+  // A caller cannot inflate or manipulate quota cost through request data.
+  const cost = 1;
   const now = deps.now ?? (() => new Date().toISOString());
 
   try {
@@ -99,10 +100,15 @@ export async function handleRequest(
       reset_at: result.reset_at,
     });
   } catch {
-    // Preserve the existing availability policy without logging provider or
-    // database response text.
+    // A missing counter is not evidence that the request is under quota.
+    // Fail closed so storage outages cannot disable the search throttle or
+    // turn transactional preflight checks into an accidental bypass.
     console.warn("rate-limit counter unavailable");
-    return json({ allowed: true, remaining: limit - 1, reset_at: now() });
+    return json(
+      { allowed: false, error: "Rate limit check unavailable" },
+      503,
+      { "Retry-After": "5" },
+    );
   }
 }
 

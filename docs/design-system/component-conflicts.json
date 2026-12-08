@@ -104,7 +104,7 @@
       {
         "name": "AppBackButton",
         "file": "lib/features/checkout/presentation/views/checkout_page.dart",
-        "line": 46,
+        "line": 47,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
@@ -125,7 +125,7 @@
       {
         "name": "AppBackButton",
         "file": "lib/features/checkout/presentation/views/payment_success_page.dart",
-        "line": 26,
+        "line": 29,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
@@ -167,42 +167,42 @@
       {
         "name": "AppBackButton",
         "file": "lib/features/customer_bundles/presentation/views/customer_bundle_editor_page.dart",
-        "line": 331,
+        "line": 380,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
       {
         "name": "AppBackButton",
         "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
-        "line": 73,
+        "line": 78,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
       {
         "name": "AppBackButton",
         "file": "lib/features/customer_reservations/presentation/views/event_request_form_page.dart",
-        "line": 230,
+        "line": 233,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
       {
         "name": "AppBackButton",
         "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-        "line": 298,
+        "line": 296,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
       {
         "name": "AppBackButton",
         "file": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
-        "line": 317,
+        "line": 350,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
       {
         "name": "AppBackButton",
         "file": "lib/features/customer_reservations/presentation/views/reservation_space_selection_page.dart",
-        "line": 65,
+        "line": 67,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
@@ -223,21 +223,21 @@
       {
         "name": "_DesignButton",
         "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
-        "line": 231,
+        "line": 230,
         "group": "button implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "AppBackButton",
         "file": "lib/features/loyalty/presentation/views/loyalty_history_page.dart",
-        "line": 21,
+        "line": 23,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
       {
         "name": "AppBackButton",
         "file": "lib/features/loyalty/presentation/views/loyalty_page.dart",
-        "line": 99,
+        "line": 102,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
@@ -251,21 +251,21 @@
       {
         "name": "_HeaderIconButton",
         "file": "lib/features/menu/presentation/views/product_details_page.dart",
-        "line": 218,
+        "line": 233,
         "group": "button implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "_StepButton",
         "file": "lib/features/menu/presentation/views/widgets/product_card.dart",
-        "line": 346,
+        "line": 468,
         "group": "button implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "ProductFavoriteButton",
         "file": "lib/features/menu/presentation/views/widgets/product_favorite_button.dart",
-        "line": 10,
+        "line": 12,
         "group": "button implementations",
         "evidence": "widget class declaration"
       },
@@ -377,7 +377,7 @@
       {
         "name": "AppBackButton",
         "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-        "line": 376,
+        "line": 370,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
@@ -398,7 +398,7 @@
       {
         "name": "AppBackButton",
         "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
-        "line": 230,
+        "line": 231,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
@@ -440,7 +440,7 @@
       {
         "name": "AppBackButton",
         "file": "lib/features/subscriptions/presentation/views/my_subscriptions_page.dart",
-        "line": 69,
+        "line": 70,
         "group": "button implementations",
         "evidence": "AppBackButton"
       },
@@ -475,35 +475,35 @@
       {
         "name": "AnimatedAddToCartButton",
         "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
-        "line": 105,
+        "line": 106,
         "group": "button implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "_AnimatedAddToCartButtonState",
         "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
-        "line": 131,
+        "line": 132,
         "group": "button implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "AnimatedAddToCartIconButton",
         "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
-        "line": 154,
+        "line": 155,
         "group": "button implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "_AnimatedAddToCartIconButtonState",
         "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
-        "line": 178,
+        "line": 181,
         "group": "button implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "_AddToCartButtonVisual",
         "file": "lib/shared/widgets/animated_add_to_cart_button.dart",
-        "line": 204,
+        "line": 208,
         "group": "button implementations",
         "evidence": "widget class declaration"
       },
@@ -524,28 +524,28 @@
       {
         "name": "CustomTextButton",
         "file": "lib/shared/widgets/custom_btn.dart",
-        "line": 208,
+        "line": 204,
         "group": "button implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "CustomFilledButton",
         "file": "lib/shared/widgets/custom_btn.dart",
-        "line": 272,
+        "line": 268,
         "group": "button implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "CustomOutlinedButton",
         "file": "lib/shared/widgets/custom_btn.dart",
-        "line": 368,
+        "line": 364,
         "group": "button implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "CustomIconButton",
         "file": "lib/shared/widgets/custom_btn.dart",
-        "line": 431,
+        "line": 427,
         "group": "button implementations",
         "evidence": "widget class declaration"
       },
@@ -642,35 +642,35 @@
       {
         "name": "Icon",
         "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-        "line": 412,
+        "line": 465,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_bundles/presentation/views/customer_bundle_editor_page.dart",
-        "line": 102,
+        "line": 106,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_bundles/presentation/views/customer_bundle_editor_page.dart",
-        "line": 180,
+        "line": 190,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_bundles/presentation/views/customer_bundle_editor_page.dart",
-        "line": 405,
+        "line": 462,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_bundles/presentation/views/customer_bundle_editor_page.dart",
-        "line": 437,
+        "line": 504,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
@@ -705,35 +705,35 @@
       {
         "name": "Icon",
         "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
-        "line": 115,
+        "line": 120,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
-        "line": 186,
+        "line": 214,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_reservations/presentation/views/event_request_form_page.dart",
-        "line": 410,
+        "line": 413,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_reservations/presentation/views/event_request_form_page.dart",
-        "line": 510,
+        "line": 513,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_reservations/presentation/views/event_request_form_page.dart",
-        "line": 530,
+        "line": 533,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
@@ -754,63 +754,56 @@
       {
         "name": "Icon",
         "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-        "line": 824,
+        "line": 823,
         "group": "icon uses and sizes",
         "evidence": "size: 18.0"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-        "line": 852,
+        "line": 851,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
-        "line": 247,
+        "line": 275,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
-        "line": 461,
+        "line": 514,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
-        "line": 478,
+        "line": 535,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/customer_reservations/presentation/views/reservation_space_selection_page.dart",
-        "line": 141,
+        "line": 148,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
-        "file": "lib/features/customer_reservations/presentation/views/reservation_space_selection_page.dart",
-        "line": 199,
-        "group": "icon uses and sizes",
-        "evidence": "size: implicit"
-      },
-      {
-        "name": "Icon",
-        "file": "lib/features/customer_reservations/presentation/views/reservation_space_selection_page.dart",
-        "line": 209,
+        "file": "lib/features/home/presentation/views/widgets/home_page_body.dart",
+        "line": 195,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/loyalty/presentation/views/loyalty_history_page.dart",
-        "line": 63,
+        "line": 65,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
@@ -859,14 +852,14 @@
       {
         "name": "Icon",
         "file": "lib/features/menu/presentation/views/widgets/quantity_stepper.dart",
-        "line": 38,
+        "line": 39,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/menu/presentation/views/widgets/quantity_stepper.dart",
-        "line": 50,
+        "line": 51,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
@@ -894,56 +887,56 @@
       {
         "name": "Icon",
         "file": "lib/features/notifications/presentation/views/widgets/notifications_page_body.dart",
-        "line": 112,
+        "line": 113,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-        "line": 1043,
+        "line": 1044,
         "group": "icon uses and sizes",
-        "evidence": "size: 27"
+        "evidence": "size: 28.0"
       },
       {
         "name": "Icon",
         "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-        "line": 1071,
+        "line": 1076,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-        "line": 1130,
+        "line": 1141,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-        "line": 1159,
+        "line": 1174,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-        "line": 1244,
+        "line": 1246,
         "group": "icon uses and sizes",
-        "evidence": "size: 18"
+        "evidence": "size: 18.0"
       },
       {
         "name": "Icon",
         "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-        "line": 1252,
+        "line": 1254,
         "group": "icon uses and sizes",
-        "evidence": "size: 15"
+        "evidence": "size: 14.0"
       },
       {
         "name": "Icon",
         "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
-        "line": 410,
+        "line": 292,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
@@ -957,7 +950,14 @@
       {
         "name": "Icon",
         "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
-        "line": 485,
+        "line": 512,
+        "group": "icon uses and sizes",
+        "evidence": "size: implicit"
+      },
+      {
+        "name": "Icon",
+        "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
+        "line": 544,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
@@ -1006,21 +1006,21 @@
       {
         "name": "Icon",
         "file": "lib/features/product_subscriptions/presentation/views/product_subscription_summary_card.dart",
-        "line": 43,
+        "line": 44,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/subscriptions/presentation/views/my_subscriptions_page.dart",
-        "line": 139,
+        "line": 143,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/subscriptions/presentation/views/my_subscriptions_page.dart",
-        "line": 144,
+        "line": 148,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
@@ -1041,14 +1041,14 @@
       {
         "name": "Icon",
         "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
-        "line": 448,
+        "line": 455,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
       {
         "name": "Icon",
         "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
-        "line": 454,
+        "line": 461,
         "group": "icon uses and sizes",
         "evidence": "size: implicit"
       },
@@ -1062,9 +1062,9 @@
       {
         "name": "Icon",
         "file": "lib/main.dart",
-        "line": 83,
+        "line": 85,
         "group": "icon uses and sizes",
-        "evidence": "size: 40"
+        "evidence": "size: 40.0"
       }
     ]
   },
@@ -1088,43 +1088,43 @@
       },
       {
         "name": "IconButton",
+        "file": "lib/features/assistant/presentation/views/widgets/assistant_input_bar.dart",
+        "line": 69,
+        "group": "inline component styling",
+        "evidence": "IconButton.styleFrom(backgroundColor: AppColor.primaryColor, minimumSize: Size(AppSpacing.xxxl, AppSpacing.xxxl), fixedSize: Size(AppSpacing.xxxl, AppSpacing.xxxl), padding: EdgeInsets.zero)"
+      },
+      {
+        "name": "IconButton",
         "file": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
-        "line": 242,
+        "line": 270,
         "group": "inline component styling",
         "evidence": "IconButton.styleFrom(backgroundColor: AppColor.primaryColor, shape: const CircleBorder())"
       },
       {
         "name": "IconButton",
         "file": "lib/features/customer_reservations/presentation/views/reservation_space_selection_page.dart",
-        "line": 136,
+        "line": 143,
         "group": "inline component styling",
         "evidence": "IconButton.styleFrom(backgroundColor: AppColor.primaryColor, shape: const CircleBorder())"
       },
       {
-        "name": "ElevatedButton",
-        "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-        "line": 1209,
-        "group": "inline component styling",
-        "evidence": "ElevatedButton.styleFrom(backgroundColor: const Color(0xff4B0A86), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), textStyle: const TextStyle(fontWeight: FontWeight.w700))"
-      },
-      {
         "name": "OutlinedButton",
         "file": "lib/shared/widgets/custom_btn.dart",
-        "line": 113,
+        "line": 109,
         "group": "inline component styling",
         "evidence": "OutlinedButton.styleFrom(foregroundColor: isDisabled ? fgColor.withValues(alpha: 0.5) : fgColor, side: BorderSide(color: isDisabled ? fgColor.withValues(alpha: 0.3) : fgColor), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)), padding: effectivePadding)"
       },
       {
         "name": "ElevatedButton",
         "file": "lib/shared/widgets/custom_btn.dart",
-        "line": 132,
+        "line": 128,
         "group": "inline component styling",
         "evidence": "ElevatedButton.styleFrom(backgroundColor: isDisabled ? bgColor.withValues(alpha: 0.5) : bgColor, disabledBackgroundColor: bgColor.withValues(alpha: 0.5), disabledForegroundColor: fgColor, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)), padding: effectivePadding, elevation: AppElevation.flat)"
       },
       {
         "name": "FilledButton",
         "file": "lib/shared/widgets/custom_btn.dart",
-        "line": 333,
+        "line": 329,
         "group": "inline component styling",
         "evidence": "FilledButton.styleFrom(backgroundColor: AppColor.lightGreyColor, foregroundColor: AppColor.textPrimary)"
       },
@@ -1139,7 +1139,7 @@
   },
   {
     "group": "card and tile implementations",
-    "definition_or_use_count": 55,
+    "definition_or_use_count": 51,
     "evidence": [
       {
         "name": "AssistantFeedbackRow",
@@ -1186,7 +1186,7 @@
       {
         "name": "_SummaryRow",
         "file": "lib/features/cart/presentation/views/cart_page.dart",
-        "line": 239,
+        "line": 264,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
@@ -1214,7 +1214,7 @@
       {
         "name": "_AppliedCouponRow",
         "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-        "line": 201,
+        "line": 254,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
@@ -1242,14 +1242,14 @@
       {
         "name": "OrderItemCard",
         "file": "lib/features/checkout/presentation/views/widgets/order_item_card.dart",
-        "line": 11,
+        "line": 14,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "_SavedCardRow",
         "file": "lib/features/checkout/presentation/views/widgets/payment_method_page_body.dart",
-        "line": 147,
+        "line": 148,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
@@ -1284,14 +1284,14 @@
       {
         "name": "_EventSpaceOptionCard",
         "file": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
-        "line": 1014,
+        "line": 1013,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "_DesignRow",
         "file": "lib/features/home/presentation/views/widgets/design_sections.dart",
-        "line": 464,
+        "line": 463,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
@@ -1305,63 +1305,35 @@
       {
         "name": "_BalanceCard",
         "file": "lib/features/loyalty/presentation/views/loyalty_page.dart",
-        "line": 293,
+        "line": 316,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "_HistoryTile",
         "file": "lib/features/loyalty/presentation/views/loyalty_page.dart",
-        "line": 364,
+        "line": 390,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "RewardCard",
         "file": "lib/features/loyalty/presentation/views/widgets/reward_card.dart",
-        "line": 12,
+        "line": 15,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "ProductCard",
         "file": "lib/features/menu/presentation/views/widgets/product_card.dart",
-        "line": 18,
+        "line": 24,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "_ValueTile",
         "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
-        "line": 528,
-        "group": "card and tile implementations",
-        "evidence": "widget class declaration"
-      },
-      {
-        "name": "_SummaryCard",
-        "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
-        "line": 99,
-        "group": "card and tile implementations",
-        "evidence": "widget class declaration"
-      },
-      {
-        "name": "_StarRow",
-        "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
-        "line": 204,
-        "group": "card and tile implementations",
-        "evidence": "widget class declaration"
-      },
-      {
-        "name": "_ReviewTile",
-        "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
-        "line": 228,
-        "group": "card and tile implementations",
-        "evidence": "widget class declaration"
-      },
-      {
-        "name": "_MessageRow",
-        "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
-        "line": 360,
+        "line": 705,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
@@ -1459,14 +1431,14 @@
       {
         "name": "ProductSubscriptionSummaryCard",
         "file": "lib/features/product_subscriptions/presentation/views/product_subscription_summary_card.dart",
-        "line": 8,
+        "line": 9,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "AccountDeletionTile",
         "file": "lib/features/profile/presentation/views/widgets/account_deletion_tile.dart",
-        "line": 8,
+        "line": 9,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
@@ -1501,7 +1473,7 @@
       {
         "name": "_ProductSelectionTile",
         "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
-        "line": 397,
+        "line": 403,
         "group": "card and tile implementations",
         "evidence": "widget class declaration"
       },
@@ -1591,7 +1563,7 @@
       {
         "name": "_CardField",
         "file": "lib/features/payment/presentation/views/widgets/card_preview.dart",
-        "line": 101,
+        "line": 104,
         "group": "text field implementations",
         "evidence": "widget class declaration"
       },
@@ -1660,7 +1632,7 @@
       {
         "name": "CartLinesSkeleton",
         "file": "lib/features/cart/presentation/views/cart_page.dart",
-        "line": 107,
+        "line": 110,
         "group": "loading implementations",
         "evidence": "CartLinesSkeleton"
       },
@@ -1674,21 +1646,21 @@
       {
         "name": "_CheckoutLoadValue",
         "file": "lib/features/checkout/presentation/manager/checkout/checkout_cubit.dart",
-        "line": 30,
+        "line": 31,
         "group": "loading implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "LinearProgressIndicator",
         "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-        "line": 300,
+        "line": 353,
         "group": "loading implementations",
         "evidence": "LinearProgressIndicator"
       },
       {
         "name": "LinearProgressIndicator",
         "file": "lib/features/checkout/presentation/views/widgets/checkout_page_body.dart",
-        "line": 322,
+        "line": 375,
         "group": "loading implementations",
         "evidence": "LinearProgressIndicator"
       },
@@ -1751,28 +1723,21 @@
       {
         "name": "ProductDetailsSkeleton",
         "file": "lib/features/menu/presentation/views/widgets/product_details_body.dart",
-        "line": 47,
+        "line": 52,
         "group": "loading implementations",
         "evidence": "ProductDetailsSkeleton"
       },
       {
-        "name": "_LoadMore",
-        "file": "lib/features/menu/presentation/views/widgets/product_reviews_section.dart",
-        "line": 337,
-        "group": "loading implementations",
-        "evidence": "widget class declaration"
-      },
-      {
         "name": "NotificationsSkeleton",
         "file": "lib/features/notifications/presentation/views/widgets/notifications_page_body.dart",
-        "line": 36,
+        "line": 37,
         "group": "loading implementations",
         "evidence": "NotificationsSkeleton"
       },
       {
         "name": "OrdersSkeleton",
         "file": "lib/features/orders/presentation/views/widgets/orders_page_body.dart",
-        "line": 29,
+        "line": 30,
         "group": "loading implementations",
         "evidence": "OrdersSkeleton"
       },
@@ -1793,9 +1758,16 @@
       {
         "name": "CircularProgressIndicator",
         "file": "lib/features/payment/presentation/views/card_payment_page.dart",
-        "line": 1285,
+        "line": 1288,
         "group": "loading implementations",
         "evidence": "CircularProgressIndicator"
+      },
+      {
+        "name": "LinearProgressIndicator",
+        "file": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
+        "line": 289,
+        "group": "loading implementations",
+        "evidence": "LinearProgressIndicator"
       },
       {
         "name": "ProductsGridSkeleton",
@@ -1814,7 +1786,7 @@
       {
         "name": "_LoadFailure",
         "file": "lib/features/subscriptions/presentation/views/subscription_preorder_page.dart",
-        "line": 553,
+        "line": 560,
         "group": "loading implementations",
         "evidence": "widget class declaration"
       },
@@ -1835,7 +1807,7 @@
       {
         "name": "CircularProgressIndicator",
         "file": "lib/main.dart",
-        "line": 81,
+        "line": 83,
         "group": "loading implementations",
         "evidence": "CircularProgressIndicator"
       },
@@ -2304,42 +2276,42 @@
       {
         "name": "ShimmerColors",
         "file": "lib/shared/widgets/shimmer/shimmer.dart",
-        "line": 6,
+        "line": 7,
         "group": "loading implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "Shimmer",
         "file": "lib/shared/widgets/shimmer/shimmer.dart",
-        "line": 25,
+        "line": 26,
         "group": "loading implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "_ShimmerState",
         "file": "lib/shared/widgets/shimmer/shimmer.dart",
-        "line": 56,
+        "line": 57,
         "group": "loading implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "ShimmerBox",
         "file": "lib/shared/widgets/shimmer/shimmer.dart",
-        "line": 114,
+        "line": 115,
         "group": "loading implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "ShimmerLine",
         "file": "lib/shared/widgets/shimmer/shimmer.dart",
-        "line": 149,
+        "line": 150,
         "group": "loading implementations",
         "evidence": "widget class declaration"
       },
       {
         "name": "ShimmerCircle",
         "file": "lib/shared/widgets/shimmer/shimmer.dart",
-        "line": 182,
+        "line": 183,
         "group": "loading implementations",
         "evidence": "widget class declaration"
       }
@@ -2359,7 +2331,7 @@
       {
         "name": "HomeHeader",
         "file": "lib/features/home/presentation/views/widgets/home_header.dart",
-        "line": 18,
+        "line": 20,
         "group": "page header implementations",
         "evidence": "widget class declaration"
       },
@@ -2414,7 +2386,7 @@
       {
         "name": "MainBottomBar",
         "file": "lib/features/main/presentation/views/widgets/main_bottom_bar.dart",
-        "line": 7,
+        "line": 10,
         "group": "navigation implementations",
         "evidence": "widget class declaration"
       },

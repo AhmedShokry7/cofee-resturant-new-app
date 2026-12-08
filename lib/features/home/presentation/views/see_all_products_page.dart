@@ -58,7 +58,10 @@ class SeeAllProductsPage extends StatelessWidget {
                     title: S.noProductsFound,
                     subtitle: S.tryAgainLater,
                   )
-                : ProductsGridView(products: args.products),
+                : ProductsGridView(
+                    products: args.products,
+                    designScreenKey: 'see_all_products',
+                  ),
           ),
         ],
       ),

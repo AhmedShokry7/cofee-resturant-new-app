@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
@@ -21,13 +22,17 @@ class HomeSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final style = titleStyle ?? AppFonts.semiBold16(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Expanded(
           child: Text(
             title,
-            style: titleStyle ?? AppFonts.semiBold16(context),
+            style: style.copyWith(
+              color: AppColor.greyColor,
+              fontSize: (style.fontSize ?? AppFontSizes.size16) - AppSizes.px2,
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

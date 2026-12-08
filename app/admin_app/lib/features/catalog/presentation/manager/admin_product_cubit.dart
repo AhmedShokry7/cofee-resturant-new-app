@@ -51,6 +51,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
   final Duration searchDebounce;
 
   Timer? _searchTimer;
+  int _catalogGeneration = 0;
 
   AdminProductCubit._withUseCases(CatalogData repository, this.searchDebounce)
     : _loadCatalog = LoadCatalogUseCase(repository),
@@ -116,12 +117,21 @@ class AdminProductCubit extends Cubit<AdminProductState> {
   /// Loads the first page of the catalogue of the branch the dashboard
   /// reviews.
   Future<void> load({String search = ''}) async {
+    if (isClosed) return;
+    final generation = ++_catalogGeneration;
     // A typed search that never ran must not land after this load and
     // overwrite the page the caller asked for.
     _searchTimer?.cancel();
-    emit(state.copyWith(status: AdminProductStatus.loading, clearError: true));
+    emit(
+      state.copyWith(
+        status: AdminProductStatus.loading,
+        clearLoadingMore: true,
+        clearError: true,
+      ),
+    );
     try {
       final snapshot = await _loadCatalog(limit: pageSize, search: search);
+      if (isClosed || generation != _catalogGeneration) return;
       emit(
         state.copyWith(
           status: AdminProductStatus.ready,
@@ -136,6 +146,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
         ),
       );
     } catch (error) {
+      if (isClosed || generation != _catalogGeneration) return;
       emit(
         state.copyWith(
           status: AdminProductStatus.failure,
@@ -150,16 +161,21 @@ class AdminProductCubit extends Cubit<AdminProductState> {
   /// The page is asked for only when the admin reaches the end of the list,
   /// so the catalogue never arrives in one piece.
   Future<void> loadMore() async {
+    if (isClosed) return;
     if (state.isLoadingMore || !state.hasMore) return;
     if (state.status == AdminProductStatus.loading) return;
 
+    final generation = _catalogGeneration;
+    final offset = state.loadedCount;
+    final search = state.search;
     emit(state.copyWith(isLoadingMore: true));
     try {
       final snapshot = await _loadCatalog(
         limit: pageSize,
-        offset: state.loadedCount,
-        search: state.search,
+        offset: offset,
+        search: search,
       );
+      if (isClosed || generation != _catalogGeneration) return;
       emit(
         state.copyWith(
           products: <AdminProduct>[...state.products, ...snapshot.products],
@@ -171,6 +187,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
         ),
       );
     } catch (error) {
+      if (isClosed || generation != _catalogGeneration) return;
       emit(
         state.copyWith(
           clearLoadingMore: true,
@@ -186,23 +203,26 @@ class AdminProductCubit extends Cubit<AdminProductState> {
   /// are not on the page yet. Typing waits [searchDebounce] first: one query
   /// per word, not one per letter.
   Future<void> search(String query) async {
+    if (isClosed) return;
     final term = query.trim();
     if (term == state.search && state.status == AdminProductStatus.ready) {
       return;
     }
 
-    emit(state.copyWith(clearError: true));
+    final generation = ++_catalogGeneration;
+    emit(state.copyWith(clearLoadingMore: true, clearError: true));
     _searchTimer?.cancel();
     if (term.isEmpty) {
-      await _fetchSearch(term);
+      await _fetchSearch(term, generation);
       return;
     }
-    _searchTimer = Timer(searchDebounce, () => _fetchSearch(term));
+    _searchTimer = Timer(searchDebounce, () => _fetchSearch(term, generation));
   }
 
-  Future<void> _fetchSearch(String term) async {
+  Future<void> _fetchSearch(String term, int generation) async {
     try {
       final snapshot = await _loadCatalog(limit: pageSize, search: term);
+      if (isClosed || generation != _catalogGeneration) return;
       emit(
         state.copyWith(
           status: AdminProductStatus.ready,
@@ -217,15 +237,18 @@ class AdminProductCubit extends Cubit<AdminProductState> {
         ),
       );
     } catch (error) {
+      if (isClosed || generation != _catalogGeneration) return;
       emit(state.copyWith(errorMessage: _writeMessage(error)));
     }
   }
 
   /// Writes the product the admin edited. A draft becomes a new row.
   Future<void> saveProduct(AdminProduct product) async {
+    if (isClosed) return;
     emit(state.copyWith(savingProductId: product.id, clearError: true));
     try {
       final saved = await _saveProduct(product, branchId: state.branchId);
+      if (isClosed) return;
       final products = <AdminProduct>[...state.products];
       final index = products.indexWhere((entry) => entry.id == product.id);
       if (index >= 0) {
@@ -247,6 +270,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
         ),
       );
     } catch (error) {
+      if (isClosed) rethrow;
       emit(
         state.copyWith(clearSaving: true, errorMessage: _writeMessage(error)),
       );
@@ -256,8 +280,10 @@ class AdminProductCubit extends Cubit<AdminProductState> {
 
   /// Removes the product from the catalogue.
   Future<void> deleteProduct(String productId) async {
+    if (isClosed) return;
     try {
       await _deleteProduct(productId);
+      if (isClosed) return;
       emit(
         state.copyWith(
           products: state.products
@@ -274,6 +300,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
         ),
       );
     } catch (error) {
+      if (isClosed) return;
       emit(state.copyWith(errorMessage: _writeMessage(error)));
     }
   }
@@ -285,6 +312,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
     String? descriptionAr,
     String? descriptionEn,
   }) async {
+    if (isClosed) return null;
     try {
       final category = await _createCategory(
         nameAr: nameAr,
@@ -292,6 +320,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
         descriptionAr: descriptionAr,
         descriptionEn: descriptionEn,
       );
+      if (isClosed) return category;
       emit(
         state.copyWith(
           categories: <AdminCategory>[...state.categories, category],
@@ -300,6 +329,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
       );
       return category;
     } catch (error) {
+      if (isClosed) return null;
       emit(state.copyWith(errorMessage: _writeMessage(error)));
       return null;
     }
@@ -307,9 +337,11 @@ class AdminProductCubit extends Cubit<AdminProductState> {
 
   /// Marks the product as featured, or clears the mark.
   Future<void> toggleFeatured(AdminProduct product) async {
+    if (isClosed) return;
     final next = !product.isFeatured;
     try {
       await _setFeatured(product.id, next);
+      if (isClosed) return;
       emit(
         state.copyWith(
           products: _replace(product.copyWith(isFeatured: next)),
@@ -317,12 +349,14 @@ class AdminProductCubit extends Cubit<AdminProductState> {
         ),
       );
     } catch (error) {
+      if (isClosed) return;
       emit(state.copyWith(errorMessage: _writeMessage(error)));
     }
   }
 
   /// Picks the product for a bulk action, or drops it from the selection.
   void toggleSelection(String productId) {
+    if (isClosed) return;
     if (state.products.any(
       (product) => product.id == productId && product.isDraft,
     )) {
@@ -335,13 +369,17 @@ class AdminProductCubit extends Cubit<AdminProductState> {
 
   /// Drops every product from the selection.
   void clearSelection() {
+    if (isClosed) return;
     emit(state.copyWith(selectedIds: const <String>{}));
   }
 
   /// Selects every product matching the current search, including products
   /// that are not loaded into the visible pages yet.
   Future<void> selectAllProducts() async {
-    if (state.isSelectingAll || state.isDeletingSelected || state.total == 0) {
+    if (isClosed ||
+        state.isSelectingAll ||
+        state.isDeletingSelected ||
+        state.total == 0) {
       return;
     }
 
@@ -363,6 +401,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
           offset: offset,
           search: search,
         );
+        if (isClosed) return;
         total = snapshot.total;
         if (snapshot.products.isEmpty) break;
         selected.addAll(
@@ -383,6 +422,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
         ),
       );
     } catch (error) {
+      if (isClosed) return;
       emit(
         state.copyWith(
           clearSelectingAll: true,
@@ -395,7 +435,9 @@ class AdminProductCubit extends Cubit<AdminProductState> {
   /// Deletes selected products one by one, keeping failed IDs selected so
   /// they can be retried without repeating successful deletions.
   Future<void> deleteSelectedProducts() async {
-    if (state.isDeletingSelected || state.selectedIds.isEmpty) return;
+    if (isClosed || state.isDeletingSelected || state.selectedIds.isEmpty) {
+      return;
+    }
 
     final requested = <String>{...state.selectedIds};
     final deleted = <String>{};
@@ -403,14 +445,17 @@ class AdminProductCubit extends Cubit<AdminProductState> {
     emit(state.copyWith(isDeletingSelected: true, clearError: true));
 
     for (final productId in requested) {
+      if (isClosed) return;
       try {
         await _deleteProduct(productId);
         deleted.add(productId);
       } catch (_) {
+        if (isClosed) return;
         failures++;
       }
     }
 
+    if (isClosed) return;
     final current = state;
     final removedFromLoaded = current.products
         .where((product) => deleted.contains(product.id))
@@ -570,6 +615,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
 
   /// Shows the primary picture of the product on its card.
   void _refreshProductImage(String productId, List<AdminProductImage> images) {
+    if (isClosed) return;
     AdminProductImage? primary;
     for (final image in images) {
       if (image.isPrimary) {
@@ -596,11 +642,13 @@ class AdminProductCubit extends Cubit<AdminProductState> {
 
   /// Drops the message that told the admin the last action worked.
   void clearNotice() {
+    if (isClosed) return;
     emit(state.copyWith(clearNotice: true));
   }
 
   /// Drops the message that told the admin the last action failed.
   void clearError() {
+    if (isClosed) return;
     if (state.errorMessage == null) return;
     emit(state.copyWith(clearError: true));
   }
@@ -613,7 +661,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
 
   String _messageFor(Object error) {
     if (error is AdminProductException) return error.message;
-    if (error is PostgrestException) return error.message;
+    if (error is PostgrestException) return S.catalogueUnreachable;
     if (error is StateError) {
       return S.supabaseNotConfigured;
     }
@@ -657,6 +705,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
   @override
   Future<void> close() {
     _searchTimer?.cancel();
+    _catalogGeneration++;
     return super.close();
   }
 }

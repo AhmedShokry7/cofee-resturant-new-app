@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/constants/app_images.dart';
+import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_color.dart';
@@ -1024,7 +1025,7 @@ class _BannerDraftControlsState extends State<_BannerDraftControls> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$error')));
+            .showSnackBar(SnackBar(content: Text(adminErrorMessage(error))));
       }
     } finally {
       if (mounted) setState(() => _uploadingIndex = null);
@@ -2868,7 +2869,9 @@ class _SplashImageInputState extends State<_SplashImageInput> {
       setState(() => _controller.text = url);
       widget.onChanged(url);
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) {
+        setState(() => _error = adminErrorMessage(error));
+      }
     } finally {
       if (mounted) setState(() => _uploading = false);
     }

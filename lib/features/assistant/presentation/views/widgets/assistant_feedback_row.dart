@@ -2,7 +2,7 @@ import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -28,6 +28,7 @@ class AssistantFeedbackRow extends StatelessWidget {
         children: [
           CustomIconButton(
             onPressed: open ? () => cubit.giveFeedback(message.id, true) : null,
+            tooltip: S.assistantFeedbackPositive,
             icon: Icon(
               AppIcons.thumbsUp,
               size: AppSizes.px18,
@@ -37,9 +38,8 @@ class AssistantFeedbackRow extends StatelessWidget {
             ),
           ),
           CustomIconButton(
-            onPressed: open
-                ? () => _rateDown(context, cubit)
-                : null,
+            onPressed: open ? () => _rateDown(context, cubit) : null,
+            tooltip: S.assistantFeedbackNegative,
             icon: Icon(
               AppIcons.thumbsDown,
               size: AppSizes.px18,
@@ -54,14 +54,11 @@ class AssistantFeedbackRow extends StatelessWidget {
   }
 
   Future<void> _rateDown(BuildContext context, AssistantCubit cubit) async {
-    final arabic = AppLocale.instance.language.code.startsWith('ar');
     final controller = TextEditingController();
     final correction = await showDialog<String?>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(
-          arabic ? 'إيه اللي محتاج تصحيح؟' : 'What should be corrected?',
-        ),
+        title: Text(S.assistantFeedbackDialogTitle),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -69,20 +66,16 @@ class AssistantFeedbackRow extends StatelessWidget {
           maxLines: 3,
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: AppColor.inputTextColor),
-          decoration: InputDecoration(
-            hintText: arabic
-                ? 'اكتب التصحيح لو تحب، أو تخطّى'
-                : 'Add a correction, or skip',
-          ),
+          decoration: InputDecoration(hintText: S.assistantFeedbackDialogHint),
         ),
         actions: [
           CustomTextButton(
             onPressed: () => Navigator.of(dialogContext).pop(''),
-            child: Text(arabic ? 'تخطي' : 'Skip'),
+            child: Text(S.assistantFeedbackSkip),
           ),
           CustomFilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(controller.text),
-            child: Text(arabic ? 'إرسال' : 'Send'),
+            child: Text(S.assistantFeedbackSubmit),
           ),
         ],
       ),

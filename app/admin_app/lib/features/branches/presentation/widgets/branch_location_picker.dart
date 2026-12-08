@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 
@@ -99,10 +100,13 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
       widget.onPicked?.call(point, address);
       setState(() => _isLocating = false);
     } catch (error) {
+      logAdminError(
+        operation: 'admin.branch_location.current_position',
+        error: error,
+      );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.couldNotGetLocation('$error'))),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(S.couldNotGetLocation)));
       }
       setState(() => _isLocating = false);
     }

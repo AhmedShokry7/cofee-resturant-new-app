@@ -79,22 +79,27 @@ insert into marketing.coupons (id, code, title_ar, title_en, discount_type, disc
 values ('3f100000-0000-4000-8000-000000000001', 'CRS10', 'خصم النطاق', 'Scope Discount',
         'percentage', 10.00, 'all', true);
 
-insert into auth.users (id, email)
+insert into auth.users (id, email, phone, phone_confirmed_at)
 values
-  ('5c200000-0000-4000-8000-000000000001', 'crs-customer-1@test.local'),
-  ('5c200000-0000-4000-8000-000000000002', 'crs-customer-2@test.local'),
-  ('5c300000-0000-4000-8000-000000000001', 'crs-owner@test.local'),
-  ('5c300000-0000-4000-8000-000000000002', 'crs-global@test.local'),
-  ('5c300000-0000-4000-8000-000000000003', 'crs-bm1@test.local'),
-  ('5c300000-0000-4000-8000-000000000004', 'crs-staff2@test.local'),
-  ('5c300000-0000-4000-8000-000000000005', 'crs-cashier3@test.local'),
-  ('5c300000-0000-4000-8000-000000000006', 'crs-noread@test.local'),
-  ('5c300000-0000-4000-8000-000000000007', 'crs-invited@test.local');
+  ('5c200000-0000-4000-8000-000000000001', 'crs-customer-1@test.local', '+966500000011', '2026-12-07T00:00:00Z'),
+  ('5c200000-0000-4000-8000-000000000002', 'crs-customer-2@test.local', '+966500000012', '2026-12-07T00:00:00Z'),
+  ('5c300000-0000-4000-8000-000000000001', 'crs-owner@test.local', null, null),
+  ('5c300000-0000-4000-8000-000000000002', 'crs-global@test.local', null, null),
+  ('5c300000-0000-4000-8000-000000000003', 'crs-bm1@test.local', null, null),
+  ('5c300000-0000-4000-8000-000000000004', 'crs-staff2@test.local', null, null),
+  ('5c300000-0000-4000-8000-000000000005', 'crs-cashier3@test.local', null, null),
+  ('5c300000-0000-4000-8000-000000000006', 'crs-noread@test.local', null, null),
+  ('5c300000-0000-4000-8000-000000000007', 'crs-invited@test.local', null, null);
 
-insert into identity.profiles (id, full_name, email, phone)
-values
-  ('5c200000-0000-4000-8000-000000000001', 'CRS Customer One', 'crs-customer-1@test.local', '0500000011'),
-  ('5c200000-0000-4000-8000-000000000002', 'CRS Customer Two', 'crs-customer-2@test.local', '0500000012')
+insert into identity.profiles (id, full_name, email, phone, phone_verified_at)
+select id,
+       case when id = '5c200000-0000-4000-8000-000000000001' then 'CRS Customer One' else 'CRS Customer Two' end,
+       email, phone, phone_confirmed_at
+  from auth.users
+ where id in (
+   '5c200000-0000-4000-8000-000000000001',
+   '5c200000-0000-4000-8000-000000000002'
+ )
 on conflict (id) do nothing;
 
 insert into identity.staff_members (id, user_id, status, full_name, email)

@@ -6,15 +6,15 @@ values
   ('97e10000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'AI-SCOPE-271-271-1', 'فرع مساعد 1', 'Assistant Branch 1', 'test', true, '{}'::jsonb),
   ('97e10000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', 'AI-SCOPE-271-2', 'فرع مساعد 2', 'Assistant Branch 2', 'test', true, '{}'::jsonb);
 
-insert into auth.users (id, email) values
- ('97e20000-0000-4000-8000-000000000001', 'assistant-customer-271@test.local'),
- ('97e20000-0000-4000-8000-000000000002', 'assistant-branch-271@test.local'),
- ('97e20000-0000-4000-8000-000000000003', 'assistant-multi-271@test.local'),
- ('97e20000-0000-4000-8000-000000000004', 'assistant-reader-271@test.local'),
- ('97e20000-0000-4000-8000-000000000005', 'assistant-owner-271@test.local');
+insert into auth.users (id, email, phone, phone_confirmed_at) values
+ ('97e20000-0000-4000-8000-000000000001', 'assistant-customer-271@test.local', '0500000000', now()),
+ ('97e20000-0000-4000-8000-000000000002', 'assistant-branch-271@test.local', null, null),
+ ('97e20000-0000-4000-8000-000000000003', 'assistant-multi-271@test.local', null, null),
+ ('97e20000-0000-4000-8000-000000000004', 'assistant-reader-271@test.local', null, null),
+ ('97e20000-0000-4000-8000-000000000005', 'assistant-owner-271@test.local', null, null);
 
-insert into identity.profiles (id, full_name, email, phone)
-values ('97e20000-0000-4000-8000-000000000001', 'Assistant Scope Customer', 'assistant-customer-271@test.local', '0500000000')
+insert into identity.profiles (id, full_name, email, phone, phone_verified_at)
+values ('97e20000-0000-4000-8000-000000000001', 'Assistant Scope Customer', 'assistant-customer-271@test.local', '0500000000', now())
 on conflict (id) do update set full_name = excluded.full_name;
 
 insert into identity.staff_members (id, user_id, status, full_name, email) values

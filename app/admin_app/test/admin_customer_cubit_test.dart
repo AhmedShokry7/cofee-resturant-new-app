@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/features/customers/domain/entities/admin_customer.dart';
@@ -30,6 +32,46 @@ class _FakeCustomerRepository extends AdminCustomerRepository {
 }
 
 void main() {
+  test('a stale customer refresh cannot replace the newest result', () async {
+    final repository = _OutOfOrderCustomerRepository();
+    final cubit = AdminCustomerCubit(repository: repository);
+    addTearDown(cubit.close);
+
+    final firstLoad = cubit.load();
+    final secondLoad = cubit.load();
+
+    repository.customers[1].complete(const [
+      AdminCustomer(id: 'newest', fullName: 'Newest'),
+    ]);
+    repository.metrics[1].complete(AdminCustomerMetrics.empty);
+    await secondLoad;
+    expect(cubit.state.customers.single.id, 'newest');
+
+    repository.customers[0].complete(const [
+      AdminCustomer(id: 'stale', fullName: 'Stale'),
+    ]);
+    repository.metrics[0].complete(AdminCustomerMetrics.empty);
+    await firstLoad;
+
+    expect(cubit.state.status, AdminCustomerStatus.ready);
+    expect(cubit.state.customers.single.id, 'newest');
+  });
+
+  test('a customer query completing after close does not emit', () async {
+    final repository = _OutOfOrderCustomerRepository();
+    final cubit = AdminCustomerCubit(repository: repository);
+
+    final pendingLoad = cubit.load();
+    await cubit.close();
+    repository.customers.single.complete(const [
+      AdminCustomer(id: 'late', fullName: 'Late'),
+    ]);
+    repository.metrics.single.complete(AdminCustomerMetrics.empty);
+
+    await expectLater(pendingLoad, completes);
+    expect(cubit.state.customers, isEmpty);
+  });
+
   test('load emits the customers and the metrics of the repository', () async {
     const customer = AdminCustomer(id: 'c1', fullName: 'Customer One');
     const metrics = AdminCustomerMetrics(
@@ -71,4 +113,23 @@ void main() {
     expect(cubit.state.errorMessage, isNotNull);
     expect(cubit.state.errorMessage, isNot(contains('offline')));
   });
+}
+
+class _OutOfOrderCustomerRepository extends AdminCustomerRepository {
+  final customers = <Completer<List<AdminCustomer>>>[];
+  final metrics = <Completer<AdminCustomerMetrics>>[];
+
+  @override
+  Future<List<AdminCustomer>> loadCustomers() {
+    final request = Completer<List<AdminCustomer>>();
+    customers.add(request);
+    return request.future;
+  }
+
+  @override
+  Future<AdminCustomerMetrics> loadMetrics() {
+    final request = Completer<AdminCustomerMetrics>();
+    metrics.add(request);
+    return request.future;
+  }
 }

@@ -22,7 +22,7 @@
 //   EMAIL_FROM           - the verified sender, e.g. "New Coffee <mail@domain>"
 //   EMAIL_REPLY_TO       - optional, where a reply goes
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import {
   type BrevoEmail,
   type BrevoResult,
@@ -97,6 +97,20 @@ function escapeAuthHtml(value: string): string {
       '"': "&quot;",
       "'": "&#39;",
     })[char]!);
+}
+
+function safeAuthRedirect(value: string | undefined): URL | null {
+  if (!value?.trim()) return null;
+  try {
+    const url = new URL(value);
+    if (
+      (url.protocol !== "https:" && url.protocol !== "http:") ||
+      !url.hostname || url.username || url.password
+    ) return null;
+    return url;
+  } catch {
+    return null;
+  }
 }
 
 type EmailDesign = Record<string, string>;
@@ -323,13 +337,15 @@ export async function handleAuthEmailHook(
     ? design.otpLabelAr ??
       "\u{631}\u{645}\u{632}\u{20}\u{627}\u{644}\u{62a}\u{62d}\u{642}\u{642}"
     : design.otpLabelEn ?? "Verification code";
-  const redirect = payload.email_data?.redirect_to ||
-    payload.email_data?.site_url || "";
-  const link = action !== "signup" && redirect
-    ? `${redirect}${redirect.includes("?") ? "&" : "?"}token_hash=${
-      encodeURIComponent(tokenHash)
-    }&type=${encodeURIComponent(action)}`
-    : "";
+  const redirect = action === "signup"
+    ? null
+    : safeAuthRedirect(payload.email_data?.redirect_to) ??
+      safeAuthRedirect(payload.email_data?.site_url);
+  if (redirect) {
+    redirect.searchParams.set("token_hash", tokenHash);
+    redirect.searchParams.set("type", action);
+  }
+  const link = redirect?.toString() ?? "";
   const result = await sendEmail(apiKey, {
     from,
     to: address,
@@ -671,7 +687,7 @@ export async function handleInvitationRequest(
           );
           console.log("staff invitation delivery event", {
             event: delivery?.event ?? "not_visible_yet",
-            reason: delivery?.reason ?? null,
+            hasProviderReason: Boolean(delivery?.reason),
           });
         }
       } else {
@@ -1031,6 +1047,13 @@ function tokensEqual(a: string, b: string): boolean {
 }
 
 /// The whole delivery of one notification.
+function safeEmailProviderFailure(error: string | undefined): string {
+  if (error === "brevo_transport_failure") return error;
+  return error && /^brevo_provider_rejected_[1-5][0-9]{2}$/.test(error)
+    ? error
+    : "email_provider_failure";
+}
+
 export async function deliverEmail(
   notification: EmailNotification,
   deps: EmailDeps,
@@ -1159,9 +1182,14 @@ export async function deliverEmail(
     notificationId: notification.notificationId,
     userId: notification.userId,
     status: "failed",
-    error: result.error ?? "unknown_error",
+    error: safeEmailProviderFailure(result.error),
   });
-  return { sent: 0, failed: 1, skipped: false, reason: result.error };
+  return {
+    sent: 0,
+    failed: 1,
+    skipped: false,
+    reason: safeEmailProviderFailure(result.error),
+  };
 }
 
 /// The unsubscribe route: a click from a mail client, with no session.
@@ -1262,7 +1290,7 @@ export function createSupabaseStore(
       });
       if (error) {
         // The log is a diagnostic, never a reason to fail the delivery.
-        console.error("email delivery log failed:", error.message);
+        console.error("email delivery log failed");
       }
     },
 
@@ -1325,7 +1353,7 @@ export function createSupabaseStore(
         p_user_id: userId,
       });
       if (error) {
-        console.error("email unsubscribe failed:", error.message);
+        console.error("email unsubscribe failed");
         return false;
       }
       return data === true;
@@ -1401,14 +1429,14 @@ export async function handleEmailRequest(
   try {
     const result = await deliverEmail(notification, resolved, req.url);
     console.log(
-      `email ${notification.notificationId} -> sent=${result.sent} failed=${result.failed} skipped=${
+      `email delivery completed: sent=${result.sent} failed=${result.failed} skipped=${
         result.skipped ? 1 : 0
       }`,
     );
     return jsonResponse(result);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("email delivery failed:", message);
+  } catch {
+    const message = "email_delivery_internal_failure";
+    console.error("email delivery failed");
     // The notification itself is already stored, so a failure here is not an
     // error of the caller: the database must not retry it forever.
     return jsonResponse({ sent: 0, failed: 0, skipped: true, reason: message });

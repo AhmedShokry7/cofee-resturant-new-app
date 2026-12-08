@@ -32,9 +32,12 @@ class AdminSubscriptionPlanCubit extends Cubit<AdminSubscriptionPlanState> {
   final LoadProductOptionsUseCase _loadProductOptions;
   final SavePlanUseCase _savePlan;
   final SetActiveUseCase _setActive;
+  int _loadGeneration = 0;
+  int _productOptionsGeneration = 0;
 
   Future<void> load() async {
     if (isClosed) return;
+    final generation = ++_loadGeneration;
     emit(
       state.copyWith(
         status: AdminSubscriptionPlanStatus.loading,
@@ -43,7 +46,7 @@ class AdminSubscriptionPlanCubit extends Cubit<AdminSubscriptionPlanState> {
     );
     try {
       final plans = await _loadPlans();
-      if (isClosed) return;
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: AdminSubscriptionPlanStatus.ready,
@@ -52,7 +55,7 @@ class AdminSubscriptionPlanCubit extends Cubit<AdminSubscriptionPlanState> {
         ),
       );
     } catch (error) {
-      if (isClosed) return;
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: AdminSubscriptionPlanStatus.failure,
@@ -60,11 +63,14 @@ class AdminSubscriptionPlanCubit extends Cubit<AdminSubscriptionPlanState> {
         ),
       );
     }
-    await loadProductOptions();
+    if (!isClosed && generation == _loadGeneration) {
+      await loadProductOptions();
+    }
   }
 
   Future<void> loadProductOptions() async {
     if (isClosed) return;
+    final generation = ++_productOptionsGeneration;
     emit(
       state.copyWith(
         productOptionsLoading: true,
@@ -73,7 +79,7 @@ class AdminSubscriptionPlanCubit extends Cubit<AdminSubscriptionPlanState> {
     );
     try {
       final options = await _loadProductOptions();
-      if (isClosed) return;
+      if (isClosed || generation != _productOptionsGeneration) return;
       emit(
         state.copyWith(
           productOptions: options,
@@ -82,7 +88,7 @@ class AdminSubscriptionPlanCubit extends Cubit<AdminSubscriptionPlanState> {
         ),
       );
     } catch (error) {
-      if (isClosed) return;
+      if (isClosed || generation != _productOptionsGeneration) return;
       emit(
         state.copyWith(
           productOptionsLoading: false,
@@ -139,6 +145,7 @@ class AdminSubscriptionPlanCubit extends Cubit<AdminSubscriptionPlanState> {
       _repository.deletePlanImageFile(imageUrl);
 
   void _replacePlanImage(String planId, String? imageUrl) {
+    if (isClosed) return;
     emit(
       state.copyWith(
         plans: state.plans

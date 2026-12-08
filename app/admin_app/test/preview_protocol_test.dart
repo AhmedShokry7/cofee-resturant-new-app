@@ -123,6 +123,59 @@ void main() {
     });
   });
 
+  group('PreviewWatchdog — مهلة جاهزية المعاينة', () {
+    testWidgets('expires once after the current deadline', (tester) async {
+      var expirations = 0;
+      final watchdog = PreviewWatchdog(
+        timeout: const Duration(seconds: 2),
+        onExpired: () => expirations++,
+      );
+      addTearDown(watchdog.disarm);
+
+      watchdog.arm();
+      await tester.pump(const Duration(seconds: 1));
+      expect(expirations, 0);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(expirations, 1);
+
+      await tester.pump(const Duration(seconds: 5));
+      expect(expirations, 1);
+    });
+
+    testWidgets('rearming resets the previous timeout', (tester) async {
+      var expirations = 0;
+      final watchdog = PreviewWatchdog(
+        timeout: const Duration(seconds: 2),
+        onExpired: () => expirations++,
+      );
+      addTearDown(watchdog.disarm);
+
+      watchdog.arm();
+      await tester.pump(const Duration(seconds: 1));
+      watchdog.arm();
+      await tester.pump(const Duration(seconds: 1));
+      expect(expirations, 0);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(expirations, 1);
+    });
+
+    testWidgets('disarming prevents a pending expiration', (tester) async {
+      var expirations = 0;
+      final watchdog = PreviewWatchdog(
+        timeout: const Duration(seconds: 2),
+        onExpired: () => expirations++,
+      );
+      watchdog
+        ..arm()
+        ..disarm();
+
+      await tester.pump(const Duration(seconds: 3));
+      expect(expirations, 0);
+    });
+  });
+
   group('decodePreviewPayload — فكّ الحمولة الواردة', () {
     const body =
         '{"protocolVersion":"1.0","sessionId":"ve_1","type":"APPLY_DESIGN_CONFIG","payload":{"x":1}}';
@@ -156,6 +209,19 @@ void main() {
       );
       expect(previewOriginOf(null), isNull);
       expect(previewOriginOf('not-a-url:://'), isNull);
+    });
+
+    test('remote preview origins require HTTPS; HTTP is loopback-only', () {
+      expect(
+        previewOriginOf('https://preview.example.test/path'),
+        'https://preview.example.test',
+      );
+      expect(previewOriginOf('http://localhost:5000/path'), isNotNull);
+      expect(previewOriginOf('http://127.0.0.1:5000/path'), isNotNull);
+      expect(previewOriginOf('http://[::1]:5000/path'), isNotNull);
+      expect(previewOriginOf('http://preview.example.test/path'), isNull);
+      expect(previewOriginOf('ftp://preview.example.test/path'), isNull);
+      expect(previewOriginOf('https://user@preview.example.test/path'), isNull);
     });
 
     test('المنفذ جزء من الهوية — localhost و127.0.0.1 مصدران مختلفان', () {

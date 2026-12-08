@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/main/presentation/views/widgets/main_tabs.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 /// The bar the customer moves the tabs with.
 class MainBottomBar extends StatelessWidget {
@@ -19,7 +22,15 @@ class MainBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BottomNavigationBar(
+    final floating =
+        context
+            .maybeRead<DesignCubit>()
+            ?.state
+            .theme
+            .componentVariantsForScreen('home')
+            .bottomNavigation ==
+        BottomNavigationVariant.floating;
+    final bar = BottomNavigationBar(
       currentIndex: currentIndex,
       onTap: onTap,
       type: BottomNavigationBarType.fixed,
@@ -32,6 +43,31 @@ class MainBottomBar extends StatelessWidget {
         for (final tab in tabs)
           BottomNavigationBarItem(icon: tab.icon, label: tab.label),
       ],
+    );
+    if (!floating) return bar;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColor.cardSurface,
+              border: Border.all(color: AppColor.borderColor),
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x16000000),
+                  blurRadius: 18,
+                  offset: Offset(0, 5),
+                ),
+              ],
+            ),
+            child: bar,
+          ),
+        ),
+      ),
     );
   }
 }

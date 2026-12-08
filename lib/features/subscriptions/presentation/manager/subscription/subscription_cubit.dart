@@ -13,6 +13,8 @@ part 'subscription_state.dart';
 /// The customer's coffee subscription: the plans on sale, the active one and
 /// the QR pass that spends it.
 class SubscriptionCubit extends Cubit<SubscriptionState> {
+  static const _failureMarker = 'failed';
+
   SubscriptionCubit({
     required this._repository,
     String? branchId,
@@ -110,7 +112,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       if (subscription != null) await loadUsage(subscription.id);
     } catch (error, stackTrace) {
       if (isClosed || generation != _loadGeneration) return;
-      emit(state.copyWith(loading: false, loadError: error.toString()));
+      emit(state.copyWith(loading: false, loadError: _failureMarker));
       addError(error, stackTrace);
     }
   }
@@ -147,7 +149,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       emit(state.copyWith(usage: named, clearUsageError: true));
     } catch (error, stackTrace) {
       if (isClosed || generation != _loadGeneration) return;
-      emit(state.copyWith(usageError: error.toString()));
+      emit(state.copyWith(usageError: _failureMarker));
       addError(error, stackTrace);
     }
   }
@@ -190,7 +192,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       );
     } catch (error, stackTrace) {
       if (isClosed) return;
-      emit(state.copyWith(planProductsError: error.toString()));
+      emit(state.copyWith(planProductsError: _failureMarker));
       addError(error, stackTrace);
     }
   }
@@ -226,7 +228,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       return subscription;
     } catch (error, stackTrace) {
       if (isClosed) return null;
-      emit(state.copyWith(isMutating: false, actionError: error.toString()));
+      emit(state.copyWith(isMutating: false, actionError: _failureMarker));
       addError(error, stackTrace);
       return null;
     }
@@ -265,7 +267,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       return subscription;
     } catch (error, stackTrace) {
       if (isClosed) return null;
-      emit(state.copyWith(isMutating: false, actionError: error.toString()));
+      emit(state.copyWith(isMutating: false, actionError: _failureMarker));
       addError(error, stackTrace);
       return null;
     }
@@ -287,7 +289,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       if (isClosed) return false;
       // The preference is one switch on a page of facts: it fails on its own
       // line, and the subscription stays where the customer left it.
-      emit(state.copyWith(actionError: error.toString()));
+      emit(state.copyWith(actionError: _failureMarker));
       addError(error, stackTrace);
       return false;
     }
@@ -319,7 +321,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       return true;
     } catch (error, stackTrace) {
       if (isClosed) return false;
-      emit(state.copyWith(isMutating: false, actionError: error.toString()));
+      emit(state.copyWith(isMutating: false, actionError: _failureMarker));
       addError(error, stackTrace);
       return false;
     }
@@ -347,7 +349,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
         state.copyWith(
           isMutating: false,
           clearQr: true,
-          qrError: error.toString(),
+          qrError: _failureMarker,
         ),
       );
       addError(error, stackTrace);

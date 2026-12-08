@@ -19,7 +19,10 @@ export type BrevoResult = {
 
 const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
 
-function mailbox(value: string, defaultName = ""): { name?: string; email: string } | null {
+function mailbox(
+  value: string,
+  defaultName = "",
+): { name?: string; email: string } | null {
   const angleMatch = value.trim().match(/^(.*?)<\s*([^<>\s]+@[^<>\s]+)\s*>$/);
   if (angleMatch) {
     const name = angleMatch[1].trim().replace(/^"|"$/g, "");
@@ -28,19 +31,6 @@ function mailbox(value: string, defaultName = ""): { name?: string; email: strin
   const email = value.trim();
   if (!/^[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+$/.test(email)) return null;
   return { ...(defaultName ? { name: defaultName } : {}), email };
-}
-
-function describe(text: string): string {
-  const trimmed = text.trim();
-  if (!trimmed) return "no response body";
-  try {
-    const parsed = JSON.parse(trimmed);
-    const code = typeof parsed?.code === "string" ? parsed.code : "";
-    const message = typeof parsed?.message === "string" ? parsed.message : "";
-    return ([code, message].filter(Boolean).join(": ") || trimmed).slice(0, 200);
-  } catch {
-    return trimmed.slice(0, 200);
-  }
 }
 
 /// Sends one message. Errors never include the API key or request headers.
@@ -79,15 +69,15 @@ export async function sendEmail(
       },
       body: JSON.stringify(body),
     });
-  } catch (error) {
+  } catch {
     return {
       ok: false,
-      error: error instanceof Error ? error.message.slice(0, 200) : "network_error",
+      error: "brevo_transport_failure",
     };
   }
 
-  const text = await response.text();
   if (response.ok) {
+    const text = await response.text();
     let json: any = null;
     try {
       json = text ? JSON.parse(text) : null;
@@ -96,5 +86,5 @@ export async function sendEmail(
     }
     return { ok: true, id: json?.messageId };
   }
-  return { ok: false, error: `brevo ${response.status}: ${describe(text)}` };
+  return { ok: false, error: `brevo_provider_rejected_${response.status}` };
 }

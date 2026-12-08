@@ -1,0 +1,29 @@
+Empty-name migration ledger effect verification — 2026-12-07
+Snapshot: saved read-only Supabase catalog export; no live query performed.
+Schema review SHA-256: C40481ADDF9C9A65B47F5DC77550BE60149BBB889F508478D8AB6706C0520BFA
+Command: .\tools\verify_migration_empty_ledger_effects.ps1 -SnapshotDirectory <private-2026-12-07-snapshot>
+
+PASS source file exists: 059
+PASS snapshot hash matches: 059
+PASS local source hash matches: 059
+PASS remote row exists with empty name: 059
+PASS source file exists: 060
+PASS snapshot hash matches: 060
+PASS local source hash matches: 060
+PASS remote row exists with empty name: 060
+PASS customer websites table has matching nine column names/types
+PASS customer websites relation exists with RLS enabled
+PASS customer websites primary key and owner foreign key exist
+PASS customer websites owner indexes exist
+PASS customer websites updated_at trigger exists
+PASS customer websites has exactly four authenticated policies
+PASS customer websites policies match own-row CRUD commands
+PASS customer websites anon and authenticated grants match migration
+PASS customer websites public bridge view absent in captured snapshot
+PASS default-address security-definer function exists with empty search path
+PASS captured address function body matches migration 065
+PASS captured address function body supersedes migration 060
+PASS captured address body validates null ID and serializes per customer
+PASS captured address routine revokes PUBLIC and grants authenticated
+PASS superseding migration 065 has exact saved ledger name
+Empty-name ledger effect review complete. Ledger labels remain unresolved; no migration writes were made.

@@ -1,0 +1,686 @@
+Replayed at 2026-12-07T18:01:56.5565601+03:00
+
+ok   bootstrap
+Files applied: 448
+
+ok   every migration version is used once
+
+ok   001_extensions_and_schemas.sql
+ok   002_core_functions.sql
+ok   003_identity_01_profiles.sql
+ok   004_identity_02_rbac.sql
+ok   005_core_01_brand_branches.sql
+ok   006_core_02_content.sql
+ok   007_catalog_01_categories_products.sql
+ok   008_catalog_02_images_options.sql
+ok   009_catalog_03_aliases_search.sql
+ok   010_catalog_04_bundles_pricing.sql
+ok   011_orders_01_schema.sql
+ok   012_inventory_01.sql
+ok   013_payments_01.sql
+ok   014_loyalty_01.sql
+ok   015_marketing_01.sql
+ok   016_engagement_01.sql
+ok   017_ai_01.sql
+ok   018_rls_00_helpers.sql
+ok   019_rls_01_identity.sql
+ok   020_rls_02_core_catalog.sql
+ok   021_rls_03_orders_inventory_payments.sql
+ok   022_rls_04_loyalty_marketing_engagement.sql
+ok   023_grants_01.sql
+ok   024_functions_02_catalog.sql
+ok   025_functions_03_orders.sql
+ok   026_functions_04_marketing_loyalty_inventory.sql
+ok   027_triggers_01_order_notifications.sql
+ok   028_ops_migration_log.sql
+ok   029_functions_05_bugfixes.sql
+ok   030_functions_06_grants_and_trigger_fixes.sql
+ok   031_ops_postgrest_in_database_config.sql
+ok   032_public_bridge_views.sql
+ok   033_public_bridge_grants_and_seed_dedup.sql
+ok   034_public_bridge_seed_dedup_2.sql
+ok   035_public_bridge_rpcs.sql
+ok   036_public_bridge_harden_grants.sql
+ok   037_get_featured_without_branch.sql
+ok   038_engagement_02_customer_favorites.sql
+ok   039_cart_bundle_pricing.sql
+ok   040_core_branch_address_i18n.sql
+ok   041_catalog_product_images.sql
+ok   042_marketing_banner_targets.sql
+ok   043_marketing_banner_images.sql
+ok   044_catalog_category_images.sql
+ok   045_orders_cart_maintenance.sql
+ok   046_functions_07_option_validation.sql
+ok   047_functions_08_cart_overload_resolution.sql
+ok   048_cart_item_identity.sql
+ok   049_place_order_option_identity.sql
+ok   050_fix_normalize_ar_digits.sql
+ok   051_delivery_address_snapshot.sql
+ok   052_public_delivery_zones_for_branch.sql
+ok   053_delivery_snapshot_zone_name.sql
+ok   054_fix_user_points_security_invoker.sql
+ok   055_fix_place_order_aggregate_stock_movements.sql
+ok   056_fix_validate_coupon_product_scope.sql
+ok   057_fix_rebuild_search_security_definer.sql
+ok   058_atomic_checkout_cart_and_order_keys.sql
+ok   059_customer_websites.sql
+ok   060_customer_address_default.sql
+ok   061_payments_tap_01.sql
+ok   062_payments_tap_rls.sql
+ok   063_public_bridge_saved_cards.sql
+ok   064_public_bridge_set_default_address.sql
+ok   065_set_default_address_concurrency.sql
+ok   066_featured_category_names.sql
+ok   067_coupon_availability.sql
+ok   068_delivery_zones_geography_and_fees.sql
+ok   069_place_order_geographic_zone_and_fee.sql
+ok   070_coupon_rejection_reasons.sql
+ok   071_category_coupon_discounts_eligible_lines_only.sql
+ok   072_coupon_discount_breakdown.sql
+ok   073_saved_card_default.sql
+ok   074_subscriptions_01.sql
+ok   075_subscriptions_order_payment_hardening.sql
+ok   076_subscriptions_grants_fix.sql
+ok   077_subscription_plan_images.sql
+ok   078_subscription_plan_product_details.sql
+ok   079_fix_update_order_status_authorization.sql
+ok   080_admin_staff_provisioning_and_customer_read.sql
+ok   081_harden_function_and_view_grants.sql
+ok   082_admin_identity_rpc_and_activation.sql
+ok   083_restore_client_function_execute_grants.sql
+ok   084_customer_profile_avatars.sql
+ok   085_product_related_pairs.sql
+ok   086_product_related_pairs_view.sql
+ok   088_performance_indexes.sql
+ok   089_materialized_views.sql
+ok   090_scheduled_cache_refresh.sql
+ok   091_rate_limit_counters.sql
+ok   092_db_hardening.sql
+ok   093_restore_dropped_coupon_helpers.sql
+ok   094_fix_place_order_coupon_aggregate.sql
+ok   095_assistant_rate_limit.sql
+ok   096_assistant_rate_limit_fixed_window.sql
+ok   097_ai_learned_answers.sql
+ok   098_push_delivery_locale_and_grants.sql
+ok   099_push_bridge_views.sql
+ok   100_push_register_token_locale.sql
+ok   101_cart_active_per_branch.sql
+ok   102_bundle_cart_identity.sql
+ok   103_bundle_aware_checkout.sql
+ok   104_push_notifications.sql
+ok   105_grants_hardening.sql
+ok   106_public_bridge_payment_and_staff_views.sql
+ok   107_cancel_order_integrity.sql
+ok   108_remove_duplicate_indexes.sql
+ok   109_catalog_products_by_ids.sql
+ok   110_product_calories.sql
+ok   111_batch_coupon_scopes.sql
+ok   112_batch_favorites_sync.sql
+ok   113_authoritative_checkout_quote.sql
+ok   114_subscription_notifications.sql
+ok   115_seed_bahtan_branch.sql
+ok   116_demo_product_calories.sql
+ok   117_admin_catalog_write.sql
+ok   118_admin_catalog_branch_scope.sql
+ok   119_admin_catalog_category_write.sql
+ok   120_admin_catalog_optional_english_name.sql
+ok   121_admin_catalog_product_data.sql
+ok   122_admin_catalog_pagination.sql
+ok   123_unify_admin_identity.sql
+ok   124_product_images_storage.sql
+ok   125_admin_primary_product_image.sql
+ok   126_product_image_display_settings.sql
+ok   127_admin_catalog_product_discounts.sql
+ok   128_branch_product_discounts.sql
+ok   129_get_featured_discounts.sql
+ok   130_fix_public_get_featured.sql
+ok   131_fix_branch_product_pricing_view.sql
+ok   132_search_products_discounts.sql
+ok   133_discount_badge_data.sql
+ok   134_order_product_discount.sql
+ok   135_place_order_product_discount.sql
+ok   136_remove_demo_catalogue.sql
+ok   137_reference_data.sql
+ok   138_admin_create_category_descriptions.sql
+ok   139_admin_carts.sql
+ok   140_admin_customers.sql
+ok   141_customer_enhancements.sql
+ok   142_admin_staff.sql
+ok   143_admin_permissions_and_staff_permission_toggle.sql
+ok   144_admin_orders.sql
+ok   145_admin_order_status_update.sql
+ok   146_admin_order_items.sql
+ok   147_admin_payments.sql
+ok   148_admin_roles.sql
+ok   149_admin_audit_log.sql
+ok   150_admin_subscriptions.sql
+ok   151_admin_delivery_zones.sql
+ok   152_admin_customer_avatar_url.sql
+ok   153_admin_orders_extended.sql
+ok   154_admin_order_item_guards.sql
+ok   155_admin_delivery_zone_write.sql
+ok   156_admin_catalog_category_product_count.sql
+ok   157_admin_products_optional_category.sql
+ok   158_admin_orders_branch_coords.sql
+ok   159_admin_payment_status_update.sql
+ok   160_admin_customer_metrics.sql
+ok   161_admin_subscriptions_management.sql
+ok   162_admin_subscription_plans.sql
+ok   164_subscription_plan_product_selection.sql
+ok   165_admin_loyalty_rewards.sql
+ok   166_admin_loyalty_rule.sql
+ok   167_loyalty_reward_targets.sql
+ok   168_admin_coupons.sql
+ok   169_admin_reviews.sql
+ok   170_admin_notifications.sql
+ok   171_admin_branches.sql
+ok   172_admin_audit_log.sql
+ok   173_admin_raw_inventory.sql
+ok   174_admin_kitchen.sql
+ok   175_admin_pos.sql
+ok   176_admin_pos_customers.sql
+ok   177_admin_dining_tables.sql
+ok   178_admin_pos_split_payments.sql
+ok   179_admin_pos_tax_invoice.sql
+ok   180_admin_pos_optional_table.sql
+ok   181_admin_pos_tableless_checkout.sql
+ok   182_admin_pos_cashier_shifts.sql
+ok   183_admin_nav_counts.sql
+ok   184_admin_catalog_delete.sql
+ok   185_admin_unread_work.sql
+ok   186_admin_orders_payments_branch_scope.sql
+ok   187_pos_shift_cash_out_guard.sql
+ok   188_separate_customer_and_staff_accounts.sql
+ok   189_replay_catchup_for_cli_skipped_files.sql
+ok   190_admin_order_status_delegation.sql
+ok   191_admin_order_item_effective_price_and_totals.sql
+ok   192_cashier_orders_cancel.sql
+ok   194_record_live_admin_write_rpcs_and_rls_guard.sql
+ok   195_admin_order_status_matrix.sql
+ok   196_coupon_eligible_line_pricing.sql
+ok   197_admin_branch_metrics_active_zone_coverage.sql
+ok   198_record_live_admin_set_branch_image_audit.sql
+ok   199_loyalty_plan_reward_entry_point.sql
+ok   200_admin_order_item_stock_and_delivery_fee.sql
+ok   201_admin_customer_details_order_context.sql
+ok   202_admin_dashboard_metrics.sql
+ok   203_admin_dashboard_metrics.sql
+ok   204_admin_dashboard_setup_and_month_baseline.sql
+ok   205_admin_set_category_image.sql
+ok   206_pos_shift_cashier_assignment.sql
+ok   207_admin_floor_reservation_integrity.sql
+ok   208_avatars_staff_signed_read.sql
+ok   209_staff_profile_edit_and_avatar.sql
+ok   210_staff_invitations.sql
+ok   211_admin_scope_and_write_guards.sql
+ok   212_hr_workforce.sql
+ok   213_hr_advance_cancel_staff_scope.sql
+ok   214_hr_leave_cancel_reviewer_scope.sql
+ok   215_hr_payroll_deferral_and_suspension.sql
+ok   216_hr_discrepancy_deduct_cap.sql
+ok   217_hr_finance_exceptions_report.sql
+ok   218_admin_subscriptions_and_loyalty_avatars.sql
+ok   219_email_notifications.sql
+ok   220_email_unsubscribe_rpc.sql
+ok   221_email_preferences_rpc.sql
+ok   222_marketing_banner_links.sql
+ok   223_legal_documents_anon_read_and_subscription_policy_roles.sql
+ok   224_option_group_scope.sql
+ok   225_option_group_admin_reads.sql
+ok   226_app_builder_design_document.sql
+ok   227_app_design_theme.sql
+ok   228_app_design_templates.sql
+ok   229_product_option_value_pricing.sql
+ok   230_ai_customer_memory.sql
+ok   231_ai_assistant_retrieval.sql
+ok   232_ai_conversation_training.sql
+ok   233_ai_conversation_rls.sql
+ok   234_fix_arabic_assistant_knowledge_search.sql
+ok   235_notification_delete_rpc.sql
+ok   236_secure_notification_delete.sql
+ok   237_mark_all_customer_notifications_read.sql
+ok   238_admin_ai_assistant_control.sql
+ok   239_admin_ai_reply_examples.sql
+ok   240_hr_leave_attendance.sql
+ok   241_hr_offboarding.sql
+ok   242_hr_payroll_workflow.sql
+ok   243_app_design_brand.sql
+ok   244_app_design_all_pages.sql
+ok   245_app_design_image_storage.sql
+ok   246_subscription_plan_image_storage.sql
+ok   247_catalog_image_storage_permissions.sql
+ok   248_admin_visual_editor_image_assets.sql
+ok   250_notification_campaign_image_storage.sql
+ok   251_role_permissions_effective_owner.sql
+ok   252_app_design_version_management.sql
+ok   253_app_design_publish_name.sql
+ok   254_app_design_page_save_publish_atomic.sql
+ok   255_email_design_settings.sql
+ok   256_email_design_arabic_defaults.sql
+ok   257_email_design_sync_customer_logo.sql
+ok   258_email_design_editor_fields.sql
+ok   259_banner_display_location.sql
+ok   260_admin_reports_cashier_attribution.sql
+ok   261_app_design_jsonb_set_paths.sql
+ok   262_resend_pending_staff_invitation.sql
+ok   263_admin_create_paid_subscription.sql
+ok   265_admin_remove_subscription.sql
+ok   266_admin_inventory_category_management.sql
+ok   267_custom_role_management.sql
+ok   268_abandoned_carts_eligibility.sql
+ok   269_admin_customer_details_staff_guard.sql
+ok   270_customer_bundles_subscriptions_reservations.sql
+ok   271_admin_assistant_scoped_reads.sql
+ok   272_admin_assistant_literal_customer_search.sql
+ok   273_admin_assistant_order_search.sql
+ok   274_admin_assistant_order_confirm.sql
+ok   275_admin_assistant_order_actions.sql
+ok   276_admin_assistant_catalog_coupon_actions.sql
+ok   277_admin_assistant_pos_order_approval.sql
+ok   289_favorite_product_alerts.sql
+ok   290_snapshot_delivery_estimate.sql
+ok   291_favorite_scheduled_discounts.sql
+ok   292_optimize_customer_bundle_rls_auth_lookups.sql
+ok   293_product_review_reads.sql
+ok   294_admin_ai_usage_telemetry.sql
+ok   295_admin_ai_channel_keys.sql
+ok   296_ai_assistant_channel_models.sql
+ok   297_delivery_zone_polygons_priority_delete.sql
+ok   298_delivery_zones_for_branch_polygon.sql
+ok   299_admin_pos_search_local_phone.sql
+ok   300_dashboard_top_products_by_id.sql
+ok   301_delivery_management_center.sql
+ok   302_admin_pos_partial_phone_search.sql
+ok   304_app_design_theme_presets.sql
+ok   20261025121013_security_hardening_functions_and_rls.sql
+ok   20261025121027_performance_rls_initplan_and_fk_indexes.sql
+ok   20261108105806_230_ai_customer_memory.sql
+ok   20261108105817_231_ai_assistant_retrieval.sql
+ok   20261108111808_233_ai_conversation_rls.sql
+ok   20261108113042_234_fix_arabic_assistant_knowledge_search.sql
+ok   20261119183036_app_design_published_realtime.sql
+ok   20261123090000_notification_acl_hardening.sql
+ok   20261123090001_marketing_consent_core.sql
+ok   20261123090002_marketing_rbac_edge_integration.sql
+ok   20261123090003_marketing_campaign_engine.sql
+ok   20261123090004_marketing_worker_delivery.sql
+ok   20261124085115_262_financial_vat_invoice_refund_foundation.sql
+ok   20261124085601_264_private_invoice_documents.sql
+ok   20261124093858_restrict_financial_trigger_rpc_execution.sql
+ok   20261124100431_phase13_test_payment_harness.sql
+ok   20261124100704_phase13_require_registered_seller_snapshot.sql
+ok   fixture/phase13_test_branch
+ok   20261124104637_phase13_isolated_test_tax_snapshots.sql
+ok   20261124105825_phase13_test_marker_guard.sql
+ok   20261124111145_phase13_isolated_checkout.sql
+ok   20261124111947_phase13_fixture_activation_guard.sql
+ok   20261124120000_admin_bulk_delete_notifications.sql
+ok   20261124120608_phase13_invoice_history_isolation.sql
+ok   20261124132800_phase13_reader_role_code_constraint_compat.sql
+ok   20261124133924_phase13_checkout_currency_quote_fix.sql
+ok   20261124135346_phase13_payment_service_role_bridge.sql
+ok   20261124135647_phase13_test_payment_isolated_eligibility_fix.sql
+ok   20261124141313_phase13_restore_admin_invoice_history_isolation.sql
+ok   20261124142422_phase13_reconciliation_test_isolation.sql
+ok   20261124144202_phase13_reconciliation_reader_identity.sql
+ok   20261124144935_phase13_reconciliation_reader_role_fix.sql
+ok   20261124203348_customer_bundle_subscription_reservation_fixes.sql
+ok   20261124203811_customer_reservation_table_assignment.sql
+ok   20261124204111_customer_reservation_profile_defaults.sql
+ok   20261124204223_customer_reservation_status_constraint_cleanup.sql
+ok   20261124205316_customer_feature_fk_indexes.sql
+ok   20261124211129_customer_space_and_subscription_schedule.sql
+ok   20261125063912_customer_product_subscription_confirmation.sql
+ok   20261125064626_customer_product_subscription_checkout_guard.sql
+ok   20261125140000_customer_event_requests.sql
+ok   20261125143129_customer_event_quote_notifications.sql
+ok   20261125143332_customer_event_confirmation_notifications.sql
+ok   20261125144747_customer_event_names_and_space_images.sql
+ok   20261125145028_customer_event_reminders.sql
+ok   20261125145148_backfill_customer_event_reminders.sql
+ok   20261125150000_sync_customer_event_cancellation.sql
+ok   20261125150038_seed_dining_space_photos.sql
+ok   20261125151216_customer_reservation_event_labels.sql
+ok   20261125152613_customer_event_quote_space_photos.sql
+ok   20261125153422_customer_event_space_options.sql
+ok   20261125160000_event_accept_note_not_null.sql
+ok   20261125162649_dining_floor_layout_and_images.sql
+ok   20261125164122_admin_delete_customer_event_request.sql
+ok   20261125170000_customer_event_limits_match_floor.sql
+ok   20261125180000_admin_assistant_operational_reads.sql
+ok   20261125190000_admin_event_request_dashboard_count.sql
+ok   20261125200000_admin_event_count_permission_fix.sql
+ok   20261125210000_admin_ai_knowledge_versions.sql
+ok   20261125221417_customer_editor_pages.sql
+ok   20261126000000_list_my_customer_subscriptions.sql
+ok   20261126080000_admin_dashboard_product_navigation.sql
+ok   20261126083610_customer_order_issues.sql
+ok   20261126085501_pickup_scheduling_and_account_deletion.sql
+ok   20261126100000_admin_get_my_staff_avatar.sql
+ok   20261126161000_mandatory_verified_customer_phone.sql
+ok   20261126195000_reservation_cancellation_cutoff.sql
+ok   20261126220000_moyasar_saved_cards.sql
+ok   20261128110000_moyasar_payment_before_order.sql
+ok   20261128114500_reconcile_moyasar_checkout.sql
+ok   20261128130000_moyasar_mobile_wallets.sql
+ok   20261129100000_event_request_rejection_and_cancel_notices.sql
+ok   20261130120000_admin_assistant_product_performance.sql
+ok   20261130122000_admin_assistant_product_stock.sql
+ok   20261130130000_admin_assistant_staff_access.sql
+ok   20261130140000_admin_assistant_conversations.sql
+ok   20261130150000_admin_assistant_customer_metrics.sql
+ok   20261130160000_marketing_cloud_foundation.sql
+ok   20261130170000_admin_moyasar_refund_cancel.sql
+ok   20261130180000_admin_assistant_marketing_metrics.sql
+ok   20261130190000_admin_assistant_campaign_drafts.sql
+ok   20261130200000_admin_assistant_branch_discounts.sql
+ok   20261130210000_admin_assistant_product_options.sql
+ok   20261130220000_admin_assistant_option_price_overrides.sql
+ok   20261130230000_admin_assistant_branch_availability.sql
+ok   20261130240000_admin_assistant_branch_price.sql
+ok   20261130250000_admin_assistant_category_directory.sql
+ok   20261130260000_admin_assistant_category_activation.sql
+ok   20261130270000_admin_assistant_delivery_zone_directory.sql
+ok   20261130280000_admin_assistant_delivery_zone_update.sql
+ok   20261130290000_admin_assistant_financial_reconciliation.sql
+ok   20261130300000_admin_assistant_banner_directory.sql
+ok   20261130310000_admin_assistant_banner_state.sql
+ok   20261130320000_admin_assistant_audience_segment_directory.sql
+ok   20261130330000_admin_assistant_targeted_campaign_drafts.sql
+ok   20261201010000_admin_ai_conversation_delete.sql
+ok   20261201030000_admin_ai_task_trace.sql
+ok   20261201040000_admin_assistant_pickup_schedule.sql
+ok   20261201045000_admin_assistant_kitchen_ticket_status.sql
+ok   20261201050000_admin_ai_execution_receipts.sql
+ok   20261201070000_admin_ai_conversation_task_runs.sql
+ok   20261201080000_admin_assistant_product_review_performance.sql
+ok   20261201090000_admin_assistant_managed_branches.sql
+ok   20261202090443_admin_assistant_staff_access.sql
+ok   20261202090552_admin_ai_conversations.sql
+ok   20261202090637_admin_ai_task_trace.sql
+ok   20261202091027_admin_assistant_product_performance.sql
+ok   20261202091137_admin_assistant_product_stock.sql
+ok   20261202091227_admin_assistant_customer_metrics.sql
+ok   20261202091355_admin_assistant_abandoned_cart_metrics.sql
+ok   20261202091409_admin_assistant_subscription_metrics.sql
+ok   20261202091639_admin_assistant_marketing_campaign_metrics.sql
+ok   20261202091640_admin_assistant_financial_reconciliation.sql
+ok   20261202091737_admin_assistant_pickup_schedule.sql
+ok   20261202091739_admin_assistant_kitchen_ticket_status.sql
+ok   20261202091837_admin_assistant_campaign_drafts.sql
+ok   20261202091839_admin_assistant_branch_discounts.sql
+ok   20261202091840_admin_assistant_product_options.sql
+ok   20261202091842_admin_assistant_option_price_overrides.sql
+ok   20261202091843_admin_assistant_branch_availability.sql
+ok   20261202091845_admin_assistant_branch_price.sql
+ok   20261202091846_admin_assistant_category_directory.sql
+ok   20261202091909_admin_assistant_category_activation.sql
+ok   20261202091910_admin_assistant_delivery_zone_directory.sql
+ok   20261202092148_admin_assistant_banner_directory.sql
+ok   20261202092150_admin_assistant_banner_state.sql
+ok   20261202092152_admin_assistant_audience_segment_directory.sql
+ok   20261202092154_admin_assistant_targeted_campaign_drafts.sql
+ok   20261202092326_admin_ai_conversation_delete.sql
+ok   20261202092327_admin_ai_provider_latency.sql
+ok   20261202092329_admin_assistant_product_review_performance.sql
+ok   20261202092331_admin_assistant_managed_branches.sql
+ok   20261202094748_admin_assistant_delivery_zone_update_forward_v2.sql
+ok   20261202094915_admin_ai_execution_receipts_forward_v2.sql
+ok   20261202120003_admin_ai_conversation_task_runs.sql
+ok   20261202130000_subscription_plan_product_quantities.sql
+ok   20261203110000_admin_ai_provider_policy_history.sql
+ok   20261205110000_admin_order_payment_method_labels.sql
+ok   20261205113000_admin_pos_counter_order_refund.sql
+ok   20261205120000_admin_order_payment_provider.sql
+ok   20261206100000_customer_product_subscription_admin_scope.sql
+ok   20261206163959_trusted_rate_limit_enforcement.sql
+ok   20261206170000_coupon_redemption_serialization.sql
+ok   20261206223033_dynamic_theme_engine_v3.sql
+ok   20261206231944_modern_theme_owner_approval.sql
+ok   20261207000604_trusted_coupon_validation_rate_limit.sql
+ok   20261207035321_customer_search_rate_limit_boundary.sql
+ok   20261207085252_admin_content_view_authenticated_dml.sql
+ok   20261207090750_customer_websites_admin_read_permission.sql
+ok   20261207091621_restrict_revenue_target_direct_writes.sql
+ok   20261207092731_gate_hr_dashboard_headcount.sql
+ok   20261207110000_app_design_min_app_version_gate.sql
+ok   20261207114325_restrict_app_settings_direct_access.sql
+ok   20261207130000_customer_product_subscription_rls_scope.sql
+ok   20261207190000_theme_screen_preset_overrides.sql
+ok   20261207192000_admin_notification_campaign_directory_reconciled.sql
+ok   20261207192100_admin_notification_campaign_filters_reconciled.sql
+ok   20261207192200_admin_delete_staff_invitation_reconciled.sql
+ok   20261207192300_admin_assistant_abandoned_cart_metrics_reconciled.sql
+ok   20261207192400_admin_assistant_subscription_metrics_reconciled.sql
+ok   20261207192500_restore_subscription_management_role_grants.sql
+ok   20261207192600_enforce_branch_manager_subscription_scope.sql
+
+Skipped by the CLI (the name does not match ^([0-9]+)_(.*).sql$):
+     002b_fix_normalize_arabic_digits.sql
+     004b_identity_03_permissions_name_en.sql
+     004c_identity_04_permission_code_pattern.sql
+     007b_catalog_05_categories_slug.sql
+     012b_inventory_02_variant_key_validation.sql
+     legacy_20261108110113_232_ai_conversation_training.sql
+     legacy_20261126161000_mandatory_verified_customer_phone.sql
+     legacy_20261130160000_admin_assistant_abandoned_cart_metrics.sql
+     legacy_20261130170000_admin_assistant_subscription_metrics.sql
+     legacy_20261130280000_admin_assistant_delivery_zone_update.sql
+     legacy_20261201050000_admin_ai_execution_receipts.sql
+     legacy_20261201060000_admin_ai_provider_latency.sql
+     legacy_222_admin_notification_campaign_directory.sql
+     legacy_223_admin_notification_campaign_filters.sql
+     legacy_262_financial_vat_invoice_refund_foundation.sql
+     legacy_263_admin_delete_staff_invitation.sql
+     legacy_264_private_invoice_documents.sql
+     legacy_278_customer_event_quote_notifications.sql
+     legacy_279_customer_event_confirmation_notifications.sql
+     legacy_280_customer_event_names_and_space_images.sql
+     legacy_281_customer_event_reminders.sql
+     legacy_282_backfill_customer_event_reminders.sql
+     legacy_283_seed_dining_space_photos.sql
+     legacy_284_customer_reservation_event_labels.sql
+     legacy_285_customer_event_quote_space_photos.sql
+     legacy_286_customer_event_space_options.sql
+     legacy_287_dining_floor_layout_and_images.sql
+     legacy_288_admin_delete_customer_event_request.sql
+
+== assertions ==
+     -- the migration chain
+      every_migration_is_recorded_once 
+     ----------------------------------
+      PASS
+     (1 row)
+     
+      no_duplicate_migration_version 
+     --------------------------------
+      PASS
+     (1 row)
+     
+     -- the push objects the duplicate 097 version had left out
+      push_deliveries_table_exists 
+     ------------------------------
+      PASS
+     (1 row)
+     
+      push_deliveries_bridge_exists 
+     -------------------------------
+      PASS
+     (1 row)
+     
+      register_device_token_exists 
+     ------------------------------
+      PASS
+     (1 row)
+     
+     -- the schema the skipped files used to leave out
+      permissions_name_en_exists 
+     ----------------------------
+      PASS
+     (1 row)
+     
+      permission_code_allows_three_segments 
+     ---------------------------------------
+      PASS
+     (1 row)
+     
+      categories_slug_exists 
+     ------------------------
+      PASS
+     (1 row)
+     
+      stock_variant_foreign_key_dropped 
+     -----------------------------------
+      PASS
+     (1 row)
+     
+      stock_variant_triggers_exist 
+     ------------------------------
+      PASS
+     (1 row)
+     
+     -- the push objects the duplicate 097 version had left out
+      push_deliveries_table_exists 
+     ------------------------------
+      PASS
+     (1 row)
+     
+      register_device_token_exists 
+     ------------------------------
+      PASS
+     (1 row)
+     
+     -- the grants
+      coupon_eligible_lines_not_for_anon 
+     ------------------------------------
+      PASS
+     (1 row)
+     
+      allocate_coupon_discount_not_for_anon 
+     ---------------------------------------
+      PASS
+     (1 row)
+     
+      allocate_coupon_discount_for_customer 
+     ---------------------------------------
+      PASS
+     (1 row)
+     
+      saved_cards_readable_by_customer 
+     ----------------------------------
+      PASS
+     (1 row)
+     
+      saved_cards_not_readable_by_anon 
+     ----------------------------------
+      PASS
+     (1 row)
+     
+      push_deliveries_writable_by_service_role 
+     ------------------------------------------
+      PASS
+     (1 row)
+     
+      cart_items_read_only_for_customer 
+     -----------------------------------
+      PASS
+     (1 row)
+     
+      validate_coupon_for_cart_not_for_anon 
+     ---------------------------------------
+      PASS
+     (1 row)
+     
+     -- the bundle identity
+      cart_items_bundle_id_exists 
+     -----------------------------
+      PASS
+     (1 row)
+     
+      cart_item_identity_includes_bundle 
+     ------------------------------------
+      PASS
+     (1 row)
+     
+      order_items_source_cart_item_exists 
+     -------------------------------------
+      PASS
+     (1 row)
+     
+     -- one active cart per customer and branch
+      one_active_cart_per_branch 
+     ----------------------------
+      PASS
+     (1 row)
+     
+     -- the coupon guard in place_order_impl
+      place_order_refuses_an_unusable_coupon 
+     ----------------------------------------
+      PASS
+     (1 row)
+     
+     -- the reference data
+      permissions_seeded 
+     --------------------
+      PASS
+     (1 row)
+     
+      roles_seeded 
+     --------------
+      PASS
+     (1 row)
+     
+      categories_empty 
+     ------------------
+      PASS
+     (1 row)
+     
+      products_empty 
+     ----------------
+      PASS
+     (1 row)
+     
+      stock_empty 
+     -------------
+      PASS
+     (1 row)
+     
+     -- the payment and staff bridges of 106
+      the_eleven_bridges_exist 
+     --------------------------
+      PASS
+     (1 row)
+     
+      no_bridge_is_reachable_by_a_customer 
+     --------------------------------------
+      PASS
+     (1 row)
+     
+      the_service_role_may_write_the_payment_state 
+     ----------------------------------------------
+      PASS
+     (1 row)
+     
+      the_customer_saved_cards_hide_the_provider_ids 
+     ------------------------------------------------
+      PASS
+     (1 row)
+     
+      the_activation_rpc_is_not_for_customers 
+     -----------------------------------------
+      PASS
+     (1 row)
+     
+
+== the behaviour tests ==
+ok   tests/app_settings_rpc_only_access_test.sql
+ok   tests/customer_websites_admin_read_test.sql
+ok   tests/revenue_target_direct_write_policy_test.sql
+ok   tests/admin_hr_dashboard_headcount_permission_test.sql
+ok   tests/admin_dashboard_metrics_test.sql
+ok   tests/trusted_rate_limit_enforcement_test.sql
+ok   tests/coupon_redemption_serialization_test.sql
+ok   tests/customer_product_subscription_authorization_runtime_test.sql
+ok   tests/cancel_order_test.sql
+
+Failures: 0

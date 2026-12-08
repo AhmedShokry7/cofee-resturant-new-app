@@ -26,6 +26,8 @@ import 'package:admin_app/features/carts/presentation/pages/cart_page.dart';
 import 'package:admin_app/features/catalog/presentation/pages/category_page.dart';
 import 'package:admin_app/features/catalog/presentation/pages/product_page.dart';
 import 'package:admin_app/features/coupons/presentation/pages/coupons_page.dart';
+import 'package:admin_app/features/content/presentation/pages/admin_content_page.dart';
+import 'package:admin_app/features/websites/presentation/pages/customer_websites_page.dart';
 
 import 'package:admin_app/features/customers/presentation/pages/customer_page.dart';
 import 'package:admin_app/features/visual_editor/presentation/pages/visual_editor_page.dart';
@@ -310,6 +312,15 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           canPublish: widget.session.hasPermission('design.publish'),
           imagePermissions: widget.session.permissions,
         );
+      case 'content':
+        return AdminContentPage(
+          searchController: _searchController,
+          canManage: widget.session.hasPermission('settings.write'),
+        );
+      case 'websites':
+        return CustomerWebsitesPage(
+          canRead: widget.session.hasPermission('customer_websites.read'),
+        );
       case 'dashboard':
         return DashboardPage(
           searchController: _searchController,
@@ -473,9 +484,15 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           canReadEmployees: widget.session.hasPermission('hr.employee.read'),
         );
       case 'hrCompensation':
-        return const HrCompensationPage(canManage: true);
+        return HrCompensationPage(
+          canManage:
+              widget.session.hasPermission('hr.employee.read') &&
+              widget.session.hasPermission('hr.compensation.manage'),
+        );
       case 'hrSettings':
-        return const HrSettingsPage();
+        return HrSettingsPage(
+          canManage: widget.session.hasPermission('hr.settings.manage'),
+        );
       case 'appearance':
         return const AppearancePage();
       case 'roles':
@@ -521,7 +538,9 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
               widget.session.isOwner,
         );
       case 'emailDesign':
-        return const EmailDesignPage();
+        return EmailDesignPage(
+          canManage: widget.session.hasPermission('notifications.manage'),
+        );
       case 'aiKnowledge':
         return AiKnowledgePage(
           searchController: _searchController,

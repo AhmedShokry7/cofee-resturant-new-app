@@ -362,6 +362,23 @@ class EditorPages {
       ],
     ),
     EditorPage(
+      pageId: 'see_all_products',
+      label: 'كل المنتجات',
+      routeName: 'seeAllProductsRoute',
+      isEditable: true,
+      allowedComponentTypes: [
+        'productGrid',
+        'heading',
+        'text',
+        'image',
+        'button',
+        'divider',
+        'spacer',
+        'column',
+        'row',
+      ],
+    ),
+    EditorPage(
       pageId: 'search',
       label: 'البحث',
       routeName: '/search',

@@ -15,11 +15,14 @@ class AdminPaymentCubit extends Cubit<AdminPaymentState> {
       super(const AdminPaymentState());
 
   final LoadPaymentsUseCase _loadPayments;
+  int _loadGeneration = 0;
 
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     emit(state.copyWith(status: AdminPaymentStatus.loading, clearError: true));
     try {
       final payments = await _loadPayments();
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: AdminPaymentStatus.ready,
@@ -28,6 +31,7 @@ class AdminPaymentCubit extends Cubit<AdminPaymentState> {
         ),
       );
     } catch (error) {
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: AdminPaymentStatus.failure,

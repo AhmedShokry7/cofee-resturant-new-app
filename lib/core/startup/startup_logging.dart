@@ -15,12 +15,14 @@ import 'package:flutter/foundation.dart';
 /// Routes the uncaught errors of the framework and the platform here.
 void installErrorLogging() {
   FlutterError.onError = (details) {
-    FlutterError.presentError(details);
-    logFailure('FlutterError', details.exceptionAsString(), details.stack);
+    // Flutter's default presentation includes exception text. Keep it in
+    // developer consoles, but do not leak it through release device logs.
+    if (kDebugMode) FlutterError.presentError(details);
+    logFailure('FlutterError', details.exception, details.stack);
     _reportCrash(details.exception, details.stack, fatal: true);
   };
   PlatformDispatcher.instance.onError = (error, stack) {
-    logFailure('UncaughtError', error.toString(), stack);
+    logFailure('UncaughtError', error, stack);
     _reportCrash(error, stack, fatal: true);
     return true;
   };
@@ -31,12 +33,14 @@ void installErrorLogging() {
 void _reportCrash(Object error, StackTrace? stackTrace, {required bool fatal}) {
   if (kIsWeb || Firebase.apps.isEmpty) return;
   unawaited(
-    FirebaseCrashlytics.instance.recordError(
-      StateError('Unhandled ${error.runtimeType}'),
-      stackTrace,
-      fatal: fatal,
-      reason: 'Unhandled customer app error',
-    ),
+    FirebaseCrashlytics.instance
+        .recordError(
+          StateError('Unhandled ${error.runtimeType}'),
+          stackTrace,
+          fatal: fatal,
+          reason: 'Unhandled customer app error',
+        )
+        .catchError((Object _) {}),
   );
 }
 
@@ -48,13 +52,14 @@ Future<void> runGuarded(String label, Future<void> Function() action) async {
   try {
     await action();
   } catch (error, stackTrace) {
-    logFailure(label, error.toString(), stackTrace);
+    logFailure(label, error, stackTrace);
   }
 }
 
-/// Logs a failure under the label of the step that hit it.
-void logFailure(String label, String message, StackTrace? stackTrace) {
-  debugPrint('[$label] $message');
+/// Logs a failure without including exception messages, which may contain
+/// customer input, credentials, or provider response data.
+void logFailure(String label, Object error, StackTrace? stackTrace) {
+  debugPrint('[$label] ${error.runtimeType}');
   if (stackTrace != null) {
     debugPrintStack(stackTrace: stackTrace, maxFrames: 12);
   }

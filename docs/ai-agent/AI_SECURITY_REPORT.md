@@ -1,22 +1,21 @@
-# AI Security Report — Initial Assessment
+# AI Security Report — Local Source Review
 
 ## Verified controls in source
 
-- Provider keys are read server-side; admin client sends messages to the Edge Function.
-- Edge function validates a supplied user token and requires authentication for `admin_chat`.
-- Business reads/actions use existing scoped RPCs/repositories rather than model-generated SQL.
-- Catalog/order writes have server-side preview/confirmation paths and permissions.
-- Admin model requests opt out of customer answer memory and web search.
+- Provider credentials are read server-side. The Admin client sends requests to the Edge Function, which validates the caller token and requires active staff authorization for Admin chat and agent modes.
+- Model-selected actions are restricted to a code-defined tool registry. Business data access uses caller-scoped RPCs; the model has no generated-SQL or service-role tool.
+- Catalog, order, kitchen, and other supported mutations use permission-checked preview/confirmation flows. Final RPCs remain responsible for current permission, branch scope, record state, and transition validation.
+- Admin inference opts out of customer answer memory and web search.
+- Caller-supplied Admin agent continuation context is now shape-validated then discarded. Each request starts with empty evidence and must reacquire it through authorized tools. Regression coverage verifies a forged order row cannot satisfy the order-preview prerequisite or reach the business RPC. This addresses a forged-preview path; it was not evidence of an unauthorized database write or a confirmed branch-scope bypass.
+- `index.test.ts` passes 75/75 and `admin-agent.test.ts` passes 104/104 using `deno test --no-check`. Deno formatting checks pass.
 
-## Gaps requiring implementation/review
+## Remaining security and release gaps
 
-- The new model-driven loop is read-only and uses a fixed registry; it has not had a live provider/RPC test yet. Writes are not available through model tools.
-- The registry is code-defined; no admin enable/disable surface, persistent task state, or persistent admin conversation store exists.
-- Request history and client-provided system content need a documented trust boundary before tool calling is added.
-- Confirmation invalidation/idempotency and field-level/customer-data policy need operation-by-operation tests.
-- Prompt injection, cross-branch/user isolation, rate/budget enforcement, attachment safety, and customer/admin separation require a dedicated evaluation suite.
-- Secret rotation, provider endpoint validation, external provider retention terms, and live policy configuration were not examined here.
+- Provider/RPC integration and Deno type checking were not completed. No live provider request or database call was made.
+- Tool confirmation expiry, replay/idempotency, and field-level/customer-data policy still need operation-by-operation review and isolated database tests.
+- Prompt-injection evaluations, cross-branch/user isolation, rate/budget enforcement under service failures, attachment safety, and customer/Admin separation need a dedicated evaluation suite.
+- Provider endpoint validation, secret rotation, external provider retention terms, and live policy configuration were not independently verified. OpenRouter routing is constrained by provider/model policy checks, but the deployed route and stored model were not inspected.
+- The dedicated provider-key test endpoint uses the existing `admin_ai_assistant_can_test_key()` permission gate (`settings.write`).
+- The full Admin Flutter regression found five Theme Studio widget test failures caused by missing `AuthBloc` providers in test fixtures; see SEC-13 in the engineering backlog. This needs repair and rerun before release sign-off.
 
-The model call is OpenRouter-only by provider-name check; the exact stored model and its tool-call behavior have not been verified. No unrestricted SQL or service-role interface is exposed through registered tools. Security sign-off and live integration tests remain outstanding.
-
-The dedicated endpoint requires the existing server-side `admin_ai_assistant_can_test_key()` check before calling the provider. This currently gates on `settings.write`; it prevents arbitrary authenticated customer calls from using the admin provider, at the cost of temporarily excluding staff who lack that permission.
+No deployment, remote database query, migration application, or production-data change was performed.

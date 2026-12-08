@@ -7,12 +7,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    as flutter_localizations
+    show GlobalWidgetsLocalizations;
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/features/loyalty/data/model/reward_model.dart';
 import 'package:new_coffee/features/loyalty/data/repositories/loyalty_repository.dart';
 import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty_cubit.dart';
 import 'package:new_coffee/features/loyalty/presentation/views/loyalty_page.dart';
+import 'package:new_coffee/features/main/presentation/views/main_page.dart';
 
 class _LoyaltyRepositoryDouble implements LoyaltyRepository {
   _LoyaltyRepositoryDouble({
@@ -55,7 +62,11 @@ final _reward = RewardModel(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  Future<void> pumpPage(WidgetTester tester, LoyaltyCubit cubit) async {
+  Future<void> pumpPage(
+    WidgetTester tester,
+    LoyaltyCubit cubit, {
+    Locale locale = const Locale('en'),
+  }) async {
     tester.view.physicalSize = const Size(360, 690) * 3;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.resetPhysicalSize);
@@ -63,7 +74,19 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        locale: locale,
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+          flutter_localizations.GlobalWidgetsLocalizations.delegate,
+        ],
         home: BlocProvider.value(value: cubit, child: LoyaltyPage()),
+        onGenerateRoute: (settings) => settings.name == MainPage.routeName
+            ? MaterialPageRoute<void>(
+                builder: (_) => Text('destination:${settings.arguments}'),
+              )
+            : null,
       ),
     );
     await tester.pump();
@@ -85,6 +108,38 @@ void main() {
       expect(find.text(S.yourBalance), findsNothing);
     },
   );
+
+  testWidgets('an empty rewards list offers a localized path to the menu', (
+    tester,
+  ) async {
+    AppLocale.instance.debugSet(AppLanguage.english);
+    final cubit = LoyaltyCubit(repository: _LoyaltyRepositoryDouble());
+    addTearDown(cubit.close);
+
+    await pumpPage(tester, cubit);
+
+    expect(find.text(S.loyaltyNoRewards), findsOneWidget);
+    expect(find.text(S.loyaltyBrowseMenu), findsOneWidget);
+    await tester.tap(find.text(S.loyaltyBrowseMenu));
+    await tester.pumpAndSettle();
+    expect(find.text('destination:categories'), findsOneWidget);
+  });
+
+  testWidgets('the empty rewards action is readable in Arabic RTL', (
+    tester,
+  ) async {
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    final cubit = LoyaltyCubit(repository: _LoyaltyRepositoryDouble());
+    addTearDown(cubit.close);
+
+    await pumpPage(tester, cubit, locale: const Locale('ar'));
+
+    expect(find.text('استكشف القائمة'), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.text('استكشف القائمة'))),
+      TextDirection.rtl,
+    );
+  });
 
   testWidgets('a failed refresh keeps the rewards and says what failed', (
     tester,
@@ -123,7 +178,8 @@ void main() {
     addTearDown(cubit.close);
     await cubit.settledIfAny();
 
-    expect(cubit.state.error, contains('loyalty_rewards'));
+    expect(cubit.state.error, S.couldNotLoadLoyalty);
+    expect(cubit.state.error, isNot(contains('loyalty_rewards')));
     expect(cubit.state.isLoading, isFalse);
   });
 }

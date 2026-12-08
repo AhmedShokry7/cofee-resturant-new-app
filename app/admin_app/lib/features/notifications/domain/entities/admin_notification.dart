@@ -204,7 +204,7 @@ class AdminNotificationPush {
         invalidToken: notificationInt(json['invalid_token']),
         skipped: notificationInt(json['skipped']),
         lastAt: notificationDate(json['last_at']),
-        lastError: notificationText(json['last_error']),
+        lastError: notificationErrorCode(json['last_error']),
       );
 }
 

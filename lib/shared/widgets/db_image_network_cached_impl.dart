@@ -21,6 +21,8 @@ class DbCachedNetworkImage extends DbNetworkImage {
     required super.alignment,
     super.width,
     super.height,
+    super.memCacheWidth,
+    super.memCacheHeight,
     required super.iconSize,
   });
 
@@ -32,12 +34,16 @@ class DbCachedNetworkImage extends DbNetworkImage {
       alignment: alignment,
       width: width,
       height: height,
-      memCacheWidth: (width != null && width!.isFinite && width! > 0)
-          ? width!.toInt()
-          : null,
-      memCacheHeight: (height != null && height!.isFinite && height! > 0)
-          ? height!.toInt()
-          : null,
+      memCacheWidth:
+          memCacheWidth ??
+          (width != null && width!.isFinite && width! > 0
+              ? width!.toInt()
+              : null),
+      memCacheHeight:
+          memCacheHeight ??
+          (height != null && height!.isFinite && height! > 0
+              ? height!.toInt()
+              : null),
       // Shimmer fills the exact image bounds so the layout never jumps
       // when the photo arrives. The error/empty states stay static and
       // neutral on purpose: a missing picture is not loading.

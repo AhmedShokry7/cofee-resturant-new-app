@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
@@ -24,6 +26,7 @@ import 'package:new_coffee/features/home/presentation/views/widgets/home_section
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/empty_state.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/preview/preview_section.dart';
 
 class HomePageBody extends StatelessWidget {
   const HomePageBody({super.key});
@@ -31,53 +34,71 @@ class HomePageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: BlocBuilder<HomeCubit, HomeState>(
-        builder: (context, state) {
-          // First load: every section is empty, so show skeletons that mirror
-          // the real sections instead of a blank page with one spinner.
-          if (state.isFirstLoad) {
-            return HomeLoadingView(
-              showPersonalBundles: SupabaseService.isSignedIn,
-            );
-          }
-          // Total failure: nothing to show and no silent blank page. The
-          // message names the degraded sections and offers a retry.
-          if (!state.isLoading && state.error != null && state.hasNoContent) {
-            return Center(
-              child: Padding(
-                padding: EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    EmptyState(
-                      icon: AppIcons.offline,
-                      title: S.homeLoadError,
-                      subtitle: state.error!,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppBreakpoints.contentMaxWidth,
+          ),
+          child: BlocBuilder<HomeCubit, HomeState>(
+            builder: (context, state) {
+              // First load: every section is empty, so show skeletons that mirror
+              // the real sections instead of a blank page with one spinner.
+              if (state.isFirstLoad) {
+                return HomeLoadingView(
+                  showPersonalBundles: SupabaseService.isSignedIn,
+                );
+              }
+              // Total failure: nothing to show and no silent blank page. The
+              // message names the degraded sections and offers a retry.
+              if (!state.isLoading &&
+                  state.error != null &&
+                  state.hasNoContent) {
+                return Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        EmptyState(
+                          icon: AppIcons.offline,
+                          title: S.homeLoadError,
+                          subtitle: state.error!,
+                        ),
+                        SizedBox(height: AppSpacing.md),
+                        CustomBtn(
+                          text: S.retry,
+                          onPressed: () => context.read<HomeCubit>().load(
+                            forceRefresh: true,
+                          ),
+                        ),
+                      ],
                     ),
-                    SizedBox(height: AppSpacing.md),
-                    CustomBtn(
-                      text: S.retry,
-                      onPressed: () =>
-                          context.read<HomeCubit>().load(forceRefresh: true),
-                    ),
-                  ],
+                  ),
+                );
+              }
+              final isCatalogEmpty =
+                  state.hasLoadedOnce &&
+                  state.hasNoContent &&
+                  !state.isPersonalBundlesLoading;
+              return ListView(
+                padding: HomeSection.bodyPadding,
+                children: _homeChildren(
+                  context.watch<DesignCubit>().state.homeSections,
+                  state.eventReminders
+                      .where(
+                        (event) =>
+                            (event.quotedStartAt ?? event.preferredStartAt)
+                                .isAfter(DateTime.now()),
+                      )
+                      .toList(growable: false),
+                  isCatalogEmpty: isCatalogEmpty,
+                  onRetry: () =>
+                      context.read<HomeCubit>().load(forceRefresh: true),
                 ),
-              ),
-            );
-          }
-          return ListView(
-            padding: HomeSection.bodyPadding,
-            children: _homeChildren(
-              context.watch<DesignCubit>().state.homeSections,
-              state.eventReminders
-                  .where(
-                    (event) => (event.quotedStartAt ?? event.preferredStartAt)
-                        .isAfter(DateTime.now()),
-                  )
-                  .toList(growable: false),
-            ),
-          );
-        },
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -89,10 +110,21 @@ class HomePageBody extends StatelessWidget {
 /// والافتراضي تبديل ترتيب لا تبديل مسافات.
 List<Widget> _homeChildren(
   List<PublishedSection> document,
-  List<CustomerEventRequest> reminders,
-) {
+  List<CustomerEventRequest> reminders, {
+  required bool isCatalogEmpty,
+  required VoidCallback onRetry,
+}) {
   final sections = buildHomeDocumentSections(document);
   final pageSections = sections.isEmpty ? _defaultHomeSections : sections;
+  if (isCatalogEmpty && sections.isEmpty) {
+    return [
+      const HomeSection(child: HomeHeader()),
+      SizedBox(height: AppSpacing.xs),
+      const HomeSection(child: HomeSearchBar()),
+      SizedBox(height: AppSpacing.xs),
+      HomeSection(child: _HomeCatalogEmptyState(onRetry: onRetry)),
+    ];
+  }
   final reminderIndex = _reminderIndex(
     document,
     pageSections,
@@ -107,10 +139,78 @@ List<Widget> _homeChildren(
   ];
   return <Widget>[
     for (var index = 0; index < children.length; index++) ...<Widget>[
-      if (index > 0) SizedBox(height: AppSpacing.lg),
+      if (index > 0)
+        SizedBox(
+          height:
+              _isSearchSection(children[index - 1]) ||
+                  _isSearchSection(children[index])
+              ? AppSpacing.xs
+              : AppSpacing.lg,
+        ),
       children[index],
     ],
   ];
+}
+
+bool _isSearchSection(Widget widget) {
+  final section = widget is PreviewSectionTap ? widget.child : widget;
+  return section is HomeSection && section.child is HomeSearchBar;
+}
+
+class _HomeCatalogEmptyState extends StatelessWidget {
+  const _HomeCatalogEmptyState({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: EdgeInsets.all(AppSpacing.xl),
+    decoration: BoxDecoration(
+      color: AppColor.surfaceColor,
+      border: Border.all(color: AppColor.borderColor),
+      borderRadius: BorderRadius.circular(AppRadius.r24),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColor.primarySoft,
+            shape: BoxShape.circle,
+          ),
+          child: SizedBox(
+            width: AppSizes.px64,
+            height: AppSizes.px64,
+            child: Icon(
+              AppIcons.coffee,
+              size: AppSizes.px30,
+              color: AppColor.primaryColor,
+            ),
+          ),
+        ),
+        SizedBox(height: AppSpacing.md),
+        Text(
+          S.noProductsYet,
+          textAlign: TextAlign.center,
+          style: AppFonts.semiBold18(context),
+        ),
+        SizedBox(height: AppSpacing.xs),
+        Text(
+          S.homeCatalogEmptyHint,
+          textAlign: TextAlign.center,
+          style: AppFonts.regular14(context)
+              .copyWith(color: AppColor.textSecondary),
+        ),
+        SizedBox(height: AppSpacing.lg),
+        CustomOutlinedButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(AppIcons.refresh),
+          label: Text(S.retry),
+        ),
+      ],
+    ),
+  );
 }
 
 int _reminderIndex(

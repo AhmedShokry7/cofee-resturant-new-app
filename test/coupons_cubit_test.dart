@@ -57,7 +57,8 @@ void main() {
       final cubit = CouponsCubit(repository: repository);
       await _settled(cubit);
       expect(cubit.state.isLoading, isFalse);
-      expect(cubit.state.errorMessage, contains('offline'));
+      expect(cubit.state.errorMessage, isNotNull);
+      expect(cubit.state.errorMessage, isNot(contains('offline')));
 
       repository.succeed();
       await cubit.load();

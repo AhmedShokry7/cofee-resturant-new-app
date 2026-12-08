@@ -187,7 +187,7 @@ async function upload(
       "x-upsert": "false",
       "cache-control": "private, max-age=0, no-store",
     },
-    body: bytes,
+    body: copyBytesToArrayBuffer(bytes),
   });
   if (response.ok) return bytes;
   // A prior attempt may have uploaded before failing to persist metadata. The
@@ -438,11 +438,20 @@ function money(value: unknown, currency: unknown): string {
 }
 
 async function sha256(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    copyBytesToArrayBuffer(bytes),
+  );
   return Array.from(
     new Uint8Array(digest),
     (byte) => byte.toString(16).padStart(2, "0"),
   ).join("");
+}
+
+function copyBytesToArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
 }
 
 function response(body: Json, status = 200): Response {

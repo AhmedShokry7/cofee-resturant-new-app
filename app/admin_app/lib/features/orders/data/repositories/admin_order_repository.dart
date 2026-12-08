@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:admin_app/core/services/admin_avatar_links.dart';
+import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
 import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
 import 'package:admin_app/features/orders/domain/entities/order_status_rules.dart';
@@ -99,7 +99,7 @@ class AdminOrderRepository implements OrderRepository {
           ? Map<String, dynamic>.from(response)
           : const <String, dynamic>{};
     } catch (error) {
-      debugPrint('[AdminOrderRepository] pickup schedules unavailable: $error');
+      logAdminError(operation: 'admin.orders.pickup_schedules', error: error);
       return const <String, dynamic>{};
     }
   }

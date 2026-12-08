@@ -326,6 +326,19 @@ anything. 105_grants_hardening.sql:5-15 documented the same sequence for
 marketing's two coupon helpers and repaired it one REVOKE per function. This is that
 repair, for the pair 188 added.
 
+**Updated 2026-12-08:** the proposal remains a historical draft and is superseded
+locally by forward-only migration
+`20261208150000_harden_identity_trigger_function_grants.sql`. The migration removes
+default `PUBLIC`/`anon` execution from every current application trigger function,
+including the account-deletion trigger created later by
+`20261126085501_pickup_scheduling_and_account_deletion.sql`, while preserving named-
+role grants. The rollback-only test is now registered in the isolated replay and
+passes on PostgreSQL 17.12. It also reflects the newer deletion behavior: historical
+orders remain while `orders.user_id` is nulled during staff conversion. The migration
+is a local pending candidate only; hosted ACLs and ledger state have not been
+refreshed, and no remote migration was applied because the verified recovery gate
+remains unmet.
+
 The scope was measured, not assumed: 29 functions across the application schemas are
 executable by `anon`, almost all of them the legitimate public-read RPCs, and exactly
 two of the 29 are trigger functions — these two. So 216 is a two-name fix inside a

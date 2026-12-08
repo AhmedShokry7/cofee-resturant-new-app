@@ -109,35 +109,36 @@ values
   ('3f200000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', 'DP-B2', 'فرع الصفحات 2', 'Paging Branch 2', 'addr2', true, '{}'::jsonb),
   ('3f300000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', 'DP-B3', 'فرع الصفحات 3', 'Paging Branch 3', 'addr3', true, '{}'::jsonb);
 
-insert into auth.users (id, email)
+insert into auth.users (id, email, phone, phone_confirmed_at)
 values
-  ('4b100000-0000-4000-8000-000000000001', 'dp-cust-1@test.local'),
-  ('4b100000-0000-4000-8000-000000000002', 'dp-cust-2@test.local'),
-  ('4b100000-0000-4000-8000-000000000003', 'dp-cust-3@test.local'),
-  ('4b100000-0000-4000-8000-000000000004', 'dp-cust-4@test.local'),
-  ('4b100000-0000-4000-8000-000000000005', 'dp-cust-5@test.local'),
-  ('4a100000-0000-4000-8000-000000000001', 'dp-b1-manager@test.local'),
-  ('4a100000-0000-4000-8000-000000000002', 'dp-global@test.local'),
-  ('4a100000-0000-4000-8000-000000000003', 'dp-cashier@test.local'),
-  ('4a100000-0000-4000-8000-000000000004', 'dp-staff@test.local'),
-  ('4a100000-0000-4000-8000-000000000005', 'dp-invited@test.local'),
-  ('4a100000-0000-4000-8000-000000000006', 'dp-empty@test.local');
+  ('4b100000-0000-4000-8000-000000000001', 'dp-cust-1@test.local', '0500000101', now()),
+  ('4b100000-0000-4000-8000-000000000002', 'dp-cust-2@test.local', '0500000102', now()),
+  ('4b100000-0000-4000-8000-000000000003', 'dp-cust-3@test.local', '0500000103', now()),
+  ('4b100000-0000-4000-8000-000000000004', 'dp-cust-4@test.local', '0500000104', now()),
+  ('4b100000-0000-4000-8000-000000000005', 'dp-cust-5@test.local', '0500000105', now()),
+  ('4a100000-0000-4000-8000-000000000001', 'dp-b1-manager@test.local', null, null),
+  ('4a100000-0000-4000-8000-000000000002', 'dp-global@test.local', null, null),
+  ('4a100000-0000-4000-8000-000000000003', 'dp-cashier@test.local', null, null),
+  ('4a100000-0000-4000-8000-000000000004', 'dp-staff@test.local', null, null),
+  ('4a100000-0000-4000-8000-000000000005', 'dp-invited@test.local', null, null),
+  ('4a100000-0000-4000-8000-000000000006', 'dp-empty@test.local', null, null);
 
 -- identity.handle_new_user already wrote a profile for every account above, so
 -- the five customer rows are an upsert: the fixture names and the explicit
 -- created_at are what the directory sorts by, and fixtures sharing one timestamp
 -- could not be paged deterministically. 188 then removes the profile of any uid
 -- that becomes staff, which is why no staff uid is ever inserted as a customer.
-insert into identity.profiles (id, full_name, email, phone, language, created_at)
+insert into identity.profiles (id, full_name, email, phone, phone_verified_at, language, created_at)
 values
-  ('4b100000-0000-4000-8000-000000000001', 'DP Cust One',   'dp-cust-1@test.local', '0500000101', 'ar', '2026-01-01T00:00:00Z'),
-  ('4b100000-0000-4000-8000-000000000002', 'DP Cust Two',   'dp-cust-2@test.local', '0500000102', 'ar', '2026-01-02T00:00:00Z'),
-  ('4b100000-0000-4000-8000-000000000003', 'DP Cust Three', 'dp-cust-3@test.local', '0500000103', 'ar', '2026-01-03T00:00:00Z'),
-  ('4b100000-0000-4000-8000-000000000004', 'DP Cust Four',  'dp-cust-4@test.local', '0500000104', 'ar', '2026-01-04T00:00:00Z'),
-  ('4b100000-0000-4000-8000-000000000005', 'DP Cust Five',  'dp-cust-5@test.local', '0500000105', 'ar', '2026-01-05T00:00:00Z')
+  ('4b100000-0000-4000-8000-000000000001', 'DP Cust One',   'dp-cust-1@test.local', '0500000101', now(), 'ar', '2026-01-01T00:00:00Z'),
+  ('4b100000-0000-4000-8000-000000000002', 'DP Cust Two',   'dp-cust-2@test.local', '0500000102', now(), 'ar', '2026-01-02T00:00:00Z'),
+  ('4b100000-0000-4000-8000-000000000003', 'DP Cust Three', 'dp-cust-3@test.local', '0500000103', now(), 'ar', '2026-01-03T00:00:00Z'),
+  ('4b100000-0000-4000-8000-000000000004', 'DP Cust Four',  'dp-cust-4@test.local', '0500000104', now(), 'ar', '2026-01-04T00:00:00Z'),
+  ('4b100000-0000-4000-8000-000000000005', 'DP Cust Five',  'dp-cust-5@test.local', '0500000105', now(), 'ar', '2026-01-05T00:00:00Z')
 on conflict (id) do update
   set full_name = excluded.full_name,
       phone     = excluded.phone,
+      phone_verified_at = excluded.phone_verified_at,
       created_at = excluded.created_at;
 
 insert into identity.staff_members (id, user_id, status, full_name, email)

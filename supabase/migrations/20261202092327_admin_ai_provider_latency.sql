@@ -1,4 +1,5 @@
 -- Forward-only release for the owner-authorized AI assistant implementation.
+-- Supersedes the preserved duplicate base DDL in legacy_20261201060000_admin_ai_provider_latency.sql.
 
 -- Add bounded, aggregate provider-call latency. No prompts, user IDs, or
 -- individual request timestamps are stored. The existing usage recorder stays

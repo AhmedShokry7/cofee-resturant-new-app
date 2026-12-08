@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/features/visual_editor/presentation/manager/visual_editor_cubit.dart';
 
 Future<void> showVisualEditorJsonEditor(
@@ -78,7 +79,13 @@ Future<void> showVisualEditorJsonEditor(
                   () => error = 'خطأ في صيغة JSON: ${exception.message}',
                 );
               } catch (exception) {
-                setDialogState(() => error = 'تعذر تطبيق التصميم: $exception');
+                logAdminError(
+                  operation: 'visual_editor.import_design',
+                  error: exception,
+                );
+                setDialogState(
+                  () => error = 'تعذر تطبيق التصميم. حاول مجددًا.',
+                );
               }
             },
             child: const Text('تطبيق على المعاينة'),

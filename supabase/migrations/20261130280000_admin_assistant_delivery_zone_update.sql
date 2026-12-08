@@ -1,5 +1,6 @@
 -- Confirmation-gated delivery-zone metadata updates. Geometry is preserved and
 -- this operation only edits the exact branch-scoped zone returned by search.
+-- Original source is preserved at legacy_20261130280000_admin_assistant_delivery_zone_update.sql.
 create table if not exists _ops.admin_assistant_delivery_zone_previews (
   id uuid primary key default extensions.gen_random_uuid(),
   actor_user_id uuid not null,
@@ -91,27 +92,27 @@ begin
     raise exception 'is_active must be boolean' using errcode = '22023';
   end if;
   if v_changes ? 'estimated_minutes' and v_changes->'estimated_minutes' <> 'null'::jsonb
-     and case when jsonb_typeof(v_changes->'estimated_minutes') = 'number'
+     and (case when jsonb_typeof(v_changes->'estimated_minutes') = 'number'
        then (v_changes->>'estimated_minutes')::numeric <= 0
          or (v_changes->>'estimated_minutes')::numeric <> trunc((v_changes->>'estimated_minutes')::numeric)
-       else true end then
+       else true end) then
     raise exception 'estimated_minutes must be a positive whole number or null' using errcode = '22023';
   end if;
-  if v_changes ? 'priority' and case when jsonb_typeof(v_changes->'priority') = 'number'
+  if v_changes ? 'priority' and (case when jsonb_typeof(v_changes->'priority') = 'number'
      then (v_changes->>'priority')::numeric not between 0 and 1000
        or (v_changes->>'priority')::numeric <> trunc((v_changes->>'priority')::numeric)
-     else true end then
+     else true end) then
     raise exception 'priority must be a whole number from 0 to 1000' using errcode = '22023';
   end if;
   for v_key in select unnest(array[
     'delivery_fee','min_order_amount','fee_per_km','max_delivery_fee','free_delivery_over'
   ]) loop
     if v_changes ? v_key and v_changes->v_key <> 'null'::jsonb
-       and case when jsonb_typeof(v_changes->v_key) = 'number'
+       and (case when jsonb_typeof(v_changes->v_key) = 'number'
          then (v_changes->>v_key)::numeric < 0
            or (v_changes->>v_key)::numeric > 1000000
            or (v_changes->>v_key)::numeric <> round((v_changes->>v_key)::numeric, 2)
-         else true end then
+         else true end) then
       raise exception '% must be a non-negative amount within the supported range', v_key using errcode = '22023';
     end if;
   end loop;

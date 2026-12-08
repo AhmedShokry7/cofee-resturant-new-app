@@ -77,13 +77,11 @@ class HomeProductsCarousel extends StatelessWidget {
           ),
         ],
         SizedBox(height: AppSpacing.md),
-        // The strip height is derived from the card width and aspect ratio
-        // instead of a fixed value, so taller cards always fit exactly on
-        // every screen size without clipping or dead space.
+        // The catalogue strip shares the grid card height on every device.
         SizedBox(height: AppSpacing.xs),
 
         SizedBox(
-          height: ProductCard.stripHeight,
+          height: ProductCard.cardHeight,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: displayed.length,

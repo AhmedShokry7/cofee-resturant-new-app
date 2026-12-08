@@ -25,7 +25,7 @@
 // Gemini routing additionally requires the server-only free-tier and data-use
 // acknowledgements; model/API key configuration alone does not opt it in.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import { getUserFromRequest } from "../_shared/moyasar.ts";
 import {
   buildCallerIdentity,
@@ -120,6 +120,36 @@ type ProviderAnswer =
       | "timeout"
       | "network_error";
   };
+
+/** Convert provider exceptions to a closed diagnostic vocabulary. */
+export function providerFailureCategory(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  const status = /^provider_http_(\d{3})$/.exec(message)?.[1];
+  if (status === "429") return "provider_rate_limited";
+  if (
+    status &&
+    [
+      "400",
+      "401",
+      "403",
+      "404",
+      "408",
+      "409",
+      "413",
+      "500",
+      "502",
+      "503",
+      "504",
+    ].includes(status)
+  ) {
+    return `provider_http_${status}`;
+  }
+  if (
+    (error instanceof Error && error.name === "AbortError") ||
+    message.includes("AbortError")
+  ) return "provider_timeout";
+  return "provider_request_failed";
+}
 
 /**
  * A diagnostic entry. It carries a category and a few numbers, never an
@@ -2555,10 +2585,16 @@ async function handleRequestInternal(
     }, 503);
   }
   const rawAgentContext = adminAgent ? body?.agentContext : undefined;
-  const agentContext = sanitizeAgentContinuationContext(rawAgentContext);
-  if (rawAgentContext !== undefined && !agentContext) {
+  const sanitizedAgentContext = sanitizeAgentContinuationContext(
+    rawAgentContext,
+  );
+  if (rawAgentContext !== undefined && !sanitizedAgentContext) {
     return jsonResponse({ error: "Invalid agent continuation context" }, 400);
   }
+  // Browser continuation state is caller-controlled. Shape validation does
+  // not establish provenance, so it must never seed verified tool evidence.
+  // Each request starts with an empty context and must re-run authorized tools.
+  const agentContext = {};
   const runtimeConfig = await deps.loadRuntimeConfig?.() ?? null;
 
   // Who is asking. A signed-in customer is counted under their verified id;
@@ -2870,9 +2906,7 @@ async function handleRequestInternal(
             category: "inference",
             provider: provider.name,
             requestedModelId: provider.model.slice(0, 160),
-            providerFailure: error instanceof Error
-              ? error.message.slice(0, 80)
-              : "provider_request_failed",
+            providerFailure: providerFailureCategory(error),
             executionPath: "failure",
           });
           throw error;

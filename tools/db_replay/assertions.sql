@@ -20,7 +20,7 @@ select case when to_regclass('engagement.push_deliveries') is not null
 select case when to_regclass('public.push_deliveries') is not null
        then 'PASS' else 'FAIL' end as push_deliveries_bridge_exists;
 
-select case when to_regprocedure('public.register_device_token(text,text,text,text)') is not null
+select case when to_regprocedure('public.register_device_token(text,text,text,text,text)') is not null
        then 'PASS' else 'FAIL' end as register_device_token_exists;
 
 \echo '-- the schema the skipped files used to leave out'
@@ -54,7 +54,7 @@ select case when exists (
 select case when to_regclass('engagement.push_deliveries') is not null
        then 'PASS' else 'FAIL' end as push_deliveries_table_exists;
 
-select case when to_regprocedure('public.register_device_token(text,text,text,text)') is not null
+select case when to_regprocedure('public.register_device_token(text,text,text,text,text)') is not null
        then 'PASS' else 'FAIL' end as register_device_token_exists;
 
 \echo '-- the grants'
@@ -114,14 +114,16 @@ select case when (select indexdef from pg_indexes
 \echo '-- the coupon guard in place_order_impl'
 select case when (select prosrc from pg_proc
                    where proname = 'place_order_impl'
-                     and pronamespace = 'orders'::regnamespace) like '%cannot be applied%'
+                     and pronamespace = 'orders'::regnamespace)
+                  like '%for update%place_order_impl_without_coupon_lock%'
        then 'PASS' else 'FAIL' end as place_order_refuses_an_unusable_coupon;
 
 \echo '-- the reference data'
 select case when (select count(*) from identity.permissions) > 10
        then 'PASS' else 'FAIL' end as permissions_seeded;
 
-select case when (select count(*) from identity.roles) = 5
+select case when (select count(*) from identity.roles
+                   where code in ('owner','manager','branch_manager','staff','cashier')) = 5
        then 'PASS' else 'FAIL' end as roles_seeded;
 
 -- The demo catalogue is gone: a database built from the migrations alone

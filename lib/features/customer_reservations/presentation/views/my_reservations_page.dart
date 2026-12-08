@@ -57,16 +57,14 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
           children: [
             ListTile(
               leading: const Icon(AppIcons.grid),
-              title: const Text('حجز طاولة أو غرفة'),
-              subtitle: const Text('حجز عادي لموعد وعدد ضيوف محدد'),
+              title: Text(S.reservationSpaceChoice),
+              subtitle: Text(S.reservationSpaceChoiceHint),
               onTap: () => Navigator.pop(ctx, ReservationFormPage.routeName),
             ),
             ListTile(
               leading: const Icon(AppIcons.gift),
-              title: const Text('طلب مناسبة خاصة'),
-              subtitle: const Text(
-                'عيد ميلاد أو تخرج أو تجمع مع عرض سعر من الفرع',
-              ),
+              title: Text(S.eventFormTitle),
+              subtitle: Text(S.reservationEventChoiceHint),
               onTap: () => Navigator.pop(ctx, EventRequestFormPage.routeName),
             ),
           ],
@@ -88,8 +86,8 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('إلغاء طلب المناسبة؟'),
-        content: const Text('لن يمكن استعادة الطلب بعد الإلغاء.'),
+        title: Text(S.reservationCancelEventTitle),
+        content: Text(S.reservationCancelEventMessage),
         actions: [
           CustomTextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -190,7 +188,7 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
       case 'expired':
         return AppLocale.instance.isArabic ? 'منتهي' : 'Expired';
       case 'quote_declined':
-        return AppLocale.instance.isArabic ? 'تم رفض العرض' : 'Offer declined';
+        return S.reservationOfferDeclined;
       case 'quote_expired':
         return AppLocale.instance.isArabic
             ? 'انتهت صلاحية العرض'
@@ -654,10 +652,10 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                                           event.id,
                                           accept: false,
                                         ),
-                                    child: const Text('رفض العرض'),
+                                    child: Text(S.reservationDeclineOffer),
                                   ),
                                   CustomBtn(
-                                    text: 'قبول وتأكيد الحجز',
+                                    text: S.reservationAcceptOffer,
                                     height: AppSizes.px44,
                                     enabled: selectedSpaceId != null,
                                     onPressed: () => context

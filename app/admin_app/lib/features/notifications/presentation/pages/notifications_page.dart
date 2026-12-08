@@ -92,6 +92,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   void _openSetup() {
+    if (!widget.canManage) return;
     showNotificationPushSetupDialog(
       context: context,
       health: _cubit.state.pushHealth,

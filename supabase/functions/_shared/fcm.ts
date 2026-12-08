@@ -50,7 +50,9 @@ export type FcmSendResult = {
 /// A missing service account is a configuration problem, not a crash: the
 /// caller records the failure and the customer still sees the notification in
 /// the app.
-export function parseServiceAccount(raw: string | undefined): ServiceAccount | null {
+export function parseServiceAccount(
+  raw: string | undefined,
+): ServiceAccount | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
@@ -143,7 +145,9 @@ export async function createAccessToken(
     key,
     new TextEncoder().encode(`${header}.${claims}`),
   );
-  const assertion = `${header}.${claims}.${base64UrlEncode(new Uint8Array(signature))}`;
+  const assertion = `${header}.${claims}.${
+    base64UrlEncode(new Uint8Array(signature))
+  }`;
 
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -156,7 +160,7 @@ export async function createAccessToken(
 
   const text = await response.text();
   if (!response.ok) {
-    throw new Error(`Google token endpoint ${response.status}: ${text}`);
+    throw new Error(`service_account_token_exchange_failed_${response.status}`);
   }
   let json: any = null;
   try {
@@ -270,9 +274,9 @@ export async function sendToToken(
     return {
       ok: false,
       invalidToken,
-      error: `FCM ${response.status}: ${text}`,
+      error: `fcm_provider_rejected_${response.status}`,
     };
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  } catch {
+    return { ok: false, error: "fcm_transport_failure" };
   }
 }

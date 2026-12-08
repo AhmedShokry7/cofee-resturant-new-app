@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -9,6 +10,8 @@ import 'package:admin_app/features/visual_editor/domain/preview_protocol.dart';
 import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dart';
 import 'package:admin_app/features/visual_editor/data/visual_editor_repository.dart';
 import 'package:admin_app/features/visual_editor/presentation/manager/visual_editor_cubit.dart';
+import 'package:admin_app/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:admin_app/features/auth/presentation/bloc/auth_state.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/preview_display_controls.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/preview_panel.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/templates_dialog.dart';
@@ -291,29 +294,31 @@ class _PublishDetailsDialogState extends State<_PublishDetailsDialog> {
           const SizedBox(height: AppSpacing.md),
           // نطاق النشر: صفحة واحدة لا تلمس ما ينشر لغيرها، والنشر يعتمد
           // آخر مسودة محفوظة لا الحالة المفتوحة.
-          ...PublishScope.values
-              .where(
-                (scope) =>
-                    scope != PublishScope.wholeDocument ||
-                    widget.cubit.hasWholePreviewDocument,
-              )
-              .map(
-                (scope) => RadioListTile<PublishScope>(
-                  value: scope,
-                  groupValue: _scope,
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    _scopeLabel(scope),
-                    style: AppFonts.regular14(context),
+          RadioGroup<PublishScope>(
+            groupValue: _scope,
+            onChanged: (value) {
+              if (value != null) setState(() => _scope = value);
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final scope in PublishScope.values.where(
+                  (scope) =>
+                      scope != PublishScope.wholeDocument ||
+                      widget.cubit.hasWholePreviewDocument,
+                ))
+                  RadioListTile<PublishScope>(
+                    value: scope,
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      _scopeLabel(scope),
+                      style: AppFonts.regular14(context),
+                    ),
                   ),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() => _scope = value);
-                    }
-                  },
-                ),
-              ),
+              ],
+            ),
+          ),
           if (_scope == PublishScope.currentPage) ...[
             // اسم الصفحة صريح: «الصفحة الحالية» وحدها لا تقول أي صفحة، ومن
             // بدّل الصفحة بعد التحرير كان ينشر صفحة أخرى بلا أن يدري.
@@ -411,15 +416,12 @@ Future<void> showVisualEditorVersions(
   VisualEditorCubit cubit, {
   bool canPublish = true,
 }) async {
-  final versions = await cubit.loadVersions();
+  final page = await cubit.loadVersionPage();
   if (!context.mounted) return;
   await showDialog<void>(
     context: context,
-    builder: (ctx) => _VersionsDialog(
-      versions: versions,
-      cubit: cubit,
-      canPublish: canPublish,
-    ),
+    builder: (ctx) =>
+        _VersionsDialog(page: page, cubit: cubit, canPublish: canPublish),
   );
 }
 
@@ -434,10 +436,23 @@ Future<void> showVisualEditorTemplates(
 Future<void> showVisualEditorThemeStudio(
   BuildContext context,
   VisualEditorCubit cubit,
-) => showDialog<void>(
-  context: context,
-  builder: (_) => ThemeStudioDialog(initialTheme: cubit.theme, cubit: cubit),
-);
+) {
+  AuthState? authState;
+  try {
+    authState = context.read<AuthBloc>().state;
+  } on ProviderNotFoundException {
+    // Isolated preview/tests may open the editor without the app auth graph.
+  }
+  final isOwner = authState is AuthSignedIn && authState.session.isOwner;
+  return showDialog<void>(
+    context: context,
+    builder: (_) => ThemeStudioDialog(
+      initialTheme: cubit.theme,
+      cubit: cubit,
+      isOwner: isOwner,
+    ),
+  );
+}
 
 /// التخلص من المسودة بتأكيد: يمسح صف المسودة فقط عبر الـ RPC، وما
 /// يراه الزبون لا يُلمس.
@@ -472,12 +487,12 @@ Future<void> confirmVisualEditorDiscard(
 
 class _VersionsDialog extends StatefulWidget {
   const _VersionsDialog({
-    required this.versions,
+    required this.page,
     required this.cubit,
     required this.canPublish,
   });
 
-  final List<PublishedVersionInfo> versions;
+  final PublishedVersionPage page;
   final VisualEditorCubit cubit;
   final bool canPublish;
 
@@ -487,6 +502,10 @@ class _VersionsDialog extends StatefulWidget {
 
 class _VersionsDialogState extends State<_VersionsDialog> {
   late List<PublishedVersionInfo> _versions;
+  late int? _nextBeforeVersion;
+  late bool _hasMore;
+  bool _loadingMore = false;
+  bool _loadMoreFailed = false;
   final Map<String, TextEditingController> _names = {};
   final Map<String, TextEditingController> _notes = {};
   final Set<String> _busy = {};
@@ -494,14 +513,48 @@ class _VersionsDialogState extends State<_VersionsDialog> {
   @override
   void initState() {
     super.initState();
-    _versions = List.of(widget.versions);
-    for (final version in _versions) {
+    _versions = List.of(widget.page.items);
+    _nextBeforeVersion = widget.page.nextBeforeVersion;
+    _hasMore = widget.page.hasMore;
+    _addControllers(_versions);
+  }
+
+  void _addControllers(Iterable<PublishedVersionInfo> versions) {
+    for (final version in versions) {
       _names[version.id] = TextEditingController(
         text:
             version.name ??
             '${S.visualEditorVersionLabel} ${version.versionNumber}',
       );
       _notes[version.id] = TextEditingController(text: version.note ?? '');
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore || _nextBeforeVersion == null) return;
+    setState(() {
+      _loadingMore = true;
+      _loadMoreFailed = false;
+    });
+    try {
+      final page = await widget.cubit.loadVersionPage(
+        beforeVersion: _nextBeforeVersion,
+      );
+      if (!mounted) return;
+      setState(() {
+        final existingIds = _versions.map((version) => version.id).toSet();
+        final added = page.items
+            .where((version) => existingIds.add(version.id))
+            .toList(growable: false);
+        _versions.addAll(added);
+        _addControllers(added);
+        _nextBeforeVersion = page.nextBeforeVersion;
+        _hasMore = page.hasMore;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadMoreFailed = true);
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
     }
   }
 
@@ -538,8 +591,20 @@ class _VersionsDialogState extends State<_VersionsDialog> {
                 ),
               )
             : ListView.builder(
-                itemCount: _versions.length,
+                itemCount: _versions.length + (_hasMore ? 1 : 0),
                 itemBuilder: (context, index) {
+                  if (index == _versions.length) {
+                    return Center(
+                      child: _loadingMore
+                          ? const CircularProgressIndicator()
+                          : TextButton(
+                              onPressed: _loadMore,
+                              child: Text(
+                                _loadMoreFailed ? S.retry : S.posShiftLoadMore,
+                              ),
+                            ),
+                    );
+                  }
                   final version = _versions[index];
                   final when = version.publishedAt;
                   final busy = _busy.contains(version.id);
@@ -568,6 +633,13 @@ class _VersionsDialogState extends State<_VersionsDialog> {
                                     ? () => _preview(context, version)
                                     : null,
                                 child: Text(S.visualEditorVersionPreview),
+                              ),
+                              IconButton(
+                                tooltip: S.visualEditorRestore,
+                                onPressed: widget.canPublish && !busy
+                                    ? () => _confirmRestore(context, version)
+                                    : null,
+                                icon: const Icon(Icons.restore_outlined),
                               ),
                               IconButton(
                                 tooltip: S.visualEditorDeleteVersion,
@@ -643,6 +715,51 @@ class _VersionsDialogState extends State<_VersionsDialog> {
   ) async {
     final loaded = await widget.cubit.previewVersion(version.id);
     if (loaded && context.mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _confirmRestore(
+    BuildContext context,
+    PublishedVersionInfo version,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (confirmContext) => AlertDialog(
+        title: Text(S.visualEditorRestoreTitle),
+        content: Text(S.visualEditorRestoreConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(confirmContext).pop(false),
+            child: Text(S.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(confirmContext).pop(true),
+            child: Text(S.visualEditorRestore),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy.add(version.id));
+    try {
+      final restored = await widget.cubit.restoreVersion(version.id);
+      if (!mounted || !context.mounted) return;
+      if (restored == null) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(S.visualEditorVersionRestoreFailed)),
+        );
+        return;
+      }
+      await widget.cubit.previewVersion(restored.id);
+      if (!mounted || !context.mounted) return;
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        SnackBar(content: Text(S.visualEditorVersionRestored)),
+      );
+    } finally {
+      if (mounted) setState(() => _busy.remove(version.id));
+    }
   }
 
   Future<void> _saveNote(PublishedVersionInfo version) async {

@@ -68,6 +68,20 @@ class _AssistantMemoryView extends StatelessWidget {
             );
           }
           final cubit = context.read<AssistantMemoryCubit>();
+          if (state.loadFailed) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(state.errorMessage ?? S.tryAgainLater),
+                  CustomTextButton(
+                    onPressed: cubit.load,
+                    child: Text(S.tryAgain),
+                  ),
+                ],
+              ),
+            );
+          }
           return ListView(
             padding: EdgeInsets.all(AppSpacing.md),
             children: [
@@ -75,6 +89,14 @@ class _AssistantMemoryView extends StatelessWidget {
                 S.assistantMemorySubtitle,
                 style: AppFonts.regular14(context),
               ),
+              if (state.errorMessage != null) ...[
+                SizedBox(height: AppSpacing.sm),
+                Text(
+                  state.errorMessage!,
+                  style: AppFonts.regular14(context)
+                      .copyWith(color: AppColor.errorColor),
+                ),
+              ],
               SizedBox(height: AppSpacing.md),
               SwitchListTile.adaptive(
                 value: state.consent.memoryEnabled,
@@ -179,6 +201,13 @@ class _AssistantMemoryView extends StatelessWidget {
     );
     if (confirmed != true) return;
     await cubit.eraseAll();
+    if (!context.mounted) return;
+    if (cubit.state.errorMessage != null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(cubit.state.errorMessage!)),
+      );
+      return;
+    }
     messenger.showSnackBar(
       SnackBar(
         content: DesignText(

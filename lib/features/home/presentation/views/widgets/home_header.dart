@@ -8,6 +8,8 @@ import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/auth/presentation/manager/current_user/current_user_cubit.dart';
 import 'package:new_coffee/features/home/data/greeting.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty_cubit.dart';
 import 'package:new_coffee/features/loyalty/presentation/views/loyalty_page.dart';
 import 'package:new_coffee/features/notifications/presentation/manager/notifications/notifications_cubit.dart';
@@ -37,6 +39,14 @@ class HomeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
+    final editorial =
+        context
+            .maybeRead<DesignCubit>()
+            ?.state
+            .theme
+            .componentVariantsForScreen('home')
+            .homeHeader ==
+        HomeHeaderVariant.editorial;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -60,8 +70,11 @@ class HomeHeader extends StatelessWidget {
                             greeting,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppFonts.regular14(context)
-                                .copyWith(color: AppColor.greyColor),
+                            style: AppFonts.regular14(context).copyWith(
+                              color: editorial
+                                  ? AppColor.primaryColor
+                                  : AppColor.greyColor,
+                            ),
                           ),
                         ),
                         SizedBox(width: AppSpacing.xs),
@@ -74,10 +87,13 @@ class HomeHeader extends StatelessWidget {
                     );
                   },
                 ),
-              SizedBox(height: AppSpacing.xs),
+              SizedBox(height: AppSpacing.xxs),
               Text(
                 question ?? S.homeQuestion,
-                style: AppFonts.semiBold20(context),
+                style: editorial
+                    ? AppFonts.semiBold18(context)
+                          .copyWith(color: AppColor.primaryColor, height: 1.2)
+                    : AppFonts.semiBold18(context),
               ),
             ],
           ),

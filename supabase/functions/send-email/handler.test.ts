@@ -14,6 +14,7 @@ import {
   type EmailNotification,
   type EmailPreferences,
   type EmailStore,
+  handleAuthEmailHook,
   handleEmailRequest,
   handleInvitationRequest,
   handleUnsubscribe,
@@ -28,6 +29,107 @@ const PUBLIC_IMAGE =
 const USER_ID = "22222222-2222-2222-2222-222222222222";
 const NOTIFICATION_ID = "11111111-1111-1111-1111-111111111111";
 const FUNCTION_URL = "https://project.supabase.co/functions/v1/send-email";
+
+Deno.test("auth email redirects reject script schemes and use a safe site URL", async () => {
+  const sent: { htmlContent: string; textContent: string }[] = [];
+  const response = await handleAuthEmailHook(
+    new Request(
+      "https://project.supabase.co/functions/v1/send-email/auth-hook",
+      {
+        method: "POST",
+        body: "{}",
+      },
+    ),
+    {
+      env: (name) =>
+        ({
+          SEND_EMAIL_HOOK_SECRET: "hook-secret",
+          BREVO_API_KEY: "brevo-key",
+          EMAIL_FROM: "New Coffee <mail@example.com>",
+        } as Record<string, string>)[name],
+      verify: () => ({
+        user: {
+          email: "customer@example.com",
+          user_metadata: { language: "en" },
+        },
+        email_data: {
+          token: "123456",
+          token_hash: "safe-token-hash",
+          email_action_type: "recovery",
+          redirect_to: "javascript:alert(1)",
+          site_url: "https://app.example.test/reset?lang=en",
+        },
+      }),
+      fetch: async (_input, init) => {
+        sent.push(JSON.parse(String(init?.body)) as {
+          htmlContent: string;
+          textContent: string;
+        });
+        return Response.json({ messageId: "auth-email-id" }, { status: 201 });
+      },
+    },
+  );
+
+  assertEquals(response.status, 200);
+  assertEquals(sent[0]?.htmlContent.includes("javascript:"), false);
+  assertEquals(
+    sent[0]?.htmlContent.includes(
+      'href="https://app.example.test/reset?lang=en&amp;token_hash=safe-token-hash&amp;type=recovery"',
+    ),
+    true,
+  );
+  assertEquals(
+    sent[0]?.textContent.includes(
+      "https://app.example.test/reset?lang=en&token_hash=safe-token-hash&type=recovery",
+    ),
+    true,
+  );
+});
+
+Deno.test("auth email omits links when both redirect URLs are unsafe", async () => {
+  const sent: { htmlContent: string; textContent: string }[] = [];
+  const response = await handleAuthEmailHook(
+    new Request(
+      "https://project.supabase.co/functions/v1/send-email/auth-hook",
+      {
+        method: "POST",
+        body: "{}",
+      },
+    ),
+    {
+      env: (name) =>
+        ({
+          SEND_EMAIL_HOOK_SECRET: "hook-secret",
+          BREVO_API_KEY: "brevo-key",
+          EMAIL_FROM: "New Coffee <mail@example.com>",
+        } as Record<string, string>)[name],
+      verify: () => ({
+        user: {
+          email: "customer@example.com",
+          user_metadata: { language: "en" },
+        },
+        email_data: {
+          token: "123456",
+          token_hash: "unsafe-token-hash",
+          email_action_type: "recovery",
+          redirect_to: "javascript:alert(1)",
+          site_url: "data:text/html,unsafe",
+        },
+      }),
+      fetch: async (_input, init) => {
+        sent.push(JSON.parse(String(init?.body)) as {
+          htmlContent: string;
+          textContent: string;
+        });
+        return Response.json({ messageId: "auth-email-id" }, { status: 201 });
+      },
+    },
+  );
+
+  assertEquals(response.status, 200);
+  assertEquals(sent[0]?.htmlContent.includes("<a href="), false);
+  assertEquals(sent[0]?.textContent.includes("unsafe-token-hash"), false);
+});
 
 function makeNotification(
   overrides: Partial<EmailNotification> = {},
@@ -371,13 +473,16 @@ Deno.test("a provider refusal is stored with its reason", async () => {
     makeNotification(),
     makeDeps(store, {
       send: () =>
-        Promise.resolve({ ok: false, error: "brevo 422: invalid sender" }),
+        Promise.resolve({
+          ok: false,
+          error: "SENTINEL_PRIVATE_PROVIDER_DETAIL",
+        }),
     }),
     FUNCTION_URL,
   );
   assertEquals(result.failed, 1);
   assertEquals(store.deliveries[0]?.status, "failed");
-  assertEquals(store.deliveries[0]?.error, "brevo 422: invalid sender");
+  assertEquals(store.deliveries[0]?.error, "email_provider_failure");
 });
 
 Deno.test("the request route checks the shared secret", async () => {
@@ -542,7 +647,7 @@ Deno.test("the Brevo provider call sends one transactional email with the key in
   assertEquals(requestBody.htmlContent, "<p>ready</p>");
 });
 
-Deno.test("a provider error keeps a short description of its own", async () => {
+Deno.test("a provider error returns a stable category without response details", async () => {
   const body = JSON.stringify({
     name: "validation_error",
     message: "the sending domain is not verified",
@@ -562,7 +667,7 @@ Deno.test("a provider error keeps a short description of its own", async () => {
   assertEquals(result.ok, false);
   assertEquals(
     result.error,
-    "brevo 422: the sending domain is not verified",
+    "brevo_provider_rejected_422",
   );
 });
 
@@ -583,7 +688,7 @@ Deno.test("invitation route uses caller JWT for the permission-checked RPC and e
         },
         body: JSON.stringify({
           email: "chef@example.com",
-          full_name: "Chef One",
+          full_name: "<img src=x onerror=alert(1)>",
           role_code: "manager",
           branch_id: null,
         }),
@@ -614,7 +719,7 @@ Deno.test("invitation route uses caller JWT for the permission-checked RPC and e
             invitation_id: NOTIFICATION_ID,
             token,
             email: "chef@example.com",
-            full_name: "Chef One",
+            full_name: "<img src=x onerror=alert(1)>",
             expires_at: "2030-01-01T00:00:00Z",
           });
         }
@@ -639,7 +744,7 @@ Deno.test("invitation route uses caller JWT for the permission-checked RPC and e
     calls[1].body,
     JSON.stringify({
       p_email: "chef@example.com",
-      p_full_name: "Chef One",
+      p_full_name: "<img src=x onerror=alert(1)>",
       p_role_code: "manager",
       p_branch_id: null,
     }),
@@ -648,6 +753,11 @@ Deno.test("invitation route uses caller JWT for the permission-checked RPC and e
   assertEquals(sent[0].to, "chef@example.com");
   assertEquals(sent[0].text.includes(payload.acceptance_url), true);
   assertEquals(sent[0].html.includes(payload.acceptance_url), true);
+  assertEquals(sent[0].html.includes("<img src=x onerror=alert(1)>"), false);
+  assertEquals(
+    sent[0].html.includes("&lt;img src=x onerror=alert(1)&gt;"),
+    true,
+  );
 });
 
 Deno.test("invitation route never sends mail after the permission-checked RPC refuses", async () => {

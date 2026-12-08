@@ -2861,6 +2861,12 @@ class S {
       _ar ? 'لم تُسجل محاولات إرسال بعد.' : 'No push attempts recorded yet.';
   static String get notificationsPushLastError =>
       _ar ? 'آخر خطأ مسجل' : 'Last recorded error';
+  static String get notificationsDeliveryFailure => _ar
+      ? 'تعذّر تسليم الإشعار. راجع حالة الإرسال والإعدادات.'
+      : 'Notification delivery failed. Check delivery status and setup.';
+  static String get notificationsPushWebhookFailure => _ar
+      ? 'أبلغ مسار إرسال الإشعارات عن تعذّر الطلب.'
+      : 'The notification webhook request failed.';
   static String get notificationsPushNoReachable => _ar
       ? 'لا يوجد عميل لديه جهاز مسجل ومفعّل للإشعارات، لذلك لن يصل Push حتى يسجل العملاء أجهزتهم.'
       : 'No customer has a registered device with push enabled, so nothing will arrive until customers register their devices.';
@@ -2902,9 +2908,9 @@ class S {
       : '$sent sent • $failed refused • $skipped skipped in 30 days';
   static String notificationsEmailRate(String rate) =>
       _ar ? 'نسبة الوصول: $rate' : 'Delivery rate: $rate';
-  static String notificationsEmailRefused(String error) => _ar
-      ? 'رفض مقدّم البريد آخر رسالة: $error'
-      : 'The mail provider refused the last message: $error';
+  static String get notificationsEmailFailure => _ar
+      ? 'تعذّر تسليم أحدث رسالة بريد.'
+      : 'The latest email delivery failed.';
   static String get notificationsEmailNoTargetHint => _ar
       ? 'لم يفعّل أي عميل قناة البريد، أو أن عميلًا مفعّلًا لا يملك بريدًا مسجلًا. يفتح العميل القناة من «إعدادات الإشعارات» في تطبيقه.'
       : 'No customer has the mail channel on, or the opted-in customers have no address on file. Customers open the channel from Notification settings in their own app.';
@@ -3693,6 +3699,83 @@ class S {
   static String get branches => _ar ? 'الفروع' : 'Branches';
   static String get deliveryZones => _ar ? 'مناطق التوصيل' : 'Delivery zones';
   static String get content => _ar ? 'المحتوى' : 'Content';
+
+  static String get contentDescription => _ar
+      ? 'إدارة المستندات القانونية والأسئلة الشائعة وشرائح التعريف بالتطبيق.'
+      : 'Manage legal documents, FAQs, and customer onboarding slides.';
+
+  static String get contentLegalDocuments =>
+      _ar ? 'المستندات القانونية' : 'Legal documents';
+
+  static String get contentFaqItems => _ar ? 'الأسئلة الشائعة' : 'FAQs';
+
+  static String get contentOnboardingSlides =>
+      _ar ? 'شرائح التعريف' : 'Onboarding slides';
+
+  static String get contentCreate => _ar ? 'إضافة محتوى' : 'Add content';
+  static String get contentCreateLegal =>
+      _ar ? 'إضافة مستند قانوني' : 'Add legal document';
+  static String get contentCreateFaq => _ar ? 'إضافة سؤال' : 'Add FAQ';
+  static String get contentCreateSlide => _ar ? 'إضافة شريحة' : 'Add slide';
+  static String get contentEdit => _ar ? 'تعديل المحتوى' : 'Edit content';
+  static String get contentSave => _ar ? 'حفظ المحتوى' : 'Save content';
+  static String get contentDelete => _ar ? 'حذف المحتوى' : 'Delete content';
+  static String get contentDeleteTitle =>
+      _ar ? 'تأكيد الحذف' : 'Confirm deletion';
+  static String contentDeleteMessage(String title) => _ar
+      ? 'هل تريد حذف "$title"؟ لا يمكن التراجع عن هذا الإجراء.'
+      : 'Delete "$title"? This action cannot be undone.';
+  static String get contentLoadFailed =>
+      _ar ? 'تعذر تحميل المحتوى.' : 'Could not load content.';
+  static String get contentActionFailed =>
+      _ar ? 'تعذر حفظ تغيير المحتوى.' : 'Could not save the content change.';
+  static String get contentSaveSucceeded =>
+      _ar ? 'تم حفظ المحتوى.' : 'Content saved.';
+  static String get contentDeleteSucceeded =>
+      _ar ? 'تم حذف المحتوى.' : 'Content deleted.';
+  static String get contentNoItems => _ar
+      ? 'لا يوجد محتوى في هذا القسم.'
+      : 'There is no content in this section.';
+  static String get contentNoSearchResults =>
+      _ar ? 'لا توجد نتائج مطابقة.' : 'No matching content.';
+  static String get contentSlug => _ar ? 'المعرّف المختصر' : 'Slug';
+  static String get contentTitleArabic =>
+      _ar ? 'العنوان بالعربية' : 'Arabic title';
+  static String get contentTitleEnglish =>
+      _ar ? 'العنوان بالإنجليزية' : 'English title';
+  static String get contentBodyArabic => _ar ? 'النص بالعربية' : 'Arabic text';
+  static String get contentBodyEnglish =>
+      _ar ? 'النص بالإنجليزية' : 'English text';
+  static String get contentVersion => _ar ? 'الإصدار' : 'Version';
+  static String get contentCategory => _ar ? 'الفئة' : 'Category';
+  static String get contentQuestionArabic =>
+      _ar ? 'السؤال بالعربية' : 'Arabic question';
+  static String get contentQuestionEnglish =>
+      _ar ? 'السؤال بالإنجليزية' : 'English question';
+  static String get contentAnswerArabic =>
+      _ar ? 'الإجابة بالعربية' : 'Arabic answer';
+  static String get contentAnswerEnglish =>
+      _ar ? 'الإجابة بالإنجليزية' : 'English answer';
+  static String get contentImageUrl => _ar ? 'رابط الصورة' : 'Image URL';
+  static String get contentSortOrder => _ar ? 'ترتيب العرض' : 'Display order';
+  static String get contentPublished =>
+      _ar ? 'منشور للعملاء' : 'Published to customers';
+  static String get contentActive =>
+      _ar ? 'نشط للعملاء' : 'Active for customers';
+  static String get contentRequiredField =>
+      _ar ? 'هذا الحقل مطلوب.' : 'This field is required.';
+  static String get contentInvalidSlug => _ar
+      ? 'استخدم أحرفًا إنجليزية صغيرة وشرطة سفلية فقط.'
+      : 'Use lowercase English letters and underscores only.';
+  static String get contentInvalidImageUrl => _ar
+      ? 'أدخل رابط صورة صالحًا يبدأ بـ http أو https.'
+      : 'Enter a valid http or https image URL.';
+  static String get contentInvalidSortOrder =>
+      _ar ? 'أدخل رقم ترتيب صحيحًا.' : 'Enter a valid display order.';
+  static String get contentStatusPublished => _ar ? 'منشور' : 'Published';
+  static String get contentStatusDraft => _ar ? 'مسودة' : 'Draft';
+  static String get contentStatusActive => _ar ? 'نشط' : 'Active';
+  static String get contentStatusInactive => _ar ? 'غير نشط' : 'Inactive';
   static String get appSettings => _ar ? 'إعدادات التطبيق' : 'App settings';
   static String get coupons => _ar ? 'الكوبونات' : 'Coupons';
   static String get banners => _ar ? 'البانرات' : 'Banners';
@@ -3714,6 +3797,21 @@ class S {
   static String get favorites => _ar ? 'المفضلة' : 'Favorites';
   static String get customerWebsites =>
       _ar ? 'مواقع العملاء' : 'Customer websites';
+  static String get customerWebsitesDescription => _ar
+      ? 'عرض إعدادات المواقع وبيانات التواصل التي أرسلها العملاء.'
+      : 'View customer submitted website settings and contact details.';
+  static String get websitesLoadFailed =>
+      _ar ? 'تعذر تحميل مواقع العملاء.' : 'Could not load customer websites.';
+  static String get websitesEmpty =>
+      _ar ? 'لا توجد مواقع عملاء مطابقة.' : 'No matching customer websites.';
+  static String get websiteUntitled =>
+      _ar ? 'موقع بلا عنوان' : 'Untitled website';
+  static String get websiteCustomerId => _ar ? 'معرّف العميل' : 'Customer ID';
+  static String get websiteTheme => _ar ? 'القالب' : 'Theme';
+  static String get websitePhone => _ar ? 'الهاتف' : 'Phone';
+  static String get websiteNotAvailable => _ar ? 'غير متوفر' : 'Not provided';
+  static String websitesRowsLabel(int from, int to, int count) =>
+      _ar ? '$from–$to من $count موقع' : '$from–$to of $count websites';
   static String get aiKnowledge =>
       _ar ? 'معرفة المساعد الذكي' : 'Assistant knowledge';
   static String get adminAssistantTitle =>
@@ -6158,8 +6256,9 @@ class S {
       : 'The category no longer exists.';
   static String couldNotUpdateCategory(String error) =>
       _ar ? 'تعذر تحديث التصنيف: $error' : 'Could not update category: $error';
-  static String couldNotGetLocation(String error) =>
-      _ar ? 'تعذر تحديد الموقع: $error' : 'Could not get location: $error';
+  static String get couldNotGetLocation => _ar
+      ? 'تعذر تحديد الموقع. حاول مجددًا.'
+      : 'Could not get location. Try again.';
   static String get addressLookupFailed => _ar
       ? 'تعذر جلب العنوان من الخريطة، اكتبه يدويًا.'
       : 'The address could not be read from the map. Type it manually.';
@@ -6795,6 +6894,12 @@ class S {
   static String get visualEditorRestoreConfirm => _ar
       ? 'سيعود التصميم إلى هذا الإصدار ويُنشر كإصدار جديد في السجل. هل أنت متأكد؟'
       : 'The design will return to this version and be published as a new entry in the history. Are you sure?';
+  static String get visualEditorVersionRestored => _ar
+      ? 'استُعيد الإصدار ونُشر كنسخة جديدة.'
+      : 'Version restored and published as a new entry.';
+  static String get visualEditorVersionRestoreFailed => _ar
+      ? 'تعذّر استرجاع الإصدار. لم يتغير التصميم المنشور.'
+      : 'Could not restore this version. The published design was not changed.';
 
   // ---------- Visual Editor — التخلص والقوالب واستوديو الشكل ----------
 
@@ -6853,6 +6958,108 @@ class S {
   static String get visualEditorThemeColors =>
       _ar ? 'ألوان الأدوار' : 'Role colors';
 
+  static String get visualEditorThemePreset =>
+      _ar ? 'مجموعة المظهر' : 'Theme preset';
+
+  static String get visualEditorThemeCompatibility =>
+      _ar ? 'توافق تطبيق العميل' : 'Customer app compatibility';
+
+  static String visualEditorThemeSchema(int version) =>
+      _ar ? 'مخطط التصميم: الإصدار $version' : 'Design schema: v$version';
+
+  static String visualEditorThemeMinimumVersion(String version) => _ar
+      ? 'الحد الأدنى لإصدار التطبيق: $version'
+      : 'Minimum customer app version: $version';
+
+  static String get visualEditorThemeNoMinimumVersion =>
+      _ar ? 'لا يوجد حد أدنى لإصدار التطبيق' : 'No minimum app version is set';
+
+  static String get visualEditorThemeLibrary =>
+      _ar ? 'مكتبة المظاهر المحفوظة' : 'Saved theme library';
+
+  static String get visualEditorThemeLibraryShared => _ar
+      ? 'تُحفظ مركزيًا للموظفين المصرح لهم. تبقى المعاينة والتعديلات في المسودة حتى النشر المعتمد؛ ويمكن استعادة الإصدارات المنشورة من سجل الإصدارات.'
+      : 'Shared centrally with authorized staff. Previews stay draft-only until an approved publish; published snapshots can be restored from Version history.';
+
+  static String get visualEditorThemePresetName =>
+      _ar ? 'اسم النسخة' : 'Preset name';
+
+  static String get visualEditorThemePresetDuplicate =>
+      _ar ? 'احفظ نسخة من المظهر الحالي' : 'Save a copy of the current theme';
+
+  static String get visualEditorThemePresetApply =>
+      _ar ? 'تطبيق النسخة على المسودة' : 'Apply preset to draft';
+
+  static String get visualEditorThemePresetDelete =>
+      _ar ? 'حذف النسخة المحفوظة' : 'Delete saved preset';
+
+  static String get visualEditorThemePresetSaved => _ar
+      ? 'حُفظت نسخة المظهر في المكتبة المشتركة'
+      : 'Theme preset saved to the shared library';
+
+  static String get visualEditorThemePresetNameInvalid => _ar
+      ? 'أدخل اسمًا من حرف إلى 48 حرفًا.'
+      : 'Enter a name between 1 and 48 characters.';
+
+  static String get visualEditorThemeLibraryEmpty => _ar
+      ? 'لا توجد نسخ محفوظة. اكتب اسمًا لحفظ نسخة من المظهر الحالي.'
+      : 'No saved presets. Name a copy of the current theme to save one.';
+
+  static String get visualEditorThemeLibraryLoading =>
+      _ar ? 'جارٍ تحميل النسخ المحفوظة…' : 'Loading saved presets…';
+
+  static String get visualEditorThemeLibraryUnavailable => _ar
+      ? 'تعذّر الوصول إلى مكتبة المظاهر المشتركة.'
+      : 'The shared theme library is unavailable.';
+
+  static String get visualEditorScreenOverrides =>
+      _ar ? 'تخصيص مظهر شاشة' : 'Screen appearance overrides';
+
+  static String get visualEditorOverrideScreen => _ar ? 'الشاشة' : 'Screen';
+
+  static String get visualEditorScreenPreset =>
+      _ar ? 'مظهر الشاشة' : 'Screen preset';
+
+  static String get visualEditorScreenPresetHint => _ar
+      ? 'اتركها بلا اختيار لاستخدام المظهر العام.'
+      : 'Leave unset to inherit the global preset.';
+
+  static String get visualEditorModernApprovalRequired => _ar
+      ? 'مظهر Modern للمعاينة فقط حتى يعتمد المالك مظهره صراحةً.'
+      : 'Modern is preview-only until the owner explicitly approves its appearance.';
+
+  static String get visualEditorModernApprovalNote =>
+      _ar ? 'سبب اعتماد المظهر (إلزامي)' : 'Approval note (required)';
+
+  static String get visualEditorModernApprovalSubmit =>
+      _ar ? 'تسجيل اعتماد المالك' : 'Record owner approval';
+
+  static String get visualEditorModernApprovalSaved => _ar
+      ? 'سُجل اعتماد المالك. لم يُنشر المظهر.'
+      : 'Owner approval recorded. The theme was not published.';
+
+  static String get visualEditorModernApprovalFailed => _ar
+      ? 'تعذر تسجيل الاعتماد. تحقق من صلاحية المالك واتصال قاعدة البيانات.'
+      : 'Approval failed. Confirm owner access and database availability.';
+
+  static String get visualEditorSpacingScale =>
+      _ar ? 'مقياس المسافات' : 'Spacing scale';
+
+  static String get visualEditorMotionPreset =>
+      _ar ? 'حركة الواجهة' : 'Motion preset';
+
+  static String get visualEditorComponentVariants =>
+      _ar ? 'أنماط المكونات' : 'Component variants';
+
+  static String get visualEditorProductCardVariant =>
+      _ar ? 'بطاقة المنتج' : 'Product card';
+
+  static String get visualEditorHomeHeaderVariant =>
+      _ar ? 'ترويسة الرئيسية' : 'Home header';
+
+  static String get visualEditorBottomNavigationVariant =>
+      _ar ? 'التنقل السفلي' : 'Bottom navigation';
+
   static String get visualEditorBorderAndFieldText =>
       _ar ? 'لون الإطار ونص الحقول' : 'Border & input text';
 
@@ -6878,11 +7085,40 @@ class S {
   static String get visualEditorRadiusScale =>
       _ar ? 'مقياس التقويس' : 'Radius scale';
 
+  static String get visualEditorMinimumAppVersion =>
+      _ar ? 'أقل إصدار لتطبيق العميل' : 'Minimum customer app version';
+
+  static String get visualEditorMinimumAppVersionHint => _ar
+      ? 'اختياري بصيغة major.minor.patch، مثل 1.2.0.'
+      : 'Optional major.minor.patch version, for example 1.2.0.';
+
+  static String get visualEditorMinimumAppVersionInvalid => _ar
+      ? 'استخدم أرقامًا بصيغة major.minor.patch، مثل 1.2.0.'
+      : 'Enter a numeric major.minor.patch version, for example 1.2.0.';
+
   static String get visualEditorThemeNone =>
       _ar ? 'بدون (أصل التطبيق)' : 'None (app default)';
 
   static String get visualEditorThemeApplied =>
       _ar ? 'طُبّقت طبقة الشكل' : 'Theme applied';
+
+  static String get visualEditorThemeImport =>
+      _ar ? 'استيراد JSON' : 'Import JSON';
+
+  static String get visualEditorThemeExport => _ar ? 'نسخ JSON' : 'Copy JSON';
+
+  static String get visualEditorThemeImported =>
+      _ar ? 'استُوردت طبقة الشكل' : 'Theme imported';
+
+  static String get visualEditorThemeExported =>
+      _ar ? 'نُسخت طبقة الشكل إلى الحافظة' : 'Theme copied to clipboard';
+
+  static String get visualEditorThemeImportInvalid => _ar
+      ? 'تعذّر استيراد JSON. تحقق من الشكل وإصدار المخطط.'
+      : 'Theme JSON is invalid or uses an unsupported schema.';
+
+  static String get visualEditorThemeClipboardUnavailable =>
+      _ar ? 'الحافظة غير متاحة.' : 'Clipboard is unavailable.';
 
   static String get visualEditorColorHint =>
       _ar ? '#RRGGBB مثل #2E7D32' : '#RRGGBB e.g. #2E7D32';

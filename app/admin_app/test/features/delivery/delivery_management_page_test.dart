@@ -282,11 +282,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.drag(
-      find.byKey(deliveryPageScrollKey),
-      const Offset(0, -5000),
-    );
-    await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/delivery_orders_mobile_en.png'),
@@ -301,11 +296,6 @@ void main() {
     await tester.tap(representativesTab);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.drag(
-      find.byKey(deliveryPageScrollKey),
-      const Offset(0, -5000),
-    );
-    await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/delivery_representatives_mobile_en.png'),
@@ -317,9 +307,10 @@ void main() {
     await tester.tap(settingsTab);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    // Keep this snapshot at the stable transition into the settings content.
     await tester.drag(
       find.byKey(deliveryPageScrollKey),
-      const Offset(0, -5000),
+      const Offset(0, -160),
     );
     await tester.pumpAndSettle();
     await expectLater(

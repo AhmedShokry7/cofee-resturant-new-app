@@ -1,13 +1,14 @@
 import 'dart:convert';
 
+import 'package:functions_client/functions_client.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 
-/// عميل لاستدعاء Edge Function لتقليل المعدل (Rate Limiting) قبل العمليات
-/// الحساسة (إرسال طلب، استبدال سلة، بحث).
+/// عميل لاستدعاء Edge Function لتقليل المعدل (Rate Limiting) قبل عمليات
+/// الكتابة الحساسة. البحث يطبّق حدّه داخل `catalog-search` حتى لا يكون
+/// الفحص السابق للطلب قابلاً للتجاوز.
 ///
-/// يتم استدعاء الدالة عبر Supabase Edge Functions. إذا تعطلت البنية التحتية
-/// أو لم تُنشر الدالة بعد، تُفشل العملية abierta (fail open) بحيث يظل التطبيق
-/// قابلاً للاستخدام.
+/// يتم استدعاء الدالة عبر Supabase Edge Functions كفحص مبكر لتحسين تجربة
+/// المستخدم. تظل قاعدة البيانات هي حد الإنفاذ الموثوق عند عمليات الكتابة.
 class RateLimitClient {
   RateLimitClient._();
 
@@ -17,9 +18,8 @@ class RateLimitClient {
 
   /// التحقق من إمكانية تنفيذ [endpoint] للمستخدم الحالي.
   ///
-  /// يعيد [true] إذا كان مسموحاً، [false] إذا تجاوز الحد. في حالة تعطل
-  /// البنية التحتية أو عدم تهيئة Supabase، يعيد [true] (fail open) حتى لا
-  /// يتعطل التطبيق في بيئة التطوير أو الاختبار.
+  /// يعيد [true] إذا كان مسموحاً، [false] إذا تجاوز الحد أو تعذر التحقق منه.
+  /// إذا لم يكن Supabase مهيأً محلياً، لا يوجد مسار خادمي يمكن فحصه.
   Future<bool> check(String endpoint) async {
     if (!SupabaseService.isReady) return true;
 
@@ -40,16 +40,19 @@ class RateLimitClient {
       );
 
       final data = _asJsonMap(response.data);
-      if (data == null) return true;
+      if (data == null) return false;
       return data['allowed'] == true;
+    } on FunctionException catch (error) {
+      // Both quota exhaustion and an unavailable counter fail closed. The
+      // server uses 503 for the latter and never returns provider details.
+      // The catalogue is intentionally public, so a missing signed-in user
+      // (401) skips this per-user preflight rather than blocking guest search.
+      if (error.status == 401) return true;
+      return false;
     } catch (_) {
-      // fail open: إذا تعطلت دالة المعدل أو رجعت برد غير متوقع، اسمح بالطلب حتى
-      // لا يتعطل التطبيق.
-      //
-      // The catch is deliberately not `on Exception`: a `TypeError` is an
-      // `Error`, not an `Exception`, so it used to escape this method and
-      // abort whatever the caller was doing.
-      return true;
+      // A transport error or malformed response is not proof that the quota
+      // check succeeded. Callers already render a retryable failure state.
+      return false;
     }
   }
 

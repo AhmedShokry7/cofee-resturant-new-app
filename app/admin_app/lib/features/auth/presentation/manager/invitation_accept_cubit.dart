@@ -31,9 +31,12 @@ class InvitationAcceptCubit extends Cubit<InvitationAcceptState> {
   /// كلمة المرور التي اختارها المدعو في الخطوة الأولى، تُحفظ هنا فقط لإكمال
   /// القبول بعد تأكيد البريد؛ لا تدخل الحالة ولا تُسجَّل في أي مكان.
   String? _pendingPassword;
+  int _lookupGeneration = 0;
 
   /// يقرأ الرمز. الرفض هنا لا يستثنى: هو إجابة من القاعدة لها سبب.
   Future<void> check(String token) async {
+    if (isClosed) return;
+    final generation = ++_lookupGeneration;
     final code = token.trim();
     if (code.isEmpty) {
       emit(
@@ -59,6 +62,7 @@ class InvitationAcceptCubit extends Cubit<InvitationAcceptState> {
     );
     try {
       final answer = await _lookup(code);
+      if (isClosed || generation != _lookupGeneration) return;
       final preview = answer.preview;
       if (preview == null) {
         emit(
@@ -77,6 +81,7 @@ class InvitationAcceptCubit extends Cubit<InvitationAcceptState> {
         ),
       );
     } catch (error) {
+      if (isClosed || generation != _lookupGeneration) return;
       debugPrint(
         '[InvitationLookup] stage=lookup category=${_safeErrorCategory(error)}',
       );
@@ -99,6 +104,7 @@ class InvitationAcceptCubit extends Cubit<InvitationAcceptState> {
     required String token,
     required String password,
   }) async {
+    if (isClosed) return null;
     final preview = state.preview;
     if (preview == null) return null;
     emit(
@@ -113,6 +119,10 @@ class InvitationAcceptCubit extends Cubit<InvitationAcceptState> {
       email: preview.email,
       password: password,
     );
+    if (isClosed) {
+      _pendingPassword = null;
+      return null;
+    }
     if (outcome == InvitationAcceptOutcome.emailConfirmationNeeded) {
       emit(
         state.copyWith(
@@ -144,6 +154,7 @@ class InvitationAcceptCubit extends Cubit<InvitationAcceptState> {
     required String token,
     required String confirmationCode,
   }) async {
+    if (isClosed) return null;
     final preview = state.preview;
     final password = _pendingPassword;
     if (preview == null || password == null) return null;
@@ -159,6 +170,10 @@ class InvitationAcceptCubit extends Cubit<InvitationAcceptState> {
       password: password,
       confirmationCode: confirmationCode,
     );
+    if (isClosed) {
+      _pendingPassword = null;
+      return null;
+    }
     if (outcome != InvitationAcceptOutcome.accepted) {
       emit(
         state.copyWith(
@@ -202,4 +217,11 @@ class InvitationAcceptCubit extends Cubit<InvitationAcceptState> {
       _safeErrorCategory(error) == 'network'
       ? InvitationAcceptOutcome.networkFailure
       : InvitationAcceptOutcome.serviceFailure;
+
+  @override
+  Future<void> close() {
+    _lookupGeneration++;
+    _pendingPassword = null;
+    return super.close();
+  }
 }

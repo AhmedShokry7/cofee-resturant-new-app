@@ -60,6 +60,7 @@ class _MainScaffoldState extends State<MainScaffold> {
   @override
   void initState() {
     super.initState();
+    PushService.activateMainShell(this);
     // Wait for the first frame so a notification can navigate from a ready
     // navigator.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -74,6 +75,12 @@ class _MainScaffoldState extends State<MainScaffold> {
             .pushNamed(route.route, arguments: route.arguments);
       }
     });
+  }
+
+  @override
+  void dispose() {
+    PushService.deactivateMainShell(this);
+    super.dispose();
   }
 
   @override

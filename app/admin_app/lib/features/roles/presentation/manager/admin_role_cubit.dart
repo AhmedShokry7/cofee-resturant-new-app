@@ -28,10 +28,15 @@ class AdminRoleCubit extends Cubit<AdminRoleState> {
   final CreateRoleUseCase _createRole;
   final UpdateRoleUseCase _updateRole;
 
+  int _loadGeneration = 0;
+
   Future<void> load() async {
+    if (isClosed) return;
+    final generation = ++_loadGeneration;
     emit(state.copyWith(status: AdminRoleStatus.loading, clearError: true));
     try {
       final roles = await _loadRoles();
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: AdminRoleStatus.ready,
@@ -40,6 +45,7 @@ class AdminRoleCubit extends Cubit<AdminRoleState> {
         ),
       );
     } catch (error) {
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: AdminRoleStatus.failure,

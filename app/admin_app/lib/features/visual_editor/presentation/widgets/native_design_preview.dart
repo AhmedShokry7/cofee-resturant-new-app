@@ -87,7 +87,7 @@ class NativeDesignPreview extends StatelessWidget {
       _radiusFactor();
 
   double _spacing(String? token, {double fallback = AppSpacing.md}) =>
-      switch (token) {
+      (switch (token) {
         'none' => AppSpacing.none,
         'xxs' => AppSpacing.xxs,
         'xs' => AppSpacing.xs,
@@ -98,7 +98,8 @@ class NativeDesignPreview extends StatelessWidget {
         'xxl' => 32.0,
         'xxxl' => 48.0,
         _ => fallback,
-      };
+      }) *
+      theme.spacingScale.factor;
 
   PreviewLanguage get _effectiveLanguage =>
       previewLanguage ??

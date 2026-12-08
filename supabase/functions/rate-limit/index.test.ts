@@ -1,6 +1,6 @@
 // supabase/functions/rate-limit/index.test.ts
-import { assertEquals, assert } from "jsr:@std/assert";
-import { handleRequest, getLimit } from "./index.ts";
+import { assert, assertEquals } from "jsr:@std/assert";
+import { getLimit, handleRequest } from "./index.ts";
 
 function createDeps(overrides: {
   caller?: string | null;
@@ -11,7 +11,9 @@ function createDeps(overrides: {
   const calls = overrides.calls ?? [];
 
   const store = {
-    from: () => { throw new Error('rate limit must not run a per-request cleanup query'); },
+    from: () => {
+      throw new Error("rate limit must not run a per-request cleanup query");
+    },
     rpc: async (name: string, args: any) => {
       calls.push({ userId: args.p_user_id, endpoint: args.p_endpoint });
       if (overrides.rpcError) return { data: null, error: overrides.rpcError };
@@ -27,7 +29,10 @@ function createDeps(overrides: {
   return {
     deps: {
       store,
-      caller: async () => (overrides.caller === undefined ? "user-1" : overrides.caller),
+      caller:
+        async () => (overrides.caller === undefined
+          ? "user-1"
+          : overrides.caller),
       now: () => "2026-01-01T00:00:00Z",
     },
     calls,
@@ -78,12 +83,20 @@ Deno.test("4. a request without a resolvable caller is refused", async () => {
     deps as any,
   );
   assertEquals(res.status, 401);
-  assertEquals(calls.length, 0, "no counter may be touched for an unknown caller");
+  assertEquals(
+    calls.length,
+    0,
+    "no counter may be touched for an unknown caller",
+  );
 });
 
 Deno.test("5. an exhausted quota answers 429", async () => {
   const { deps } = createDeps({
-    rpcResult: [{ allowed: false, remaining: 0, reset_at: "2026-01-01T00:00:00Z" }],
+    rpcResult: [{
+      allowed: false,
+      remaining: 0,
+      reset_at: "2026-01-01T00:00:00Z",
+    }],
   });
   const res = await handleRequest(
     createRequest({ endpoint: "place_order" }),
@@ -95,20 +108,34 @@ Deno.test("5. an exhausted quota answers 429", async () => {
   assertEquals(body.error, "Too many requests");
 });
 
-Deno.test("6. a broken counter fails open so the app stays usable", async () => {
+Deno.test("6. a broken counter fails closed without exposing provider details", async () => {
   const { deps } = createDeps({ rpcError: { message: "down" } });
   const res = await handleRequest(
     createRequest({ endpoint: "search" }),
     deps as any,
   );
-  assertEquals(res.status, 200);
+  assertEquals(res.status, 503);
+  assertEquals(res.headers.get("Retry-After"), "5");
   const body = await res.json();
-  assertEquals(body.allowed, true);
+  assertEquals(body.allowed, false);
+  assertEquals(body.error, "Rate limit check unavailable");
+  assertEquals("message" in body, false);
 });
 
 Deno.test("7. the limit per endpoint is the documented one", () => {
   assertEquals(getLimit("place_order"), 10);
   assertEquals(getLimit("replace_cart"), 60);
   assertEquals(getLimit("search"), 120);
-  assertEquals(getLimit("something-else"), 60);
+  assertEquals(getLimit("coupon_validation"), 30);
+  assertEquals(getLimit("something-else"), 0);
+});
+
+Deno.test("unknown endpoint buckets are rejected before touching storage", async () => {
+  const { deps, calls } = createDeps({});
+  const res = await handleRequest(
+    createRequest({ endpoint: "attacker-chosen-bucket" }),
+    deps as any,
+  );
+  assertEquals(res.status, 400);
+  assertEquals(calls.length, 0);
 });

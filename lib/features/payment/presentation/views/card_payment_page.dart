@@ -13,6 +13,7 @@ import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
+import 'package:new_coffee/features/payment/data/payment_redirect_policy.dart';
 import 'package:new_coffee/features/payment/data/repositories/payment_repository.dart';
 import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_state.dart';
@@ -195,7 +196,7 @@ class _CardPaymentPageState extends State<CardPaymentPage>
   }
 
   Future<void> _launch3DS(String url) async {
-    final uri = Uri.tryParse(url);
+    final uri = PaymentRedirectPolicy.parseHttps(url);
     if (uri == null) return;
     _redirectLaunched = true;
     try {
@@ -303,16 +304,6 @@ class _CardPaymentPageState extends State<CardPaymentPage>
 
   Future<void> _handleMoyasarResult(dynamic result) async {
     if (!mounted) return;
-    // STC Pay returns provider-specific failure text on its source. Keep it
-    // available while the server verifies the payment so customers can tell
-    // an invalid OTP/number from a local verification problem.
-    final stcFailureMessage =
-        widget.paymentMethod == 'stc_pay' &&
-            result is PaymentResponse &&
-            result.status == PaymentStatus.failed &&
-            result.source is StcResponseSource
-        ? (result.source as StcResponseSource).message?.trim()
-        : null;
     final outcome = await context.read<CardPaymentCubit>().verifyCharge();
     if (!mounted) return;
     switch (outcome) {
@@ -324,12 +315,15 @@ class _CardPaymentPageState extends State<CardPaymentPage>
       case PaymentOutcome.pending:
         _showMessage(S.paymentProcessing);
       case PaymentOutcome.failed:
-        _showMessage(
-          (stcFailureMessage?.isNotEmpty ?? false)
-              ? stcFailureMessage!
-              : context.read<CardPaymentCubit>().state.errorMessageCopy ??
-                    S.paymentFailed,
-        );
+        // STC's form already presents a localized inline failure. The SDK
+        // provider message is untrusted and may contain diagnostics, so never
+        // echo it into a snackbar or expose a duplicate notice here.
+        if (widget.paymentMethod != 'stc_pay') {
+          _showMessage(
+            context.read<CardPaymentCubit>().state.errorMessageCopy ??
+                S.paymentFailed,
+          );
+        }
       case null:
         if (result is PaymentResponse &&
             result.status == PaymentStatus.initiated) {
@@ -402,11 +396,7 @@ class _CardPaymentView extends StatelessWidget {
                         onMoyasarResult,
                         saveCard,
                       )
-                    : const Center(
-                        child: Text(
-                          'الدفع الإلكتروني غير مهيأ. أعد تشغيل التطبيق بإعدادات Moyasar.',
-                        ),
-                      ),
+                    : Center(child: Text(S.onlinePaymentUnavailable)),
               ),
               if (state.errorMessage != null && paymentMethod != 'stc_pay')
                 Padding(
@@ -443,9 +433,7 @@ class _CardPaymentView extends StatelessWidget {
     bool saveCard,
   ) {
     if (MoyasarCheckoutConfig.publishableKey.isEmpty) {
-      return const Center(
-        child: Text('Moyasar test publishable key is missing.'),
-      );
+      return Center(child: Text(S.onlinePaymentUnavailable));
     }
     if (state.chargeId == null || state.paymentAmountMinor == null) {
       if (state.status == CardPaymentStatus.paymentFailed) {
@@ -463,7 +451,7 @@ class _CardPaymentView extends StatelessWidget {
       publishableApiKey: MoyasarCheckoutConfig.publishableKey,
       amount: state.paymentAmountMinor!,
       currency: state.paymentCurrency ?? 'SAR',
-      description: 'Ghem & Sohob payment',
+      description: '${MoyasarCheckoutConfig.merchantName} payment',
       // These are card schemes within the single card method. Amex is not in
       // the SDK's default allowlist, so opt in explicitly alongside the other
       // Moyasar-supported schemes.
@@ -794,23 +782,36 @@ class _CardThreeDsPage extends StatefulWidget {
 }
 
 class _CardThreeDsPageState extends State<_CardThreeDsPage> {
-  late final WebViewController _controller;
+  late final WebViewController? _controller;
   bool _completed = false;
 
   @override
   void initState() {
     super.initState();
+    final transactionUri = PaymentRedirectPolicy.parseHttps(
+      widget.transactionUrl,
+    );
+    if (transactionUri == null) {
+      _controller = null;
+      return;
+    }
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
+          onNavigationRequest: (request) =>
+              PaymentRedirectPolicy.parseHttps(request.url) == null
+              ? NavigationDecision.prevent
+              : NavigationDecision.navigate,
           onPageFinished: (pageUrl) {
             if (_completed) return;
-            final page = Uri.tryParse(pageUrl);
-            final callback = Uri.tryParse(PaymentConfig.callbackUrl);
+            final page = PaymentRedirectPolicy.parseHttps(pageUrl);
+            final callback = PaymentRedirectPolicy.parseHttps(
+              PaymentConfig.callbackUrl,
+            );
             if (page == null ||
                 callback == null ||
-                page.host != callback.host) {
+                !PaymentRedirectPolicy.isCallback(page, callback)) {
               return;
             }
             _completed = true;
@@ -831,7 +832,11 @@ class _CardThreeDsPageState extends State<_CardThreeDsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(S.payment)),
-    body: SafeArea(child: WebViewWidget(controller: _controller)),
+    body: SafeArea(
+      child: _controller == null
+          ? Center(child: Text(S.paymentRetryLater))
+          : WebViewWidget(controller: _controller),
+    ),
   );
 }
 
@@ -873,7 +878,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
   Future<void> _requestOtp() async {
     final phone = _phoneController.text.replaceAll(RegExp(r'\D'), '');
     if (!RegExp(r'^05\d{8}$').hasMatch(phone)) {
-      setState(() => _error = 'أدخل رقم جوال سعودي صحيح يبدأ بـ 05.');
+      setState(() => _error = S.invalidSaudiPhone);
       return;
     }
     setState(() {
@@ -920,7 +925,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
       if (mounted) {
         setState(() {
           _submitting = false;
-          _error = 'تعذر الاتصال بميسر. تحقق من اتصالك وحاول مرة أخرى.';
+          _error = S.stcConnectionFailed;
         });
       }
     }
@@ -928,7 +933,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
 
   Future<void> _verifyOtp() async {
     if (_otpController.text.length != 6) {
-      setState(() => _error = 'أدخل رمز التحقق المكوّن من 6 أرقام.');
+      setState(() => _error = S.invalidVerificationCode);
       return;
     }
     final transactionUrl = _transactionUrl;
@@ -967,7 +972,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
       if (mounted) {
         setState(() {
           _submitting = false;
-          _error = 'تعذر التحقق من الرمز. راجعه وحاول مرة أخرى.';
+          _error = S.stcOtpVerificationFailed;
         });
       }
     }
@@ -994,12 +999,11 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
             normalized.contains('wrong otp') ||
             normalized.contains('otp is invalid') ||
             normalized.contains('رمز التحقق غير صحيح'))) {
-      return 'رمز التحقق غير صحيح. راجعه وحاول مرة أخرى.';
+      return S.invalidStcOtp;
     }
-    if (message != null && message.isNotEmpty) return message;
-    return isOtp
-        ? 'تعذر تأكيد رمز التحقق. راجعه وحاول مرة أخرى.'
-        : 'تعذر بدء الدفع عبر STC Pay. تحقق من رقم الجوال وحاول مرة أخرى.';
+    // Payment provider payloads may contain server diagnostics or identifiers;
+    // keep those out of the customer UI and return a localized recovery step.
+    return isOtp ? S.stcOtpVerificationFailed : S.stcPaymentStartFailed;
   }
 
   void _changePhone() {
@@ -1009,7 +1013,8 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
 
   @override
   Widget build(BuildContext context) {
-    final amount = (widget.config.amount / 100).toStringAsFixed(2);
+    final amount = Formatters.price(widget.config.amount / 100);
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1058,7 +1063,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
                       ),
                       SizedBox(height: AppSpacing.xxs),
                       Text(
-                        'دفع سريع وآمن',
+                        S.stcPaySecureFast,
                         style: AppFonts.of(
                           context,
                           size: AppFontSizes.size14,
@@ -1076,7 +1081,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
               ),
               const SizedBox(height: AppSpacing.xl),
               Text(
-                'المبلغ المطلوب',
+                S.paymentAmountDue,
                 style: AppFonts.of(
                   context,
                   size: AppFontSizes.size13,
@@ -1084,8 +1089,8 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                '$amount ر.س',
-                textDirection: TextDirection.rtl,
+                amount,
+                textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
                 style: AppFonts.bold28(context)
                     .copyWith(color: AppColor.whiteColor),
               ),
@@ -1094,8 +1099,8 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
         ),
         const SizedBox(height: AppSpacing.paymentSectionGap),
         Text(
-          _awaitingOtp ? 'تحقق من رقمك' : 'ادفع باستخدام STC Pay',
-          textAlign: TextAlign.right,
+          _awaitingOtp ? S.stcVerifyPhone : S.stcPayWithProvider,
+          textAlign: isRtl ? TextAlign.right : TextAlign.left,
           style: AppFonts.of(
             context,
             size: AppFontSizes.size21,
@@ -1104,10 +1109,8 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          _awaitingOtp
-              ? 'أدخل رمز التحقق المرسل إلى رقم الجوال لإكمال الدفع.'
-              : 'أدخل رقم جوالك المسجل في STC Pay وسنرسل لك رمز تحقق.',
-          textAlign: TextAlign.right,
+          _awaitingOtp ? S.stcOtpInstruction : S.stcPhoneInstruction,
+          textAlign: isRtl ? TextAlign.right : TextAlign.left,
           style: AppFonts.of(
             context,
             size: AppFontSizes.size14,
@@ -1132,7 +1135,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
               if (_error != null) setState(() => _error = null);
             },
             decoration: InputDecoration(
-              labelText: 'رمز التحقق',
+              labelText: S.verificationCode,
               hintText: '••••••',
               counterText: '',
               prefixIcon: const Icon(Icons.sms_outlined),
@@ -1165,7 +1168,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
               if (_error != null) setState(() => _error = null);
             },
             decoration: InputDecoration(
-              labelText: 'رقم الجوال',
+              labelText: S.phoneNumberHint,
               hintText: '05x xxx xxxx',
               counterText: '',
               prefixIcon: const Icon(Icons.phone_iphone_rounded),
@@ -1198,7 +1201,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
                 Expanded(
                   child: Text(
                     _error!,
-                    textAlign: TextAlign.right,
+                    textAlign: isRtl ? TextAlign.right : TextAlign.left,
                     style: AppFonts.of(
                       context,
                       size: AppFontSizes.size14,
@@ -1218,15 +1221,21 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
               : _awaitingOtp
               ? _verifyOtp
               : _requestOtp,
-          text: _awaitingOtp ? 'تأكيد الدفع · $amount ر.س' : 'إرسال رمز التحقق',
-          loadingText: 'جارٍ التحقق…',
+          text: _awaitingOtp
+              ? S.confirmStcPayment(amount)
+              : S.sendVerificationCode,
+          loadingText: S.verifyingPaymentCode,
           isLoading: _submitting,
           backgroundColor: AppColor.stcPayAction,
           textColor: AppColor.whiteColor,
           height: AppDimensions.buttonHeight,
           borderRadius: AppRadius.r16,
           trailingIcon: Icon(
-            _awaitingOtp ? Icons.lock_open_rounded : Icons.arrow_back_rounded,
+            _awaitingOtp
+                ? Icons.lock_open_rounded
+                : isRtl
+                ? Icons.arrow_back_rounded
+                : Icons.arrow_forward_rounded,
             size: AppIconSize.md,
           ),
         ),
@@ -1235,7 +1244,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
           CustomTextButton.icon(
             onPressed: _submitting ? null : _changePhone,
             icon: const Icon(Icons.edit_rounded, size: AppIconSize.lg),
-            label: Text('تغيير رقم الجوال'),
+            label: Text(S.changePhoneNumber),
           ),
         ],
         const SizedBox(height: AppSpacing.px10),
@@ -1245,7 +1254,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
             const Icon(Icons.lock_outline_rounded, size: AppIconSize.sm),
             const SizedBox(width: AppSpacing.px6),
             Text(
-              'بيانات الدفع محمية ومشفرة',
+              S.securePaymentData,
               style: AppFonts.regular12(context)
                   .copyWith(color: AppColor.textSecondary),
             ),

@@ -150,10 +150,13 @@ export async function handleRequest(req: Request): Promise<Response> {
   const oldRows = await serviceFetch(
     `/moyasar_checkout_intents?select=payment_id,status,amount,currency_code` +
       `&user_id=eq.${encodeURIComponent(user.id)}&checkout_key=eq.${encodeURIComponent(checkoutKey)}` +
-      `&status=in.(pending,captured,finalized)&limit=1`,
+      `&status=in.(pending,captured,refunding,finalized)&limit=1`,
   );
   const old = Array.isArray(oldRows) ? oldRows[0] : null;
   if (old?.status === "finalized") return json({ error: "Checkout already paid" }, 409);
+  if (old?.status === "refunding") {
+    return json({ error: "Refund confirmation is pending" }, 409);
+  }
 
   let paymentId = String(old?.payment_id ?? crypto.randomUUID());
   let payment: any;

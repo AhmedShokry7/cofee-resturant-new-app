@@ -71,3 +71,77 @@ Deno.test("webhook rejects forged tokens and production events in sandbox; accep
     else Deno.env.set("MOYASAR_SECRET_KEY", previousSecret);
   }
 });
+
+Deno.test("refund webhook settles a claimed checkout only after provider confirmation", async () => {
+  const names = [
+    "SUPABASE_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "MOYASAR_WEBHOOK_SECRET_TOKEN",
+    "MOYASAR_MODE",
+    "MOYASAR_SECRET_KEY",
+  ];
+  const oldEnv = new Map(names.map((name) => [name, Deno.env.get(name)]));
+  const oldFetch = globalThis.fetch;
+  let completionCalls = 0;
+  Deno.env.set("SUPABASE_URL", "https://project.test");
+  Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-test-key");
+  Deno.env.set("MOYASAR_WEBHOOK_SECRET_TOKEN", "unit-test-token");
+  Deno.env.set("MOYASAR_MODE", "sandbox");
+  Deno.env.set("MOYASAR_SECRET_KEY", "sk_test_unit-test-secret");
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/rest/v1/moyasar_checkout_intents") {
+      return Response.json([{
+        payment_id: "a6fc1e70-d080-4eb7-9570-9d6e5a267b9e",
+        user_id: "b7fc1e70-d080-4eb7-9570-9d6e5a267b9e",
+        amount: 10,
+        currency_code: "SAR",
+        status: "refunding",
+        order_id: null,
+      }]);
+    }
+    if (url.pathname === "/rest/v1/rpc/complete_moyasar_checkout_refund") {
+      if (init?.method !== "POST") {
+        throw new Error("Refund completion must use POST");
+      }
+      completionCalls++;
+      return Response.json(true);
+    }
+    if (url.hostname === "api.moyasar.com") {
+      return Response.json({
+        id: "a6fc1e70-d080-4eb7-9570-9d6e5a267b9e",
+        amount: 1000,
+        currency: "SAR",
+        status: "refunded",
+        refunded: 1000,
+      });
+    }
+    throw new Error(`Unexpected mocked request: ${url}`);
+  };
+  try {
+    const response = await handleRequest(
+      new Request("https://local.test/webhook", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "payment_refunded",
+          secret_token: "unit-test-token",
+          live: false,
+          data: { id: "a6fc1e70-d080-4eb7-9570-9d6e5a267b9e" },
+        }),
+      }),
+    );
+    if (response.status !== 200) {
+      throw new Error(`Unexpected webhook status ${response.status}`);
+    }
+    const result = await response.json();
+    if (result.status !== "refunded" || completionCalls !== 1) {
+      throw new Error("Confirmed refund webhook did not settle its claim");
+    }
+  } finally {
+    globalThis.fetch = oldFetch;
+    for (const [name, value] of oldEnv) {
+      if (value === undefined) Deno.env.delete(name);
+      else Deno.env.set(name, value);
+    }
+  }
+});

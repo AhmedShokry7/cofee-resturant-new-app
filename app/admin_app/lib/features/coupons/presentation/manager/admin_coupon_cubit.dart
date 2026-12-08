@@ -35,7 +35,7 @@ class AdminCouponCubit extends Cubit<AdminCouponState> {
   final DeleteCouponUseCase _deleteCoupon;
 
   Future<void> load() async {
-    if (state.isLoading) return;
+    if (isClosed || state.isLoading) return;
     emit(
       state.copyWith(status: AdminCouponPageStatus.loading, clearError: true),
     );
@@ -44,6 +44,7 @@ class AdminCouponCubit extends Cubit<AdminCouponState> {
         _loadCoupons(),
         _loadMetrics(),
       ]);
+      if (isClosed) return;
       emit(
         state.copyWith(
           status: AdminCouponPageStatus.ready,
@@ -53,6 +54,7 @@ class AdminCouponCubit extends Cubit<AdminCouponState> {
         ),
       );
     } catch (error) {
+      if (isClosed) return;
       emit(
         state.copyWith(
           status: AdminCouponPageStatus.failure,
@@ -63,10 +65,11 @@ class AdminCouponCubit extends Cubit<AdminCouponState> {
   }
 
   Future<void> loadTargets() async {
-    if (state.targetsLoading) return;
+    if (isClosed || state.targetsLoading) return;
     emit(state.copyWith(targetsLoading: true, clearTargetsError: true));
     try {
       final targets = await _loadTargets();
+      if (isClosed) return;
       emit(
         state.copyWith(
           targets: targets,
@@ -75,6 +78,7 @@ class AdminCouponCubit extends Cubit<AdminCouponState> {
         ),
       );
     } catch (error) {
+      if (isClosed) return;
       emit(
         state.copyWith(
           targetsLoading: false,
@@ -127,9 +131,10 @@ class AdminCouponCubit extends Cubit<AdminCouponState> {
   }
 
   Future<void> _refreshTargets() async {
-    if (state.targets.isEmpty) return;
+    if (isClosed || state.targets.isEmpty) return;
     try {
       final targets = await _loadTargets();
+      if (isClosed) return;
       emit(state.copyWith(targets: targets));
     } catch (_) {
       // The editor reloads the catalogue the next time it opens.

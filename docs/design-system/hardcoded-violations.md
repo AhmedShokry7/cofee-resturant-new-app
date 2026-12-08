@@ -5,7 +5,7 @@ Design Token Lints covers only its configured color, spacing, radius and elevati
 ## Candidate record inventory
 
 - 345 lexical source candidates in `lib/`.
-- 420 Dart AST candidate records across 516 parsed files.
+- 406 Dart AST candidate records across 523 parsed files.
 - 110 Design Token Lints raw-value records, all listed in the baseline (baseline acceptance does not mean fixed or compliant).
 - 875 combined candidate records across those three inputs; the sources overlap, so this is not a count of unique violations.
 - Confirmed violations: 0 so far because manual/runtime review is incomplete. Documented exceptions: 0.

@@ -1,5 +1,3 @@
-import 'package:new_coffee/shared/widgets/custom_btn.dart';
-
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -8,7 +6,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/location/data/model/location_failure.dart';
@@ -114,6 +114,13 @@ class _LocationPickerState extends State<LocationPicker> {
   /// Guards against an older, slower response overwriting a newer one.
   int _searchGeneration = 0;
 
+  /// User input and explicit location gestures share one address intent. A
+  /// reverse-geocode response may fill the field only while that intent holds.
+  int _textIntentGeneration = 0;
+
+  /// Prevents an earlier reverse lookup from dismissing the latest spinner.
+  int _reverseGeneration = 0;
+
   List<PlaceSuggestion> _suggestions = const [];
   bool _isSearching = false;
   bool _isResolving = false;
@@ -204,6 +211,11 @@ class _LocationPickerState extends State<LocationPicker> {
   }
 
   void _onSearchChanged() {
+    // Invalidate any response immediately, including during the debounce gap.
+    // Waiting until the next request starts lets an older query repaint results
+    // for the text currently visible in the field.
+    _searchGeneration++;
+    _textIntentGeneration++;
     _debounceTimer?.cancel();
     final query = _searchController.text.trim();
     if (query.length < _minQueryLength) {
@@ -213,7 +225,10 @@ class _LocationPickerState extends State<LocationPicker> {
       });
       return;
     }
-    setState(() {});
+    setState(() {
+      _suggestions = const [];
+      _isSearching = false;
+    });
     _debounceTimer = Timer(_debounce, () => _runSearch(query));
   }
 
@@ -242,6 +257,9 @@ class _LocationPickerState extends State<LocationPicker> {
   }
 
   void _selectSuggestion(PlaceSuggestion place) {
+    _searchGeneration++;
+    _textIntentGeneration++;
+    _positionGeneration++;
     _setSearchText(place.label);
     setState(() {
       _suggestions = const [];
@@ -252,6 +270,8 @@ class _LocationPickerState extends State<LocationPicker> {
   }
 
   void _clearSearch() {
+    _searchGeneration++;
+    _textIntentGeneration++;
     _debounceTimer?.cancel();
     _searchController.clear();
     setState(() {
@@ -285,11 +305,23 @@ class _LocationPickerState extends State<LocationPicker> {
   Future<void> _onMapTap(TapPosition _, LatLng point) async {
     // A deliberate pin supersedes anything a position request was going to
     // produce, so an in-flight fix cannot jump the map afterwards.
-    _positionGeneration++;
+    final positionGeneration = ++_positionGeneration;
+    final textIntentGeneration = ++_textIntentGeneration;
+    _debounceTimer?.cancel();
+    _searchGeneration++;
+    setState(() {
+      _suggestions = const [];
+      _isSearching = false;
+    });
     _movePin(point, zoom: _tapZoom);
     final label = await _resolveLabel(point);
     // A newer tap, or a pick from search, landed while this was in flight.
-    if (!mounted || _point != point) return;
+    if (!mounted ||
+        positionGeneration != _positionGeneration ||
+        textIntentGeneration != _textIntentGeneration ||
+        _point != point) {
+      return;
+    }
     if (label != null) {
       _setSearchText(label);
       setState(() {});
@@ -316,13 +348,22 @@ class _LocationPickerState extends State<LocationPicker> {
       _locationFailure = null;
     });
     final generation = ++_positionGeneration;
+    final textIntentGeneration = ++_textIntentGeneration;
+    _debounceTimer?.cancel();
+    _searchGeneration++;
+    setState(() {
+      _suggestions = const [];
+      _isSearching = false;
+    });
 
     final result = await _devicePosition();
     if (!mounted) return;
     // A newer request, or a pick from the map or the search list, superseded
     // this one. Dropping it here is what stops a slow earlier fix from
     // overwriting a fast later one.
-    if (generation != _positionGeneration || _point != null) {
+    if (generation != _positionGeneration ||
+        textIntentGeneration != _textIntentGeneration ||
+        _point != null) {
       setState(() => _isLocating = false);
       return;
     }
@@ -340,7 +381,11 @@ class _LocationPickerState extends State<LocationPicker> {
     final label = await _resolveLabel(point);
     // Another pick, a pan or a new search may have landed while this one was
     // in flight; only the latest result may write to the screen.
-    if (!mounted || generation != _positionGeneration || _point != point) {
+    if (!mounted ||
+        generation != _positionGeneration ||
+        textIntentGeneration != _textIntentGeneration ||
+        _point != point) {
+      if (mounted) setState(() => _isLocating = false);
       return;
     }
     setState(() => _isLocating = false);
@@ -361,6 +406,7 @@ class _LocationPickerState extends State<LocationPicker> {
   /// coordinate string: "24.71360, 46.67530" looks like an address to the saving
   /// code and gets written to `customer_addresses.details` as one.
   Future<String?> _resolveLabel(LatLng point) async {
+    final generation = ++_reverseGeneration;
     setState(() => _isResolving = true);
     String? label;
     try {
@@ -372,10 +418,15 @@ class _LocationPickerState extends State<LocationPicker> {
       // which is a different answer from "the request failed".
       label = place?.label;
     } on PlaceSearchException catch (error) {
-      debugPrint('Reverse geocoding failed: $error');
+      SafeDiagnostics.recordFailure(
+        operation: 'location.reverse_geocode',
+        error: error,
+      );
       label = null;
     }
-    if (mounted) setState(() => _isResolving = false);
+    if (mounted && generation == _reverseGeneration) {
+      setState(() => _isResolving = false);
+    }
     return (label == null || label.trim().isEmpty) ? null : label;
   }
 
@@ -440,7 +491,10 @@ class _LocationPickerState extends State<LocationPicker> {
       if (last != null) return (position: last, failure: null);
       return (position: null, failure: LocationFailure.timeout);
     } catch (error) {
-      debugPrint('Device position failed: $error');
+      SafeDiagnostics.recordFailure(
+        operation: 'location.current_position',
+        error: error,
+      );
       final last = await _lastKnownPosition();
       if (last != null) return (position: last, failure: null);
       return (position: null, failure: LocationFailure.unavailable);
@@ -515,6 +569,7 @@ class _LocationPickerState extends State<LocationPicker> {
     if (_searchController.text.isEmpty) return null;
     return CustomIconButton(
       onPressed: _clearSearch,
+      tooltip: S.clearSearch,
       icon: Icon(
         AppIcons.close,
         size: AppRadius.r20,

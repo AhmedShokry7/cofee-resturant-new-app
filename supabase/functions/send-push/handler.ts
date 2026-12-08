@@ -20,19 +20,16 @@
 //   PUSH_WEBHOOK_SECRET     - shared with the database trigger (kept in Vault)
 //   FIREBASE_SERVICE_ACCOUNT - the service account key file of the Firebase project
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import {
   createAccessToken,
-  parseServiceAccount,
-  sendToToken,
   type FcmMessage,
   type FcmSendResult,
+  parseServiceAccount,
+  sendToToken,
   type ServiceAccount,
 } from "../_shared/fcm.ts";
-import {
-  publicImageUrlOf,
-  storageHostOf,
-} from "../_shared/storage_url.ts";
+import { publicImageUrlOf, storageHostOf } from "../_shared/storage_url.ts";
 
 /// The notification as the database hands it over.
 export type PushNotification = {
@@ -130,7 +127,9 @@ async function marketingChannelSkip(
   return recipient.channel === "push" ? null : "channel_not_targeted";
 }
 
-function marketingPurposeFor(type: string): "promotions" | "loyalty_marketing" | null {
+function marketingPurposeFor(
+  type: string,
+): "promotions" | "loyalty_marketing" | null {
   if (type === "promo") return "promotions";
   if (type === "loyalty") return "loyalty_marketing";
   return null;
@@ -159,6 +158,12 @@ export type HandleResult = {
 };
 
 const MAX_TOKENS = 100;
+
+function safeProviderFailure(error: string | undefined): string {
+  return error && /^fcm_provider_rejected_[1-5][0-9]{2}$/.test(error)
+    ? error
+    : "push_provider_failure";
+}
 
 /// The type of the notification decides which switch applies.
 function preferenceKeyFor(type: string): keyof PushPreferences | null {
@@ -212,7 +217,9 @@ export function parseNotification(
   if (!body || typeof body !== "object") return null;
   const notificationId = body.notification_id ?? body.notificationId;
   const userId = body.user_id ?? body.userId;
-  if (typeof notificationId !== "string" || typeof userId !== "string") return null;
+  if (typeof notificationId !== "string" || typeof userId !== "string") {
+    return null;
+  }
   const payload = body.payload && typeof body.payload === "object"
     ? body.payload
     : {};
@@ -224,12 +231,12 @@ export function parseNotification(
     titleEn: typeof body.title_en === "string" ? body.title_en : "",
     bodyAr: typeof body.body_ar === "string" ? body.body_ar : "",
     bodyEn: typeof body.body_en === "string" ? body.body_en : "",
-    relatedEntityType:
-      typeof body.related_entity_type === "string"
-        ? body.related_entity_type
-        : null,
-    relatedEntityId:
-      typeof body.related_entity_id === "string" ? body.related_entity_id : null,
+    relatedEntityType: typeof body.related_entity_type === "string"
+      ? body.related_entity_type
+      : null,
+    relatedEntityId: typeof body.related_entity_id === "string"
+      ? body.related_entity_id
+      : null,
     imageUrl: pushImageUrlOf(payload.image_url, allowedImageHost),
     destination: destinationOf(payload.destination),
   };
@@ -277,8 +284,16 @@ export async function deliver(
   notification: PushNotification,
   deps: PushDeps,
 ): Promise<HandleResult> {
-  const channelSkip = await marketingChannelSkip(deps.store, notification.notificationId);
-  const consentSkip = channelSkip ?? await marketingSkipReason(deps.store, notification.userId, notification.type);
+  const channelSkip = await marketingChannelSkip(
+    deps.store,
+    notification.notificationId,
+  );
+  const consentSkip = channelSkip ??
+    await marketingSkipReason(
+      deps.store,
+      notification.userId,
+      notification.type,
+    );
   const tokens = await deps.store.readTokens(notification.userId);
   const preferences = await deps.store.readPreferences(notification.userId);
   if (consentSkip) {
@@ -363,8 +378,8 @@ export async function deliver(
   let accessToken: string;
   try {
     accessToken = await deps.accessToken(serviceAccount);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+  } catch {
+    const message = "service_account_token_exchange_failed";
     for (const device of tokens.slice(0, MAX_TOKENS)) {
       await deps.store.recordDelivery({
         notificationId: notification.notificationId,
@@ -420,7 +435,7 @@ export async function deliver(
       platform: device.platform,
       status: result.invalidToken ? "invalid_token" : "failed",
       providerMessageId: null,
-      error: result.error ?? "unknown_error",
+      error: safeProviderFailure(result.error),
     });
   }
 
@@ -482,7 +497,7 @@ export function createSupabaseStore(
       });
       if (error) {
         // The log is a diagnostic, never a reason to fail the delivery.
-        console.error("push delivery log failed:", error.message);
+        console.error("push delivery log failed");
       }
     },
 
@@ -491,7 +506,7 @@ export function createSupabaseStore(
         .from("device_tokens")
         .delete()
         .eq("token", token);
-      if (error) console.error("stale token delete failed:", error.message);
+      if (error) console.error("stale token delete failed");
     },
 
     async readMarketingRecipient(notificationId) {
@@ -565,8 +580,7 @@ export async function handleRequest(
 
   const url = env("SUPABASE_URL") ?? "";
   const serviceRoleKey = env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const store =
-    deps?.store ??
+  const store = deps?.store ??
     createSupabaseStore(url, serviceRoleKey);
 
   const resolved: PushDeps = {
@@ -574,20 +588,19 @@ export async function handleRequest(
     fetch: deps?.fetch ?? fetch,
     store,
     send: deps?.send ?? sendToToken,
-    accessToken:
-      deps?.accessToken ??
+    accessToken: deps?.accessToken ??
       ((serviceAccount) => createAccessToken(serviceAccount)),
   };
 
   try {
     const result = await deliver(notification, resolved);
     console.log(
-      `push ${notification.notificationId} -> sent=${result.sent} failed=${result.failed} skipped=${result.skipped}`,
+      `push delivery completed: sent=${result.sent} failed=${result.failed} skipped=${result.skipped}`,
     );
     return jsonResponse(result);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("push delivery failed:", message);
+  } catch {
+    const message = "push_delivery_internal_failure";
+    console.error("push delivery failed");
     // The notification itself is already stored, so a failure here is not an
     // error of the caller: the database must not retry it forever.
     return jsonResponse({ sent: 0, failed: 0, skipped: true, reason: message });

@@ -81,6 +81,16 @@ class AppColor {
   static const Color textPrimaryDefault = _black;
   static const Color textSecondaryDefault = _grey;
 
+  /// Built-in Modern preset colours. Kept in the shared semantic token file so
+  /// the runtime theme applier selects roles instead of defining raw swatches.
+  static const Color modernPrimary = Color(0xFF075E4B);
+  static const Color modernSecondary = Color(0xFFC7925B);
+  static const Color modernCardSurface = Color(0xFFFFFDF9);
+  static const Color modernBackground = Color(0xFFF7F3ED);
+  static const Color modernTextPrimary = Color(0xFF2E241E);
+  static const Color modernTextSecondary = Color(0xFF75675D);
+  static const Color modernBorder = Color(0xFFE7DED1);
+
   /// A glyph on a light surface: pure black reads too harsh next to the text.
   static const Color iconOnLight = Color(0xff242424);
 

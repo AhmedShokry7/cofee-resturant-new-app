@@ -72,6 +72,7 @@ class NotificationPageBody extends StatelessWidget {
               metrics: metrics,
               health: health,
               refreshing: refreshingHealth,
+              canManage: canManage,
               onRecheck: onRecheck,
               onSetup: onSetup,
             ),

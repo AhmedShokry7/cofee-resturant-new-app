@@ -36,7 +36,11 @@ class HomeSectionLink extends StatelessWidget {
             ),
             child: Text(
               label,
-              style: AppFonts.medium12(context),
+              style: AppFonts.of(
+                context,
+                size: AppFontSizes.size11,
+                weight: AppFontWeights.medium,
+              ).copyWith(color: AppColor.greyColor),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

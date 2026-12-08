@@ -40,15 +40,19 @@ values (
   'ACDO1B1', 'فرع اختبار تفاصيل العميل', 'ACDO Test Branch', 'addr1', true, '{}'::jsonb
 );
 
-insert into auth.users (id, email)
+insert into auth.users (id, email, phone, phone_confirmed_at)
 values
-  ('af500000-0000-4000-8000-000000000001', 'acdo-customer@test.local'),
-  ('af600000-0000-4000-8000-000000000001', 'acdo-manager@test.local'),
-  ('af600000-0000-4000-8000-000000000002', 'acdo-branch-manager@test.local');
+  ('af500000-0000-4000-8000-000000000001', 'acdo-customer@test.local', '0500000001', now()),
+  ('af600000-0000-4000-8000-000000000001', 'acdo-manager@test.local', null, null),
+  ('af600000-0000-4000-8000-000000000002', 'acdo-branch-manager@test.local', null, null);
 
-insert into identity.profiles (id, full_name, email, phone)
-values ('af500000-0000-4000-8000-000000000001', 'ACDO Customer', 'acdo-customer@test.local', '0500000001')
-on conflict (id) do nothing;
+insert into identity.profiles (id, full_name, email, phone, phone_verified_at)
+values ('af500000-0000-4000-8000-000000000001', 'ACDO Customer', 'acdo-customer@test.local', '0500000001', now())
+on conflict (id) do update
+  set full_name = excluded.full_name,
+      email = excluded.email,
+      phone = excluded.phone,
+      phone_verified_at = excluded.phone_verified_at;
 
 insert into identity.staff_members (id, user_id, status, full_name, email)
 values

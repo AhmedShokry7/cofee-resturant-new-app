@@ -8,16 +8,12 @@ insert into auth.users (id, email) values
 insert into identity.staff_members (id, user_id, status, full_name, email) values
   ('97f30000-0000-4000-8000-000000000097', '97f20000-0000-4000-8000-000000000097', 'active', 'Receipt Owner', 'assistant-receipt-owner@test.local'),
   ('97f30000-0000-4000-8000-000000000098', '97f20000-0000-4000-8000-000000000098', 'active', 'Other Staff', 'assistant-receipt-other@test.local');
-insert into identity.roles (code, name_ar, name_en, is_system)
-values ('assistant_receipt_test', 'اختبار إيصال المساعد', 'Assistant Receipt Test', false);
+-- These scenarios create global (null-branch) catalogue previews. Use the
+-- seeded global manager role; a custom role must always carry a branch scope.
 insert into identity.staff_roles (staff_id, role_id)
 select sm.id, r.id from identity.staff_members sm cross join identity.roles r
  where sm.user_id in ('97f20000-0000-4000-8000-000000000097', '97f20000-0000-4000-8000-000000000098')
-   and r.code = 'assistant_receipt_test';
-insert into identity.role_permissions (role_id, permission_id)
-select r.id, p.id from identity.roles r join identity.permissions p
-  on p.code in ('settings.write', 'catalog.category.write', 'catalog.product.write')
- where r.code = 'assistant_receipt_test' on conflict do nothing;
+   and r.code = 'manager';
 insert into marketing.banners (title_ar, title_en, image_url, target_type, target_id, is_published)
 values ('إيصال تجريبي', 'Receipt fixture', 'https://example.invalid/receipt.png', 'none', null, false);
 insert into marketing.coupons (code, title_ar, title_en, discount_type, discount_value, is_active)

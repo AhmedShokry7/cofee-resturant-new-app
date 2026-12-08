@@ -4,12 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/di/branch_cubit_binding.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:new_coffee/features/search/data/model/search_sort.dart';
-import 'package:new_coffee/shared/utils/rate_limit_client.dart';
 
 part 'search_state.dart';
 
@@ -227,7 +227,7 @@ class SearchCubit extends Cubit<SearchState> {
       );
     } catch (error, stackTrace) {
       if (isClosed || generation != _searchGeneration) return;
-      emit(_copyState(current, isLoadingMore: false, error: error.toString()));
+      emit(_copyState(current, isLoadingMore: false, error: S.searchFailed));
       addError(error, stackTrace);
     }
   }
@@ -265,24 +265,6 @@ class SearchCubit extends Cubit<SearchState> {
         _queryResults = const [];
         _nextOffset = 0;
         _hasMoreResults = false;
-        final allowed = await RateLimitClient().check('search');
-        if (isClosed || generation != _searchGeneration) return;
-        if (!allowed) {
-          emit(
-            SearchState(
-              query: query,
-              sort: effectiveSort,
-              categories: categories ?? state.categories,
-              category: category,
-              minPrice: minPrice,
-              maxPrice: maxPrice,
-              results: const [],
-              error: 'search rate limit exceeded',
-              hasSearched: true,
-            ),
-          );
-          return;
-        }
         _queryResults = await _catalog.search(
           query,
           branchId: _effectiveBranch,
@@ -340,7 +322,7 @@ class SearchCubit extends Cubit<SearchState> {
           minPrice: minPrice,
           maxPrice: maxPrice,
           results: const [],
-          error: error.toString(),
+          error: S.searchFailed,
           hasSearched: true,
         ),
       );

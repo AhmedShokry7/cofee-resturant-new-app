@@ -26,14 +26,18 @@ class AdminCustomerCubit extends Cubit<AdminCustomerState> {
   final LoadCustomerMetricsUseCase _loadCustomerMetrics;
   final LoadCustomerDetailsUseCase _loadCustomerDetails;
   final UpdateCustomerUseCase _updateCustomer;
+  int _loadGeneration = 0;
 
   Future<void> load() async {
+    if (isClosed) return;
+    final generation = ++_loadGeneration;
     emit(state.copyWith(status: AdminCustomerStatus.loading, clearError: true));
     try {
       final results = await Future.wait<Object>([
         _loadCustomers(),
         _loadCustomerMetrics(),
       ]);
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: AdminCustomerStatus.ready,
@@ -43,6 +47,7 @@ class AdminCustomerCubit extends Cubit<AdminCustomerState> {
         ),
       );
     } catch (error) {
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: AdminCustomerStatus.failure,

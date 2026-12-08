@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/error/admin_error_message.dart';
+import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/features/subscriptions_admin/di/subscriptions_admin_dependencies.dart';
 import 'package:admin_app/features/subscriptions_admin/domain/entities/admin_subscription_usage.dart';
 import 'package:admin_app/features/subscriptions_admin/domain/entities/admin_subscription_options.dart';
@@ -29,15 +29,17 @@ class AdminSubscriptionCubit extends Cubit<AdminSubscriptionState> {
   final LoadSubscriptionsUseCase _loadSubscriptions;
   final LoadUsageUseCase _loadUsage;
   final CancelSubscriptionUseCase _cancelSubscription;
+  int _loadGeneration = 0;
 
   Future<void> load() async {
     if (isClosed) return;
+    final generation = ++_loadGeneration;
     emit(
       state.copyWith(status: AdminSubscriptionStatus.loading, clearError: true),
     );
     try {
       final subs = await _loadSubscriptions();
-      if (isClosed) return;
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: AdminSubscriptionStatus.ready,
@@ -46,7 +48,7 @@ class AdminSubscriptionCubit extends Cubit<AdminSubscriptionState> {
         ),
       );
     } catch (error) {
-      if (isClosed) return;
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: AdminSubscriptionStatus.failure,
@@ -86,7 +88,7 @@ class AdminSubscriptionCubit extends Cubit<AdminSubscriptionState> {
       if (outcome == AdminCreateSubscriptionOutcome.created) await load();
       return outcome;
     } catch (error) {
-      if (kDebugMode) debugPrint('[Subscriptions] create failed: $error');
+      logAdminError(operation: 'admin.subscriptions.create', error: error);
       return AdminCreateSubscriptionOutcome.failed;
     }
   }

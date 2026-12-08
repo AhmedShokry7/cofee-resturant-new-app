@@ -61,6 +61,9 @@ grant usage on schema extensions to public;
 
 create schema if not exists auth;
 create schema if not exists storage;
+-- Supabase exposes storage to API roles; relation privileges and RLS still
+-- decide which objects each role may read or mutate.
+grant usage on schema storage to anon, authenticated, service_role;
 create schema if not exists cron;
 create schema if not exists net;
 create schema if not exists vault;
@@ -94,6 +97,10 @@ end $$;
 create table if not exists auth.users (
   id uuid primary key default gen_random_uuid(),
   email text,
+  email_confirmed_at timestamptz,
+  phone text,
+  phone_confirmed_at timestamptz,
+  phone_change text,
   raw_user_meta_data jsonb default '{}'::jsonb,
   raw_app_meta_data jsonb default '{}'::jsonb,
   created_at timestamptz default now()
@@ -130,6 +137,19 @@ as $$
       nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
     ), '')::uuid
 $$;
+grant usage on schema auth to anon, authenticated;
+grant execute on function auth.uid() to anon, authenticated;
+
+-- Supabase's PostgREST auth schema exposes the complete JWT claims payload.
+-- Several authorization contracts inspect session_id in addition to auth.uid().
+create or replace function auth.jwt()
+returns jsonb
+language sql
+stable
+as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb)
+$$;
+grant execute on function auth.jwt() to anon, authenticated;
 
 create or replace function auth.role()
 returns text
@@ -209,9 +229,13 @@ $$;
 create table if not exists vault.secrets (
   id uuid primary key default gen_random_uuid(),
   name text unique,
+  description text,
+  secret text,
   decrypted_secret text,
-  created_at timestamptz default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 create or replace view vault.decrypted_secrets with (security_invoker = true) as
-  select id, name, decrypted_secret from vault.secrets;
+  select id, name, description, decrypted_secret, created_at, updated_at
+    from vault.secrets;

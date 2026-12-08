@@ -22,11 +22,39 @@ where not exists (
   select 1 from identity.profiles where id = 'c0ffee00-0000-4000-8000-000000000001'
 );
 
--- A branch of the seed, a product of the seed and the stock of that product.
+-- Synthetic products keep this behavior test independent of optional demo
+-- seeds. The enclosing transaction rolls the category and products back.
+insert into catalog.categories (id, name_ar, name_en, slug)
+values (
+  'c0ffee00-0000-4000-8000-000000000101',
+  'اختبار فقط', 'Test Only', 'cancel-order-test-only'
+);
+
+insert into catalog.products (
+  id, category_id, sku, slug, name_ar, name_en, base_price
+)
+values
+  ('c0ffee00-0000-4000-8000-000000000102',
+   'c0ffee00-0000-4000-8000-000000000101', 'CANCEL-TEST-1',
+   'cancel-test-product-one', 'اختبار فقط 1', 'Test Only 1', 10.00),
+  ('c0ffee00-0000-4000-8000-000000000103',
+   'c0ffee00-0000-4000-8000-000000000101', 'CANCEL-TEST-2',
+   'cancel-test-product-two', 'اختبار فقط 2', 'Test Only 2', 10.00);
+
+insert into core.branches (
+  id, brand_id, code, name_ar, name_en, address, is_active, settings
+)
+values (
+  'c0ffee00-0000-4000-8000-000000000104',
+  '00000000-0000-4000-8000-000000000001',
+  'CANCEL_TEST', 'اختبار فقط', 'Test Only', 'TEST ONLY', false, '{}'::jsonb
+);
+
+-- Use only the synthetic branch and products created above.
 create temporary table probe as
-select (select id from core.branches order by id limit 1) as branch_id,
-       (select id from catalog.products where is_active order by id limit 1) as product_id,
-       (select id from catalog.products where is_active order by id desc limit 1) as other_product_id;
+select 'c0ffee00-0000-4000-8000-000000000104'::uuid as branch_id,
+       'c0ffee00-0000-4000-8000-000000000102'::uuid as product_id,
+       'c0ffee00-0000-4000-8000-000000000103'::uuid as other_product_id;
 
 insert into inventory.branch_stock (branch_id, product_id, variant_key, quantity_on_hand, allow_negative)
 select branch_id, product_id, '00000000-0000-0000-0000-000000000000'::uuid, 10, false from probe

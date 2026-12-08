@@ -20,22 +20,26 @@ values
   ('6a000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'CDG-B1', 'فرع حرس البطاقة 1', 'CDG Branch 1', 'addr1', true, '{}'::jsonb),
   ('6a000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', 'CDG-B2', 'فرع حرس البطاقة 2', 'CDG Branch 2', 'addr2', true, '{}'::jsonb);
 
-insert into auth.users (id, email)
+insert into auth.users (id, email, phone, phone_confirmed_at)
 values
-  ('6b100000-0000-4000-8000-000000000001', 'cdg-cust-1@test.local'),
-  ('6b100000-0000-4000-8000-000000000002', 'cdg-cust-2@test.local'),
-  ('6c100000-0000-4000-8000-000000000001', 'cdg-owner@test.local'),
-  ('6c100000-0000-4000-8000-000000000002', 'cdg-manager@test.local'),
-  ('6c100000-0000-4000-8000-000000000003', 'cdg-branch-mgr@test.local'),
-  ('6c100000-0000-4000-8000-000000000004', 'cdg-cashier@test.local'),
-  ('6c100000-0000-4000-8000-000000000005', 'cdg-inactive@test.local'),
-  ('6c100000-0000-4000-8000-000000000006', 'cdg-target-staff@test.local');
+  ('6b100000-0000-4000-8000-000000000001', 'cdg-cust-1@test.local', '0500000101', now()),
+  ('6b100000-0000-4000-8000-000000000002', 'cdg-cust-2@test.local', '0500000102', now()),
+  ('6c100000-0000-4000-8000-000000000001', 'cdg-owner@test.local', null, null),
+  ('6c100000-0000-4000-8000-000000000002', 'cdg-manager@test.local', null, null),
+  ('6c100000-0000-4000-8000-000000000003', 'cdg-branch-mgr@test.local', null, null),
+  ('6c100000-0000-4000-8000-000000000004', 'cdg-cashier@test.local', null, null),
+  ('6c100000-0000-4000-8000-000000000005', 'cdg-inactive@test.local', null, null),
+  ('6c100000-0000-4000-8000-000000000006', 'cdg-target-staff@test.local', null, null);
 
-insert into identity.profiles (id, full_name, email, phone)
+insert into identity.profiles (id, full_name, email, phone, phone_verified_at)
 values
-  ('6b100000-0000-4000-8000-000000000001', 'CDG Customer One', 'cdg-cust-1@test.local', '0500000101'),
-  ('6b100000-0000-4000-8000-000000000002', 'CDG Customer Two', 'cdg-cust-2@test.local', '0500000102')
-on conflict (id) do nothing;
+  ('6b100000-0000-4000-8000-000000000001', 'CDG Customer One', 'cdg-cust-1@test.local', '0500000101', now()),
+  ('6b100000-0000-4000-8000-000000000002', 'CDG Customer Two', 'cdg-cust-2@test.local', '0500000102', now())
+on conflict (id) do update
+  set full_name = excluded.full_name,
+      email = excluded.email,
+      phone = excluded.phone,
+      phone_verified_at = excluded.phone_verified_at;
 
 update identity.profiles
    set full_name = case id

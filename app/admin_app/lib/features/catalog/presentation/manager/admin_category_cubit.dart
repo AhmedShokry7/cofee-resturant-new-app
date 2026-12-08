@@ -40,10 +40,15 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
   final UploadCategoryImageUseCase _uploadCategoryImage;
   final DeleteCategoryImageFileUseCase _deleteCategoryImageFile;
 
+  int _loadGeneration = 0;
+
   Future<void> load() async {
+    if (isClosed) return;
+    final generation = ++_loadGeneration;
     emit(state.copyWith(status: AdminCategoryStatus.loading, clearError: true));
     try {
       final snapshot = await _loadCatalog();
+      if (isClosed || generation != _loadGeneration) return;
       final counts = <String, int>{};
       for (final product in snapshot.products) {
         final categoryId = product.categoryId;
@@ -66,6 +71,7 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
         ),
       );
     } catch (error) {
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
           status: AdminCategoryStatus.failure,
@@ -87,6 +93,7 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
       descriptionAr: descriptionAr,
       descriptionEn: descriptionEn,
     );
+    if (isClosed) return category;
     emit(
       state.copyWith(
         categories: <AdminCategory>[...state.categories, category],
@@ -110,6 +117,7 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
       descriptionAr: descriptionAr,
       descriptionEn: descriptionEn,
     );
+    if (isClosed) return updated;
     emit(
       state.copyWith(
         categories: state.categories
@@ -123,6 +131,7 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
 
   Future<void> deleteCategory(String categoryId) async {
     await _deleteCategory(categoryId);
+    if (isClosed) return;
     emit(
       state.copyWith(
         categories: state.categories
@@ -136,6 +145,7 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
 
   /// Picks the category for a bulk action, or drops it from the selection.
   void toggleSelection(String categoryId) {
+    if (isClosed) return;
     final selected = <String>{...state.selectedIds};
     if (!selected.remove(categoryId)) selected.add(categoryId);
     emit(state.copyWith(selectedIds: selected));
@@ -143,18 +153,20 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
 
   /// Drops every category from the selection.
   void clearSelection() {
+    if (isClosed) return;
     emit(state.copyWith(selectedIds: const <String>{}));
   }
 
   /// Selects every category whose id is in [ids], keeping the current picks.
   void selectMany(Iterable<String> ids) {
+    if (isClosed) return;
     emit(state.copyWith(selectedIds: <String>{...state.selectedIds, ...ids}));
   }
 
   /// Deletes the selected categories one by one, keeping the failed ones
   /// selected so the admin can retry without repeating the successful ones.
   Future<({int deleted, int failed})> deleteSelected() async {
-    if (state.isDeletingSelected || state.selectedIds.isEmpty) {
+    if (isClosed || state.isDeletingSelected || state.selectedIds.isEmpty) {
       return (deleted: 0, failed: 0);
     }
 
@@ -164,6 +176,9 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
     emit(state.copyWith(isDeletingSelected: true, clearError: true));
 
     for (final categoryId in requested) {
+      if (isClosed) {
+        return (deleted: deleted.length, failed: failures);
+      }
       try {
         await _deleteCategory(categoryId);
         deleted.add(categoryId);
@@ -172,6 +187,7 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
       }
     }
 
+    if (isClosed) return (deleted: deleted.length, failed: failures);
     final current = state;
     emit(
       current.copyWith(
@@ -189,6 +205,7 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
   Future<void> toggleActive(AdminCategory category) async {
     final next = !category.isActive;
     await _setCategoryActive(category.id, next);
+    if (isClosed) return;
     emit(
       state.copyWith(
         categories: state.categories
@@ -204,12 +221,14 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
     String? imageUrl,
   ) async {
     await _updateCategoryImage(categoryId, imageUrl);
+    if (isClosed) return imageUrl;
     _showImage(categoryId, imageUrl);
     return imageUrl;
   }
 
   /// Puts the picture of a category into the list the admin sees.
   void _showImage(String categoryId, String? imageUrl) {
+    if (isClosed) return;
     emit(
       state.copyWith(
         categories: state.categories
@@ -239,6 +258,7 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
       fileName: fileName,
       contentType: contentType,
     );
+    if (isClosed) return url;
     // The write of the row happened with the file: writing it a second time
     // would send the same change to the database twice.
     _showImage(categoryId, url);

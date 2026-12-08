@@ -23,6 +23,8 @@ import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
+import 'package:admin_app/shared/widgets/admin_surface.dart';
+import 'package:admin_app/core/theme/typography.dart';
 
 class HrFinancePage extends StatefulWidget {
   const HrFinancePage({
@@ -175,16 +177,8 @@ class _HrFinancePageState extends State<HrFinancePage>
               _summary(state),
               if (state.error != null) AdminInlineError(message: state.error!),
               const SizedBox(height: AppSpacing.md),
-              TabBar(
-                controller: _tabs,
-                isScrollable: true,
-                tabs: [
-                  Tab(text: HrFinanceStrings.advances),
-                  Tab(text: HrFinanceStrings.adjustments),
-                  Tab(text: HrFinanceStrings.discrepancies),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
+              _tabBar(),
+              const SizedBox(height: AppSpacing.md),
               Expanded(
                 child: TabBarView(
                   controller: _tabs,
@@ -201,6 +195,36 @@ class _HrFinancePageState extends State<HrFinancePage>
       },
     ),
   );
+
+  /// شريط التبويبات بمؤشر كبسولة وخط فاصل، بنفس نظام الألوان في باقي الشاشات.
+  Widget _tabBar() {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: theme.dividerColor)),
+      ),
+      child: TabBar(
+        controller: _tabs,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        dividerColor: AppColor.transparent,
+        indicatorSize: TabBarIndicatorSize.label,
+        labelStyle: const TextStyle(
+          fontSize: AppFontSizes.size12,
+          fontWeight: AppFontWeights.bold,
+        ),
+        unselectedLabelStyle: const TextStyle(
+          fontSize: AppFontSizes.size12,
+          fontWeight: AppFontWeights.medium,
+        ),
+        tabs: [
+          Tab(text: HrFinanceStrings.advances),
+          Tab(text: HrFinanceStrings.adjustments),
+          Tab(text: HrFinanceStrings.discrepancies),
+        ],
+      ),
+    );
+  }
 
   Widget _advancesView(HrFinanceState state) {
     final records = state.advances
@@ -325,9 +349,9 @@ class _HrFinancePageState extends State<HrFinancePage>
         HrFinanceStrings.outstanding,
         _money(advance.outstanding, advance.currency),
       ),
-      _value(HrFinanceStrings.reason, advance.reason),
+      _value(HrFinanceStrings.reason, advance.reason, wide: true),
       if (advance.reviewNote != null)
-        _value(HrFinanceStrings.note, advance.reviewNote!),
+        _value(HrFinanceStrings.note, advance.reviewNote!, wide: true),
     ],
   );
 
@@ -366,11 +390,11 @@ class _HrFinancePageState extends State<HrFinancePage>
             _money(adjustment.amount, HrFinanceStrings.currency),
           ),
           _value(HrFinanceStrings.effectiveDate, adjustment.effectiveDate),
-          _value(HrFinanceStrings.reason, adjustment.reason),
+          _value(HrFinanceStrings.reason, adjustment.reason, wide: true),
           if (adjustment.claimed)
             _value(HrFinanceStrings.status, HrFinanceStrings.claimed),
           if (adjustment.reviewNote != null)
-            _value(HrFinanceStrings.note, adjustment.reviewNote!),
+            _value(HrFinanceStrings.note, adjustment.reviewNote!, wide: true),
         ],
       );
 
@@ -481,9 +505,9 @@ class _HrFinancePageState extends State<HrFinancePage>
         if (d.attributedStaffName.isNotEmpty)
           _value(HrFinanceStrings.attributedEmployee, d.attributedStaffName),
         if (d.evidence.isNotEmpty)
-          _value(HrFinanceStrings.evidence, d.evidence),
+          _value(HrFinanceStrings.evidence, d.evidence, wide: true),
         if (d.reviewNote.isNotEmpty)
-          _value(HrFinanceStrings.note, d.reviewNote),
+          _value(HrFinanceStrings.note, d.reviewNote, wide: true),
       ],
     );
   }
@@ -493,18 +517,37 @@ class _HrFinancePageState extends State<HrFinancePage>
     return value.isNotEmpty ? value : HrFinanceStrings.branch;
   }
 
-  Widget _value(String label, String value) => Padding(
-    padding: const EdgeInsets.only(top: AppSpacing.xs),
-    child: AdminLabeledValue(label: label, child: Text(value)),
-  );
+  _Field _value(String label, String value, {bool wide = false}) =>
+      _Field(label: label, value: value, wide: wide);
 
-  Widget _action(
-    String label,
-    VoidCallback onPressed, {
-    bool outline = false,
-  }) => outline
-      ? OutlinedButton(onPressed: onPressed, child: Text(label))
-      : FilledButton(onPressed: onPressed, child: Text(label));
+  /// All record actions share one geometry (height, radius, label style) so
+  /// filled and outlined buttons line up regardless of the theme defaults.
+  Widget _action(String label, VoidCallback onPressed, {bool outline = false}) {
+    final style = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(0, AppSizes.px34)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      ),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+      ),
+      textStyle: const WidgetStatePropertyAll(
+        TextStyle(
+          fontSize: AppFontSizes.size11,
+          fontWeight: AppFontWeights.semiBold,
+          height: AppTextHeights.line1_5,
+        ),
+      ),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
+    );
+    final text = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis);
+    return outline
+        ? OutlinedButton(onPressed: onPressed, style: style, child: text)
+        : FilledButton(onPressed: onPressed, style: style, child: text);
+  }
 
   String _money(double amount, String currency) =>
       '${localizeDigits(formatAmount(amount))} ${currency.isEmpty ? HrFinanceStrings.currency : currency}';
@@ -618,6 +661,8 @@ class _HrFinancePageState extends State<HrFinancePage>
   );
 }
 
+/// بطاقة سجل: رأس فيه الاسم وشارة الحالة بلون الحالة، ثم الحقول في شبكة،
+/// وتذييل بالأزرار مفصول بخط رفيع.
 class _RecordCard extends StatelessWidget {
   const _RecordCard({
     required this.title,
@@ -626,37 +671,129 @@ class _RecordCard extends StatelessWidget {
     required this.actions,
   });
   final String title, status;
-  final List<Widget> children;
+  final List<_Field> children;
   final List<Widget> actions;
+
   @override
-  Widget build(BuildContext context) => AdminDirectoryPanel(
-    padding: const EdgeInsets.all(AppSpacing.md),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            AdminStatusBadge(
-              label: HrFinanceStrings.statusName(status),
-              color: _recordStatusColor(status),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = _recordStatusColor(status);
+    final trimmed = title.trim();
+    final initial = trimmed.isEmpty ? '?' : trimmed.substring(0, 1);
+    return AdminDirectoryPanel(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: AppSizes.px38,
+                height: AppSizes.px38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: color.withValues(
+                    alpha: adminIsDark(theme) ? .22 : .12,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Text(
+                  initial,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: AppFontSizes.size14,
+                    fontWeight: AppFontWeights.bold,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: adminHeadingColor(theme),
+                    fontSize: AppFontSizes.size13,
+                    fontWeight: AppFontWeights.semiBold,
+                    height: AppTextHeights.line1_5,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              AdminStatusBadge(
+                label: HrFinanceStrings.statusName(status),
+                color: color,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _FieldGrid(fields: children),
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: adminRowBorderColor(theme)),
+                ),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: actions,
+              ),
             ),
           ],
-        ),
-        ...children,
-        if (actions.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: actions,
-          ),
         ],
-      ],
+      ),
+    );
+  }
+}
+
+/// حقل بيانات داخل البطاقة: تسمية صغيرة فوق قيمة في سطح مُلوَّن خفيف.
+class _Field extends StatelessWidget {
+  const _Field({required this.label, required this.value, this.wide = false});
+  final String label, value;
+
+  /// الحقول الطويلة (السبب والملاحظة) تأخذ السطر كاملًا في الشبكة.
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.sm,
+      vertical: AppSpacing.xs,
     ),
+    decoration: BoxDecoration(
+      color: adminTintedSurfaceColor(Theme.of(context)),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+    ),
+    child: AdminLabeledValue(label: label, child: Text(value)),
+  );
+}
+
+/// شبكة الحقول: عمودان على الشاشات الضيقة وثلاثة على العريضة.
+class _FieldGrid extends StatelessWidget {
+  const _FieldGrid({required this.fields});
+  final List<_Field> fields;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final columns = width >= 560 ? 3 : 2;
+      final cell = (width - (columns - 1) * AppSpacing.sm) / columns;
+      return Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.sm,
+        children: [
+          for (final field in fields)
+            SizedBox(width: field.wide ? width : cell, child: field),
+        ],
+      );
+    },
   );
 }
 

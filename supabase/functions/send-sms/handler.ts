@@ -13,8 +13,8 @@
 // 1. The hook decides whether a customer gets a code. A signature that does not
 //    verify is refused, so nobody who guesses the URL can spend the account's
 //    credit or text an arbitrary number on this brand.
-// 2. Nothing a customer can be identified by is written to the runtime log: no
-//    phone number, no code. The log line carries the provider's reason only.
+// 2. Runtime logs carry only stable categories: no phone number, code, provider
+//    response text, URL, or credential.
 //
 // Secrets (set them with `supabase secrets set`):
 //   SEND_SMS_HOOK_SECRET - the signing secret the dashboard shows for the hook,
@@ -259,9 +259,9 @@ export async function deliverSms(
     status: 502,
     body: {
       error: "sms_provider_rejected",
-      detail: result.error ?? "unknown_error",
+      detail: "sms_provider_rejected",
     },
-    reason: result.error,
+    reason: "sms_provider_rejected",
   };
 }
 
@@ -333,10 +333,12 @@ export async function handleSmsRequest(
     );
     return jsonResponse(outcome.body, outcome.status);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("sms delivery failed:", message);
+    console.error("sms delivery failed: provider_transport_failure");
     return jsonResponse(
-      { error: "sms_delivery_failed", detail: message.slice(0, 160) },
+      {
+        error: "sms_delivery_failed",
+        detail: "provider_transport_failure",
+      },
       502,
     );
   }

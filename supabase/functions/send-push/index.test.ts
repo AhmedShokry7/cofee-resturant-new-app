@@ -6,17 +6,17 @@ import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import type { FcmMessage } from "../_shared/fcm.ts";
 import {
   deliver,
+  type DeliveryRecord,
   destinationOf,
+  type DeviceToken,
   handleRequest,
   parseNotification,
-  pushImageUrlOf,
-  storageHostOf,
-  type DeliveryRecord,
-  type DeviceToken,
   type PushDeps,
+  pushImageUrlOf,
   type PushNotification,
   type PushPreferences,
   type PushStore,
+  storageHostOf,
 } from "./handler.ts";
 
 /// The host of this project's storage, the only place a push picture may come
@@ -110,7 +110,8 @@ function makeDeps(store: FakeStore, send?: PushDeps["send"]): PushDeps {
         ? JSON.stringify({
           project_id: "project",
           client_email: "sa@project.iam.gserviceaccount.com",
-          private_key: "-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----",
+          private_key:
+            "-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----",
         })
         : undefined,
     fetch: fetch,
@@ -238,7 +239,10 @@ Deno.test("a skip is logged on every device of the customer", async () => {
       { token: "b", platform: "ios", locale: "en" },
     ],
   });
-  const result = await deliver(makeNotification({ type: "promo" }), makeDeps(store));
+  const result = await deliver(
+    makeNotification({ type: "promo" }),
+    makeDeps(store),
+  );
   assertEquals(result.reason, "type_disabled");
   assertEquals(store.deliveries.map((row) => row.platform), ["android", "ios"]);
 });
@@ -246,7 +250,10 @@ Deno.test("a skip is logged on every device of the customer", async () => {
 Deno.test("promo without explicit marketing consent is skipped", async () => {
   const store = makeStore();
   store.readMarketingConsent = async () => ({ status: "missing" as const });
-  const result = await deliver(makeNotification({ type: "promo" }), makeDeps(store));
+  const result = await deliver(
+    makeNotification({ type: "promo" }),
+    makeDeps(store),
+  );
   assertEquals(result.skipped, true);
   assertEquals(result.reason, "marketing_consent_required");
   assertEquals(store.deliveries[0].status, "skipped");
@@ -256,15 +263,24 @@ Deno.test("promo without explicit marketing consent is skipped", async () => {
 Deno.test("promo with revoked consent is skipped", async () => {
   const store = makeStore();
   store.readMarketingConsent = async () => ({ status: "revoked" as const });
-  const result = await deliver(makeNotification({ type: "promo" }), makeDeps(store));
+  const result = await deliver(
+    makeNotification({ type: "promo" }),
+    makeDeps(store),
+  );
   assertEquals(result.skipped, true);
   assertEquals(result.reason, "marketing_consent_revoked");
 });
 
 Deno.test("notification targeted to another channel is not sent by push", async () => {
   const store = makeStore();
-  store.readMarketingRecipient = async () => ({ channel: "email", purpose: "promotions" });
-  const result = await deliver(makeNotification({ type: "promo" }), makeDeps(store));
+  store.readMarketingRecipient = async () => ({
+    channel: "email",
+    purpose: "promotions",
+  });
+  const result = await deliver(
+    makeNotification({ type: "promo" }),
+    makeDeps(store),
+  );
   assertEquals(result.reason, "channel_not_targeted");
   assertEquals(store.deliveries[0].error, "channel_not_targeted");
 });
@@ -334,10 +350,12 @@ Deno.test("one broken device does not stop the others", async () => {
       { token: "working", platform: "android", locale: "en" },
     ],
   });
-  const deps = makeDeps(store, async (_token, _project, device) =>
-    device === "broken"
-      ? { ok: false, error: "FCM 500" }
-      : { ok: true, messageId: "message-2" }
+  const deps = makeDeps(
+    store,
+    async (_token, _project, device) =>
+      device === "broken"
+        ? { ok: false, error: "FCM 500" }
+        : { ok: true, messageId: "message-2" },
   );
   const result = await deliver(makeNotification(), deps);
   assertEquals(result.sent, 1);
@@ -345,12 +363,39 @@ Deno.test("one broken device does not stop the others", async () => {
   assertEquals(store.deliveries.length, 2);
 });
 
+Deno.test("provider details and token-exchange errors are not persisted", async () => {
+  const providerStore = makeStore();
+  const providerResult = await deliver(makeNotification(), {
+    ...makeDeps(providerStore, async () => ({
+      ok: false,
+      error: "SENTINEL_PRIVATE_PROVIDER_DETAIL",
+    })),
+  });
+  assertEquals(providerResult.failed, 1);
+  assertEquals(providerStore.deliveries[0].error, "push_provider_failure");
+
+  const tokenStore = makeStore();
+  const tokenResult = await deliver(makeNotification(), {
+    ...makeDeps(tokenStore),
+    accessToken: async () => {
+      throw new Error("SENTINEL_PRIVATE_TOKEN_ENDPOINT_BODY");
+    },
+  });
+  assertEquals(tokenResult.reason, "service_account_token_exchange_failed");
+  assertEquals(
+    tokenStore.deliveries[0].error,
+    "service_account_token_exchange_failed",
+  );
+});
+
 Deno.test("a missing service account is reported, not hidden", async () => {
   const store = makeStore();
   const deps = makeDeps(store);
   const result = await deliver(makeNotification(), {
     ...deps,
-    env: (name: string) => (name === "PUSH_WEBHOOK_SECRET" ? "secret" : undefined),
+    env: (
+      name: string,
+    ) => (name === "PUSH_WEBHOOK_SECRET" ? "secret" : undefined),
   });
   assertEquals(result.failed, 1);
   assertEquals(result.reason, "service_account_not_configured");
@@ -430,7 +475,11 @@ Deno.test("the picture and the screen travel in the message", async () => {
     return { ok: true, messageId: "message-1" };
   });
   const result = await deliver(
-    makeNotification({ type: "promo", imageUrl: PUBLIC_IMAGE, destination: "offers" }),
+    makeNotification({
+      type: "promo",
+      imageUrl: PUBLIC_IMAGE,
+      destination: "offers",
+    }),
     deps,
   );
   assertEquals(result.sent, 1);
@@ -459,7 +508,10 @@ Deno.test("a request whose payload carries a foreign picture is delivered as tex
   const response = await handleRequest(
     new Request("http://localhost/send-push", {
       method: "POST",
-      headers: { "x-push-secret": "secret", "Content-Type": "application/json" },
+      headers: {
+        "x-push-secret": "secret",
+        "Content-Type": "application/json",
+      },
       body: JSON.stringify({
         notification_id: "a",
         user_id: "b",

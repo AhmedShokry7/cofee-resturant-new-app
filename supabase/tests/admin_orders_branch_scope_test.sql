@@ -34,21 +34,26 @@ values
   ('3b300000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', 'BS-B3', 'فرع 3', 'Branch 3', 'addr3', true, '{}'::jsonb),
   ('3b400000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000001', 'BS-B4', 'فرع 4', 'Branch 4', 'addr4', true, '{}'::jsonb);
 
-insert into auth.users (id, email)
+insert into auth.users (id, email, phone, phone_confirmed_at)
 values
-  ('5c000000-0000-4000-8000-000000000001', 'bs-customer@test.local'),
-  ('5c000000-0000-4000-8000-000000000002', 'bs-subscriber@test.local'),
-  ('5a000000-0000-4000-8000-000000000001', 'bs-branch-a@test.local'),
-  ('5a000000-0000-4000-8000-000000000002', 'bs-multi@test.local'),
-  ('5a000000-0000-4000-8000-000000000003', 'bs-global@test.local'),
-  ('5a000000-0000-4000-8000-000000000004', 'bs-inactive@test.local'),
-  ('5a000000-0000-4000-8000-000000000005', 'bs-nopayments@test.local'),
-  ('5a000000-0000-4000-8000-000000000006', 'bs-emptybranch@test.local');
+  ('5c000000-0000-4000-8000-000000000001', 'bs-customer@test.local', '+966500000001', '2026-12-07T00:00:00Z'),
+  ('5c000000-0000-4000-8000-000000000002', 'bs-subscriber@test.local', '+966500000002', '2026-12-07T00:00:00Z'),
+  ('5a000000-0000-4000-8000-000000000001', 'bs-branch-a@test.local', null, null),
+  ('5a000000-0000-4000-8000-000000000002', 'bs-multi@test.local', null, null),
+  ('5a000000-0000-4000-8000-000000000003', 'bs-global@test.local', null, null),
+  ('5a000000-0000-4000-8000-000000000004', 'bs-inactive@test.local', null, null),
+  ('5a000000-0000-4000-8000-000000000005', 'bs-nopayments@test.local', null, null),
+  ('5a000000-0000-4000-8000-000000000006', 'bs-emptybranch@test.local', null, null);
 
-insert into identity.profiles (id, full_name, email, phone)
-values
-  ('5c000000-0000-4000-8000-000000000001', 'BS Customer', 'bs-customer@test.local', '0500000001'),
-  ('5c000000-0000-4000-8000-000000000002', 'BS Subscriber', 'bs-subscriber@test.local', '0500000002')
+insert into identity.profiles (id, full_name, email, phone, phone_verified_at)
+select id,
+       case when id = '5c000000-0000-4000-8000-000000000001' then 'BS Customer' else 'BS Subscriber' end,
+       email, phone, phone_confirmed_at
+  from auth.users
+ where id in (
+   '5c000000-0000-4000-8000-000000000001',
+   '5c000000-0000-4000-8000-000000000002'
+ )
 on conflict (id) do nothing;
 
 insert into identity.staff_members (id, user_id, status, full_name, email)
@@ -286,7 +291,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 5. the shape contract: same 31 order keys, same 20 payment keys, same types
+-- 5. the current shape contract: 35 order keys, 20 payment keys, same types
 -- ---------------------------------------------------------------------------
 do $$
 declare
@@ -297,7 +302,8 @@ declare
     'branch_latitude','branch_longitude','fulfillment_type','order_source','table_number',
     'status','payment_method_id','payment_status','subtotal','discount_total',
     'product_discount_total','delivery_fee','tax_total','grand_total','currency_code',
-    'customer_note','placed_at','completed_at','delivery_address_snapshot','items'];
+    'customer_note','placed_at','completed_at','delivery_address_snapshot','items',
+    'cashier_name','payment_provider','payment_method_name_ar','payment_method_name_en'];
   p_keys   text[] := array[
     'id','order_id','order_number','customer_name','provider','provider_reference',
     'method_id','method_code','method_name_ar','method_name_en','amount','currency_code',
@@ -320,7 +326,7 @@ begin
     raise exception 'FAIL 5: admin_orders keys changed. missing=% extra=%',
       coalesce(array_to_string(missing, ','), '-'), coalesce(array_to_string(extra, ','), '-');
   end if;
-  if cardinality(o_keys) <> 31 then
+  if cardinality(o_keys) <> 35 then
     raise exception 'FAIL 5: the expected key list itself is wrong';
   end if;
   if jsonb_typeof(v -> 0 -> 'subtotal') <> 'number'

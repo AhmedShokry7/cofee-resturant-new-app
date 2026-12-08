@@ -19,6 +19,11 @@ import 'package:new_coffee/features/checkout/presentation/views/widgets/coupon_b
 import 'package:new_coffee/shared/widgets/labeled_value_row.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/features/main/presentation/views/main_page.dart';
+import 'package:new_coffee/shared/widgets/empty_state.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 class CheckoutPageBody extends StatefulWidget {
   const CheckoutPageBody({super.key});
@@ -64,29 +69,51 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: AppLayout.pageBody,
-      children: [
-        Text(S.pickupBranch, style: AppFonts.semiBold16(context)),
-        SizedBox(height: AppSpacing.md),
-        const Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: BranchSelector(),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        const _PickupSchedulePicker(),
-        SizedBox(height: AppSpacing.lg),
-        const Divider(),
-        SizedBox(height: AppSpacing.lg),
-        const DeliveryFulfillmentSection(),
-        const _DeliveryAddressSection(),
-        SizedBox(height: AppSpacing.lg),
-        Text(S.orderList, style: AppFonts.semiBold16(context)),
-        SizedBox(height: AppSpacing.md),
-        BlocBuilder<CartCubit, CartState>(
-          builder: (context, state) {
-            return Column(
-              children: state.items
+    final modern =
+        context.maybeRead<DesignCubit>()?.state.theme.presetForScreen(
+          'checkout',
+        ) ==
+        DesignPreset.modern;
+    return BlocBuilder<CartCubit, CartState>(
+      builder: (context, cart) {
+        if (cart.items.isEmpty) {
+          if (cart.isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return EmptyState(
+            icon: AppIcons.cart,
+            title: S.cartEmpty,
+            subtitle: S.cartEmptyHint,
+            actionLabel: S.browseMenu,
+            onAction: () => Navigator.of(context).pushNamedAndRemoveUntil(
+              MainPage.routeName,
+              (_) => false,
+              arguments: 'categories',
+            ),
+          );
+        }
+
+        return ListView(
+          padding: AppLayout.pageBody,
+          children: [
+            Text(S.pickupBranch, style: AppFonts.semiBold16(context)),
+            SizedBox(height: AppSpacing.md),
+            const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: BranchSelector(),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            const _PickupSchedulePicker(),
+            SizedBox(height: AppSpacing.lg),
+            const Divider(),
+            SizedBox(height: AppSpacing.lg),
+            const DeliveryFulfillmentSection(),
+            const _DeliveryAddressSection(),
+            SizedBox(height: AppSpacing.lg),
+            Text(S.orderList, style: AppFonts.semiBold16(context)),
+            SizedBox(height: AppSpacing.md),
+            Column(
+              children: cart.items
                   .map(
                     (item) => OrderItemCard(
                       product: item.product,
@@ -96,14 +123,40 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
                     ),
                   )
                   .toList(),
-            );
-          },
-        ),
-        SizedBox(height: AppSpacing.md),
-        const _CouponSection(),
-        SizedBox(height: AppSpacing.md),
-        const _OrderSummary(),
-      ],
+            ),
+            SizedBox(height: AppSpacing.md),
+            const _CouponSection(),
+            SizedBox(height: AppSpacing.md),
+            if (modern)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(AppIcons.receipt, color: AppColor.primaryColor),
+                          SizedBox(width: AppSpacing.sm),
+                          Text(
+                            S.checkoutOrderSummary,
+                            style: AppFonts.semiBold16(context),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: AppSpacing.md),
+                      const Divider(),
+                      SizedBox(height: AppSpacing.sm),
+                      const _OrderSummary(),
+                    ],
+                  ),
+                ),
+              )
+            else
+              const _OrderSummary(),
+          ],
+        );
+      },
     );
   }
 }

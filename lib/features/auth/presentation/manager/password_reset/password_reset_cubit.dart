@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/features/auth/data/model/auth_exception.dart';
+import 'package:new_coffee/features/auth/data/model/auth_diagnostics.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
 
@@ -21,11 +22,11 @@ class PasswordResetCubit extends Cubit<PasswordResetState> {
       if (isClosed) return;
       emit(PasswordResetEmailSent());
     } on AuthException catch (error) {
-      debugPrint('AuthException: ${error.message}');
+      AuthDiagnostics.recordFailure(operation: 'password_reset', error: error);
       if (isClosed) return;
       emit(PasswordResetFailure(AuthCubit.reasonFor(error.message)));
-    } catch (error, stackTrace) {
-      debugPrint('Unexpected password reset error: $error\n$stackTrace');
+    } catch (error) {
+      AuthDiagnostics.recordFailure(operation: 'password_reset', error: error);
       if (isClosed) return;
       emit(PasswordResetFailure(AppCopy.authUnexpected));
     }
@@ -39,11 +40,11 @@ class PasswordResetCubit extends Cubit<PasswordResetState> {
       if (isClosed) return;
       emit(PasswordResetSuccess());
     } on AuthException catch (error) {
-      debugPrint('AuthException: ${error.message}');
+      AuthDiagnostics.recordFailure(operation: 'password_reset', error: error);
       if (isClosed) return;
       emit(PasswordResetFailure(AuthCubit.reasonFor(error.message)));
-    } catch (error, stackTrace) {
-      debugPrint('Unexpected password reset error: $error\n$stackTrace');
+    } catch (error) {
+      AuthDiagnostics.recordFailure(operation: 'password_reset', error: error);
       if (isClosed) return;
       emit(PasswordResetFailure(AppCopy.authUnexpected));
     }

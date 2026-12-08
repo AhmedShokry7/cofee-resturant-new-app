@@ -15,12 +15,14 @@ class NotificationPushHealthPanel extends StatelessWidget {
     super.key,
     required this.health,
     required this.refreshing,
+    required this.canManage,
     required this.onRecheck,
     required this.onSetup,
   });
 
   final AdminPushHealth health;
   final bool refreshing;
+  final bool canManage;
   final VoidCallback onRecheck;
   final VoidCallback onSetup;
 
@@ -146,30 +148,31 @@ class NotificationPushHealthPanel extends StatelessWidget {
                       ),
                     ),
                   ),
-                  TextButton.icon(
-                    key: const Key('notification-health-setup'),
-                    onPressed: onSetup,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 32),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
+                  if (canManage)
+                    TextButton.icon(
+                      key: const Key('notification-health-setup'),
+                      onPressed: onSetup,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 32),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    icon: const AppIcon(
-                      AppIcons.passwordKey,
-                      size: 14,
-                      color: AppColor.adminAccent,
-                    ),
-                    label: Text(
-                      S.notificationsPushSetup,
-                      style: const TextStyle(
+                      icon: const AppIcon(
+                        AppIcons.passwordKey,
+                        size: 14,
                         color: AppColor.adminAccent,
-                        fontSize: AppFontSizes.size9_5,
-                        fontWeight: AppFontWeights.semiBold,
+                      ),
+                      label: Text(
+                        S.notificationsPushSetup,
+                        style: const TextStyle(
+                          color: AppColor.adminAccent,
+                          fontSize: AppFontSizes.size9_5,
+                          fontWeight: AppFontWeights.semiBold,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               );
               if (compact) {
@@ -455,11 +458,11 @@ class _ProblemList extends StatelessWidget {
           (webhookStatus == null ||
               webhookStatus < 200 ||
               webhookStatus >= 300)) {
-        messages.add(webhookError);
+        messages.add(S.notificationsPushWebhookFailure);
       }
       final error = health.lastError;
       if (health.hasCurrentError && error != null && error.isNotEmpty) {
-        messages.add('${S.notificationsPushLastError}: $error');
+        messages.add(S.notificationsDeliveryFailure);
       }
     }
     if (messages.isEmpty) return const SizedBox.shrink();

@@ -21,18 +21,32 @@ values
   ('cafe0000-0000-4000-8000-000000000001', 'avatars-manager@test.local'),
   ('cafe0000-0000-4000-8000-000000000002', 'avatars-cashier@test.local'),
   ('cafe0000-0000-4000-8000-000000000003', 'avatars-cust-a@test.local'),
-  ('cafe0000-0000-4000-8000-000000000004', 'avatars-cust-b@test.local');
+  ('cafe0000-0000-4000-8000-000000000004', 'avatars-cust-b@test.local'),
+  ('cafe0000-0000-4000-8000-000000000005', 'avatars-branch-manager@test.local');
 
 insert into identity.staff_members (id, user_id, status, full_name, email)
 values
   ('cafe1000-0000-4000-8000-000000000001', 'cafe0000-0000-4000-8000-000000000001', 'active', 'Manager', 'avatars-manager@test.local'),
-  ('cafe1000-0000-4000-8000-000000000002', 'cafe0000-0000-4000-8000-000000000002', 'active', 'Cashier', 'avatars-cashier@test.local');
+  ('cafe1000-0000-4000-8000-000000000002', 'cafe0000-0000-4000-8000-000000000002', 'active', 'Cashier', 'avatars-cashier@test.local'),
+  ('cafe1000-0000-4000-8000-000000000003', 'cafe0000-0000-4000-8000-000000000005', 'active', 'Branch Manager', 'avatars-branch-manager@test.local');
+
+insert into core.branches (id, brand_id, code, name_ar, name_en, address)
+values ('cafe2000-0000-4000-8000-000000000001',
+        '00000000-0000-4000-8000-000000000001', 'AVATAR-TEST',
+        'فرع اختبار الصور', 'Avatar Test Branch', 'synthetic');
 
 insert into identity.staff_roles (staff_id, role_id)
 select 'cafe1000-0000-4000-8000-000000000001', r.id from identity.roles r where r.code = 'manager';
 
-insert into identity.staff_roles (staff_id, role_id)
-select 'cafe1000-0000-4000-8000-000000000002', r.id from identity.roles r where r.code = 'cashier';
+insert into identity.staff_roles (staff_id, role_id, branch_id)
+select 'cafe1000-0000-4000-8000-000000000002', r.id,
+       'cafe2000-0000-4000-8000-000000000001'
+  from identity.roles r where r.code = 'cashier';
+
+insert into identity.staff_roles (staff_id, role_id, branch_id)
+select 'cafe1000-0000-4000-8000-000000000003', r.id,
+       'cafe2000-0000-4000-8000-000000000001'
+  from identity.roles r where r.code = 'branch_manager';
 
 -- trigger على auth.users يكتب profiles لكلّ حساب، و188 يحذف صفّ الموظف.
 -- مسارا الصورتين داخل مجلد كل عميل، كما يكتبهما تطبيق العميل فعلًا.
@@ -84,7 +98,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 3. موظف بلا customers.read (كاشير) لا يرى شيئًا من الدلو.
+-- 3. موظفون بلا customers.read (كاشير ومدير فرع) لا يرون شيئًا من الدلو.
 -- ---------------------------------------------------------------------------
 select set_config('request.jwt.claims',
   '{"sub":"cafe0000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}', true);
@@ -95,6 +109,18 @@ begin
   select count(*) into v_count from storage.objects where bucket_id = 'avatars';
   if v_count <> 0 then
     raise exception 'FAIL: a cashier without customers.read sees %s avatars', v_count;
+  end if;
+end $$;
+
+select set_config('request.jwt.claims',
+  '{"sub":"cafe0000-0000-4000-8000-000000000005","role":"authenticated","aud":"authenticated"}', true);
+
+do $$
+declare v_count int;
+begin
+  select count(*) into v_count from storage.objects where bucket_id = 'avatars';
+  if v_count <> 0 then
+    raise exception 'FAIL: a branch manager without customers.read sees %s avatars', v_count;
   end if;
 end $$;
 

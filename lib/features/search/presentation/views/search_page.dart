@@ -204,6 +204,7 @@ class _SearchView extends StatelessWidget {
 
               return ProductsGridView(
                 products: state.results,
+                designScreenKey: 'search',
                 resetKey:
                     '${state.query}|${state.category}|${state.minPrice}|${state.maxPrice}|${state.sort}',
                 hasMore: state.hasMore,

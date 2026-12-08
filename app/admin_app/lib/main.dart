@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/core/config/app_config.dart';
+import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/core/startup/preferences_recovery.dart'
     as preferences_recovery;
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -43,14 +44,15 @@ Future<void> main() async {
 /// معالجات الأخطاء العامة: بدونها يبتلع الإصدار المُطلَق كل خطأ بعد
 /// `runApp` ويخرج الأدمن من الشاشة دون أثر يُقرأ، فيبقى العطل بلا شاهد.
 ///
-/// تُركّب أخطاء الـ framework كما تُطبع، فالفحص البصري في التطوير لا يتغيّر.
+/// أخطاء الـ framework تُعرض تفصيليًا في وضع التطوير فقط، أما السجلات
+/// المحلية فتحتفظ باسم العملية ونوع الاستثناء دون نص الرسالة.
 void _installErrorHandlers() {
   FlutterError.onError = (details) {
-    FlutterError.presentError(details);
-    _logUncaught('FlutterError', details.exceptionAsString(), details.stack);
+    if (kDebugMode) FlutterError.presentError(details);
+    _logUncaught('FlutterError', details.exception, details.stack);
   };
   PlatformDispatcher.instance.onError = (error, stack) {
-    _logUncaught('UncaughtError', error.toString(), stack);
+    _logUncaught('UncaughtError', error, stack);
     return true;
   };
 }
@@ -59,17 +61,13 @@ Future<void> _guard(String label, Future<void> Function() action) async {
   try {
     await action();
   } catch (error, stackTrace) {
-    _logUncaught(label, error.toString(), stackTrace);
+    _logUncaught(label, error, stackTrace);
   }
 }
 
-/// سطرٌ واحد ونهايات المكدس: كافٍ لتشخيص العطل، ولا يحمل أي قيمة اعتمادية
-/// لأن ما يُطبع هنا نصُّ الخطأ نفسه لا محتويات الإعدادات.
-void _logUncaught(String label, String message, StackTrace? stackTrace) {
-  debugPrint('[$label] $message');
-  if (stackTrace != null) {
-    debugPrintStack(stackTrace: stackTrace, maxFrames: 12);
-  }
+/// Emits bounded diagnostics without serializing provider or user text.
+void _logUncaught(String label, Object error, StackTrace? stackTrace) {
+  logAdminError(operation: label, error: error, stackTrace: stackTrace);
 }
 
 /// جذر التطبيق: يبني الاعتماديات مرة واحدة ويوفرها لشجرة الواجهة.

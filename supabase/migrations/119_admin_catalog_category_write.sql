@@ -270,7 +270,7 @@ begin
 end;
 $$;
 
-comment on function public.admin_create_category(text, text) is
+comment on function public.admin_create_category(text, text, text, text) is
   'Creates a category for the admin dashboard. Requires catalog.category.write.';
 
 -- ---------------------------------------------------------------------------
@@ -286,8 +286,8 @@ grant execute on function public.admin_save_product(
   uuid, text, text, text, text, numeric, numeric, uuid, text, boolean, boolean, integer, integer, uuid
 ) to authenticated;
 
-revoke all on function public.admin_create_category(text, text) from public;
-revoke execute on function public.admin_create_category(text, text) from anon;
-grant execute on function public.admin_create_category(text, text) to authenticated;
+revoke all on function public.admin_create_category(text, text, text, text) from public;
+revoke execute on function public.admin_create_category(text, text, text, text) from anon;
+grant execute on function public.admin_create_category(text, text, text, text) to authenticated, service_role;
 
 notify pgrst, 'reload schema';

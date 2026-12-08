@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/features/inventory/di/inventory_dependencies.dart';
+import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_filters.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_material_option.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_stock_movement.dart';
@@ -39,13 +40,14 @@ class AdminStockMovementsCubit extends Cubit<AdminStockMovementsState> {
   int _requestId = 0;
 
   Future<void> load() async {
-    if (state.isLoading) return;
+    if (isClosed || state.isLoading) return;
     await _fetch(withSummary: true, first: true);
   }
 
   Future<void> refresh() => _fetch(withSummary: true);
 
   void updateSearch(String value) {
+    if (isClosed) return;
     final normalized = value.trim();
     if (normalized == state.search) return;
     emit(state.copyWith(search: normalized, page: 0));
@@ -61,18 +63,21 @@ class AdminStockMovementsCubit extends Cubit<AdminStockMovementsState> {
   }
 
   void setType(StockMovementTypeFilter type) {
+    if (isClosed) return;
     if (type == state.type) return;
     emit(state.copyWith(type: type, page: 0));
     _fetch(withSummary: false);
   }
 
   void setPeriod(StockMovementPeriod period) {
+    if (isClosed) return;
     if (period == state.period) return;
     emit(state.copyWith(period: period, page: 0));
     _fetch(withSummary: true);
   }
 
   void setBranch(String? branchId) {
+    if (isClosed) return;
     if (branchId == state.branchId) return;
     emit(
       state.copyWith(
@@ -85,6 +90,7 @@ class AdminStockMovementsCubit extends Cubit<AdminStockMovementsState> {
   }
 
   void setPage(int page) {
+    if (isClosed) return;
     final maxPage = state.pages == 0 ? 0 : state.pages - 1;
     final target = page.clamp(0, maxPage);
     if (target == state.page) return;
@@ -93,6 +99,7 @@ class AdminStockMovementsCubit extends Cubit<AdminStockMovementsState> {
   }
 
   void clearFilters() {
+    if (isClosed) return;
     _searchTimer?.cancel();
     if (!state.hasActiveFilters) return;
     emit(
@@ -118,11 +125,14 @@ class AdminStockMovementsCubit extends Cubit<AdminStockMovementsState> {
     AdminStockMovementDraft draft,
   ) async {
     final outcome = await _recordMovement(draft);
-    if (outcome == InventoryMovementOutcome.success) await refresh();
+    if (!isClosed && outcome == InventoryMovementOutcome.success) {
+      await refresh();
+    }
     return outcome;
   }
 
   Future<void> _fetch({required bool withSummary, bool first = false}) async {
+    if (isClosed) return;
     final request = ++_requestId;
     if (first) {
       emit(
@@ -171,7 +181,7 @@ class AdminStockMovementsCubit extends Cubit<AdminStockMovementsState> {
           metrics: metrics,
           filters: filters,
           isRefreshingRows: false,
-          errorMessage: '$pageFailure',
+          errorMessage: adminErrorMessage(pageFailure),
         ),
       );
       return;

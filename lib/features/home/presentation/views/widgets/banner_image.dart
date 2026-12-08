@@ -14,13 +14,29 @@ class BannerImage extends StatelessWidget {
   final double borderRadius;
 
   @override
-  Widget build(BuildContext context) => DbImage(
-    image: banner.image,
-    // Every banner slot is wider than the 16:9 pictures the dashboard uploads,
-    // so `cover` cropped their top and bottom. `fill` shows the whole picture.
-    fit: BoxFit.fill,
-    width: double.infinity,
-    height: double.infinity,
-    borderRadius: BorderRadius.circular(borderRadius),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+
+      int? cachePixels(double logicalPixels) {
+        if (!logicalPixels.isFinite || logicalPixels <= 0) return null;
+        // Home banners are a high-traffic image surface. Decode close to the
+        // bounded physical slot size instead of retaining the uploaded source
+        // resolution in memory. Keep the key bucket stable and capped.
+        return (logicalPixels * pixelRatio).ceil().clamp(1, 4096).toInt();
+      }
+
+      return DbImage(
+        image: banner.image,
+        // Every banner slot is wider than the 16:9 pictures the dashboard uploads,
+        // so `cover` cropped their top and bottom. `fill` shows the whole picture.
+        fit: BoxFit.fill,
+        width: double.infinity,
+        height: double.infinity,
+        memCacheWidth: cachePixels(constraints.maxWidth),
+        memCacheHeight: cachePixels(constraints.maxHeight),
+        borderRadius: BorderRadius.circular(borderRadius),
+      );
+    },
   );
 }

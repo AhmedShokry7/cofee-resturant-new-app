@@ -1,4 +1,3 @@
-import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -18,7 +17,7 @@ import 'package:new_coffee/shared/utils/direction_aware_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
 class ProductDetailsPage extends StatefulWidget {
-  const ProductDetailsPage({super.key, required this.product});
+  const ProductDetailsPage({super.key, required this.product, this.heroTag});
 
   static const routeName = "productDetailsRoute";
 
@@ -26,6 +25,7 @@ class ProductDetailsPage extends StatefulWidget {
   static const headerBackgroundKey = Key('productDetailsHeaderBackground');
 
   final ProductModel product;
+  final Object? heroTag;
 
   @override
   State<ProductDetailsPage> createState() => _ProductDetailsPageState();
@@ -106,6 +106,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                   builder: (context, favState) {
                     final isFavorite = favState.ids.contains(widget.product.id);
                     return _HeaderIconButton(
+                      diameter: AppSizes.px40,
+                      iconSize: AppSizes.px20,
                       // Active: the heart itself is coloured — a filled red
                       // heart (hugeicons ships no filled heart, hence the
                       // Material icon) on the same glassy circle as inactive.
@@ -127,13 +129,25 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
             // Keep the product hero as the first body pixel so it reaches the
             // top edge behind the transparent app bar without a blank section
             // inserted above the image.
-            body: ProductDetailsBody(controller: _scrollController),
+            body: ProductDetailsBody(
+              controller: _scrollController,
+              heroTag: widget.heroTag,
+            ),
             bottomNavigationBar: const ProductDetailsBottomBar(),
           ),
         ),
       ),
     );
   }
+}
+
+/// Route payload used by Modern product cards to carry the tapped card's
+/// unique Hero identity into the full-bleed product image.
+class ProductDetailsArgs {
+  const ProductDetailsArgs({required this.product, required this.heroTag});
+
+  final ProductModel product;
+  final Object heroTag;
 }
 
 /// Opaque header surface that fades in as the hero is scrolled away.
@@ -149,7 +163,7 @@ class _FadingBarBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final surface = Theme.of(context).brightness == Brightness.dark
         ? AppColor.darkSurface
-        : AppColor.whiteColor;
+        : AppColor.cardSurface;
     // Mirrors the hero height in [ProductDetailsBody]. Starts before the title
     // so the name always lands on a solid surface, never on the photo.
     final heroHeight = AppDimensions.productHeroHeight;
@@ -225,6 +239,8 @@ class _HeaderIconButton extends StatelessWidget {
   const _HeaderIconButton({
     required this.icon,
     required this.onPressed,
+    this.diameter = AppSizes.px40,
+    this.iconSize = AppSizes.px20,
     this.color,
     this.backgroundColor,
     this.tooltip,
@@ -232,6 +248,8 @@ class _HeaderIconButton extends StatelessWidget {
 
   final IconData icon;
   final VoidCallback onPressed;
+  final double diameter;
+  final double iconSize;
 
   /// Null falls back to the current mode's primary text colour, so the header
   /// buttons follow the dark-mode toggle instead of a frozen constant.
@@ -250,19 +268,38 @@ class _HeaderIconButton extends StatelessWidget {
         horizontal: AppSpacing.xs,
         vertical: AppSpacing.xs,
       ),
-      child: Material(
-        color: backgroundColor ?? AppColor.whiteColor.withValues(alpha: 0.9),
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        elevation: AppElevation.raised,
-        shadowColor: AppColor.shadowStrong,
-        child: CustomIconButton(
-          onPressed: onPressed,
-          tooltip: tooltip,
-          iconSize: AppSizes.px20,
-          padding: EdgeInsets.all(AppSpacing.sm),
-          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-          icon: Icon(icon, color: color ?? AppColor.blackColor),
+      child: SizedBox.square(
+        dimension: AppSizes.px40,
+        child: Material(
+          color: AppColor.transparent,
+          child: InkWell(
+            onTap: onPressed,
+            customBorder: const CircleBorder(),
+            child: Center(
+              child: Material(
+                color:
+                    backgroundColor ??
+                    AppColor.whiteColor.withValues(alpha: 0.9),
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                elevation: AppElevation.raised,
+                shadowColor: AppColor.shadowStrong,
+                child: SizedBox.square(
+                  dimension: diameter,
+                  child: Center(
+                    child: Tooltip(
+                      message: tooltip ?? '',
+                      child: Icon(
+                        icon,
+                        size: iconSize,
+                        color: color ?? AppColor.blackColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

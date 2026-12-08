@@ -22,6 +22,15 @@ create table if not exists core.brands (
 comment on table core.brands is
   'The one brand. currency_code is the only place the currency is stored (D5).';
 
+-- The first branch seed (migration 115) references this fixed brand id. Keep
+-- this singleton row available before branch migrations; 137 repeats the
+-- guarded seed for installs that already ran that reference-data migration.
+insert into core.brands
+  (id, name_ar, name_en, currency_code, tax_included, tax_rate, support_email)
+values
+  ('00000000-0000-4000-8000-000000000001', 'كوفي هاوس', 'Coffee House', 'SAR', true, 15, 'support@coffeehouse.example')
+on conflict (id) do nothing;
+
 -- ---------------------------------------------------------------------------
 -- Branches. The customer picks one; that branch drives pricing, availability,
 -- stock and fulfilment (D1).

@@ -123,7 +123,9 @@ class HomeCubit extends Cubit<HomeState> {
         if (cached != null) return cached;
       }
       final fetched = await fetch();
-      CacheManager().set(key, fetched);
+      if (!isClosed && generation == _loadGeneration) {
+        CacheManager().set(key, fetched);
+      }
       return fetched;
     }, fallback);
 

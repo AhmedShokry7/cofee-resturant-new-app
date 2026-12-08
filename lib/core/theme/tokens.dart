@@ -272,7 +272,7 @@ abstract final class AppDimensions {
   static const double productCardWidth = 180.0;
 
   /// The height of a product card in a horizontal strip.
-  static const double productCardHeight = 284.0;
+  static const double productCardHeight = 260.0;
 
   /// The width-to-height ratio of a product card.
   static const double productCardAspect = 0.60;
@@ -285,7 +285,7 @@ abstract final class AppDimensions {
 
   // Heroes and section bodies
   /// The product image at the top of the details page.
-  static const double productHeroHeight = 300.0;
+  static const double productHeroHeight = 350.0;
 
   /// The bundles strip on the home page.
   static const double bundleSectionHeight = 250.0;
@@ -300,7 +300,7 @@ abstract final class AppDimensions {
   /// the full-bleed carousel is exactly 16:9 here, and the inset promo banner
   /// (screen - 2x AppSpacing.lg = 328) stretches a mild 17% under `fill`.
   /// Raised from 184 because the slot read as a thin strip.
-  static const double homeBannerHeight = 216.0;
+  static const double homeBannerHeight = 192.0;
 
   /// The success ring on the payment-success page, mark included.
   static const double paymentSuccessMark = 124.0;

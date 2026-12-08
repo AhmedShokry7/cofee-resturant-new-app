@@ -207,7 +207,7 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
         actions: [
           CustomTextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('إغلاق'),
+            child: Text(S.reservationCloseImage),
           ),
         ],
       ),
@@ -266,7 +266,7 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                         top: 6,
                         end: 6,
                         child: CustomIconButton.filled(
-                          tooltip: 'عرض الصورة',
+                          tooltip: S.reservationViewImage,
                           style: IconButton.styleFrom(
                             backgroundColor: AppColor.primaryColor,
                             shape: const CircleBorder(),

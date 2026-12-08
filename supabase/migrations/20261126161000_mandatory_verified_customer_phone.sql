@@ -1,6 +1,7 @@
 -- Mandatory verified phone identity for customer accounts.
 -- The application uses auth.users.phone as proof; this is a guarded mirror for
 -- profile/POS reads. No historical account or order is merged by this change.
+-- The preserved pre-fix source is legacy_20261126161000_mandatory_verified_customer_phone.sql.
 
 alter table identity.profiles
   add column if not exists phone_verified_at timestamptz;
@@ -254,12 +255,13 @@ declare
   v_updated text;
 begin
   v_definition := pg_get_functiondef(
-    'public.admin_pos_customers(text,integer)'::regprocedure
+    'public.admin_pos_customers_raw(text,integer)'::regprocedure
   );
-  v_updated := replace(
+  v_updated := regexp_replace(
     v_definition,
-    'where not p.is_blacklisted',
-    'where p.phone_verified_at is not null and not p.is_blacklisted'
+    'where[[:space:]]+not[[:space:]]+p\.is_blacklisted',
+    'where p.phone_verified_at is not null and not p.is_blacklisted',
+    'i'
   );
   if v_updated = v_definition then
     raise exception 'POS registered customer filter changed; review migration';

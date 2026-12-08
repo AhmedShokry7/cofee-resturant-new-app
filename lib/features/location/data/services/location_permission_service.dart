@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 
 /// Asks for the OS location permission, once per install.
 ///
@@ -18,7 +19,10 @@ class LocationPermissionService {
       return prefs.getBool(_prefKey) ?? false;
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[LocationPermissionService] read failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'location_permission.read',
+          error: error,
+        );
       }
       return false;
     }
@@ -30,7 +34,10 @@ class LocationPermissionService {
       await prefs.setBool(_prefKey, true);
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[LocationPermissionService] write failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'location_permission.write',
+          error: error,
+        );
       }
     }
   }
@@ -48,7 +55,10 @@ class LocationPermissionService {
     } catch (error) {
       // Ignore failures; app continues with fallback location.
       if (kDebugMode) {
-        debugPrint('[LocationPermissionService] request failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'location_permission.request',
+          error: error,
+        );
       }
     } finally {
       await markPrompted();

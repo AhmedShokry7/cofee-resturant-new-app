@@ -22,42 +22,52 @@ class OrdersTabs extends StatelessWidget {
             .map(
               (status) => Expanded(
                 child: Semantics(
+                  button: true,
                   selected: current == status,
-                  // The glyph-free label is what a screen reader announces as
-                  // the tab; without it the tap target is unnamed.
+                  label: status.label,
+                  excludeSemantics: true,
+                  onTap: () => context.read<OrdersCubit>().selectStatus(status),
+                  // InkWell still handles pointer and keyboard input. This
+                  // single outer node supplies the same action to AT without
+                  // exposing a second unnamed tap target.
                   child: Material(
                     color: AppColor.transparent,
                     child: InkWell(
                       onTap: () =>
                           context.read<OrdersCubit>().selectStatus(status),
-                      child: Column(
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.symmetric(
-                              vertical: AppSpacing.md,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: AppSizes.px48,
+                        ),
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                vertical: AppSpacing.md,
+                              ),
+                              child: Text(
+                                status.label,
+                                textAlign: TextAlign.center,
+                                style: AppFonts.medium16(context).copyWith(
+                                  color: current == status
+                                      ? AppColor.primaryColor
+                                      : AppColor.greyColor,
+                                ),
+                              ),
                             ),
-                            child: Text(
-                              status.label,
-                              textAlign: TextAlign.center,
-                              style: AppFonts.medium16(context).copyWith(
+                            Container(
+                              height: AppSpacing.xs,
+                              decoration: BoxDecoration(
                                 color: current == status
                                     ? AppColor.primaryColor
-                                    : AppColor.greyColor,
+                                    : AppColor.transparent,
+                                borderRadius: BorderRadius.vertical(
+                                  top: Radius.circular(AppRadius.r8),
+                                ),
                               ),
                             ),
-                          ),
-                          Container(
-                            height: AppSpacing.xs,
-                            decoration: BoxDecoration(
-                              color: current == status
-                                  ? AppColor.primaryColor
-                                  : AppColor.transparent,
-                              borderRadius: BorderRadius.vertical(
-                                top: Radius.circular(AppRadius.r8),
-                              ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

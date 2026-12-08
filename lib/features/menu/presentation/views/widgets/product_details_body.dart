@@ -19,6 +19,10 @@ import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
 import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/theme/design_motion_scope.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 /// Premium collapsing product page.
 ///
@@ -26,11 +30,12 @@ import 'package:new_coffee/core/theme/tokens.dart';
 /// rounded card that scrolls up and progressively covers the picture. The
 /// header controls live in the transparent [AppBar] that overlays the hero.
 class ProductDetailsBody extends StatelessWidget {
-  const ProductDetailsBody({super.key, required this.controller});
+  const ProductDetailsBody({super.key, required this.controller, this.heroTag});
 
   /// Owned by the page so the app bar can react to the same scroll position
   /// (it fades the product name in as the hero is covered).
   final ScrollController controller;
+  final Object? heroTag;
 
   /// How far the details sheet climbs over the hero when the page is at rest.
   static const double _overlap = 28.0;
@@ -58,7 +63,7 @@ class ProductDetailsBody extends StatelessWidget {
 
         final surface = Theme.of(context).brightness == Brightness.dark
             ? AppColor.darkSurface
-            : AppColor.whiteColor;
+            : AppColor.cardSurface;
         final heroHeight = AppDimensions.productHeroHeight;
 
         return Stack(
@@ -73,6 +78,7 @@ class ProductDetailsBody extends StatelessWidget {
                 product: product,
                 height: heroHeight,
                 controller: controller,
+                heroTag: heroTag,
               ),
             ),
             Positioned.fill(
@@ -110,11 +116,13 @@ class _CollapsingHero extends StatelessWidget {
     required this.product,
     required this.height,
     required this.controller,
+    this.heroTag,
   });
 
   final ProductModel product;
   final double height;
   final ScrollController controller;
+  final Object? heroTag;
 
   /// Fraction of the scroll distance the picture drifts by. Kept low so the
   /// movement reads as subtle depth, not a sliding panel.
@@ -141,10 +149,24 @@ class _CollapsingHero extends StatelessWidget {
           child: SizedBox(
             width: double.infinity,
             height: height + maxParallax,
-            child: ProductImageView(product: product),
+            child: _image(context),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _image(BuildContext context) {
+    final child = ProductImageView(product: product, fit: BoxFit.fill);
+    final modern =
+        context.maybeRead<DesignCubit>()?.state.theme.presetForScreen(
+          'product_details',
+        ) ==
+        DesignPreset.modern;
+    if (!modern || heroTag == null) return child;
+    return HeroMode(
+      enabled: !DesignMotionScope.isReduced(context),
+      child: Hero(tag: heroTag!, child: child),
     );
   }
 }
@@ -168,19 +190,25 @@ class _DetailsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<ProductDetailsCubit>();
+    final modern =
+        context.maybeRead<DesignCubit>()?.state.theme.presetForScreen(
+          'product_details',
+        ) ==
+        DesignPreset.modern;
 
     return Container(
+      key: const ValueKey('product-details-sheet'),
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadius.r24),
+          top: Radius.circular(modern ? AppRadius.r32 : AppRadius.r24),
         ),
         boxShadow: AppShadows.lifted,
       ),
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        modern ? AppSpacing.xl : AppSpacing.lg,
+        modern ? AppSpacing.xl : AppSpacing.lg,
+        modern ? AppSpacing.xl : AppSpacing.lg,
         AppSpacing.xxl,
       ),
       child: Column(
@@ -193,75 +221,98 @@ class _DetailsSheet extends StatelessWidget {
             Text(product.allergens.join('، ')),
             SizedBox(height: AppSpacing.sm),
           ],
-          Text(
-            product.category,
-            style: AppFonts.regular14(context)
-                .copyWith(color: AppColor.greyColor),
-          ),
-          SizedBox(height: AppSpacing.xs),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(product.name, style: AppFonts.semiBold20(context)),
-              ),
-              SizedBox(width: AppSpacing.sm),
-              // The price the customer pays and, under it, the price before the
-              // discount the server applied. The percentage is not shown: the
-              // two numbers say the same thing in the money actually charged.
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  PriceLabel(
-                    amount: cubit.unitPrice,
-                    style: AppFonts.semiBold18(context)
-                        .copyWith(color: AppColor.primaryColor),
-                    iconSize: AppSizes.px18,
-                    iconColor: AppColor.primaryColor,
+          if (modern)
+            _ModernProductHeading(
+              category: product.category,
+              name: product.name,
+              price: cubit.unitPrice,
+              regularPrice: cubit.hasDiscount ? cubit.regularPrice : null,
+              productId: product.id,
+            )
+          else ...[
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    product.category,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.regular14(context)
+                        .copyWith(color: AppColor.greyColor),
                   ),
-                  if (cubit.hasDiscount) ...[
-                    SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      Formatters.amount(cubit.regularPrice!),
-                      style: AppFonts.regular12(context).copyWith(
-                        color: AppColor.greyColor,
-                        decoration: TextDecoration.lineThrough,
-                      ),
+                ),
+                SizedBox(width: AppSizes.px12),
+                ProductReviewsSection(productId: product.id),
+              ],
+            ),
+            SizedBox(height: AppSpacing.xs),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    product.name,
+                    style: AppFonts.semiBold20(context),
+                  ),
+                ),
+                SizedBox(width: AppSpacing.sm),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    PriceLabel(
+                      amount: cubit.unitPrice,
+                      style: AppFonts.semiBold18(context)
+                          .copyWith(color: AppColor.primaryColor),
+                      iconSize: AppSizes.px18,
+                      iconColor: AppColor.primaryColor,
                     ),
+                    if (cubit.hasDiscount) ...[
+                      SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        Formatters.amount(cubit.regularPrice!),
+                        style: AppFonts.regular12(context).copyWith(
+                          color: AppColor.greyColor,
+                          decoration: TextDecoration.lineThrough,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+          ],
           if (!state.isAvailable) ...[
             SizedBox(height: AppSpacing.sm),
             _UnavailableBanner(reason: state.unavailableReason),
           ],
           SizedBox(height: AppSpacing.lg),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
-                  S.quantity,
-                  style: AppFonts.semiBold16(context),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+          if (modern)
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColor.lightGreyColor,
+                borderRadius: BorderRadius.circular(AppRadius.r18),
+                border: Border.all(color: AppColor.borderColor),
               ),
-              QuantityStepper(
-                quantity: state.quantity,
-                onIncrement: () =>
-                    context.read<ProductDetailsCubit>().incrementQuantity(),
-                onDecrement: () =>
-                    context.read<ProductDetailsCubit>().decrementQuantity(),
-              ),
-            ],
-          ),
+              child: _quantityRow(context, state),
+            )
+          else
+            _quantityRow(context, state),
           SizedBox(height: AppSpacing.lg),
           Text(S.productDetails, style: AppFonts.semiBold16(context)),
           SizedBox(height: AppSpacing.sm),
-          ProductDescription(description: product.description),
+          if (modern)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColor.primarySoft,
+                borderRadius: BorderRadius.circular(AppRadius.r16),
+              ),
+              child: ProductDescription(description: product.description),
+            )
+          else
+            ProductDescription(description: product.description),
 
           ...[
             SizedBox(height: AppSpacing.md),
@@ -290,16 +341,30 @@ class _DetailsSheet extends StatelessWidget {
 
           for (final group in groups) ...[
             SizedBox(height: AppSpacing.lg),
-            _OptionGroupSection(
-              group: group,
-              selection: state.selection,
-              showCupArt: group.code == 'size',
-              cupSize: cupSizeFor(groups, state.selection),
-            ),
+            if (modern)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColor.cardSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.r18),
+                  border: Border.all(color: AppColor.borderColor),
+                ),
+                child: _OptionGroupSection(
+                  group: group,
+                  selection: state.selection,
+                  showCupArt: group.code == 'size',
+                  cupSize: cupSizeFor(groups, state.selection),
+                ),
+              )
+            else
+              _OptionGroupSection(
+                group: group,
+                selection: state.selection,
+                showCupArt: group.code == 'size',
+                cupSize: cupSizeFor(groups, state.selection),
+              ),
           ],
-
-          SizedBox(height: AppSpacing.xl),
-          ProductReviewsSection(productId: product.id),
 
           if (state.pairs.isNotEmpty) ...[
             SizedBox(height: AppSpacing.xl),
@@ -313,6 +378,118 @@ class _DetailsSheet extends StatelessWidget {
       ),
     );
   }
+
+  Widget _quantityRow(BuildContext context, ProductDetailsState state) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      Flexible(
+        child: Text(
+          S.quantity,
+          style: AppFonts.semiBold16(context),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      QuantityStepper(
+        quantity: state.quantity,
+        onIncrement: () =>
+            context.read<ProductDetailsCubit>().incrementQuantity(),
+        onDecrement: () =>
+            context.read<ProductDetailsCubit>().decrementQuantity(),
+      ),
+    ],
+  );
+}
+
+class _ModernProductHeading extends StatelessWidget {
+  const _ModernProductHeading({
+    required this.category,
+    required this.name,
+    required this.price,
+    required this.regularPrice,
+    required this.productId,
+  });
+
+  final String category;
+  final String name;
+  final double price;
+  final double? regularPrice;
+  final String productId;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
+              decoration: BoxDecoration(
+                color: AppColor.primarySoft,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              child: Text(
+                category,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppFonts.semiBold12(context),
+              ),
+            ),
+          ),
+          SizedBox(width: AppSizes.px12),
+          ProductReviewsSection(productId: productId),
+        ],
+      ),
+      SizedBox(height: AppSpacing.md),
+      Text(name, style: AppFonts.semiBold24(context), semanticsLabel: name),
+      SizedBox(height: AppSpacing.md),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
+        decoration: BoxDecoration(
+          color: AppColor.primaryColor,
+          borderRadius: BorderRadius.circular(AppRadius.r18),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              S.priceLabel,
+              style: AppFonts.medium14(context)
+                  .copyWith(color: AppColor.whiteColor),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                PriceLabel(
+                  amount: price,
+                  style: AppFonts.semiBold20(context)
+                      .copyWith(color: AppColor.whiteColor),
+                  iconSize: AppSizes.px18,
+                  iconColor: AppColor.whiteColor,
+                ),
+                if (regularPrice != null)
+                  Text(
+                    Formatters.amount(regularPrice!),
+                    style: AppFonts.regular12(context).copyWith(
+                      color: AppColor.whiteMuted,
+                      decoration: TextDecoration.lineThrough,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 class _UnavailableBanner extends StatelessWidget {
@@ -469,7 +646,7 @@ class _ValueChip extends StatelessWidget {
     final hintAmount = hint;
     final surface = Theme.of(context).brightness == Brightness.dark
         ? AppColor.darkSurface
-        : AppColor.whiteColor;
+        : AppColor.cardSurface;
     return Material(
       color: AppColor.transparent,
       child: InkWell(

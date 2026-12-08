@@ -54,11 +54,16 @@ class AdminStaffCubit extends Cubit<AdminStaffState> {
   final InviteStaffUseCase _inviteStaff;
   final CancelInvitationUseCase _cancelInvitation;
   final DeleteInvitationUseCase _deleteInvitation;
+  int _staffLoadGeneration = 0;
+  int _invitationLoadGeneration = 0;
 
   Future<void> load() async {
+    if (isClosed) return;
+    final generation = ++_staffLoadGeneration;
     emit(state.copyWith(status: AdminStaffStatus.loading, clearError: true));
     try {
       final staff = await _loadStaff();
+      if (isClosed || generation != _staffLoadGeneration) return;
       emit(
         state.copyWith(
           status: AdminStaffStatus.ready,
@@ -67,6 +72,7 @@ class AdminStaffCubit extends Cubit<AdminStaffState> {
         ),
       );
     } catch (error) {
+      if (isClosed || generation != _staffLoadGeneration) return;
       emit(
         state.copyWith(
           status: AdminStaffStatus.failure,
@@ -131,10 +137,14 @@ class AdminStaffCubit extends Cubit<AdminStaffState> {
   /// يقرأ الدعوات المعلَّقة دون أن يلمس حالة الدليل: الشاشة تعرضها فوق ما تعرفه
   /// عن الموظفين، لا بدلًا منه.
   Future<void> loadInvitations() async {
+    if (isClosed) return;
+    final generation = ++_invitationLoadGeneration;
     try {
       final invitations = await _loadInvitations();
+      if (isClosed || generation != _invitationLoadGeneration) return;
       emit(state.copyWith(invitations: invitations, clearError: true));
     } catch (error) {
+      if (isClosed || generation != _invitationLoadGeneration) return;
       emit(state.copyWith(errorMessage: adminErrorMessage(error)));
     }
   }

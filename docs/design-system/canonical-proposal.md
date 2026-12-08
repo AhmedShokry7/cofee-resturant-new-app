@@ -34,9 +34,9 @@ Full declaration names, source line references and current use counts are record
 
 ## Evidence and status
 
-- 516 first-party Dart files parsed by the AST scanner. Unsupported linter categories remain audited through AST/source inventories.
+- 523 first-party Dart files parsed by the AST scanner. Unsupported linter categories remain audited through AST/source inventories.
 - The current AST pass reports category findings and evidence only. Static numeric constants resolve where syntax permits; imported getter values, dynamic theme roles and inherited themes may remain unresolved.
-- 15 same-value token groups are alias candidates, not distinct-value conflicts. Color values now resolve for literal ARGB constructors and simple aliases. The four repeated color-value groups include intended semantic aliases (for example, background/card surface to white) and dark surface/card same-value roles; they do not prove a conflict. Seven semantic color role groups still require call-site review. Component and motion families are also candidates pending a screen walkthrough.
+- 14 same-value token groups are alias candidates, not distinct-value conflicts. Color values now resolve for literal ARGB constructors and simple aliases. The four repeated color-value groups include intended semantic aliases (for example, background/card surface to white) and dark surface/card same-value roles; they do not prove a conflict. Seven semantic color role groups still require call-site review. Component and motion families are also candidates pending a screen walkthrough.
 - Widgetbook is runnable in an isolated package and uses actual app components. Current rendered preview states are listed in [component-catalog.md](component-catalog.md).
 - Customer application visual verification: 0 screens; 51 static route classes found, with runtime reachability and gated routes unverified.
 - Confirmed violations: 0 to date because the visual audit has not established any; this must not be read as a successful audit. Exceptions: 0 documented.

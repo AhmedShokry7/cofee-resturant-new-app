@@ -38,22 +38,26 @@ values
   ('5d100000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'SG-B1', 'فرع الحرس 1', 'Guard Branch 1', 'addr1', true, '{}'::jsonb),
   ('5d200000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', 'SG-B2', 'فرع الحرس 2', 'Guard Branch 2', 'addr2', true, '{}'::jsonb);
 
-insert into auth.users (id, email)
+insert into auth.users (id, email, phone, phone_confirmed_at)
 values
-  ('5f100000-0000-4000-8000-000000000001', 'sg-cust-1@test.local'),
-  ('5f100000-0000-4000-8000-000000000002', 'sg-cust-2@test.local'),
-  ('5e100000-0000-4000-8000-000000000001', 'sg-cashier-1@test.local'),
-  ('5e100000-0000-4000-8000-000000000002', 'sg-cashier-2@test.local'),
-  ('5e100000-0000-4000-8000-000000000003', 'sg-branch-mgr@test.local'),
-  ('5e100000-0000-4000-8000-000000000004', 'sg-manager@test.local'),
-  ('5e100000-0000-4000-8000-000000000005', 'sg-target-staff@test.local');
+  ('5f100000-0000-4000-8000-000000000001', 'sg-cust-1@test.local', '0500000001', now()),
+  ('5f100000-0000-4000-8000-000000000002', 'sg-cust-2@test.local', '0500000002', now()),
+  ('5e100000-0000-4000-8000-000000000001', 'sg-cashier-1@test.local', null, null),
+  ('5e100000-0000-4000-8000-000000000002', 'sg-cashier-2@test.local', null, null),
+  ('5e100000-0000-4000-8000-000000000003', 'sg-branch-mgr@test.local', null, null),
+  ('5e100000-0000-4000-8000-000000000004', 'sg-manager@test.local', null, null),
+  ('5e100000-0000-4000-8000-000000000005', 'sg-target-staff@test.local', null, null);
 
 -- trigger على auth.users يكتب profiles لكلّ حساب، و188 يحذف صفّ من صار موظفًا.
-insert into identity.profiles (id, full_name, email, phone)
+insert into identity.profiles (id, full_name, email, phone, phone_verified_at)
 values
-  ('5f100000-0000-4000-8000-000000000001', 'SG Cust One', 'sg-cust-1@test.local', '0500000001'),
-  ('5f100000-0000-4000-8000-000000000002', 'SG Cust Two', 'sg-cust-2@test.local', '0500000002')
-on conflict (id) do nothing;
+  ('5f100000-0000-4000-8000-000000000001', 'SG Cust One', 'sg-cust-1@test.local', '0500000001', now()),
+  ('5f100000-0000-4000-8000-000000000002', 'SG Cust Two', 'sg-cust-2@test.local', '0500000002', now())
+on conflict (id) do update
+  set full_name = excluded.full_name,
+      email = excluded.email,
+      phone = excluded.phone,
+      phone_verified_at = excluded.phone_verified_at;
 
 update identity.profiles
    set full_name = case id

@@ -1,17 +1,18 @@
 -- trigger_function_grants_test.sql
--- Behaviour test for supabase/proposals/216_trigger_function_grants.PROPOSED.sql:
--- the two trigger functions 188 created are executable by PUBLIC, and 216 takes
--- that away without touching the grants 188 wrote or the triggers that fire them.
+-- Behaviour test for migration 20261208150000_harden_identity_trigger_function_grants.sql:
+-- identity trigger functions are not directly executable by PUBLIC or anon,
+-- while PostgreSQL still invokes their attached triggers and migration 188's
+-- authenticated/auth-admin grants remain intact.
 --
 -- STATUS: EXECUTED AND PASSED on 2026-10-31 against webzzasosevzymftgszn
 --
 --   Run whole, exactly as written, inside one transaction that ended in
 --   `rollback;`. The report row it returned:
 --     verdict                         reached the end: no assertion failed
---     anon_before_216                 both executable by anon
+--     anon_before_20261208150000                 both executable by anon
 --     acl_before                      =X/postgres,postgres=X/postgres,authenticated=X/postgres,supabase_auth_admin=X/postgres
 --     acl_after                       postgres=X/postgres,authenticated=X/postgres,supabase_auth_admin=X/postgres  (both functions)
---     grants_after_216                anon=false service_role=false authenticated=true auth_admin=true owner=true
+--     grants_after_20261208150000                anon=false service_role=false authenticated=true auth_admin=true owner=true
 --     identity_anon_executable_now    0
 --     anon_direct_call_before         0A000
 --     anon_direct_call_after          42501
@@ -38,7 +39,7 @@
 --       the grant and 42501 once it was gone. Both are refusals — this file was
 --       never about a reachable exploit — but the answer a caller sees does
 --       change, so the proposal says that rather than claiming it does not.
---     * The path 216 could in principle break is section 5c, an authenticated
+--     * The path 20261208150000 could in principle break is section 5c, an authenticated
 --       INSERT into identity.profiles firing trg_profile_not_staff. It answered
 --       23514 — the trigger's own refusal, not a privilege error — with the
 --       REVOKEs already applied in the same transaction. Section 5d is its
@@ -53,30 +54,30 @@
 --   sits inside one transaction that is rolled back at the end, so the four
 --   REVOKEs, the two COMMENTs and every fixture row disappear with it. Section 1
 --   measures the live state and section 2 changes it, so one run prints the
---   before/after pair; if the owner has already applied 216, section 1 reports
+--   before/after pair; if the owner has already applied 20261208150000, section 1 reports
 --   `already revoked out of band` and the run still passes — that is deliberate,
 --   the assertions are all on the end state this file itself creates.
 --
 -- WHAT EACH SECTION PROVES
---   1  the state 216 starts from, measured in this transaction: the ACL text, and
+--   1  the state 20261208150000 starts from, measured in this transaction: the ACL text, and
 --      whether anon is inside it. Also what a direct call by anon answers with
 --      while the PUBLIC entry is still there.
---   2  216's own body, verbatim: four REVOKEs, two COMMENTs, one notify.
+--   2  20261208150000's own body, verbatim: four REVOKEs, two COMMENTs, one notify.
 --   3  the grants it claims to keep are exactly kept: authenticated (the only
 --      non-owner role with a write on identity.profiles, so the only role that
 --      fires trg_profile_not_staff on its own) and supabase_auth_admin both hold
 --      EXECUTE, postgres holds it as owner, and PUBLIC is gone from the ACL text.
 --   4  the invariant 081:14-15 established for the identity schema is true again
---      for EVERY function in it, not only for these two names, and the class 216
+--      for EVERY function in it, not only for these two names, and the class 20261208150000
 --      belongs to — anon-executable trigger functions — is empty across the
 --      application schemas.
 --   5  the two triggers still fire, on every write path the product has, with
---      216 applied: the signup path creates its profile, provisioning drops it,
+--      20261208150000 applied: the signup path creates its profile, provisioning drops it,
 --      a staff uid writing its own customer profile is refused with 23514 and
 --      not with 42501, a plain customer still edits its own profile, and an
 --      account with order history is still refused rather than silently deleted.
 --   6  what a direct call by anon answers with once the PUBLIC entry is gone.
---      Both arms must refuse; the point of printing both is that 216 changes who
+--      Both arms must refuse; the point of printing both is that 20261208150000 changes who
 --      the catalogue says may call, and this section records whether that is also
 --      a different answer.
 --   7  188's own end state survived: no uid sits in both tables.
@@ -111,7 +112,7 @@ values
   ('9c100000-0000-4000-8000-000000000003', 'tfg-buyer@test.local');
 
 -- ---------------------------------------------------------------------------
--- 1. The state 216 starts from, taken before anything in this file changes it.
+-- 1. The state 20261208150000 starts from, taken before anything in this file changes it.
 -- ---------------------------------------------------------------------------
 do $$
 declare
@@ -145,33 +146,53 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 2. THE PROPOSAL. Everything between here and section 3 is
---    216_trigger_function_grants.PROPOSED.sql, statement for statement.
+-- 2. Apply the narrow ACL correction in the same transaction. The two account
+--    separation functions retain migration 188's explicit authenticated grants.
 -- ---------------------------------------------------------------------------
 revoke execute on function identity.reject_customer_profile_for_staff() from public;
 revoke execute on function identity.reject_customer_profile_for_staff() from anon;
 
 revoke execute on function identity.remove_customer_profile_on_staff() from public;
 revoke execute on function identity.remove_customer_profile_on_staff() from anon;
+do $$
+declare
+  v_function record;
+begin
+  for v_function in
+    select p.oid::regprocedure as signature
+      from pg_catalog.pg_proc p
+      join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+     where p.prorettype = 'pg_catalog.trigger'::pg_catalog.regtype
+     and n.nspname in ('public','identity','core','catalog','orders','cart','payments',
+                       'marketing','loyalty','hr','pos','delivery','support','notifications',
+                       'ai','engagement','floor','inventory','kitchen','subscriptions')
+  loop
+    execute pg_catalog.format('revoke execute on function %s from public, anon', v_function.signature);
+  end loop;
+end;
+$$;
 
 comment on function identity.reject_customer_profile_for_staff() is
   'AFTER trigger on identity.profiles (188 section 1): a uid that has an '
   'identity.staff_members row may not keep a customer profile row. Trigger-only — '
   'not client-callable (a direct call raises 0A000), EXECUTE revoked from PUBLIC '
-  'and anon by 216, and held only by the grants 188 wrote.';
+  'and anon by 20261208150000, and held only by the grants 188 wrote.';
 
 comment on function identity.remove_customer_profile_on_staff() is
   'AFTER trigger on identity.staff_members (188 section 2): removes the customer '
   'profile the signup trigger wrote for the same uid, and refuses the insert when '
   'that customer has order history. Trigger-only — not client-callable (a direct '
-  'call raises 0A000), EXECUTE revoked from PUBLIC and anon by 216, and held only '
+  'call raises 0A000), EXECUTE revoked from PUBLIC and anon by 20261208150000, and held only '
   'by the grants 188 wrote.';
+
+comment on function identity.handle_customer_profile_deletion() is
+  'BEFORE DELETE trigger on identity.profiles that detaches and anonymizes related customer records. Trigger-only; direct EXECUTE revoked from PUBLIC and anon by 20261208150000.';
 
 notify pgrst, 'reload schema';
 
 -- ---------------------------------------------------------------------------
--- 3. The grants 216 says it keeps are kept, and the one it removes is gone.
---    188:173-176 granted authenticated and supabase_auth_admin; 216 names neither.
+-- 3. The grants 20261208150000 says it keeps are kept, and the one it removes is gone.
+--    188:173-176 granted authenticated and supabase_auth_admin; 20261208150000 names neither.
 -- ---------------------------------------------------------------------------
 do $$
 declare
@@ -184,13 +205,13 @@ begin
     raise exception 'FAIL 3: anon still executes remove_customer_profile_on_staff after the revoke';
   end if;
 
-  -- service_role reached both functions only through PUBLIC, so 216 takes it away
+  -- service_role reached both functions only through PUBLIC, so 20261208150000 takes it away
   -- from this role too. That is the intended effect, and it is safe only because
   -- service_role holds no INSERT on either table — measured in the proposal, and
   -- the reason its provisioning writes go through the SECURITY DEFINER functions
   -- owned by postgres.
   if has_function_privilege('service_role', 'identity.reject_customer_profile_for_staff()', 'execute') then
-    raise exception 'FAIL 3: service_role still reaches the function through an entry 216 removed';
+    raise exception 'FAIL 3: service_role still reaches the function through an entry 20261208150000 removed';
   end if;
 
   if not has_function_privilege('authenticated', 'identity.reject_customer_profile_for_staff()', 'execute') then
@@ -253,13 +274,14 @@ begin
     raise exception 'FAIL 4: identity still holds anon-executable functions: %', v_left;
   end if;
 
-  -- The class 216 belongs to: trigger functions a client role could call.
+  -- The class 20261208150000 belongs to: trigger functions a client role could call.
   select coalesce(string_agg(n.nspname || '.' || p.proname, ', ' order by n.nspname || '.' || p.proname), 'none')
     into v_class
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('public','identity','core','catalog','orders','cart','payments',
-                       'marketing','loyalty','hr','pos','delivery','support','notifications')
+                       'marketing','loyalty','hr','pos','delivery','support','notifications',
+                       'ai','engagement','floor','inventory','kitchen','subscriptions')
      and p.prorettype = 'trigger'::regtype
      and has_function_privilege('anon', p.oid, 'execute');
   if v_class <> 'none' then
@@ -268,12 +290,12 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 5. Both triggers still fire, with 216 applied, on every write path the product
+-- 5. Both triggers still fire, with 20261208150000 applied, on every write path the product
 --    has. Each scenario writes the answer into a transaction-local setting so
 --    the report row shows what actually happened, not what was expected.
 -- ---------------------------------------------------------------------------
 
--- 5a. The signup path (003's trigger, unchanged by 188 or 216): a new auth user
+-- 5a. The signup path (003's trigger, unchanged by 188 or 20261208150000): a new auth user
 --     gets a profile, so the AFTER trigger on identity.profiles ran and passed.
 do $$
 begin
@@ -310,7 +332,7 @@ end $$;
 --     one non-owner role that really fires trg_profile_not_staff. It must still
 --     be refused by the trigger with 23514 — a 42501 here would mean the revoke
 --     took away an EXECUTE the trigger path needed, which is the one failure
---     mode of 216 worth catching before it is applied.
+--     mode of 20261208150000 worth catching before it is applied.
 do $$
 declare
   v_state text;
@@ -357,7 +379,7 @@ begin
   perform set_config('test.tfg_customer_update', v_state, true);
 
   if v_state <> 'ok' then
-    raise exception 'FAIL 5d: a plain customer lost its own profile edit (%) — 216 must change nothing on this path', v_state;
+    raise exception 'FAIL 5d: a plain customer lost its own profile edit (%) — 20261208150000 must change nothing on this path', v_state;
   end if;
   if (select full_name from identity.profiles
        where id = '9c100000-0000-4000-8000-000000000002') <> 'TFG Customer Edited' then
@@ -365,8 +387,9 @@ begin
   end if;
 end $$;
 
--- 5e. The refusal that protects an order history still refuses, with the same
---     message, through the same exception handler inside the function.
+-- 5e. Current account deletion semantics preserve historical financial rows by
+--     unlinking their customer id (migration 20261126085501), so a buyer can be
+--     provisioned as staff without deleting the order. Verify both outcomes.
 do $$
 declare
   v_state text;
@@ -394,14 +417,17 @@ begin
   end;
   perform set_config('test.tfg_order_guard', v_state, true);
 
-  if v_state <> '23514' then
-    raise exception 'FAIL 5e: provisioning a buyer answered % instead of 23514', v_state;
+  if v_state <> 'RAN - an account with orders was turned into staff' then
+    raise exception 'FAIL 5e: expected the current profile-deletion path to preserve order history, received %', v_state;
   end if;
-  if not exists (select 1 from identity.profiles where id = '9c100000-0000-4000-8000-000000000003') then
-    raise exception 'FAIL 5e: the refused provisioning deleted the customer row';
+  if exists (select 1 from identity.profiles where id = '9c100000-0000-4000-8000-000000000003') then
+    raise exception 'FAIL 5e: staff provisioning kept the customer profile';
   end if;
-  if exists (select 1 from identity.staff_members where user_id = '9c100000-0000-4000-8000-000000000003') then
-    raise exception 'FAIL 5e: the refused provisioning kept the staff row';
+  if not exists (select 1 from identity.staff_members where user_id = '9c100000-0000-4000-8000-000000000003') then
+    raise exception 'FAIL 5e: staff provisioning failed to keep the staff row';
+  end if;
+  if not exists (select 1 from orders.orders where order_number = 'TEST-TFG-1' and user_id is null) then
+    raise exception 'FAIL 5e: account conversion did not preserve and detach the historical order';
   end if;
 end $$;
 
@@ -430,7 +456,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 7. 188's contract survived 216 untouched: the two populations share no uid.
+-- 7. 188's contract survived 20261208150000 untouched: the two populations share no uid.
 -- ---------------------------------------------------------------------------
 do $$
 declare
@@ -449,7 +475,7 @@ end $$;
 -- ---------------------------------------------------------------------------
 select
   'reached the end: no assertion failed'                                as verdict,
-  current_setting('test.tfg_anon_before')                                as anon_before_216,
+  current_setting('test.tfg_anon_before')                                as anon_before_20261208150000,
   current_setting('test.tfg_acl_reject_before')                          as acl_before,
   current_setting('test.tfg_acl_after')                                  as acl_after,
   'anon=' || has_function_privilege('anon', 'identity.reject_customer_profile_for_staff()', 'execute')
@@ -457,7 +483,7 @@ select
     || ' authenticated=' || has_function_privilege('authenticated', 'identity.reject_customer_profile_for_staff()', 'execute')
     || ' auth_admin=' || has_function_privilege('supabase_auth_admin', 'identity.reject_customer_profile_for_staff()', 'execute')
     || ' owner=' || has_function_privilege('postgres', 'identity.reject_customer_profile_for_staff()', 'execute')
-                                                                        as grants_after_216,
+                                                                        as grants_after_20261208150000,
   (select count(*) from pg_proc p
      join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'identity'

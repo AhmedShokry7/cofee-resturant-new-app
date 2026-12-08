@@ -63,20 +63,19 @@ class _AssistantInputBarState extends State<AssistantInputBar> {
           ),
         ),
         SizedBox(width: AppSpacing.sm),
-        GestureDetector(
-          onTap: _send,
-          child: Container(
-            height: AppSpacing.xxxl,
-            width: AppSpacing.xxxl,
-            decoration: BoxDecoration(
-              color: AppColor.primaryColor,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              AppIcons.sent,
-              size: AppSizes.px22,
-              color: AppColor.whiteColor,
-            ),
+        IconButton.filled(
+          onPressed: _send,
+          tooltip: S.assistantSendMessage,
+          style: IconButton.styleFrom(
+            backgroundColor: AppColor.primaryColor,
+            minimumSize: Size(AppSpacing.xxxl, AppSpacing.xxxl),
+            fixedSize: Size(AppSpacing.xxxl, AppSpacing.xxxl),
+            padding: EdgeInsets.zero,
+          ),
+          icon: Icon(
+            AppIcons.sent,
+            size: AppSizes.px22,
+            color: AppColor.whiteColor,
           ),
         ),
       ],

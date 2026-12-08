@@ -120,7 +120,9 @@ Deno.serve(async (req) => {
     await userRpc(req, "cancel_order", { p_order_id: orderId, p_reason: "Cancelled after Moyasar refund" });
     return json({ ok: true, status: "cancelled", refund_id: refund.refund_id });
   } catch (error) {
-    console.error("Moyasar order refund failed", stage, error instanceof Error ? error.message : "unknown error");
+    // Provider/database exceptions may contain payment or customer details.
+    // Keep only the operation stage in logs; callers receive stable codes.
+    console.error("Moyasar order refund failed", stage);
     const errorCode = stage === "prepare"
       ? "refund_setup_failed"
       : stage === "counter_refund_record"

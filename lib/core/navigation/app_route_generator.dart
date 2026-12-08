@@ -39,6 +39,11 @@ class AppRouteGenerator {
         ),
       ProductDetailsPage.routeName when arguments is ProductModel =>
         ProductDetailsPage(product: arguments),
+      ProductDetailsPage.routeName when arguments is ProductDetailsArgs =>
+        ProductDetailsPage(
+          product: arguments.product,
+          heroTag: arguments.heroTag,
+        ),
       BundleDetailsPage.routeName when arguments is BundleModel =>
         BundleDetailsPage(bundle: arguments),
       // A subscription plan is sold by its row, so the page is built from the

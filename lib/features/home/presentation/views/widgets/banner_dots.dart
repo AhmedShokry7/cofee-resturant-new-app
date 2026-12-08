@@ -10,9 +10,9 @@ class BannerDots extends StatelessWidget {
   final int count;
   final int current;
 
-  /// The dot for the banner being shown, and for the others.
-  static const double _activeSize = 10;
-  static const double _idleSize = 8;
+  /// Compact rectangular indicators for the banner position.
+  static const double _height = 6;
+  static const double _width = 12;
 
   @override
   Widget build(BuildContext context) {
@@ -23,11 +23,11 @@ class BannerDots extends StatelessWidget {
         return AnimatedContainer(
           duration: MotionTokens.contentMorph,
           curve: MotionTokens.entranceCurve,
-          margin: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-          height: (isActive ? _activeSize : _idleSize),
-          width: (isActive ? _activeSize : _idleSize),
+          margin: const EdgeInsets.symmetric(horizontal: AppSizes.px1_5),
+          height: _height,
+          width: _width,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
+            borderRadius: BorderRadius.circular(AppSizes.px1),
             color: isActive ? AppColor.primaryColor : AppColor.borderColor,
           ),
         );

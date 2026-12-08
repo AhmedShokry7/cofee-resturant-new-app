@@ -85,19 +85,21 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
                       );
                       if (file == null || !dialog.mounted) return;
                       if (await file.length() > 300000) {
-                        if (dialog.mounted)
+                        if (dialog.mounted) {
                           ScaffoldMessenger.of(dialog).showSnackBar(
                             SnackBar(content: Text(S.issuePhotoLarge)),
                           );
+                        }
                         return;
                       }
                       final encoded = base64Encode(await file.readAsBytes());
                       if (dialog.mounted) update(() => photo = encoded);
                     } catch (_) {
-                      if (dialog.mounted)
+                      if (dialog.mounted) {
                         ScaffoldMessenger.of(
                           dialog,
                         ).showSnackBar(SnackBar(content: Text(S.issueRetry)));
+                      }
                     }
                   },
                   child: Text(photo == null ? S.issuePhoto : S.issuePhotoReady),
@@ -130,9 +132,10 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
       await repo.report(widget.order, item, reason, message, photo);
       if (mounted) reload();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(S.issueRetry)));
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -143,8 +146,9 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
       FutureBuilder<List<Map<String, dynamic>>>(
         future: rows,
         builder: (context, state) {
-          if (state.hasError)
+          if (state.hasError) {
             return CustomTextButton(onPressed: reload, child: Text(S.retry));
+          }
           if (!state.hasData) return const SizedBox.shrink();
           final issues = state.data!;
           return Column(

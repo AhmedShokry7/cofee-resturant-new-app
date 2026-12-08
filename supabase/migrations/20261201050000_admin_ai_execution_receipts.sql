@@ -1,6 +1,7 @@
 -- Durable, server-derived task and receipt metadata for confirmed assistant writes.
 -- The client supplies only an owned conversation and a preview reference;
 -- operation, record, branch, and status come from a consumed preview result.
+-- Original source is preserved at legacy_20261201050000_admin_ai_execution_receipts.sql.
 create table if not exists public.admin_ai_tasks (
   id uuid primary key default extensions.gen_random_uuid(),
   staff_user_id uuid not null,
@@ -442,8 +443,9 @@ begin
     then 'orders.cancel' else 'orders.status.update' end;
   if v_preview.actor_user_id is distinct from v_uid
      or v_preview.auth_session_id is distinct from coalesce(auth.jwt()->>'session_id', '')
-     or v_preview.action is distinct from
+     or v_preview.action is distinct from (
        case when p_source_operation = 'order_cancel' then 'cancel' else 'status' end
+     )
      or v_preview.consumed_at is null
      or v_preview.result->>'ok' is distinct from 'true'
      or not identity.has_permission(v_permission)

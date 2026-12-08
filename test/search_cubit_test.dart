@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/features/menu/data/model/product_model.dart';
+import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 
 import 'support/mock_product_repository.dart';
 
@@ -42,6 +45,23 @@ void main() {
     await cubit.close();
   });
 
+  test(
+    'search failure state does not expose repository exception text',
+    () async {
+      final cubit = SearchCubit(
+        catalogRepository: _ThrowingSearchRepository(),
+        branchId: null,
+      );
+      final failed = cubit.stream.firstWhere((state) => state.error != null);
+      cubit.search('sentinel-private-postgres-detail');
+
+      final state = await failed;
+      expect(state.error, isNot(contains('sentinel-private-postgres-detail')));
+      expect(state.error, S.searchFailed);
+      await cubit.close();
+    },
+  );
+
   test('clearing the field returns to the idle prompt', () async {
     final cubit = create();
     cubit.search('latte');
@@ -54,4 +74,20 @@ void main() {
     expect(cubit.state.isEmptyResult, isFalse);
     await cubit.close();
   });
+}
+
+class _ThrowingSearchRepository extends MockProductRepository {
+  @override
+  Future<List<ProductModel>> search(
+    String query, {
+    String? branchId,
+    String? categoryId,
+    double? minPrice,
+    double? maxPrice,
+    String sort = 'relevance',
+    int limit = CatalogLimits.search,
+    int offset = 0,
+  }) async {
+    throw StateError('sentinel-private-postgres-detail');
+  }
 }

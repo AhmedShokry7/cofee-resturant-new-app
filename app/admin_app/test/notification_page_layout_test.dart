@@ -418,6 +418,22 @@ void main() {
     expect(find.text(S.notificationsPushHealthTitle), findsOneWidget);
   });
 
+  testWidgets('notification readers cannot open push setup instructions', (
+    tester,
+  ) async {
+    _setViewport(tester, 1400);
+    await _pumpPage(
+      tester,
+      notifications: [_notification(1)],
+      canManage: false,
+    );
+
+    await tester.tap(find.text(S.notificationsPushHealthTitle));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('notification-health-setup')), findsNothing);
+  });
+
   testWidgets('an incomplete push setup lists what is missing', (tester) async {
     _setViewport(tester, 1400);
     await _pumpPage(

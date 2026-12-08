@@ -1,0 +1,18 @@
+rules:
+  - id: yaml.mutable-github-action-ref
+    languages: [yaml]
+    severity: WARNING
+    message: Pin GitHub Actions to a verified full commit SHA.
+    metadata:
+      category: security
+      technology: [github-actions]
+    pattern-regex: '(?m)^[ \t]*-[ \t]*uses:[ \t]*[^\s#]+@(?![A-Fa-f0-9]{40}(?:[ \t]|$))[^\s#]+'
+
+  - id: yaml.workflow-write-all-permissions
+    languages: [yaml]
+    severity: ERROR
+    message: Replace workflow-wide write-all permissions with the minimum required scopes.
+    metadata:
+      category: security
+      technology: [github-actions]
+    pattern-regex: '(?m)^[ \t]*permissions:[ \t]*write-all(?:[ \t#]|$)'

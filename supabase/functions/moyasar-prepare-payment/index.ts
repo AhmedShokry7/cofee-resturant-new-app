@@ -82,9 +82,12 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (minorAmount < 100) return json({ error: "Invalid payment amount" }, 400);
 
     const existing = await serviceFetch(
-      `/moyasar_checkout_intents?select=payment_id,amount,currency_code,status&user_id=eq.${encodeURIComponent(user.id)}&checkout_key=eq.${encodeURIComponent(idempotencyKey)}&status=in.(pending,captured,finalized)&limit=1`,
+      `/moyasar_checkout_intents?select=payment_id,amount,currency_code,status&user_id=eq.${encodeURIComponent(user.id)}&checkout_key=eq.${encodeURIComponent(idempotencyKey)}&status=in.(pending,captured,refunding,finalized)&limit=1`,
     );
     const prior = Array.isArray(existing) ? existing[0] : null;
+    if (prior?.status === "refunding") {
+      return json({ error: "Refund confirmation is pending" }, 409);
+    }
     if (prior) {
       return json({
         paymentId: prior.payment_id,

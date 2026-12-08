@@ -1,5 +1,12 @@
-import { env, moyasarApiRequest, moyasarRequest, serviceFetch } from "../_shared/moyasar.ts";
 import {
+  amountInMinorUnits,
+  env,
+  moyasarApiRequest,
+  moyasarRequest,
+  serviceFetch,
+} from "../_shared/moyasar.ts";
+import {
+  intentStatusUpdatePath,
   monotonicPaymentStatus,
   paymentMatchesTransaction,
 } from "../moyasar-verify-payment/index.ts";
@@ -42,10 +49,13 @@ export async function handleRequest(req: Request): Promise<Response> {
       return json({ error: "Invalid verification event" }, 400);
     }
     try {
-      await moyasarApiRequest(`webhooks/${encodeURIComponent(webhookId)}/verify`, {
-        method: "POST",
-        body: JSON.stringify({ code }),
-      });
+      await moyasarApiRequest(
+        `webhooks/${encodeURIComponent(webhookId)}/verify`,
+        {
+          method: "POST",
+          body: JSON.stringify({ code }),
+        },
+      );
       return json({ received: true, verification: true });
     } catch {
       return json({ error: "Webhook verification failed" }, 502);
@@ -66,11 +76,15 @@ export async function handleRequest(req: Request): Promise<Response> {
     return json({ received: true, ignored: true });
   }
   const intents = await serviceFetch(
-    `/moyasar_checkout_intents?select=payment_id,user_id,amount,currency_code,status,order_id&payment_id=eq.${encodeURIComponent(paymentId)}&limit=1`,
+    `/moyasar_checkout_intents?select=payment_id,user_id,amount,currency_code,status,order_id&payment_id=eq.${
+      encodeURIComponent(paymentId)
+    }&limit=1`,
   );
   const intent: any = Array.isArray(intents) ? intents[0] : null;
   const rows = intent ? [] : await serviceFetch(
-    `/payment_transactions?select=id,order_id,subscription_id,status,amount,currency_code,provider_reference&provider=eq.moyasar&provider_reference=eq.${encodeURIComponent(paymentId)}&limit=1`,
+    `/payment_transactions?select=id,order_id,subscription_id,status,amount,currency_code,provider_reference&provider=eq.moyasar&provider_reference=eq.${
+      encodeURIComponent(paymentId)
+    }&limit=1`,
   );
   const tx = Array.isArray(rows) ? rows[0] : null;
   if (!intent && !tx) return json({ received: true, ignored: true });
@@ -83,6 +97,23 @@ export async function handleRequest(req: Request): Promise<Response> {
   const payment = await moyasarRequest(paymentId);
   if (!paymentMatchesTransaction(payment, intent ?? tx, paymentId)) {
     return json({ received: true, rejected: "payment_mismatch" }, 409);
+  }
+  if (intent?.status === "refunding") {
+    const expectedRefundMinor = amountInMinorUnits(
+      intent.amount,
+      String(intent.currency_code ?? ""),
+    );
+    if (
+      expectedRefundMinor > 0 &&
+      Number(payment?.refunded ?? 0) >= expectedRefundMinor
+    ) {
+      await serviceFetch("/rpc/complete_moyasar_checkout_refund", {
+        method: "POST",
+        body: JSON.stringify({ p_payment_id: paymentId }),
+      });
+      return json({ received: true, status: "refunded" });
+    }
+    return json({ received: true, status: "refund_confirmation_pending" });
   }
   const priorStatus = intent
     ? intent.status === "finalized" ? "captured" : intent.status
@@ -101,10 +132,13 @@ export async function handleRequest(req: Request): Promise<Response> {
   if (intent) {
     if (intent.status !== "finalized") {
       await serviceFetch(
-        `/moyasar_checkout_intents?payment_id=eq.${encodeURIComponent(paymentId)}&status=neq.finalized`,
+        intentStatusUpdatePath(paymentId, status),
         {
           method: "PATCH",
-          body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
+          body: JSON.stringify({
+            status,
+            updated_at: new Date().toISOString(),
+          }),
         },
       );
     }

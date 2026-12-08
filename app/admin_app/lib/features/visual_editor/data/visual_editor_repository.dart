@@ -68,7 +68,31 @@ abstract class VisualEditorRepository {
   }) async => throw UnimplementedError();
 
   /// تاريخ الإصدارات بترتيبها، بلا مستندات (مصمم كذلك في 226).
-  Future<List<PublishedVersionInfo>> listVersions({int limit = 1000000});
+  Future<List<PublishedVersionInfo>> listVersions({int limit = 30});
+
+  Future<PublishedVersionPage> listVersionPage({
+    int limit = 30,
+    int? beforeVersion,
+  }) async {
+    final versions =
+        (await listVersions(limit: 100))
+            .where(
+              (version) =>
+                  beforeVersion == null ||
+                  version.versionNumber < beforeVersion,
+            )
+            .toList()
+          ..sort((a, b) => b.versionNumber.compareTo(a.versionNumber));
+    final items = versions.take(limit).toList(growable: false);
+    final hasMore = versions.length > limit;
+    return PublishedVersionPage(
+      items: items,
+      hasMore: hasMore,
+      nextBeforeVersion: hasMore && items.isNotEmpty
+          ? items.last.versionNumber
+          : null,
+    );
+  }
 
   Future<void> updateVersionDetails(
     String versionId,
@@ -100,6 +124,26 @@ abstract class VisualEditorRepository {
 
   /// حذف قالب (228) — لا يلمس مسودة ولا منشورًا ولا إصدارًا.
   Future<void> deleteTemplate(String templateId);
+
+  /// Theme-only library (304); one response returns all previewable themes.
+  Future<List<DesignThemePresetInfo>> listThemePresets() async =>
+      throw UnimplementedError();
+
+  Future<DesignThemePresetInfo> saveThemePreset({
+    String? id,
+    required String name,
+    required DesignTheme theme,
+  }) async => throw UnimplementedError();
+
+  Future<void> deleteThemePreset(String presetId) async =>
+      throw UnimplementedError();
+
+  /// Records explicit, audited Modern theme approval. Server-side owner
+  /// validation remains authoritative; client state only controls visibility.
+  Future<void> setModernThemeApproval({
+    required bool approved,
+    required String note,
+  }) async => throw UnimplementedError();
 
   /// المفتاح الذي يقرؤه Customer App (`SupabaseDesignRepository` هناك).
   static const String publishedKey = 'app_design_published';
@@ -190,6 +234,50 @@ class PublishedVersionInfo {
   }
 }
 
+class PublishedVersionPage {
+  const PublishedVersionPage({
+    required this.items,
+    required this.hasMore,
+    required this.nextBeforeVersion,
+  });
+
+  final List<PublishedVersionInfo> items;
+  final bool hasMore;
+  final int? nextBeforeVersion;
+
+  factory PublishedVersionPage.fromJson(Object? raw) {
+    if (raw is! Map) {
+      throw const FormatException('Invalid app design version page');
+    }
+    final rawItems = raw['items'];
+    if (rawItems is! List || raw['has_more'] is! bool) {
+      throw const FormatException('Invalid app design version page fields');
+    }
+    final items = <PublishedVersionInfo>[];
+    for (final item in rawItems) {
+      final version = PublishedVersionInfo.fromJson(item);
+      if (version == null) {
+        throw const FormatException('Invalid app design version row');
+      }
+      items.add(version);
+    }
+    final cursor = raw['next_before_version'];
+    if (cursor != null && cursor is! num) {
+      throw const FormatException('Invalid app design version cursor');
+    }
+    final hasMore = raw['has_more'] as bool;
+    final nextBeforeVersion = cursor is num ? cursor.toInt() : null;
+    if (hasMore != (nextBeforeVersion != null) || (hasMore && items.isEmpty)) {
+      throw const FormatException('Inconsistent app design version cursor');
+    }
+    return PublishedVersionPage(
+      items: items,
+      hasMore: hasMore,
+      nextBeforeVersion: nextBeforeVersion,
+    );
+  }
+}
+
 /// بيانات قالب محفوظ كما تعيد الـ RPCs (228).
 class DesignTemplateInfo {
   const DesignTemplateInfo({
@@ -218,6 +306,41 @@ class DesignTemplateInfo {
           ? (raw['schema_version'] as num).round()
           : 0,
       createdAt: DateTime.tryParse(raw['created_at']?.toString() ?? ''),
+      updatedAt: DateTime.tryParse(raw['updated_at']?.toString() ?? ''),
+    );
+  }
+}
+
+/// Shared theme-only preset returned by the dedicated Theme Studio RPCs.
+class DesignThemePresetInfo {
+  const DesignThemePresetInfo({
+    required this.id,
+    required this.name,
+    required this.theme,
+    required this.schemaVersion,
+    this.updatedAt,
+  });
+
+  final String id;
+  final String name;
+  final DesignTheme theme;
+  final int schemaVersion;
+  final DateTime? updatedAt;
+
+  static DesignThemePresetInfo? fromJson(Object? raw) {
+    if (raw is! Map ||
+        raw['id'] is! String ||
+        raw['name'] is! String ||
+        raw['theme'] is! Map) {
+      return null;
+    }
+    return DesignThemePresetInfo(
+      id: raw['id'] as String,
+      name: raw['name'] as String,
+      theme: DesignTheme.fromJson(raw['theme']),
+      schemaVersion: raw['schema_version'] is num
+          ? (raw['schema_version'] as num).round()
+          : 0,
       updatedAt: DateTime.tryParse(raw['updated_at']?.toString() ?? ''),
     );
   }
@@ -552,9 +675,9 @@ class SupabaseVisualEditorRepository implements VisualEditorRepository {
   }
 
   @override
-  Future<List<PublishedVersionInfo>> listVersions({int limit = 1000000}) async {
+  Future<List<PublishedVersionInfo>> listVersions({int limit = 30}) async {
     final raw = await _rpc('admin_list_app_design_versions', {
-      'p_limit': limit.clamp(1, 1000000),
+      'p_limit': limit.clamp(1, 100),
     });
     if (raw is! List) return const [];
     return [
@@ -562,6 +685,18 @@ class SupabaseVisualEditorRepository implements VisualEditorRepository {
         if (PublishedVersionInfo.fromJson(item) case PublishedVersionInfo info)
           info,
     ];
+  }
+
+  @override
+  Future<PublishedVersionPage> listVersionPage({
+    int limit = 30,
+    int? beforeVersion,
+  }) async {
+    final raw = await _rpc('admin_list_app_design_versions_page', {
+      'p_before_version': beforeVersion,
+      'p_limit': limit.clamp(1, 100),
+    });
+    return PublishedVersionPage.fromJson(raw);
   }
 
   @override
@@ -651,5 +786,54 @@ class SupabaseVisualEditorRepository implements VisualEditorRepository {
   @override
   Future<void> deleteTemplate(String templateId) async {
     await _rpc('admin_delete_app_design_template', {'p_id': templateId});
+  }
+
+  @override
+  Future<List<DesignThemePresetInfo>> listThemePresets() async {
+    final raw = await _rpc('admin_list_app_design_theme_presets', const {});
+    if (raw is! List) return const [];
+    return [
+      for (final item in raw)
+        if (DesignThemePresetInfo.fromJson(item)
+            case DesignThemePresetInfo preset)
+          preset,
+    ];
+  }
+
+  @override
+  Future<DesignThemePresetInfo> saveThemePreset({
+    String? id,
+    required String name,
+    required DesignTheme theme,
+  }) async {
+    final raw = await _rpc('admin_save_app_design_theme_preset', {
+      'p_id': id,
+      'p_name': name.trim(),
+      'p_theme': theme.toJson() ?? <String, Object?>{},
+    });
+    final preset = DesignThemePresetInfo.fromJson(raw);
+    if (preset == null) {
+      throw StateError('Unrecognized app design theme preset response');
+    }
+    return preset;
+  }
+
+  @override
+  Future<void> deleteThemePreset(String presetId) async {
+    await _rpc('admin_delete_app_design_theme_preset', {'p_id': presetId});
+  }
+
+  @override
+  Future<void> setModernThemeApproval({
+    required bool approved,
+    required String note,
+  }) async {
+    final raw = await _rpc('admin_set_modern_theme_approval', {
+      'p_approved': approved,
+      'p_approval_note': note.trim(),
+    });
+    if (raw is! Map || raw['approved'] != approved) {
+      throw StateError('Unrecognized Modern theme approval response');
+    }
   }
 }

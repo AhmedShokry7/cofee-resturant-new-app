@@ -5,7 +5,8 @@
 -- adds the thirty-day series, the channel split, recent orders and the editable
 -- monthly target, each with its own case below.
 --
--- STATUS: EXECUTED, ALL NINE CASES PASSED, EVERY FIXTURE ROLLED BACK.
+-- STATUS: Existing dashboard cases were previously executed; the new direct
+-- revenue-target write regression is pending an isolated Supabase test run.
 --
 -- Plain SQL for the Supabase SQL Editor or psql, like the other tests here: one
 -- transaction, every fixture rolled back at the end, and the read executed as a
@@ -184,32 +185,18 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 2. The seven-day breakdown ignores the eight-day-old order and lists the
---    states in the flow's own order, not by volume.
+-- 2. The seven-day aggregate ignores the eight-day-old order. Later function
+--    revisions removed the unused status_breakdown payload; verify the
+--    supported week totals instead.
 -- ---------------------------------------------------------------------------
 do $$
 declare
-  breakdown jsonb := current_setting('test.adb_branch')::jsonb -> 'status_breakdown';
-  reported text;
+  payload jsonb := current_setting('test.adb_branch')::jsonb;
 begin
-  if (select string_agg(e ->> 'status', ',' order by ord)
-        from jsonb_array_elements(breakdown) with ordinality as se(e, ord))
-     <> 'preparing,completed,cancelled' then
-    raise exception 'FAIL 2: the breakdown reads %, expected the flow order preparing,completed,cancelled',
-      (select string_agg(e ->> 'status', ',' order by ord)
-         from jsonb_array_elements(breakdown) with ordinality as se(e, ord));
-  end if;
-
-  if breakdown @> '[{"status":"completed","orders":2,"revenue":140.00}]'::jsonb then
-    null;
-  else
-    raise exception 'FAIL 2: completed is not 2 orders / 140.00 inside the week: %', breakdown;
-  end if;
-
-  if exists (select 1 from jsonb_array_elements(breakdown) e
-              where (e ->> 'orders')::int = 0)
-     or (select count(*) from jsonb_array_elements(breakdown)) <> 3 then
-    raise exception 'FAIL 2: the breakdown carries an empty state or a state from outside the week: %', breakdown;
+  if (payload ->> 'week_orders')::int <> 3
+     or (payload ->> 'week_revenue')::numeric <> 170.00 then
+    raise exception 'FAIL 2: seven-day totals are % orders / % riyals; expected 3 / 170.00',
+      payload ->> 'week_orders', payload ->> 'week_revenue';
   end if;
 end $$;
 
@@ -610,6 +597,20 @@ select r.id, p.id
  where r.code = 'branch_manager'
 on conflict do nothing;
 
+-- Seed a target as the test owner so direct branch-manager UPDATE/DELETE are
+-- meaningful (RLS must hide it, not merely pass because no row exists).
+insert into core.app_settings (
+  key, value, value_type, is_public, description, updated_at
+)
+values (
+  'monthly_revenue_target', '777.00'::jsonb, 'number', false,
+  'RLS regression fixture', now()
+)
+on conflict (key) do update
+  set value = excluded.value, value_type = excluded.value_type,
+      is_public = false, description = excluded.description,
+      updated_at = excluded.updated_at;
+
 set local role authenticated;
 
 select set_config('request.jwt.claims',
@@ -625,7 +626,43 @@ begin
   end;
 end $$;
 
+-- Direct writes must be refused by the current privilege revocation and the
+-- restrictive row policy, so settings.write cannot bypass the checked RPC.
+do $$
+begin
+  begin
+    insert into core.app_settings (
+      key, value, value_type, is_public, description, updated_at
+    ) values (
+      'monthly_revenue_target', '1000.00'::jsonb, 'number', false,
+      'direct RLS bypass attempt', now()
+    );
+    raise exception 'FAIL 11: branch manager inserted the target directly';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    update core.app_settings set value = '1000.00'::jsonb
+     where key = 'monthly_revenue_target';
+    raise exception 'FAIL 11: branch manager updated the target directly';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from core.app_settings where key = 'monthly_revenue_target';
+    raise exception 'FAIL 11: branch manager deleted the target directly';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
 reset role;
+
+do $$
+begin
+  if (select value #>> '{}' from core.app_settings
+       where key = 'monthly_revenue_target') <> '777.00' then
+    raise exception 'FAIL 11: direct RLS attempts changed the target';
+  end if;
+end $$;
 
 -- Everything above is a fixture inside this transaction.
 rollback;

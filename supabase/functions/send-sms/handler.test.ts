@@ -361,16 +361,17 @@ Deno.test("a provider refusal is answered as a failure", async () => {
   const outcome = await deliverSms(request, deps);
   assertEquals(outcome.status, 502);
   assertEquals(outcome.body.error, "sms_provider_rejected");
-  assertEquals(
-    outcome.body.detail,
-    "infobip 400: invalid destination address",
-  );
+  assertEquals(outcome.body.detail, "sms_provider_rejected");
+  assertEquals(outcome.reason, "sms_provider_rejected");
 });
 
-Deno.test("the answer never repeats the credential", async () => {
+Deno.test("the answer never exposes provider details or credentials", async () => {
   const body = hookBody();
   const deps = makeDeps({
-    result: { ok: false, error: "infobip 401: unauthorized" },
+    result: {
+      ok: false,
+      error: "infobip 400: invalid destination for 966501234567",
+    },
   });
   const response = await handleSmsRequest(
     new Request(HOOK_URL, {
@@ -383,6 +384,30 @@ Deno.test("the answer never repeats the credential", async () => {
   const text = await response.text();
   assertEquals(response.status, 502);
   assertEquals(text.includes("infobip-key"), false);
+  assertEquals(text.includes("966501234567"), false);
+  assertEquals(text.includes("invalid destination"), false);
+});
+
+Deno.test("transport exceptions return a stable failure category", async () => {
+  const body = hookBody();
+  const deps = makeDeps();
+  deps.send = async () => {
+    throw new Error("request https://private.example/966501234567 failed");
+  };
+  const response = await handleSmsRequest(
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
+    deps,
+  );
+  const text = await response.text();
+
+  assertEquals(response.status, 502);
+  assertEquals(text.includes("provider_transport_failure"), true);
+  assertEquals(text.includes("private.example"), false);
+  assertEquals(text.includes("966501234567"), false);
 });
 
 // --- the Infobip client ------------------------------------------------------

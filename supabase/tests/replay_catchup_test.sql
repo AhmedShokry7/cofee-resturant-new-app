@@ -115,6 +115,19 @@ begin
   end;
 end $$;
 
+-- The clean-install chain deliberately leaves demo branches and products
+-- absent. Build the smallest synthetic pair needed by the stock fixture.
+insert into core.branches (id, brand_id, code, name_ar, name_en, address, is_active, settings)
+values ('f1000000-0000-4000-8000-000000000001',
+        '00000000-0000-4000-8000-000000000001', 'REPLAY-CATCHUP',
+        'فرع اختبار السلسلة', 'Replay Catchup Branch', 'synthetic fixture', true, '{}'::jsonb);
+
+insert into catalog.products (id, category_id, sku, slug, name_ar, name_en, base_price, is_active)
+select 'f2000000-0000-4000-8000-000000000001', c.id, 'REPLAY-CATCHUP-P1',
+       'replay-catchup-product', 'منتج اختبار السلسلة', 'Replay Catchup Product', 1.00, true
+  from catalog.categories c
+ where c.slug = 'replay-catchup-slug';
+
 -- ---------------------------------------------------------------------------
 -- 4. Stock rows use the sentinel variant key (the 012b effect).  A
 --    from-scratch chain still has the option_values foreign key here, so the

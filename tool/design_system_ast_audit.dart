@@ -41,15 +41,18 @@ class _Finding {
     this.category,
     this.path,
     this.line,
+    this.offset,
     this.symbol,
     this.value,
     this.evidence,
     this.confidence,
   );
   final String category, path, symbol, value, evidence, confidence;
-  final int line;
+  final int line, offset;
   Map<String, Object?> json() => {
-    'id': 'A${category}_${line}_$symbol',
+    // Multiple constructs can share a source line and widget class. Include
+    // the AST node offset so findings remain uniquely addressable and stable.
+    'id': 'A${category}_${line}_${symbol}_$offset',
     'file': path,
     'line': line,
     'screen_or_component': symbol,
@@ -108,6 +111,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         category,
         path,
         line(n),
+        n.offset,
         symbol ?? activeClass,
         value,
         n.toSource().replaceAll('\n', ' ').trim(),
@@ -174,10 +178,11 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'navigation implementations',
       _ => '',
     };
-    if (type.isNotEmpty)
+    if (type.isNotEmpty) {
       widgets.add(
         _WidgetInfo(name, path, line(node), type, 'widget class declaration'),
       );
+    }
     super.visitClassDeclaration(node);
     classes.removeLast();
   }
@@ -193,7 +198,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
       final key = '$prefix.$name';
       tokenUses[key] = (tokenUses[key] ?? 0) + 1;
     }
-    if (prefix == 'Curves')
+    if (prefix == 'Curves') {
       motions.add({
         'file': path,
         'line': line(node),
@@ -202,7 +207,8 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'value': node.toSource(),
         'tokenized': true,
       });
-    if (prefix == 'MotionTokens')
+    }
+    if (prefix == 'MotionTokens') {
       motions.add({
         'file': path,
         'line': line(node),
@@ -211,8 +217,10 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'value': node.toSource(),
         'tokenized': true,
       });
-    if (prefix == 'TextDirection' && ['ltr', 'rtl'].contains(name))
+    }
+    if (prefix == 'TextDirection' && ['ltr', 'rtl'].contains(name)) {
       add('fixed text direction', node, node.toSource(), confidence: 'low');
+    }
     super.visitPrefixedIdentifier(node);
   }
 
@@ -228,12 +236,13 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         )
         .join(', ');
 
-    if (bare == 'Color' && type == 'Color')
+    if (bare == 'Color' && type == 'Color') {
       add(
         'inline color',
         node,
-        type + '(' + arguments(args).map(resolve).join(',') + ')',
+        '$type(${arguments(args).map(resolve).join(',')})',
       );
+    }
     if (bare == 'TextStyle') {
       for (final key in [
         'fontSize',
@@ -246,12 +255,13 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'fontStyle',
       ]) {
         final value = namedArg(args, key);
-        if (value != null)
+        if (value != null) {
           add(
             'semantic typography / inline TextStyle',
             value,
             '$key: ${resolve(value).isNotEmpty ? resolve(value) : value.toSource()}',
           );
+        }
       }
     }
     if (bare == 'BoxShadow') add('runtime shadow', node, namedValues);
@@ -278,20 +288,23 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
               : size.toSource()}',
         ),
       );
-      if (size is IntegerLiteral || size is DoubleLiteral)
+      if (size is IntegerLiteral || size is DoubleLiteral) {
         add('icon size literal', size as AstNode, resolve(size));
+      }
     }
     if (bare == 'Opacity' || bare == 'AnimatedOpacity') {
       final opacity = namedArg(args, 'opacity');
-      if (opacity != null)
+      if (opacity != null) {
         add(
           'opacity',
           opacity,
           resolve(opacity).isNotEmpty ? resolve(opacity) : opacity.toSource(),
         );
+      }
     }
-    if (bare == 'Theme' || bare == 'ThemeData')
+    if (bare == 'Theme' || bare == 'ThemeData') {
       add('local theme override', node, type);
+    }
     if (['Text', 'SelectableText'].contains(bare) &&
         arguments(args).isNotEmpty &&
         arguments(args).first is StringLiteral) {
@@ -306,15 +319,17 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
     if (bare == 'TextField' ||
         bare == 'TextFormField' ||
         bare.contains('TextField') ||
-        bare.contains('TextFormField'))
+        bare.contains('TextFormField')) {
       widgets.add(
         _WidgetInfo(bare, path, line(node), 'text field implementations', type),
       );
-    if (bare.contains('Button') || bare == 'CustomBtn')
+    }
+    if (bare.contains('Button') || bare == 'CustomBtn') {
       widgets.add(
         _WidgetInfo(bare, path, line(node), 'button implementations', type),
       );
-    if (bare.endsWith('Card') || bare.endsWith('Tile'))
+    }
+    if (bare.endsWith('Card') || bare.endsWith('Tile')) {
       widgets.add(
         _WidgetInfo(
           bare,
@@ -324,31 +339,35 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
           type,
         ),
       );
+    }
     if (bare.contains('ProgressIndicator') ||
         bare.contains('Shimmer') ||
-        bare.contains('Skeleton'))
+        bare.contains('Skeleton')) {
       widgets.add(
         _WidgetInfo(bare, path, line(node), 'loading implementations', type),
       );
+    }
     if (bare.contains('Navigation') ||
         bare == 'BottomNavigationBar' ||
         bare == 'PrimaryBottomBar' ||
-        bare == 'TabBar')
+        bare == 'TabBar') {
       widgets.add(
         _WidgetInfo(bare, path, line(node), 'navigation implementations', type),
       );
+    }
 
     if (type.endsWith('.asset') ||
         bare == 'AssetImage' ||
         bare == 'ExactAssetImage') {
       final pathArg = _firstOrNull(arguments(args));
-      if (pathArg != null)
+      if (pathArg != null) {
         add(
           'asset path',
           pathArg,
           resolve(pathArg).isNotEmpty ? resolve(pathArg) : pathArg.toSource(),
           confidence: pathArg is StringLiteral ? 'high' : 'medium',
         );
+      }
     }
     if (bare == 'Duration') {
       final namedParent = node.parent is NamedArgument
@@ -380,12 +399,13 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'aspectRatio',
       ]) {
         final value = namedArg(args, key);
-        if (value != null)
+        if (value != null) {
           dims.add(
             '$key: ${resolve(value).isNotEmpty ? resolve(value) : value.toSource()}',
           );
+        }
       }
-      if (dims.isNotEmpty)
+      if (dims.isNotEmpty) {
         responsive.add({
           'file': path,
           'line': line(node),
@@ -400,8 +420,9 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
                 v.contains('responsive'),
           ),
         });
+      }
     }
-    if (bare == 'LayoutBuilder')
+    if (bare == 'LayoutBuilder') {
       responsive.add({
         'file': path,
         'line': line(node),
@@ -410,13 +431,14 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'dimensions': ['constraints from parent'],
         'dynamic': true,
       });
+    }
     super.visitInstanceCreationExpression(node);
   }
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
     final method = node.methodName.name, target = node.target?.toSource() ?? '';
-    if (method == 'of' && target == 'Theme')
+    if (method == 'of' && target == 'Theme') {
       themeReads.add({
         'file': path,
         'line': line(node),
@@ -424,14 +446,6 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'read': node.toSource(),
         'inheritance': 'Theme.of(context) inherited value; runtime value depends on ancestor ThemeData',
       });
-    if ((method == 'circular' &&
-            (target.contains('BorderRadius') || target.contains('Radius'))) ||
-        (method == 'all' && target.contains('BorderRadius'))) {
-      final first = _firstOrNull(
-        node.argumentList.arguments.map((a) => a.argumentExpression),
-      );
-      if (first != null && (first is IntegerLiteral || first is DoubleLiteral))
-        add('radius literal', first, first.toSource());
     }
     if (method == 'copyWith') {
       for (final key in [
@@ -445,24 +459,26 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
         'fontStyle',
       ]) {
         final value = namedArg(node.argumentList, key);
-        if (value != null)
+        if (value != null) {
           add(
             'semantic typography override',
             value,
             '$key: ${resolve(value).isNotEmpty ? resolve(value) : value.toSource()}',
           );
+        }
       }
     }
     if (['withOpacity', 'withAlpha', 'withValues'].contains(method)) {
       final alpha = _firstOrNull(
         node.argumentList.arguments.map((a) => a.argumentExpression),
       );
-      if (alpha != null)
+      if (alpha != null) {
         add(
           'opacity method',
           alpha,
           '$method(${resolve(alpha).isNotEmpty ? resolve(alpha) : alpha.toSource()})',
         );
+      }
     }
     if (method == 'of' && target == 'MediaQuery' ||
         method == 'sizeOf' && target == 'MediaQuery') {
@@ -478,7 +494,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
     if (method == 'styleFrom' ||
         method == 'copyWith' &&
             (target.contains('ButtonStyle') ||
-                target.contains('InputDecoration')))
+                target.contains('InputDecoration'))) {
       widgets.add(
         _WidgetInfo(
           target.isEmpty ? method : target,
@@ -488,6 +504,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
           node.toSource(),
         ),
       );
+    }
     if (method == 'copyWith' &&
         (target.contains('ButtonStyle') ||
             target.contains('TextStyle') ||
@@ -509,7 +526,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
       final raw = node.argumentList.arguments
           .map((a) => a.argumentExpression)
           .where((x) => x is IntegerLiteral || x is DoubleLiteral);
-      for (final value in raw)
+      for (final value in raw) {
         add(
           target.contains('Radius')
               ? 'radius literal'
@@ -517,6 +534,7 @@ class _AuditVisitor extends RecursiveAstVisitor<void> {
           value,
           value.toSource(),
         );
+      }
     }
     super.visitMethodInvocation(node);
   }
@@ -670,8 +688,9 @@ Map<String, Object?> _collectConstants(List<File> files) {
       } else if (declaration is TopLevelVariableDeclaration &&
           declaration.variables.isConst) {
         for (final variable in declaration.variables.variables) {
-          if (variable.initializer != null)
+          if (variable.initializer != null) {
             result[variable.name.lexeme] = _eval(variable.initializer!, result);
+          }
         }
       }
     }
@@ -693,8 +712,9 @@ void _writeCsv(File file, List<Map<String, Object?>> rows) {
 }
 
 void main() {
-  if (!_lib.existsSync())
+  if (!_lib.existsSync()) {
     throw StateError('Expected customer lib/ at ${_lib.path}');
+  }
   final files = _dartFiles(_lib);
   final constants = _collectConstants(files);
   final tokenUses = <String, int>{};
@@ -782,7 +802,7 @@ void main() {
               'expression': variable.initializer?.toSource(),
               'usage_count': tokenUses[name] ?? 0,
             });
-            if (member.fields.isConst)
+            if (member.fields.isConst) {
               tokenRows.add({
                 'name': name,
                 'file': _relative(file.path),
@@ -791,6 +811,7 @@ void main() {
                 'expression': variable.initializer?.toSource(),
                 'usage_count': tokenUses[name] ?? 0,
               });
+            }
             if (className == 'AppShadows') {
               final visitor = _ShadowDefinitionVisitor(
                 file.path,
@@ -980,7 +1001,7 @@ void main() {
   };
   _out.createSync(recursive: true);
   File('${_out.path}${Platform.pathSeparator}ast-audit.json').writeAsStringSync(
-    const JsonEncoder.withIndent('  ').convert(report) + '\n',
+    '${const JsonEncoder.withIndent('  ').convert(report)}\n',
   );
   _writeCsv(
     File('${_out.path}${Platform.pathSeparator}ast-findings.csv'),
@@ -988,19 +1009,18 @@ void main() {
   );
   File('${_out.path}${Platform.pathSeparator}token-conflicts.json')
       .writeAsStringSync(
-        const JsonEncoder.withIndent('  ').convert(conflicts) + '\n',
+        '${const JsonEncoder.withIndent('  ').convert(conflicts)}\n',
       );
   File('${_out.path}${Platform.pathSeparator}component-conflicts.json')
       .writeAsStringSync(
-        const JsonEncoder.withIndent('  ').convert(componentGroups) + '\n',
+        '${const JsonEncoder.withIndent('  ').convert(componentGroups)}\n',
       );
-  File('${_out.path}${Platform.pathSeparator}motion-patterns.json')
-      .writeAsStringSync(
-        const JsonEncoder.withIndent('  ')
-                .convert({'sites': motions, 'counts': motionSummary}) +
-            '\n',
-      );
-  print(const JsonEncoder.withIndent('  ').convert(report['counts']));
+  File(
+    '${_out.path}${Platform.pathSeparator}motion-patterns.json',
+  ).writeAsStringSync(
+    '${const JsonEncoder.withIndent('  ').convert({'sites': motions, 'counts': motionSummary})}\n',
+  );
+  stdout.writeln(const JsonEncoder.withIndent('  ').convert(report['counts']));
 }
 
 String _themeFamily(String className) {
@@ -1009,8 +1029,9 @@ String _themeFamily(String className) {
   if (className.startsWith('AppFont') ||
       className.startsWith('AppText') ||
       className.startsWith('AppLetter') ||
-      className == 'AppFonts')
+      className == 'AppFonts') {
     return 'typography';
+  }
   if (className == 'MotionTokens') return 'motion';
   return 'layout and component dimensions';
 }

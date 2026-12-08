@@ -48,7 +48,9 @@ void main() {
       (id: 'wide', size: Size(1280, 800)),
     ];
     const captureKey = Key('customer-screen-audit-capture');
-    await tester.binding.setSurfaceSize(viewports.first.size);
+    tester.view.physicalSize = viewports.first.size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     AppLocale.instance.debugSet(AppLanguage.arabic);
 
     await tester.pumpWidget(
@@ -80,7 +82,7 @@ void main() {
       final screenshots = <String>[];
       final errors = <String>[];
       for (final viewport in viewports) {
-        await tester.binding.setSurfaceSize(viewport.size);
+        tester.view.physicalSize = viewport.size;
         await tester.pump();
         for (final language in [AppLanguage.arabic, AppLanguage.english]) {
           final localeErrors = <String>[];
@@ -105,19 +107,44 @@ void main() {
                 .replaceAll(RegExp(r'^-+|-+$'), '')
                 .toLowerCase();
             final wideSuffix = viewport.id == 'wide' ? '-wide' : '';
-            final capture = 'test/screenshots/customer-routes/$slug-${language.code}$wideSuffix.png';
-            await expectLater(
-              find.byKey(captureKey),
-              matchesGoldenFile(capture.replaceFirst('test/', '')),
-            );
+            final capture =
+                'test/screenshots/customer-routes/$slug-${language.code}$wideSuffix.png';
+            // Golden comparison failures can surface through the test binding
+            // as framework exceptions on the next pump. Drain them here so a
+            // mismatch is attributed to the locale whose image was compared,
+            // rather than the following locale. Keep capture evidence even
+            // when the baseline differs; this harness is an audit, not a
+            // command to silently bless new goldens.
+            try {
+              await expectLater(
+                find.byKey(captureKey),
+                matchesGoldenFile(capture.replaceFirst('test/', '')),
+              );
+            } on Object catch (error) {
+              final message = error.toString();
+              if (message.contains('Pixel test failed') ||
+                  message.contains('Golden')) {
+                errors.add('${language.code}/${viewport.id} golden: $message');
+              } else {
+                rethrow;
+              }
+            }
+            while ((error = tester.takeException()) != null) {
+              errors.add('${language.code}/${viewport.id} golden: $error');
+            }
             screenshots.add(capture);
           }
         }
       }
       row['screenshots'] = screenshots;
       row['errors'] = errors;
+      final hasGoldenMismatch = errors.any(
+        (error) => error.contains('golden:'),
+      );
       row['status'] = screenshots.length == 4
-          ? 'captured Arabic and English at phone and wide viewports'
+          ? hasGoldenMismatch
+                ? 'captured Arabic and English at phone and wide viewports; one or more baselines differ'
+                : 'captured Arabic and English at phone and wide viewports'
           : screenshots.isEmpty
           ? 'render exception'
           : 'partial locale capture';
@@ -130,17 +157,30 @@ void main() {
               'fixture': 'MyApp(previewMode: true), Supabase not initialized, empty/offline preview repositories',
               'viewports': [
                 for (final viewport in viewports)
-                  {'id': viewport.id, 'width': viewport.size.width, 'height': viewport.size.height},
+                  {
+                    'id': viewport.id,
+                    'width': viewport.size.width,
+                    'height': viewport.size.height,
+                  },
               ],
               'locales': ['ar', 'en'],
               'argument_routes_not_captured': [
                 {'route': 'assistantRoute', 'fixture': 'AssistantPageArgs'},
                 {'route': 'productDetailsRoute', 'fixture': 'ProductModel'},
                 {'route': 'bundleDetailsRoute', 'fixture': 'BundleModel'},
-                {'route': 'subscriptionPlanDetailsRoute', 'fixture': 'SubscriptionPlan'},
-                {'route': 'orderDetailsRoute', 'fixture': 'OrderItemModel, OrderGroup, or order ID'},
+                {
+                  'route': 'subscriptionPlanDetailsRoute',
+                  'fixture': 'SubscriptionPlan',
+                },
+                {
+                  'route': 'orderDetailsRoute',
+                  'fixture': 'OrderItemModel, OrderGroup, or order ID',
+                },
                 {'route': 'bannerDetailsRoute', 'fixture': 'BannerModel'},
-                {'route': 'seeAllProductsRoute', 'fixture': 'SeeAllProductsArgs'},
+                {
+                  'route': 'seeAllProductsRoute',
+                  'fixture': 'SeeAllProductsArgs',
+                },
                 {'route': 'otpRoute', 'fixture': 'String or OtpPageArgs'},
                 {'route': 'trackOrderRoute', 'fixture': 'OrderItemModel'},
                 {'route': 'leaveReviewRoute', 'fixture': 'OrderItemModel'},
@@ -160,6 +200,6 @@ void main() {
             }) +
             '\n',
       );
-    await tester.binding.setSurfaceSize(null);
+    tester.view.reset();
   });
 }

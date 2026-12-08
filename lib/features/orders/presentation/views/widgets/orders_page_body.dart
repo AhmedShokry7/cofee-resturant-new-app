@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/auth/presentation/views/auth_page.dart';
 import 'package:new_coffee/features/orders/presentation/manager/orders/orders_cubit.dart';
@@ -57,9 +58,16 @@ class OrdersPageBody extends StatelessWidget {
                   child: ListView.builder(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: AppLayout.pageBody,
-                    itemCount: orders.length,
-                    itemBuilder: (context, index) =>
-                        OrderCard(order: orders[index]),
+                    itemCount: orders.length + (state.error == null ? 0 : 1),
+                    itemBuilder: (context, index) {
+                      if (state.error != null && index == 0) {
+                        return _StaleOrdersNotice(
+                          onRetry: () => context.read<OrdersCubit>().refresh(),
+                        );
+                      }
+                      final orderIndex = index - (state.error == null ? 0 : 1);
+                      return OrderCard(order: orders[orderIndex]);
+                    },
                   ),
                 ),
               );
@@ -69,6 +77,37 @@ class OrdersPageBody extends StatelessWidget {
       ],
     );
   }
+}
+
+class _StaleOrdersNotice extends StatelessWidget {
+  const _StaleOrdersNotice({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: AppSpacing.md),
+      padding: EdgeInsetsDirectional.only(
+        start: AppSpacing.md,
+        end: AppSpacing.sm,
+        top: AppSpacing.sm,
+        bottom: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: AppColor.errorSurface,
+        borderRadius: BorderRadius.circular(AppRadius.r12),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: Text(S.couldNotLoadOrders)),
+          CustomTextButton(onPressed: onRetry, child: Text(S.tryAgain)),
+        ],
+      ),
+    ),
+  );
 }
 
 class _SignInRequired extends StatelessWidget {

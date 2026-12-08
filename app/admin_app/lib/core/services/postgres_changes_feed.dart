@@ -31,6 +31,8 @@ class PostgresChangesFeed {
     required this.channelPrefix,
     this.client,
     this.debounceDuration = const Duration(milliseconds: 350),
+    this.channelFactory,
+    this.channelRemover,
   });
 
   /// The tables whose writes move the counter.
@@ -42,6 +44,14 @@ class PostgresChangesFeed {
   final SupabaseClient? client;
   final Duration debounceDuration;
 
+  /// Optional lifecycle hooks for transports and deterministic tests.
+  @visibleForTesting
+  final RealtimeChannel Function(SupabaseClient client, String name)?
+  channelFactory;
+  @visibleForTesting
+  final Future<void> Function(SupabaseClient client, RealtimeChannel channel)?
+  channelRemover;
+
   RealtimeChannel? _channel;
   SupabaseClient? _activeClient;
   Timer? _debounce;
@@ -51,6 +61,7 @@ class PostgresChangesFeed {
   int _attempt = 0;
   int _channelSeq = 0;
   bool _disposed = false;
+  bool _reconnecting = false;
 
   bool get isActive => _channel != null;
 
@@ -61,6 +72,7 @@ class PostgresChangesFeed {
     _activeClient = client ?? SupabaseService.client;
     _attempt = 0;
     _reportStatus(RealtimeFeedStatus.connecting);
+    if (_reconnecting) return;
     _open();
   }
 
@@ -69,7 +81,10 @@ class PostgresChangesFeed {
     final onChanged = _onChanged;
     if (_disposed || client == null || onChanged == null) return;
 
-    var channel = client.channel('$channelPrefix:${_channelSeq++}');
+    final channelName = '$channelPrefix:${_channelSeq++}';
+    var channel =
+        channelFactory?.call(client, channelName) ??
+        client.channel(channelName);
     for (final table in tables) {
       channel = channel.onPostgresChanges(
         event: PostgresChangeEvent.all,
@@ -115,20 +130,30 @@ class PostgresChangesFeed {
 
   Future<void> _reconnect() async {
     _retry = null;
-    if (_disposed || _onChanged == null) return;
+    if (_disposed || _onChanged == null || _reconnecting) return;
 
+    _reconnecting = true;
     final oldChannel = _channel;
     final client = _activeClient;
     _channel = null;
-    if (oldChannel != null && client != null) {
-      try {
-        await client.removeChannel(oldChannel);
-      } catch (_) {
-        // The socket may already be gone; opening a channel reconnects it.
+    try {
+      if (oldChannel != null && client != null) {
+        try {
+          final remove = channelRemover;
+          if (remove != null) {
+            await remove(client, oldChannel);
+          } else {
+            await client.removeChannel(oldChannel);
+          }
+        } catch (_) {
+          // The socket may already be gone; opening a channel reconnects it.
+        }
       }
+      if (_disposed) return;
+      _open();
+    } finally {
+      _reconnecting = false;
     }
-    if (_disposed) return;
-    _open();
   }
 
   void _notify() {
@@ -156,7 +181,12 @@ class PostgresChangesFeed {
     _activeClient = null;
     if (channel != null && client != null) {
       try {
-        await client.removeChannel(channel);
+        final remove = channelRemover;
+        if (remove != null) {
+          await remove(client, channel);
+        } else {
+          await client.removeChannel(channel);
+        }
       } catch (_) {
         // Closing a dead socket is not an error worth surfacing.
       }

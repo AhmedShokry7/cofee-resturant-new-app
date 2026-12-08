@@ -31,15 +31,28 @@ class ProductOptionValueRow extends StatefulWidget {
 }
 
 class _ProductOptionValueRowState extends State<ProductOptionValueRow> {
+  late TextEditingController _controller;
+
   @override
   void initState() {
     super.initState();
-    widget.controller.addListener(_onTyped);
+    _controller = widget.controller;
+    _controller.addListener(_onTyped);
+  }
+
+  @override
+  void didUpdateWidget(covariant ProductOptionValueRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller)) {
+      _controller.removeListener(_onTyped);
+      _controller = widget.controller;
+      _controller.addListener(_onTyped);
+    }
   }
 
   @override
   void dispose() {
-    widget.controller.removeListener(_onTyped);
+    _controller.removeListener(_onTyped);
     super.dispose();
   }
 
