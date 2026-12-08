@@ -21,7 +21,7 @@ class HomeSearchBar extends StatelessWidget {
       button: true,
       label: S.searchHint,
       child: Material(
-        color: SearchPill.fill(),
+        color: SearchPill.fill(context),
         shape: SearchPill.shape(),
         child: InkWell(
           splashColor: AppColor.transparent,
@@ -35,7 +35,7 @@ class HomeSearchBar extends StatelessWidget {
             padding: SearchPill.padding(),
             child: Row(
               children: [
-                SearchPill.icon(),
+                SearchPill.icon(context),
                 SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
