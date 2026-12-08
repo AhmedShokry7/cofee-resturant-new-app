@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -238,7 +239,7 @@ class _DetailsSheet extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppFonts.regular14(context)
-                        .copyWith(color: AppColor.greyColor),
+                        .copyWith(color: context.customerOnSurfaceVariant),
                   ),
                 ),
                 SizedBox(width: AppSizes.px12),
@@ -262,16 +263,16 @@ class _DetailsSheet extends StatelessWidget {
                     PriceLabel(
                       amount: cubit.unitPrice,
                       style: AppFonts.semiBold18(context)
-                          .copyWith(color: AppColor.primaryColor),
+                          .copyWith(color: context.customerPrimary),
                       iconSize: AppSizes.px18,
-                      iconColor: AppColor.primaryColor,
+                      iconColor: context.customerPrimary,
                     ),
                     if (cubit.hasDiscount) ...[
                       SizedBox(height: AppSpacing.xxs),
                       Text(
                         Formatters.amount(cubit.regularPrice!),
                         style: AppFonts.regular12(context).copyWith(
-                          color: AppColor.greyColor,
+                          color: context.customerOnSurfaceVariant,
                           decoration: TextDecoration.lineThrough,
                         ),
                       ),
@@ -321,7 +322,7 @@ class _DetailsSheet extends StatelessWidget {
                 Icon(
                   AppIcons.hot,
                   size: AppSizes.px18,
-                  color: AppColor.greyColor,
+                  color: context.customerOnSurfaceVariant,
                 ),
                 SizedBox(width: AppSpacing.xs),
                 // الجملة العربية أطول من المتاح، وبلا Flexible يفرز هذا السطر
@@ -332,7 +333,7 @@ class _DetailsSheet extends StatelessWidget {
                         ? S.caloriesUnavailable
                         : S.caloriesValue(product.calories!),
                     style: AppFonts.regular14(context)
-                        .copyWith(color: AppColor.greyColor),
+                        .copyWith(color: context.customerOnSurfaceVariant),
                   ),
                 ),
               ],
@@ -454,7 +455,7 @@ class _ModernProductHeading extends StatelessWidget {
           vertical: AppSpacing.md,
         ),
         decoration: BoxDecoration(
-          color: AppColor.primaryColor,
+          color: context.customerPrimary,
           borderRadius: BorderRadius.circular(AppRadius.r18),
         ),
         child: Row(
@@ -463,7 +464,7 @@ class _ModernProductHeading extends StatelessWidget {
             Text(
               S.priceLabel,
               style: AppFonts.medium14(context)
-                  .copyWith(color: AppColor.whiteColor),
+                  .copyWith(color: context.customerOnPrimary),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -471,15 +472,15 @@ class _ModernProductHeading extends StatelessWidget {
                 PriceLabel(
                   amount: price,
                   style: AppFonts.semiBold20(context)
-                      .copyWith(color: AppColor.whiteColor),
+                      .copyWith(color: context.customerOnPrimary),
                   iconSize: AppSizes.px18,
-                  iconColor: AppColor.whiteColor,
+                  iconColor: context.customerOnPrimary,
                 ),
                 if (regularPrice != null)
                   Text(
                     Formatters.amount(regularPrice!),
                     style: AppFonts.regular12(context).copyWith(
-                      color: AppColor.whiteMuted,
+                      color: context.customerOnPrimary.withValues(alpha: AppOpacity.secondaryOnBrand),
                       decoration: TextDecoration.lineThrough,
                     ),
                   ),
@@ -502,7 +503,7 @@ class _UnavailableBanner extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColor.errorColor.withValues(alpha: 0.1),
+        color: context.customerError.withValues(alpha: AppOpacity.tintedSurface),
         borderRadius: BorderRadius.circular(AppRadius.r10),
       ),
       child: Row(
@@ -510,14 +511,14 @@ class _UnavailableBanner extends StatelessWidget {
           Icon(
             AppIcons.information,
             size: AppSizes.px18,
-            color: AppColor.errorColor,
+            color: context.customerError,
           ),
           SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               reason ?? S.unavailableNow,
               style: AppFonts.medium14(context)
-                  .copyWith(color: AppColor.errorColor),
+                  .copyWith(color: context.customerError),
             ),
           ),
         ],
@@ -556,7 +557,7 @@ class _OptionGroupSection extends StatelessWidget {
             child: Text(
               S.required,
               style: AppFonts.regular12(context)
-                  .copyWith(color: AppColor.greyColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             ),
           )
         else
@@ -659,11 +660,13 @@ class _ValueChip extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: selected
-                ? AppColor.primaryColor.withValues(alpha: 0.1)
+                ? context.customerPrimary.withValues(
+                    alpha: AppOpacity.tintedSurface,
+                  )
                 : surface,
             borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
             border: Border.all(
-              color: selected ? AppColor.primaryColor : AppColor.borderColor,
+              color: selected ? context.customerPrimary : AppColor.borderColor,
               width: selected ? 1.5 : 1,
             ),
           ),
@@ -676,8 +679,8 @@ class _ValueChip extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: AppFonts.medium14(context).copyWith(
                   color: selected
-                      ? AppColor.primaryColor
-                      : AppColor.textPrimary,
+                      ? context.customerPrimary
+                      : context.customerOnSurface,
                 ),
               ),
               if (hintAmount != null)
@@ -686,13 +689,13 @@ class _ValueChip extends StatelessWidget {
                   prefix: '+',
                   style: AppFonts.regular12(context).copyWith(
                     color: selected
-                        ? AppColor.primaryColor
-                        : AppColor.greyColor,
+                        ? context.customerPrimary
+                        : context.customerOnSurfaceVariant,
                   ),
                   iconSize: 12,
                   iconColor: selected
-                      ? AppColor.primaryColor
-                      : AppColor.greyColor,
+                      ? context.customerPrimary
+                      : context.customerOnSurfaceVariant,
                 ),
             ],
           ),
@@ -732,7 +735,7 @@ class _ValueTile extends StatelessWidget {
             color: AppColor.cardSurface,
             borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
             border: Border.all(
-              color: selected ? AppColor.primaryColor : AppColor.borderColor,
+              color: selected ? context.customerPrimary : AppColor.borderColor,
               width: selected ? 1.5 : 1,
             ),
           ),
@@ -743,13 +746,13 @@ class _ValueTile extends StatelessWidget {
                 width: AppSizes.px22,
                 decoration: BoxDecoration(
                   color: selected
-                      ? AppColor.primaryColor
+                      ? context.customerPrimary
                       : AppColor.transparent,
                   borderRadius: BorderRadius.circular(AppRadius.r6),
                   border: Border.all(
                     color: selected
-                        ? AppColor.primaryColor
-                        : AppColor.greyColor,
+                        ? context.customerPrimary
+                        : context.customerOnSurfaceVariant,
                   ),
                 ),
                 child: selected
@@ -767,9 +770,9 @@ class _ValueTile extends StatelessWidget {
                   amount: hint!,
                   prefix: '+',
                   style: AppFonts.semiBold14(context)
-                      .copyWith(color: AppColor.primaryColor),
+                      .copyWith(color: context.customerPrimary),
                   iconSize: 13,
-                  iconColor: AppColor.primaryColor,
+                  iconColor: context.customerPrimary,
                 ),
             ],
           ),

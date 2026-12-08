@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -162,8 +163,13 @@ class _DesignText extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = section.localizedText('text');
     if (text == null || text.isEmpty) return const SizedBox.shrink();
-    final size = section.numberProperty('size') ?? AppFontSizes.size14;
-    final color = _hexColor(section.property('color')) ?? AppColor.textPrimary;
+    final size =
+        AppTypographyConstraints.fontSize(section.numberProperty('size')) ??
+        AppFontSizes.size14;
+    final color = context.readableForeground(
+      _hexColor(section.property('color')) ?? context.customerOnSurface,
+      Theme.of(context).scaffoldBackgroundColor,
+    );
     return Text(
       text,
       textAlign: _textAlign(section.property('alignment')),
@@ -174,8 +180,14 @@ class _DesignText extends StatelessWidget {
         fontSize: size,
         fontWeight: _weight(section.property('weight')),
         color: color,
-        letterSpacing: section.numberProperty('letterSpacing'),
-        height: section.numberProperty('lineHeight') ?? AppTextHeights.body,
+        letterSpacing: AppTypographyConstraints.letterSpacing(
+          section.numberProperty('letterSpacing'),
+        ),
+        height:
+            AppTypographyConstraints.lineHeight(
+              section.numberProperty('lineHeight'),
+            ) ??
+            AppTextHeights.body,
       ),
     );
   }
@@ -196,7 +208,9 @@ class _DesignHeading extends StatelessWidget {
     final linkLabel = section.localizedText('linkLabel');
     // titleSize يُحترم عبر نمط العنوان نفسه لا بمخالفة النظام: نمط
     // عناوين الأقسام مع تعديل الحجم وحده إن طلبه الموظف.
-    final titleSize = section.numberProperty('titleSize');
+    final titleSize = AppTypographyConstraints.fontSize(
+      section.numberProperty('titleSize'),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -217,7 +231,7 @@ class _DesignHeading extends StatelessWidget {
           Text(
             subtitle,
             style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.textSecondary),
+                .copyWith(color: context.customerOnSurfaceVariant),
           ),
         ],
       ],
@@ -241,12 +255,18 @@ class _DesignButton extends StatelessWidget {
     // Older button documents stored the former hard-coded green as a default.
     // Treat that legacy value as unset so the published brand color takes over.
     final background = savedBackground?.toARGB32() == 0xFF2E7D32
-        ? AppColor.primaryColor
-        : savedBackground ?? AppColor.primaryColor;
+        ? context.customerPrimary
+        : savedBackground ?? context.customerPrimary;
     // الزر بأسلوب نصّ يرسم بمنتظم نصّ الشاشة لا بلون نصّ أبيض على شفاف.
-    final foreground =
-        _hexColor(section.property('textColor')) ??
-        (style == 'primary' ? AppColor.whiteColor : AppColor.textPrimary);
+    final foreground = context.readableForeground(
+      _hexColor(section.property('textColor')) ??
+          (style == 'primary'
+              ? context.customerOnPrimary
+              : context.customerOnSurface),
+      style == 'primary'
+          ? background
+          : Theme.of(context).scaffoldBackgroundColor,
+    );
     final radius = _radius(section.property('borderRadius'));
     return Material(
       color: style == 'primary' ? background : AppColor.transparent,
@@ -270,10 +290,15 @@ class _DesignButton extends StatelessWidget {
             child: Text(
               label,
               style: AppFonts.medium14(context).copyWith(
-                fontSize: section.numberProperty('fontSize'),
-                color: style == 'primary'
-                    ? foreground
-                    : (style == 'outline' ? background : foreground),
+                fontSize: AppTypographyConstraints.fontSize(
+                  section.numberProperty('fontSize'),
+                ),
+                color: context.readableForeground(
+                  style == 'outline' ? background : foreground,
+                  style == 'primary'
+                      ? background
+                      : Theme.of(context).scaffoldBackgroundColor,
+                ),
               ),
             ),
           ),

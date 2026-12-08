@@ -1,3 +1,5 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -30,7 +32,7 @@ class AssistantMessageBubble extends StatelessWidget {
       child: Text(
         message.text,
         style: isUser
-            ? AppFonts.regular14(context).copyWith(color: AppColor.whiteColor)
+            ? AppFonts.regular14(context).copyWith(color: context.customerOnPrimary)
             : AppFonts.regular14(context),
       ),
     );
@@ -111,7 +113,7 @@ class _AssistantTypingBubbleState extends State<AssistantTypingBubble>
                       width: AppSizes.px4,
                       height: AppSizes.px4,
                       decoration: BoxDecoration(
-                        color: AppColor.primaryColor,
+                        color: context.customerPrimary,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -165,7 +167,7 @@ class _AssistantBubbleShell extends StatelessWidget {
       vertical: AppSpacing.sm,
     ),
     decoration: BoxDecoration(
-      color: isUser ? AppColor.primaryColor : AppColor.cardSurface,
+      color: isUser ? context.customerPrimary : AppColor.cardSurface,
       borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
       border: isUser ? null : Border.all(color: AppColor.borderColor),
     ),

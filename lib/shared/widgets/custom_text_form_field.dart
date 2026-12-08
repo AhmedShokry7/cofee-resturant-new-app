@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/motion_tokens.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -113,8 +114,21 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final modern = theme.extension<AppThemeSettings>()?.isModern ?? false;
+    final semantic = theme.extension<AppSemanticColors>();
+    final focusColor = modern
+        ? (semantic?.focus ?? scheme.primary)
+        : AppColor.secondryColor;
+    final textColor = modern ? scheme.onSurface : AppColor.inputTextColor;
+    final hintColor = modern
+        ? scheme.onSurfaceVariant
+        : AppColor.inputTextColor;
     final borderColor = _isFocused
-        ? AppColor.secondryColor
+        ? focusColor
+        : modern
+        ? scheme.outlineVariant
         : AppColor.borderColor;
 
     return Padding(
@@ -132,7 +146,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
               child: Text(
                 widget.label!,
                 style: AppFonts.semiBold14(context)
-                    .copyWith(color: AppColor.inputTextColor),
+                    .copyWith(color: context.customerOnSurfaceVariant),
               ),
             ),
           ],
@@ -143,9 +157,9 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
               color: !widget.showFocusTint
                   ? AppColor.transparent
                   : _isFocused
-                  ? AppColor.secondryColor.withValues(
-                      alpha: AppShadows.focusTint,
-                    )
+                  ? Color.lerp(scheme.surface, focusColor, AppOpacity.focusTint)
+                  : modern
+                  ? scheme.surface
                   : AppColor.cardSurface,
               borderRadius: BorderRadius.circular(_fieldRadius),
             ),
@@ -167,23 +181,26 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
                 validator: widget.validator,
                 onSaved: widget.onSaved,
                 onChanged: widget.onChanged,
-                cursorColor: AppColor.secondryColor,
-                style: AppFonts.semiBold16(context)
-                    .copyWith(color: AppColor.inputTextColor),
+                cursorColor: focusColor,
+                style: modern
+                    ? theme.textTheme.bodyLarge?.copyWith(color: textColor)
+                    : AppFonts.semiBold16(context).copyWith(color: textColor),
                 decoration: InputDecoration(
                   hintText: widget.hint,
                   helperText: widget.helper,
                   helperMaxLines: _helperMaxLines,
-                  helperStyle: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.inputTextColor),
-                  hintStyle: AppFonts.semiBold14(context)
-                      .copyWith(color: AppColor.inputTextColor),
-                  prefixIcon: _buildPrefixIcon(),
+                  helperStyle: modern
+                      ? theme.textTheme.bodySmall?.copyWith(color: hintColor)
+                      : AppFonts.regular12(context).copyWith(color: hintColor),
+                  hintStyle: modern
+                      ? theme.textTheme.bodyMedium?.copyWith(color: hintColor)
+                      : AppFonts.semiBold14(context).copyWith(color: hintColor),
+                  prefixIcon: _buildPrefixIcon(context, focusColor, hintColor),
                   prefixIconConstraints: const BoxConstraints(
                     minWidth: AppSpacing.xxxl,
                     minHeight: AppSpacing.xxxl,
                   ),
-                  suffixIcon: _buildSuffixIcon(),
+                  suffixIcon: _buildSuffixIcon(context, hintColor),
                   contentPadding: EdgeInsets.symmetric(
                     horizontal: AppSizes.px18,
                     vertical: widget.padding ?? AppSpacing.lg,
@@ -194,16 +211,16 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
                   border: _buildBorder(),
                   enabledBorder: _buildBorder(color: borderColor),
                   focusedBorder: _buildBorder(
-                    color: AppColor.secondryColor,
+                    color: focusColor,
                     width: AppDimensions.fieldBorderWidthActive,
                   ),
-                  errorBorder: _buildBorder(color: AppColor.errorColor),
+                  errorBorder: _buildBorder(color: context.customerError),
                   focusedErrorBorder: _buildBorder(
-                    color: AppColor.errorColor,
+                    color: context.customerError,
                     width: AppDimensions.fieldBorderWidthActive,
                   ),
                   errorStyle: AppFonts.semiBold12(context)
-                      .copyWith(color: AppColor.errorColor),
+                      .copyWith(color: context.customerError),
                 ),
               ),
             ),
@@ -217,10 +234,20 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
   ///
   /// One `IconTheme` covers both, so a screen handing in `Icon(AppIcons.mail)`
   /// cannot accidentally set its own size or its own grey.
-  Widget? _buildPrefixIcon() {
+  Widget? _buildPrefixIcon(
+    BuildContext context,
+    Color focusColor,
+    Color idleColor,
+  ) {
     // Set the color on both the glyph and its theme so custom prefix widgets
     // respond to focus along with the field border.
-    final iconColor = _isFocused ? AppColor.secondryColor : AppColor.greyColor;
+    final modern =
+        Theme.of(context).extension<AppThemeSettings>()?.isModern ?? false;
+    final iconColor = _isFocused
+        ? focusColor
+        : modern
+        ? idleColor
+        : context.customerOnSurfaceVariant;
     final leading = widget.icon == null
         ? widget.prefixIcon
         : Icon(widget.icon, color: iconColor, size: AppIconSize.field);
@@ -237,7 +264,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
     );
   }
 
-  Widget? _buildSuffixIcon() {
+  Widget? _buildSuffixIcon(BuildContext context, Color idleColor) {
     if (widget.obscureText) {
       return CustomIconButton(
         tooltip: _isObscure ? S.showPassword : S.hidePassword,
@@ -247,7 +274,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
         icon: Icon(
           _isObscure ? AppIcons.viewOff : AppIcons.view,
           size: AppIconSize.field,
-          color: AppColor.inputTextColor,
+          color: idleColor,
         ),
       );
     }
@@ -263,7 +290,11 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
       borderRadius: BorderRadius.circular(_fieldRadius),
       borderSide: BorderSide(
         width: width,
-        color: color ?? AppColor.greyColor.withValues(alpha: 0.35),
+        color:
+            color ??
+            context.customerOnSurfaceVariant.withValues(
+              alpha: AppOpacity.borderTint,
+            ),
       ),
     );
   }

@@ -1,6 +1,23 @@
 # Verification status
 
-## Completed
+## Current isolated Material 3 implementation (supersedes earlier route-skip notes below)
+
+| Check | Result |
+| --- | --- |
+| Offline Modern route matrix | All 41 registered and 10 argument-driven destinations (51 total) are rendered by the real route generator at 390 × 844 across Arabic/English and light/dark (204 combinations). All pass; route count assertions guard against exclusions. Synthetic providers are used. |
+| Address editors | Both address forms render in Arabic/English and light/dark with in-memory tiles and local place-search/geolocation fixtures (8 tests, 8 golden captures). No hosted map service is contacted. |
+| Authenticated subscriptions | Active/available, expired history, and empty states use injected preview repositories; all five tests pass. Screen no longer constructs a Supabase product-subscription repository. |
+| Responsive and large text | Home/product/checkout pass at seven widths in both locales and brightness modes; 2× text at 320 × 844 passes in all four locale/theme combinations. |
+| Foundation/accessibility/motion | Theme contract, Classic fallback, complete M3 roles/type scale, 48dp controls, readable dynamic foregrounds, quantity semantics, and reduced-motion routes pass (18 focused tests). |
+| Interactive catalog | M3 gallery dialog/bottom sheet test passes. |
+| AST governance | 525 Dart files parsed; 161 individually classified AST candidates, 247 semantic token uses, 337 widget evidence records, 146 responsive sites, and 72 motion sites. The scanner reports zero unresolved unauthorized design values and `dart run tool/design_system_ast_audit.dart --check` passes. Typography, dimensions, icons, shapes, elevation, borders, and motion are included in the generated inventories. |
+| Branch boundary | Work remains in the isolated `codex/customer-m3-standardization` worktree at the recorded baseline. No merge/publish or Admin/Supabase source edit was made in this implementation. |
+
+The route smoke state is unauthenticated by design; authenticated subscription and signed-in address form states are covered in separate local-fixture tests. These results are widget/render tests, not physical-device or screen-reader certification. Only the screenshot sets named in `VISUAL_QA_REPORT.md` have pixel evidence. AST compliance applies to the verified Customer Dart scanner scope; physical devices, assistive technology and UI/raster profiling remain deferred to integration verification.
+
+`design_published_reader_test.dart` passes and verifies Modern preset colors plus Classic reset behavior. `design_theme_contract_parity_test.dart` could not pass in this isolated checkout because it reads the Admin app package and `supabase/migrations/20261206223033_dynamic_theme_engine_v3.sql`; those sources are deliberately outside this workstream and were not changed. Full `flutter analyze` also scans the separate nested Admin workspace and reports its missing package imports; targeted analyzer invocations did not complete in this environment. Affected Customer files were compiled by the focused Flutter widget tests listed above.
+
+## Completed (inherited baseline evidence)
 
 | Check | Result |
 | --- | --- |
@@ -13,7 +30,7 @@
 | Mobile Native Design System plugin | Pinned v2.0.0 repository inspected and plugin installed. Source was staged to exclude SDK/cache folders; its model and app audit completed. Heuristic review items were not labeled confirmed defects; its 232 “screens” count is rejected because it includes components. |
 | Existing unrelated modifications | Admin assistant and Supabase working tree changes were left untouched. No backend, auth, payment or customer screen implementation was migrated. |
 
-## Not verified / blocked
+## Historical baseline limitations (current M3 coverage is in the section above)
 
 | Check | Status |
 | --- | --- |

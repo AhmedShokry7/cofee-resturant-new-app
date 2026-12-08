@@ -1,3 +1,5 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -234,7 +236,7 @@ class _AddToCartButtonVisual extends StatelessWidget {
     final BoxDecoration decoration;
     if (!enabled) {
       decoration = BoxDecoration(
-        color: AppColor.primaryColor.withValues(alpha: 0.5),
+        color: context.customerPrimary.withValues(alpha: AppOpacity.mutedIcon),
         borderRadius: _radius,
       );
     } else if (status == _AddToCartStatus.added) {

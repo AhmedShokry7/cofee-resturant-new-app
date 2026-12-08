@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/preview/preview_repositories.dart';
+import 'package:new_coffee/core/preview/preview_session_scope.dart';
 import 'package:new_coffee/features/addresses/presentation/manager/addresses/addresses_cubit.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/auth/data/repositories/resilient_auth_repository.dart';
@@ -49,6 +51,7 @@ import 'package:new_coffee/features/profile/data/repositories/profile_photo_repo
 import 'package:new_coffee/features/profile/presentation/manager/profile/profile_cubit.dart';
 import 'package:new_coffee/features/search/presentation/manager/search/search_cubit.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
+import 'package:new_coffee/features/product_subscriptions/data/repositories/product_subscription_repository.dart';
 import 'package:new_coffee/features/weather/data/repositories/weather_repository_impl.dart';
 import 'package:new_coffee/features/weather/presentation/manager/weather/weather_cubit.dart';
 
@@ -58,10 +61,24 @@ class AppProviders extends StatelessWidget {
     super.key,
     required this.child,
     this.previewMode = false,
+    this.previewCatalogRepository,
+    this.previewSubscriptionRepository,
+    this.previewProductSubscriptionReader,
+    this.previewMapTileProvider,
+    this.previewSignedIn = false,
   });
 
   final Widget child;
   final bool previewMode;
+
+  /// Synthetic catalogue used only by isolated preview/test sessions.
+  /// Production repository selection remains owned by [previewMode] and
+  /// Supabase readiness when this is null.
+  final CatalogRepository? previewCatalogRepository;
+  final SubscriptionRepository? previewSubscriptionRepository;
+  final ProductSubscriptionReader? previewProductSubscriptionReader;
+  final TileProvider? previewMapTileProvider;
+  final bool previewSignedIn;
 
   /// The one place that decides which auth implementation runs.
   ///
@@ -84,6 +101,9 @@ class AppProviders extends StatelessWidget {
   /// Without a ready backend the offline fallback serves an empty catalogue,
   /// so the app renders its own "no results" state rather than a made-up menu.
   CatalogRepository _buildCatalogRepository() {
+    if (previewMode && previewCatalogRepository != null) {
+      return previewCatalogRepository!;
+    }
     if (SupabaseService.isReady) return SupabaseProductRepository();
     return const UnavailableCatalogRepository();
   }
@@ -127,196 +147,214 @@ class AppProviders extends StatelessWidget {
     // product query can never come from two different snapshots.
     final catalog = _buildCatalogRepository();
     final reviews = _buildProductReviewsRepository();
-    return MultiRepositoryProvider(
-      providers: [
-        RepositoryProvider<AuthRepository>(
-          create: (_) => _buildAuthRepository(),
-        ),
-        // Registered under all three names, pointing at one instance. A cubit
-        // that asks for CatalogRepository must find it, and one that asks for
-        // ProductRepository must get the same object.
-        RepositoryProvider<CatalogRepository>.value(value: catalog),
-        RepositoryProvider<ProductRepository>.value(value: catalog),
-        RepositoryProvider<CategoryRepository>.value(value: catalog),
-        RepositoryProvider<ProductReviewsRepository>.value(value: reviews),
-        RepositoryProvider<OrdersRepository>(
-          create: (_) => _buildOrdersRepository(),
-        ),
-        RepositoryProvider<CartRepository>(
-          create: (_) => _buildCartRepository(),
-        ),
-        RepositoryProvider<AddressRepository>(
-          create: (_) => previewMode
-              ? const PreviewAddressRepository()
-              : SupabaseAddressRepository(),
-        ),
-        RepositoryProvider<CouponRepository>(
-          create: (_) => previewMode
-              ? const PreviewCouponRepository()
-              : const CouponRepositoryImpl(),
-        ),
-        RepositoryProvider<PaymentMethodRepository>(
-          create: (_) => previewMode
-              ? const PreviewPaymentMethodRepository()
-              : SupabasePaymentMethodRepository(),
-        ),
-        // The charge repository. Not tied to one checkout — the same cubit can
-        // be started for any order, so it is resolved from here rather than
-        // created per payment page.
-        RepositoryProvider<PaymentRepository>(
-          create: (_) => previewMode
-              ? const PreviewPaymentRepository()
-              : SupabaseMoyasarPaymentRepository(),
-        ),
-        RepositoryProvider<DeliveryZoneRepository>(
-          create: (_) => previewMode
-              ? const PreviewDeliveryZoneRepository()
-              : SupabaseDeliveryZoneRepository(),
-        ),
-        RepositoryProvider<ContentRepository>(
-          create: (_) => previewMode
-              ? const PreviewContentRepository()
-              : SupabaseContentRepository(),
-        ),
-        RepositoryProvider<DesignRepository>(
-          create: (_) => previewMode
-              ? const PreviewDesignRepository()
-              : SupabaseDesignRepository(),
-        ),
-        RepositoryProvider<PlaceSearchRepository>(
-          create: (_) => previewMode
-              ? const PreviewPlaceSearchRepository()
-              : NominatimPlaceSearchRepository(),
-        ),
-        RepositoryProvider<ProfilePhotoRepository>(
-          create: (_) => previewMode
-              ? const PreviewProfilePhotoRepository()
-              : SupabaseProfilePhotoRepository(),
-        ),
-        RepositoryProvider<NotificationsRepository>(
-          create: (_) => previewMode
-              ? const PreviewNotificationsRepository()
-              : const NotificationsRepositoryImpl(),
-        ),
-        RepositoryProvider<SubscriptionRepository>(
-          create: (_) => previewMode
-              ? const PreviewSubscriptionRepository()
-              : SubscriptionRepositoryImpl(),
-        ),
-      ],
-      child: MultiBlocProvider(
+    return PreviewSessionScope(
+      isSignedIn: previewMode && previewSignedIn,
+      child: MultiRepositoryProvider(
         providers: [
-          BlocProvider(
-            // يقرأ المنشور عند الإنشاء ويرسمه. الإقلاع طبّقه قبل أول إطار حين
-            // وصلت القراءة، فهذه الثانية من الذاكرة لا من القاعدة.
-            create: (context) =>
-                DesignCubit(repository: context.read<DesignRepository>()),
+          RepositoryProvider<AuthRepository>(
+            create: (_) => _buildAuthRepository(),
           ),
-          BlocProvider(
-            create: (_) => BranchCubit(
-              repository: previewMode
-                  ? const PreviewBranchRepository()
-                  : const BranchRepositoryImpl(),
-            ),
+          // Registered under all three names, pointing at one instance. A cubit
+          // that asks for CatalogRepository must find it, and one that asks for
+          // ProductRepository must get the same object.
+          RepositoryProvider<CatalogRepository>.value(value: catalog),
+          RepositoryProvider<ProductRepository>.value(value: catalog),
+          RepositoryProvider<CategoryRepository>.value(value: catalog),
+          RepositoryProvider<ProductReviewsRepository>.value(value: reviews),
+          RepositoryProvider<OrdersRepository>(
+            create: (_) => _buildOrdersRepository(),
           ),
-          BlocProvider(
-            // The cubit loads itself when it is created, so the cart is read
-            // from the server exactly once per start.
-            create: (context) => CartCubit(
-              cartRepository: context.read<CartRepository>(),
-              catalogRepository: context.read<CatalogRepository>(),
-              branchId: context.read<BranchCubit>().state.selected?.id,
-            ),
+          RepositoryProvider<CartRepository>(
+            create: (_) => _buildCartRepository(),
           ),
-          BlocProvider(
-            create: (context) => FavoritesCubit(
-              repository: context.read<CatalogRepository>(),
-              favorites: previewMode
-                  ? PreviewMemoryFavoritesRepository()
-                  : FavoritesRepositoryImpl(),
-              branchId: context.read<BranchCubit>().state.selected?.id,
-              branchCubit: context.read<BranchCubit>(),
-            ),
+          RepositoryProvider<AddressRepository>(
+            create: (_) => previewMode
+                ? const PreviewAddressRepository()
+                : SupabaseAddressRepository(),
           ),
-          BlocProvider(
-            create: (context) => CheckoutCubit(
-              coupons: context.read<CouponRepository>(),
-              addresses: context.read<AddressRepository>(),
-              paymentMethods: context.read<PaymentMethodRepository>(),
-              deliveryZoneRepository: context.read<DeliveryZoneRepository>(),
-              orders: context.read<OrdersRepository>(),
-            ),
+          RepositoryProvider<CouponRepository>(
+            create: (_) => previewMode
+                ? const PreviewCouponRepository()
+                : const CouponRepositoryImpl(),
           ),
-          BlocProvider(
-            create: (context) =>
-                SavedCardsCubit(repository: _buildSavedCardsRepository())
-                  ..load(),
+          RepositoryProvider<PaymentMethodRepository>(
+            create: (_) => previewMode
+                ? const PreviewPaymentMethodRepository()
+                : SupabasePaymentMethodRepository(),
           ),
-          // The card payment cubit is app wide: the checkout charges an order
-          // with it, and the subscription screens create their own instance for
-          // a subscription. Without it here the checkout had no cubit to read
-          // and every card payment failed before it started.
-          BlocProvider(
-            create: (context) =>
-                CardPaymentCubit(repository: context.read<PaymentRepository>()),
+          // The charge repository. Not tied to one checkout — the same cubit can
+          // be started for any order, so it is resolved from here rather than
+          // created per payment page.
+          RepositoryProvider<PaymentRepository>(
+            create: (_) => previewMode
+                ? const PreviewPaymentRepository()
+                : SupabaseMoyasarPaymentRepository(),
           ),
-          BlocProvider(
-            create: (context) => SearchCubit(
-              catalogRepository: context.read<CatalogRepository>(),
-              branchId: context.read<BranchCubit>().state.selected?.id,
-              branchCubit: context.read<BranchCubit>(),
-            ),
+          RepositoryProvider<DeliveryZoneRepository>(
+            create: (_) => previewMode
+                ? const PreviewDeliveryZoneRepository()
+                : SupabaseDeliveryZoneRepository(),
           ),
-          BlocProvider(
-            create: (context) => NotificationsCubit(
-              repository: context.read<NotificationsRepository>(),
-            ),
+          RepositoryProvider<ContentRepository>(
+            create: (_) => previewMode
+                ? const PreviewContentRepository()
+                : SupabaseContentRepository(),
           ),
-          BlocProvider(
-            create: (context) => CategoriesCubit(
-              repository: context.read<CatalogRepository>(),
-              branchId: context.read<BranchCubit>().state.selected?.id,
-              branchCubit: context.read<BranchCubit>(),
-            ),
+          RepositoryProvider<DesignRepository>(
+            create: (_) => previewMode
+                ? const PreviewDesignRepository()
+                : SupabaseDesignRepository(),
           ),
-          BlocProvider(
-            create: (context) =>
-                AddressesCubit(repository: context.read<AddressRepository>()),
+          RepositoryProvider<PlaceSearchRepository>(
+            create: (_) => previewMode
+                ? const PreviewPlaceSearchRepository()
+                : NominatimPlaceSearchRepository(),
           ),
-          BlocProvider(
-            create: (context) => ProfileCubit(
-              repository: context.read<ProfilePhotoRepository>(),
-            ),
+          RepositoryProvider<ProfilePhotoRepository>(
+            create: (_) => previewMode
+                ? const PreviewProfilePhotoRepository()
+                : SupabaseProfilePhotoRepository(),
           ),
-          BlocProvider(
-            create: (context) => HomeCubit(
-              repository: context.read<CatalogRepository>(),
-              branchId: context.read<BranchCubit>().state.selected?.id,
-              branchCubit: context.read<BranchCubit>(),
-            ),
+          RepositoryProvider<NotificationsRepository>(
+            create: (_) => previewMode
+                ? const PreviewNotificationsRepository()
+                : const NotificationsRepositoryImpl(),
           ),
-          // The constructor already reads the wallet, so no `..load()` here:
-          // it cost a second pair of catalogue and ledger reads on every start.
-          BlocProvider(
-            create: (context) => LoyaltyCubit(
-              repository: previewMode
-                  ? const PreviewLoyaltyRepository()
-                  : LoyaltyRepositoryImpl(
-                      catalog: context.read<CatalogRepository>(),
-                    ),
-              branchId: context.read<BranchCubit>().state.selected?.id,
-              branchCubit: context.read<BranchCubit>(),
-            ),
+          RepositoryProvider<SubscriptionRepository>(
+            create: (_) => previewMode
+                ? previewSubscriptionRepository ??
+                      const PreviewSubscriptionRepository()
+                : SubscriptionRepositoryImpl(),
           ),
-          BlocProvider(
-            create: (context) => WeatherCubit(
-              previewMode
-                  ? const PreviewWeatherRepository()
-                  : const WeatherRepositoryImpl(),
-            )..load(),
+          RepositoryProvider<ProductSubscriptionReader>(
+            create: (_) => previewMode
+                ? previewProductSubscriptionReader ??
+                      const PreviewProductSubscriptionReader()
+                : ProductSubscriptionRepository(),
+          ),
+          RepositoryProvider<TileProvider>(
+            create: (_) => previewMode && previewMapTileProvider != null
+                ? previewMapTileProvider!
+                : NetworkTileProvider(
+                    cachingProvider: DisabledMapCachingProvider(),
+                  ),
           ),
         ],
-        child: _BranchSync(child: child),
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider(
+              // يقرأ المنشور عند الإنشاء ويرسمه. الإقلاع طبّقه قبل أول إطار حين
+              // وصلت القراءة، فهذه الثانية من الذاكرة لا من القاعدة.
+              create: (context) =>
+                  DesignCubit(repository: context.read<DesignRepository>()),
+            ),
+            BlocProvider(
+              create: (_) => BranchCubit(
+                repository: previewMode
+                    ? const PreviewBranchRepository()
+                    : const BranchRepositoryImpl(),
+              ),
+            ),
+            BlocProvider(
+              // The cubit loads itself when it is created, so the cart is read
+              // from the server exactly once per start.
+              create: (context) => CartCubit(
+                cartRepository: context.read<CartRepository>(),
+                catalogRepository: context.read<CatalogRepository>(),
+                branchId: context.read<BranchCubit>().state.selected?.id,
+              ),
+            ),
+            BlocProvider(
+              create: (context) => FavoritesCubit(
+                repository: context.read<CatalogRepository>(),
+                favorites: previewMode
+                    ? PreviewMemoryFavoritesRepository()
+                    : FavoritesRepositoryImpl(),
+                branchId: context.read<BranchCubit>().state.selected?.id,
+                branchCubit: context.read<BranchCubit>(),
+              ),
+            ),
+            BlocProvider(
+              create: (context) => CheckoutCubit(
+                coupons: context.read<CouponRepository>(),
+                addresses: context.read<AddressRepository>(),
+                paymentMethods: context.read<PaymentMethodRepository>(),
+                deliveryZoneRepository: context.read<DeliveryZoneRepository>(),
+                orders: context.read<OrdersRepository>(),
+              ),
+            ),
+            BlocProvider(
+              create: (context) =>
+                  SavedCardsCubit(repository: _buildSavedCardsRepository())
+                    ..load(),
+            ),
+            // The card payment cubit is app wide: the checkout charges an order
+            // with it, and the subscription screens create their own instance for
+            // a subscription. Without it here the checkout had no cubit to read
+            // and every card payment failed before it started.
+            BlocProvider(
+              create: (context) => CardPaymentCubit(
+                repository: context.read<PaymentRepository>(),
+              ),
+            ),
+            BlocProvider(
+              create: (context) => SearchCubit(
+                catalogRepository: context.read<CatalogRepository>(),
+                branchId: context.read<BranchCubit>().state.selected?.id,
+                branchCubit: context.read<BranchCubit>(),
+              ),
+            ),
+            BlocProvider(
+              create: (context) => NotificationsCubit(
+                repository: context.read<NotificationsRepository>(),
+              ),
+            ),
+            BlocProvider(
+              create: (context) => CategoriesCubit(
+                repository: context.read<CatalogRepository>(),
+                branchId: context.read<BranchCubit>().state.selected?.id,
+                branchCubit: context.read<BranchCubit>(),
+              ),
+            ),
+            BlocProvider(
+              create: (context) =>
+                  AddressesCubit(repository: context.read<AddressRepository>()),
+            ),
+            BlocProvider(
+              create: (context) => ProfileCubit(
+                repository: context.read<ProfilePhotoRepository>(),
+              ),
+            ),
+            BlocProvider(
+              create: (context) => HomeCubit(
+                repository: context.read<CatalogRepository>(),
+                branchId: context.read<BranchCubit>().state.selected?.id,
+                branchCubit: context.read<BranchCubit>(),
+              ),
+            ),
+            // The constructor already reads the wallet, so no `..load()` here:
+            // it cost a second pair of catalogue and ledger reads on every start.
+            BlocProvider(
+              create: (context) => LoyaltyCubit(
+                repository: previewMode
+                    ? const PreviewLoyaltyRepository()
+                    : LoyaltyRepositoryImpl(
+                        catalog: context.read<CatalogRepository>(),
+                      ),
+                branchId: context.read<BranchCubit>().state.selected?.id,
+                branchCubit: context.read<BranchCubit>(),
+              ),
+            ),
+            BlocProvider(
+              create: (context) => WeatherCubit(
+                previewMode
+                    ? const PreviewWeatherRepository()
+                    : const WeatherRepositoryImpl(),
+              )..load(),
+            ),
+          ],
+          child: _BranchSync(child: child),
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -57,7 +58,7 @@ class _CouponBreakdownState extends State<CouponBreakdown> {
                 Icon(
                   AppIcons.discount,
                   size: AppSpacing.lg,
-                  color: AppColor.primaryColor,
+                  color: context.customerPrimary,
                 ),
                 SizedBox(width: AppSpacing.xs),
                 Expanded(
@@ -69,13 +70,13 @@ class _CouponBreakdownState extends State<CouponBreakdown> {
                           )
                         : S.couponDiscountBreakdown,
                     style: AppFonts.medium12(context)
-                        .copyWith(color: AppColor.primaryColor),
+                        .copyWith(color: context.customerPrimary),
                   ),
                 ),
                 Icon(
                   _expanded ? AppIcons.arrowUp : AppIcons.arrowDown,
                   size: AppSpacing.lg,
-                  color: AppColor.primaryColor,
+                  color: context.customerPrimary,
                 ),
               ],
             ),
@@ -100,8 +101,8 @@ class _CouponBreakdownState extends State<CouponBreakdown> {
                   amount: coupon.discount,
                   prefix: '-',
                   style: AppFonts.medium12(context)
-                      .copyWith(color: AppColor.primaryColor),
-                  iconColor: AppColor.primaryColor,
+                      .copyWith(color: context.customerPrimary),
+                  iconColor: context.customerPrimary,
                 ),
               ],
             ),
@@ -125,7 +126,9 @@ class _LineRow extends StatelessWidget {
         Icon(
           touched ? AppIcons.checkmarkCircle : AppIcons.minus,
           size: AppSizes.px14,
-          color: touched ? AppColor.primaryColor : AppColor.greyColor,
+          color: touched
+              ? context.customerPrimary
+              : context.customerOnSurfaceVariant,
         ),
         SizedBox(width: AppSpacing.xs),
         Expanded(
@@ -136,8 +139,9 @@ class _LineRow extends StatelessWidget {
                 line.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppFonts.regular12(context)
-                    .copyWith(color: touched ? null : AppColor.greyColor),
+                style: AppFonts.regular12(context).copyWith(
+                  color: touched ? null : context.customerOnSurfaceVariant,
+                ),
               ),
               // Why an untouched line has no discount. Without it the greyed row
               // reads as a mistake.
@@ -145,7 +149,7 @@ class _LineRow extends StatelessWidget {
                 Text(
                   S.couponLineNotIncluded,
                   style: AppFonts.regular12(context).copyWith(
-                    color: AppColor.greyColor,
+                    color: context.customerOnSurfaceVariant,
                     fontSize: AppFontSizes.size10,
                   ),
                 ),
@@ -158,17 +162,17 @@ class _LineRow extends StatelessWidget {
             amount: line.discount,
             prefix: '-',
             style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.primaryColor),
+                .copyWith(color: context.customerPrimary),
             // One point under the text: this row is a per-line detail, and a
             // currency mark the size of the label competes with the amount.
             iconSize: AppSizes.px11,
-            iconColor: AppColor.primaryColor,
+            iconColor: context.customerPrimary,
           )
         else
           Text(
             Formatters.price(line.lineTotal),
             style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.greyColor),
+                .copyWith(color: context.customerOnSurfaceVariant),
           ),
       ],
     );

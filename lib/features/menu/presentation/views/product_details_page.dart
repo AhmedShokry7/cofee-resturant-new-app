@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -115,8 +116,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                           ? AppIcons.favouriteFilled
                           : AppIcons.favourite,
                       color: isFavorite
-                          ? AppColor.errorColor
-                          : AppColor.greyColor,
+                          ? context.customerError
+                          : context.customerOnSurfaceVariant,
                       backgroundColor: null,
                       onPressed: () => context.read<FavoritesCubit>().toggle(
                         widget.product.id,
@@ -279,7 +280,9 @@ class _HeaderIconButton extends StatelessWidget {
               child: Material(
                 color:
                     backgroundColor ??
-                    AppColor.whiteColor.withValues(alpha: 0.9),
+                    AppColor.whiteColor.withValues(
+                      alpha: AppOpacity.glassControl,
+                    ),
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 elevation: AppElevation.raised,
@@ -292,7 +295,10 @@ class _HeaderIconButton extends StatelessWidget {
                       child: Icon(
                         icon,
                         size: iconSize,
-                        color: color ?? AppColor.blackColor,
+                        // The control keeps a near-white glass circle over the
+                        // hero in both themes, so its fallback glyph must stay
+                        // dark in both themes as well.
+                        color: color ?? AppColor.blackDefault,
                       ),
                     ),
                   ),

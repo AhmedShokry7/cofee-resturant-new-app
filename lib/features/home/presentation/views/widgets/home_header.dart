@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:clock/clock.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -38,7 +40,7 @@ class HomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = clock.now();
     final editorial =
         context
             .maybeRead<DesignCubit>()
@@ -72,8 +74,8 @@ class HomeHeader extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: AppFonts.regular14(context).copyWith(
                               color: editorial
-                                  ? AppColor.primaryColor
-                                  : AppColor.greyColor,
+                                  ? context.customerPrimary
+                                  : context.customerOnSurfaceVariant,
                             ),
                           ),
                         ),
@@ -91,8 +93,8 @@ class HomeHeader extends StatelessWidget {
               Text(
                 question ?? S.homeQuestion,
                 style: editorial
-                    ? AppFonts.semiBold18(context)
-                          .copyWith(color: AppColor.primaryColor, height: 1.2)
+                    ? Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(color: context.customerPrimary)
                     : AppFonts.semiBold18(context),
               ),
             ],
@@ -173,7 +175,7 @@ class _LoyaltyPillCount extends StatelessWidget {
         child: Icon(
           AppIcons.gift,
           size: AppSizes.px22,
-          color: AppColor.primaryColor,
+          color: context.customerPrimary,
         ),
       );
     }
@@ -189,13 +191,13 @@ class _LoyaltyPillCount extends StatelessWidget {
               Icon(
                 AppIcons.gift,
                 size: AppSizes.px18,
-                color: AppColor.primaryColor,
+                color: context.customerPrimary,
               ),
               SizedBox(width: AppSpacing.xs),
               Text(
                 S.points(loyalty.balance),
                 style: AppFonts.semiBold14(context)
-                    .copyWith(color: AppColor.primaryColor),
+                    .copyWith(color: context.customerPrimary),
               ),
             ],
           ),
@@ -216,7 +218,7 @@ class _NotificationBell extends StatelessWidget {
     final bell = Icon(
       AppIcons.notification,
       size: AppSizes.px22,
-      color: AppColor.primaryColor,
+      color: context.customerPrimary,
     );
     if (context.maybeRead<NotificationsCubit>() == null) return bell;
     final count = context.select<NotificationsCubit, int>(
@@ -239,17 +241,17 @@ class _NotificationBell extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColor.unreadBadgeColor,
+              color: context.customerUnreadBadge,
               borderRadius: BorderRadius.circular(AppRadius.pill),
               border: Border.all(
-                color: AppColor.whiteColor,
+                color: context.customerSurface,
                 width: AppSizes.px1_5,
               ),
             ),
             child: Text(
               count > 99 ? '99+' : '$count',
               style: AppFonts.medium12(context).copyWith(
-                color: AppColor.whiteColor,
+                color: context.customerOnError,
                 height: AppTextHeights.inset,
               ),
             ),

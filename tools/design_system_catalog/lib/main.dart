@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
+import 'package:new_coffee/features/design/data/design_applier.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:widgetbook/widgetbook.dart';
 
 import 'v3_fonts.dart';
@@ -19,6 +21,7 @@ Future<void> main() async {
   AppColor.textPrimary = const Color(0xff22332D);
   AppColor.textSecondary = const Color(0xff07602C);
   AppColor.borderColor = const Color(0xffE3E9E4);
+  applyPublishedTheme(const PublishedTheme(preset: DesignPreset.modern));
   runApp(const DesignCatalog());
 }
 
@@ -57,8 +60,8 @@ class DesignCatalog extends StatelessWidget {
   Widget build(BuildContext context) => Widgetbook.material(
     appBuilder: (context, child) => MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeClass.light(),
-      darkTheme: ThemeClass.dark(),
+      theme: ThemeClass.light(preset: DesignPreset.modern),
+      darkTheme: ThemeClass.dark(preset: DesignPreset.modern),
       home: Scaffold(body: child),
     ),
     directories: [
@@ -71,6 +74,16 @@ class DesignCatalog extends StatelessWidget {
               WidgetbookUseCase(
                 name: 'Interactive catalog and route comparisons',
                 builder: (_) => const V3Studio(),
+              ),
+            ],
+          ),
+          WidgetbookComponent(
+            name: 'Material 3 live controls',
+            useCases: [
+              WidgetbookUseCase(
+                name: 'Theme driven states and surfaces',
+                builder: (_) =>
+                    const V3Studio(initialTab: V3StudioTab.m3Components),
               ),
             ],
           ),

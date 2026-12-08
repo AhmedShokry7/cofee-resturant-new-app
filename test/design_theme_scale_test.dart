@@ -88,7 +88,8 @@ void main() {
     expect(modern.appBarTheme.centerTitle, isFalse);
     expect(classic.cardTheme.elevation, AppElevation.flat);
     expect(modern.cardTheme.elevation, AppElevation.raised);
-    expect(modern.textTheme.titleLarge!.fontWeight, FontWeight.w700);
+    expect(modern.textTheme.titleLarge!.fontSize, 22);
+    expect(modern.textTheme.titleLarge!.fontWeight, FontWeight.w400);
     expect(
       ThemeClass.dark(preset: DesignPreset.modern).appBarTheme.centerTitle,
       isFalse,

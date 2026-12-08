@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -176,7 +177,7 @@ class ProductCard extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppFonts.regular12(context)
-                                    .copyWith(color: AppColor.textSecondary),
+                                    .copyWith(color: context.customerOnSurfaceVariant),
                               ),
                             ),
                             if (product.reviewCount > 0) ...[
@@ -187,8 +188,8 @@ class ProductCard extends StatelessWidget {
                                   vertical: AppSpacing.xxs,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColor.primaryColor.withValues(
-                                    alpha: 0.08,
+                                  color: context.customerPrimary.withValues(
+                                    alpha: AppOpacity.subtleSurface,
                                   ),
                                   borderRadius: BorderRadius.circular(
                                     AppRadius.r8,
@@ -200,14 +201,14 @@ class ProductCard extends StatelessWidget {
                                     Icon(
                                       AppIcons.star,
                                       size: AppSizes.px12,
-                                      color: AppColor.primaryColor,
+                                      color: context.customerPrimary,
                                     ),
                                     SizedBox(width: AppSizes.px2),
                                     Text(
                                       product.averageRating.toStringAsFixed(1),
                                       style: AppFonts.medium12(
                                         context,
-                                      ).copyWith(color: AppColor.textPrimary),
+                                      ).copyWith(color: context.customerOnSurface),
                                     ),
                                   ],
                                 ),
@@ -330,7 +331,7 @@ class ProductCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppFonts.regular12(context)
-                          .copyWith(color: AppColor.textSecondary),
+                          .copyWith(color: context.customerOnSurfaceVariant),
                     ),
                   ],
                   SizedBox(height: AppSpacing.xs * spacingFactor),
@@ -343,8 +344,8 @@ class ProductCard extends StatelessWidget {
                           child: PriceLabel(
                             amount: (unitPrice ?? product.price) * quantity!,
                             style: AppFonts.semiBold14(context)
-                                .copyWith(color: AppColor.primaryColor),
-                            iconColor: AppColor.primaryColor,
+                                .copyWith(color: context.customerPrimary),
+                            iconColor: context.customerPrimary,
                           ),
                         ),
                       ),
@@ -367,8 +368,8 @@ class ProductCard extends StatelessWidget {
                     PriceLabel(
                       amount: unitPrice ?? product.price,
                       style: AppFonts.regular12(context)
-                          .copyWith(color: AppColor.textSecondary),
-                      iconColor: AppColor.greyColor,
+                          .copyWith(color: context.customerOnSurfaceVariant),
+                      iconColor: context.customerOnSurfaceVariant,
                     ),
                     // The price before the discount, so the line explains
                     // itself.
@@ -377,7 +378,7 @@ class ProductCard extends StatelessWidget {
                       Text(
                         Formatters.amount(_oldUnitPrice!),
                         style: AppFonts.regular12(context).copyWith(
-                          color: AppColor.greyColor,
+                          color: context.customerOnSurfaceVariant,
                           decoration: TextDecoration.lineThrough,
                         ),
                       ),
@@ -495,7 +496,7 @@ class _StepButton extends StatelessWidget {
               child: Icon(
                 icon,
                 size: AppSpacing.lg,
-                color: AppColor.primaryColor,
+                color: context.customerPrimary,
               ),
             ),
           ),

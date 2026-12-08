@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -31,9 +32,15 @@ class ResolvedZoneCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColor.primaryColor.withValues(alpha: 0.05),
+        color: context.customerPrimary.withValues(
+          alpha: AppOpacity.lowEmphasisSurface,
+        ),
         borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-        border: Border.all(color: AppColor.primaryColor.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: context.customerPrimary.withValues(
+            alpha: AppOpacity.mutedBorder,
+          ),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -43,14 +50,14 @@ class ResolvedZoneCard extends StatelessWidget {
               Icon(
                 AppIcons.location,
                 size: AppSizes.px18,
-                color: AppColor.primaryColor,
+                color: context.customerPrimary,
               ),
               SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(
                   '${S.deliveryZoneFromAddress}: ${zone.name}',
                   style: AppFonts.medium14(context)
-                      .copyWith(color: AppColor.primaryColor),
+                      .copyWith(color: context.customerPrimary),
                 ),
               ),
             ],
@@ -61,14 +68,14 @@ class ResolvedZoneCard extends StatelessWidget {
                 ? deliveryFeeLabel(zone)
                 : '${deliveryFeeLabel(zone)}  •  ${Formatters.price(zone.deliveryFee)}',
             style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.greyColor),
+                .copyWith(color: context.customerOnSurfaceVariant),
           ),
           if (distance != null) ...[
             SizedBox(height: AppSpacing.xxs),
             Text(
               S.deliveryDistanceAway(distance),
               style: AppFonts.regular12(context)
-                  .copyWith(color: AppColor.greyColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             ),
           ],
           if (zone.hasFreeDeliveryThreshold) ...[
@@ -76,7 +83,7 @@ class ResolvedZoneCard extends StatelessWidget {
             Text(
               '${S.deliveryFreeOver} ${Formatters.price(zone.freeDeliveryOver!)}',
               style: AppFonts.regular12(context)
-                  .copyWith(color: AppColor.greyColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             ),
           ],
         ],
@@ -102,9 +109,11 @@ class OutOfZoneNotice extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColor.errorColor.withValues(alpha: 0.08),
+        color: context.customerError.withValues(alpha: AppOpacity.subtleSurface),
         borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-        border: Border.all(color: AppColor.errorColor.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: context.customerError.withValues(alpha: AppOpacity.borderTint),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,14 +123,14 @@ class OutOfZoneNotice extends StatelessWidget {
               Icon(
                 AppIcons.alert,
                 size: AppSizes.px18,
-                color: AppColor.errorColor,
+                color: context.customerError,
               ),
               SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(
                   S.deliveryOutOfZoneShort,
                   style: AppFonts.medium14(context)
-                      .copyWith(color: AppColor.errorColor),
+                      .copyWith(color: context.customerError),
                 ),
               ),
             ],
@@ -130,7 +139,7 @@ class OutOfZoneNotice extends StatelessWidget {
           Text(
             S.deliveryOutOfZone,
             style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.greyColor),
+                .copyWith(color: context.customerOnSurfaceVariant),
           ),
           if (canChooseManually && onChooseManually != null) ...[
             SizedBox(height: AppSpacing.sm),
@@ -139,7 +148,7 @@ class OutOfZoneNotice extends StatelessWidget {
               child: Text(
                 S.deliveryChooseZoneManually,
                 style: AppFonts.medium12(context).copyWith(
-                  color: AppColor.primaryColor,
+                  color: context.customerPrimary,
                   decoration: TextDecoration.underline,
                 ),
               ),

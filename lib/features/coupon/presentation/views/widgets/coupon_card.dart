@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter/services.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -53,7 +54,9 @@ class CouponCard extends StatelessWidget {
     final status = _statusLine();
     // Greyed rather than removed: a coupon the customer cannot use right now
     // is information, and deleting it is what made this look like a bug.
-    final accent = exhausted ? AppColor.greyColor : AppColor.primaryColor;
+    final accent = exhausted
+        ? context.customerOnSurfaceVariant
+        : context.customerPrimary;
 
     return Container(
       margin: EdgeInsets.only(bottom: AppSpacing.lg),
@@ -62,7 +65,7 @@ class CouponCard extends StatelessWidget {
         color: AppColor.cardSurface,
         borderRadius: BorderRadius.circular(AppRadius.r16),
         border: Border.all(
-          color: isApplied ? AppColor.primaryColor : AppColor.borderColor,
+          color: isApplied ? context.customerPrimary : AppColor.borderColor,
           width: isApplied ? 1.5 : 1,
         ),
       ),
@@ -77,7 +80,7 @@ class CouponCard extends StatelessWidget {
                   height: AppSizes.px44,
                   width: AppSizes.px44,
                   decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.1),
+                    color: accent.withValues(alpha: AppOpacity.tintedSurface),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -94,14 +97,16 @@ class CouponCard extends StatelessWidget {
                       Text(
                         coupon.title,
                         style: AppFonts.semiBold16(context).copyWith(
-                          color: exhausted ? AppColor.greyColor : null,
+                          color: exhausted
+                              ? context.customerOnSurfaceVariant
+                              : null,
                         ),
                       ),
                       SizedBox(height: AppSpacing.xs),
                       Text(
                         coupon.description,
                         style: AppFonts.regular12(context)
-                            .copyWith(color: AppColor.greyColor),
+                            .copyWith(color: context.customerOnSurfaceVariant),
                       ),
                       SizedBox(height: AppSpacing.sm),
                       Row(
@@ -109,13 +114,15 @@ class CouponCard extends StatelessWidget {
                           Icon(
                             AppIcons.discount,
                             size: AppSizes.px18,
-                            color: AppColor.blackColor,
+                            color: context.customerOnSurface,
                           ),
                           SizedBox(width: AppSpacing.xs),
                           Text(
                             coupon.discount,
                             style: AppFonts.medium14(context).copyWith(
-                              color: exhausted ? AppColor.greyColor : null,
+                              color: exhausted
+                                  ? context.customerOnSurfaceVariant
+                                  : null,
                             ),
                           ),
                         ],
@@ -124,7 +131,7 @@ class CouponCard extends StatelessWidget {
                         SizedBox(height: AppSpacing.sm),
                         _StatusChip(
                           label: isApplied ? S.couponAppliedBadge : status!,
-                          color: isApplied ? AppColor.primaryColor : accent,
+                          color: isApplied ? context.customerPrimary : accent,
                         ),
                       ],
                       // Naming the scope is what turns "this code did not work"
@@ -137,8 +144,9 @@ class CouponCard extends StatelessWidget {
                           '${S.couponAppliesTo} ${coupon.scopeLabel}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: AppFonts.regular12(context)
-                              .copyWith(color: AppColor.greyColor),
+                          style: AppFonts.regular12(
+                            context,
+                          ).copyWith(color: context.customerOnSurfaceVariant),
                         ),
                         // The server discounts only these lines, so the figure
                         // above is a share of *these* items and not of the whole
@@ -148,7 +156,7 @@ class CouponCard extends StatelessWidget {
                         Text(
                           S.couponScopeDiscountNote,
                           style: AppFonts.regular12(context).copyWith(
-                            color: AppColor.greyColor,
+                            color: context.customerOnSurfaceVariant,
                             fontStyle: FontStyle.italic,
                           ),
                         ),
@@ -185,8 +193,8 @@ class CouponCard extends StatelessWidget {
                     exhausted ? S.couponNoUsesLeft : S.copyCode,
                     style: AppFonts.medium16(context).copyWith(
                       color: exhausted
-                          ? AppColor.greyColor
-                          : AppColor.primaryColor,
+                          ? context.customerOnSurfaceVariant
+                          : context.customerPrimary,
                     ),
                   ),
                 ),
@@ -213,7 +221,7 @@ class _StatusChip extends StatelessWidget {
         vertical: AppSizes.px3,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: AppOpacity.tintedSurface),
         borderRadius: BorderRadius.circular(AppRadius.r20),
       ),
       child: Text(

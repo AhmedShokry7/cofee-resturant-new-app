@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -111,7 +112,7 @@ class CategoryCircleItem extends StatelessWidget {
                     ? Icon(
                         category.icon,
                         size: AppSizes.px24,
-                        color: AppColor.primaryColor,
+                        color: context.customerPrimary,
                       )
                     : DbImage(image: imageUrl, iconSize: AppSizes.px24),
               ),
@@ -130,7 +131,7 @@ class CategoryCircleItem extends StatelessWidget {
                         size: AppFontSizes.size11,
                         weight: AppFontWeights.medium,
                       ).copyWith(
-                        color: AppColor.textPrimary,
+                        color: context.customerOnSurface,
                         height: AppTextHeights.body,
                       ),
                 ),

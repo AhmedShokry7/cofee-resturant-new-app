@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/bundles/data/bundle_pricing.dart'
@@ -71,7 +72,7 @@ class BundleListTile extends StatelessWidget {
                   Text(
                     bundle.subtitle,
                     style: AppFonts.regular12(context)
-                        .copyWith(color: AppColor.greyColor),
+                        .copyWith(color: context.customerOnSurfaceVariant),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -82,9 +83,9 @@ class BundleListTile extends StatelessWidget {
                         child: PriceLabel(
                           amount: bundle.price,
                           style: AppFonts.semiBold14(context)
-                              .copyWith(color: AppColor.primaryColor),
+                              .copyWith(color: context.customerPrimary),
                           iconSize: AppSizes.px14,
-                          iconColor: AppColor.primaryColor,
+                          iconColor: context.customerPrimary,
                         ),
                       ),
                       if (original > bundle.price) ...[
@@ -93,11 +94,11 @@ class BundleListTile extends StatelessWidget {
                           child: PriceLabel(
                             amount: original,
                             style: AppFonts.regular12(context).copyWith(
-                              color: AppColor.greyColor,
+                              color: context.customerOnSurfaceVariant,
                               decoration: TextDecoration.lineThrough,
                             ),
                             iconSize: AppSizes.px12,
-                            iconColor: AppColor.greyColor,
+                            iconColor: context.customerOnSurfaceVariant,
                           ),
                         ),
                       ],
@@ -109,7 +110,7 @@ class BundleListTile extends StatelessWidget {
             Icon(
               DirectionAwareIcons.forward(context),
               size: AppSizes.px20,
-              color: AppColor.greyColor,
+              color: context.customerOnSurfaceVariant,
             ),
           ],
         ),

@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -346,14 +347,14 @@ class _SubscriptionPreorderPageState extends State<SubscriptionPreorderPage> {
         SizedBox(height: AppSpacing.sm),
         Text(
           _loadError!,
-          style: AppFonts.base(context).copyWith(color: AppColor.errorColor),
+          style: AppFonts.base(context).copyWith(color: context.customerError),
         ),
       ],
       if (_submitError != null) ...[
         SizedBox(height: AppSpacing.sm),
         Text(
           _submitError!,
-          style: AppFonts.base(context).copyWith(color: AppColor.errorColor),
+          style: AppFonts.base(context).copyWith(color: context.customerError),
         ),
       ],
       SizedBox(height: AppSpacing.md),
@@ -444,7 +445,7 @@ class _ProductSelectionTile extends StatelessWidget {
                         ? product.unavailableReason
                         : S.subscriptionPreorderProductNeedsOptions,
                     style: AppFonts.base(context)
-                        .copyWith(color: AppColor.errorColor),
+                        .copyWith(color: context.customerError),
                   ),
               ],
             ),
@@ -530,7 +531,7 @@ class _SuccessContent extends StatelessWidget {
         children: [
           Icon(
             Icons.check_circle,
-            color: AppColor.primaryColor,
+            color: context.customerPrimary,
             size: AppSizes.px48,
           ),
           SizedBox(height: AppSpacing.md),

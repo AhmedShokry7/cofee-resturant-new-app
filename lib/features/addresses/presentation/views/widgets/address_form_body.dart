@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -19,10 +20,16 @@ import 'package:new_coffee/core/theme/tokens.dart';
 /// form, so every rule written here had to be written twice — including the
 /// guard below that rejects a coordinate-only label.
 class AddressFormBody extends StatefulWidget {
-  const AddressFormBody({super.key, this.address, required this.onSave});
+  const AddressFormBody({
+    super.key,
+    this.address,
+    this.tileProvider,
+    required this.onSave,
+  });
 
   /// The saved address being edited, null when adding a new one.
   final AddressModel? address;
+  final TileProvider? tileProvider;
 
   /// Called with what the customer confirmed, once it passed the checks.
   ///
@@ -192,6 +199,7 @@ class _AddressFormBodyState extends State<AddressFormBody> {
               child: LocationPicker(
                 repository: context.read<PlaceSearchRepository>(),
                 controller: _searchController,
+                tileProvider: widget.tileProvider,
                 initialPoint: _picked?.point,
                 onPicked: (location) => setState(() => _picked = location),
                 // The picker keeps its own caption, but the customer is looking

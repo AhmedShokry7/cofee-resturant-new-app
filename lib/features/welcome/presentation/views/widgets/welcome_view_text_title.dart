@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -28,7 +29,9 @@ class WelcomeViewTextTitle extends StatelessWidget {
     final highlight = (node?.localizedText('highlight') ?? S.yourCoffee).trim();
     final rest = (node?.localizedText('rest') ?? S.yourMoment).trim();
     if (highlight.isEmpty && rest.isEmpty) return const SizedBox.shrink();
-    final size = node?.numberProperty('size');
+    final size = AppTypographyConstraints.fontSize(
+      node?.numberProperty('size'),
+    );
     final alignment = switch (node?.property('alignment')) {
       'start' => TextAlign.start,
       'end' => TextAlign.end,
@@ -61,9 +64,12 @@ class WelcomeViewTextTitle extends StatelessWidget {
               text: highlight,
               style: AppFonts.bold24(context).copyWith(
                 fontSize: size,
-                color: colorFor(
-                  node?.property('highlightColor'),
-                  AppColor.primaryColor,
+                color: context.readableForeground(
+                  colorFor(
+                    node?.property('highlightColor'),
+                    context.customerPrimary,
+                  ),
+                  Theme.of(context).scaffoldBackgroundColor,
                 ),
                 fontWeight: weightFor('highlight'),
               ),
@@ -75,9 +81,12 @@ class WelcomeViewTextTitle extends StatelessWidget {
               text: rest,
               style: AppFonts.semiBold24(context).copyWith(
                 fontSize: size,
-                color: colorFor(
-                  node?.property('restColor'),
-                  AppColor.textPrimary,
+                color: context.readableForeground(
+                  colorFor(
+                    node?.property('restColor'),
+                    context.customerOnSurface,
+                  ),
+                  Theme.of(context).scaffoldBackgroundColor,
                 ),
                 fontWeight: weightFor('rest'),
               ),

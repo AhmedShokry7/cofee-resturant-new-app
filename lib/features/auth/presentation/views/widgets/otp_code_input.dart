@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -134,15 +135,15 @@ class _OtpCodeInputState extends State<OtpCodeInput> {
               }
             },
             style: AppFonts.semiBold18(context)
-                .copyWith(color: AppColor.inputTextColor),
-            cursorColor: AppColor.primaryColor,
+                .copyWith(color: context.customerOnSurface),
+            cursorColor: context.customerPrimary,
             decoration: InputDecoration(
               contentPadding: EdgeInsets.symmetric(vertical: AppSpacing.md),
               filled: true,
               fillColor: AppColor.lightGreyColor,
               border: _border(),
               enabledBorder: _border(),
-              focusedBorder: _border(color: AppColor.primaryColor),
+              focusedBorder: _border(color: context.customerPrimary),
             ),
           ),
         ),

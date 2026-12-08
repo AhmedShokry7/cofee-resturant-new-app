@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -38,7 +39,7 @@ class ProductDetailsBottomBar extends StatelessWidget {
                   child: Text(
                     blocked,
                     style: AppFonts.regular12(context)
-                        .copyWith(color: AppColor.errorColor),
+                        .copyWith(color: context.customerError),
                   ),
                 ),
               // The success feedback lives inside the button: it shows
@@ -49,9 +50,9 @@ class ProductDetailsBottomBar extends StatelessWidget {
                   PriceLabel(
                     amount: total,
                     style: AppFonts.semiBold16(context)
-                        .copyWith(color: AppColor.primaryColor),
+                        .copyWith(color: context.customerPrimary),
                     iconSize: 16,
-                    iconColor: AppColor.primaryColor,
+                    iconColor: context.customerPrimary,
                   ),
                   SizedBox(width: AppSpacing.md),
                   Expanded(

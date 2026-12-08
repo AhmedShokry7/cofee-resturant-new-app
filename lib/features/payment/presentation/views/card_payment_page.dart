@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:moyasar/moyasar.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 // Moyasar 3.x still uses legacy Material fields; keep matching ancestors.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as sdk_material;
@@ -407,7 +408,7 @@ class _CardPaymentView extends StatelessWidget {
                   child: Text(
                     state.errorMessageCopy!,
                     style: AppFonts.base(context)
-                        .copyWith(color: AppColor.errorColor),
+                        .copyWith(color: context.customerError),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -748,7 +749,7 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
           Text(
             _error!,
             textAlign: TextAlign.center,
-            style: AppFonts.base(context).copyWith(color: AppColor.errorColor),
+            style: AppFonts.base(context).copyWith(color: context.customerError),
           ),
         ],
         SizedBox(height: AppSpacing.lg),
@@ -760,7 +761,7 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
           trailingIcon: Text(
             Formatters.price(widget.config.amount / 100),
             style: AppFonts.semiBold14(context)
-                .copyWith(color: AppColor.whiteColor),
+                .copyWith(color: context.customerOnPrimary),
           ),
         ),
       ],
@@ -1115,7 +1116,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
             context,
             size: AppFontSizes.size14,
             lineHeight: AppTextHeights.body,
-          ).copyWith(color: AppColor.textSecondary),
+          ).copyWith(color: context.customerOnSurfaceVariant),
         ),
         const SizedBox(height: AppSpacing.px20),
         if (_awaitingOtp) ...[
@@ -1196,7 +1197,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.error_outline_rounded, color: AppColor.errorColor),
+                Icon(Icons.error_outline_rounded, color: context.customerError),
                 const SizedBox(width: AppSpacing.iconLabelGap),
                 Expanded(
                   child: Text(
@@ -1207,7 +1208,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
                       size: AppFontSizes.size14,
                       weight: AppFontWeights.semiBold,
                       lineHeight: AppTextHeights.compactBody,
-                    ).copyWith(color: AppColor.errorColor),
+                    ).copyWith(color: context.customerError),
                   ),
                 ),
               ],
@@ -1227,7 +1228,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
           loadingText: S.verifyingPaymentCode,
           isLoading: _submitting,
           backgroundColor: AppColor.stcPayAction,
-          textColor: AppColor.whiteColor,
+          textColor: context.customerOnPrimary,
           height: AppDimensions.buttonHeight,
           borderRadius: AppRadius.r16,
           trailingIcon: Icon(
@@ -1256,7 +1257,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
             Text(
               S.securePaymentData,
               style: AppFonts.regular12(context)
-                  .copyWith(color: AppColor.textSecondary),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             ),
           ],
         ),
@@ -1290,12 +1291,13 @@ class _SavedCardPaymentNotice extends StatelessWidget {
               Icon(
                 AppIcons.creditCard,
                 size: AppSpacing.xxxl,
-                color: AppColor.primaryColor,
+                color: context.customerPrimary,
               ),
             SizedBox(height: AppSpacing.md),
             Text(
               waiting ? S.paymentProcessing : S.payment,
-              style: AppFonts.base(context).copyWith(color: AppColor.greyColor),
+              style: AppFonts.base(context)
+                  .copyWith(color: context.customerOnSurfaceVariant),
               textAlign: TextAlign.center,
             ),
           ],

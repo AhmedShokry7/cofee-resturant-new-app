@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -96,7 +97,7 @@ class _LeaveReviewViewState extends State<LeaveReviewView> {
               S.overallRating,
               textAlign: TextAlign.center,
               style: AppFonts.regular16(context)
-                  .copyWith(color: AppColor.greyColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             ),
             SizedBox(height: AppSpacing.md),
             StarRating(
@@ -122,14 +123,14 @@ class _LeaveReviewViewState extends State<LeaveReviewView> {
                 minLines: 4,
                 maxLines: 6,
                 style: AppFonts.regular14(context)
-                    .copyWith(color: AppColor.inputTextColor),
-                cursorColor: AppColor.primaryColor,
+                    .copyWith(color: context.customerOnSurface),
+                cursorColor: context.customerPrimary,
                 decoration: InputDecoration(
                   border: InputBorder.none,
                   isDense: true,
                   hintText: S.reviewHint,
                   hintStyle: AppFonts.regular14(context)
-                      .copyWith(color: AppColor.inputTextColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                 ),
               ),
             ),

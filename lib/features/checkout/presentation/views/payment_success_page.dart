@@ -1,5 +1,6 @@
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -44,14 +45,14 @@ class PaymentSuccessPage extends StatelessWidget {
                         : S.orderReceivedAwaitingPayment,
                     textAlign: TextAlign.center,
                     style: AppFonts.semiBold24(context)
-                        .copyWith(color: AppColor.secondryColor),
+                        .copyWith(color: context.customerSecondary),
                   ),
                   SizedBox(height: AppSpacing.sm),
                   Text(
                     S.thankYouPurchase,
                     textAlign: TextAlign.center,
                     style: AppFonts.regular14(context)
-                        .copyWith(color: AppColor.greyColor),
+                        .copyWith(color: context.customerOnSurfaceVariant),
                   ),
                   BlocBuilder<LoyaltyCubit, LoyaltyState>(
                     builder: (context, state) {
@@ -64,7 +65,7 @@ class PaymentSuccessPage extends StatelessWidget {
                           S.loyaltyPointsEarned(state.lastEarned),
                           textAlign: TextAlign.center,
                           style: AppFonts.medium14(context)
-                              .copyWith(color: AppColor.primaryColor),
+                              .copyWith(color: context.customerPrimary),
                         ),
                       );
                     },
@@ -96,7 +97,7 @@ class PaymentSuccessPage extends StatelessWidget {
                   child: Text(
                     S.viewEReceipt,
                     style: AppFonts.medium16(context)
-                        .copyWith(color: AppColor.primaryColor),
+                        .copyWith(color: context.customerPrimary),
                   ),
                 ),
               ],
@@ -120,13 +121,13 @@ class _PaymentSuccessMark extends StatelessWidget {
       height: AppDimensions.paymentSuccessMark,
       width: AppDimensions.paymentSuccessMark,
       decoration: BoxDecoration(
-        color: AppColor.primaryColor,
+        color: context.customerPrimary,
         shape: BoxShape.circle,
       ),
       child: Icon(
         AppIcons.checkmark,
         size: AppSizes.px56,
-        color: AppColor.whiteColor,
+        color: context.customerOnPrimary,
       ),
     );
 

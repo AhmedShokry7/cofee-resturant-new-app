@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/preview/preview_section.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/design/data/model/native_section.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 
@@ -58,15 +60,18 @@ class DesignText extends StatelessWidget {
         textAlign: alignment,
         style: inherited.copyWith(
           fontWeight: weight,
-          height: lineHeight?.clamp(1, 3).toDouble(),
-          fontSize: size?.clamp(8, 72).toDouble(),
+          height: AppTypographyConstraints.lineHeight(lineHeight),
+          fontSize: AppTypographyConstraints.fontSize(size),
           color: color == null
               ? null
-              : SplashSettings.colorFromHex(
-                  color,
-                  fallback:
-                      inherited.color ??
-                      Theme.of(context).colorScheme.onSurface,
+              : context.readableForeground(
+                  SplashSettings.colorFromHex(
+                    color,
+                    fallback:
+                        inherited.color ??
+                        Theme.of(context).colorScheme.onSurface,
+                  ),
+                  Theme.of(context).scaffoldBackgroundColor,
                 ),
         ),
       ),

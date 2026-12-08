@@ -1,5 +1,6 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -147,7 +148,10 @@ class OrderCard extends StatelessWidget {
                 )
           : const <String>{};
       optionGroups = await productRepository.getOptionsByProduct(
-        validLines.map((line) => line.product.id).toSet().toList(growable: false),
+        validLines
+            .map((line) => line.product.id)
+            .toSet()
+            .toList(growable: false),
       );
     } catch (_) {
       if (!context.mounted) return;
@@ -157,11 +161,13 @@ class OrderCard extends StatelessWidget {
     }
     if (!context.mounted) return;
     final byId = {for (final product in products) product.id: product};
-    final List<(OrderItemModel, ProductModel, List<String>, double)> available = [];
+    final List<(OrderItemModel, ProductModel, List<String>, double)> available =
+        [];
     final invalidOptions = <OrderItemModel>[];
     for (final line in validLines) {
       final product = byId[line.product.id];
-      if (product == null || branchUnavailable.contains(line.product.id)) continue;
+      if (product == null || branchUnavailable.contains(line.product.id))
+        continue;
       final groups = optionGroups[line.product.id] ?? const <OptionGroup>[];
       final saved = line.optionValueIds.toSet();
       final validIds = <String>[];
@@ -181,11 +187,13 @@ class OrderCard extends StatelessWidget {
         invalidOptions.add(line);
         continue;
       }
-      final resolved = await productRepository.resolvePrice(
-        product.id,
-        branchId: cart.branchId,
-        optionValueIds: validIds,
-      ).catchError((_) => null);
+      final resolved = await productRepository
+          .resolvePrice(
+            product.id,
+            branchId: cart.branchId,
+            optionValueIds: validIds,
+          )
+          .catchError((_) => null);
       if (resolved == null || !resolved.isAvailable) {
         invalidOptions.add(line);
         continue;
@@ -233,7 +241,7 @@ class OrderCard extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                         title: Text(entry.$2.name),
                         subtitle: Text(S.quantityLabel(entry.$1.quantity)),
-                      trailing: Text(Formatters.price(entry.$4)),
+                        trailing: Text(Formatters.price(entry.$4)),
                       ),
                     for (final line in unavailable)
                       ListTile(
@@ -273,7 +281,12 @@ class OrderCard extends StatelessWidget {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(S.reorderAdded(available.length, unavailable.length + invalidOptions.length)),
+        content: Text(
+          S.reorderAdded(
+            available.length,
+            unavailable.length + invalidOptions.length,
+          ),
+        ),
       ),
     );
   }
@@ -335,7 +348,7 @@ class OrderCard extends StatelessWidget {
                     Text(
                       Formatters.date(order.placedAt!),
                       style: AppFonts.regular12(context)
-                          .copyWith(color: AppColor.greyColor),
+                          .copyWith(color: context.customerOnSurfaceVariant),
                     ),
                   SizedBox(height: AppSpacing.sm),
                   Row(
@@ -362,8 +375,9 @@ class OrderCard extends StatelessWidget {
                             SizedBox(height: AppSpacing.xxs),
                             Text(
                               '${S.itemsCount}: ${order.itemCount}',
-                              style: AppFonts.regular12(context)
-                                  .copyWith(color: AppColor.greyColor),
+                              style: AppFonts.regular12(context).copyWith(
+                                color: context.customerOnSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),
@@ -376,15 +390,15 @@ class OrderCard extends StatelessWidget {
                       Text(
                         S.total,
                         style: AppFonts.regular12(context)
-                            .copyWith(color: AppColor.greyColor),
+                            .copyWith(color: context.customerOnSurfaceVariant),
                       ),
                       SizedBox(width: AppSpacing.xs),
                       PriceLabel(
                         amount: total,
                         style: AppFonts.semiBold16(context)
-                            .copyWith(color: AppColor.primaryColor),
+                            .copyWith(color: context.customerPrimary),
                         iconSize: AppIconSize.md,
-                        iconColor: AppColor.primaryColor,
+                        iconColor: context.customerPrimary,
                       ),
                       const Spacer(),
                       if (order.status == OrderStatus.active)
@@ -453,7 +467,7 @@ class _PillButton extends StatelessWidget {
           button: true,
           label: label,
           child: Material(
-            color: AppColor.primaryColor,
+            color: context.customerPrimary,
             borderRadius: BorderRadius.circular(AppRadius.pill),
             child: InkWell(
               onTap: onTap,
@@ -478,7 +492,7 @@ class _PillButton extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppFonts.regular12(context)
-                              .copyWith(color: AppColor.whiteColor),
+                              .copyWith(color: context.customerOnPrimary),
                         ),
                       ),
                     ],

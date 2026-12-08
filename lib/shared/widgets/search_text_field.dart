@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -26,7 +27,7 @@ class SearchTextField extends StatelessWidget {
     // Keep the entered text and placeholder on the border color role so the
     // visual editor controls every input field from the same swatch.
     final textStyle = AppFonts.regular16(context)
-        .copyWith(color: AppColor.inputTextColor);
+        .copyWith(color: context.customerOnSurface);
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(SearchPill.radius()),
       borderSide: BorderSide.none,
@@ -36,14 +37,14 @@ class SearchTextField extends StatelessWidget {
       onChanged: onChanged,
       textInputAction: textInputAction,
       style: textStyle,
-      cursorColor: AppColor.primaryColor,
+      cursorColor: context.customerPrimary,
       decoration: InputDecoration(
         hintText: hint ?? S.searchHint,
         hintStyle: AppFonts.regular14(context)
-            .copyWith(color: AppColor.inputTextColor),
-        prefixIcon: SearchPill.icon(),
+            .copyWith(color: context.customerOnSurfaceVariant),
+        prefixIcon: SearchPill.icon(context),
         filled: true,
-        fillColor: AppColor.lightGreyColor,
+        fillColor: SearchPill.fill(context),
         contentPadding: SearchPill.padding(),
         border: border,
         enabledBorder: border,

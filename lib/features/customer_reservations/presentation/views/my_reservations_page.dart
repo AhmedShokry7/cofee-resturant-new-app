@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/shared/widgets/refresh_on_return.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -155,7 +156,7 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(
               S.confirm,
-              style: AppFonts.base(ctx).copyWith(color: AppColor.errorColor),
+              style: AppFonts.base(ctx).copyWith(color: ctx.customerError),
             ),
           ),
         ],
@@ -846,7 +847,7 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
       floatingActionButton: FloatingActionButton(
         onPressed: () => _openForm(context),
         shape: const CircleBorder(),
-        backgroundColor: AppColor.primaryColor,
+        backgroundColor: context.customerPrimary,
         foregroundColor: AppColor.whiteColor,
         child: const Icon(AppIcons.add),
       ),
@@ -866,7 +867,10 @@ class _ReservationsOverview extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.px18),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [colors.primary, colors.primary.withValues(alpha: .82)],
+          colors: [
+            colors.primary,
+            colors.primary.withValues(alpha: AppOpacity.brandFade),
+          ],
           begin: AlignmentDirectional.topStart,
           end: AlignmentDirectional.bottomEnd,
         ),
@@ -885,8 +889,11 @@ class _ReservationsOverview extends StatelessWidget {
           const SizedBox(height: AppSizes.px6),
           Text(
             'تابع مواعيدك وعروض المناسبات بسهولة',
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: colors.onPrimary.withValues(alpha: .84)),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: colors.onPrimary.withValues(
+                alpha: AppOpacity.secondaryOnBrand,
+              ),
+            ),
           ),
           const SizedBox(height: AppSizes.px16),
           Wrap(
@@ -914,13 +921,13 @@ class _OverviewCount extends StatelessWidget {
       vertical: AppSpacing.sm,
     ),
     decoration: BoxDecoration(
-      color: AppColor.whiteColor.withValues(alpha: .16),
+      color: context.customerPrimaryContainer,
       borderRadius: BorderRadius.circular(AppRadius.r30),
     ),
     child: Text(
       label.isEmpty ? '$count' : '$count $label',
       style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: AppColor.whiteColor,
+        color: context.customerOnPrimaryOverlay,
         fontWeight: AppFontWeights.semiBold,
       ),
     ),
@@ -1029,7 +1036,9 @@ class _EventSpaceOptionCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Material(
         color: selected
-            ? colors.primaryContainer.withValues(alpha: .45)
+            ? colors.primaryContainer.withValues(
+                alpha: AppOpacity.inactiveTrack,
+              )
             : colors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.r14),
@@ -1114,7 +1123,7 @@ class _StatusPill extends StatelessWidget {
         vertical: AppSpacing.px6,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: .10),
+        color: color.withValues(alpha: AppOpacity.tintedSurface),
         borderRadius: BorderRadius.circular(AppRadius.r30),
       ),
       child: Text(

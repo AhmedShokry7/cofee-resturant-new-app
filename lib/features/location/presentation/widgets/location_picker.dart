@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -52,6 +53,7 @@ class LocationPicker extends StatefulWidget {
     this.onLocationFailure,
     this.initialPoint,
     this.initialZoom = 14,
+    this.tileProvider,
   });
 
   final PlaceSearchRepository repository;
@@ -76,6 +78,9 @@ class LocationPicker extends StatefulWidget {
   final LatLng? initialPoint;
 
   final double initialZoom;
+
+  /// Overrides the production network source in an isolated preview fixture.
+  final TileProvider? tileProvider;
 
   @override
   State<LocationPicker> createState() => _LocationPickerState();
@@ -505,6 +510,9 @@ class _LocationPickerState extends State<LocationPicker> {
 
   @override
   Widget build(BuildContext context) {
+    final tileProvider =
+        widget.tileProvider ??
+        NetworkTileProvider(cachingProvider: DisabledMapCachingProvider());
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -530,7 +538,7 @@ class _LocationPickerState extends State<LocationPicker> {
             child: Text(
               _locationFailure!.userMessage,
               style: AppFonts.regular12(context)
-                  .copyWith(color: AppColor.greyColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             ),
           ),
         if (widget.onLocationFailure != null &&
@@ -542,7 +550,7 @@ class _LocationPickerState extends State<LocationPicker> {
               child: Text(
                 S.openSettings,
                 style: AppFonts.medium12(context).copyWith(
-                  color: AppColor.primaryColor,
+                  color: context.customerPrimary,
                   decoration: TextDecoration.underline,
                 ),
               ),
@@ -550,7 +558,7 @@ class _LocationPickerState extends State<LocationPicker> {
           ),
         const Divider(height: AppSizes.px1),
         SizedBox(height: AppSpacing.sm),
-        Expanded(child: _mapSlot()),
+        Expanded(child: _mapSlot(tileProvider)),
       ],
     );
   }
@@ -573,7 +581,7 @@ class _LocationPickerState extends State<LocationPicker> {
       icon: Icon(
         AppIcons.close,
         size: AppRadius.r20,
-        color: AppColor.greyColor,
+        color: context.customerOnSurfaceVariant,
       ),
     );
   }
@@ -588,7 +596,7 @@ class _LocationPickerState extends State<LocationPicker> {
           Icon(
             AppIcons.location,
             size: AppSpacing.xl,
-            color: AppColor.primaryColor,
+            color: context.customerPrimary,
           ),
           SizedBox(width: AppSpacing.sm),
           Expanded(
@@ -612,7 +620,7 @@ class _LocationPickerState extends State<LocationPicker> {
     ),
   );
 
-  Widget _mapSlot() {
+  Widget _mapSlot(TileProvider tileProvider) {
     final known = _point ?? _devicePoint;
     return Stack(
       children: [
@@ -627,11 +635,11 @@ class _LocationPickerState extends State<LocationPicker> {
           ),
           children: [
             TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.example.new_cofee',
-              tileProvider: NetworkTileProvider(
-                cachingProvider: DisabledMapCachingProvider(),
-              ),
+              urlTemplate: widget.tileProvider == null
+                  ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+                  : 'fixture://streets/{z}/{x}/{y}',
+              userAgentPackageName: 'com.example.new_coffee',
+              tileProvider: tileProvider,
             ),
             if (_point != null)
               MarkerLayer(
@@ -643,7 +651,7 @@ class _LocationPickerState extends State<LocationPicker> {
                     child: Icon(
                       AppIcons.location,
                       size: AppSizes.px36,
-                      color: AppColor.primaryColor,
+                      color: context.customerPrimary,
                     ),
                   ),
                 ],
@@ -687,7 +695,11 @@ class _LocationPickerState extends State<LocationPicker> {
       ),
       child: Row(
         children: [
-          Icon(AppIcons.search, size: AppSizes.px20, color: AppColor.greyColor),
+          Icon(
+            AppIcons.search,
+            size: AppSizes.px20,
+            color: context.customerOnSurfaceVariant,
+          ),
           SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
@@ -705,7 +717,7 @@ class _LocationPickerState extends State<LocationPicker> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppFonts.regular12(context)
-                        .copyWith(color: AppColor.greyColor),
+                        .copyWith(color: context.customerOnSurfaceVariant),
                   ),
               ],
             ),

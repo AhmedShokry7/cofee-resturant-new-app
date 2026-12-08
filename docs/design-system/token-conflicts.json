@@ -40,7 +40,7 @@
         "line": 41,
         "value": 4278190080,
         "expression": "_black",
-        "usage_count": 1
+        "usage_count": 2
       },
       {
         "name": "AppColor.textPrimaryDefault",
@@ -63,7 +63,7 @@
         "line": 46,
         "value": 4294967295,
         "expression": "Color(0xffFFFFFF)",
-        "usage_count": 54
+        "usage_count": 33
       },
       {
         "name": "AppColor.backgroundDefault",
@@ -80,6 +80,68 @@
         "value": 4294967295,
         "expression": "whiteColor",
         "usage_count": 2
+      },
+      {
+        "name": "AppColor.onWarningLight",
+        "file": "lib/core/theme/app_color.dart",
+        "line": 157,
+        "value": 4294967295,
+        "expression": "Color(0xFFFFFFFF)",
+        "usage_count": 0
+      },
+      {
+        "name": "AppColor.onInformationLight",
+        "file": "lib/core/theme/app_color.dart",
+        "line": 159,
+        "value": 4294967295,
+        "expression": "Color(0xFFFFFFFF)",
+        "usage_count": 0
+      }
+    ],
+    "interpretation": "Same literal or resolved value; may be intentional aliases or distinct semantic roles. Review use sites before selecting a canonical token."
+  },
+  {
+    "purpose_group": "AppColor",
+    "resolved_value": "4279310375",
+    "tokens": [
+      {
+        "name": "AppColor.darkSurfaceDim",
+        "file": "lib/core/theme/app_color.dart",
+        "line": 143,
+        "value": 4279310375,
+        "expression": "Color(0xFF111827)",
+        "usage_count": 0
+      },
+      {
+        "name": "AppColor.darkBackground",
+        "file": "lib/core/theme/app_color.dart",
+        "line": 210,
+        "value": 4279310375,
+        "expression": "Color(0xff111827)",
+        "usage_count": 1
+      }
+    ],
+    "interpretation": "Same literal or resolved value; may be intentional aliases or distinct semantic roles. Review use sites before selecting a canonical token."
+  },
+  {
+    "purpose_group": "AppColor",
+    "resolved_value": "4281350729",
+    "tokens": [
+      {
+        "name": "AppColor.darkSurfaceBright",
+        "file": "lib/core/theme/app_color.dart",
+        "line": 144,
+        "value": 4281350729,
+        "expression": "Color(0xFF303A49)",
+        "usage_count": 0
+      },
+      {
+        "name": "AppColor.disabledContainerDark",
+        "file": "lib/core/theme/app_color.dart",
+        "line": 164,
+        "value": 4281350729,
+        "expression": "Color(0xFF303A49)",
+        "usage_count": 0
       }
     ],
     "interpretation": "Same literal or resolved value; may be intentional aliases or distinct semantic roles. Review use sites before selecting a canonical token."
@@ -91,7 +153,7 @@
       {
         "name": "AppColor.darkSurface",
         "file": "lib/core/theme/app_color.dart",
-        "line": 165,
+        "line": 211,
         "value": 4279968818,
         "expression": "Color(0xff1B2432)",
         "usage_count": 5
@@ -99,10 +161,126 @@
       {
         "name": "AppColor.darkCard",
         "file": "lib/core/theme/app_color.dart",
-        "line": 166,
+        "line": 212,
         "value": 4279968818,
         "expression": "Color(0xff1B2432)",
         "usage_count": 3
+      }
+    ],
+    "interpretation": "Same literal or resolved value; may be intentional aliases or distinct semantic roles. Review use sites before selecting a canonical token."
+  },
+  {
+    "purpose_group": "AppSpacing",
+    "resolved_value": "20",
+    "tokens": [
+      {
+        "name": "AppSpacing.px20",
+        "file": "lib/core/theme/tokens.dart",
+        "line": 35,
+        "value": 20,
+        "expression": "20",
+        "usage_count": 4
+      },
+      {
+        "name": "AppSpacing.grid20",
+        "file": "lib/core/theme/tokens.dart",
+        "line": 50,
+        "value": 20,
+        "expression": "20",
+        "usage_count": 0
+      }
+    ],
+    "interpretation": "Same literal or resolved value; may be intentional aliases or distinct semantic roles. Review use sites before selecting a canonical token."
+  },
+  {
+    "purpose_group": "AppSpacing",
+    "resolved_value": "28",
+    "tokens": [
+      {
+        "name": "AppSpacing.paymentSectionGap",
+        "file": "lib/core/theme/tokens.dart",
+        "line": 37,
+        "value": 28,
+        "expression": "28",
+        "usage_count": 1
+      },
+      {
+        "name": "AppSpacing.grid28",
+        "file": "lib/core/theme/tokens.dart",
+        "line": 51,
+        "value": 28,
+        "expression": "28",
+        "usage_count": 0
+      }
+    ],
+    "interpretation": "Same literal or resolved value; may be intentional aliases or distinct semantic roles. Review use sites before selecting a canonical token."
+  },
+  {
+    "purpose_group": "AppSpacing",
+    "resolved_value": "16",
+    "tokens": [
+      {
+        "name": "AppSpacing.screenMargin",
+        "file": "lib/core/theme/tokens.dart",
+        "line": 41,
+        "value": 16,
+        "expression": "16",
+        "usage_count": 0
+      },
+      {
+        "name": "AppSpacing.cardInset",
+        "file": "lib/core/theme/tokens.dart",
+        "line": 43,
+        "value": 16,
+        "expression": "16",
+        "usage_count": 0
+      },
+      {
+        "name": "AppSpacing.formGap",
+        "file": "lib/core/theme/tokens.dart",
+        "line": 46,
+        "value": 16,
+        "expression": "16",
+        "usage_count": 0
+      },
+      {
+        "name": "AppSpacing.navigationInset",
+        "file": "lib/core/theme/tokens.dart",
+        "line": 49,
+        "value": 16,
+        "expression": "16",
+        "usage_count": 0
+      }
+    ],
+    "interpretation": "Same literal or resolved value; may be intentional aliases or distinct semantic roles. Review use sites before selecting a canonical token."
+  },
+  {
+    "purpose_group": "AppSpacing",
+    "resolved_value": "24",
+    "tokens": [
+      {
+        "name": "AppSpacing.sectionGap",
+        "file": "lib/core/theme/tokens.dart",
+        "line": 42,
+        "value": 24,
+        "expression": "24",
+        "usage_count": 0
+      },
+      {
+        "name": "AppSpacing.dialogInset",
+        "file": "lib/core/theme/tokens.dart",
+        "line": 47,
+        "value": 24,
+        "expression": "24",
+        "usage_count": 0
+      },
+      {
+        "name": "AppSpacing.bottomSheetInset",
+        "file": "lib/core/theme/tokens.dart",
+        "line": 48,
+        "value": 24,
+        "expression": "24",
+        "usage_count": 0
       }
     ],
     "interpretation": "Same literal or resolved value; may be intentional aliases or distinct semantic roles. Review use sites before selecting a canonical token."
@@ -114,7 +292,7 @@
       {
         "name": "AppIconSize.field",
         "file": "lib/core/theme/tokens.dart",
-        "line": 158,
+        "line": 174,
         "value": 20.0,
         "expression": "AppSizes.px20",
         "usage_count": 4
@@ -122,7 +300,7 @@
       {
         "name": "AppIconSize.xl",
         "file": "lib/core/theme/tokens.dart",
-        "line": 164,
+        "line": 180,
         "value": 20.0,
         "expression": "AppSizes.px20",
         "usage_count": 5
@@ -137,7 +315,7 @@
       {
         "name": "AppDimensions.buttonHeight",
         "file": "lib/core/theme/tokens.dart",
-        "line": 216,
+        "line": 233,
         "value": 52.0,
         "expression": "AppSizes.px52",
         "usage_count": 6
@@ -145,7 +323,7 @@
       {
         "name": "AppDimensions.avatarRadiusLarge",
         "file": "lib/core/theme/tokens.dart",
-        "line": 344,
+        "line": 361,
         "value": 52.0,
         "expression": "AppSizes.px52",
         "usage_count": 0
@@ -160,7 +338,7 @@
       {
         "name": "AppDimensions.fieldRadius",
         "file": "lib/core/theme/tokens.dart",
-        "line": 222,
+        "line": 239,
         "value": 18.0,
         "expression": "AppSizes.px18",
         "usage_count": 1
@@ -168,7 +346,7 @@
       {
         "name": "AppDimensions.skeletonTitleHeight",
         "file": "lib/core/theme/tokens.dart",
-        "line": 394,
+        "line": 411,
         "value": 18.0,
         "expression": "AppSizes.px18",
         "usage_count": 1
@@ -178,23 +356,23 @@
   },
   {
     "purpose_group": "AppDimensions",
-    "resolved_value": "44.0",
+    "resolved_value": "48.0",
     "tokens": [
       {
         "name": "AppDimensions.tapTargetMin",
         "file": "lib/core/theme/tokens.dart",
-        "line": 231,
-        "value": 44.0,
-        "expression": "AppSizes.px44",
-        "usage_count": 13
+        "line": 248,
+        "value": 48.0,
+        "expression": "AppSizes.px48",
+        "usage_count": 16
       },
       {
-        "name": "AppDimensions.couponMark",
+        "name": "AppDimensions.paymentProviderIconBox",
         "file": "lib/core/theme/tokens.dart",
-        "line": 347,
-        "value": 44.0,
-        "expression": "AppSizes.px44",
-        "usage_count": 0
+        "line": 267,
+        "value": 48.0,
+        "expression": "AppSizes.px48",
+        "usage_count": 2
       }
     ],
     "interpretation": "Same literal or resolved value; may be intentional aliases or distinct semantic roles. Review use sites before selecting a canonical token."
@@ -206,7 +384,7 @@
       {
         "name": "AppDimensions.skipInset",
         "file": "lib/core/theme/tokens.dart",
-        "line": 234,
+        "line": 251,
         "value": 16.0,
         "expression": "AppSpacing.lg",
         "usage_count": 3
@@ -214,7 +392,7 @@
       {
         "name": "AppDimensions.skeletonLineHeight",
         "file": "lib/core/theme/tokens.dart",
-        "line": 388,
+        "line": 405,
         "value": 16.0,
         "expression": "AppSizes.px16",
         "usage_count": 3
@@ -229,7 +407,7 @@
       {
         "name": "AppDimensions.skipReservedHeight",
         "file": "lib/core/theme/tokens.dart",
-        "line": 238,
+        "line": 255,
         "value": 56.0,
         "expression": "AppSizes.px56",
         "usage_count": 3
@@ -237,7 +415,7 @@
       {
         "name": "AppDimensions.socialButtonSize",
         "file": "lib/core/theme/tokens.dart",
-        "line": 241,
+        "line": 258,
         "value": 56.0,
         "expression": "AppSizes.px56",
         "usage_count": 0
@@ -245,7 +423,7 @@
       {
         "name": "AppDimensions.categoryTile",
         "file": "lib/core/theme/tokens.dart",
-        "line": 269,
+        "line": 286,
         "value": 56.0,
         "expression": "AppSizes.px56",
         "usage_count": 1
@@ -253,7 +431,7 @@
       {
         "name": "AppDimensions.skeletonThumbLine",
         "file": "lib/core/theme/tokens.dart",
-        "line": 382,
+        "line": 399,
         "value": 56.0,
         "expression": "56.0",
         "usage_count": 1
@@ -268,7 +446,7 @@
       {
         "name": "AppDimensions.sheetHandleWidth",
         "file": "lib/core/theme/tokens.dart",
-        "line": 259,
+        "line": 276,
         "value": 100.0,
         "expression": "100.0",
         "usage_count": 1
@@ -276,7 +454,7 @@
       {
         "name": "AppDimensions.skeletonLineTile",
         "file": "lib/core/theme/tokens.dart",
-        "line": 376,
+        "line": 393,
         "value": 100.0,
         "expression": "100.0",
         "usage_count": 1
@@ -291,7 +469,7 @@
       {
         "name": "AppDimensions.productCardWidth",
         "file": "lib/core/theme/tokens.dart",
-        "line": 272,
+        "line": 289,
         "value": 180.0,
         "expression": "180.0",
         "usage_count": 4
@@ -299,7 +477,7 @@
       {
         "name": "AppDimensions.bundleCardWidth",
         "file": "lib/core/theme/tokens.dart",
-        "line": 284,
+        "line": 301,
         "value": 180.0,
         "expression": "180.0",
         "usage_count": 4
@@ -314,7 +492,7 @@
       {
         "name": "AppDimensions.skeletonChipShortWidth",
         "file": "lib/core/theme/tokens.dart",
-        "line": 312,
+        "line": 329,
         "value": 110.0,
         "expression": "110.0",
         "usage_count": 3
@@ -322,7 +500,7 @@
       {
         "name": "AppDimensions.skeletonLineMedium",
         "file": "lib/core/theme/tokens.dart",
-        "line": 370,
+        "line": 387,
         "value": 110.0,
         "expression": "110.0",
         "usage_count": 3
@@ -337,7 +515,7 @@
       {
         "name": "AppDimensions.badgeRadius",
         "file": "lib/core/theme/tokens.dart",
-        "line": 341,
+        "line": 358,
         "value": 6.0,
         "expression": "AppRadius.r6",
         "usage_count": 1
@@ -345,10 +523,103 @@
       {
         "name": "AppDimensions.skeletonLineGap",
         "file": "lib/core/theme/tokens.dart",
-        "line": 400,
+        "line": 417,
         "value": 6.0,
         "expression": "AppSizes.px6",
         "usage_count": 3
+      }
+    ],
+    "interpretation": "Same literal or resolved value; may be intentional aliases or distinct semantic roles. Review use sites before selecting a canonical token."
+  },
+  {
+    "purpose_group": "AppLetterSpacings",
+    "resolved_value": "0",
+    "tokens": [
+      {
+        "name": "AppLetterSpacings.m3DisplayMedium",
+        "file": "lib/core/theme/typography.dart",
+        "line": 148,
+        "value": 0,
+        "expression": "0",
+        "usage_count": 0
+      },
+      {
+        "name": "AppLetterSpacings.m3DisplaySmall",
+        "file": "lib/core/theme/typography.dart",
+        "line": 149,
+        "value": 0,
+        "expression": "0",
+        "usage_count": 0
+      },
+      {
+        "name": "AppLetterSpacings.m3Headline",
+        "file": "lib/core/theme/typography.dart",
+        "line": 150,
+        "value": 0,
+        "expression": "0",
+        "usage_count": 0
+      },
+      {
+        "name": "AppLetterSpacings.m3TitleLarge",
+        "file": "lib/core/theme/typography.dart",
+        "line": 151,
+        "value": 0,
+        "expression": "0",
+        "usage_count": 0
+      }
+    ],
+    "interpretation": "Same literal or resolved value; may be intentional aliases or distinct semantic roles. Review use sites before selecting a canonical token."
+  },
+  {
+    "purpose_group": "AppLetterSpacings",
+    "resolved_value": "0.1",
+    "tokens": [
+      {
+        "name": "AppLetterSpacings.m3TitleSmall",
+        "file": "lib/core/theme/typography.dart",
+        "line": 153,
+        "value": 0.1,
+        "expression": "0.1",
+        "usage_count": 0
+      },
+      {
+        "name": "AppLetterSpacings.m3LabelLarge",
+        "file": "lib/core/theme/typography.dart",
+        "line": 157,
+        "value": 0.1,
+        "expression": "0.1",
+        "usage_count": 0
+      }
+    ],
+    "interpretation": "Same literal or resolved value; may be intentional aliases or distinct semantic roles. Review use sites before selecting a canonical token."
+  },
+  {
+    "purpose_group": "AppLetterSpacings",
+    "resolved_value": "0.5",
+    "tokens": [
+      {
+        "name": "AppLetterSpacings.m3BodyLarge",
+        "file": "lib/core/theme/typography.dart",
+        "line": 154,
+        "value": 0.5,
+        "expression": "0.5",
+        "usage_count": 0
+      },
+      {
+        "name": "AppLetterSpacings.m3LabelMedium",
+        "file": "lib/core/theme/typography.dart",
+        "line": 158,
+        "value": 0.5,
+        "expression": "0.5",
+        "usage_count": 0
+      },
+      {
+        "name": "AppLetterSpacings.m3LabelSmall",
+        "file": "lib/core/theme/typography.dart",
+        "line": 159,
+        "value": 0.5,
+        "expression": "0.5",
+        "usage_count": 0
       }
     ],
     "interpretation": "Same literal or resolved value; may be intentional aliases or distinct semantic roles. Review use sites before selecting a canonical token."

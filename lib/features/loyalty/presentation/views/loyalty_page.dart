@@ -1,6 +1,7 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -307,7 +308,8 @@ class _SectionHeading extends StatelessWidget {
       SizedBox(height: AppSpacing.xs),
       Text(
         subtitle,
-        style: AppFonts.regular12(context).copyWith(color: AppColor.greyColor),
+        style: AppFonts.regular12(context)
+            .copyWith(color: context.customerOnSurfaceVariant),
       ),
     ],
   );
@@ -336,7 +338,7 @@ class _BalanceCard extends StatelessWidget {
         // Not const: the brand colours are read from the CMS at start-up, so a
         // const gradient would freeze the values the app shipped with.
         gradient: LinearGradient(
-          colors: [AppColor.primaryColor, AppColor.primaryColorEnd],
+          colors: [context.customerPrimary, AppColor.primaryColorEnd],
         ),
         borderRadius: BorderRadius.circular(AppRadius.r20 * radiusFactor),
       ),
@@ -345,8 +347,9 @@ class _BalanceCard extends StatelessWidget {
         children: [
           Text(
             S.yourBalance,
-            style: AppFonts.regular14(context)
-                .copyWith(color: AppColor.whiteColor.withValues(alpha: 0.85)),
+            style: AppFonts.regular14(context).copyWith(
+              color: context.customerOnPrimary.withValues(alpha: AppOpacity.onBrand),
+            ),
           ),
           SizedBox(height: AppSpacing.xs * spacingFactor),
           Row(
@@ -355,7 +358,7 @@ class _BalanceCard extends StatelessWidget {
               Text(
                 '$balance',
                 style: AppFonts.semiBold32(context)
-                    .copyWith(color: AppColor.whiteColor),
+                    .copyWith(color: context.customerOnPrimary),
               ),
               SizedBox(width: AppSpacing.xs * spacingFactor),
               Padding(
@@ -363,7 +366,9 @@ class _BalanceCard extends StatelessWidget {
                 child: Text(
                   S.pointsWord,
                   style: AppFonts.medium16(context).copyWith(
-                    color: AppColor.whiteColor.withValues(alpha: 0.85),
+                    color: context.customerOnPrimary.withValues(
+                      alpha: AppOpacity.onBrand,
+                    ),
                   ),
                 ),
               ),
@@ -372,14 +377,16 @@ class _BalanceCard extends StatelessWidget {
           SizedBox(height: AppSpacing.xs * spacingFactor),
           Text(
             earnText,
-            style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.whiteColor.withValues(alpha: 0.85)),
+            style: AppFonts.regular12(context).copyWith(
+              color: context.customerOnPrimary.withValues(alpha: AppOpacity.onBrand),
+            ),
           ),
           SizedBox(height: AppSpacing.xs * spacingFactor),
           Text(
             accountText,
-            style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.whiteColor.withValues(alpha: 0.85)),
+            style: AppFonts.regular12(context).copyWith(
+              color: context.customerOnPrimary.withValues(alpha: AppOpacity.onBrand),
+            ),
           ),
         ],
       ),
@@ -418,7 +425,7 @@ class _HistoryTile extends StatelessWidget {
           Text(
             '${earned ? '+' : ''}$points',
             style: AppFonts.semiBold14(context).copyWith(
-              color: earned ? AppColor.greenColor : AppColor.primaryColor,
+              color: earned ? AppColor.greenColor : context.customerPrimary,
             ),
           ),
         ],

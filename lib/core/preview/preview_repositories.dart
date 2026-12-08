@@ -34,6 +34,8 @@ import 'package:new_coffee/features/weather/data/repositories/weather_repository
 import 'package:new_coffee/features/loyalty/data/repositories/loyalty_repository.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
+import 'package:new_coffee/features/product_subscriptions/data/model/product_subscription.dart';
+import 'package:new_coffee/features/product_subscriptions/data/repositories/product_subscription_repository.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan_product.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_usage.dart';
@@ -132,7 +134,8 @@ class PreviewContentRepository implements ContentRepository {
 }
 
 class PreviewSubscriptionRepository implements SubscriptionRepository {
-  const PreviewSubscriptionRepository();
+  const PreviewSubscriptionRepository({this.subscriptions = const []});
+  final List<CustomerSubscription> subscriptions;
   StateError get _blocked =>
       StateError('Subscriptions are disabled in preview.');
   @override
@@ -143,7 +146,7 @@ class PreviewSubscriptionRepository implements SubscriptionRepository {
   @override
   Future<CustomerSubscription?> mySubscription() async => null;
   @override
-  Future<List<CustomerSubscription>> mySubscriptions() async => const [];
+  Future<List<CustomerSubscription>> mySubscriptions() async => subscriptions;
   @override
   Future<CustomerSubscription> subscribe({
     required String planId,
@@ -185,6 +188,15 @@ class PreviewSubscriptionRepository implements SubscriptionRepository {
     int quantity = 1,
     required String idempotencyKey,
   }) async => throw _blocked;
+}
+
+class PreviewProductSubscriptionReader implements ProductSubscriptionReader {
+  const PreviewProductSubscriptionReader({this.subscriptions = const []});
+
+  final List<ProductSubscription> subscriptions;
+
+  @override
+  Future<List<ProductSubscription>> listMine() async => subscriptions;
 }
 
 /// Explicit no-network dependencies used by the preview dependency scope.

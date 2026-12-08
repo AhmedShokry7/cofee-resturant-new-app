@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -146,7 +147,7 @@ class _BundleDetailsBody extends StatelessWidget {
             Text(
               state.bundle.subtitle,
               style: AppFonts.regular14(context)
-                  .copyWith(color: AppColor.greyColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             ),
             SizedBox(height: AppSpacing.lg),
             Text(S.whatsInside, style: AppFonts.semiBold16(context)),
@@ -182,9 +183,9 @@ class _BundleDetailsBody extends StatelessWidget {
                     PriceLabel(
                       amount: product.price,
                       style: AppFonts.semiBold14(context)
-                          .copyWith(color: AppColor.greyColor),
+                          .copyWith(color: context.customerOnSurfaceVariant),
                       iconSize: 14,
-                      iconColor: AppColor.greyColor,
+                      iconColor: context.customerOnSurfaceVariant,
                     ),
                   ],
                 ),
@@ -228,7 +229,7 @@ class _PriceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final valueStyle = AppFonts.semiBold16(context).copyWith(
-      color: highlighted ? AppColor.primaryColor : AppColor.blackColor,
+      color: highlighted ? context.customerPrimary : context.customerOnSurface,
       decoration: struck ? TextDecoration.lineThrough : null,
     );
     return Row(
@@ -238,7 +239,7 @@ class _PriceRow extends StatelessWidget {
           child: Text(
             label,
             style: AppFonts.regular14(context)
-                .copyWith(color: AppColor.greyColor),
+                .copyWith(color: context.customerOnSurfaceVariant),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

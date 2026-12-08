@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -100,7 +101,9 @@ class _ReservationSpaceSelectionPageState
                 final imageUrl = '${space['image_url'] ?? ''}'.trim();
                 return Material(
                   color: selected
-                      ? colors.primaryContainer.withValues(alpha: .35)
+                      ? colors.primaryContainer.withValues(
+                          alpha: AppOpacity.borderTint,
+                        )
                       : colors.surface,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppRadius.r16),
@@ -141,7 +144,7 @@ class _ReservationSpaceSelectionPageState
                                   child: CustomIconButton.filled(
                                     tooltip: S.reservationViewImage,
                                     style: IconButton.styleFrom(
-                                      backgroundColor: AppColor.primaryColor,
+                                      backgroundColor: context.customerPrimary,
                                       shape: const CircleBorder(),
                                     ),
                                     onPressed: () => _showPhoto(space),

@@ -1,10 +1,10 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/features/addresses/data/model/address_model.dart';
 import 'package:new_coffee/features/addresses/presentation/manager/addresses/addresses_cubit.dart';
 import 'package:new_coffee/features/addresses/presentation/views/address_form_page.dart';
@@ -177,7 +177,7 @@ class _AddAddressButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomBtn(
       text: S.enterLocation,
-      leadingIcon: Icon(AppIcons.add, color: AppColor.primaryColor),
+      leadingIcon: Icon(AppIcons.add, color: context.customerPrimary),
       variant: BtnVariant.outlined,
       onPressed: onTap,
     );

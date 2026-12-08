@@ -1,6 +1,7 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -94,7 +95,7 @@ class _AssistantMemoryView extends StatelessWidget {
                 Text(
                   state.errorMessage!,
                   style: AppFonts.regular14(context)
-                      .copyWith(color: AppColor.errorColor),
+                      .copyWith(color: context.customerError),
                 ),
               ],
               SizedBox(height: AppSpacing.md),
@@ -120,7 +121,7 @@ class _AssistantMemoryView extends StatelessWidget {
                 subtitle: Text(
                   S.assistantWebSearchNote,
                   style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.greyColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                 ),
                 contentPadding: EdgeInsets.zero,
               ),
@@ -149,7 +150,7 @@ class _AssistantMemoryView extends StatelessWidget {
                     label: 'assistantMemoryDeleteAll',
                   ),
                   style: TextButton.styleFrom(
-                    foregroundColor: AppColor.errorColor,
+                    foregroundColor: context.customerError,
                   ),
                 ),
             ],

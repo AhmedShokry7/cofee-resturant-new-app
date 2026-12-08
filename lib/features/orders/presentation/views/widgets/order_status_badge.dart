@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
@@ -27,14 +28,23 @@ class OrderStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = colorOf(status);
+    final theme = Theme.of(context);
+    final color = theme.extension<AppThemeSettings>()?.isModern == true
+        ? switch (status) {
+            OrderStatus.active => theme.colorScheme.primary,
+            OrderStatus.completed =>
+              theme.extension<AppSemanticColors>()?.success ??
+                  theme.colorScheme.tertiary,
+            OrderStatus.cancelled => theme.colorScheme.onSurfaceVariant,
+          }
+        : colorOf(status);
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: large ? AppSpacing.md : AppSpacing.sm,
         vertical: AppSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: AppOpacity.statusSurface),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(

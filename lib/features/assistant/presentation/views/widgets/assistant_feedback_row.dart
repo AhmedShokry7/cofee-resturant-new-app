@@ -1,5 +1,6 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -33,8 +34,8 @@ class AssistantFeedbackRow extends StatelessWidget {
               AppIcons.thumbsUp,
               size: AppSizes.px18,
               color: message.feedback == 1
-                  ? AppColor.primaryColor
-                  : AppColor.greyColor,
+                  ? context.customerPrimary
+                  : context.customerOnSurfaceVariant,
             ),
           ),
           CustomIconButton(
@@ -44,8 +45,8 @@ class AssistantFeedbackRow extends StatelessWidget {
               AppIcons.thumbsDown,
               size: AppSizes.px18,
               color: message.feedback == -1
-                  ? AppColor.primaryColor
-                  : AppColor.greyColor,
+                  ? context.customerPrimary
+                  : context.customerOnSurfaceVariant,
             ),
           ),
         ],
@@ -65,7 +66,7 @@ class AssistantFeedbackRow extends StatelessWidget {
           maxLength: 500,
           maxLines: 3,
           style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: AppColor.inputTextColor),
+              ?.copyWith(color: context.customerOnSurface),
           decoration: InputDecoration(hintText: S.assistantFeedbackDialogHint),
         ),
         actions: [

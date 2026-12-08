@@ -5,6 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_localizations
     show GlobalWidgetsLocalizations;
+import 'package:flutter_map/flutter_map.dart';
 
 import 'package:new_coffee/core/di/app_providers.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
@@ -19,6 +20,9 @@ import 'package:new_coffee/core/theme/theme_class.dart';
 import 'package:new_coffee/core/theme/design_motion_scope.dart';
 import 'package:new_coffee/core/theme/theme_mode_cubit.dart';
 import 'package:new_coffee/core/theme/theme_rebuild.dart';
+import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
+import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
+import 'package:new_coffee/features/product_subscriptions/data/repositories/product_subscription_repository.dart';
 import 'package:new_coffee/features/design/data/design_applier.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_state.dart';
@@ -35,6 +39,11 @@ class MyApp extends StatefulWidget {
     this.onboardingDone = false,
     this.initialThemeMode,
     this.previewMode = false,
+    this.previewCatalogRepository,
+    this.previewSubscriptionRepository,
+    this.previewProductSubscriptionReader,
+    this.previewMapTileProvider,
+    this.previewSignedIn = false,
   });
 
   /// The route the saved session left the customer on.
@@ -47,6 +56,16 @@ class MyApp extends StatefulWidget {
   /// leave it null so the customer's saved preference is still read.
   final ThemeMode? initialThemeMode;
   final bool previewMode;
+
+  /// Optional deterministic catalogue for an isolated app preview. Ignored
+  /// outside preview mode and null during normal application launches.
+  final CatalogRepository? previewCatalogRepository;
+
+  /// Isolated fixtures used by synthetic route and visual-verification runs.
+  final SubscriptionRepository? previewSubscriptionRepository;
+  final ProductSubscriptionReader? previewProductSubscriptionReader;
+  final TileProvider? previewMapTileProvider;
+  final bool previewSignedIn;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -76,6 +95,12 @@ class _MyAppState extends State<MyApp> {
       create: (_) => ThemeModeCubit(initialMode: widget.initialThemeMode),
       child: AppProviders(
         previewMode: widget.previewMode,
+        previewCatalogRepository: widget.previewCatalogRepository,
+        previewSubscriptionRepository: widget.previewSubscriptionRepository,
+        previewProductSubscriptionReader:
+            widget.previewProductSubscriptionReader,
+        previewMapTileProvider: widget.previewMapTileProvider,
+        previewSignedIn: widget.previewSignedIn,
         // A publish can happen while this app is in the background (the admin
         // editor is a separate app). Re-read on resume as a fallback even if
         // the Realtime channel was unavailable on that network.

@@ -2,6 +2,7 @@ import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -74,20 +75,24 @@ class _ProductSubscriptionsView extends StatelessWidget {
 
   Widget _statusPill(BuildContext context, String status) {
     final active = status.toLowerCase() == 'active';
-    final color = active ? AppColor.successColor : AppColor.greyColor;
+    final color = active
+        ? AppColor.successColor
+        : context.customerOnSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xxs,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: AppOpacity.statusSurface),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         _statusLabel(status),
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: active ? AppColor.successColorDeep : AppColor.greyColor,
+          color: active
+              ? AppColor.successColorDeep
+              : context.customerOnSurfaceVariant,
           fontWeight: AppFontWeights.semiBold,
         ),
       ),
@@ -119,7 +124,7 @@ class _ProductSubscriptionsView extends StatelessWidget {
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(
               S.confirm,
-              style: AppFonts.base(ctx).copyWith(color: AppColor.errorColor),
+              style: AppFonts.base(ctx).copyWith(color: ctx.customerError),
             ),
           ),
         ],
@@ -292,7 +297,7 @@ class _ProductSubscriptionsView extends StatelessWidget {
                   leading: const Icon(Icons.cloud_off_outlined),
                   content: Text(S.couldNotLoadProductSubscriptions),
                   actions: [
-                    TextButton(
+                    CustomTextButton(
                       onPressed: () =>
                           context.read<ProductSubscriptionsCubit>().load(),
                       child: Text(S.retry),
@@ -402,7 +407,7 @@ class _ProductSubscriptionsView extends StatelessWidget {
                                             S.cancel,
                                             style: AppFonts.base(context)
                                                 .copyWith(
-                                                  color: AppColor.errorColor,
+                                                  color: context.customerError,
                                                 ),
                                           ),
                                         ),

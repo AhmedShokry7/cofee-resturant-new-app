@@ -118,6 +118,52 @@ class AppColor {
   static const Color successColorDeep = Color(0xFF15803D);
   static const Color successColor = Color(0xFF22C55E);
 
+  /// Global warning/status role. Provider brands keep their own local roles.
+  static const Color warningColor = Color(0xFF92400E);
+  static const Color warningColorDark = Color(0xFFFBBF24);
+  static const Color warningContainerLight = Color(0xFFFFF3D6);
+  static const Color warningContainerDark = Color(0xFF5B3A0B);
+  static const Color onWarningContainerLight = Color(0xFF5C3B00);
+  static const Color onWarningContainerDark = Color(0xFFFFE7B0);
+
+  /// Global informational/status role.
+  static const Color informationColor = Color(0xFF075985);
+  static const Color informationColorDark = Color(0xFF7DD3FC);
+  static const Color informationContainerLight = Color(0xFFE3F4FC);
+  static const Color informationContainerDark = Color(0xFF123D57);
+  static const Color onInformationContainerLight = Color(0xFF0C4A6E);
+  static const Color onInformationContainerDark = Color(0xFFD5F1FF);
+
+  // Material 3 surface-container roles; values are named by appearance and
+  // hierarchy so ThemeData remains the only composition layer.
+  static const Color lightSurfaceDim = Color(0xFFE5E7E3);
+  static const Color lightSurfaceContainerLow = Color(0xFFFAFAF7);
+  static const Color lightSurfaceContainer = Color(0xFFF3F4F0);
+  static const Color lightSurfaceContainerHigh = Color(0xFFEFF0EC);
+  static const Color darkSurfaceDim = Color(0xFF111827);
+  static const Color darkSurfaceBright = Color(0xFF303A49);
+  static const Color darkSurfaceContainerLowest = Color(0xFF0C1119);
+  static const Color darkSurfaceContainerLow = Color(0xFF161F2C);
+  static const Color darkSurfaceContainerHigh = Color(0xFF222D3C);
+  static const Color darkSurfaceContainerHighest = Color(0xFF2A3544);
+  static const Color darkInverseSurface = Color(0xFFE6E9ED);
+  static const Color lightInverseSurface = Color(0xFF202523);
+
+  static const Color successContainerLight = Color(0xFFE8F5EA);
+  static const Color successContainerDark = Color(0xFF164B2B);
+  static const Color onSuccessDark = Color(0xFF06210F);
+  static const Color onSuccessContainerLight = Color(0xFF14532D);
+  static const Color onSuccessContainerDark = Color(0xFFD8FBE3);
+  static const Color onWarningLight = Color(0xFFFFFFFF);
+  static const Color onWarningDark = Color(0xFF2B1700);
+  static const Color onInformationLight = Color(0xFFFFFFFF);
+  static const Color onInformationDark = Color(0xFF062033);
+  static const Color disabledForegroundLight = Color(0xFF68716A);
+  static const Color disabledForegroundDark = Color(0xFF7D8794);
+  static const Color disabledContainerLight = Color(0xFFE8EAE6);
+  static const Color disabledContainerDark = Color(0xFF303A49);
+  static const Color focusColorDark = Color(0xFF9BE6D3);
+
   /// Payment-provider and card-network artwork colors. These are brand marks,
   /// not application accent roles; keeping them here lets payment widgets use
   /// the centralized color source without recoloring the providers.

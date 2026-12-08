@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -32,7 +33,7 @@ class CardPreview extends StatelessWidget {
       CardBrand.mada => [AppColor.madaPurple, AppColor.madaDeepPurple],
       CardBrand.discover => [AppColor.discoverCharcoal, AppColor.discoverBlack],
       CardBrand.unionPay => [AppColor.unionPayRed, AppColor.unionPayBlue],
-      CardBrand.unknown => [AppColor.primaryColor, AppColor.secondryColor],
+      CardBrand.unknown => [context.customerPrimary, context.customerSecondary],
     };
     return AspectRatio(
       aspectRatio: AppDimensions.paymentCardAspect,
@@ -114,8 +115,11 @@ class _CardField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: AppFonts.regular12(context)
-              .copyWith(color: AppColor.whiteColor.withValues(alpha: 0.7)),
+          style: AppFonts.regular12(context).copyWith(
+            color: AppColor.whiteColor.withValues(
+              alpha: AppOpacity.secondaryContent,
+            ),
+          ),
         ),
         SizedBox(height: AppSpacing.xxs),
         Text(

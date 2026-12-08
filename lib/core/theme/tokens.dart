@@ -36,6 +36,21 @@ abstract final class AppSpacing {
   static const double paymentPanelInset = 22;
   static const double paymentSectionGap = 28;
   static const double iconLabelGap = 9;
+
+  /// Semantic Material screen and component spacing, all on the 4dp grid.
+  static const double screenMargin = 16;
+  static const double sectionGap = 24;
+  static const double cardInset = 16;
+  static const double componentGap = 8;
+  static const double listItemGap = 12;
+  static const double formGap = 16;
+  static const double dialogInset = 24;
+  static const double bottomSheetInset = 24;
+  static const double navigationInset = 16;
+  static const double grid20 = 20;
+  static const double grid28 = 28;
+  static const double grid40 = 40;
+  static const double grid56 = 56;
   AppSpacing._();
 
   /// No space at all.
@@ -137,6 +152,7 @@ abstract final class AppSizes {
   static const double px72 = 72.0;
   static const double px76 = 76.0;
   static const double px78 = 78.0;
+  static const double px80 = 80.0;
 }
 
 /// The semantic icon sizes, built on [AppSizes] so no new number appears here.
@@ -201,6 +217,7 @@ abstract final class AppRadius {
   static const double r16 = 16.0;
   static const double r20 = 20.0;
   static const double r24 = 24.0;
+  static const double r28 = 28.0;
   static const double r32 = 32.0;
 
   /// The capsule: larger than any element, so it is clipped at half.
@@ -228,7 +245,7 @@ abstract final class AppDimensions {
   static const double fieldBorderWidthActive = AppSizes.px1_5;
 
   /// The smallest tappable edge - the accessibility floor no screen goes under.
-  static const double tapTargetMin = AppSizes.px44;
+  static const double tapTargetMin = AppSizes.px48;
 
   /// How far the skip control sits from the top and end edges of the window.
   static const double skipInset = AppSpacing.lg;
@@ -483,10 +500,6 @@ abstract final class AppShadows {
     ),
   ];
 
-  /// The wash a focused field fills itself with, so the accent stays readable
-  /// behind the text.
-  static const double focusTint = 0.035;
-
   /// The glow around a focused text field, tinted with the field's own accent.
   static List<BoxShadow> focused(Color accent) => [
     BoxShadow(
@@ -502,6 +515,32 @@ abstract final class AppShadows {
 /// tablet, expanded a landscape tablet, large a desktop window.
 ///
 /// Screens read these through `context.windowSize` and never spell a number.
+/// Material state-layer strengths and focused-surface tint.
+abstract final class AppOpacity {
+  AppOpacity._();
+
+  static const double focusTint = 0.04;
+  static const double hoverState = 0.08;
+  static const double pressedState = 0.12;
+  static const double focusedState = 0.12;
+  static const double lowEmphasisSurface = 0.05;
+  static const double subtleSurface = 0.08;
+  static const double tintedSurface = 0.10;
+  static const double statusSurface = 0.12;
+  static const double badgeSurface = 0.16;
+  static const double reminderSurface = 0.22;
+  static const double mutedBorder = 0.30;
+  static const double reminderGlyph = 0.34;
+  static const double borderTint = 0.35;
+  static const double inactiveTrack = 0.45;
+  static const double mutedIcon = 0.50;
+  static const double secondaryContent = 0.70;
+  static const double brandFade = 0.82;
+  static const double secondaryOnBrand = 0.84;
+  static const double onBrand = 0.85;
+  static const double glassControl = 0.90;
+}
+
 abstract final class AppBreakpoints {
   const AppBreakpoints._();
 

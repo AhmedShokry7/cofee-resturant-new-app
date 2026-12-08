@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -81,7 +82,7 @@ class RewardCard extends StatelessWidget {
                       child: Text(
                         S.points(reward.pointsCost),
                         style: AppFonts.medium14(context)
-                            .copyWith(color: AppColor.primaryColor),
+                            .copyWith(color: context.customerPrimary),
                       ),
                     ),
                   ],
@@ -94,7 +95,7 @@ class RewardCard extends StatelessWidget {
             Text(
               S.locked,
               style: AppFonts.medium14(context)
-                  .copyWith(color: AppColor.iconOnLight),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             )
           else
             Semantics(
@@ -106,7 +107,7 @@ class RewardCard extends StatelessWidget {
               label:
                   '${redeeming ? S.redeemingReward : S.redeem}: ${reward.name}',
               child: Material(
-                color: AppColor.primaryColor,
+                color: context.customerPrimary,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
                 child: InkWell(
                   // The spend this tap starts is already in flight.
@@ -135,8 +136,9 @@ class RewardCard extends StatelessWidget {
                                 ? Text(
                                     S.redeemingReward,
                                     key: const ValueKey('processing'),
-                                    style: AppFonts.medium14(context)
-                                        .copyWith(color: AppColor.whiteColor),
+                                    style: AppFonts.medium14(context).copyWith(
+                                      color: context.customerOnPrimary,
+                                    ),
                                   )
                                 : SizedBox(
                                     key: const ValueKey('redeeming'),
@@ -144,7 +146,7 @@ class RewardCard extends StatelessWidget {
                                     height: AppSizes.px18,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: AppColor.whiteColor,
+                                      color: context.customerOnPrimary,
                                       semanticsLabel: S.redeemingReward,
                                     ),
                                   )
@@ -152,7 +154,7 @@ class RewardCard extends StatelessWidget {
                               S.redeem,
                               key: const ValueKey('redeem'),
                               style: AppFonts.medium14(context)
-                                  .copyWith(color: AppColor.whiteColor),
+                                  .copyWith(color: context.customerOnPrimary),
                             ),
                     ),
                   ),
@@ -176,13 +178,17 @@ class _RewardThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconColor = muted ? AppColor.greyColor : AppColor.primaryColor;
+    final iconColor = muted
+        ? context.customerOnSurfaceVariant
+        : context.customerPrimary;
     final product = reward.product;
     if (product != null) return ProductImageView(product: product);
     final image = reward.image;
     if (image != null) return DbImage(image: image, iconSize: AppSizes.px22);
     return ColoredBox(
-      color: AppColor.primaryColor.withValues(alpha: 0.08),
+      color: context.customerPrimary.withValues(
+        alpha: AppOpacity.subtleSurface,
+      ),
       child: Center(
         child: Icon(
           _rewardTypeIcon(reward.type),
@@ -202,7 +208,9 @@ class _RewardTypeBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = muted ? AppColor.greyColor : AppColor.primaryColor;
+    final tint = muted
+        ? context.customerOnSurfaceVariant
+        : context.customerPrimary;
     final theme = context.maybeRead<DesignCubit>()?.state.theme;
     final radiusFactor = theme?.radiusScale.factor ?? 1;
     final spacingFactor = theme?.spacingScale.factor ?? 1;
@@ -212,7 +220,7 @@ class _RewardTypeBadge extends StatelessWidget {
         vertical: AppSizes.px1,
       ),
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.08),
+        color: tint.withValues(alpha: AppOpacity.subtleSurface),
         borderRadius: BorderRadius.circular(AppRadius.r6 * radiusFactor),
       ),
       child: Text(

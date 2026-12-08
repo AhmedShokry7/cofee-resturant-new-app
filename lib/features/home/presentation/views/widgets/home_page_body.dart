@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -83,6 +84,7 @@ class HomePageBody extends StatelessWidget {
               return ListView(
                 padding: HomeSection.bodyPadding,
                 children: _homeChildren(
+                  context,
                   context.watch<DesignCubit>().state.homeSections,
                   state.eventReminders
                       .where(
@@ -109,12 +111,13 @@ class HomePageBody extends StatelessWidget {
 /// الفراغ بين قسمين هو الحشو نفسه في الحالتين، فيبقى التبديل بين المنشور
 /// والافتراضي تبديل ترتيب لا تبديل مسافات.
 List<Widget> _homeChildren(
+  BuildContext context,
   List<PublishedSection> document,
   List<CustomerEventRequest> reminders, {
   required bool isCatalogEmpty,
   required VoidCallback onRetry,
 }) {
-  final sections = buildHomeDocumentSections(document);
+  final sections = buildHomeDocumentSections(context, document);
   final pageSections = sections.isEmpty ? _defaultHomeSections : sections;
   if (isCatalogEmpty && sections.isEmpty) {
     return [
@@ -126,6 +129,7 @@ List<Widget> _homeChildren(
     ];
   }
   final reminderIndex = _reminderIndex(
+    context,
     document,
     pageSections,
     sections.isEmpty,
@@ -185,7 +189,7 @@ class _HomeCatalogEmptyState extends StatelessWidget {
             child: Icon(
               AppIcons.coffee,
               size: AppSizes.px30,
-              color: AppColor.primaryColor,
+              color: context.customerPrimary,
             ),
           ),
         ),
@@ -200,7 +204,7 @@ class _HomeCatalogEmptyState extends StatelessWidget {
           S.homeCatalogEmptyHint,
           textAlign: TextAlign.center,
           style: AppFonts.regular14(context)
-              .copyWith(color: AppColor.textSecondary),
+              .copyWith(color: context.customerOnSurfaceVariant),
         ),
         SizedBox(height: AppSpacing.lg),
         CustomOutlinedButton.icon(
@@ -214,6 +218,7 @@ class _HomeCatalogEmptyState extends StatelessWidget {
 }
 
 int _reminderIndex(
+  BuildContext context,
   List<PublishedSection> document,
   List<Widget> renderedSections,
   bool isDefault,
@@ -241,6 +246,7 @@ int _reminderIndex(
   }
   if (sourceIndex < 0) return 0;
   return buildHomeDocumentSections(
+    context,
     document.take(sourceIndex + 1).toList(growable: false),
   ).length;
 }
