@@ -49,6 +49,8 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
   bool dark = false;
   bool arabic = true;
   bool bigText = false;
+  bool reducedMotion = false;
+  AppDensity density = AppDensity.standard;
 
   @override
   Widget build(BuildContext context) {
@@ -60,13 +62,17 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
     );
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: dark ? ThemeClass.dark() : ThemeClass.light(),
+      theme: dark
+          ? ThemeClass.dark(density: density)
+          : ThemeClass.light(density: density),
       locale: Locale(arabic ? 'ar' : 'en'),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(textScaler: TextScaler.linear(bigText ? 1.3 : 1.0)),
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(bigText ? 1.3 : 1.0),
+          disableAnimations: reducedMotion,
+        ),
         child: child!,
       ),
       home: Directionality(
@@ -78,7 +84,7 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
             children: [
               _controls(),
               const _Section('Typography · الخطوط'),
-              _surface(_typography()),
+              _surface(Builder(builder: (context) => _typography(context))),
               const _Section('Colors · الألوان الدلالية'),
               _surface(_colors()),
               const _Section('Icons · الأيقونات (16–20px)'),
@@ -101,6 +107,8 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
               _surface(_dialogChrome()),
               const _Section('States: loading / empty / error · الحالات'),
               _surface(_states()),
+              const _Section('Enterprise table · جدول البيانات'),
+              _surface(_table()),
               const _Section('Charts · الرسوم'),
               _surface(_charts()),
               const _Section('Motion · الحركة'),
@@ -133,8 +141,30 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
         selected: bigText ? 'نص ١٫٣' : 'نص ١٫٠',
         onChanged: (_) => setState(() => bigText = !bigText),
       ),
+      AdminSegmentedControl(
+        options: const ['مدمج', 'قياسي', 'مريح'],
+        selected: _densityLabel(density),
+        onChanged: (value) => setState(() {
+          density = switch (value) {
+            'مدمج' => AppDensity.compact,
+            'مريح' => AppDensity.comfortable,
+            _ => AppDensity.standard,
+          };
+        }),
+      ),
+      AdminSegmentedControl(
+        options: const ['حركة', 'تقليل الحركة'],
+        selected: reducedMotion ? 'تقليل الحركة' : 'حركة',
+        onChanged: (_) => setState(() => reducedMotion = !reducedMotion),
+      ),
     ],
   );
+
+  String _densityLabel(AppDensity value) => switch (value) {
+    AppDensity.compact => 'مدمج',
+    AppDensity.standard => 'قياسي',
+    AppDensity.comfortable => 'مريح',
+  };
 
   Widget _surface(Widget child) => Container(
     width: double.infinity,
@@ -151,22 +181,49 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
     child: child,
   );
 
-  Widget _typography() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text('المقاس ٢١ — العناوين الكبرى', style: _style(AppFontSizes.size21)),
-      Text('المقاس ١٦ — العناوين الفرعية', style: _style(AppFontSizes.size16)),
-      Text('المقاس ١٣ — نص أساسي', style: _style(AppFontSizes.size13)),
-      Text('المقاس ١١ — نص ثانوي', style: _style(AppFontSizes.size11)),
-      Text('المقاس ١٠ — تسميات صغيرة', style: _style(AppFontSizes.size10)),
-      const SizedBox(height: AppSpacing.sm),
-      Text(
-        'الأوزان: regular w400 · medium w500 · semiBold w600 · bold w700 — '
-        'كلها عبر AppFontWeights لا FontWeight الحرفية.',
-        style: _style(AppFontSizes.size11),
-      ),
-    ],
-  );
+  Widget _typography(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final styles = <(String, TextStyle?)>[
+      ('Display Large', textTheme.displayLarge),
+      ('Display Medium', textTheme.displayMedium),
+      ('Display Small', textTheme.displaySmall),
+      ('Headline Large', textTheme.headlineLarge),
+      ('Headline Medium', textTheme.headlineMedium),
+      ('Headline Small', textTheme.headlineSmall),
+      ('Title Large', textTheme.titleLarge),
+      ('Title Medium', textTheme.titleMedium),
+      ('Title Small', textTheme.titleSmall),
+      ('Body Large', textTheme.bodyLarge),
+      ('Body Medium', textTheme.bodyMedium),
+      ('Body Small', textTheme.bodySmall),
+      ('Label Large', textTheme.labelLarge),
+      ('Label Medium', textTheme.labelMedium),
+      ('Label Small', textTheme.labelSmall),
+    ];
+    return Wrap(
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.md,
+      children: styles
+          .map(
+            (sample) => SizedBox(
+              width: 190,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(sample.$1, style: textTheme.labelSmall),
+                  Text(
+                    'عربي · Admin · ١٢٣',
+                    style: sample.$2?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+    );
+  }
 
   TextStyle _style(double size) => TextStyle(
     fontSize: size,
@@ -448,6 +505,43 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
     ],
   );
 
+  Widget _table() => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: DataTable(
+      columns: const [
+        DataColumn(label: Text('الطلب · Order')),
+        DataColumn(label: Text('العميل · Customer')),
+        DataColumn(label: Text('الحالة · Status')),
+        DataColumn(label: Text('المجموع · Total'), numeric: true),
+      ],
+      rows: [
+        DataRow(
+          cells: [
+            const DataCell(Text('NC-2048')),
+            const DataCell(
+              Text('محمود السالم · Mahmoud Al-Salem', maxLines: 2),
+            ),
+            DataCell(
+              AdminStatusBadge(
+                label: 'مدفوع · Paid',
+                color: AppColor.trendPositive,
+              ),
+            ),
+            const DataCell(Text('١٤٨٫٥٠ SAR')),
+          ],
+        ),
+        const DataRow(
+          cells: [
+            DataCell(Text('NC-2047')),
+            DataCell(Text('فرع حي النخيل · Al-Nakheel branch')),
+            DataCell(Text('معلّق · Pending')),
+            DataCell(Text('٧٢٫٠٠ SAR')),
+          ],
+        ),
+      ],
+    ),
+  );
+
   Widget _charts() => SizedBox(
     height: AppDimensions.trendChartHeight + 40,
     child: AdminTrendChart(
@@ -635,10 +729,9 @@ class _Section extends StatelessWidget {
     padding: const EdgeInsetsDirectional.symmetric(vertical: AppSpacing.md),
     child: Text(
       title,
-      style: TextStyle(
-        fontSize: AppFontSizes.size13,
+      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
         fontWeight: AppFontWeights.bold,
-        color: AppColor.adminHeading,
       ),
     ),
   );

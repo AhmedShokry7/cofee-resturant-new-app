@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
-import 'package:admin_app/core/theme/app_color.dart';
+import 'package:admin_app/core/theme/admin_semantic_colors.dart';
+import 'package:admin_app/core/theme/app_shadows.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/utils/formatters.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
@@ -74,18 +75,12 @@ class AdminMetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final grey = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
-    final valueStyle = theme.textTheme.headlineSmall?.copyWith(
-      color: dark ? AppColor.darkText : AppColor.adminHeading,
-      fontSize: AppFontSizes.size21,
-      fontWeight: AppFontWeights.bold,
-      height: 1.5,
+    final grey = theme.colorScheme.onSurfaceVariant;
+    final valueStyle = AppTypography.kpiValue(theme.textTheme).copyWith(
+      color: theme.colorScheme.onSurface,
+      fontWeight: AppFontWeights.semiBold,
     );
-    final currencyMark = CurrencyIcon(
-      size: AppFontSizes.size21 - 1,
-      color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
-    );
+    final currencyMark = CurrencyIcon(size: AppSizes.px20, color: grey);
     final valueRow = Row(
       children: [
         Flexible(
@@ -104,12 +99,7 @@ class AdminMetricCard extends StatelessWidget {
       textAlign: TextAlign.start,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
-        fontSize: AppFontSizes.size9,
-        fontWeight: AppFontWeights.regular,
-        height: 1.5,
-      ),
+      style: AppTypography.tableHeader(theme.textTheme).copyWith(color: grey),
     );
     final captionRow = caption == null
         ? null
@@ -120,16 +110,13 @@ class AdminMetricCard extends StatelessWidget {
                   caption!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: grey,
-                    fontSize: AppFontSizes.size8_5,
-                    height: 1.4,
-                  ),
+                  style: AppTypography.metadata(theme.textTheme)
+                      .copyWith(color: grey),
                 ),
               ),
               if (captionIsMoney) ...[
                 const SizedBox(width: AppSizes.px4),
-                CurrencyIcon(size: 10, color: grey),
+                CurrencyIcon(size: AppSizes.px12, color: grey),
               ],
             ],
           );
@@ -139,7 +126,9 @@ class AdminMetricCard extends StatelessWidget {
       iconBackground: iconBackground,
     );
     return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: compact ? 0 : 105),
+      constraints: BoxConstraints(
+        minHeight: compact ? 0 : AppDimensions.metricCardMinHeight,
+      ),
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.symmetric(
@@ -149,20 +138,12 @@ class AdminMetricCard extends StatelessWidget {
         decoration: ShapeDecoration(
           color: theme.colorScheme.surface,
           shape: RoundedRectangleBorder(
-            side: BorderSide(
-              color: dark ? AppColor.darkBorder : AppColor.adminCardBorder,
-            ),
+            side: BorderSide(color: theme.colorScheme.outlineVariant),
             borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
-          shadows: dark
+          shadows: theme.brightness == Brightness.dark
               ? const []
-              : const [
-                  BoxShadow(
-                    color: AppColor.inkWashFaint,
-                    blurRadius: 24,
-                    offset: Offset(0, 5),
-                  ),
-                ],
+              : const [AppShadows.soft],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -225,14 +206,14 @@ class _IconChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 33,
-      height: 33,
+      width: AppDimensions.metricIconExtent,
+      height: AppDimensions.metricIconExtent,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: iconBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
-      child: Icon(icon, size: 19, color: iconColor),
+      child: Icon(icon, size: AppSizes.px20, color: iconColor),
     );
   }
 }
@@ -250,9 +231,10 @@ class _MetricBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final trendColor = positive
-        ? AppColor.trendPositive
-        : AppColor.trendNegative;
+    final status = positive
+        ? AdminSemanticColors.of(context).financialPositive
+        : AdminSemanticColors.of(context).financialNegative;
+    final trendColor = status.foreground;
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Row(
@@ -266,9 +248,7 @@ class _MetricBadge extends StatelessWidget {
                   vertical: AppSpacing.xs,
                 ),
                 decoration: BoxDecoration(
-                  color: positive
-                      ? AppColor.trendPositiveSurface
-                      : AppColor.trendNegativeSurface,
+                  color: status.container,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Directionality(

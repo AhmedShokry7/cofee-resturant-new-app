@@ -15,9 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// لتقليل خط الأساس: أصلح المخالفات ثم أنزل الرقم — الخيط يُشدّد
 /// ولا يُرخى أبدًا.
 void main() {
-  // النطاق: ميزات التطبيق والمكوّنات المشتركة. لا يشمل lib/core —
-  // فهو مصدر الرموز نفسها (تعريف AppColor وغيرها بالأرقام هو عمله).
-  final roots = [Directory('lib/features'), Directory('lib/shared')];
+  // النطاق يشمل شجرة Admin كلها، وتُستثنى ملفات تعريف الرموز نفسها فقط.
+  final roots = [Directory('lib')];
   final sources = <File>[];
   for (final root in roots) {
     for (final entry in root.listSync(recursive: true)) {
@@ -29,6 +28,17 @@ void main() {
   /// هل الملف خارج نطاق الرقابة؟
   bool exempt(String path) {
     final p = path.replaceAll('\\', '/');
+    const tokenSources = <String>{
+      'lib/core/constants/app_dimensions.dart',
+      'lib/core/theme/admin_semantic_colors.dart',
+      'lib/core/theme/app_color.dart',
+      'lib/core/theme/app_icons.dart',
+      'lib/core/theme/theme_class.dart',
+      'lib/core/theme/typography.dart',
+      // PDF widgets use a separate font metric system from Flutter TextTheme.
+      'lib/core/services/app_pdf_layout.dart',
+    };
+    if (tokenSources.contains(p)) return true;
     if (p.contains('visual_editor')) return true;
     if (p.contains('email_design')) return true;
     if (p.contains('print') || p.contains('exporter')) return true;

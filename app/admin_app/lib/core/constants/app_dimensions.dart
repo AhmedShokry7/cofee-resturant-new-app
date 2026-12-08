@@ -36,11 +36,23 @@ abstract final class AppSpacing {
   /// كبيرة جدًا: حشو صناديق الصفحة.
   static const double xxl = 24.0;
 
+  /// Separation between a page heading and its first content group.
+  static const double section = 28.0;
+
   /// قصوى: هوامش الصفحة.
   static const double xxxl = 32.0;
 
+  /// Large content separation on the 4dp spacing grid.
+  static const double huge40 = 40.0;
+
   /// فسحة نادرة بين الكتل الكبيرة.
   static const double huge = 48.0;
+
+  /// Major section separation on large workspaces.
+  static const double huge56 = 56.0;
+
+  /// Maximum standard page separation.
+  static const double huge64 = 64.0;
 }
 
 /// نص أقطار زوايا العناصر.
@@ -70,6 +82,9 @@ abstract final class AppRadius {
 
   /// انحناء الأجزاء العائمة.
   static const double xxxl = 24.0;
+
+  /// Material 3 extra-large shape.
+  static const double extraLarge = 28.0;
 
   /// شكل الكبسولة: قيمة أكبر من أي عنصر فتُقص عند النصف.
   static const double pill = 999.0;
@@ -121,6 +136,7 @@ abstract final class AppSizes {
   static const double px42 = 42.0;
   static const double px44 = 44.0;
   static const double px48 = 48.0;
+  static const double px52 = 52.0;
   static const double px56 = 56.0;
   static const double px64 = 64.0;
 }
@@ -148,6 +164,12 @@ abstract final class AppMotion {
 
   /// منحنى بسيط للانتقالات القصيرة.
   static const Curve standard = Curves.easeOut;
+
+  /// Applies the platform's reduced-motion preference to a UI transition.
+  static Duration durationFor(
+    Duration duration, {
+    required bool reduceMotion,
+  }) => reduceMotion ? Duration.zero : duration;
 }
 
 /// مقاسات دلالية لمكون بعينه؛ لا رقم هنا يكرر رقمًا في العائلات الثلاث.
@@ -163,6 +185,8 @@ abstract final class AppDimensions {
   static const double formMaxWidth = 420.0;
   static const double sidebarWidth = 248.0;
   static const double sidebarLogoSize = AppSizes.px56;
+  static const double adminToolbarHeight = AppSizes.px64;
+  static const double compactSearchToolbarHeight = AppSizes.px52;
 
   // عروض الحوارات الدلالية: عرض يعني دورًا. استبدل العرض الحرفي
   // الذي يطابق أحد هذه الأدوار قبل أن تخترع رقمًا جديدًا.
@@ -213,7 +237,12 @@ abstract final class AppDimensions {
   // جدول البيانات
   static const double tableRowMinHeight = AppSizes.px64;
   static const double tableRowMaxHeight = 84.0;
+  static const double tableHeaderHeight = AppSizes.px48;
   static const double tableColumnSpacing = AppSizes.px28;
+  static const double tableColumnGap = tableColumnSpacing;
+  static const double borderHairline = AppSizes.px1;
+  static const double borderFocus = AppSizes.px2;
+  static const double dividerSpace = AppSizes.px1;
   static const double tableThumbnailSize = AppSizes.px64;
   static const double cardThumbnailSize = AppSizes.px64;
   static const double cardImageHeight = 156.0;
@@ -274,6 +303,8 @@ abstract final class AppDimensions {
   // مكونات مشتركة
   /// عرض بطاقة ملخص الطلب في الصف الأفقي.
   static const double orderSummaryCardWidth = 168.0;
+  static const double metricCardMinHeight = 120.0;
+  static const double metricIconExtent = 40.0;
 
   // حوار «الأحجام والإضافات» الذي يُفتح من بطاقة المنتج
   /// عرض معاينة السعر النهائي في سطر خيار واحد.
@@ -284,6 +315,8 @@ abstract final class AppDimensions {
   static const double productOptionDialogMaxHeight = 620.0;
   static const double searchFieldWidth = 320.0;
   static const double searchFieldWidthCompact = 240.0;
+  static const double searchPrefixWidth = 40.0;
+  static const double progressIndicatorWidth = 120.0;
   static const double dialogButtonHeight = AppSizes.px40;
   static const double placeholderIconBox = 72.0;
 
@@ -322,10 +355,10 @@ abstract final class AppDimensions {
   static const int trendChartLabelCount = 7;
 
   /// مدة ظهور الرسوم والشريط عند أول رسم، موحّدة كي لا تتباين البطاقات.
-  static const Duration chartRevealDuration = Duration(milliseconds: 600);
+  static const Duration chartRevealDuration = AppMotion.smooth;
 
   /// مدة ملء حلقة هدف الشهر ورقم نسبتها: أطول قليلًا كي يُقرأ التقدّم لا يُومَض.
-  static const Duration targetRingRevealDuration = Duration(milliseconds: 1200);
+  static const Duration targetRingRevealDuration = AppMotion.smooth;
 
   /// الفارق بين بطاقة والتي تليها في الظهور المتدرّج، بالترتيب على الصفحة.
   static const Duration revealStepDelay = Duration(milliseconds: 60);
@@ -386,6 +419,17 @@ abstract final class AppDimensions {
   static const double directoryCanvasHeightHuge = 760.0;
 }
 
+/// Material elevation roles kept low for a data-first Admin workspace.
+abstract final class AppElevation {
+  AppElevation._();
+
+  static const double none = 0.0;
+  static const double surface = 1.0;
+  static const double raised = 2.0;
+  static const double overlay = 3.0;
+  static const double dialog = 6.0;
+}
+
 /// نقاط عرض النافذة التي يغيّر عندها التخطيط شكله.
 abstract final class AppBreakpoints {
   const AppBreakpoints._();
@@ -412,4 +456,76 @@ abstract final class AppBreakpoints {
   /// Keep the admin navigation in a drawer until a tablet has enough room for
   /// both a persistent sidebar and the page's working area.
   static const double adminDesktopShell = 1200.0;
+}
+
+/// Shared density presets for data-heavy enterprise surfaces.
+///
+/// Interactive controls keep a separate touch target floor so compact desktop
+/// density never silently makes touch operation inaccessible.
+enum AppDensity {
+  compact,
+  standard,
+  comfortable;
+
+  double get controlHeight => switch (this) {
+    AppDensity.compact => 32.0,
+    AppDensity.standard => 40.0,
+    AppDensity.comfortable => 48.0,
+  };
+
+  double get iconButtonExtent => switch (this) {
+    AppDensity.compact => 32.0,
+    AppDensity.standard => 40.0,
+    AppDensity.comfortable => 48.0,
+  };
+
+  double get fieldMinHeight => switch (this) {
+    AppDensity.compact => 36.0,
+    AppDensity.standard => 44.0,
+    AppDensity.comfortable => 52.0,
+  };
+
+  double get tableRowMinHeight => switch (this) {
+    AppDensity.compact => 40.0,
+    AppDensity.standard => 48.0,
+    AppDensity.comfortable => 56.0,
+  };
+
+  double get listItemMinHeight => switch (this) {
+    AppDensity.compact => 36.0,
+    AppDensity.standard => 44.0,
+    AppDensity.comfortable => 52.0,
+  };
+
+  double get navigationItemHeight => switch (this) {
+    AppDensity.compact => 36.0,
+    AppDensity.standard => 44.0,
+    AppDensity.comfortable => 48.0,
+  };
+
+  double get navigationVerticalPadding => switch (this) {
+    AppDensity.compact => AppSpacing.sm,
+    AppDensity.standard => AppSpacing.md,
+    AppDensity.comfortable => AppSpacing.lg,
+  };
+
+  double get filterChipHeight => switch (this) {
+    AppDensity.compact => 28.0,
+    AppDensity.standard => 32.0,
+    AppDensity.comfortable => 40.0,
+  };
+
+  double get toolbarHeight => switch (this) {
+    AppDensity.compact => 36.0,
+    AppDensity.standard => 44.0,
+    AppDensity.comfortable => 52.0,
+  };
+
+  double get cellHorizontalPadding => switch (this) {
+    AppDensity.compact => AppSpacing.sm,
+    AppDensity.standard => AppSpacing.md,
+    AppDensity.comfortable => AppSpacing.lg,
+  };
+
+  double get touchTargetMin => 48.0;
 }

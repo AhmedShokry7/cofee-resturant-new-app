@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/admin_density_theme.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
@@ -22,34 +24,31 @@ class AdminSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
-    final border = dark ? AppColor.darkBorder : AppColor.adminControlBorder;
+    final colors = theme.colorScheme;
+    final density = AdminDensityTheme.of(context);
+    final muted = colors.onSurfaceVariant;
+    final targetExtent = density.touchTargetMin;
     final radius = BorderRadius.circular(AppRadius.md);
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
       builder: (context, value, _) => SizedBox(
-        height: AppSizes.px38,
+        height: density.fieldHeightFor(defaultTargetPlatform),
         child: TextField(
           controller: controller,
           onChanged: onChanged,
           textInputAction: TextInputAction.search,
-          style: TextStyle(
-            color: dark ? AppColor.darkText : AppColor.adminBody,
-            fontSize: AppFontSizes.size11,
-            height: AppTextHeights.line1_5,
-          ),
+          style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurface),
           decoration: InputDecoration(
             hintText: hintText,
-            hintStyle: TextStyle(
+            hintStyle: theme.textTheme.bodyMedium?.copyWith(color: muted),
+            prefixIcon: AppIcon(
+              AppIcons.search01,
+              size: AppSizes.px16,
               color: muted,
-              fontSize: AppFontSizes.size11,
-              height: AppTextHeights.line1_5,
             ),
-            prefixIcon: AppIcon(AppIcons.search01, size: 16, color: muted),
             prefixIconConstraints: const BoxConstraints(
-              minWidth: 34,
-              minHeight: 34,
+              minWidth: AppDimensions.searchPrefixWidth,
+              minHeight: AppDimensions.searchPrefixWidth,
             ),
             suffixIcon: value.text.isEmpty
                 ? null
@@ -59,32 +58,38 @@ class AdminSearchField extends StatelessWidget {
                       controller.clear();
                       onChanged('');
                     },
-                    constraints: const BoxConstraints.tightFor(
-                      width: 32,
-                      height: 32,
+                    constraints: BoxConstraints.tightFor(
+                      width: targetExtent,
+                      height: targetExtent,
                     ),
                     padding: EdgeInsets.zero,
-                    icon: AppIcon(AppIcons.cancel01, size: 14, color: muted),
+                    icon: AppIcon(
+                      AppIcons.cancel01,
+                      size: AppSizes.px16,
+                      color: muted,
+                    ),
                   ),
-            suffixIconConstraints: const BoxConstraints(
-              minWidth: 32,
-              minHeight: 32,
+            suffixIconConstraints: BoxConstraints(
+              minWidth: targetExtent,
+              minHeight: targetExtent,
             ),
             isDense: true,
-            contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
             filled: true,
-            fillColor: theme.colorScheme.surface,
+            fillColor: colors.surfaceContainerHighest,
             border: OutlineInputBorder(
               borderRadius: radius,
-              borderSide: BorderSide(color: border),
+              borderSide: BorderSide(color: colors.outlineVariant),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: radius,
-              borderSide: BorderSide(color: border),
+              borderSide: BorderSide(color: colors.outlineVariant),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: radius,
-              borderSide: BorderSide(color: theme.colorScheme.primary),
+              borderSide: BorderSide(
+                color: colors.primary,
+                width: AppDimensions.borderFocus,
+              ),
             ),
           ),
         ),
@@ -117,24 +122,32 @@ class AdminToolbarButton extends StatelessWidget {
   final bool active;
 
   @override
-  Widget build(BuildContext context) => Opacity(
-    opacity: onPressed == null && !busy && !active ? .5 : 1,
-    child: Material(
-      color: AppColor.transparent,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: InkWell(
-        onTap: busy ? null : onPressed,
+  Widget build(BuildContext context) {
+    final density = AdminDensityTheme.of(context);
+    return Opacity(
+      opacity: onPressed == null && !busy && !active ? .5 : 1,
+      child: Material(
+        color: AppColor.transparent,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        child: AdminToolbarSurface(
-          label: label,
-          icon: icon,
-          iconWidget: iconWidget,
-          busy: busy,
-          active: active,
+        child: InkWell(
+          onTap: busy ? null : onPressed,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: density.controlHeightFor(defaultTargetPlatform),
+            ),
+            child: AdminToolbarSurface(
+              label: label,
+              icon: icon,
+              iconWidget: iconWidget,
+              busy: busy,
+              active: active,
+            ),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class AdminToolbarIcon extends StatelessWidget {
@@ -146,22 +159,22 @@ class AdminToolbarIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final foreground = _foreground(dark, active);
+    final density = AdminDensityTheme.of(context);
+    final foreground = _foreground(theme, active);
     return Container(
-      width: 37,
-      height: 37,
+      width: density.iconButtonExtentFor(defaultTargetPlatform),
+      height: density.iconButtonExtentFor(defaultTargetPlatform),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: _background(theme, active),
         border: Border.all(
           color: active
-              ? AppColor.adminAccent.withValues(alpha: .45)
-              : (dark ? AppColor.darkBorder : AppColor.adminControlBorder),
+              ? theme.colorScheme.primary.withValues(alpha: .45)
+              : theme.colorScheme.outlineVariant,
         ),
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
-      child: AppIcon(icon, size: 16, color: foreground),
+      child: AppIcon(icon, size: AppSizes.px16, color: foreground),
     );
   }
 }
@@ -189,8 +202,7 @@ class AdminToolbarSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final foreground = _foreground(dark, active);
+    final foreground = _foreground(theme, active);
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
@@ -200,8 +212,8 @@ class AdminToolbarSurface extends StatelessWidget {
         color: _background(theme, active),
         border: Border.all(
           color: active
-              ? AppColor.adminAccent.withValues(alpha: .45)
-              : (dark ? AppColor.darkBorder : AppColor.adminControlBorder),
+              ? theme.colorScheme.primary.withValues(alpha: .45)
+              : theme.colorScheme.outlineVariant,
         ),
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
@@ -212,12 +224,9 @@ class AdminToolbarSurface extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: foreground,
-              fontSize: AppFontSizes.size11,
-              fontWeight: AppFontWeights.semiBold,
-              height: AppTextHeights.line1_5,
-            ),
+            style: AppTypography.navigationLabel(
+              theme.textTheme,
+            ).copyWith(color: foreground, fontWeight: AppFontWeights.semiBold),
           ),
           const SizedBox(width: AppSizes.px10),
           if (busy)
@@ -230,22 +239,18 @@ class AdminToolbarSurface extends StatelessWidget {
               ),
             )
           else
-            iconWidget ?? AppIcon(icon!, size: 16, color: foreground),
+            iconWidget ??
+                AppIcon(icon!, size: AppSizes.px16, color: foreground),
         ],
       ),
     );
   }
 }
 
-Color _foreground(bool dark, bool active) => active
-    ? AppColor.adminAccent
-    : dark
-    ? AppColor.darkTextSecondary
-    : AppColor.adminBody;
+Color _foreground(ThemeData theme, bool active) =>
+    active ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant;
 
 Color _background(ThemeData theme, bool active) {
   if (!active) return theme.colorScheme.surface;
-  return theme.brightness == Brightness.dark
-      ? AppColor.adminAccent.withValues(alpha: .18)
-      : AppColor.adminAccentSurface;
+  return theme.colorScheme.primaryContainer;
 }

@@ -115,14 +115,25 @@ void fixture(int width) {
 
     bool exempt(String path) {
       final p = path.replaceAll('\\', '/');
-      return p.contains('visual_editor') ||
+      const tokenSources = <String>{
+        'lib/core/constants/app_dimensions.dart',
+        'lib/core/theme/admin_semantic_colors.dart',
+        'lib/core/theme/app_color.dart',
+        'lib/core/theme/app_icons.dart',
+        'lib/core/theme/theme_class.dart',
+        'lib/core/theme/typography.dart',
+        // PDF widgets use a separate font metric system from Flutter TextTheme.
+        'lib/core/services/app_pdf_layout.dart',
+      };
+      return tokenSources.contains(p) ||
+          p.contains('visual_editor') ||
           p.contains('email_design') ||
           p.contains('print') ||
           p.contains('exporter');
     }
 
     final sources = <File>[];
-    for (final root in [Directory('lib/features'), Directory('lib/shared')]) {
+    for (final root in [Directory('lib')]) {
       for (final entry in root.listSync(recursive: true)) {
         if (entry is File && entry.path.endsWith('.dart')) {
           sources.add(entry);

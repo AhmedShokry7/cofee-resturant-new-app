@@ -44,6 +44,8 @@ abstract final class AppFontSizes {
   static const double size32 = 32;
   static const double size34 = 34;
   static const double size36 = 36;
+  static const double size45 = 45;
+  static const double size57 = 57;
 }
 
 /// ارتفاعات الأسطر المستخدمة في أنماط النصوص.
@@ -57,12 +59,20 @@ abstract final class AppTextHeights {
   static const double line1_3 = 1.3;
   static const double line1_35 = 1.35;
   static const double line1_4 = 1.4;
-  static const double line1_45 = 1.45;
   static const double line1_5 = 1.5;
   static const double line1_55 = 1.55;
   static const double line1_6 = 1.6;
   static const double line1_7 = 1.7;
   static const double line1_8 = 1.8;
+  static const double line1_12 = 1.12;
+  static const double line1_16 = 1.16;
+  static const double line1_22 = 1.22;
+  static const double line1_25 = 1.25;
+  static const double line1_27 = 1.27;
+  static const double line1_29 = 1.29;
+  static const double line1_33 = 1.33;
+  static const double line1_43 = 1.43;
+  static const double line1_45 = 1.45;
 }
 
 /// تباعد الحروف المستخدم في أنماط النصوص.
@@ -73,6 +83,158 @@ abstract final class AppLetterSpacings {
   static const double space1_1 = 1.1;
   static const double spaceNegative0_5 = -0.5;
   static const double spaceNegative0_8 = -0.8;
+  static const double space0_1 = 0.1;
+  static const double space0_15 = 0.15;
+  static const double space0_25 = 0.25;
+  static const double space0_5 = 0.5;
+}
+
+/// Material 3 type ramp and the Admin roles mapped onto its semantic slots.
+///
+/// Font families intentionally stay unset here. `ThemeClass` applies the
+/// user's selected, bundled Arabic or Latin family to the whole application.
+abstract final class AppTypography {
+  AppTypography._();
+
+  static const TextTheme material3 = TextTheme(
+    displayLarge: TextStyle(
+      fontSize: AppFontSizes.size57,
+      height: AppTextHeights.line1_12,
+      fontWeight: FontWeight.w400,
+    ),
+    displayMedium: TextStyle(
+      fontSize: AppFontSizes.size45,
+      height: AppTextHeights.line1_16,
+      fontWeight: FontWeight.w400,
+    ),
+    displaySmall: TextStyle(
+      fontSize: AppFontSizes.size36,
+      height: AppTextHeights.line1_22,
+      fontWeight: FontWeight.w400,
+    ),
+    headlineLarge: TextStyle(
+      fontSize: AppFontSizes.size32,
+      height: AppTextHeights.line1_25,
+      fontWeight: FontWeight.w400,
+    ),
+    headlineMedium: TextStyle(
+      fontSize: AppFontSizes.size28,
+      height: AppTextHeights.line1_29,
+      fontWeight: FontWeight.w400,
+    ),
+    headlineSmall: TextStyle(
+      fontSize: AppFontSizes.size24,
+      height: AppTextHeights.line1_33,
+      fontWeight: FontWeight.w400,
+    ),
+    titleLarge: TextStyle(
+      fontSize: AppFontSizes.size22,
+      height: AppTextHeights.line1_27,
+      fontWeight: FontWeight.w400,
+    ),
+    titleMedium: TextStyle(
+      fontSize: AppFontSizes.size16,
+      height: AppTextHeights.line1_5,
+      fontWeight: FontWeight.w500,
+      letterSpacing: AppLetterSpacings.space0_15,
+    ),
+    titleSmall: TextStyle(
+      fontSize: AppFontSizes.size14,
+      height: AppTextHeights.line1_43,
+      fontWeight: FontWeight.w500,
+      letterSpacing: AppLetterSpacings.space0_1,
+    ),
+    bodyLarge: TextStyle(
+      fontSize: AppFontSizes.size16,
+      height: AppTextHeights.line1_5,
+      fontWeight: FontWeight.w400,
+    ),
+    bodyMedium: TextStyle(
+      fontSize: AppFontSizes.size14,
+      height: AppTextHeights.line1_43,
+      fontWeight: FontWeight.w400,
+      letterSpacing: AppLetterSpacings.space0_25,
+    ),
+    bodySmall: TextStyle(
+      fontSize: AppFontSizes.size12,
+      height: AppTextHeights.line1_33,
+      fontWeight: FontWeight.w400,
+      letterSpacing: AppLetterSpacings.space0_4,
+    ),
+    labelLarge: TextStyle(
+      fontSize: AppFontSizes.size14,
+      height: AppTextHeights.line1_43,
+      fontWeight: FontWeight.w500,
+      letterSpacing: AppLetterSpacings.space0_1,
+    ),
+    labelMedium: TextStyle(
+      fontSize: AppFontSizes.size12,
+      height: AppTextHeights.line1_33,
+      fontWeight: FontWeight.w500,
+      letterSpacing: AppLetterSpacings.space0_5,
+    ),
+    labelSmall: TextStyle(
+      fontSize: AppFontSizes.size11,
+      height: AppTextHeights.line1_45,
+      fontWeight: FontWeight.w500,
+      letterSpacing: AppLetterSpacings.space0_5,
+    ),
+  );
+
+  static TextStyle pageTitle(TextTheme textTheme) =>
+      textTheme.headlineSmall ?? const TextStyle(fontSize: 24);
+
+  static TextStyle pageDescription(TextTheme textTheme) =>
+      textTheme.bodyMedium ?? const TextStyle(fontSize: 14);
+
+  static TextStyle sectionHeading(TextTheme textTheme) =>
+      textTheme.titleLarge ?? const TextStyle(fontSize: 22);
+
+  static TextStyle cardTitle(TextTheme textTheme) =>
+      textTheme.titleMedium ?? const TextStyle(fontSize: 16);
+
+  static TextStyle kpiValue(TextTheme textTheme) =>
+      textTheme.titleLarge ?? const TextStyle(fontSize: 22);
+
+  static TextStyle tableHeader(TextTheme textTheme) =>
+      textTheme.labelMedium ?? const TextStyle(fontSize: 12);
+
+  static TextStyle tableCell(TextTheme textTheme) =>
+      textTheme.bodyMedium ?? const TextStyle(fontSize: 14);
+
+  static TextStyle formLabel(TextTheme textTheme) =>
+      textTheme.labelLarge ?? const TextStyle(fontSize: 14);
+
+  static TextStyle formInput(TextTheme textTheme) =>
+      textTheme.bodyLarge ?? const TextStyle(fontSize: 16);
+
+  static TextStyle helperText(TextTheme textTheme) =>
+      textTheme.bodySmall ?? const TextStyle(fontSize: 12);
+
+  static TextStyle errorText(TextTheme textTheme) =>
+      helperText(textTheme).copyWith(fontWeight: AppFontWeights.medium);
+
+  static TextStyle navigationLabel(TextTheme textTheme) =>
+      textTheme.labelMedium ?? const TextStyle(fontSize: 12);
+
+  static TextStyle navigationGroupHeading(TextTheme textTheme) =>
+      textTheme.titleSmall ?? const TextStyle(fontSize: 14);
+
+  static TextStyle chartLabel(TextTheme textTheme) =>
+      textTheme.labelSmall ?? const TextStyle(fontSize: 11);
+
+  static TextStyle metadata(TextTheme textTheme) => helperText(textTheme);
+
+  static TextStyle dialogTitle(TextTheme textTheme) =>
+      textTheme.titleLarge ?? const TextStyle(fontSize: 22);
+
+  /// Aligns changing currency and quantity values with tabular figures where
+  /// the selected font family provides that OpenType feature.
+  static TextStyle financialAmount(TextTheme textTheme) =>
+      (textTheme.titleMedium ?? const TextStyle(fontSize: 16)).copyWith(
+        fontFeatures: const [FontFeature.tabularFigures()],
+        fontWeight: AppFontWeights.semiBold,
+      );
 }
 
 /// أنماط النصوص الجاهزة: الوزن والحجم من [AppFontWeights] و[AppFontSizes] فقط.

@@ -2,43 +2,36 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/theme/app_color.dart';
+import 'package:admin_app/core/theme/app_shadows.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 
 bool adminIsDark(ThemeData theme) => theme.brightness == Brightness.dark;
 
-Color adminHeadingColor(ThemeData theme) =>
-    adminIsDark(theme) ? AppColor.darkText : AppColor.adminHeading;
+Color adminHeadingColor(ThemeData theme) => theme.colorScheme.onSurface;
 
-Color adminBodyColor(ThemeData theme) =>
-    adminIsDark(theme) ? AppColor.darkText : AppColor.adminBody;
+Color adminBodyColor(ThemeData theme) => theme.colorScheme.onSurface;
 
 /// لون المبلغ المطبوع في جدول أو بطاقة: أثقل من النص وأخف من العنوان.
-Color adminAmountColor(ThemeData theme) =>
-    adminIsDark(theme) ? AppColor.darkText : AppColor.adminAmount;
+Color adminAmountColor(ThemeData theme) => theme.colorScheme.onSurface;
 
 /// لون التاريخ في الأسطر: أهدأ من النص لأنه يُقارَن ولا يُقرأ وحده.
-Color adminDateColor(ThemeData theme) =>
-    adminIsDark(theme) ? AppColor.darkTextSecondary : AppColor.adminDate;
+Color adminDateColor(ThemeData theme) => theme.colorScheme.onSurfaceVariant;
 
-Color adminMutedColor(ThemeData theme) =>
-    adminIsDark(theme) ? AppColor.darkTextSecondary : AppColor.adminMuted;
+Color adminMutedColor(ThemeData theme) => theme.colorScheme.onSurfaceVariant;
 
-Color adminSubtleColor(ThemeData theme) =>
-    adminIsDark(theme) ? AppColor.darkTextSecondary : AppColor.adminSubtle;
+Color adminSubtleColor(ThemeData theme) => theme.colorScheme.onSurfaceVariant;
 
-Color adminCardBorderColor(ThemeData theme) =>
-    adminIsDark(theme) ? AppColor.darkBorder : AppColor.adminCardBorder;
+Color adminCardBorderColor(ThemeData theme) => theme.colorScheme.outlineVariant;
 
 Color adminControlBorderColor(ThemeData theme) =>
-    adminIsDark(theme) ? AppColor.darkBorder : AppColor.adminControlBorder;
+    theme.colorScheme.outlineVariant;
 
-Color adminRowBorderColor(ThemeData theme) =>
-    adminIsDark(theme) ? AppColor.darkBorder : AppColor.adminRowBorder;
+Color adminRowBorderColor(ThemeData theme) => theme.colorScheme.outlineVariant;
 
 Color adminTintedSurfaceColor(ThemeData theme) => adminIsDark(theme)
-    ? AppColor.darkSurfaceContainer
-    : AppColor.adminTableHeader;
+    ? theme.colorScheme.surfaceContainerHigh
+    : theme.colorScheme.surfaceContainerLow;
 
 Color adminFlagForeground(ThemeData theme, Color color) =>
     adminIsDark(theme) ? Color.lerp(color, AppColor.whiteColor, .35)! : color;
@@ -81,18 +74,10 @@ class AdminSectionCard extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
+        color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: adminCardBorderColor(theme)),
-        boxShadow: dark
-            ? const []
-            : const [
-                BoxShadow(
-                  color: AppColor.inkWashFaint,
-                  blurRadius: 24,
-                  offset: Offset(0, 5),
-                ),
-              ],
+        boxShadow: dark ? const [] : const [AppShadows.soft],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -111,11 +96,9 @@ class AdminSectionCard extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: AppTypography.cardTitle(theme.textTheme).copyWith(
                         color: adminHeadingColor(theme),
-                        fontSize: AppFontSizes.size13,
-                        fontWeight: AppFontWeights.bold,
-                        height: AppTextHeights.line1_5,
+                        fontWeight: AppFontWeights.semiBold,
                       ),
                     ),
                     if (subtitle != null)
@@ -123,12 +106,8 @@ class AdminSectionCard extends StatelessWidget {
                         subtitle!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: adminMutedColor(theme),
-                          fontSize: AppFontSizes.size10,
-                          fontWeight: AppFontWeights.regular,
-                          height: AppTextHeights.line1_4,
-                        ),
+                        style: AppTypography.metadata(theme.textTheme)
+                            .copyWith(color: adminMutedColor(theme)),
                       ),
                   ],
                 ),
