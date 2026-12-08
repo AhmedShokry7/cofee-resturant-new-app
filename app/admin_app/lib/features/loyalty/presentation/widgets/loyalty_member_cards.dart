@@ -46,7 +46,7 @@ class _MemberCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              LoyaltyMemberAvatar(member: member, size: 38),
+              LoyaltyMemberAvatar(member: member, size: AppSizes.px38),
               const SizedBox(width: AppSizes.px10),
               Expanded(
                 child: Column(
@@ -134,7 +134,7 @@ class _MemberCard extends StatelessWidget {
             children: [
               AppIcon(
                 AppIcons.clock01,
-                size: 13,
+                size: AppSizes.px13,
                 color: adminMutedColor(theme),
               ),
               const SizedBox(width: AppSizes.px6),

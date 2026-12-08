@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'design_token_ast_scanner.dart';
+import 'design_token_ast_baseline.dart';
 
 /// اختبار الماسح الضوئي لرموز التصميم: عيّنات موجبة وسالبة تُثبت أن
 /// الراسح يلتقط المخالفة الحقيقية ولا يزجر الاستخدام المشروع، ثم
@@ -52,6 +53,19 @@ final c = AnimatedOpacity(curve: Curves.easeOut, duration: d, opacity: 1, child:
         contains('rawIconRef'),
       );
     });
+
+    test('detects literal layout gaps and component dimensions', () {
+      final violations = scanSource('''
+const padding = EdgeInsets.fromLTRB(12, 8, 12, 8);
+const gap = SizedBox(height: 16);
+const wrap = Wrap(spacing: 8, runSpacing: 12, children: []);
+const icon = Icon(Icons.add, size: 20);
+''');
+      final rules = violations.map((v) => v.rule).toSet();
+      expect(rules, contains('rawSpacing'));
+      expect(rules, contains('rawComponentSize'));
+    });
+
   });
 
   group('scanner fixtures (negative — legitimate usage stays clean)', () {
@@ -100,64 +114,59 @@ void fixture(int width) {
   });
 
   group('the real tree passes the ratchet', () {
-    // نفس خطوط أساس design_token_audit_test.dart — الرقابة المزدوجة:
-    // نصية (regex) وإعرابية (AST) معًا، فلا مرور بأي منهما.
-    const baselines = <String, int>{
-      'rawColorHex': 1, // غماس ظل admin_ring_painter
-      'rawMaterialColor': 0,
-      'rawFontSize': 0,
-      'rawFontWeight': 0,
-      'rawBorderRadius': 0,
-      'uiMotionDuration': 0,
-      'uiMotionCurve': 0,
-      'rawIconRef': 0,
-    };
-
-    bool exempt(String path) {
-      final p = path.replaceAll('\\', '/');
-      return p.contains('visual_editor') ||
-          p.contains('email_design') ||
-          p.contains('print') ||
-          p.contains('exporter');
-    }
-
-    final sources = <File>[];
-    for (final root in [Directory('lib/features'), Directory('lib/shared')]) {
-      for (final entry in root.listSync(recursive: true)) {
-        if (entry is File && entry.path.endsWith('.dart')) {
-          sources.add(entry);
-        }
-      }
-    }
-
-    test('every in-scope file is within its ratchet baseline', () {
-      final counts = <String, int>{};
-      final offenders = <String, List<String>>{};
-      for (final file in sources.where((f) => !exempt(f.path))) {
+    test('all Admin Dart paths stay within exact per-rule findings', () {
+      const approvedTokenSources = <String>{
+        'lib/core/constants/app_dimensions.dart',
+        'lib/core/theme/admin_semantic_colors.dart',
+        'lib/core/theme/app_color.dart',
+        'lib/core/theme/app_icons.dart',
+        'lib/core/theme/typography.dart',
+        // PDF has a separate renderer and font metric contract.
+        'lib/core/services/app_pdf_layout.dart',
+      };
+      final actualByPath = <String, Map<String, int>>{};
+      final details = <String, List<TokenViolation>>{};
+      for (final entry in Directory('lib').listSync(recursive: true)) {
+        if (entry is! File || !entry.path.endsWith('.dart')) continue;
+        final path = entry.path.replaceAll('\\', '/');
+        if (approvedTokenSources.contains(path)) continue;
         final List<TokenViolation> violations;
         try {
-          violations = scanSource(file.readAsStringSync());
+          violations = scanSource(entry.readAsStringSync());
         } catch (error) {
-          fail('scanner could not parse ${file.path}: $error');
+          fail('scanner could not parse $path: $error');
         }
         for (final violation in violations) {
-          counts.update(violation.rule, (n) => n + 1, ifAbsent: () => 1);
-          offenders
-              .putIfAbsent(violation.rule, () => [])
-              .add('${file.path}:${violation.line}: ${violation.snippet}');
+          actualByPath
+              .putIfAbsent(path, () => {})
+              .update(violation.rule, (count) => count + 1, ifAbsent: () => 1);
+          details.putIfAbsent(path, () => []).add(violation);
         }
       }
-      for (final entry in baselines.entries) {
-        final actual = counts[entry.key] ?? 0;
-        if (actual > entry.value) {
-          fail(
-            '${entry.key}: $actual violation(s) exceed the ratchet baseline '
-            'of ${entry.value}:\n${(offenders[entry.key] ?? []).join('\n')}\n'
-            'Fix them with design tokens; never raise a baseline without a '
-            'documented justification.',
-          );
+
+      final paths = <String>{
+        ...designTokenFindingsByPath.keys,
+        ...actualByPath.keys,
+      };
+      for (final path in paths) {
+        final expected = designTokenFindingsByPath[path] ?? const {};
+        final actual = actualByPath[path] ?? const {};
+        for (final rule in {...expected.keys, ...actual.keys}) {
+          final count = actual[rule] ?? 0;
+          final baseline = expected[rule] ?? 0;
+          if (count > baseline) {
+            final findings = details[path]!
+                .where((finding) => finding.rule == rule)
+                .map((finding) => '$path:${finding.line}: ${finding.snippet}')
+                .join('\\n');
+            fail(
+              '$rule: $count finding(s) in $path exceed the exact existing '
+              'count of $baseline:\\n$findings\\nReplace literals with '
+              'shared tokens. Do not add exceptions or raise counts.',
+            );
+          }
+          expect(count, lessThanOrEqualTo(baseline));
         }
-        expect(actual, lessThanOrEqualTo(entry.value));
       }
     });
   });

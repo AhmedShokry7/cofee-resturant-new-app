@@ -503,7 +503,7 @@ class _ProductDataDialogState extends State<ProductDataDialog> {
                           ?.copyWith(color: AppColor.greyColor),
                     ),
                     const SizedBox(width: AppSizes.px4),
-                    const CurrencyIcon(size: 12),
+                    const CurrencyIcon(size: AppSizes.px12),
                   ],
                 ),
               ),
@@ -677,7 +677,7 @@ class _ProductDataDialogState extends State<ProductDataDialog> {
           QuillSimpleToolbar(controller: controller, config: toolbarConfig),
           const SizedBox(height: AppSpacing.sm),
           Container(
-            height: 160,
+            height: AppSizes.px160,
             decoration: BoxDecoration(
               border: Border.all(
                 color: AppColor.greyColor.withValues(alpha: 0.4),
@@ -717,7 +717,7 @@ class _ProductDataDialogState extends State<ProductDataDialog> {
           hintText: 'YYYY-MM-DD',
           suffixIcon: IconButton(
             tooltip: S.date,
-            icon: const Icon(AppIcons.calendar01, size: 18),
+            icon: const Icon(AppIcons.calendar01, size: AppSizes.px18),
             onPressed: () async {
               final initial =
                   DateTime.tryParse(controller.text.trim()) ?? DateTime.now();
@@ -778,7 +778,7 @@ class _ProductDataDialogState extends State<ProductDataDialog> {
           ),
           const SizedBox(width: AppSpacing.md),
           SizedBox(
-            width: 120,
+            width: AppSizes.px120,
             child: DropdownButtonFormField<ProductPrepTimeUnit>(
               initialValue: _prepUnit,
               isExpanded: true,
@@ -1009,7 +1009,7 @@ class ImportReportDialog extends StatelessWidget {
         children: [
           Icon(
             hasErrors ? AppIcons.alert01 : AppIcons.checkmarkCircle01,
-            size: 24,
+            size: AppSizes.px24,
             color: hasErrors ? AppColor.errorColor : AppColor.primaryColor,
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -1018,7 +1018,7 @@ class ImportReportDialog extends StatelessWidget {
       ),
       content: SizedBox(
         width: AppDimensions.dialogBodyWidthContent,
-        height: 400,
+        height: AppSizes.px400,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1087,7 +1087,7 @@ class ImportReportDialog extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             SizedBox(
-                              width: 60,
+                              width: AppSizes.px60,
                               child: Text(
                                 '#${error.rowNumber}',
                                 style: theme.textTheme.bodySmall?.copyWith(
@@ -1192,7 +1192,7 @@ class CategoryPickerDialog extends StatelessWidget {
       title: Text(S.category),
       content: SizedBox(
         width: AppDimensions.dialogBodyWidthCompact,
-        height: 320,
+        height: AppSizes.px320,
         child: ListView.separated(
           itemCount: categories.length,
           separatorBuilder: (_, _) => const Divider(height: 1),
@@ -1213,7 +1213,7 @@ class CategoryPickerDialog extends StatelessWidget {
               trailing: isSelected
                   ? const Icon(
                       AppIcons.tick01,
-                      size: 16,
+                      size: AppSizes.px16,
                       color: AppColor.primaryColor,
                     )
                   : null,
@@ -1428,7 +1428,7 @@ class CategoryImportReportDialog extends StatelessWidget {
     title: Text(S.importSummary),
     content: SizedBox(
       width: AppDimensions.dialogBodyWidthLarge,
-      height: 380,
+      height: AppSizes.px380,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

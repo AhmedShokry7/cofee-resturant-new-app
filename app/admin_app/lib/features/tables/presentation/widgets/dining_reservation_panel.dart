@@ -57,8 +57,8 @@ class DiningReservationPanel extends StatelessWidget {
         Row(
           children: [
             Container(
-              width: 32,
-              height: 32,
+              width: AppSizes.px32,
+              height: AppSizes.px32,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: AppColor.adminAccentSurface,
@@ -66,7 +66,7 @@ class DiningReservationPanel extends StatelessWidget {
               ),
               child: const AppIcon(
                 AppIcons.calendar01,
-                size: 16,
+                size: AppSizes.px16,
                 color: AppColor.adminAccent,
               ),
             ),
@@ -269,8 +269,8 @@ class _ReservationTile extends StatelessWidget {
           ),
           const SizedBox(height: AppSizes.px6),
           Wrap(
-            spacing: 9,
-            runSpacing: 3,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xxs,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _Meta(
@@ -412,7 +412,7 @@ class _Meta extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppIcon(icon, size: 12, color: color),
+        AppIcon(icon, size: AppSizes.px12, color: color),
         const SizedBox(width: AppSizes.px4),
         Flexible(
           child: Text(
@@ -468,7 +468,11 @@ class _ReservationActionButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppIcon(icon, size: 13, color: adminFlagForeground(theme, color)),
+              AppIcon(
+                icon,
+                size: AppSizes.px13,
+                color: adminFlagForeground(theme, color),
+              ),
               const SizedBox(width: AppSizes.px6),
               Text(
                 label,
@@ -554,7 +558,7 @@ class _ReservationMenu extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.xs),
         child: AppIcon(
           AppIcons.moreHorizontal,
-          size: 17,
+          size: AppSizes.px17,
           color: adminMutedColor(theme),
         ),
       ),
@@ -570,7 +574,7 @@ class _ReservationMenu extends StatelessWidget {
   }) => Row(
     textDirection: direction ? TextDirection.rtl : TextDirection.ltr,
     children: [
-      AppIcon(icon, size: 16, color: color ?? adminBodyColor(theme)),
+      AppIcon(icon, size: AppSizes.px16, color: color ?? adminBodyColor(theme)),
       const SizedBox(width: AppSizes.px8),
       Flexible(
         child: Text(
@@ -609,7 +613,7 @@ class _PanelEmpty extends StatelessWidget {
         children: [
           AppIcon(
             AppIcons.calendar01,
-            size: 30,
+            size: AppSizes.px30,
             color: muted.withValues(alpha: .55),
           ),
           const SizedBox(height: AppSizes.px8),

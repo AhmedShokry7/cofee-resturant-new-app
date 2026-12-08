@@ -225,7 +225,7 @@ class _Preview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 180,
+      height: AppSizes.px180,
       decoration: BoxDecoration(
         color: AppColor.recordCellBackground,
         borderRadius: BorderRadius.circular(AppRadius.lg),

@@ -209,7 +209,7 @@ class _InventoryMaterialDialogState extends State<InventoryMaterialDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px640),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -328,7 +328,7 @@ class _InventoryMaterialDialogState extends State<InventoryMaterialDialog> {
                         children: [
                           const AppIcon(
                             AppIcons.password,
-                            size: 13,
+                            size: AppSizes.px13,
                             color: AppColor.adminMuted,
                           ),
                           const SizedBox(width: AppSizes.px6),

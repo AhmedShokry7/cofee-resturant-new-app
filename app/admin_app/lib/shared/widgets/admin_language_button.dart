@@ -3,6 +3,7 @@ import 'package:admin_app/core/theme/app_color.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 /// The language switch shared by the app bar and the sign-in screen.
 ///
@@ -26,7 +27,7 @@ class AdminLanguageButton extends StatelessWidget {
       listenable: locale,
       builder: (context, _) {
         return ActionChip(
-          avatar: Icon(icon, size: 18, color: accent),
+          avatar: Icon(icon, size: AppSizes.px18, color: accent),
           side: BorderSide(color: AppColor.adminAccentSurface),
           label: Text(
             locale.isArabic ? 'EN' : 'عربي',

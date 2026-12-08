@@ -219,8 +219,8 @@ class _LivePill extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 6,
-              height: 6,
+              width: AppSizes.px6,
+              height: AppSizes.px6,
               decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
             const SizedBox(width: AppSizes.px6),
@@ -239,7 +239,7 @@ class _LivePill extends StatelessWidget {
                 width: AppSizes.px12,
                 height: AppSizes.px12,
                 child: CircularProgressIndicator(
-                  strokeWidth: 1.6,
+                  strokeWidth: AppSizes.px1_6,
                   color: adminFlagForeground(theme, color),
                 ),
               ),
@@ -272,7 +272,11 @@ class _CompletedTodayChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppIcon(AppIcons.taskDone01, size: 14, color: adminMutedColor(theme)),
+          AppIcon(
+            AppIcons.taskDone01,
+            size: AppSizes.px14,
+            color: adminMutedColor(theme),
+          ),
           const SizedBox(width: AppSizes.px6),
           Text(
             localizeDigits(S.kitchenCompletedTodayValue(count)),

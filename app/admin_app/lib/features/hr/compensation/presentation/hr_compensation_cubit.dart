@@ -162,7 +162,8 @@ class HrCompensationCubit extends Cubit<HrCompensationState> {
       );
       return true;
     } catch (error) {
-      if (!isClosed && selectionToken == _selectionToken &&
+      if (!isClosed &&
+          selectionToken == _selectionToken &&
           staffId == state.selectedStaffId) {
         emit(state.copyWith(saving: false, error: adminErrorMessage(error)));
       } else if (!isClosed) {

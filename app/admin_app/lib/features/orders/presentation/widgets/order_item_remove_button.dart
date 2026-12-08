@@ -7,6 +7,7 @@ import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
 import 'package:admin_app/features/orders/presentation/models/order_edit_rules.dart';
 import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 class OrderItemRemoveButton extends StatelessWidget {
   const OrderItemRemoveButton({
@@ -53,7 +54,7 @@ class OrderItemRemoveButton extends StatelessWidget {
       ),
       icon: AppIcon(
         AppIcons.delete02,
-        size: 15,
+        size: AppSizes.px15,
         color: allowed && item.id != null
             ? AppColor.errorColor
             : adminSubtleColor(theme),

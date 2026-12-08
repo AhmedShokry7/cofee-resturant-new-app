@@ -89,4 +89,36 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('customer page header follows a live language change', (
+    tester,
+  ) async {
+    final exporting = ValueNotifier<bool>(false);
+    addTearDown(exporting.dispose);
+    Widget app() => ListenableBuilder(
+      listenable: AppLocale.instance,
+      builder: (context, _) => MaterialApp(
+        home: Scaffold(
+          body: CustomerPageBody(
+            customers: <AdminCustomer>[_customer(1)],
+            metrics: const AdminCustomerMetrics(totalCustomers: 1),
+            search: '',
+            onSearchChanged: (_) {},
+            onOpen: (_) {},
+            onExport: (_) {},
+            exporting: exporting,
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(app());
+    expect(find.text('Customers'), findsOneWidget);
+
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    await tester.pumpAndSettle();
+
+    expect(find.text('العملاء'), findsOneWidget);
+    expect(find.text(S.customersDescription), findsOneWidget);
+  });
 }

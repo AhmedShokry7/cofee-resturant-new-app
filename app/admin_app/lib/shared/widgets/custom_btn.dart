@@ -1,7 +1,9 @@
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/admin_density_theme.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 
 enum BtnVariant { primary, secondary, outlined, destructive }
 
@@ -52,31 +54,30 @@ class CustomBtn extends StatelessWidget {
     final isDisabled = !enabled || isLoading;
     final effectiveOnPressed = isDisabled ? null : onPressed;
 
+    final colors = Theme.of(context).colorScheme;
     final Color bgColor;
     final Color fgColor;
 
     switch (variant) {
       case BtnVariant.primary:
-        bgColor = backgroundColor ?? AppColor.primaryColor;
-        fgColor = textColor ?? AppColor.whiteColor;
+        bgColor = backgroundColor ?? colors.primary;
+        fgColor = textColor ?? colors.onPrimary;
       case BtnVariant.secondary:
-        bgColor = backgroundColor ?? AppColor.lightGreyColor;
-        fgColor = textColor ?? AppColor.greyColor;
+        bgColor = backgroundColor ?? colors.secondaryContainer;
+        fgColor = textColor ?? colors.onSecondaryContainer;
       case BtnVariant.outlined:
         bgColor = backgroundColor ?? AppColor.transparent;
-        fgColor = textColor ?? AppColor.primaryColor;
+        fgColor = textColor ?? colors.primary;
       case BtnVariant.destructive:
-        bgColor = backgroundColor ?? AppColor.errorColor;
-        fgColor = textColor ?? AppColor.whiteColor;
+        bgColor = backgroundColor ?? colors.error;
+        fgColor = textColor ?? colors.onError;
     }
 
-    final effectiveGradient =
-        gradient ??
-        (variant == BtnVariant.primary && backgroundColor == null
-            ? primaryGradient
-            : null);
+    final effectiveGradient = gradient;
     final radius = borderRadius ?? AppRadius.md;
-    final btnHeight = height ?? 42;
+    final btnHeight =
+        height ??
+        AdminDensityTheme.of(context).controlHeightFor(defaultTargetPlatform);
     final effectivePadding =
         padding ?? EdgeInsets.symmetric(horizontal: AppSpacing.lg);
 
@@ -84,16 +85,34 @@ class CustomBtn extends StatelessWidget {
       return SizedBox(
         width: width,
         height: btnHeight,
-        child: GestureDetector(
-          onTap: effectiveOnPressed,
-          child: AnimatedContainer(
-            duration: AppMotion.normal,
-            decoration: BoxDecoration(
-              gradient: isDisabled ? null : effectiveGradient,
-              color: isDisabled ? bgColor.withValues(alpha: 0.5) : null,
-              borderRadius: BorderRadius.circular(radius),
+        child: Material(
+          color: AppColor.transparent,
+          borderRadius: BorderRadius.circular(radius),
+          child: InkWell(
+            onTap: effectiveOnPressed,
+            borderRadius: BorderRadius.circular(radius),
+            child: AnimatedContainer(
+              duration: AppMotion.durationFor(
+                AppMotion.normal,
+                reduceMotion: MediaQuery.disableAnimationsOf(context),
+              ),
+              curve: AppMotion.standard,
+              decoration: BoxDecoration(
+                gradient: isDisabled ? null : effectiveGradient,
+                color: isDisabled
+                    ? colors.onSurface.withValues(alpha: .12)
+                    : null,
+                borderRadius: BorderRadius.circular(radius),
+              ),
+              child: Center(
+                child: _buildContent(
+                  context,
+                  isDisabled
+                      ? colors.onSurface.withValues(alpha: .38)
+                      : fgColor,
+                ),
+              ),
             ),
-            child: Center(child: _buildContent(context, fgColor)),
           ),
         ),
       );
@@ -106,10 +125,12 @@ class CustomBtn extends StatelessWidget {
         BtnVariant.outlined => OutlinedButton(
           style: OutlinedButton.styleFrom(
             foregroundColor: isDisabled
-                ? fgColor.withValues(alpha: 0.5)
+                ? colors.onSurface.withValues(alpha: .38)
                 : fgColor,
             side: BorderSide(
-              color: isDisabled ? bgColor.withValues(alpha: 0.3) : bgColor,
+              color: isDisabled
+                  ? colors.onSurface.withValues(alpha: .12)
+                  : colors.outline,
             ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(radius),
@@ -121,11 +142,9 @@ class CustomBtn extends StatelessWidget {
         ),
         _ => ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: isDisabled
-                ? bgColor.withValues(alpha: 0.5)
-                : bgColor,
-            disabledBackgroundColor: bgColor.withValues(alpha: 0.5),
-            disabledForegroundColor: fgColor,
+            backgroundColor: bgColor,
+            disabledBackgroundColor: colors.onSurface.withValues(alpha: .12),
+            disabledForegroundColor: colors.onSurface.withValues(alpha: .38),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(radius),
             ),
@@ -143,7 +162,9 @@ class CustomBtn extends StatelessWidget {
 
   Widget _buildContent(BuildContext context, Color fgColor) {
     final ts =
-        textStyle ?? AppFonts.semiBold16(context).copyWith(color: fgColor);
+        textStyle ??
+        AppTypography.formLabel(Theme.of(context).textTheme)
+            .copyWith(color: fgColor, fontWeight: AppFontWeights.semiBold);
 
     if (isLoading) {
       if (loadingText != null) {
@@ -164,12 +185,12 @@ class CustomBtn extends StatelessWidget {
           ],
         );
       }
-      return const SizedBox(
+      return SizedBox(
         width: AppDimensions.spinnerSizeLg,
         height: AppDimensions.spinnerSizeLg,
         child: CircularProgressIndicator(
           strokeWidth: AppDimensions.spinnerStroke,
-          color: AppColor.whiteColor,
+          color: Theme.of(context).colorScheme.onPrimary,
         ),
         // CustomLoadingWidget()
       );

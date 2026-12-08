@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/admin_density_theme.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
-import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
@@ -45,11 +45,9 @@ class AdminDialogHeader extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: AppTypography.dialogTitle(theme.textTheme).copyWith(
                     color: adminHeadingColor(theme),
-                    fontSize: AppFontSizes.size16,
-                    fontWeight: AppFontWeights.bold,
-                    height: AppTextHeights.line1_5,
+                    fontWeight: AppFontWeights.semiBold,
                   ),
                 ),
                 if (subtitle != null)
@@ -57,11 +55,8 @@ class AdminDialogHeader extends StatelessWidget {
                     subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: adminMutedColor(theme),
-                      fontSize: AppFontSizes.size9_5,
-                      height: AppTextHeights.line1_5,
-                    ),
+                    style: AppTypography.metadata(theme.textTheme)
+                        .copyWith(color: adminMutedColor(theme)),
                   ),
               ],
             ),
@@ -70,13 +65,14 @@ class AdminDialogHeader extends StatelessWidget {
             tooltip: S.close,
             onPressed: onClose,
             style: IconButton.styleFrom(
-              fixedSize: const Size(36, 36),
+              minimumSize: Size.square(
+                AdminDensityTheme.of(context).touchTargetMin,
+              ),
               padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             icon: AppIcon(
               AppIcons.cancel01,
-              size: 18,
+              size: AppSizes.px20,
               color: adminMutedColor(theme),
             ),
           ),
@@ -112,7 +108,6 @@ class AdminDialogFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = adminIsDark(theme);
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(
         AppSpacing.lg,
@@ -123,16 +118,14 @@ class AdminDialogFooter extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         border: Border(
-          top: BorderSide(
-            color: dark ? AppColor.darkBorder : AppColor.adminRowBorder,
-          ),
+          top: BorderSide(color: theme.colorScheme.outlineVariant),
         ),
       ),
       child: Wrap(
         alignment: WrapAlignment.end,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.sm,
         children: [
           TextButton(
             onPressed: saving ? null : onCancel,
@@ -142,7 +135,6 @@ class AdminDialogFooter extends StatelessWidget {
             key: saveKey,
             onPressed: saving ? null : onSave,
             style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 38),
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppRadius.md),
@@ -152,22 +144,20 @@ class AdminDialogFooter extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (saving) ...[
-                  const SizedBox(
+                  SizedBox(
                     width: AppSizes.px14,
                     height: AppSizes.px14,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColor.whiteColor,
+                      strokeWidth: AppSizes.px2,
+                      color: theme.colorScheme.onPrimary,
                     ),
                   ),
                   const SizedBox(width: AppSizes.px8),
                 ],
                 Text(
                   saving ? savingLabel : saveLabel,
-                  style: const TextStyle(
-                    fontSize: AppFontSizes.size11,
-                    fontWeight: AppFontWeights.semiBold,
-                  ),
+                  style: AppTypography.formLabel(theme.textTheme)
+                      .copyWith(fontWeight: AppFontWeights.semiBold),
                 ),
               ],
             ),
@@ -186,26 +176,21 @@ InputDecoration adminDialogFieldDecoration(
   bool required = false,
 }) {
   final theme = Theme.of(context);
-  final border = adminControlBorderColor(theme);
+  final border = theme.colorScheme.outlineVariant;
   final radius = BorderRadius.circular(AppRadius.md);
   return InputDecoration(
     labelText: required ? '$label *' : label,
     hintText: hint,
     counterText: '',
     isDense: true,
-    labelStyle: TextStyle(
-      color: adminMutedColor(theme),
-      fontSize: AppFontSizes.size10_5,
-    ),
-    floatingLabelStyle: const TextStyle(
-      color: AppColor.adminAccent,
-      fontSize: AppFontSizes.size10_5,
+    labelStyle: AppTypography.formLabel(theme.textTheme)
+        .copyWith(color: adminMutedColor(theme)),
+    floatingLabelStyle: AppTypography.formLabel(theme.textTheme).copyWith(
+      color: theme.colorScheme.primary,
       fontWeight: AppFontWeights.semiBold,
     ),
-    hintStyle: TextStyle(
-      color: adminMutedColor(theme),
-      fontSize: AppFontSizes.size10_5,
-    ),
+    hintStyle: AppTypography.helperText(theme.textTheme)
+        .copyWith(color: adminMutedColor(theme)),
     contentPadding: const EdgeInsets.symmetric(
       horizontal: AppSpacing.md,
       vertical: AppSpacing.md,
@@ -220,7 +205,10 @@ InputDecoration adminDialogFieldDecoration(
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: radius,
-      borderSide: const BorderSide(color: AppColor.adminAccent),
+      borderSide: BorderSide(
+        color: theme.colorScheme.primary,
+        width: AppDimensions.borderFocus,
+      ),
     ),
     disabledBorder: OutlineInputBorder(
       borderRadius: radius,
@@ -236,29 +224,27 @@ class AdminErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: AppColor.errorColor.withValues(alpha: .08),
+        color: colors.errorContainer,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColor.errorColor.withValues(alpha: .3)),
+        border: Border.all(color: colors.error.withValues(alpha: .4)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AppIcon(AppIcons.alert, size: 16, color: AppColor.errorColor),
+          AppIcon(AppIcons.alert, size: AppSizes.px16, color: colors.error),
           const SizedBox(width: AppSizes.px8),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                color: AppColor.errorColor,
-                fontSize: AppFontSizes.size10_5,
-                height: AppTextHeights.line1_5,
-              ),
+              style: AppTypography.errorText(Theme.of(context).textTheme)
+                  .copyWith(color: colors.onErrorContainer),
             ),
           ),
         ],

@@ -549,7 +549,10 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          SizedBox(width: 232, child: _desktopNavigation()),
+                          SizedBox(
+                            width: AppSizes.px232,
+                            child: _desktopNavigation(),
+                          ),
                           const SizedBox(width: AppSpacing.lg),
                           Expanded(
                             child: ListView(
@@ -610,8 +613,8 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
           Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: AppSizes.px40,
+                height: AppSizes.px40,
                 decoration: BoxDecoration(
                   color: ready
                       ? AppColor.adminAccentSurface
@@ -620,7 +623,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                 ),
                 child: Icon(
                   ready ? AppIcons.sparkles : AppIcons.alert01,
-                  size: 20,
+                  size: AppSizes.px20,
                   color: ready ? AppColor.adminAccent : AppColor.adminWarning,
                 ),
               ),
@@ -716,7 +719,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
     final theme = Theme.of(context);
     return Row(
       children: [
-        Icon(icon, size: 18, color: AppColor.adminAccent),
+        Icon(icon, size: AppSizes.px18, color: AppColor.adminAccent),
         const SizedBox(width: AppSpacing.sm),
         Flexible(
           child: Column(
@@ -747,8 +750,8 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
   }
 
   Widget _metricDivider(ThemeData theme) => Container(
-    width: 1,
-    height: 32,
+    width: AppSizes.px1,
+    height: AppSizes.px32,
     margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
     color: adminCardBorderColor(theme),
   );
@@ -820,7 +823,10 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
       children: [
         for (var i = 0; i < _navigationItems.length; i++) ...[
           if (i > 0) const SizedBox(width: AppSpacing.xs),
-          SizedBox(width: 112, child: _navigationButton(i, compact: true)),
+          SizedBox(
+            width: AppSizes.px112,
+            child: _navigationButton(i, compact: true),
+          ),
         ],
       ],
     ),
@@ -866,7 +872,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                     children: [
                       Icon(
                         item.$3,
-                        size: 18,
+                        size: AppSizes.px18,
                         color: selected
                             ? AppColor.adminAccent
                             : adminMutedColor(theme),
@@ -891,7 +897,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                     children: [
                       Icon(
                         item.$3,
-                        size: 19,
+                        size: AppSizes.px19,
                         color: selected
                             ? AppColor.adminAccent
                             : adminMutedColor(theme),
@@ -1055,7 +1061,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                   runSpacing: AppSpacing.sm,
                   children: [
                     SizedBox(
-                      width: 200,
+                      width: AppSizes.px200,
                       child: DropdownButtonFormField<String>(
                         isExpanded: true,
                         initialValue: _evaluationDomain,
@@ -1082,7 +1088,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                       ),
                     ),
                     SizedBox(
-                      width: 200,
+                      width: AppSizes.px200,
                       child: DropdownButtonFormField<String>(
                         isExpanded: true,
                         initialValue: _evaluationLanguage,
@@ -1141,8 +1147,14 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                         '${item['domain']} · ${_evaluationLanguageLabel(_text(item['language'], ''), arabic)}',
                       ),
                       trailing: item['multiStep'] == true
-                          ? const Icon(Icons.account_tree_outlined, size: 18)
-                          : const Icon(Icons.chat_bubble_outline, size: 18),
+                          ? const Icon(
+                              Icons.account_tree_outlined,
+                              size: AppSizes.px18,
+                            )
+                          : const Icon(
+                              Icons.chat_bubble_outline,
+                              size: AppSizes.px18,
+                            ),
                       onTap: () => setState(() {
                         _selectedEvaluationCaseId = _text(item['id'], '');
                         _evaluationValidation = null;
@@ -1241,9 +1253,11 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                       : _validateSelectedEvaluationCase,
                   icon: _evaluationValidating
                       ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          width: AppSizes.px16,
+                          height: AppSizes.px16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: AppSizes.px2,
+                          ),
                         )
                       : const Icon(Icons.fact_check_outlined),
                   label: Text(
@@ -1519,7 +1533,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
               children: [
                 const Icon(
                   AppIcons.sparkles,
-                  size: 19,
+                  size: AppSizes.px19,
                   color: AppColor.adminAccent,
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -1746,7 +1760,9 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
               icon: _providerPolicySaving
                   ? const SizedBox.square(
                       dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: AppSizes.px2,
+                      ),
                     )
                   : const Icon(AppIcons.checkmarkCircle01),
               label: Text(
@@ -2032,7 +2048,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
                   onPressed: _activityLoading ? null : _loadActivity,
-                  icon: const Icon(AppIcons.refresh, size: 16),
+                  icon: const Icon(AppIcons.refresh, size: AppSizes.px16),
                   label: Text(arabic ? 'تحديث النشاط' : 'Refresh activity'),
                 ),
               ),
@@ -2126,7 +2142,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 onPressed: _openBillingDashboard,
-                icon: const Icon(AppIcons.link01, size: 16),
+                icon: const Icon(AppIcons.link01, size: AppSizes.px16),
                 label: Text(S.aiUsageOpenBillingDashboard),
               ),
             ),
@@ -2153,7 +2169,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
   }
 
   Widget _usageMetric(String label, int value) => Container(
-    constraints: const BoxConstraints(minWidth: 124),
+    constraints: const BoxConstraints(minWidth: AppSizes.px124),
     padding: const EdgeInsets.symmetric(
       horizontal: AppSpacing.md,
       vertical: AppSpacing.sm,
@@ -2401,13 +2417,13 @@ class _KnowledgeCard extends StatelessWidget {
                 IconButton(
                   tooltip: S.edit,
                   visualDensity: VisualDensity.compact,
-                  icon: Icon(AppIcons.edit01, size: 18),
+                  icon: Icon(AppIcons.edit01, size: AppSizes.px18),
                   onPressed: onEdit,
                 ),
                 IconButton(
                   tooltip: S.delete,
                   visualDensity: VisualDensity.compact,
-                  icon: Icon(AppIcons.delete01, size: 18),
+                  icon: Icon(AppIcons.delete01, size: AppSizes.px18),
                   onPressed: onDelete,
                 ),
               ],
@@ -2447,7 +2463,7 @@ class _KnowledgeCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.sm,
-                      vertical: 2,
+                      vertical: AppSpacing.xxs,
                     ),
                     decoration: BoxDecoration(
                       border: Border.all(color: adminCardBorderColor(theme)),

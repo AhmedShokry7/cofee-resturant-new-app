@@ -107,8 +107,8 @@ class _AdminAppState extends State<AdminApp> {
           return MaterialApp(
             title: S.appName,
             debugShowCheckedModeBanner: false,
-            theme: ThemeClass.light(),
-            darkTheme: ThemeClass.dark(),
+            theme: ThemeClass.light(density: AppTheme.instance.density),
+            darkTheme: ThemeClass.dark(density: AppTheme.instance.density),
             themeMode: AppTheme.instance.materialThemeMode,
             locale: AppLocale.instance.locale,
             supportedLocales: const <Locale>[Locale('en'), Locale('ar')],

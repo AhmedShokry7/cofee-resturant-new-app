@@ -97,8 +97,8 @@ class _InventoryCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 46,
-                    height: 46,
+                    width: AppSizes.px46,
+                    height: AppSizes.px46,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: adminIsDark(theme)
@@ -108,7 +108,7 @@ class _InventoryCard extends StatelessWidget {
                     ),
                     child: AppIcon(
                       inventoryStatusIcon(item.status),
-                      size: 21,
+                      size: AppSizes.px21,
                       color: adminFlagForeground(theme, statusColor),
                     ),
                   ),
@@ -169,8 +169,8 @@ class _InventoryCard extends StatelessWidget {
                 builder: (context, constraints) {
                   final width = (constraints.maxWidth - 16) / 3;
                   return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
                     children: [
                       SizedBox(
                         width: width,
@@ -221,7 +221,7 @@ class _InventoryCard extends StatelessWidget {
                 children: [
                   AppIcon(
                     AppIcons.clock01,
-                    size: 13,
+                    size: AppSizes.px13,
                     color: adminMutedColor(theme),
                   ),
                   const SizedBox(width: AppSizes.px4),
@@ -283,7 +283,7 @@ class _StatBox extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppIcon(icon, size: 14, color: adminMutedColor(theme)),
+          AppIcon(icon, size: AppSizes.px14, color: adminMutedColor(theme)),
           const SizedBox(width: AppSizes.px6),
           Expanded(
             child: Column(
@@ -316,7 +316,7 @@ class _StatBox extends StatelessWidget {
                     ),
                     if (valueIsMoney) ...[
                       const SizedBox(width: AppSizes.px4),
-                      CurrencyIcon(size: 13, color: valueColor),
+                      CurrencyIcon(size: AppSizes.px13, color: valueColor),
                     ],
                   ],
                 ),
@@ -336,7 +336,7 @@ class _StatBox extends StatelessWidget {
                     ),
                     if (captionIsMoney) ...[
                       const SizedBox(width: AppSizes.px4),
-                      CurrencyIcon(size: 10, color: captionColor),
+                      CurrencyIcon(size: AppSizes.px10, color: captionColor),
                     ],
                   ],
                 ),

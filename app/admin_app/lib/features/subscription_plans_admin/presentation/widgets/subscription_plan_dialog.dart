@@ -155,7 +155,7 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 780),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px780),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -416,19 +416,19 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.md),
             child: SizedBox(
-              width: 72,
-              height: 72,
+              width: AppSizes.px72,
+              height: AppSizes.px72,
               child: plan.imageUrl == null || plan.imageUrl!.isEmpty
                   ? const ColoredBox(
                       color: AppColor.adminTableHeader,
-                      child: AppIcon(AppIcons.package, size: 24),
+                      child: AppIcon(AppIcons.package, size: AppSizes.px24),
                     )
                   : CachedNetworkImage(
                       imageUrl: plan.imageUrl!,
                       fit: BoxFit.cover,
                       errorWidget: (_, _, _) => const ColoredBox(
                         color: AppColor.adminTableHeader,
-                        child: AppIcon(AppIcons.package, size: 24),
+                        child: AppIcon(AppIcons.package, size: AppSizes.px24),
                       ),
                     ),
             ),
@@ -448,7 +448,7 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
           OutlinedButton.icon(
             key: const Key('subscription-plan-image-edit'),
             onPressed: _saving ? null : _editPlanImage,
-            icon: const Icon(AppIcons.imageAdd01, size: 16),
+            icon: const Icon(AppIcons.imageAdd01, size: AppSizes.px16),
             label: Text(S.subscriptionPlanImageEdit),
           ),
         ],
@@ -494,8 +494,8 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
       child: Row(
         children: [
           Container(
-            width: 3,
-            height: 14,
+            width: AppSizes.px3,
+            height: AppSizes.px14,
             decoration: BoxDecoration(
               color: AppColor.adminAccent,
               borderRadius: BorderRadius.circular(AppRadius.xs),
@@ -599,8 +599,8 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
           ),
           const SizedBox(height: AppSizes.px6),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
               for (final value in values)
                 ChoiceChip(
@@ -692,8 +692,8 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
           ),
           const SizedBox(height: AppSizes.px8),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
               ChoiceChip(
                 key: const Key('plan-product-scope-all'),
@@ -794,7 +794,7 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
                       ),
                       visualDensity: VisualDensity.compact,
                     ),
-                    icon: const Icon(AppIcons.edit01, size: 15),
+                    icon: const Icon(AppIcons.edit01, size: AppSizes.px15),
                     label: Text(
                       selected.isEmpty
                           ? S.subscriptionPlanProductsChoose
@@ -1106,7 +1106,7 @@ class _DialogHeader extends StatelessWidget {
             ),
             icon: AppIcon(
               AppIcons.cancel01,
-              size: 18,
+              size: AppSizes.px18,
               color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
             ),
           ),
@@ -1171,7 +1171,7 @@ class _DialogFooter extends StatelessWidget {
                     width: AppSizes.px14,
                     height: AppSizes.px14,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2,
+                      strokeWidth: AppSizes.px2,
                       color: AppColor.whiteColor,
                     ),
                   ),
@@ -1247,7 +1247,7 @@ class _SelectedPlanProductRow extends StatelessWidget {
             onPressed: enabled && product.quantity > 1
                 ? () => onQuantityChanged(product.quantity - 1)
                 : null,
-            icon: const Icon(Icons.remove_circle_outline, size: 19),
+            icon: const Icon(Icons.remove_circle_outline, size: AppSizes.px19),
           ),
           Text(
             S.subscriptionPlanProductQuantity,
@@ -1270,13 +1270,13 @@ class _SelectedPlanProductRow extends StatelessWidget {
             onPressed: enabled && product.quantity < 999
                 ? () => onQuantityChanged(product.quantity + 1)
                 : null,
-            icon: const Icon(Icons.add_circle_outline, size: 19),
+            icon: const Icon(Icons.add_circle_outline, size: AppSizes.px19),
           ),
           IconButton(
             tooltip: S.subscriptionPlanProductRemove,
             visualDensity: VisualDensity.compact,
             onPressed: enabled ? onRemove : null,
-            icon: const Icon(AppIcons.cancel01, size: 16),
+            icon: const Icon(AppIcons.cancel01, size: AppSizes.px16),
           ),
         ],
       ),
@@ -1306,10 +1306,10 @@ class _ProductOptionsMessage extends StatelessWidget {
           const SizedBox(
             width: AppSizes.px14,
             height: AppSizes.px14,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
           )
         else
-          AppIcon(icon, size: 16, color: adminMutedColor(theme)),
+          AppIcon(icon, size: AppSizes.px16, color: adminMutedColor(theme)),
         const SizedBox(width: AppSizes.px8),
         Expanded(
           child: Text(
@@ -1388,7 +1388,11 @@ class _ErrorBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AppIcon(AppIcons.alert, size: 16, color: AppColor.errorColor),
+          const AppIcon(
+            AppIcons.alert,
+            size: AppSizes.px16,
+            color: AppColor.errorColor,
+          ),
           const SizedBox(width: AppSizes.px8),
           Expanded(
             child: Text(

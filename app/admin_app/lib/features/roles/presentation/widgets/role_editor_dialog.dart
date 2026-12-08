@@ -189,7 +189,7 @@ class _AdminRoleEditorDialogState extends State<AdminRoleEditorDialog> {
                             AppSpacing.lg,
                             AppSpacing.md,
                             AppSpacing.lg,
-                            0,
+                            AppSpacing.none,
                           ),
                           child: AdminErrorBanner(message: _error!),
                         ),
@@ -199,7 +199,7 @@ class _AdminRoleEditorDialogState extends State<AdminRoleEditorDialog> {
                             AppSpacing.lg,
                             AppSpacing.md,
                             AppSpacing.lg,
-                            0,
+                            AppSpacing.none,
                           ),
                           child: Text(
                             S.roleSystemIdentityLocked,
@@ -215,7 +215,7 @@ class _AdminRoleEditorDialogState extends State<AdminRoleEditorDialog> {
                           AppSpacing.lg,
                           AppSpacing.md,
                           AppSpacing.lg,
-                          0,
+                          AppSpacing.none,
                         ),
                         child: LayoutBuilder(
                           builder: (context, constraints) {

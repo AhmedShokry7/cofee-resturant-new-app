@@ -51,7 +51,11 @@ class OrderCustomerContacts extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.xxs),
-            child: AppIcon(icon, size: 13, color: adminSubtleColor(theme)),
+            child: AppIcon(
+              icon,
+              size: AppSizes.px13,
+              color: adminSubtleColor(theme),
+            ),
           ),
           const SizedBox(width: AppSizes.px8),
           Expanded(

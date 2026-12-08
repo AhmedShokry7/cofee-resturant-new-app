@@ -82,7 +82,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: dark ? AppColor.darkSurfaceContainer : AppColor.adminTableHeader,
@@ -176,7 +176,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         onTap: canManage ? onOpen : null,
         child: Container(
-          height: 68,
+          height: AppSizes.px68,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border(
@@ -259,7 +259,7 @@ class _Row extends StatelessWidget {
                         if (couponDiscountHeadlineIsMoney(coupon)) ...[
                           const SizedBox(width: AppSizes.px4),
                           CurrencyIcon(
-                            size: 13,
+                            size: AppSizes.px13,
                             color: dark
                                 ? AppColor.darkText
                                 : AppColor.adminAmount,
@@ -335,7 +335,7 @@ class _Row extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppSizes.px4),
-                        CurrencyIcon(size: 12, color: givenColor),
+                        CurrencyIcon(size: AppSizes.px12, color: givenColor),
                       ],
                     ),
                     Text(

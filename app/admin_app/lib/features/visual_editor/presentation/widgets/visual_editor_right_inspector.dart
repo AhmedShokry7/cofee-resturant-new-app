@@ -10,6 +10,7 @@ import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dar
 import 'package:admin_app/features/visual_editor/presentation/widgets/properties_inspector_panel.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_image_asset_picker.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_theme_tokens.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 
 /// مفتش الخصائص للمكوّن المحدد. عناصر التحرير تأتي من سجلّ ذلك المكوّن؛
 /// لا تُعرض أي عناصر تحكم عامة وهمية.
@@ -100,11 +101,11 @@ class VisualEditorRightInspector extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 32,
-                height: 32,
+                width: AppSizes.px32,
+                height: AppSizes.px32,
                 decoration: BoxDecoration(
                   gradient: VisualEditorTokens.primaryGradient,
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   boxShadow: [
                     BoxShadow(
                       color: VisualEditorTokens.primaryOliveGreen.withValues(
@@ -117,8 +118,8 @@ class VisualEditorRightInspector extends StatelessWidget {
                 ),
                 child: Icon(
                   _iconForComponent(component.componentType),
-                  size: 16,
-                  color: Colors.white,
+                  size: AppSizes.px16,
+                  color: AppColor.whiteColor,
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -140,15 +141,15 @@ class VisualEditorRightInspector extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSizes.px6),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1,
+                            horizontal: AppSpacing.xs,
+                            vertical: AppSpacing.xxs,
                           ),
                           decoration: BoxDecoration(
                             color: VisualEditorTokens.surfaceSecondary(context),
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                             border: Border.all(
                               color: VisualEditorTokens.border(context),
                               width: 0.8,
@@ -157,7 +158,7 @@ class VisualEditorRightInspector extends StatelessWidget {
                           child: Text(
                             component.componentType,
                             style: TextStyle(
-                              fontSize: 9,
+                              fontSize: AppFontSizes.size9,
                               fontFamily: 'monospace',
                               color: mutedColor,
                             ),
@@ -165,7 +166,7 @@ class VisualEditorRightInspector extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSizes.px2),
                     Text(
                       component.componentId,
                       maxLines: 1,
@@ -182,7 +183,11 @@ class VisualEditorRightInspector extends StatelessWidget {
                 IconButton(
                   onPressed: onClose,
                   tooltip: 'إغلاق',
-                  icon: Icon(Icons.close_rounded, size: 17, color: mutedColor),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: AppSizes.px17,
+                    color: mutedColor,
+                  ),
                   visualDensity: VisualDensity.compact,
                 ),
             ],
@@ -216,13 +221,13 @@ class VisualEditorRightInspector extends StatelessWidget {
             ),
             child: FilledButton.icon(
               onPressed: isDirty ? onSaveDraft : null,
-              icon: const Icon(Icons.save_outlined, size: 17),
+              icon: const Icon(Icons.save_outlined, size: AppSizes.px17),
               label: Text(S.visualEditorSaveDraft),
               style: FilledButton.styleFrom(
                 backgroundColor: VisualEditorTokens.primaryOliveGreen,
                 disabledBackgroundColor: VisualEditorTokens.primaryOliveGreen
                     .withValues(alpha: 0.35),
-                foregroundColor: Colors.white,
+                foregroundColor: AppColor.whiteColor,
                 minimumSize: const Size(double.infinity, 40),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(
@@ -254,11 +259,11 @@ class VisualEditorRightInspector extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 32,
-                height: 32,
+                width: AppSizes.px32,
+                height: AppSizes.px32,
                 decoration: BoxDecoration(
                   gradient: VisualEditorTokens.primaryGradient,
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   boxShadow: [
                     BoxShadow(
                       color: VisualEditorTokens.primaryOliveGreen.withValues(
@@ -269,7 +274,11 @@ class VisualEditorRightInspector extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: const Icon(AppIcons.tune, size: 16, color: Colors.white),
+                child: const Icon(
+                  AppIcons.tune,
+                  size: AppSizes.px16,
+                  color: AppColor.whiteColor,
+                ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -278,7 +287,7 @@ class VisualEditorRightInspector extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppFontSizes.size12_5,
                     fontWeight: AppFontWeights.semiBold,
                     color: VisualEditorTokens.text(context),
                   ),
@@ -290,7 +299,7 @@ class VisualEditorRightInspector extends StatelessWidget {
                   tooltip: 'إغلاق',
                   icon: Icon(
                     Icons.close_rounded,
-                    size: 17,
+                    size: AppSizes.px17,
                     color: VisualEditorTokens.textMuted(context),
                   ),
                   visualDensity: VisualDensity.compact,
@@ -305,8 +314,8 @@ class VisualEditorRightInspector extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Container(
-                  width: 64,
-                  height: 64,
+                  width: AppSizes.px64,
+                  height: AppSizes.px64,
                   decoration: BoxDecoration(
                     color: VisualEditorTokens.accentSurface(context),
                     shape: BoxShape.circle,
@@ -316,7 +325,7 @@ class VisualEditorRightInspector extends StatelessWidget {
                   ),
                   child: const Icon(
                     Icons.touch_app_outlined,
-                    size: 30,
+                    size: AppSizes.px30,
                     color: VisualEditorTokens.primaryOliveGreen,
                   ),
                 ),
@@ -325,7 +334,7 @@ class VisualEditorRightInspector extends StatelessWidget {
                   S.visualEditorNoSelection,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: AppFontSizes.size13_5,
                     fontWeight: AppFontWeights.bold,
                     color: VisualEditorTokens.text(context),
                   ),
@@ -335,7 +344,7 @@ class VisualEditorRightInspector extends StatelessWidget {
                   S.visualEditorSelectHint,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppFontSizes.size11_5,
                     height: 1.5,
                     color: VisualEditorTokens.textMuted(context),
                   ),

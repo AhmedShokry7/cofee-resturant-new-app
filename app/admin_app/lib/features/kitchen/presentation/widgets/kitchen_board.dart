@@ -412,7 +412,11 @@ class _ColumnHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppIcon(kitchenStatusIcon(status), size: 15, color: foreground),
+          AppIcon(
+            kitchenStatusIcon(status),
+            size: AppSizes.px15,
+            color: foreground,
+          ),
           const SizedBox(width: AppSizes.px6),
           Expanded(
             child: Text(
@@ -506,7 +510,7 @@ class _StatusTab extends StatelessWidget {
             children: [
               AppIcon(
                 kitchenStatusIcon(status),
-                size: 14,
+                size: AppSizes.px14,
                 color: selected ? foreground : adminMutedColor(theme),
               ),
               const SizedBox(width: AppSizes.px6),
@@ -572,7 +576,7 @@ class _ColumnEmpty extends StatelessWidget {
           children: [
             AppIcon(
               kitchenStatusIcon(status),
-              size: 24,
+              size: AppSizes.px24,
               color: muted.withValues(alpha: .45),
             ),
             const SizedBox(height: AppSizes.px6),

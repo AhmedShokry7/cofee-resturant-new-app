@@ -368,7 +368,7 @@ class _CreateSubscriptionDialogState extends State<_CreateSubscriptionDialog> {
       );
     }
     return Container(
-      constraints: const BoxConstraints(maxHeight: 190),
+      constraints: const BoxConstraints(maxHeight: AppSizes.px190),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: adminControlBorderColor(Theme.of(context))),

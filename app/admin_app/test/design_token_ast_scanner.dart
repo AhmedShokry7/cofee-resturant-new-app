@@ -35,8 +35,13 @@ class _TokenVisitor extends RecursiveAstVisitor<void> {
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
     // `Color(0x…)` و`Color.fromARGB(...)` — تصنيع لون خارج AppColor.
-    if (node.constructorName.type.toString() == 'Color') {
+    if (node.constructorName.type.toString() == 'Color' &&
+        node.argumentList.arguments.any(_isNumeric)) {
       _report('rawColorHex', node);
+    }
+    if (node.constructorName.toString().startsWith('EdgeInsets.') &&
+        node.argumentList.arguments.any(_isNumericArgument)) {
+      _report('rawSpacing', node);
     }
     super.visitInstanceCreationExpression(node);
   }
@@ -53,7 +58,8 @@ class _TokenVisitor extends RecursiveAstVisitor<void> {
     if (RegExp(r'(^|\.)Colors\.[a-zA-Z]+$').hasMatch(text) &&
         !text.endsWith('Colors.transparent')) {
       _report('rawMaterialColor', node);
-    } else if (RegExp(r'(^|\.)FontWeight\.[a-zA-Z0-9]+$').hasMatch(text)) {
+    } else if (RegExp(r'(^|\.)FontWeight\.[a-zA-Z0-9]+$').hasMatch(text) &&
+        !text.startsWith('pw.FontWeight.')) {
       _report('rawFontWeight', node);
     } else if (RegExp(r'(^|\.)Curves\.[a-zA-Z0-9_]+$').hasMatch(text)) {
       _report('uiMotionCurve', node);
@@ -70,21 +76,35 @@ class _TokenVisitor extends RecursiveAstVisitor<void> {
       _report('rawFontSize', node);
     } else if (name == 'duration' &&
         value is InstanceCreationExpression &&
-        value.constructorName.type.toString() == 'Duration') {
+        value.constructorName.type.toString() == 'Duration' &&
+        _isMotionDurationArgument(node)) {
       // وسيط duration: مسمّى بمدة حرفية = حركة UI. المدد الموضعية في
       // Timer وtimeout وFuture.delayed لا تمرّ من هنا.
       _report('uiMotionDuration', node);
     } else if (name == 'curve' && value.toString().startsWith('Curves.')) {
       _report('uiMotionCurve', node);
+    } else if (_isNumeric(value) &&
+        const {
+          'spacing',
+          'runSpacing',
+          'horizontal',
+          'vertical',
+        }.contains(name)) {
+      _report('rawSpacing', node);
+    } else if (_isNumeric(value) &&
+        (name == 'size' || _isRawComponentSizeArgument(node, name))) {
+      _report('rawComponentSize', node);
     }
     super.visitNamedArgument(node);
   }
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
-    // في الشجرة الموحّدة يُعرَب التصنيع غير الثابت `Color(0x…)`
-    // استدعاءً باسمه — نبلّغه كذلك.
-    if (node.methodName.name == 'Color' && node.target == null) {
+    // The parser exposes an unprefixed Color(...) factory as a method call.
+    // Only a directly supplied integer literal is a hard-coded token.
+    if (node.methodName.name == 'Color' &&
+        node.target == null &&
+        node.argumentList.arguments.any(_isNumeric)) {
       _report('rawColorHex', node);
     }
     if (node.target?.toString() == 'BorderRadius' &&
@@ -99,6 +119,53 @@ class _TokenVisitor extends RecursiveAstVisitor<void> {
 
   /// في الشجرة الموحّدة يجيد [Argument] التعبيرات الحرفية نفسها.
   static bool _isNumeric(Object e) => e is IntegerLiteral || e is DoubleLiteral;
+
+  static bool _isNumericArgument(Object argument) {
+    return _isNumeric(argument);
+  }
+
+  static bool _isRawComponentSizeArgument(NamedArgument node, String name) {
+    final parent = node.parent?.parent;
+    final type = switch (parent) {
+      InstanceCreationExpression() => parent.constructorName.type.toString(),
+      MethodInvocation() => parent.methodName.name,
+      _ => '',
+    };
+    if (name == 'size') {
+      return type == 'Icon' || type == 'AppIcon' || type == 'AdminAvatarImage';
+    }
+    if (name == 'strokeWidth') {
+      return type == 'CircularProgressIndicator' ||
+          type == 'LinearProgressIndicator';
+    }
+    if (const {'width', 'height'}.contains(name)) {
+      return type == 'SizedBox' || type == 'Container' || type == 'Image';
+    }
+    if (const {
+      'minWidth',
+      'maxWidth',
+      'minHeight',
+      'maxHeight',
+    }.contains(name)) {
+      return type == 'BoxConstraints';
+    }
+    return false;
+  }
+
+  static bool _isMotionDurationArgument(NamedArgument node) {
+    final parent = node.parent?.parent;
+    final type = switch (parent) {
+      InstanceCreationExpression() => parent.constructorName.type.toString(),
+      MethodInvocation() => parent.methodName.name,
+      _ => '',
+    };
+    return type.startsWith('Animated') ||
+        const {
+          'AnimationController',
+          'PageTransitionSwitcher',
+          'TweenAnimationBuilder',
+        }.contains(type);
+  }
 }
 
 /// يمسح مصدر دارت ويعيد مخالفات رموز التصميم فيه.

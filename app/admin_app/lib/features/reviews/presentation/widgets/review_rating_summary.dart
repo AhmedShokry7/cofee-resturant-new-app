@@ -70,10 +70,10 @@ class ReviewRatingSummary extends StatelessWidget {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              SizedBox(width: 258, child: average),
+              SizedBox(width: AppSizes.px258, child: average),
               Container(
-                width: 1,
-                height: 104,
+                width: AppSizes.px1,
+                height: AppSizes.px104,
                 margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
                 color: adminRowBorderColor(theme),
               ),
@@ -149,7 +149,7 @@ class _AverageBlock extends StatelessWidget {
                   children: [
                     ReviewStars(
                       rating: hasReviews ? metrics.averageRating : 0,
-                      size: 14,
+                      size: AppSizes.px14,
                     ),
                     const SizedBox(height: AppSizes.px2),
                     Text(
@@ -171,8 +171,8 @@ class _AverageBlock extends StatelessWidget {
         if (hasReviews) ...[
           const SizedBox(height: AppSizes.px8),
           Wrap(
-            spacing: 6,
-            runSpacing: 5,
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
             children: [
               _SummaryChip(
                 icon: AppIcons.thumbsUp,
@@ -232,7 +232,7 @@ class _SummaryChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppIcon(icon, size: 11, color: foreground),
+          AppIcon(icon, size: AppSizes.px11, color: foreground),
           const SizedBox(width: AppSizes.px4),
           Text(
             label,
@@ -373,7 +373,7 @@ class _DistributionRow extends StatelessWidget {
                           const SizedBox(width: AppSizes.px2),
                           const Icon(
                             Icons.star_rounded,
-                            size: 11,
+                            size: AppSizes.px11,
                             color: AppColor.adminWarning,
                           ),
                         ],

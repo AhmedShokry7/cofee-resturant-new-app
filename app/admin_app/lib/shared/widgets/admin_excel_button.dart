@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/shared/widgets/admin_toolbar.dart';
 import 'package:admin_app/shared/widgets/excel_icon.dart';
@@ -40,7 +41,7 @@ class AdminExcelButton extends StatelessWidget {
   Widget build(BuildContext context) => AdminToolbarButton(
     label:
         label ?? (action == ExcelAction.export ? S.excelExport : S.excelImport),
-    iconWidget: const ExcelIcon(size: 16),
+    iconWidget: const ExcelIcon(size: AppSizes.px16),
     busy: busy,
     onPressed: onPressed,
   );

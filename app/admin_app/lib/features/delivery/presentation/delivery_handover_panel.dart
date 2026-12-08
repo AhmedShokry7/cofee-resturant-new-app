@@ -9,6 +9,7 @@ import 'package:admin_app/features/delivery/domain/delivery_handover.dart';
 import 'package:admin_app/features/delivery/domain/delivery_models.dart';
 import 'package:admin_app/features/delivery/presentation/delivery_cash_collection_control.dart';
 import 'package:admin_app/features/delivery/presentation/delivery_native_share.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 class DeliveryHandoverPanel extends StatefulWidget {
   const DeliveryHandoverPanel({
@@ -222,7 +223,7 @@ class _DeliveryHandoverPanelState extends State<DeliveryHandoverPanel> {
           arabic ? 'معاينة بيانات التوصيل' : 'Delivery handover preview',
         ),
         content: SizedBox(
-          width: 560,
+          width: AppSizes.px560,
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -231,9 +232,9 @@ class _DeliveryHandoverPanelState extends State<DeliveryHandoverPanel> {
                   Text(
                     arabic ? 'لا يوجد رقم واتساب صالح مسجل للمندوب.' : 'The representative has no valid registered WhatsApp number.',
                   ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSizes.px8),
                 SelectableText(message),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSizes.px12),
                 Text(
                   arabic ? 'فتح واتساب لا يؤكد إرسال الرسالة أو استلامها.' : 'Opening WhatsApp does not confirm that the message was sent or received.',
                 ),
@@ -370,7 +371,7 @@ class _DeliveryHandoverPanelState extends State<DeliveryHandoverPanel> {
           order.readiness == 'completed' || order.readiness == 'cancelled';
       return Card(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -381,7 +382,7 @@ class _DeliveryHandoverPanelState extends State<DeliveryHandoverPanel> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               if (order.assigned) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSizes.px6),
                 Text(
                   '${order.representativeName} • ${order.representativePhone.isEmpty ? (arabic ? 'رقم الهاتف غير مسجل' : 'Phone not registered') : order.representativePhone}',
                 ),
@@ -391,14 +392,14 @@ class _DeliveryHandoverPanelState extends State<DeliveryHandoverPanel> {
                       ? 'الطلب بانتظار تعيين مندوب.'
                       : 'This delivery is waiting for a representative.',
                 ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSizes.px8),
               DeliveryCashCollectionControl(
                 order: order,
                 onSaved: () => setState(() => _order = _load()),
                 repository: widget.repository,
               ),
               if (order.deliveryEvents.isNotEmpty) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSizes.px8),
                 Text(
                   arabic ? 'سجل التوصيل' : 'Delivery history',
                   style: Theme.of(context).textTheme.titleSmall,
@@ -411,10 +412,10 @@ class _DeliveryHandoverPanelState extends State<DeliveryHandoverPanel> {
                       ),
                     ),
               ],
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSizes.px8),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 children: [
                   if (!orderClosed)
                     OutlinedButton.icon(

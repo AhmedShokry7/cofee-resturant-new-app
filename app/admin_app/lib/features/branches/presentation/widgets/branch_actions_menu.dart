@@ -98,7 +98,7 @@ class BranchActionsMenu extends StatelessWidget {
       ],
       child: AppIcon(
         AppIcons.moreHorizontal,
-        size: 18,
+        size: AppSizes.px18,
         color: adminMutedColor(theme),
       ),
     );
@@ -113,7 +113,7 @@ class BranchActionsMenu extends StatelessWidget {
   }) => Row(
     textDirection: direction ? TextDirection.rtl : TextDirection.ltr,
     children: [
-      AppIcon(icon, size: 16, color: color ?? adminBodyColor(theme)),
+      AppIcon(icon, size: AppSizes.px16, color: color ?? adminBodyColor(theme)),
       const SizedBox(width: AppSizes.px8),
       Flexible(
         child: Text(

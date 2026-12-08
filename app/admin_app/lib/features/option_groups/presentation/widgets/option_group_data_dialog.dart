@@ -413,7 +413,7 @@ class _OptionGroupDataDialogState extends State<OptionGroupDataDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px760),
         child: SizedBox(
           height: height,
           child: Column(
@@ -460,7 +460,7 @@ class _OptionGroupDataDialogState extends State<OptionGroupDataDialog> {
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: SizedBox(
-                            width: 220,
+                            width: AppSizes.px220,
                             child: _field(
                               key: const Key('option-group-sort'),
                               controller: _sortOrderController,
@@ -737,7 +737,7 @@ class _OptionGroupDataDialogState extends State<OptionGroupDataDialog> {
                 tooltip: S.delete,
                 icon: const Icon(
                   AppIcons.delete01,
-                  size: 18,
+                  size: AppSizes.px18,
                   color: AppColor.errorColor,
                 ),
                 onPressed: _drafts.length > 1

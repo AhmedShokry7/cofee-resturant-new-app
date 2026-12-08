@@ -101,7 +101,10 @@ class _HrLeavePageState extends State<HrLeavePage> {
                   if (widget.canManageTypes)
                     OutlinedButton.icon(
                       onPressed: () => _showTypes(context, state.types),
-                      icon: const AppIcon(AppIcons.settings01, size: 18),
+                      icon: const AppIcon(
+                        AppIcons.settings01,
+                        size: AppSizes.px18,
+                      ),
                       label: Text(HrLeaveStrings.leaveTypes),
                     ),
                 ],
@@ -323,7 +326,7 @@ class _LeaveRequestCard extends StatelessWidget {
                 if (pending) ...[
                   OutlinedButton.icon(
                     onPressed: busy ? null : () => onReview(false),
-                    icon: const AppIcon(AppIcons.cancel01, size: 18),
+                    icon: const AppIcon(AppIcons.cancel01, size: AppSizes.px18),
                     label: Text(HrLeaveStrings.reject),
                   ),
                   FilledButton.icon(
@@ -331,16 +334,21 @@ class _LeaveRequestCard extends StatelessWidget {
                     icon: busy
                         ? const SizedBox.square(
                             dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: AppSizes.px2,
+                            ),
                           )
-                        : const AppIcon(AppIcons.checkmarkCircle01, size: 18),
+                        : const AppIcon(
+                            AppIcons.checkmarkCircle01,
+                            size: AppSizes.px18,
+                          ),
                     label: Text(HrLeaveStrings.approve),
                   ),
                 ],
                 if (request.tracksBalance)
                   TextButton.icon(
                     onPressed: busy ? null : onSetBalance,
-                    icon: const AppIcon(AppIcons.edit01, size: 18),
+                    icon: const AppIcon(AppIcons.edit01, size: AppSizes.px18),
                     label: Text(HrLeaveStrings.balance),
                   ),
               ],

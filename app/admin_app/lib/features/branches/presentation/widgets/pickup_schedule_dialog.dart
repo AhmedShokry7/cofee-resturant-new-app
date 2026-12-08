@@ -159,7 +159,7 @@ class _PickupScheduleDialogState extends State<_PickupScheduleDialog> {
                 children: [
                   if (error != null)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
                       child: Text(
                         error!,
                         style: TextStyle(

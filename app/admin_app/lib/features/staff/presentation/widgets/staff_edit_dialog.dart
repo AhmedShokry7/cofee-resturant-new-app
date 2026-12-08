@@ -117,7 +117,7 @@ class _StaffEditDialogState extends State<StaffEditDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px560),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -337,7 +337,7 @@ class _PictureRow extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               onPressed: onChange,
-              icon: const AppIcon(AppIcons.imageAdd01, size: 18),
+              icon: const AppIcon(AppIcons.imageAdd01, size: AppSizes.px18),
               label: Text(S.staffChangePicture),
             ),
           ),

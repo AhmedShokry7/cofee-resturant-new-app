@@ -40,7 +40,7 @@ class OrderDetailAppBar extends StatelessWidget {
             ),
             icon: AppIcon(
               rtl ? AppIcons.arrowRight01 : AppIcons.arrowLeft01,
-              size: 18,
+              size: AppSizes.px18,
               color: adminMutedColor(theme),
             ),
           ),

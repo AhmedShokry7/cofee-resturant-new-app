@@ -168,7 +168,7 @@ class _CustomerDetailDialogState extends State<CustomerDetailDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px720),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

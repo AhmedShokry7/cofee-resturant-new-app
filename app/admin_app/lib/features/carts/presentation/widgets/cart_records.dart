@@ -178,7 +178,7 @@ class CartCard extends StatelessWidget {
                     const SizedBox(width: AppSpacing.sm),
                     AppIcon(
                       rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                      size: 16,
+                      size: AppSizes.px16,
                       color: adminMutedColor(theme),
                     ),
                   ],
@@ -187,7 +187,11 @@ class CartCard extends StatelessWidget {
               const SizedBox(height: AppSizes.px10),
               Row(
                 children: [
-                  AppIcon(AppIcons.shoppingBag01, size: 14, color: muted),
+                  AppIcon(
+                    AppIcons.shoppingBag01,
+                    size: AppSizes.px14,
+                    color: muted,
+                  ),
                   const SizedBox(width: AppSizes.px6),
                   Expanded(
                     child: Text(
@@ -222,7 +226,7 @@ class CartCard extends StatelessWidget {
                       ),
                       const SizedBox(width: AppSizes.px4),
                       CurrencyIcon(
-                        size: 14,
+                        size: AppSizes.px14,
                         color: dark ? AppColor.darkText : AppColor.adminAmount,
                       ),
                     ],

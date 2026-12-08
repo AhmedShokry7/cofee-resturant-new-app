@@ -167,7 +167,7 @@ class _CategoryImage extends StatelessWidget {
       return ColoredBox(
         color: background,
         child: Center(
-          child: Icon(AppIcons.folder01, size: 40, color: iconColor),
+          child: Icon(AppIcons.folder01, size: AppSizes.px40, color: iconColor),
         ),
       );
     }
@@ -177,12 +177,14 @@ class _CategoryImage extends StatelessWidget {
       memCacheWidth: 480,
       placeholder: (context, url) => ColoredBox(
         color: background,
-        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        child: const Center(
+          child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
+        ),
       ),
       errorWidget: (context, url, error) => ColoredBox(
         color: background,
         child: Center(
-          child: Icon(AppIcons.folder01, size: 40, color: iconColor),
+          child: Icon(AppIcons.folder01, size: AppSizes.px40, color: iconColor),
         ),
       ),
     );
@@ -211,7 +213,7 @@ class _InactiveBadge extends StatelessWidget {
             children: [
               const Icon(
                 AppIcons.cancel01,
-                size: 12,
+                size: AppSizes.px12,
                 color: AppColor.whiteColor,
               ),
               const SizedBox(width: AppSizes.px4),
@@ -261,7 +263,7 @@ class _ImagePill extends StatelessWidget {
               const SizedBox(width: AppSizes.px6),
               const Icon(
                 AppIcons.imageAdd01,
-                size: 14,
+                size: AppSizes.px14,
                 color: AppColor.primaryColor,
               ),
             ],
@@ -374,7 +376,7 @@ class _FooterAction extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 14, color: color),
+                Icon(icon, size: AppSizes.px14, color: color),
                 const SizedBox(width: AppSizes.px6),
                 Text(
                   label,

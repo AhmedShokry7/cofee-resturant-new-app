@@ -46,7 +46,7 @@ class StockMovementDetailsDialog extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px720),
         child: SizedBox(
           height: height,
           child: Column(
@@ -112,8 +112,8 @@ class _EventBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: AppSizes.px40,
+            height: AppSizes.px40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: theme.colorScheme.surface,
@@ -121,7 +121,7 @@ class _EventBanner extends StatelessWidget {
             ),
             child: AppIcon(
               stockMovementTypeIcon(type),
-              size: 21,
+              size: AppSizes.px21,
               color: adminFlagForeground(theme, color),
             ),
           ),
@@ -155,8 +155,8 @@ class _EventBanner extends StatelessWidget {
                   ),
                 const SizedBox(height: AppSizes.px6),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 5,
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     AdminStatusBadge(
@@ -169,7 +169,7 @@ class _EventBanner extends StatelessWidget {
                       children: [
                         AppIcon(
                           AppIcons.calendar03,
-                          size: 12,
+                          size: AppSizes.px12,
                           color: adminMutedColor(theme),
                         ),
                         const SizedBox(width: AppSizes.px4),
@@ -235,8 +235,8 @@ class _StatsGrid extends StatelessWidget {
       builder: (context, constraints) {
         final width = (constraints.maxWidth - 10) / 2;
         return Wrap(
-          spacing: 10,
-          runSpacing: 10,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
           children: [
             for (final tile in tiles) SizedBox(width: width, child: tile),
           ],
@@ -273,7 +273,7 @@ class _DetailTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppIcon(icon, size: 17, color: adminMutedColor(theme)),
+          AppIcon(icon, size: AppSizes.px17, color: adminMutedColor(theme)),
           const SizedBox(width: AppSizes.px8),
           Expanded(
             child: Column(
@@ -306,7 +306,7 @@ class _DetailTile extends StatelessWidget {
                     ),
                     if (isMoney) ...[
                       const SizedBox(width: AppSizes.px4),
-                      CurrencyIcon(size: 14, color: valueColor),
+                      CurrencyIcon(size: AppSizes.px14, color: valueColor),
                     ],
                   ],
                 ),
@@ -389,10 +389,10 @@ class _InfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppIcon(icon, size: 14, color: adminMutedColor(theme)),
+          AppIcon(icon, size: AppSizes.px14, color: adminMutedColor(theme)),
           const SizedBox(width: AppSizes.px8),
           SizedBox(
-            width: 116,
+            width: AppSizes.px116,
             child: Text(
               label,
               maxLines: 1,

@@ -83,7 +83,10 @@ class OrderTableRow extends StatelessWidget {
                 flex: 3,
                 child: Row(
                   children: [
-                    AdminAvatarImage(url: order.customerAvatarUrl, size: 29),
+                    AdminAvatarImage(
+                      url: order.customerAvatarUrl,
+                      size: AppSizes.px29,
+                    ),
                     const SizedBox(width: AppSizes.px10),
                     Expanded(
                       child: Column(
@@ -164,7 +167,7 @@ class OrderTableRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSizes.px4),
-                    const CurrencyIcon(size: 13),
+                    const CurrencyIcon(size: AppSizes.px13),
                   ],
                 ),
               ),
@@ -194,7 +197,7 @@ class OrderTableRow extends StatelessWidget {
                         ],
                         icon: AppIcon(
                           AppIcons.moreHorizontalCircle01,
-                          size: 16,
+                          size: AppSizes.px16,
                           color: dark
                               ? AppColor.darkTextSecondary
                               : AppColor.adminMuted,
@@ -208,7 +211,7 @@ class OrderTableRow extends StatelessWidget {
                         onPressed: onRefundAndCancel,
                         icon: AppIcon(
                           AppIcons.payment01,
-                          size: 15,
+                          size: AppSizes.px15,
                           color: AppColor.adminAccent,
                         ),
                         visualDensity: VisualDensity.compact,
@@ -227,7 +230,7 @@ class OrderTableRow extends StatelessWidget {
                   alignment: AlignmentDirectional.centerEnd,
                   child: AppIcon(
                     rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                    size: 16,
+                    size: AppSizes.px16,
                     color: dark
                         ? AppColor.darkTextSecondary
                         : AppColor.adminMuted,

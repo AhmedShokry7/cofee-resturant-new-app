@@ -127,7 +127,7 @@ class _HrPayrollPageState extends State<HrPayrollPage> {
                     ),
                     FilledButton.icon(
                       onPressed: state.actionBusy ? null : _cubit.loadPreview,
-                      icon: AppIcon(AppIcons.search01, size: 18),
+                      icon: AppIcon(AppIcons.search01, size: AppSizes.px18),
                       label: Text(_txt('معاينة المسير', 'Preview run')),
                     ),
                   ],
@@ -223,7 +223,7 @@ class _HrPayrollPageState extends State<HrPayrollPage> {
             if (canGenerate)
               FilledButton.icon(
                 onPressed: busy ? null : () => _generate(preview),
-                icon: AppIcon(AppIcons.money01, size: 18),
+                icon: AppIcon(AppIcons.money01, size: AppSizes.px18),
                 label: Text(
                   _txt('إنشاء / إعادة احتساب', 'Generate / recalculate'),
                 ),
@@ -612,7 +612,7 @@ class _RunDialog extends StatelessWidget {
         '${_month(ar, (detail['period_month'] as num?)?.toInt() ?? 0)} ${detail['period_year'] ?? ''} · ${_status(ar, status)}',
       ),
       content: SizedBox(
-        width: 820,
+        width: AppSizes.px820,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

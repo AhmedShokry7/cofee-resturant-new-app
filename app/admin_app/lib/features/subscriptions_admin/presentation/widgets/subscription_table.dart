@@ -61,7 +61,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: dark ? AppColor.darkSurfaceContainer : AppColor.adminTableHeader,
@@ -121,7 +121,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          height: 58,
+          height: AppSizes.px58,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border(
@@ -206,7 +206,7 @@ class _Row extends StatelessWidget {
                         ),
                         if (price != null) ...[
                           const SizedBox(width: AppSizes.px4),
-                          const CurrencyIcon(size: 10),
+                          const CurrencyIcon(size: AppSizes.px10),
                         ],
                       ],
                     ),
@@ -270,7 +270,7 @@ class _Row extends StatelessWidget {
                     message: S.subscriptionsViewAction,
                     child: AppIcon(
                       rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                      size: 16,
+                      size: AppSizes.px16,
                       color: AppColor.adminMuted,
                     ),
                   ),

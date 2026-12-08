@@ -111,7 +111,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: dark ? AppColor.darkSurfaceContainer : AppColor.adminTableHeader,
@@ -219,7 +219,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         onTap: onOpen,
         child: Container(
-          height: 78,
+          height: AppSizes.px78,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border(
@@ -245,8 +245,8 @@ class _Row extends StatelessWidget {
                 child: Row(
                   children: [
                     Container(
-                      width: 34,
-                      height: 34,
+                      width: AppSizes.px34,
+                      height: AppSizes.px34,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: adminFlagBackground(
@@ -258,7 +258,7 @@ class _Row extends StatelessWidget {
                       ),
                       child: AppIcon(
                         notificationTypeIcon(notification.type),
-                        size: 17,
+                        size: AppSizes.px17,
                         color: adminFlagForeground(theme, typeColor),
                       ),
                     ),
@@ -272,8 +272,8 @@ class _Row extends StatelessWidget {
                             children: [
                               if (!notification.isRead) ...[
                                 Container(
-                                  width: 6,
-                                  height: 6,
+                                  width: AppSizes.px6,
+                                  height: AppSizes.px6,
                                   decoration: const BoxDecoration(
                                     color: AppColor.adminWarning,
                                     shape: BoxShape.circle,
@@ -321,7 +321,7 @@ class _Row extends StatelessWidget {
                   children: [
                     AdminAvatarImage(
                       url: notification.customer.avatarUrl,
-                      size: 28,
+                      size: AppSizes.px28,
                       fallbackText: initial,
                     ),
                     const SizedBox(width: AppSizes.px8),

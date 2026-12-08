@@ -81,7 +81,7 @@ class _DialogHeader extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: _textStyle(
                 theme,
-                size: 16,
+                size: AppFontSizes.size16,
                 color: _headingColor(theme),
                 weight: AppFontWeights.bold,
               ),
@@ -97,7 +97,7 @@ class _DialogHeader extends StatelessWidget {
             ),
             icon: AppIcon(
               AppIcons.cancel01,
-              size: 18,
+              size: AppSizes.px18,
               color: _mutedColor(theme),
             ),
           ),
@@ -209,7 +209,7 @@ class _CustomerProfilePanel extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CustomerAvatar(customer: customer, size: 56),
+          CustomerAvatar(customer: customer, size: AppSizes.px56),
           const SizedBox(width: AppSpacing.lg),
           Expanded(
             child: Column(
@@ -221,7 +221,7 @@ class _CustomerProfilePanel extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: _textStyle(
                     theme,
-                    size: 17,
+                    size: AppFontSizes.size17,
                     color: _headingColor(theme),
                     weight: AppFontWeights.bold,
                     height: 1.4,
@@ -237,15 +237,15 @@ class _CustomerProfilePanel extends StatelessWidget {
                     S.customerContactUnavailable,
                     style: _textStyle(
                       theme,
-                      size: 11,
+                      size: AppFontSizes.size11,
                       color: _mutedColor(theme),
                     ),
                   ),
                 if (isVip || isBlacklisted) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
                     children: [
                       if (isVip)
                         _ProfileTag(
@@ -288,14 +288,18 @@ class _ContactLine extends StatelessWidget {
         textDirection: TextDirection.ltr,
         child: Row(
           children: [
-            AppIcon(icon, size: 13, color: _mutedColor(theme)),
+            AppIcon(icon, size: AppSizes.px13, color: _mutedColor(theme)),
             const SizedBox(width: AppSizes.px6),
             Expanded(
               child: Text(
                 text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: _textStyle(theme, size: 11, color: _mutedColor(theme)),
+                style: _textStyle(
+                  theme,
+                  size: AppFontSizes.size11,
+                  color: _mutedColor(theme),
+                ),
               ),
             ),
           ],
@@ -335,14 +339,14 @@ class _ProfileTag extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            AppIcon(icon!, size: 11, color: color),
+            AppIcon(icon!, size: AppSizes.px11, color: color),
             const SizedBox(width: AppSizes.px4),
           ],
           Text(
             label,
             style: _textStyle(
               theme,
-              size: 9,
+              size: AppFontSizes.size9,
               color: color,
               weight: AppFontWeights.semiBold,
               height: 1.4,
@@ -432,7 +436,7 @@ class _SectionTitle extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: _textStyle(
               theme,
-              size: 13,
+              size: AppFontSizes.size13,
               color: _headingColor(theme),
               weight: AppFontWeights.bold,
             ),
@@ -457,7 +461,7 @@ class _SectionTitle extends StatelessWidget {
               customerCount(count!),
               style: _textStyle(
                 theme,
-                size: 9,
+                size: AppFontSizes.size9,
                 color: _flagForeground(theme, AppColor.adminAccent),
                 weight: AppFontWeights.semiBold,
                 height: 1.4,
@@ -529,7 +533,7 @@ class _ManagementPanel extends StatelessWidget {
             minLines: 3,
             maxLines: 5,
             textInputAction: TextInputAction.newline,
-            style: _textStyle(theme, size: 11.5, height: 1.6),
+            style: _textStyle(theme, size: AppFontSizes.size11_5, height: 1.6),
             decoration: InputDecoration(
               labelText: S.adminNotes,
               alignLabelWithHint: true,
@@ -539,7 +543,7 @@ class _ManagementPanel extends StatelessWidget {
               contentPadding: const EdgeInsets.all(AppSpacing.md),
               labelStyle: _textStyle(
                 theme,
-                size: 11,
+                size: AppFontSizes.size11,
                 color: _mutedColor(theme),
               ),
               border: OutlineInputBorder(
@@ -619,13 +623,13 @@ class _FlagToggle extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppIcon(icon, size: 15, color: foreground),
+                AppIcon(icon, size: AppSizes.px15, color: foreground),
                 const SizedBox(width: AppSizes.px6),
                 Text(
                   label,
                   style: _textStyle(
                     theme,
-                    size: 11,
+                    size: AppFontSizes.size11,
                     color: foreground,
                     weight: AppFontWeights.semiBold,
                   ),
@@ -633,7 +637,7 @@ class _FlagToggle extends StatelessWidget {
                 const SizedBox(width: AppSizes.px6),
                 AppIcon(
                   selected ? AppIcons.checkmarkCircle02 : AppIcons.circle,
-                  size: 14,
+                  size: AppSizes.px14,
                   color: foreground,
                 ),
               ],
@@ -711,7 +715,7 @@ class _AddressCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: _textStyle(
                     theme,
-                    size: 11.5,
+                    size: AppFontSizes.size11_5,
                     color: _headingColor(theme),
                     weight: AppFontWeights.semiBold,
                   ),
@@ -724,7 +728,7 @@ class _AddressCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: _textStyle(
                       theme,
-                      size: 10.5,
+                      size: AppFontSizes.size10_5,
                       color: _mutedColor(theme),
                     ),
                   ),
@@ -846,7 +850,7 @@ class _CustomerOrderCard extends StatelessWidget {
             children: [
               AppIcon(
                 AppIcons.calendar01,
-                size: 12,
+                size: AppSizes.px12,
                 color: _subtleColor(theme),
               ),
               const SizedBox(width: AppSpacing.xs),
@@ -857,7 +861,7 @@ class _CustomerOrderCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: _textStyle(
                     theme,
-                    size: 10.5,
+                    size: AppFontSizes.size10_5,
                     color: _mutedColor(theme),
                   ),
                 ),
@@ -888,8 +892,8 @@ class _OrderItemLine extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 4,
-            height: 4,
+            width: AppSizes.px4,
+            height: AppSizes.px4,
             decoration: BoxDecoration(
               color: _subtleColor(theme),
               shape: BoxShape.circle,
@@ -901,13 +905,17 @@ class _OrderItemLine extends StatelessWidget {
               name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: _textStyle(theme, size: 10.5),
+              style: _textStyle(theme, size: AppFontSizes.size10_5),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Text(
             '\u00d7${customerCount(quantity)}',
-            style: _textStyle(theme, size: 10, color: _mutedColor(theme)),
+            style: _textStyle(
+              theme,
+              size: AppFontSizes.size10,
+              color: _mutedColor(theme),
+            ),
           ),
         ],
       ),
@@ -940,7 +948,7 @@ class _StatusPill extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: _textStyle(
           theme,
-          size: 9,
+          size: AppFontSizes.size9,
           color: foreground,
           weight: AppFontWeights.semiBold,
           height: 1.4,
@@ -1041,7 +1049,7 @@ class _SubscriptionCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: _textStyle(
                     theme,
-                    size: 12,
+                    size: AppFontSizes.size12,
                     color: _headingColor(theme),
                     weight: AppFontWeights.semiBold,
                   ),
@@ -1059,13 +1067,17 @@ class _SubscriptionCard extends StatelessWidget {
             '${S.subscriptionEnds}: ${customerDate(endsAt)}',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: _textStyle(theme, size: 10.5, color: _mutedColor(theme)),
+            style: _textStyle(
+              theme,
+              size: AppFontSizes.size10_5,
+              color: _mutedColor(theme),
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             '${S.subscriptionCups}: '
             '${customerCount(used)} / ${customerCount(entitled)}',
-            style: _textStyle(theme, size: 10.5),
+            style: _textStyle(theme, size: AppFontSizes.size10_5),
           ),
           const SizedBox(height: AppSpacing.xs),
           ClipRRect(
@@ -1104,7 +1116,11 @@ class _EmptySection extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: _textStyle(theme, size: 11, color: _mutedColor(theme)),
+        style: _textStyle(
+          theme,
+          size: AppFontSizes.size11,
+          color: _mutedColor(theme),
+        ),
       ),
     );
   }

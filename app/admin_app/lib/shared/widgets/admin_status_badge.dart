@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/admin_semantic_colors.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
@@ -19,20 +20,27 @@ class AdminStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = adminIsDark(theme);
-    final foreground = adminFlagForeground(theme, color);
+    final semanticColors = AdminSemanticColors.of(context);
+    final status = semanticColors.forLegacyColor(color);
+    final foreground = status?.foreground ?? adminFlagForeground(theme, color);
+    final background =
+        status?.container ??
+        adminFlagBackground(
+          theme,
+          color,
+          Color.lerp(color, AppColor.whiteColor, .86)!,
+        );
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xxs,
       ),
       decoration: BoxDecoration(
-        color: adminFlagBackground(
-          theme,
-          color,
-          Color.lerp(color, AppColor.whiteColor, .86)!,
-        ),
+        color: background,
         borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: color.withValues(alpha: dark ? .35 : .18)),
+        border: Border.all(
+          color: status?.border ?? color.withValues(alpha: dark ? .35 : .18),
+        ),
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -52,8 +60,8 @@ class AdminStatusBadge extends StatelessWidget {
             ),
             const SizedBox(width: AppSizes.px6),
             Container(
-              width: 5,
-              height: 5,
+              width: AppSizes.px5,
+              height: AppSizes.px5,
               decoration: BoxDecoration(
                 color: foreground,
                 borderRadius: BorderRadius.circular(AppRadius.xs),

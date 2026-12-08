@@ -62,7 +62,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = adminIsDark(Theme.of(context));
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: dark ? AppColor.darkSurfaceContainer : AppColor.adminTableHeader,
@@ -130,7 +130,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         onTap: onOpen,
         child: Container(
-          height: 74,
+          height: AppSizes.px74,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border(
@@ -275,7 +275,7 @@ class _Row extends StatelessWidget {
                     message: S.auditOpenDetails,
                     child: AppIcon(
                       rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                      size: 16,
+                      size: AppSizes.px16,
                       color: adminMutedColor(theme),
                     ),
                   ),
@@ -299,8 +299,8 @@ class _DomainIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      width: 34,
-      height: 34,
+      width: AppSizes.px34,
+      height: AppSizes.px34,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: adminFlagBackground(theme, color, auditDomainSurface(domain)),
@@ -308,7 +308,7 @@ class _DomainIcon extends StatelessWidget {
       ),
       child: AppIcon(
         auditDomainIcon(domain),
-        size: 17,
+        size: AppSizes.px17,
         color: adminFlagForeground(theme, color),
       ),
     );
@@ -324,8 +324,8 @@ class _ActorInitial extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      width: 26,
-      height: 26,
+      width: AppSizes.px26,
+      height: AppSizes.px26,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: adminFlagBackground(

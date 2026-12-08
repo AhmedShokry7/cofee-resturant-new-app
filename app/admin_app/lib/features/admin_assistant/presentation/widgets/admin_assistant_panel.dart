@@ -139,7 +139,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
       );
 
   Widget _conversationSidebar(ThemeData theme, bool isArabic) => SizedBox(
-    width: 270,
+    width: AppSizes.px270,
     child: Padding(
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
@@ -148,7 +148,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
           FilledButton.tonalIcon(
             onPressed: () =>
                 context.read<AdminAssistantCubit>().newConversation(),
-            icon: const AppIcon(AppIcons.add01, size: 16),
+            icon: const AppIcon(AppIcons.add01, size: AppSizes.px16),
             label: Text(isArabic ? 'محادثة جديدة' : 'New conversation'),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -157,7 +157,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               isDense: true,
-              prefixIcon: const Icon(Icons.search, size: 18),
+              prefixIcon: const Icon(Icons.search, size: AppSizes.px18),
               hintText: isArabic ? 'ابحث في المحادثات' : 'Search chats',
               border: const OutlineInputBorder(),
             ),
@@ -241,7 +241,10 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                                     conversation.id,
                                     isArabic,
                                   ),
-                            icon: const Icon(Icons.delete_outline, size: 18),
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              size: AppSizes.px18,
+                            ),
                           ),
                           onTap: () => context
                               .read<AdminAssistantCubit>()
@@ -294,8 +297,8 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
     child: Row(
       children: [
         Container(
-          width: 38,
-          height: 38,
+          width: AppSizes.px38,
+          height: AppSizes.px38,
           decoration: BoxDecoration(
             color: AppColor.adminAccentSurface,
             borderRadius: BorderRadius.circular(AppRadius.md),
@@ -341,13 +344,13 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
             onPressed: widget.onExpand,
             icon: AppIcon(
               widget.isExpanded ? AppIcons.zoomOutArea : AppIcons.zoomInArea,
-              size: 17,
+              size: AppSizes.px17,
             ),
           ),
         IconButton(
           tooltip: S.close,
           onPressed: widget.onClose,
-          icon: const AppIcon(AppIcons.cancel01, size: 17),
+          icon: const AppIcon(AppIcons.cancel01, size: AppSizes.px17),
         ),
       ],
     ),
@@ -499,7 +502,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                 const SizedBox(width: AppSpacing.sm),
                 AdminAvatarImage(
                   url: widget.session?.avatarUrl,
-                  size: 32,
+                  size: AppSizes.px32,
                   fallbackText: widget.session == null
                       ? null
                       : _initials(widget.session!.fullName),
@@ -689,7 +692,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                     : progress.state == 'pending_confirmation'
                     ? Icons.pending_outlined
                     : Icons.task_alt,
-                size: 17,
+                size: AppSizes.px17,
                 color: progress.state == 'blocked'
                     ? theme.colorScheme.error
                     : theme.colorScheme.primary,
@@ -718,14 +721,14 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
             const SizedBox(height: AppSpacing.xs),
             for (final step in progress.executions)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
                 child: Row(
                   children: [
                     Icon(
                       step.succeeded
                           ? Icons.check_circle_outline
                           : Icons.cancel_outlined,
-                      size: 15,
+                      size: AppSizes.px15,
                       color: step.succeeded
                           ? theme.colorScheme.primary
                           : theme.colorScheme.error,
@@ -763,19 +766,28 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                 children: [
                   TextButton.icon(
                     onPressed: () => _exportTaskReport(progress, arabic),
-                    icon: const Icon(Icons.download_outlined, size: 17),
+                    icon: const Icon(
+                      Icons.download_outlined,
+                      size: AppSizes.px17,
+                    ),
                     label: Text(arabic ? 'تصدير Excel' : 'Export Excel'),
                   ),
                   TextButton.icon(
                     onPressed: () =>
                         _exportTaskReport(progress, arabic, format: 'csv'),
-                    icon: const Icon(Icons.table_view_outlined, size: 17),
+                    icon: const Icon(
+                      Icons.table_view_outlined,
+                      size: AppSizes.px17,
+                    ),
                     label: const Text('CSV'),
                   ),
                   TextButton.icon(
                     onPressed: () =>
                         _exportTaskReport(progress, arabic, format: 'pdf'),
-                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                    icon: const Icon(
+                      Icons.picture_as_pdf_outlined,
+                      size: AppSizes.px17,
+                    ),
                     label: const Text('PDF'),
                   ),
                 ],
@@ -872,7 +884,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                     );
                   }
                 },
-                icon: const Icon(AppIcons.refresh, size: 16),
+                icon: const Icon(AppIcons.refresh, size: AppSizes.px16),
                 label: Text(
                   arabic ? 'إعادة حفظ الإيصال' : 'Retry saving receipt',
                 ),
@@ -1264,7 +1276,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
           ),
           for (final entry in scalarMetrics.take(8))
             Padding(
-              padding: const EdgeInsets.only(top: 3),
+              padding: const EdgeInsets.only(top: AppSpacing.xxs),
               child: Row(
                 children: [
                   Expanded(
@@ -1389,12 +1401,12 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
             'Cancel',
           );
     Widget detail(String label, Object? value) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 102,
+            width: AppSizes.px102,
             child: Text(
               label,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -1415,7 +1427,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
     );
 
     return Container(
-      constraints: const BoxConstraints(maxWidth: 310),
+      constraints: const BoxConstraints(maxWidth: AppSizes.px310),
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -1430,7 +1442,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
             children: [
               AppIcon(
                 AppIcons.alert,
-                size: 17,
+                size: AppSizes.px17,
                 color: theme.colorScheme.primary,
               ),
               const SizedBox(width: AppSpacing.xs),
@@ -1492,7 +1504,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
   }
 
   Widget _messageBubble(String text, bool user, ThemeData theme) => Container(
-    constraints: const BoxConstraints(maxWidth: 310),
+    constraints: const BoxConstraints(maxWidth: AppSizes.px310),
     margin: const EdgeInsets.only(bottom: AppSpacing.sm),
     padding: const EdgeInsets.symmetric(
       horizontal: AppSpacing.md,
@@ -1530,10 +1542,10 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
           ),
           const SizedBox(width: AppSpacing.sm),
           SizedBox(
-            width: 18,
-            height: 18,
+            width: AppSizes.px18,
+            height: AppSizes.px18,
             child: CircularProgressIndicator(
-              strokeWidth: 2,
+              strokeWidth: AppSizes.px2,
               color: theme.colorScheme.primary,
             ),
           ),
@@ -1595,14 +1607,16 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
               onPressed: state.isSending ? null : _send,
               icon: state.isSending
                   ? const SizedBox(
-                      width: 17,
-                      height: 17,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      width: AppSizes.px17,
+                      height: AppSizes.px17,
+                      child: CircularProgressIndicator(
+                        strokeWidth: AppSizes.px2,
+                      ),
                     )
                   : const AppIcon(
                       AppIcons.arrowUp01,
                       color: AppColor.whiteColor,
-                      size: 18,
+                      size: AppSizes.px18,
                     ),
             ),
           ),

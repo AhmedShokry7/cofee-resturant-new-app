@@ -7,6 +7,7 @@ import 'package:admin_app/features/customers/domain/entities/admin_customer_metr
 import 'package:admin_app/features/customers/presentation/widgets/customer_format.dart';
 import 'package:admin_app/shared/widgets/admin_metric_card.dart';
 import 'package:admin_app/shared/widgets/admin_metric_grid.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 class CustomerMetricsCards extends StatelessWidget {
   const CustomerMetricsCards({super.key, required this.metrics});
@@ -84,13 +85,14 @@ class CustomerMetricsCards extends StatelessWidget {
           // phones. Keep each card readable and let the metrics strip scroll
           // horizontally so the search and filter remain reachable.
           return SizedBox(
-            height: 132,
+            height: AppSizes.px132,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: metricCards.length,
-              separatorBuilder: (context, index) => const SizedBox(width: 13),
+              separatorBuilder: (context, index) =>
+                  const SizedBox(width: AppSizes.px13),
               itemBuilder: (context, index) =>
-                  SizedBox(width: 230, child: metricCards[index]),
+                  SizedBox(width: AppSizes.px230, child: metricCards[index]),
             ),
           );
         }

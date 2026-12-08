@@ -122,10 +122,10 @@ class _DeliveryZonesPageState extends State<DeliveryZonesPage> {
                   title: S.deliveryZones,
                   subtitle: S.branchesDescription,
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSizes.px20),
                 if (state.errorMessage != null)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
                     child: Text(state.errorMessage!),
                   ),
                 Expanded(
@@ -151,7 +151,9 @@ class _DeliveryZonesPageState extends State<DeliveryZonesPage> {
                             final ratio = (cardWidth / 205).clamp(1.35, 2.25);
                             return GridView.builder(
                               key: const Key('delivery-zone-branch-grid'),
-                              padding: const EdgeInsets.only(bottom: 20),
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.xl,
+                              ),
                               gridDelegate:
                                   SliverGridDelegateWithFixedCrossAxisCount(
                                     crossAxisCount: columns,
@@ -219,8 +221,8 @@ class _DeliveryZoneBranchCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 42,
-                    height: 42,
+                    width: AppSizes.px42,
+                    height: AppSizes.px42,
                     decoration: BoxDecoration(
                       color: dark
                           ? AppColor.darkSurfaceContainer
@@ -230,7 +232,7 @@ class _DeliveryZoneBranchCard extends StatelessWidget {
                     child: Center(
                       child: AppIcon(
                         AppIcons.deliveryTruck01,
-                        size: 21,
+                        size: AppSizes.px21,
                         color: dark ? AppColor.darkText : AppColor.adminAccent,
                       ),
                     ),
@@ -284,7 +286,7 @@ class _DeliveryZoneBranchCard extends StatelessWidget {
               ),
               Row(
                 children: [
-                  AppIcon(AppIcons.mapPin, size: 15, color: muted),
+                  AppIcon(AppIcons.mapPin, size: AppSizes.px15, color: muted),
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Text(
@@ -301,7 +303,7 @@ class _DeliveryZoneBranchCard extends StatelessWidget {
                   const SizedBox(width: AppSpacing.xs),
                   AppIcon(
                     AppIcons.arrowRight01,
-                    size: 17,
+                    size: AppSizes.px17,
                     color: AppColor.adminAccent,
                   ),
                 ],

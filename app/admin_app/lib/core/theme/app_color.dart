@@ -1,6 +1,47 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 class AppColor {
+  // Material 3 ColorScheme roles that do not map to the legacy brand palette.
+  static const schemeLightOnPrimaryContainer = Color(0xFF073D31);
+  static const schemeLightInversePrimary = Color(0xFF4F9B7D);
+  static const schemeLightSecondary = Color(0xFF42665A);
+  static const schemeLightSecondaryContainer = Color(0xFFDCEBE3);
+  static const schemeLightOnSecondaryContainer = Color(0xFF173B2F);
+  static const schemeLightOnTertiaryContainer = Color(0xFF293656);
+  static const schemeLightErrorContainer = Color(0xFFFDE9E7);
+  static const schemeLightOnErrorContainer = Color(0xFF771C19);
+  static const schemeLightSurfaceDim = Color(0xFFE9EFEB);
+  static const schemeLightSurfaceContainerLow = Color(0xFFFAFCFA);
+  static const schemeLightSurfaceContainer = Color(0xFFF5F8F5);
+  static const schemeLightSurfaceContainerHigh = Color(0xFFEFF3EF);
+  static const schemeLightOutline = Color(0xFF6E7D74);
+  static const schemeLightInverseSurface = Color(0xFF2E3934);
+  static const schemeLightOnInverseSurface = Color(0xFFF1F5F2);
+
+  static const schemeDarkPrimary = Color(0xFF88D5B7);
+  static const schemeDarkOnPrimary = Color(0xFF00382D);
+  static const schemeDarkPrimaryContainer = Color(0xFF00513F);
+  static const schemeDarkOnPrimaryContainer = Color(0xFFA3EFD1);
+  static const schemeDarkSecondary = Color(0xFFA8CBBB);
+  static const schemeDarkOnSecondary = Color(0xFF193B30);
+  static const schemeDarkSecondaryContainer = Color(0xFF26473B);
+  static const schemeDarkOnSecondaryContainer = Color(0xFFC4E9D7);
+  static const schemeDarkTertiary = Color(0xFFBFC8F1);
+  static const schemeDarkTertiaryContainer = Color(0xFF3C4B75);
+  static const schemeDarkOnTertiaryContainer = Color(0xFFE0E5FF);
+  static const schemeDarkError = Color(0xFFFFB4AB);
+  static const schemeDarkOnError = Color(0xFF680E11);
+  static const schemeDarkErrorContainer = Color(0xFF93000A);
+  static const schemeDarkOnErrorContainer = Color(0xFFFFDAD6);
+  static const schemeDarkSurface = Color(0xFF151D28);
+  static const schemeDarkSurfaceDim = Color(0xFF0E151E);
+  static const schemeDarkSurfaceBright = Color(0xFF343E4B);
+  static const schemeDarkSurfaceContainerLowest = Color(0xFF0A1119);
+  static const schemeDarkSurfaceContainerLow = Color(0xFF111A25);
+  static const schemeDarkSurfaceContainerHigh = Color(0xFF202B39);
+  static const schemeDarkOutline = Color(0xFF8998A7);
+  static const schemeDarkInverseSurface = Color(0xFFE0E7E2);
+  static const schemeDarkOnInverseSurface = Color(0xFF29332E);
   static const primaryColor = Color(0xff087F68);
   static const secondaryColor = Color(0xffDDF5EE);
 

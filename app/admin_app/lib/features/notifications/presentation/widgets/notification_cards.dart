@@ -110,8 +110,8 @@ class _NotificationCard extends StatelessWidget {
                       onToggleSelection != null &&
                       !notification.isCampaignSummary)
                     SizedBox(
-                      width: 36,
-                      height: 36,
+                      width: AppSizes.px36,
+                      height: AppSizes.px36,
                       child: Checkbox(
                         key: Key('notification-select-${notification.id}'),
                         value: selected,
@@ -121,8 +121,8 @@ class _NotificationCard extends StatelessWidget {
                       ),
                     ),
                   Container(
-                    width: 34,
-                    height: 34,
+                    width: AppSizes.px34,
+                    height: AppSizes.px34,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: adminFlagBackground(
@@ -134,7 +134,7 @@ class _NotificationCard extends StatelessWidget {
                     ),
                     child: AppIcon(
                       notificationTypeIcon(notification.type),
-                      size: 17,
+                      size: AppSizes.px17,
                       color: adminFlagForeground(theme, typeColor),
                     ),
                   ),
@@ -147,8 +147,8 @@ class _NotificationCard extends StatelessWidget {
                           children: [
                             if (!notification.isRead) ...[
                               Container(
-                                width: 6,
-                                height: 6,
+                                width: AppSizes.px6,
+                                height: AppSizes.px6,
                                 decoration: const BoxDecoration(
                                   color: AppColor.adminWarning,
                                   shape: BoxShape.circle,
@@ -176,7 +176,7 @@ class _NotificationCard extends StatelessWidget {
                           children: [
                             AdminAvatarImage(
                               url: notification.customer.avatarUrl,
-                              size: 18,
+                              size: AppSizes.px18,
                               fallbackText: initial,
                             ),
                             const SizedBox(width: AppSizes.px6),
@@ -221,8 +221,8 @@ class _NotificationCard extends StatelessWidget {
               ],
               const SizedBox(height: AppSizes.px10),
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   NotificationTypeBadge(type: notification.type),
@@ -233,7 +233,7 @@ class _NotificationCard extends StatelessWidget {
                     children: [
                       AppIcon(
                         AppIcons.calendar03,
-                        size: 11,
+                        size: AppSizes.px11,
                         color: adminMutedColor(theme),
                       ),
                       const SizedBox(width: AppSizes.px4),

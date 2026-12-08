@@ -230,7 +230,7 @@ class _BranchDataDialogState extends State<BranchDataDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 620),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px620),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -306,7 +306,10 @@ class _BranchDataDialogState extends State<BranchDataDialog> {
                         if (_pickedLatitude != null && _pickedLongitude != null)
                           TextButton.icon(
                             onPressed: _saving ? null : _clearLocation,
-                            icon: const Icon(AppIcons.cancel01, size: 15),
+                            icon: const Icon(
+                              AppIcons.cancel01,
+                              size: AppSizes.px15,
+                            ),
                             label: Text(S.branchClearLocation),
                           ),
                       ],

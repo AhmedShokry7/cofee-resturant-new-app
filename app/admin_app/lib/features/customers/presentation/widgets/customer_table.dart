@@ -73,7 +73,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: dark ? AppColor.darkSurfaceContainer : AppColor.adminTableHeader,
@@ -150,7 +150,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          height: 56,
+          height: AppSizes.px56,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border(
@@ -243,7 +243,7 @@ class _Row extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSizes.px4),
-                    const CurrencyIcon(size: 13),
+                    const CurrencyIcon(size: AppSizes.px13),
                   ],
                 ),
               ),
@@ -279,7 +279,7 @@ class _Row extends StatelessWidget {
                   alignment: AlignmentDirectional.centerEnd,
                   child: AppIcon(
                     rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                    size: 16,
+                    size: AppSizes.px16,
                     color: AppColor.adminMuted,
                   ),
                 ),

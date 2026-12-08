@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/admin_density_theme.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
 
@@ -71,16 +73,15 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
 
     // Light mode focuses with the primary accent; the dark appearance keeps
     // the brand secondary tone so the ring stays visible on dark surfaces.
-    final focusColor = theme.brightness == Brightness.dark
-        ? colorScheme.secondary
-        : colorScheme.primary;
+    final focusColor = colorScheme.primary;
 
-    final borderColor = _isFocused
-        ? focusColor
-        : onSurface.withValues(alpha: 0.24);
+    final borderColor = _isFocused ? focusColor : colorScheme.outline;
 
     final input = AnimatedContainer(
-      duration: AppMotion.normal,
+      duration: AppMotion.durationFor(
+        AppMotion.normal,
+        reduceMotion: MediaQuery.disableAnimationsOf(context),
+      ),
       curve: AppMotion.standard,
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest,
@@ -106,8 +107,10 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
                   Expanded(
                     child: Text(
                       widget.label!,
-                      style: AppFonts.semiBold14(context)
-                          .copyWith(color: onSurface),
+                      style: AppTypography.formLabel(theme.textTheme).copyWith(
+                        color: onSurface,
+                        fontWeight: AppFontWeights.semiBold,
+                      ),
                     ),
                   ),
                   if (widget.labelTrailing != null) widget.labelTrailing!,
@@ -120,7 +123,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
               children: [
                 Expanded(child: input),
                 const SizedBox(width: AppSpacing.sm),
-                const CurrencyIcon(size: 14),
+                const CurrencyIcon(size: AppSizes.px14),
               ],
             )
           else
@@ -159,11 +162,14 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
         onFieldSubmitted: widget.onFieldSubmitted,
         cursorColor: focusColor,
         textAlignVertical: TextAlignVertical.center,
-        style: AppFonts.semiBold16(context).copyWith(color: onSurface),
+        style: AppTypography.formInput(theme.textTheme)
+            .copyWith(color: onSurface, fontWeight: AppFontWeights.semiBold),
         decoration: InputDecoration(
           hintText: widget.hint,
-          hintStyle: AppFonts.semiBold14(context)
-              .copyWith(color: onSurface.withValues(alpha: 0.55)),
+          hintStyle: AppTypography.formLabel(theme.textTheme).copyWith(
+            color: colorScheme.onSurfaceVariant,
+            fontWeight: AppFontWeights.regular,
+          ),
           prefixIcon: widget.prefixIcon == null
               ? null
               : Padding(
@@ -194,7 +200,10 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
             horizontal: AppDimensions.fieldPadding,
             vertical: widget.padding ?? AppDimensions.fieldVerticalPadding,
           ),
-          constraints: const BoxConstraints(minHeight: AppSizes.px48),
+          constraints: BoxConstraints(
+            minHeight: AdminDensityTheme.of(context)
+                .fieldHeightFor(defaultTargetPlatform),
+          ),
           filled: false,
           isDense: false,
           border: _buildBorder(),
@@ -208,7 +217,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
             color: colorScheme.error,
             width: AppDimensions.fieldFocusBorderWidth,
           ),
-          errorStyle: AppFonts.semiBold12(context)
+          errorStyle: AppTypography.errorText(theme.textTheme)
               .copyWith(color: colorScheme.error),
         ),
       ),
@@ -223,10 +232,8 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
       borderRadius: BorderRadius.circular(AppDimensions.fieldRadius),
       borderSide: BorderSide(
         width: width,
-        color: color ?? onSurfaceValue.withValues(alpha: 0.24),
+        color: color ?? Theme.of(context).colorScheme.outlineVariant,
       ),
     );
   }
-
-  Color get onSurfaceValue => Theme.of(context).colorScheme.onSurface;
 }

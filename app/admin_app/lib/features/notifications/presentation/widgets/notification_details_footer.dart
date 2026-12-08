@@ -34,8 +34,8 @@ class _Footer extends StatelessWidget {
       child: Wrap(
         alignment: WrapAlignment.end,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.sm,
         children: [
           if (canManage)
             TextButton.icon(
@@ -44,7 +44,7 @@ class _Footer extends StatelessWidget {
                   Navigator.of(context).pop(NotificationDetailsAction.delete),
               icon: const AppIcon(
                 AppIcons.delete02,
-                size: 15,
+                size: AppSizes.px15,
                 color: AppColor.errorColor,
               ),
               label: Text(
@@ -70,7 +70,7 @@ class _Footer extends StatelessWidget {
                 notification.isRead
                     ? AppIcons.circle
                     : AppIcons.checkmarkCircle02,
-                size: 15,
+                size: AppSizes.px15,
                 color: adminBodyColor(theme),
               ),
               label: Text(
@@ -97,7 +97,7 @@ class _Footer extends StatelessWidget {
               ),
               icon: const AppIcon(
                 AppIcons.sent,
-                size: 15,
+                size: AppSizes.px15,
                 color: AppColor.whiteColor,
               ),
               label: Text(

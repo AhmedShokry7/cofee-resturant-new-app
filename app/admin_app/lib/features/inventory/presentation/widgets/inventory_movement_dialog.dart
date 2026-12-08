@@ -342,7 +342,7 @@ class _InventoryMovementDialogState extends State<InventoryMovementDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 620),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px620),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -370,8 +370,8 @@ class _InventoryMovementDialogState extends State<InventoryMovementDialog> {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
                       children: [
                         for (final type in InventoryMovementType.values)
                           ChoiceChip(
@@ -380,7 +380,7 @@ class _InventoryMovementDialogState extends State<InventoryMovementDialog> {
                             showCheckmark: false,
                             avatar: AppIcon(
                               stockMovementTypeIcon(type),
-                              size: 15,
+                              size: AppSizes.px15,
                               color: stockMovementTypeColor(type),
                             ),
                             onSelected: (_) => _setType(type),
@@ -539,7 +539,7 @@ class _InventoryMovementDialogState extends State<InventoryMovementDialog> {
           children: [
             AppIcon(
               AppIcons.warehouse,
-              size: 16,
+              size: AppSizes.px16,
               color: adminMutedColor(theme),
             ),
             const SizedBox(width: AppSizes.px8),
@@ -566,7 +566,11 @@ class _InventoryMovementDialogState extends State<InventoryMovementDialog> {
         ),
         child: Row(
           children: [
-            AppIcon(AppIcons.package, size: 18, color: AppColor.adminAccent),
+            AppIcon(
+              AppIcons.package,
+              size: AppSizes.px18,
+              color: AppColor.adminAccent,
+            ),
             const SizedBox(width: AppSizes.px8),
             Expanded(
               child: Column(
@@ -611,7 +615,7 @@ class _InventoryMovementDialogState extends State<InventoryMovementDialog> {
               ),
               icon: AppIcon(
                 AppIcons.cancel01,
-                size: 16,
+                size: AppSizes.px16,
                 color: adminMutedColor(theme),
               ),
             ),
@@ -631,14 +635,14 @@ class _InventoryMovementDialogState extends State<InventoryMovementDialog> {
             hintText: S.movementMaterialSearch,
             prefixIcon: AppIcon(
               AppIcons.search01,
-              size: 17,
+              size: AppSizes.px17,
               color: adminMutedColor(theme),
             ),
           ),
         ),
         const SizedBox(height: AppSizes.px8),
         Container(
-          height: 152,
+          height: AppSizes.px152,
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(AppRadius.md),
@@ -650,7 +654,7 @@ class _InventoryMovementDialogState extends State<InventoryMovementDialog> {
                   child: SizedBox(
                     width: AppSizes.px20,
                     height: AppSizes.px20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
                   ),
                 )
               : _optionsFailed
@@ -726,7 +730,7 @@ class _InventoryMovementDialogState extends State<InventoryMovementDialog> {
                             ),
                             AppIcon(
                               AppIcons.arrowRight01,
-                              size: 15,
+                              size: AppSizes.px15,
                               color: adminMutedColor(theme),
                             ),
                           ],
@@ -755,8 +759,8 @@ class _BalancePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Wrap(
-      spacing: 14,
-      runSpacing: 4,
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.xs,
       children: [
         Text(
           '${S.movementCurrentStock}: $current',

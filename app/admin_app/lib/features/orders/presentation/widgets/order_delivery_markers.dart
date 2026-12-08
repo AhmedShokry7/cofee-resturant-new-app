@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 class OrderDeliveryMarkers extends StatelessWidget {
   const OrderDeliveryMarkers({super.key, required this.delivery, this.branch});
@@ -21,7 +22,7 @@ class OrderDeliveryMarkers extends StatelessWidget {
           height: 40,
           child: const AppIcon(
             AppIcons.store01,
-            size: 30,
+            size: AppSizes.px30,
             color: AppColor.primaryColor,
           ),
         ),
@@ -31,7 +32,7 @@ class OrderDeliveryMarkers extends StatelessWidget {
         height: 40,
         child: const AppIcon(
           AppIcons.mapPin,
-          size: 36,
+          size: AppSizes.px36,
           color: AppColor.errorColor,
         ),
       ),

@@ -147,11 +147,11 @@ class _PaymentPageState extends State<PaymentPage> {
                   ],
                 ),
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Wrap(
-                      spacing: 8,
+                      spacing: AppSpacing.sm,
                       children: [
                         ChoiceChip(
                           label: Text(S.payments),

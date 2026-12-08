@@ -64,11 +64,11 @@ class AdminBulkSelectionBar extends StatelessWidget {
               ? const SizedBox(
                   width: AppSizes.px16,
                   height: AppSizes.px16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
                 )
               : Icon(
                   allSelected ? AppIcons.cancel01 : AppIcons.tick01,
-                  size: 18,
+                  size: AppSizes.px18,
                 ),
           label: Text(allSelected ? S.clearSelection : selectAllLabel),
         ),
@@ -78,9 +78,9 @@ class AdminBulkSelectionBar extends StatelessWidget {
               ? const SizedBox(
                   width: AppSizes.px16,
                   height: AppSizes.px16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
                 )
-              : const Icon(AppIcons.delete01, size: 18),
+              : const Icon(AppIcons.delete01, size: AppSizes.px18),
           label: Text(deleteLabel),
           style: FilledButton.styleFrom(foregroundColor: AppColor.errorColor),
         ),

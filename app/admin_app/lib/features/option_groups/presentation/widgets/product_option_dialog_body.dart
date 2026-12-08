@@ -36,7 +36,9 @@ class ProductOptionsDialogBody extends StatelessWidget {
     if (state.isLoading) {
       return const Padding(
         padding: EdgeInsets.all(AppSpacing.xxl),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        child: Center(
+          child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
+        ),
       );
     }
     return Expanded(

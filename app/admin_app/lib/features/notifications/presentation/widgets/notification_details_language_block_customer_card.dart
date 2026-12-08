@@ -82,7 +82,7 @@ class _CustomerCard extends StatelessWidget {
         children: [
           AdminAvatarImage(
             url: customer.avatarUrl,
-            size: 40,
+            size: AppSizes.px40,
             fallbackText: notificationCustomerInitial(notification),
           ),
           const SizedBox(width: AppSizes.px10),

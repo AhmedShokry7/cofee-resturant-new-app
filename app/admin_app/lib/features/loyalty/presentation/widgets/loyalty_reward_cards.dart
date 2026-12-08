@@ -126,7 +126,7 @@ class _RewardCoupon extends StatelessWidget {
                     children: [
                       AdminNetworkThumb(
                         imageUrl: reward.targetImageUrl,
-                        size: 44,
+                        size: AppSizes.px44,
                         icon: _targetIcon(reward.type),
                       ),
                       const SizedBox(width: AppSizes.px10),
@@ -203,7 +203,7 @@ class _RewardCoupon extends StatelessWidget {
                             child: Center(
                               child: AppIcon(
                                 AppIcons.moreHorizontalCircle01,
-                                size: 17,
+                                size: AppSizes.px17,
                                 color: adminMutedColor(theme),
                               ),
                             ),
@@ -222,7 +222,7 @@ class _RewardCoupon extends StatelessWidget {
                         children: [
                           const AppIcon(
                             AppIcons.archive02,
-                            size: 12,
+                            size: AppSizes.px12,
                             color: AppColor.adminMuted,
                           ),
                           const SizedBox(width: AppSizes.px4),
@@ -430,7 +430,7 @@ class _PointsStub extends StatelessWidget {
             children: [
               AppIcon(
                 AppIcons.package,
-                size: 12,
+                size: AppSizes.px12,
                 color: reward.isOutOfStock
                     ? AppColor.errorColor
                     : adminMutedColor(theme),
@@ -450,7 +450,11 @@ class _PointsStub extends StatelessWidget {
                   ),
                 ),
               ),
-              AppIcon(AppIcons.gift, size: 12, color: adminMutedColor(theme)),
+              AppIcon(
+                AppIcons.gift,
+                size: AppSizes.px12,
+                color: adminMutedColor(theme),
+              ),
               const SizedBox(width: AppSizes.px4),
               Flexible(
                 child: Text(
@@ -499,7 +503,7 @@ class _MenuItem extends StatelessWidget {
         : Theme.of(context).colorScheme.onSurface;
     return Row(
       children: [
-        AppIcon(icon, size: 16, color: color),
+        AppIcon(icon, size: AppSizes.px16, color: color),
         const SizedBox(width: AppSizes.px8),
         Flexible(
           child: Text(

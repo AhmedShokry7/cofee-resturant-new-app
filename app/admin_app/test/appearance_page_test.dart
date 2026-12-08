@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/theme/app_theme.dart';
 import 'package:admin_app/features/appearance/presentation/pages/appearance_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,7 +16,7 @@ void main() {
     expect(AdminFontFamily.fromName('poppins'), AdminFontFamily.poppins);
   });
 
-  testWidgets('choosing a font and mode applies and persists them', (
+  testWidgets('choosing a font, mode, and density applies and persists them', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -38,11 +39,17 @@ void main() {
     await tester.pump();
     expect(AppTheme.instance.mode, AppThemeMode.dark);
 
+    await tester.tap(find.byKey(const ValueKey('density-compact')));
+    await tester.pump();
+    expect(AppTheme.instance.density, AppDensity.compact);
+
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getString('admin_font_family'), 'cairo');
     expect(preferences.getString('admin_theme_mode'), isNotNull);
+    expect(preferences.getString('admin_density'), 'compact');
 
     await AppTheme.instance.setFont(AdminFontFamily.plex);
     await AppTheme.instance.setMode(AppThemeMode.system);
+    await AppTheme.instance.setDensity(AppDensity.standard);
   });
 }

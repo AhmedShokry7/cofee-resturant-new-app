@@ -240,7 +240,7 @@ class _ValueLines extends StatelessWidget {
                     ),
                     child: Icon(
                       AppIcons.checkmarkCircle01,
-                      size: 12,
+                      size: AppSizes.px12,
                       color: AppColor.adminAccent,
                     ),
                   ),
@@ -267,7 +267,7 @@ class _ValueLines extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSizes.px2),
-                const CurrencyIcon(size: 10),
+                const CurrencyIcon(size: AppSizes.px10),
               ],
             ),
           ),
@@ -323,7 +323,7 @@ class _FooterAction extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 14, color: color),
+                Icon(icon, size: AppSizes.px14, color: color),
                 const SizedBox(width: AppSizes.px6),
                 Text(
                   label,

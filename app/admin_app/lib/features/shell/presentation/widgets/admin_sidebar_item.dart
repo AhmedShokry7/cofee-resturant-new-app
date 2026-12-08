@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/admin_density_theme.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
@@ -26,6 +28,7 @@ class AdminSidebarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final density = AdminDensityTheme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final foreground = isSelected
         ? AppColor.secondaryColor
@@ -44,31 +47,41 @@ class AdminSidebarItem extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: density.navigationItemHeightFor(defaultTargetPlatform),
             ),
-            child: Row(
-              children: [
-                Icon(destination.icon, size: 18, color: foreground),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    destination.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: foreground,
-                      fontWeight: isSelected
-                          ? AppFontWeights.semiBold
-                          : AppFontWeights.regular,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: density.density.navigationVerticalPadding,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    destination.icon,
+                    size: AppSizes.px18,
+                    color: foreground,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      destination.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.navigationLabel(theme.textTheme)
+                          .copyWith(
+                            color: foreground,
+                            fontWeight: isSelected
+                                ? AppFontWeights.semiBold
+                                : AppFontWeights.regular,
+                          ),
                     ),
                   ),
-                ),
-                if ((badgeCount ?? 0) > 0)
-                  _SidebarBadge(label: _countLabel(badgeCount!)),
-              ],
+                  if ((badgeCount ?? 0) > 0)
+                    _SidebarBadge(label: _countLabel(badgeCount!)),
+                ],
+              ),
             ),
           ),
         ),
@@ -124,12 +137,13 @@ class AdminSidebarSectionTitle extends StatelessWidget {
       ),
       child: Text(
         title,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: Theme.of(context).brightness == Brightness.dark
-              ? AppColor.darkTextSecondary
-              : AppColor.secondaryColor,
-          fontSize: AppFontSizes.size15,
-        ),
+        style: AppTypography.navigationGroupHeading(Theme.of(context).textTheme)
+            .copyWith(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? AppColor.darkTextSecondary
+                  : AppColor.secondaryColor,
+              fontWeight: AppFontWeights.semiBold,
+            ),
       ),
     );
   }

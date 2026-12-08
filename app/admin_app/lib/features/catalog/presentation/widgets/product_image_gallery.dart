@@ -374,12 +374,12 @@ class _ProductImageGalleryState extends State<ProductImageGallery> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(AppIcons.imageAdd01, size: 20),
+              leading: const Icon(AppIcons.imageAdd01, size: AppSizes.px20),
               title: Text(S.uploadFromDevice),
               onTap: () => Navigator.of(context).pop(_ImageChoice.device),
             ),
             ListTile(
-              leading: const Icon(AppIcons.link01, size: 20),
+              leading: const Icon(AppIcons.link01, size: AppSizes.px20),
               title: Text(S.useImageLink),
               onTap: () => Navigator.of(context).pop(_ImageChoice.link),
             ),
@@ -499,7 +499,7 @@ class _ProductImageGalleryState extends State<ProductImageGallery> {
         Expanded(flex: 3, child: _Preview(image: selected)),
         const SizedBox(width: AppSpacing.lg),
         SizedBox(
-          width: 104,
+          width: AppSizes.px104,
           child: _Thumbnails(
             images: _images,
             pending: _pending,
@@ -610,7 +610,11 @@ class _Preview extends StatelessWidget {
           ),
         ),
         errorWidget: (context, url, error) => Center(
-          child: Icon(AppIcons.image01, size: 40, color: AppColor.greyColor),
+          child: Icon(
+            AppIcons.image01,
+            size: AppSizes.px40,
+            color: AppColor.greyColor,
+          ),
         ),
       ),
     );
@@ -724,7 +728,7 @@ class _Thumbnail extends StatelessWidget {
                 color: AppColor.recordCellBackground,
                 child: Icon(
                   AppIcons.image01,
-                  size: 20,
+                  size: AppSizes.px20,
                   color: AppColor.greyColor,
                 ),
               ),
@@ -874,27 +878,27 @@ class _Actions extends StatelessWidget {
         AdminCreateButton(label: S.addImage, onPressed: busy ? null : onAdd),
         OutlinedButton.icon(
           onPressed: busy ? null : onReplace,
-          icon: const Icon(AppIcons.imageAdd01, size: 18),
+          icon: const Icon(AppIcons.imageAdd01, size: AppSizes.px18),
           label: Text(S.replaceImage),
         ),
         OutlinedButton.icon(
           onPressed: busy ? null : onSetPrimary,
-          icon: const Icon(AppIcons.tick01, size: 18),
+          icon: const Icon(AppIcons.tick01, size: AppSizes.px18),
           label: Text(S.setPrimaryImage),
         ),
         OutlinedButton.icon(
           onPressed: busy ? null : onEdit,
-          icon: const Icon(AppIcons.edit01, size: 18),
+          icon: const Icon(AppIcons.edit01, size: AppSizes.px18),
           label: Text(S.editImage),
         ),
         OutlinedButton.icon(
           onPressed: busy ? null : onSettings,
-          icon: const Icon(AppIcons.settings01, size: 18),
+          icon: const Icon(AppIcons.settings01, size: AppSizes.px18),
           label: Text(S.imageSettings),
         ),
         OutlinedButton.icon(
           onPressed: busy ? null : onDelete,
-          icon: const Icon(AppIcons.delete01, size: 18),
+          icon: const Icon(AppIcons.delete01, size: AppSizes.px18),
           label: Text(S.delete),
           style: OutlinedButton.styleFrom(foregroundColor: AppColor.errorColor),
         ),

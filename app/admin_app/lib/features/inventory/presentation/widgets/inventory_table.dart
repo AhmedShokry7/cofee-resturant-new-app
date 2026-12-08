@@ -80,7 +80,7 @@ class _Header extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = adminIsDark(theme);
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: adminTintedSurfaceColor(theme),
@@ -164,7 +164,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         onTap: canEdit ? onEdit : null,
         child: Container(
-          height: 72,
+          height: AppSizes.px72,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border(
@@ -301,8 +301,8 @@ class _MaterialIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      width: 42,
-      height: 42,
+      width: AppSizes.px42,
+      height: AppSizes.px42,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: adminIsDark(theme)
@@ -312,7 +312,7 @@ class _MaterialIcon extends StatelessWidget {
       ),
       child: AppIcon(
         inventoryStatusIcon(status),
-        size: 19,
+        size: AppSizes.px19,
         color: adminFlagForeground(theme, color),
       ),
     );
@@ -360,7 +360,7 @@ class _ValueCell extends StatelessWidget {
             ),
             if (valueIsMoney) ...[
               const SizedBox(width: AppSizes.px4),
-              CurrencyIcon(size: 13, color: valueColor),
+              CurrencyIcon(size: AppSizes.px13, color: valueColor),
             ],
           ],
         ),
@@ -380,7 +380,7 @@ class _ValueCell extends StatelessWidget {
             ),
             if (captionIsMoney) ...[
               const SizedBox(width: AppSizes.px4),
-              CurrencyIcon(size: 10, color: captionColor),
+              CurrencyIcon(size: AppSizes.px10, color: captionColor),
             ],
           ],
         ),

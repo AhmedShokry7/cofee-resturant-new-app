@@ -410,7 +410,7 @@ class _CompensationDialogState extends State<_CompensationDialog> {
                 subtitle: Text(_dateLabel(_effectiveFrom)),
                 trailing: IconButton(
                   tooltip: S.hrEffectiveFrom,
-                  icon: const AppIcon(AppIcons.calendar01, size: 18),
+                  icon: const AppIcon(AppIcons.calendar01, size: AppSizes.px18),
                   onPressed: _pickDate,
                 ),
               ),

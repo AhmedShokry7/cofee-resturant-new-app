@@ -38,7 +38,7 @@ class AdminSelectionCheckBox extends StatelessWidget {
             child: checked
                 ? const Icon(
                     AppIcons.tick01,
-                    size: 14,
+                    size: AppSizes.px14,
                     color: AppColor.primaryColor,
                   )
                 : null,

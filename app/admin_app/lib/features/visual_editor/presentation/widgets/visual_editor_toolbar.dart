@@ -202,7 +202,7 @@ Future<void> publishVisualEditor(
           mainAxisSize: MainAxisSize.min,
           children: [
             CircularProgressIndicator(),
-            SizedBox(width: 20),
+            SizedBox(width: AppSizes.px20),
             Flexible(child: Text('Publishing customer app...')),
           ],
         ),
@@ -285,7 +285,7 @@ class _PublishDetailsDialogState extends State<_PublishDetailsDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text(S.visualEditorPublishTitle),
     content: SizedBox(
-      width: 420,
+      width: AppSizes.px420,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -575,8 +575,8 @@ class _VersionsDialogState extends State<_VersionsDialog> {
     return AlertDialog(
       title: Text(S.visualEditorVersionsTitle),
       content: SizedBox(
-        width: 620,
-        height: 520,
+        width: AppSizes.px620,
+        height: AppSizes.px520,
         child: _versions.isEmpty
             ? Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
@@ -683,10 +683,10 @@ class _VersionsDialogState extends State<_VersionsDialog> {
                                     : () => _saveNote(version),
                                 icon: busy
                                     ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
+                                        width: AppSizes.px18,
+                                        height: AppSizes.px18,
                                         child: CircularProgressIndicator(
-                                          strokeWidth: 2,
+                                          strokeWidth: AppSizes.px2,
                                         ),
                                       )
                                     : const Icon(Icons.save_outlined),
@@ -913,7 +913,7 @@ class EditorZoomControls extends StatelessWidget {
           muted: muted,
         ),
         SizedBox(
-          width: 42,
+          width: AppSizes.px42,
           child: Text(
             '${(zoom * 100).round()}%',
             textAlign: TextAlign.center,
@@ -976,8 +976,8 @@ class EditorConnectionStatus extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 7,
-          height: 7,
+          width: AppSizes.px7,
+          height: AppSizes.px7,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: AppSpacing.xs),

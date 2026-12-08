@@ -24,78 +24,82 @@ void main() {
   setUp(() => AppLocale.instance.debugSet(AppLanguage.arabic));
 
   testWidgets('directory page pattern, narrow and wide (ar)', (tester) async {
-    Widget pattern() => mui.Column(
-      crossAxisAlignment: mui.CrossAxisAlignment.stretch,
-      children: [
-        AdminPageHeader(
-          title: 'نمط السجلات · عيّنة',
-          subtitle: 'الترويسة تحمل التصفية والإضافة والتحديث',
-          actions: [
-            AdminCreateButton(label: 'إضافة', onPressed: () {}),
-            AdminFilterButton<String>(
-              filter: '',
-              allLabel: 'الكل',
-              allValue: '',
-              options: const ['pending'],
-              optionLabel: (o) => o,
-              onFilterChanged: (_) {},
-              filterLabel: 'تصفية',
-            ),
-            AdminRefreshAction(busy: false, onRefresh: () {}),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: AdminMetricCard(
-                label: 'مقياس أول',
-                value: '١٤',
-                icon: AppIcons.checkmarkCircle01,
-                iconBackground: AppColor.trendPositiveSurface,
-                iconColor: AppColor.trendPositive,
-                compact: true,
+    Widget pattern() => mui.SingleChildScrollView(
+      child: mui.Column(
+        crossAxisAlignment: mui.CrossAxisAlignment.stretch,
+        children: [
+          AdminPageHeader(
+            title: 'نمط السجلات · عيّنة',
+            subtitle: 'الترويسة تحمل التصفية والإضافة والتحديث',
+            actions: [
+              AdminCreateButton(label: 'إضافة', onPressed: () {}),
+              AdminFilterButton<String>(
+                filter: '',
+                allLabel: 'الكل',
+                allValue: '',
+                options: const ['pending'],
+                optionLabel: (o) => o,
+                onFilterChanged: (_) {},
+                filterLabel: 'تصفية',
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: AdminMetricCard(
-                label: 'مقياس ثانٍ',
-                value: '٠',
-                icon: AppIcons.cancel01,
-                iconBackground: AppColor.trendNegativeSurface,
-                iconColor: AppColor.trendNegative,
-                compact: true,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AdminDirectoryPanel(
-          child: mui.Column(
-            children: [
-              for (final name in const [
-                'موظف تجريبي',
-                'عيّنة معقّمة',
-                'عيّنة ثانية',
-              ])
-                mui.Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                  child: mui.Row(
-                    children: [
-                      AdminStatusBadge(
-                        label: 'معتمد',
-                        color: AppColor.trendPositive,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(child: Text(name)),
-                    ],
-                  ),
-                ),
+              AdminRefreshAction(busy: false, onRefresh: () {}),
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: AdminMetricCard(
+                  label: 'مقياس أول',
+                  value: '١٤',
+                  icon: AppIcons.checkmarkCircle01,
+                  iconBackground: AppColor.trendPositiveSurface,
+                  iconColor: AppColor.trendPositive,
+                  compact: true,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: AdminMetricCard(
+                  label: 'مقياس ثانٍ',
+                  value: '٠',
+                  icon: AppIcons.cancel01,
+                  iconBackground: AppColor.trendNegativeSurface,
+                  iconColor: AppColor.trendNegative,
+                  compact: true,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AdminDirectoryPanel(
+            child: mui.Column(
+              children: [
+                for (final name in const [
+                  'موظف تجريبي',
+                  'عيّنة معقّمة',
+                  'عيّنة ثانية',
+                ])
+                  mui.Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: mui.Row(
+                      children: [
+                        AdminStatusBadge(
+                          label: 'معتمد',
+                          color: AppColor.trendPositive,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(child: Text(name)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
 
     await pumpGolden(tester, mui.SizedBox(width: 620, child: pattern()));
@@ -118,51 +122,53 @@ void main() {
   testWidgets('dashboard page pattern with metrics and chart (ar)', (
     tester,
   ) async {
-    Widget pattern() => mui.Column(
-      crossAxisAlignment: mui.CrossAxisAlignment.stretch,
-      children: [
-        AdminPageHeader(
-          title: 'نمط اللوحة · عيّنة',
-          subtitle: 'مقاييس ثم رسم ثم لوحتان',
-          actions: [AdminRefreshAction(busy: false, onRefresh: () {})],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: AdminMetricCard(
-                label: 'إجمالي',
-                value: '١,٢٣٤',
-                icon: AppIcons.coins01,
-                iconBackground: AppColor.adminAccentSurface,
-                iconColor: AppColor.adminAccent,
+    Widget pattern() => mui.SingleChildScrollView(
+      child: mui.Column(
+        crossAxisAlignment: mui.CrossAxisAlignment.stretch,
+        children: [
+          AdminPageHeader(
+            title: 'نمط اللوحة · عيّنة',
+            subtitle: 'مقاييس ثم رسم ثم لوحتان',
+            actions: [AdminRefreshAction(busy: false, onRefresh: () {})],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: AdminMetricCard(
+                  label: 'إجمالي',
+                  value: '١,٢٣٤',
+                  icon: AppIcons.coins01,
+                  iconBackground: AppColor.adminAccentSurface,
+                  iconColor: AppColor.adminAccent,
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: AdminMetricCard(
-                label: 'مكتمل',
-                value: '٥٦٧',
-                icon: AppIcons.checkmarkCircle01,
-                iconBackground: AppColor.trendPositiveSurface,
-                iconColor: AppColor.trendPositive,
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: AdminMetricCard(
+                  label: 'مكتمل',
+                  value: '٥٦٧',
+                  icon: AppIcons.checkmarkCircle01,
+                  iconBackground: AppColor.trendPositiveSurface,
+                  iconColor: AppColor.trendPositive,
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        SizedBox(
-          height: AppDimensions.trendChartHeight + 40,
-          child: AdminTrendChart(
-            points: const [
-              AdminTrendPoint(label: '١', value: 4),
-              AdminTrendPoint(label: '٢', value: 8),
-              AdminTrendPoint(label: '٣', value: 5),
-              AdminTrendPoint(label: '٤', value: 9),
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            height: AppDimensions.trendChartHeight + 40,
+            child: AdminTrendChart(
+              points: const [
+                AdminTrendPoint(label: '١', value: 4),
+                AdminTrendPoint(label: '٢', value: 8),
+                AdminTrendPoint(label: '٣', value: 5),
+                AdminTrendPoint(label: '٤', value: 9),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
 
     await pumpGolden(tester, mui.SizedBox(width: 620, child: pattern()));

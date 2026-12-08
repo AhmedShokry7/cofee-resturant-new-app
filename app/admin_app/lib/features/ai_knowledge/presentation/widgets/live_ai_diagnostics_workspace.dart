@@ -409,8 +409,8 @@ class _LiveAiDiagnosticsWorkspaceState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 children: [
                   _statusChip(arabic ? 'الجلسة' : 'Session', _authAvailable),
                   _statusChip(
@@ -432,7 +432,7 @@ class _LiveAiDiagnosticsWorkspaceState
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSizes.px16),
               DropdownButtonFormField<String>(
                 key: const ValueKey('live_ai_diagnostic_scenario'),
                 initialValue: _scenario,
@@ -472,7 +472,7 @@ class _LiveAiDiagnosticsWorkspaceState
                         });
                       },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSizes.px12),
               TextField(
                 key: const ValueKey('live_ai_diagnostic_query'),
                 controller: _query,
@@ -487,7 +487,7 @@ class _LiveAiDiagnosticsWorkspaceState
                   border: const OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSizes.px12),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: FilledButton.icon(
@@ -502,9 +502,11 @@ class _LiveAiDiagnosticsWorkspaceState
                   icon: _running
                       ? const SizedBox.square(
                           dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: AppSizes.px2,
+                          ),
                         )
-                      : const Icon(AppIcons.play, size: 17),
+                      : const Icon(AppIcons.play, size: AppSizes.px17),
                   label: Text(
                     _running
                         ? (arabic ? 'جارٍ الفحص…' : 'Running…')
@@ -524,9 +526,11 @@ class _LiveAiDiagnosticsWorkspaceState
                   icon: _restoring
                       ? const SizedBox.square(
                           dimension: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: AppSizes.px2,
+                          ),
                         )
-                      : const Icon(AppIcons.refresh, size: 16),
+                      : const Icon(AppIcons.refresh, size: AppSizes.px16),
                   label: Text(
                     arabic
                         ? 'استعادة آخر محادثة تشخيص محفوظة'
@@ -535,16 +539,16 @@ class _LiveAiDiagnosticsWorkspaceState
                 ),
               ),
               if (_preflightFailure != null) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSizes.px12),
                 _failureBanner(_preflightFailure!),
               ],
             ],
           ),
         ),
         if (_running) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSizes.px12),
           const LinearProgressIndicator(),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSizes.px8),
           Text(
             arabic
                 ? 'يتم التحقق من الجلسة ثم تنفيذ طلب النموذج عبر الأدوات المصرح بها.'
@@ -553,11 +557,11 @@ class _LiveAiDiagnosticsWorkspaceState
           ),
         ],
         if (_error != null) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSizes.px12),
           _failureBanner(_error!),
         ],
         if (_reply != null) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSizes.px12),
           _resultCard(arabic, theme),
         ],
       ],
@@ -628,10 +632,10 @@ class _LiveAiDiagnosticsWorkspaceState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(_reply!, style: TextStyle(color: _body(theme), height: 1.5)),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSizes.px12),
           for (final metric in metrics)
             Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
               child: SelectableText(
                 metric,
                 style: TextStyle(
@@ -642,7 +646,7 @@ class _LiveAiDiagnosticsWorkspaceState
             ),
           if (_telemetry['recoveryReason'] is String ||
               (providerFailures?.isNotEmpty ?? false)) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSizes.px8),
             _failureBanner(
               _telemetry['recoveryReason'] as String? ?? providerFailures!,
             ),
@@ -661,7 +665,7 @@ class _LiveAiDiagnosticsWorkspaceState
   Widget _statusChip(String label, bool ok) => Chip(
     avatar: Icon(
       ok ? AppIcons.checkmarkCircle01 : AppIcons.alert02,
-      size: 16,
+      size: AppSizes.px16,
       color: ok ? AppColor.adminAccent : AppColor.adminWarning,
     ),
     label: Text('$label · ${ok ? 'OK' : '—'}'),
@@ -669,7 +673,7 @@ class _LiveAiDiagnosticsWorkspaceState
 
   Widget _failureBanner(String code) => Container(
     key: const ValueKey('live_ai_diagnostic_failure'),
-    padding: const EdgeInsets.all(12),
+    padding: const EdgeInsets.all(AppSpacing.md),
     decoration: BoxDecoration(
       color: AppColor.adminWarningSurface,
       borderRadius: BorderRadius.circular(AppRadius.lg),

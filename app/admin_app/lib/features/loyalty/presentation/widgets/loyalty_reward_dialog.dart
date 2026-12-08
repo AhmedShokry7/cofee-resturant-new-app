@@ -108,7 +108,7 @@ class _LoyaltyRewardDialogState extends State<LoyaltyRewardDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px640),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -197,8 +197,8 @@ class _LoyaltyRewardDialogState extends State<LoyaltyRewardDialog> {
       child: Row(
         children: [
           Container(
-            width: 3,
-            height: 14,
+            width: AppSizes.px3,
+            height: AppSizes.px14,
             decoration: BoxDecoration(
               color: AppColor.adminAccent,
               borderRadius: BorderRadius.circular(AppRadius.xs),
@@ -225,8 +225,8 @@ class _LoyaltyRewardDialogState extends State<LoyaltyRewardDialog> {
 
   Widget _typeSelector() {
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
       children: [
         for (final type in AdminLoyaltyRewardType.values)
           _TypeChip(
@@ -258,8 +258,8 @@ class _LoyaltyRewardDialogState extends State<LoyaltyRewardDialog> {
             Row(
               children: [
                 Container(
-                  width: 42,
-                  height: 42,
+                  width: AppSizes.px42,
+                  height: AppSizes.px42,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surface,
@@ -268,7 +268,7 @@ class _LoyaltyRewardDialogState extends State<LoyaltyRewardDialog> {
                   ),
                   child: AppIcon(
                     _typeIcon(_type),
-                    size: 18,
+                    size: AppSizes.px18,
                     color: adminMutedColor(theme),
                   ),
                 ),
@@ -297,7 +297,7 @@ class _LoyaltyRewardDialogState extends State<LoyaltyRewardDialog> {
               children: [
                 AdminNetworkThumb(
                   imageUrl: target.imageUrl,
-                  size: 42,
+                  size: AppSizes.px42,
                   icon: _typeIcon(_type),
                 ),
                 const SizedBox(width: AppSizes.px10),
@@ -355,7 +355,7 @@ class _LoyaltyRewardDialogState extends State<LoyaltyRewardDialog> {
                 children: [
                   const AppIcon(
                     AppIcons.alert,
-                    size: 14,
+                    size: AppSizes.px14,
                     color: AppColor.errorColor,
                   ),
                   const SizedBox(width: AppSizes.px6),
@@ -400,9 +400,9 @@ class _LoyaltyRewardDialogState extends State<LoyaltyRewardDialog> {
           ? const SizedBox(
               width: AppSizes.px14,
               height: AppSizes.px14,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
             )
-          : const Icon(AppIcons.edit01, size: 15),
+          : const Icon(AppIcons.edit01, size: AppSizes.px15),
       label: Text(label),
     );
   }
@@ -677,7 +677,7 @@ class _TypeChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: radius,
         child: Container(
-          height: 34,
+          height: AppSizes.px34,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           decoration: BoxDecoration(
             borderRadius: radius,
@@ -692,7 +692,7 @@ class _TypeChip extends StatelessWidget {
             children: [
               AppIcon(
                 _LoyaltyRewardDialogState._typeIcon(type),
-                size: 15,
+                size: AppSizes.px15,
                 color: foreground,
               ),
               const SizedBox(width: AppSizes.px6),

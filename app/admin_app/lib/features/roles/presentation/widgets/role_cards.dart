@@ -74,7 +74,7 @@ class _RoleCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  RoleIcon(role: role, size: 38),
+                  RoleIcon(role: role, size: AppSizes.px38),
                   const SizedBox(width: AppSizes.px10),
                   Expanded(
                     child: Column(
@@ -160,7 +160,7 @@ class _RoleCard extends StatelessWidget {
                     ),
                     icon: AppIcon(
                       canManage ? AppIcons.userSettings01 : AppIcons.eyeIcon,
-                      size: 15,
+                      size: AppSizes.px15,
                       color: accent,
                     ),
                     label: Text(canManage ? S.editRole : S.roleViewPermissions),

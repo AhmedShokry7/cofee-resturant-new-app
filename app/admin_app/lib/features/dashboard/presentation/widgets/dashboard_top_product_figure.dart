@@ -47,7 +47,7 @@ class DashboardTopProductFigure extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSizes.px4),
-            CurrencyIcon(size: 13, color: adminAmountColor(theme)),
+            CurrencyIcon(size: AppSizes.px13, color: adminAmountColor(theme)),
           ],
         ),
         const SizedBox(width: AppSizes.px10),

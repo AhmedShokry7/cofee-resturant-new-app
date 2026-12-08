@@ -30,8 +30,8 @@ class NotificationEmailChannelPanel extends StatelessWidget {
       title: S.notificationsEmailTitle,
       subtitle: S.notificationsEmailSubtitle,
       leading: Container(
-        width: 34,
-        height: 34,
+        width: AppSizes.px34,
+        height: AppSizes.px34,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: adminFlagBackground(
@@ -43,7 +43,7 @@ class NotificationEmailChannelPanel extends StatelessWidget {
         ),
         child: AppIcon(
           AppIcons.email,
-          size: 18,
+          size: AppSizes.px18,
           color: adminFlagForeground(theme, color),
         ),
       ),
@@ -160,8 +160,8 @@ class _StatsRow extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         return Wrap(
-          spacing: 14,
-          runSpacing: 6,
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.xs,
           children: [
             for (final stat in stats)
               ConstrainedBox(
@@ -169,7 +169,7 @@ class _StatsRow extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppIcon(stat.icon, size: 12, color: muted),
+                    AppIcon(stat.icon, size: AppSizes.px12, color: muted),
                     const SizedBox(width: AppSizes.px4),
                     Flexible(
                       child: Text(
@@ -236,8 +236,8 @@ class _ProblemList extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.xs),
                     child: Container(
-                      width: 4,
-                      height: 4,
+                      width: AppSizes.px4,
+                      height: AppSizes.px4,
                       decoration: BoxDecoration(
                         color: adminFlagForeground(theme, color),
                         borderRadius: BorderRadius.circular(AppRadius.xs),

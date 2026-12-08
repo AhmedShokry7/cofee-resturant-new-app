@@ -69,6 +69,11 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text(S.rolesMetricTotal), findsOneWidget);
     expect(find.text(S.rolesRowsLabel(1, 8, 9)), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Manager'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Manager'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
@@ -198,6 +203,11 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text(S.rolesMetricTotal), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('مدير عام'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('مدير عام'), findsWidgets);
   });
 }

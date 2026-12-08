@@ -74,7 +74,10 @@ class _SubscriptionCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  SubscriptionAvatar(subscription: subscription, size: 38),
+                  SubscriptionAvatar(
+                    subscription: subscription,
+                    size: AppSizes.px38,
+                  ),
                   const SizedBox(width: AppSizes.px10),
                   Expanded(
                     child: Column(
@@ -110,7 +113,7 @@ class _SubscriptionCard extends StatelessWidget {
                   const SizedBox(width: AppSizes.px4),
                   AppIcon(
                     rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                    size: 16,
+                    size: AppSizes.px16,
                     color: AppColor.adminMuted,
                   ),
                 ],
@@ -151,7 +154,7 @@ class _SubscriptionCard extends StatelessWidget {
                             ),
                             if (price != null) ...[
                               const SizedBox(width: AppSizes.px4),
-                              const CurrencyIcon(size: 11),
+                              const CurrencyIcon(size: AppSizes.px11),
                             ],
                           ],
                         ),

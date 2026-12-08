@@ -137,7 +137,7 @@ class _AdminPickableListState extends State<AdminPickableList> {
               decoration: InputDecoration(
                 isDense: true,
                 hintText: S.search,
-                prefixIcon: const Icon(AppIcons.search01, size: 16),
+                prefixIcon: const Icon(AppIcons.search01, size: AppSizes.px16),
                 border: InputBorder.none,
               ),
               onChanged: (_) => setState(() {}),

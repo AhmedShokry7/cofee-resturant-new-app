@@ -141,7 +141,7 @@ class CartDetailsDialog extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: AppSizes.px4),
-                          const CurrencyIcon(size: 16),
+                          const CurrencyIcon(size: AppSizes.px16),
                         ],
                       ),
                     ],
@@ -298,7 +298,7 @@ class _CartItemRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSizes.px4),
-                  const CurrencyIcon(size: 13),
+                  const CurrencyIcon(size: AppSizes.px13),
                 ],
               ),
             ],
@@ -322,7 +322,7 @@ class _CartItemRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSizes.px4),
-            const CurrencyIcon(size: 13),
+            const CurrencyIcon(size: AppSizes.px13),
           ],
         ),
       ],
@@ -341,7 +341,11 @@ class _ItemImagePlaceholder extends StatelessWidget {
     return ColoredBox(
       color: background,
       child: Center(
-        child: AppIcon(AppIcons.shoppingBag01, size: 18, color: color),
+        child: AppIcon(
+          AppIcons.shoppingBag01,
+          size: AppSizes.px18,
+          color: color,
+        ),
       ),
     );
   }

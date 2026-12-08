@@ -23,7 +23,7 @@ class OrderDetailMetaRow extends StatelessWidget {
       padding: const EdgeInsets.only(top: AppSpacing.xs),
       child: Row(
         children: [
-          AppIcon(icon, size: 13, color: adminSubtleColor(theme)),
+          AppIcon(icon, size: AppSizes.px13, color: adminSubtleColor(theme)),
           const SizedBox(width: AppSizes.px6),
           Text(
             '$label: ',

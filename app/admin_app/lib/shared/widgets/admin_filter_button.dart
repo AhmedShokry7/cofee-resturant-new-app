@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
-import 'package:admin_app/core/theme/app_color.dart';
+import 'package:admin_app/core/theme/admin_density_theme.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
-import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/shared/widgets/admin_toolbar.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 
@@ -65,29 +65,31 @@ class AdminFilterButton<T> extends StatelessWidget {
   final VoidCallback? onClearFilter;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
-      _filterButton(),
-      if (hasActiveFilter && onClearFilter != null)
-        IconButton(
-          tooltip: S.clearFilters,
-          onPressed: onClearFilter,
-          style: IconButton.styleFrom(
-            fixedSize: const Size(32, 32),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: EdgeInsets.zero,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final density = AdminDensityTheme.of(context);
+    final target = density.iconButtonExtentFor(defaultTargetPlatform);
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        _filterButton(),
+        if (hasActiveFilter && onClearFilter != null)
+          IconButton(
+            tooltip: S.clearFilters,
+            onPressed: onClearFilter,
+            constraints: BoxConstraints.tightFor(width: target, height: target),
+            style: IconButton.styleFrom(padding: EdgeInsets.zero),
+            icon: AppIcon(
+              AppIcons.cancel01,
+              size: AppSizes.px16,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-          icon: const AppIcon(
-            AppIcons.cancel01,
-            size: 18,
-            color: AppColor.adminMuted,
-          ),
-        ),
-    ],
-  );
+      ],
+    );
+  }
 
   Widget _filterButton() => PopupMenuButton<T>(
     tooltip: filterLabel ?? S.filterAction,
@@ -117,23 +119,21 @@ class AdminFilterButton<T> extends StatelessWidget {
         SizedBox(
           width: AppSizes.px18,
           child: selected
-              ? const AppIcon(
+              ? AppIcon(
                   AppIcons.tick01,
-                  size: 15,
-                  color: AppColor.adminAccent,
+                  size: AppSizes.px16,
+                  color: Theme.of(context).colorScheme.primary,
                 )
               : null,
         ),
-        const SizedBox(width: AppSizes.px6),
+        const SizedBox(width: AppSpacing.sm),
         Flexible(
           child: Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurface,
-              fontSize: AppFontSizes.size12,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Theme.of(context).colorScheme.onSurface),
           ),
         ),
       ],

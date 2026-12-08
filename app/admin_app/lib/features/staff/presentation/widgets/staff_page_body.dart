@@ -69,7 +69,7 @@ class StaffPageBody extends StatelessWidget {
               CustomBtn(
                 text: S.staffInvitations,
                 onPressed: onShowInvitations,
-                leadingIcon: const Icon(AppIcons.email, size: 16),
+                leadingIcon: const Icon(AppIcons.email, size: AppSizes.px16),
                 height: AppSizes.px34,
                 borderRadius: AppRadius.md,
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -81,7 +81,10 @@ class StaffPageBody extends StatelessWidget {
                 CustomBtn(
                   text: S.accountDeletionRequests,
                   onPressed: onAccountDeletionRequests,
-                  leadingIcon: const Icon(AppIcons.delete02, size: 16),
+                  leadingIcon: const Icon(
+                    AppIcons.delete02,
+                    size: AppSizes.px16,
+                  ),
                   height: AppSizes.px34,
                   borderRadius: AppRadius.md,
                   padding: const EdgeInsets.symmetric(

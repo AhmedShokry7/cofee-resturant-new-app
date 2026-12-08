@@ -4,6 +4,7 @@ import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/delivery/data/delivery_repository.dart';
 import 'package:admin_app/features/delivery/domain/delivery_models.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 class DeliveryCashCollectionControl extends StatefulWidget {
   const DeliveryCashCollectionControl({
@@ -43,13 +44,13 @@ class _DeliveryCashCollectionControlState
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: Text(S.deliveryCashCollection),
           content: SizedBox(
-            width: 420,
+            width: AppSizes.px420,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('${S.deliveryCashExpected}: ${widget.order.cashDue} SAR'),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSizes.px12),
                 TextField(
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
@@ -59,7 +60,7 @@ class _DeliveryCashCollectionControlState
                 ),
                 if ((double.tryParse(amount) ?? double.nan) !=
                     (double.tryParse(widget.order.cashDue) ?? 0)) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSizes.px8),
                   TextField(
                     maxLines: 2,
                     decoration: InputDecoration(
@@ -68,7 +69,7 @@ class _DeliveryCashCollectionControlState
                     onChanged: (value) => reason = value,
                   ),
                 ],
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSizes.px8),
                 Text(S.deliveryCashExplicitOnly),
               ],
             ),
@@ -167,7 +168,7 @@ class _DeliveryCashCollectionControlState
       icon: _saving
           ? const SizedBox.square(
               dimension: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
             )
           : const Icon(Icons.payments_outlined),
       label: Text('${S.deliveryCashConfirm} · ${widget.order.cashDue} SAR'),

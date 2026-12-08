@@ -112,7 +112,7 @@ class _BranchCard extends StatelessWidget {
                 children: [
                   AdminNetworkThumb(
                     imageUrl: branch.imageUrl,
-                    size: 46,
+                    size: AppSizes.px46,
                     icon: AppIcons.store01,
                   ),
                   const SizedBox(width: AppSizes.px10),
@@ -186,8 +186,8 @@ class _BranchCard extends StatelessWidget {
                 builder: (context, constraints) {
                   final width = (constraints.maxWidth - 16) / 3;
                   return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
                     children: [
                       SizedBox(
                         width: width,
@@ -222,8 +222,8 @@ class _BranchCard extends StatelessWidget {
               ),
               const SizedBox(height: AppSizes.px10),
               Wrap(
-                spacing: 12,
-                runSpacing: 5,
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.xs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _MetaLine(
@@ -247,8 +247,8 @@ class _BranchCard extends StatelessWidget {
               if (branch.needsSetup) ...[
                 const SizedBox(height: AppSizes.px10),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
                   children: [
                     if (!branch.hasLocation)
                       _IssueChip(
@@ -295,7 +295,7 @@ class _StatBox extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppIcon(icon, size: 14, color: adminMutedColor(theme)),
+          AppIcon(icon, size: AppSizes.px14, color: adminMutedColor(theme)),
           const SizedBox(width: AppSizes.px6),
           Expanded(
             child: Column(
@@ -356,7 +356,7 @@ class _MetaLine extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      AppIcon(icon, size: 13, color: color),
+      AppIcon(icon, size: AppSizes.px13, color: color),
       const SizedBox(width: AppSizes.px4),
       Flexible(
         child: Text(
@@ -406,7 +406,7 @@ class _IssueChip extends StatelessWidget {
         children: [
           AppIcon(
             icon,
-            size: 11,
+            size: AppSizes.px11,
             color: adminFlagForeground(theme, AppColor.adminWarning),
           ),
           const SizedBox(width: AppSizes.px4),

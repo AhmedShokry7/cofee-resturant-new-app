@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
-import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 
@@ -32,14 +31,13 @@ class AdminPageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
+    final muted = theme.colorScheme.onSurfaceVariant;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (progress != null) ...[
-          _ProgressRow(progress: progress!, label: progressLabel, dark: dark),
+          _ProgressRow(progress: progress!, label: progressLabel),
           const SizedBox(height: AppSpacing.sm),
         ],
         LayoutBuilder(
@@ -50,22 +48,16 @@ class AdminPageHeader extends StatelessWidget {
                 Text(
                   title,
                   textAlign: TextAlign.start,
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    color: dark ? AppColor.darkText : AppColor.adminHeading,
-                    fontSize: AppFontSizes.size23,
-                    fontWeight: AppFontWeights.bold,
-                    height: 1.5,
-                    letterSpacing: -0.4,
+                  style: AppTypography.pageTitle(theme.textTheme).copyWith(
+                    color: theme.colorScheme.onSurface,
+                    fontWeight: AppFontWeights.semiBold,
                   ),
                 ),
                 Text(
                   subtitle,
                   textAlign: TextAlign.start,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: muted,
-                    fontSize: AppFontSizes.size12_5,
-                    height: 1.5,
-                  ),
+                  style: AppTypography.pageDescription(theme.textTheme)
+                      .copyWith(color: muted),
                 ),
               ],
             );
@@ -79,7 +71,7 @@ class AdminPageHeader extends StatelessWidget {
               children: actions,
             );
 
-            if (constraints.maxWidth < 620) {
+            if (constraints.maxWidth < AppBreakpoints.pageCanvas) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -113,43 +105,39 @@ class AdminPageHeader extends StatelessWidget {
 }
 
 class _ProgressRow extends StatelessWidget {
-  const _ProgressRow({required this.progress, required this.dark, this.label});
+  const _ProgressRow({required this.progress, this.label});
 
   final double progress;
-  final bool dark;
   final String? label;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = dark ? AppColor.darkTextSecondary : AppColor.greyColor;
+    final muted = theme.colorScheme.onSurfaceVariant;
     return Row(
       children: [
         SizedBox(
-          width: 100,
+          width: AppDimensions.progressIndicatorWidth,
           child: LinearProgressIndicator(
             value: progress,
-            backgroundColor: dark
-                ? AppColor.darkSurfaceContainer
-                : AppColor.lightGreyColor,
+            backgroundColor: theme.colorScheme.surfaceContainerHighest,
             valueColor: AlwaysStoppedAnimation<Color>(
-              dark ? AppColor.secondaryColor : AppColor.primaryColor,
+              theme.colorScheme.primary,
             ),
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
         Text(
           localizeDigits('${(progress * 100).toInt()}%'),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: muted,
-            fontWeight: AppFontWeights.semiBold,
-          ),
+          style: AppTypography.metadata(theme.textTheme)
+              .copyWith(color: muted, fontWeight: AppFontWeights.semiBold),
         ),
         if (label != null && label!.isNotEmpty) ...[
           const SizedBox(width: AppSpacing.xs),
           Text(
             label!,
-            style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            style: AppTypography.metadata(theme.textTheme)
+                .copyWith(color: muted),
           ),
         ],
       ],

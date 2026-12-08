@@ -67,8 +67,8 @@ class _AuditCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: AppSizes.px34,
+                height: AppSizes.px34,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: adminFlagBackground(
@@ -80,7 +80,7 @@ class _AuditCard extends StatelessWidget {
                 ),
                 child: AppIcon(
                   auditDomainIcon(domain),
-                  size: 17,
+                  size: AppSizes.px17,
                   color: adminFlagForeground(theme, domainColor),
                 ),
               ),
@@ -127,8 +127,8 @@ class _AuditCard extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSizes.px8),
                     Wrap(
-                      spacing: 10,
-                      runSpacing: 5,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         _Meta(
@@ -168,8 +168,8 @@ class _Initial extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      width: 16,
-      height: 16,
+      width: AppSizes.px16,
+      height: AppSizes.px16,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: adminFlagBackground(
@@ -210,11 +210,11 @@ class _Meta extends StatelessWidget {
         if (leading != null)
           leading!
         else if (icon != null)
-          AppIcon(icon!, size: 11, color: color),
+          AppIcon(icon!, size: AppSizes.px11, color: color),
         const SizedBox(width: AppSizes.px4),
         Flexible(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 190),
+            constraints: const BoxConstraints(maxWidth: AppSizes.px190),
             child: Text(
               label,
               maxLines: 1,

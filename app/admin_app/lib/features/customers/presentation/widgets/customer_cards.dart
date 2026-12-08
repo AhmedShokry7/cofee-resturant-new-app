@@ -92,7 +92,7 @@ class _CustomerCard extends StatelessWidget {
                     onChanged: (_) => onToggle(),
                   ),
                   const SizedBox(width: AppSizes.px8),
-                  CustomerAvatar(customer: customer, size: 38),
+                  CustomerAvatar(customer: customer, size: AppSizes.px38),
                   const SizedBox(width: AppSizes.px10),
                   Expanded(
                     child: Column(
@@ -125,7 +125,7 @@ class _CustomerCard extends StatelessWidget {
                   ),
                   AppIcon(
                     rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                    size: 16,
+                    size: AppSizes.px16,
                     color: AppColor.adminMuted,
                   ),
                 ],
@@ -167,7 +167,7 @@ class _CustomerCard extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: AppSizes.px4),
-                          const CurrencyIcon(size: 13),
+                          const CurrencyIcon(size: AppSizes.px13),
                         ],
                       ),
                     ),

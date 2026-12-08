@@ -32,8 +32,9 @@ class AdminAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool isCompact;
   final Widget? leading;
 
-  static const double _toolbarHeight = 64;
-  static const double _compactSearchHeight = 52;
+  static const double _toolbarHeight = AppDimensions.adminToolbarHeight;
+  static const double _compactSearchHeight =
+      AppDimensions.compactSearchToolbarHeight;
 
   @override
   Size get preferredSize => Size.fromHeight(
@@ -188,7 +189,7 @@ class _AdminSearchFieldState extends State<_AdminSearchField> {
             ),
             prefixIcon: Icon(
               AppIcons.search01,
-              size: 18,
+              size: AppSizes.px18,
               color: theme.iconTheme.color,
             ),
             prefixIconConstraints: const BoxConstraints(
@@ -200,7 +201,7 @@ class _AdminSearchFieldState extends State<_AdminSearchField> {
                     tooltip: S.clearSearch,
                     icon: Icon(
                       AppIcons.cancel01,
-                      size: 18,
+                      size: AppSizes.px18,
                       color: theme.iconTheme.color,
                     ),
                     onPressed: () {

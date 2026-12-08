@@ -37,8 +37,8 @@ class OrderDetailNavigation extends StatelessWidget {
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      runSpacing: 8,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
       children: [
         _button(
           context,
@@ -89,7 +89,7 @@ class OrderDetailNavigation extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
       ),
-      icon: AppIcon(icon, size: 14, color: adminMutedColor(theme)),
+      icon: AppIcon(icon, size: AppSizes.px14, color: adminMutedColor(theme)),
       label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
   }

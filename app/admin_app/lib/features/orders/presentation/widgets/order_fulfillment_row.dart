@@ -35,7 +35,7 @@ class OrderFulfillmentRow extends StatelessWidget {
             surface: muted
                 ? adminTintedSurfaceColor(theme)
                 : AppColor.adminAccentSurface,
-            size: 24,
+            size: AppSizes.px24,
           ),
           const SizedBox(width: AppSizes.px8),
           Expanded(

@@ -53,7 +53,7 @@ class _ActivityCard extends StatelessWidget {
             children: [
               AdminAvatarImage(
                 url: transaction.avatarUrl,
-                size: 34,
+                size: AppSizes.px34,
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 fallbackText: initialsOf(name),
               ),
@@ -93,7 +93,11 @@ class _ActivityCard extends StatelessWidget {
           const SizedBox(height: AppSizes.px10),
           Row(
             children: [
-              AppIcon(AppIcons.link01, size: 13, color: adminMutedColor(theme)),
+              AppIcon(
+                AppIcons.link01,
+                size: AppSizes.px13,
+                color: adminMutedColor(theme),
+              ),
               const SizedBox(width: AppSizes.px6),
               Expanded(
                 child: Text(
@@ -114,7 +118,7 @@ class _ActivityCard extends StatelessWidget {
             children: [
               AppIcon(
                 AppIcons.clock01,
-                size: 13,
+                size: AppSizes.px13,
                 color: adminMutedColor(theme),
               ),
               const SizedBox(width: AppSizes.px6),

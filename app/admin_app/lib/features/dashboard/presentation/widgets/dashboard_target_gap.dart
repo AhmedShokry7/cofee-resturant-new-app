@@ -77,7 +77,7 @@ class DashboardTargetGap extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSizes.px4),
-                  const CurrencyIcon(size: 12),
+                  const CurrencyIcon(size: AppSizes.px12),
                 ],
               ],
             ),

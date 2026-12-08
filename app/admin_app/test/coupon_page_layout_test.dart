@@ -146,6 +146,11 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('coupon-card-c1')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('coupon-card-c2')),
+      160,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.byKey(const Key('coupon-card-c2')), findsOneWidget);
     expect(find.byKey(const Key('coupon-row-c1')), findsNothing);
     expect(find.text(S.couponsTableCoupon), findsNothing);

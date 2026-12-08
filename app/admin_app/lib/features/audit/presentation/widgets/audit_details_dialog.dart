@@ -49,7 +49,7 @@ class AuditDetailsDialog extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 780),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px780),
         child: SizedBox(
           height: height,
           child: Column(
@@ -113,8 +113,8 @@ class _EventBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: AppSizes.px38,
+            height: AppSizes.px38,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: theme.colorScheme.surface,
@@ -122,7 +122,7 @@ class _EventBanner extends StatelessWidget {
             ),
             child: AppIcon(
               auditDomainIcon(domain),
-              size: 20,
+              size: AppSizes.px20,
               color: adminFlagForeground(theme, color),
             ),
           ),
@@ -144,8 +144,8 @@ class _EventBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSizes.px6),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 5,
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     AdminStatusBadge(
@@ -165,7 +165,7 @@ class _EventBanner extends StatelessWidget {
                       children: [
                         AppIcon(
                           AppIcons.calendar03,
-                          size: 12,
+                          size: AppSizes.px12,
                           color: adminMutedColor(theme),
                         ),
                         const SizedBox(width: AppSizes.px4),
@@ -249,8 +249,8 @@ class _ActorCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: AppSizes.px38,
+            height: AppSizes.px38,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: adminFlagBackground(
@@ -301,8 +301,8 @@ class _ActorCard extends StatelessWidget {
                   ),
                 const SizedBox(height: AppSizes.px4),
                 Wrap(
-                  spacing: 5,
-                  runSpacing: 4,
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
                   children: [
                     for (final role
                         in roles.isEmpty ? [auditActorRole(log)] : roles)
@@ -346,7 +346,7 @@ class _WhenCard extends StatelessWidget {
             children: [
               AppIcon(
                 AppIcons.store01,
-                size: 12,
+                size: AppSizes.px12,
                 color: adminMutedColor(theme),
               ),
               const SizedBox(width: AppSizes.px4),
@@ -529,7 +529,7 @@ class _ChangeRow extends StatelessWidget {
                       padding: const EdgeInsets.only(top: AppSpacing.md),
                       child: AppIcon(
                         rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01,
-                        size: 14,
+                        size: AppSizes.px14,
                         color: adminMutedColor(theme),
                       ),
                     ),
@@ -620,7 +620,11 @@ class _TechnicalSection extends StatelessWidget {
           childrenPadding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 12),
           iconColor: muted,
           collapsedIconColor: muted,
-          leading: AppIcon(AppIcons.securityCheck, size: 17, color: muted),
+          leading: AppIcon(
+            AppIcons.securityCheck,
+            size: AppSizes.px17,
+            color: muted,
+          ),
           title: Text(
             S.auditDetailsTechnical,
             style: TextStyle(
@@ -673,7 +677,7 @@ class _MetaLine extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 110,
+            width: AppSizes.px110,
             child: Text(
               label,
               style: TextStyle(

@@ -28,7 +28,11 @@ class AdminInlineError extends StatelessWidget {
     ),
     child: Row(
       children: [
-        const AppIcon(AppIcons.alert, size: 18, color: AppColor.errorColor),
+        const AppIcon(
+          AppIcons.alert,
+          size: AppSizes.px18,
+          color: AppColor.errorColor,
+        ),
         const SizedBox(width: AppSizes.px8),
         Expanded(
           child: Text(

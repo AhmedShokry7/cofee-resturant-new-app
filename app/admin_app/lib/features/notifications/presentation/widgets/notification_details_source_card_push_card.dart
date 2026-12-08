@@ -128,8 +128,8 @@ class _PushCard extends StatelessWidget {
           if (push.hasAttempts) ...[
             const SizedBox(height: AppSizes.px8),
             Wrap(
-              spacing: 7,
-              runSpacing: 5,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
               children: [
                 _CountChip(
                   label: S.notificationsDetailsDelivered(push.sent),

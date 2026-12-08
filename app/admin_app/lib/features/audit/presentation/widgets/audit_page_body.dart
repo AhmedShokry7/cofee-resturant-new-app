@@ -48,7 +48,10 @@ class AuditPageBody extends StatelessWidget {
                   onPressed: onRefresh,
                   isLoading: refreshing,
                   loadingText: S.auditRefresh,
-                  leadingIcon: const Icon(AppIcons.refresh, size: 18),
+                  leadingIcon: const Icon(
+                    AppIcons.refresh,
+                    size: AppSizes.px18,
+                  ),
                   height: 42,
                   borderRadius: AppRadius.pill,
                   backgroundColor: AppColor.primaryColor,

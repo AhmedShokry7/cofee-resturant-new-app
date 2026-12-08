@@ -165,7 +165,7 @@ class PaymentCard extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSizes.px4),
                   CurrencyIcon(
-                    size: 14,
+                    size: AppSizes.px14,
                     color: dark ? AppColor.darkText : AppColor.adminAmount,
                   ),
                 ],
@@ -181,15 +181,19 @@ class PaymentCard extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
                   ),
-                  icon: AppIcon(AppIcons.printer, size: 16, color: accent),
+                  icon: AppIcon(
+                    AppIcons.printer,
+                    size: AppSizes.px16,
+                    color: accent,
+                  ),
                 ),
               ],
             ],
           ),
           const SizedBox(height: AppSizes.px10),
           Wrap(
-            spacing: 22,
-            runSpacing: 8,
+            spacing: AppSpacing.xxl,
+            runSpacing: AppSpacing.sm,
             children: [
               _Info(
                 label: S.provider,
@@ -235,7 +239,11 @@ class PaymentCard extends StatelessWidget {
             const SizedBox(height: AppSizes.px8),
             Row(
               children: [
-                AppIcon(AppIcons.checkmarkBadge01, size: 14, color: accent),
+                AppIcon(
+                  AppIcons.checkmarkBadge01,
+                  size: AppSizes.px14,
+                  color: accent,
+                ),
                 const SizedBox(width: AppSizes.px6),
                 Expanded(
                   child: Text(

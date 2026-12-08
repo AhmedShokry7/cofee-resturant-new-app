@@ -100,7 +100,7 @@ class _StaffCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  StaffAvatar(member: member, size: 38),
+                  StaffAvatar(member: member, size: AppSizes.px38),
                   const SizedBox(width: AppSizes.px10),
                   Expanded(
                     child: Column(

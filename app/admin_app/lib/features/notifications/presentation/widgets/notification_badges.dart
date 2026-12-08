@@ -88,7 +88,7 @@ class NotificationPushReadyChip extends StatelessWidget {
         children: [
           AppIcon(
             ready ? AppIcons.smartPhone01 : AppIcons.cancelCircle,
-            size: 10,
+            size: AppSizes.px10,
             color: adminFlagForeground(theme, color),
           ),
           const SizedBox(width: AppSizes.px4),

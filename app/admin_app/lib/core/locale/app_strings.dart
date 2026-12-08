@@ -1094,6 +1094,11 @@ class S {
       : 'Pick the mode and font you prefer. Changes apply across the dashboard instantly.';
   static String get appearanceModeTitle => _ar ? 'وضع الألوان' : 'Color mode';
   static String get appearanceFontTitle => _ar ? 'نوع الخط' : 'Font';
+  static String get appearanceDensityTitle =>
+      _ar ? 'كثافة الواجهة' : 'Interface density';
+  static String get densityCompact => _ar ? 'مدمج' : 'Compact';
+  static String get densityStandard => _ar ? 'قياسي' : 'Standard';
+  static String get densityComfortable => _ar ? 'مريح' : 'Comfortable';
   static String get appearanceFontSample =>
       _ar ? 'أهلاً بك في لوحة التحكم 123' : 'Welcome to the dashboard 123';
   static String get arabicLabel => _ar ? 'العربية' : 'Arabic';

@@ -65,7 +65,7 @@ class OrderItemRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSizes.px4),
-                  const CurrencyIcon(size: 10),
+                  const CurrencyIcon(size: AppSizes.px10),
                 ],
               ),
               if (note.isNotEmpty) ...[

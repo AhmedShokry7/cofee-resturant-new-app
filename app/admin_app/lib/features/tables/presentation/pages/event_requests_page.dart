@@ -72,7 +72,7 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
     required VoidCallback onTap,
   }) => Expanded(
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -81,6 +81,7 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
           borderRadius: BorderRadius.circular(AppRadius.xl),
           child: AnimatedContainer(
             key: Key(keyName),
+            height: AppSizes.px48,
             duration: AppMotion.fast,
             curve: AppMotion.standard,
             decoration: BoxDecoration(
@@ -94,12 +95,12 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
                       children: [
                         AppIcon(
                           icon,
-                          size: 15,
+                          size: AppSizes.px15,
                           color: selected
                               ? AppColor.whiteColor
                               : AppColor.adminBody,
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSizes.px2),
                         Text(
                           label,
                           maxLines: 1,
@@ -122,7 +123,7 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
                       children: [
                         AppIcon(
                           icon,
-                          size: 16,
+                          size: AppSizes.px16,
                           color: selected
                               ? AppColor.whiteColor
                               : AppColor.adminBody,
@@ -228,10 +229,10 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
                 final compact = constraints.maxWidth < 540;
                 return Container(
                   key: const Key('event-request-sections'),
-                  height: 52,
+                  height: AppSizes.px52,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 3,
-                    vertical: 1,
+                    horizontal: AppSpacing.xxs,
+                    vertical: AppSpacing.none,
                   ),
                   decoration: BoxDecoration(
                     color: AppColor.lightGreyColor,

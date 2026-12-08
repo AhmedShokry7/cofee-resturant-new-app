@@ -165,7 +165,10 @@ class _AdminPermissionsDialogState extends State<AdminPermissionsDialog> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 680, maxHeight: height),
+        constraints: BoxConstraints(
+          maxWidth: AppSizes.px680,
+          maxHeight: height,
+        ),
         child: SizedBox(
           height: height,
           child: Column(
@@ -208,7 +211,7 @@ class _AdminPermissionsDialogState extends State<AdminPermissionsDialog> {
                     children: [
                       AppIcon(
                         AppIcons.informationCircle,
-                        size: 15,
+                        size: AppSizes.px15,
                         color: adminMutedColor(theme),
                       ),
                       const SizedBox(width: AppSizes.px8),
@@ -323,8 +326,8 @@ class _Header extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: AppSizes.px38,
+            height: AppSizes.px38,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: adminFlagBackground(
@@ -336,7 +339,7 @@ class _Header extends StatelessWidget {
             ),
             child: AppIcon(
               AppIcons.securityCheck,
-              size: 19,
+              size: AppSizes.px19,
               color: adminFlagForeground(theme, AppColor.adminAccent),
             ),
           ),
@@ -374,7 +377,7 @@ class _Header extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(),
             icon: AppIcon(
               AppIcons.cancel01,
-              size: 18,
+              size: AppSizes.px18,
               color: adminMutedColor(theme),
             ),
           ),
@@ -472,7 +475,9 @@ class _PermissionRow extends StatelessWidget {
               child: saving
                   ? const Padding(
                       padding: EdgeInsets.all(AppSpacing.xs),
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: AppSizes.px2,
+                      ),
                     )
                   : Checkbox(
                       value: granted,

@@ -430,7 +430,11 @@ class _PermissionRow extends StatelessWidget {
                     (granted && !entry.canRevoke)))
               Padding(
                 padding: const EdgeInsetsDirectional.only(top: AppSpacing.xs),
-                child: AppIcon(AppIcons.lock, size: 14, color: muted),
+                child: AppIcon(
+                  AppIcons.lock,
+                  size: AppSizes.px14,
+                  color: muted,
+                ),
               ),
           ],
         ),

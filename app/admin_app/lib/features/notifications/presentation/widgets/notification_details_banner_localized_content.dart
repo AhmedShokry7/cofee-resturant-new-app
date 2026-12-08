@@ -26,8 +26,8 @@ class _Banner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: AppSizes.px38,
+            height: AppSizes.px38,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: theme.colorScheme.surface,
@@ -35,7 +35,7 @@ class _Banner extends StatelessWidget {
             ),
             child: AppIcon(
               notificationTypeIcon(notification.type),
-              size: 20,
+              size: AppSizes.px20,
               color: adminFlagForeground(theme, typeColor),
             ),
           ),
@@ -57,8 +57,8 @@ class _Banner extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSizes.px6),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 5,
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     NotificationTypeBadge(type: notification.type),
@@ -69,7 +69,7 @@ class _Banner extends StatelessWidget {
                       children: [
                         AppIcon(
                           AppIcons.calendar03,
-                          size: 12,
+                          size: AppSizes.px12,
                           color: adminMutedColor(theme),
                         ),
                         const SizedBox(width: AppSizes.px4),

@@ -215,7 +215,7 @@ class _CaseCard extends StatelessWidget {
           leading: AppIcon(
             item.isOpen ? AppIcons.clock01 : AppIcons.user,
             color: item.isOpen ? AppColor.adminAccent : null,
-            size: 18,
+            size: AppSizes.px18,
           ),
           title: Text(
             item.staffName,
@@ -239,7 +239,7 @@ class _CaseCard extends StatelessWidget {
           ),
           childrenPadding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
-            0,
+            AppSpacing.none,
             AppSpacing.md,
             AppSpacing.md,
           ),
@@ -280,14 +280,17 @@ class _CaseCard extends StatelessWidget {
                 children: [
                   OutlinedButton.icon(
                     onPressed: saving ? null : () => _cancel(context, cubit),
-                    icon: const AppIcon(AppIcons.cancel01, size: 17),
+                    icon: const AppIcon(AppIcons.cancel01, size: AppSizes.px17),
                     label: Text(HrOffboardingStrings.cancelCase),
                   ),
                   FilledButton.icon(
                     onPressed: saving || !_readyToFinalize
                         ? null
                         : () => _finalize(context, cubit),
-                    icon: const AppIcon(AppIcons.checkmarkCircle01, size: 17),
+                    icon: const AppIcon(
+                      AppIcons.checkmarkCircle01,
+                      size: AppSizes.px17,
+                    ),
                     label: Text(HrOffboardingStrings.finalize),
                   ),
                 ],
@@ -300,7 +303,7 @@ class _CaseCard extends StatelessWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: OutlinedButton.icon(
                     onPressed: saving ? null : () => _suspend(context, cubit),
-                    icon: const AppIcon(AppIcons.password, size: 17),
+                    icon: const AppIcon(AppIcons.password, size: AppSizes.px17),
                     label: Text(HrOffboardingStrings.suspendAccess),
                   ),
                 ),
@@ -410,7 +413,7 @@ class _StepTile extends StatelessWidget {
             onPressed: saving
                 ? null
                 : () => _assign(context, context.read<HrOffboardingCubit>()),
-            icon: const AppIcon(AppIcons.userSettings01, size: 18),
+            icon: const AppIcon(AppIcons.userSettings01, size: AppSizes.px18),
           )
         : null,
     onTap: canWrite && step.code != 'access_suspension'
@@ -764,11 +767,11 @@ class _DateField extends StatelessWidget {
           IconButton(
             tooltip: HrOffboardingStrings.cancel,
             onPressed: () => onChanged(null),
-            icon: const AppIcon(AppIcons.cancel01, size: 16),
+            icon: const AppIcon(AppIcons.cancel01, size: AppSizes.px16),
           ),
         IconButton(
           tooltip: label,
-          icon: const AppIcon(AppIcons.calendar01, size: 18),
+          icon: const AppIcon(AppIcons.calendar01, size: AppSizes.px18),
           onPressed: () async {
             final picked = await showDatePicker(
               context: context,

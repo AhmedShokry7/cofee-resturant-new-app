@@ -227,7 +227,7 @@ class _HrSchedulesPageState extends State<HrSchedulesPage> {
                     TextButton.icon(
                       onPressed: () =>
                           _openEditor(context, _cubit.state, schedule),
-                      icon: const AppIcon(AppIcons.edit01, size: 16),
+                      icon: const AppIcon(AppIcons.edit01, size: AppSizes.px16),
                       label: Text(S.edit),
                     ),
                   if (schedule.status == 'draft')
@@ -504,7 +504,7 @@ class _HrScheduleDialogState extends State<_HrScheduleDialog> {
     ),
     trailing: IconButton(
       tooltip: label,
-      icon: const AppIcon(AppIcons.calendar01, size: 18),
+      icon: const AppIcon(AppIcons.calendar01, size: AppSizes.px18),
       onPressed: () async {
         final date = await showDatePicker(
           context: context,

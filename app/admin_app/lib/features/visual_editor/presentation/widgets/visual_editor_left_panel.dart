@@ -11,6 +11,7 @@ import 'package:admin_app/features/visual_editor/presentation/manager/visual_edi
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_image_asset_picker.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_theme_tokens.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_toolbar.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 
 /// الأداة المحددة في الشريط الرأسي الأيسر الداكن.
 enum VisualEditorLeftTool {
@@ -181,7 +182,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
           _buildDarkNavigationRail(context, dark),
 
           // 2. لوحة العمل المجاورة
-          Container(width: 1, color: borderColor),
+          Container(width: AppSizes.px1, color: borderColor),
           SizedBox(
             width: VisualEditorTokens.sidePanelWidth,
             child: _buildLeftWorkspaceContent(context, dark),
@@ -193,7 +194,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
 
   // --- 1. الشريط الرأسي الداكن الأخضر الزيتوني ---
   Widget _buildDarkNavigationRail(BuildContext context, bool dark) {
-    const railColor = Color(0xFF1E3527); // Dark olive green
+    const railColor = AppColor.visualPrimary;
 
     return Container(
       width: VisualEditorTokens.navRailWidth,
@@ -263,11 +264,13 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
             }
           },
           child: Container(
-            width: 52,
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            width: AppSizes.px52,
+            margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
             decoration: BoxDecoration(
-              color: isSelected ? const Color(0xFF2E5A3D) : Colors.transparent,
+              color: isSelected
+                  ? AppColor.sidebarActiveBackground
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(
                 VisualEditorTokens.radiusSm + 2,
               ),
@@ -277,19 +280,23 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
               children: [
                 Icon(
                   icon,
-                  size: 20,
-                  color: isSelected ? Colors.white : const Color(0xFFB5C4B9),
+                  size: AppSizes.px20,
+                  color: isSelected
+                      ? AppColor.whiteColor
+                      : AppColor.darkTextSecondary,
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: AppSizes.px3),
                 Text(
                   label,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 9.5,
+                    fontSize: AppFontSizes.size9_5,
                     fontWeight: isSelected
                         ? AppFontWeights.bold
                         : AppFontWeights.regular,
-                    color: isSelected ? Colors.white : const Color(0xFFB5C4B9),
+                    color: isSelected
+                        ? AppColor.whiteColor
+                        : AppColor.darkTextSecondary,
                   ),
                 ),
               ],
@@ -318,25 +325,28 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.sm,
-                vertical: 4,
+                vertical: AppSpacing.xs,
               ),
               child: TextField(
                 onChanged: (v) => setState(() => _pageSearchQuery = v),
                 decoration: InputDecoration(
                   hintText: 'ابحث عن صفحة…',
                   hintStyle: TextStyle(
-                    fontSize: 11,
+                    fontSize: AppFontSizes.size11,
                     color: VisualEditorTokens.textMuted(context),
                   ),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 15),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: AppSizes.px15,
+                  ),
                   isDense: true,
                   filled: true,
                   fillColor: dark
                       ? VisualEditorTokens.darkSurfaceSecondary
                       : VisualEditorTokens.surfaceSoftCreamSecondary,
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(
@@ -366,7 +376,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                     ),
                   ),
                 ),
-                style: const TextStyle(fontSize: 11.5),
+                style: const TextStyle(fontSize: AppFontSizes.size11_5),
               ),
             ),
 
@@ -399,7 +409,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
         AppSpacing.sm,
         AppSpacing.sm,
         AppSpacing.sm,
-        4,
+        AppSpacing.xs,
       ),
       child: Row(
         children: [
@@ -411,7 +421,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                 Text(
                   'الصفحات',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppFontSizes.size12_5,
                     fontWeight: AppFontWeights.bold,
                     color: VisualEditorTokens.text(context),
                   ),
@@ -419,7 +429,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                 Text(
                   'صفحات تطبيق العميل',
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: AppFontSizes.size9,
                     color: VisualEditorTokens.textMuted(context),
                   ),
                 ),
@@ -452,20 +462,24 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
               borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 3.5,
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.xs,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: const [
-                    Icon(Icons.add, size: 12, color: Colors.white),
-                    SizedBox(width: 2),
+                    Icon(
+                      Icons.add,
+                      size: AppSizes.px12,
+                      color: AppColor.whiteColor,
+                    ),
+                    SizedBox(width: AppSizes.px2),
                     Text(
                       'إضافة صفحة',
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: AppFontSizes.size10,
                         fontWeight: AppFontWeights.bold,
-                        color: Colors.white,
+                        color: AppColor.whiteColor,
                       ),
                     ),
                   ],
@@ -504,7 +518,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
       notificationPredicate: (notification) =>
           notification.metrics.axis == Axis.vertical,
       child: SizedBox(
-        height: 280,
+        height: AppSizes.px280,
         child: ListView(
           controller: _pagesScrollController,
           padding: const EdgeInsetsDirectional.only(
@@ -518,7 +532,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                 child: Text(
                   'لا توجد شاشات مطابقة',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: AppFontSizes.size11,
                     color: VisualEditorTokens.textMuted(context),
                   ),
                 ),
@@ -562,14 +576,14 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
           children: [
             Icon(
               group.icon,
-              size: 13,
+              size: AppSizes.px13,
               color: VisualEditorTokens.textMuted(context),
             ),
-            const SizedBox(width: 5),
+            const SizedBox(width: AppSizes.px5),
             Text(
               group.title,
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: AppFontSizes.size10_5,
                 fontWeight: AppFontWeights.semiBold,
                 color: VisualEditorTokens.textMuted(context),
               ),
@@ -600,20 +614,20 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                   selected
                       ? Icons.radio_button_checked
                       : Icons.radio_button_unchecked,
-                  size: 15,
+                  size: AppSizes.px15,
                   color: selected
                       ? VisualEditorTokens.primaryOliveGreen
                       : VisualEditorTokens.textMuted(context),
                 ),
-                const SizedBox(width: 7),
+                const SizedBox(width: AppSizes.px7),
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 160),
+                  constraints: const BoxConstraints(maxWidth: AppSizes.px160),
                   child: Text(
                     page.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppFontSizes.size11,
                       fontWeight: selected
                           ? AppFontWeights.semiBold
                           : AppFontWeights.regular,
@@ -623,7 +637,8 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                     ),
                   ),
                 ),
-                if (!page.isEditable) const Icon(AppIcons.lock, size: 11),
+                if (!page.isEditable)
+                  const Icon(AppIcons.lock, size: AppSizes.px11),
               ],
             ),
           ),
@@ -645,7 +660,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.sm,
-              vertical: 8,
+              vertical: AppSpacing.sm,
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -654,14 +669,14 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                   children: [
                     const Icon(
                       Icons.layers_rounded,
-                      size: 14,
+                      size: AppSizes.px14,
                       color: VisualEditorTokens.primaryOliveGreen,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSizes.px6),
                     Text(
                       'شجرة الطبقات (${components.length})',
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppFontSizes.size11_5,
                         fontWeight: AppFontWeights.bold,
                         color: VisualEditorTokens.text(context),
                       ),
@@ -672,7 +687,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                   _isLayersExpanded
                       ? Icons.keyboard_arrow_up_rounded
                       : Icons.keyboard_arrow_down_rounded,
-                  size: 16,
+                  size: AppSizes.px16,
                   color: VisualEditorTokens.textMuted(context),
                 ),
               ],
@@ -692,7 +707,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                     child: Text(
                       'لا توجد عناصر مضافة بعد',
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: AppFontSizes.size10_5,
                         color: VisualEditorTokens.textMuted(context),
                       ),
                     ),
@@ -725,7 +740,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
       borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
       child: Container(
         padding: EdgeInsetsDirectional.fromSTEB(6 + depth * 12, 5, 6, 5),
-        margin: const EdgeInsets.only(bottom: 2),
+        margin: const EdgeInsets.only(bottom: AppSpacing.xxs),
         decoration: BoxDecoration(
           color: isSelected
               ? VisualEditorTokens.primaryOliveGreenLight
@@ -743,10 +758,10 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
             // أيقونة السحب والمحاذاة ::
             Icon(
               Icons.drag_indicator_rounded,
-              size: 13,
+              size: AppSizes.px13,
               color: VisualEditorTokens.textMuted(context),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSizes.px4),
 
             // اسم الطبقة
             Expanded(
@@ -755,7 +770,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: AppFontSizes.size11,
                   fontWeight: isSelected
                       ? AppFontWeights.bold
                       : AppFontWeights.regular,
@@ -770,7 +785,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
             if (isLocked)
               const Icon(
                 Icons.lock_outline_rounded,
-                size: 12,
+                size: AppSizes.px12,
                 color: VisualEditorTokens.secondaryCoffeeBrown,
               )
             else
@@ -781,18 +796,21 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                   isVisible
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
-                  size: 13,
+                  size: AppSizes.px13,
                   color: isVisible
                       ? VisualEditorTokens.textMuted(context)
-                      : Colors.red,
+                      : AppColor.errorColor,
                 ),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                constraints: const BoxConstraints(
+                  minWidth: AppSizes.px20,
+                  minHeight: AppSizes.px20,
+                ),
               ),
-            const SizedBox(width: 2),
+            const SizedBox(width: AppSizes.px2),
             Icon(
               Icons.chevron_left_rounded,
-              size: 14,
+              size: AppSizes.px14,
               color: VisualEditorTokens.textMuted(context),
             ),
           ],
@@ -828,7 +846,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.sm,
-              vertical: 8,
+              vertical: AppSpacing.sm,
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -837,14 +855,14 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                   children: [
                     const Icon(
                       Icons.widgets_rounded,
-                      size: 14,
+                      size: AppSizes.px14,
                       color: VisualEditorTokens.primaryOliveGreen,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSizes.px6),
                     Text(
                       'مكتبة المكونات 🧩',
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppFontSizes.size11_5,
                         fontWeight: AppFontWeights.bold,
                         color: VisualEditorTokens.text(context),
                       ),
@@ -855,7 +873,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                   _isComponentsExpanded
                       ? Icons.keyboard_arrow_up_rounded
                       : Icons.keyboard_arrow_down_rounded,
-                  size: 16,
+                  size: AppSizes.px16,
                   color: VisualEditorTokens.textMuted(context),
                 ),
               ],
@@ -869,25 +887,28 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.sm,
-              vertical: 2,
+              vertical: AppSpacing.xxs,
             ),
             child: TextField(
               onChanged: (v) => setState(() => _componentSearchQuery = v),
               decoration: InputDecoration(
                 hintText: 'ابحث عن مكون…',
                 hintStyle: TextStyle(
-                  fontSize: 11,
+                  fontSize: AppFontSizes.size11,
                   color: VisualEditorTokens.textMuted(context),
                 ),
-                prefixIcon: const Icon(Icons.search_rounded, size: 14),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  size: AppSizes.px14,
+                ),
                 isDense: true,
                 filled: true,
                 fillColor: dark
                     ? VisualEditorTokens.darkSurfaceSecondary
                     : VisualEditorTokens.surfaceSoftCreamSecondary,
                 contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 5,
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(
@@ -908,7 +929,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                   ),
                 ),
               ),
-              style: const TextStyle(fontSize: 11),
+              style: const TextStyle(fontSize: AppFontSizes.size11),
             ),
           ),
 
@@ -916,7 +937,7 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.sm,
-              vertical: 4,
+              vertical: AppSpacing.xs,
             ),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -933,8 +954,8 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                         ),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.xxs,
                           ),
                           decoration: BoxDecoration(
                             color: _selectedComponentCategory == i
@@ -956,12 +977,12 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
                           child: Text(
                             categories[i],
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: AppFontSizes.size10,
                               fontWeight: _selectedComponentCategory == i
                                   ? AppFontWeights.bold
                                   : AppFontWeights.medium,
                               color: _selectedComponentCategory == i
-                                  ? Colors.white
+                                  ? AppColor.whiteColor
                                   : VisualEditorTokens.text(context),
                             ),
                           ),
@@ -977,8 +998,8 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
           Padding(
             padding: const EdgeInsets.all(AppSpacing.sm),
             child: Wrap(
-              spacing: 5,
-              runSpacing: 5,
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
               children: [
                 for (final entry in _quickComponentsForPage())
                   _buildQuickComponentCard(
@@ -1031,8 +1052,14 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
         onTap: () => _addComponent(entry.componentType),
         borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
         child: Container(
-          constraints: const BoxConstraints(minWidth: 62, maxWidth: 88),
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 5),
+          constraints: const BoxConstraints(
+            minWidth: AppSizes.px62,
+            maxWidth: AppSizes.px88,
+          ),
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.sm,
+            horizontal: AppSpacing.xs,
+          ),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
             border: Border.all(
@@ -1045,16 +1072,16 @@ class _VisualEditorLeftPanelState extends State<VisualEditorLeftPanel> {
             children: [
               Icon(
                 _iconForComponent(entry.componentType),
-                size: 16,
+                size: AppSizes.px16,
                 color: VisualEditorTokens.primaryOliveGreen,
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: AppSizes.px3),
               Text(
                 entry.displayName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 9.5,
+                  fontSize: AppFontSizes.size9_5,
                   fontWeight: AppFontWeights.medium,
                   color: VisualEditorTokens.text(context),
                 ),

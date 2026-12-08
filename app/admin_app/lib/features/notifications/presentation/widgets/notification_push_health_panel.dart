@@ -57,8 +57,8 @@ class NotificationPushHealthPanel extends StatelessWidget {
               final heading = Row(
                 children: [
                   Container(
-                    width: 34,
-                    height: 34,
+                    width: AppSizes.px34,
+                    height: AppSizes.px34,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: adminFlagBackground(
@@ -70,7 +70,7 @@ class NotificationPushHealthPanel extends StatelessWidget {
                     ),
                     child: AppIcon(
                       AppIcons.server,
-                      size: 18,
+                      size: AppSizes.px18,
                       color: adminFlagForeground(theme, color),
                     ),
                   ),
@@ -114,8 +114,8 @@ class NotificationPushHealthPanel extends StatelessWidget {
                 ],
               );
               final actions = Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   TextButton.icon(
@@ -132,11 +132,13 @@ class NotificationPushHealthPanel extends StatelessWidget {
                         ? const SizedBox(
                             width: AppSizes.px14,
                             height: AppSizes.px14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: AppSizes.px2,
+                            ),
                           )
                         : AppIcon(
                             AppIcons.refresh,
-                            size: 14,
+                            size: AppSizes.px14,
                             color: adminMutedColor(theme),
                           ),
                     label: Text(
@@ -161,7 +163,7 @@ class NotificationPushHealthPanel extends StatelessWidget {
                       ),
                       icon: const AppIcon(
                         AppIcons.passwordKey,
-                        size: 14,
+                        size: AppSizes.px14,
                         color: AppColor.adminAccent,
                       ),
                       label: Text(
@@ -306,7 +308,7 @@ class _CheckItem extends StatelessWidget {
         children: [
           AppIcon(
             check.ok ? AppIcons.checkmarkCircle01 : AppIcons.cancelCircle,
-            size: 14,
+            size: AppSizes.px14,
             color: adminFlagForeground(theme, color),
           ),
           const SizedBox(width: AppSizes.px6),
@@ -385,8 +387,8 @@ class _StatsRow extends StatelessWidget {
         ),
     ];
     return Wrap(
-      spacing: 14,
-      runSpacing: 6,
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.xs,
       children: [
         for (final stat in stats)
           Row(
@@ -394,7 +396,7 @@ class _StatsRow extends StatelessWidget {
             children: [
               AppIcon(
                 stat.icon,
-                size: 12,
+                size: AppSizes.px12,
                 color: adminMutedColor(Theme.of(context)),
               ),
               const SizedBox(width: AppSizes.px4),
@@ -497,8 +499,8 @@ class _ProblemList extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.xs),
                     child: Container(
-                      width: 4,
-                      height: 4,
+                      width: AppSizes.px4,
+                      height: AppSizes.px4,
                       decoration: BoxDecoration(
                         color: adminFlagForeground(theme, color),
                         borderRadius: BorderRadius.circular(AppRadius.xs),

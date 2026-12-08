@@ -66,8 +66,8 @@ class DiningTableCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: AppSizes.px36,
+                height: AppSizes.px36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: diningTableStatusSurface(table.status),
@@ -75,7 +75,7 @@ class DiningTableCard extends StatelessWidget {
                 ),
                 child: AppIcon(
                   diningTableStatusIcon(table.status),
-                  size: 18,
+                  size: AppSizes.px18,
                   color: statusColor,
                 ),
               ),
@@ -158,7 +158,7 @@ class DiningTableCard extends StatelessWidget {
                       ),
                       icon: const AppIcon(
                         AppIcons.calendar01,
-                        size: 14,
+                        size: AppSizes.px14,
                         color: AppColor.adminAccent,
                       ),
                       label: Text(
@@ -249,7 +249,7 @@ class DiningTableCard extends StatelessWidget {
         children: [
           AppIcon(
             note.isEmpty ? AppIcons.checkmarkCircle02 : AppIcons.note01,
-            size: 14,
+            size: AppSizes.px14,
             color: adminMutedColor(theme),
           ),
           const SizedBox(width: AppSizes.px6),
@@ -319,7 +319,11 @@ class _ContextRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppIcon(icon, size: 14, color: adminFlagForeground(theme, color)),
+          AppIcon(
+            icon,
+            size: AppSizes.px14,
+            color: adminFlagForeground(theme, color),
+          ),
           const SizedBox(width: AppSizes.px6),
           Expanded(
             child: Column(
@@ -343,7 +347,7 @@ class _ContextRow extends StatelessWidget {
                     children: [
                       Flexible(child: subtitleText),
                       const SizedBox(width: AppSizes.px4),
-                      CurrencyIcon(size: 11, color: subtitleColor),
+                      CurrencyIcon(size: AppSizes.px11, color: subtitleColor),
                     ],
                   )
                 else
@@ -419,7 +423,7 @@ class _TableMenu extends StatelessWidget {
       ],
       child: AppIcon(
         AppIcons.moreHorizontal,
-        size: 18,
+        size: AppSizes.px18,
         color: adminMutedColor(theme),
       ),
     );
@@ -434,7 +438,7 @@ class _TableMenu extends StatelessWidget {
   }) => Row(
     textDirection: direction ? TextDirection.rtl : TextDirection.ltr,
     children: [
-      AppIcon(icon, size: 16, color: color ?? adminBodyColor(theme)),
+      AppIcon(icon, size: AppSizes.px16, color: color ?? adminBodyColor(theme)),
       const SizedBox(width: AppSizes.px8),
       Flexible(
         child: Text(

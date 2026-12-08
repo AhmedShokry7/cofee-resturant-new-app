@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
-import 'package:admin_app/core/theme/app_color.dart';
+import 'package:admin_app/core/theme/app_shadows.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 
 /// The bordered surface that holds an admin directory list.
@@ -21,18 +21,10 @@ class AdminDirectoryPanel extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
+        color: theme.colorScheme.surfaceContainerLow,
         border: Border.all(color: adminCardBorderColor(theme)),
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        boxShadow: dark
-            ? const []
-            : const [
-                BoxShadow(
-                  color: AppColor.inkWashFaint,
-                  blurRadius: 24,
-                  offset: Offset(0, 5),
-                ),
-              ],
+        boxShadow: dark ? const [] : const [AppShadows.soft],
       ),
       padding: padding,
       child: child,

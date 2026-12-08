@@ -462,14 +462,18 @@ class _DashboardContent extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: AppSpacing.xxs),
-                          CurrencyIcon(size: 14, color: muted),
+                          CurrencyIcon(size: AppSizes.px14, color: muted),
                         ],
                       ),
                     ],
                   ),
                 ],
                 const SizedBox(width: AppSpacing.sm),
-                AppIcon(AppIcons.arrowRight01, size: 16, color: muted),
+                AppIcon(
+                  AppIcons.arrowRight01,
+                  size: AppSizes.px16,
+                  color: muted,
+                ),
               ],
             ),
           ),
@@ -495,7 +499,7 @@ class _DashboardContent extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.xl),
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
+          constraints: const BoxConstraints(maxWidth: AppSizes.px480),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -506,7 +510,7 @@ class _DashboardContent extends StatelessWidget {
                 onClose: () => Navigator.of(dialogContext).pop(),
               ),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 420),
+                constraints: const BoxConstraints(maxHeight: AppSizes.px420),
                 child: SingleChildScrollView(
                   padding: const EdgeInsetsDirectional.fromSTEB(
                     AppSpacing.lg,

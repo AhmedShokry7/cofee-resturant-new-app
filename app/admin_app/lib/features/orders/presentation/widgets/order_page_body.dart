@@ -64,7 +64,7 @@ class _OrderPageBodyState extends State<OrderPageBody> {
           // السكرول على الصفحة كاملة: الترويسة والبطاقات والدليل تتحرك
           // معًا، والدليل يأخذ ارتفاعًا متجاوبًا مع مساحة الشاشة.
           final header = <Widget>[
-            const OrderPageHeader(),
+            OrderPageHeader(),
             if (widget.errorMessage != null)
               AdminInlineError(
                 message: widget.errorMessage!,

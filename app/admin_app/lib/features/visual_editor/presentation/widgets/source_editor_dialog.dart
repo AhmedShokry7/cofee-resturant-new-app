@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/features/visual_editor/presentation/manager/visual_editor_cubit.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/app_color.dart';
+import 'package:admin_app/core/theme/typography.dart';
 
 Future<void> showVisualEditorJsonEditor(
   BuildContext context,
@@ -19,15 +22,15 @@ Future<void> showVisualEditorJsonEditor(
       builder: (context, setDialogState) => AlertDialog(
         title: const Text('تحرير تصميم التطبيق (JSON)'),
         content: SizedBox(
-          width: 860,
-          height: 560,
+          width: AppSizes.px860,
+          height: AppSizes.px560,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
                 'عدّل ملف التصميم الذي يطبقه تطبيق العميل. التغييرات تُراجع وتظهر في المعاينة؛ هذا لا يحرر شيفرة Dart.',
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSizes.px10),
               Expanded(
                 child: TextField(
                   controller: controller,
@@ -35,7 +38,10 @@ Future<void> showVisualEditorJsonEditor(
                   minLines: null,
                   maxLines: null,
                   textAlignVertical: TextAlignVertical.top,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: AppFontSizes.size12,
+                  ),
                   decoration: const InputDecoration(
                     border: OutlineInputBorder(),
                     contentPadding: EdgeInsets.all(12),
@@ -43,8 +49,11 @@ Future<void> showVisualEditorJsonEditor(
                 ),
               ),
               if (error != null) ...[
-                const SizedBox(height: 8),
-                Text(error!, style: const TextStyle(color: Colors.red)),
+                const SizedBox(height: AppSizes.px8),
+                Text(
+                  error!,
+                  style: const TextStyle(color: AppColor.errorColor),
+                ),
               ],
             ],
           ),

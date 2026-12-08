@@ -257,7 +257,7 @@ class _EmptyState extends StatelessWidget {
           children: [
             AppIcon(
               AppIcons.userMultiple,
-              size: 38,
+              size: AppSizes.px38,
               color: muted.withValues(alpha: .6),
             ),
             const SizedBox(height: AppSizes.px10),

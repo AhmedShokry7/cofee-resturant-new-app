@@ -257,7 +257,7 @@ class _ProductCardState extends State<ProductCard> {
             children: [
               const Icon(
                 AppIcons.layers01,
-                size: 16,
+                size: AppSizes.px16,
                 color: AppColor.greyColor,
               ),
               const SizedBox(width: AppSizes.px8),
@@ -274,7 +274,7 @@ class _ProductCardState extends State<ProductCard> {
             children: [
               Icon(
                 AppIcons.tick01,
-                size: 16,
+                size: AppSizes.px16,
                 color: _draft.isFeatured
                     ? AppColor.primaryColor
                     : AppColor.greyColor,
@@ -295,7 +295,7 @@ class _ProductCardState extends State<ProductCard> {
             children: [
               const Icon(
                 AppIcons.delete01,
-                size: 16,
+                size: AppSizes.px16,
                 color: AppColor.errorColor,
               ),
               const SizedBox(width: AppSizes.px8),

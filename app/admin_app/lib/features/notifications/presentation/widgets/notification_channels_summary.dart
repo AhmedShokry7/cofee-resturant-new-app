@@ -89,7 +89,10 @@ class NotificationChannelsSummary extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 920, maxHeight: 760),
+        constraints: const BoxConstraints(
+          maxWidth: AppSizes.px920,
+          maxHeight: AppSizes.px760,
+        ),
         child: Column(
           children: [
             AdminDialogHeader(
@@ -159,7 +162,7 @@ class _ChannelTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              AppIcon(icon, size: 17, color: color),
+              AppIcon(icon, size: AppSizes.px17, color: color),
               const SizedBox(width: AppSizes.px8),
               Expanded(
                 child: Column(
@@ -201,7 +204,7 @@ class _ChannelTile extends StatelessWidget {
               const SizedBox(width: AppSizes.px4),
               AppIcon(
                 AppIcons.arrowRight01,
-                size: 14,
+                size: AppSizes.px14,
                 color: adminMutedColor(theme),
               ),
             ],

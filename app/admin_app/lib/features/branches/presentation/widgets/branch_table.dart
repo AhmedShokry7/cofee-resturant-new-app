@@ -92,7 +92,7 @@ class _Header extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = adminIsDark(theme);
     return Container(
-      height: 38,
+      height: AppSizes.px38,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: adminTintedSurfaceColor(theme),
@@ -177,7 +177,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         onTap: canManage ? onEdit : null,
         child: Container(
-          height: 72,
+          height: AppSizes.px72,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border(
@@ -191,7 +191,7 @@ class _Row extends StatelessWidget {
                   children: [
                     AdminNetworkThumb(
                       imageUrl: branch.imageUrl,
-                      size: 42,
+                      size: AppSizes.px42,
                       icon: AppIcons.store01,
                     ),
                     const SizedBox(width: AppSizes.px10),

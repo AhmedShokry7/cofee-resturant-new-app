@@ -148,7 +148,7 @@ class _CouponScopePickerState extends State<CouponScopePicker> {
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
+        constraints: const BoxConstraints(maxWidth: AppSizes.px560),
         child: SizedBox(
           height: height,
           child: Column(
@@ -369,7 +369,7 @@ class _TargetTile extends StatelessWidget {
               children: [
                 AdminNetworkThumb(
                   imageUrl: item.imageUrl,
-                  size: 38,
+                  size: AppSizes.px38,
                   icon: item.isArchived ? AppIcons.archive : AppIcons.package,
                 ),
                 const SizedBox(width: AppSizes.px10),
@@ -452,7 +452,7 @@ class _EmptyList extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppIcon(AppIcons.search01, size: 26, color: muted),
+            AppIcon(AppIcons.search01, size: AppSizes.px26, color: muted),
             const SizedBox(height: AppSizes.px8),
             Text(
               hasItems ? S.couponsPickerNoMatches : S.couponsPickerEmpty,

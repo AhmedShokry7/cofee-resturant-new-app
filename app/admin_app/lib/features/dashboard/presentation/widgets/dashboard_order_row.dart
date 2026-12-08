@@ -109,7 +109,7 @@ class DashboardOrderRow extends StatelessWidget {
         ),
       ),
       const SizedBox(width: AppSizes.px4),
-      CurrencyIcon(size: 13, color: color),
+      CurrencyIcon(size: AppSizes.px13, color: color),
     ],
   );
 }
