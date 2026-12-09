@@ -26,9 +26,10 @@
 
 ## Analyzer status
 
-- The previous full Customer Flutter analysis reported **189 diagnostics** and exit 1. The raw machine output from the current rerun was not produced, so an updated error/warning/info classification is not available.
-- The earlier repository static audit is a separate source-level inventory: 10 WARNING records and 14 INFO records (12 lint-style recommendations, 1 static warning, and 1 hint). It must not be presented as the classification of the 189 Dart analyzer diagnostics.
-- Two supported CLI attempts (`flutter analyze --no-pub --no-plugins --machine`, then Dart SDK `dart analyze --format machine`) stalled without output. The IDE Dart language server was already active and grew from roughly 1.7 GB to over 4 GB during the attempts; the CLI spawned its own analysis server and plugin/compiler processes. Only processes started by these attempts were stopped. The IDE server and parallel emulator sessions were left intact. Analyzer diagnostics still need a stable, lower-memory run before classification and fixes can be completed; no lint rules were weakened and no diagnostics suppressed.
+- A full isolated watch run initially captured **187 diagnostics**: 11 errors, 26 warnings, and 150 infos across 56 files. All 11 errors were the vendored Moyasar demo importing `package:coffee_flutter` without its nested package config. Running `flutter pub get --offline` in the demo from its lockfile created the missing config; generated platform files were restored and no lockfile changed.
+- The 26 warnings were corrected: 14 stale `@override` annotations on `OrdersRepository` test-fake helpers, 8 unused imports, 3 unused test locals, and the unused `_lock` field in the Dart load harness. No lint was suppressed and no lint rules were weakened.
+- Final full analysis completed in **143.04s** across 34 files with **0 errors, 0 warnings, and 149 informational findings**. The info findings group as 90 under `third_party`, 32 under `tools`, 17 under `lib`, and 10 under `test`. Rule categories include curly-brace/style suggestions, deprecated APIs, initializing-formal/style suggestions, unused underscores, and print lint. Full output: `.tmp/customer-analyzer-after-fixes-20261209.txt`.
+- The earlier repository-specific static audit remains a separate inventory: 10 WARNING records and 14 INFO records (12 lint-style recommendations, 1 static warning, and 1 hint). It is not part of the Dart analyzer totals above.
 
 ## Confirmed source changes in this worktree
 

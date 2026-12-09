@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
-import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
 import 'package:new_coffee/features/customer_reservations/presentation/views/reservation_space_selection_page.dart';

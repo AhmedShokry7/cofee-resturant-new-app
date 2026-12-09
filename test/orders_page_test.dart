@@ -15,7 +15,6 @@ import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
 import 'package:new_coffee/features/orders/presentation/views/orders_page.dart';
 import 'package:new_coffee/features/orders/presentation/views/track_order_page.dart';
-import 'package:new_coffee/features/orders/presentation/views/widgets/orders_tabs.dart';
 
 class _FakeOrdersRepository implements OrdersRepository {
   _FakeOrdersRepository({List<OrderItemModel>? orders, this.fail = false})
@@ -45,7 +44,6 @@ class _FakeOrdersRepository implements OrdersRepository {
     return _orders.where((line) => line.status == status).toList();
   }
 
-  @override
   Future<void> syncCart({
     required String branchId,
     required List<PlaceOrderLine> lines,

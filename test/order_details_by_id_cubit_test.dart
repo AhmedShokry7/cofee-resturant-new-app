@@ -30,7 +30,6 @@ class _HistoryOnlyRepository implements OrdersRepository {
     return lines;
   }
 
-  @override
   Future<void> syncCart({
     required String branchId,
     required List<PlaceOrderLine> lines,

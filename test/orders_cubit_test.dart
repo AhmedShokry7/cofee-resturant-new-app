@@ -30,7 +30,6 @@ class _FakeOrdersRepository implements OrdersRepository {
     return _orders.where((line) => line.status == status).toList();
   }
 
-  @override
   Future<void> syncCart({
     required String branchId,
     required List<PlaceOrderLine> lines,
@@ -230,7 +229,6 @@ class _SignedOutRepository implements OrdersRepository {
     int limit = 100,
   }) async => throw const OrderSignInRequiredException();
 
-  @override
   Future<void> syncCart({
     required String branchId,
     required List<PlaceOrderLine> lines,

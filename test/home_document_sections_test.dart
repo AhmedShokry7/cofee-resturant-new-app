@@ -285,7 +285,7 @@ void main() {
     testWidgets('لا صفحة رئيسية، أو جذر ليس صفحتها، أو ابن بلا نوع', (
       tester,
     ) async {
-      final context = await _buildTestContext(tester);
+      await _buildTestContext(tester);
       expect(
         PublishedDesign.fromJson(<String, Object?>{
           'schema_version': 2,
@@ -339,7 +339,7 @@ void main() {
     });
 
     testWidgets('مخطط أحدث لا يُقرأ، و1 بلا أقسام يعمل', (tester) async {
-      final context = await _buildTestContext(tester);
+      await _buildTestContext(tester);
       final pages = _document(<Map<String, Object?>>[
         _node('a', DesignWidgetTypes.header),
       ])['pages'];
@@ -513,7 +513,7 @@ void main() {
     });
 
     testWidgets('الخصائص والأبناء تحفظ في التسلسل الراجع', (tester) async {
-      final context = await _buildTestContext(tester);
+      await _buildTestContext(tester);
       final design = PublishedDesign.fromJson(
         _document([
           _nestedNode('c1', DesignWidgetTypes.column, <Object?>[

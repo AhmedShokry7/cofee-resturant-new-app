@@ -41,7 +41,6 @@ class _FakeOrdersRepository implements OrdersRepository {
         : lines.where((l) => l.status == status).toList();
   }
 
-  @override
   Future<void> syncCart({
     required String branchId,
     required List<PlaceOrderLine> lines,

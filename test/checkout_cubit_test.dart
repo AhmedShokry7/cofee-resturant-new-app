@@ -272,7 +272,6 @@ class _FakeOrders implements OrdersRepository {
   int placeCalls = 0;
   Completer<PlacedOrder>? pendingPlace;
 
-  @override
   Future<void> syncCart({
     required String branchId,
     required List<PlaceOrderLine> lines,

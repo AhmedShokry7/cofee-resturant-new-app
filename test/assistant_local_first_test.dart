@@ -168,7 +168,6 @@ class _NoOrders implements OrdersRepository {
     int limit = 100,
   }) async => const [];
 
-  @override
   Future<void> syncCart({
     required String branchId,
     required List<PlaceOrderLine> lines,

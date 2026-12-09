@@ -19,7 +19,6 @@ class ReadLoadHarness {
   final Random _random;
   final Stopwatch _clock = Stopwatch();
   final List<LoadSample> _samples = [];
-  final Object _lock = Object();
   int _issued = 0;
   int _reserved = 0;
   int _completed = 0;
