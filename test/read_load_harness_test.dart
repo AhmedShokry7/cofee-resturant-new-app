@@ -23,9 +23,10 @@ void main() {
         if (active > maxActive) maxActive = active;
         final slow = request.uri.path == '/slow';
         unawaited(() async {
-          await Future<void>.delayed(
-            Duration(milliseconds: slow ? 120 : 80),
-          );
+          await Future<void>.delayed(Duration(milliseconds: slow ? 120 : 80));
+          if (request.uri.path == '/error') {
+            request.response.statusCode = HttpStatus.serviceUnavailable;
+          }
           request.response.headers.contentType = ContentType.json;
           request.response.write('{"ok":true}');
           await request.response.close();
@@ -67,7 +68,7 @@ void main() {
       for (var i = 1; i < ordered.length; i++) {
         expect(
           ordered[i].startedAtMicros - ordered[i - 1].startedAtMicros,
-          greaterThanOrEqualTo(15000),
+          greaterThanOrEqualTo(20000),
         );
       }
       expect(
@@ -99,4 +100,47 @@ void main() {
     );
     expect(requests, 1);
   });
+
+  test('non-success HTTP response is not counted as completed', () async {
+    final result = await ReadLoadHarness().run(
+      uri: Uri.parse('http://127.0.0.1:${server.port}/error'),
+      virtualUsers: 1,
+      maxRequestsPerSecond: 10,
+      durationSeconds: 2,
+      requestCap: 10,
+      responseByteCap: 4096,
+      requestTimeout: const Duration(seconds: 1),
+      minThinkTime: Duration.zero,
+      maxThinkTime: Duration.zero,
+    );
+
+    expect(result.aborted, isTrue);
+    expect(result.issued, 1);
+    expect(result.completed, 0);
+    expect(result.samples.single.statusCode, HttpStatus.serviceUnavailable);
+    expect(requests, 1);
+  });
+
+  test(
+    'response byte cap aborts the active request and reports received bytes',
+    () async {
+      final result = await ReadLoadHarness().run(
+        uri: Uri.parse('http://127.0.0.1:${server.port}/fast'),
+        virtualUsers: 2,
+        maxRequestsPerSecond: 10,
+        durationSeconds: 2,
+        requestCap: 10,
+        responseByteCap: 4,
+        requestTimeout: const Duration(seconds: 1),
+        minThinkTime: Duration.zero,
+        maxThinkTime: Duration.zero,
+      );
+
+      expect(result.aborted, isTrue);
+      expect(result.issued, 1);
+      expect(result.completed, 0);
+      expect(result.responseBytes, greaterThan(4));
+      expect(requests, 1);
+    },
+  );
 }

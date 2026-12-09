@@ -43,10 +43,17 @@ class ReadLoadHarness {
   }) async {
     if (virtualUsers < 1 ||
         virtualUsers > 100 ||
+        !maxRequestsPerSecond.isFinite ||
         maxRequestsPerSecond <= 0 ||
+        maxRequestsPerSecond > 1000 ||
         durationSeconds < 1 ||
+        durationSeconds > 3600 ||
         requestCap < 1 ||
+        requestCap > 100000 ||
         responseByteCap < 1 ||
+        responseByteCap > 512 * 1024 * 1024 ||
+        requestTimeout <= Duration.zero ||
+        requestTimeout > const Duration(minutes: 1) ||
         minThinkTime < Duration.zero ||
         maxThinkTime < minThinkTime ||
         !{'GET', 'POST'}.contains(method.toUpperCase())) {
@@ -112,11 +119,8 @@ class ReadLoadHarness {
       if (think > 0) await Future<void>.delayed(Duration(microseconds: think));
       if (_stopped || _clock.elapsedMicroseconds >= deadline) break;
 
-      final scheduled = _reserveSlot(interval, requestCap, deadline);
+      final scheduled = await _waitForSlot(interval, requestCap, deadline);
       if (scheduled == null) break;
-      final delay = scheduled - _clock.elapsedMicroseconds;
-      if (delay > 0) await Future<void>.delayed(Duration(microseconds: delay));
-      if (_stopped || _clock.elapsedMicroseconds >= deadline) break;
       await _send(
         user,
         uri: uri,
@@ -130,14 +134,29 @@ class ReadLoadHarness {
     }
   }
 
-  int? _reserveSlot(int interval, int requestCap, int deadline) {
-    if (_stopped || _reserved >= requestCap) return null;
-    final now = _clock.elapsedMicroseconds;
-    final slot = max(now, _nextSlotMicros);
-    if (slot >= deadline) return null;
-    _reserved++;
-    _nextSlotMicros = slot + interval;
-    return slot;
+  Future<int?> _waitForSlot(int interval, int requestCap, int deadline) async {
+    while (!_stopped) {
+      if (_reserved >= requestCap) return null;
+      final now = _clock.elapsedMicroseconds;
+      if (now >= deadline) return null;
+      final delay = _nextSlotMicros - now;
+      if (delay > 0) {
+        await Future<void>.delayed(Duration(microseconds: delay));
+        continue;
+      }
+      // No await between checking and updating these fields: a single Dart
+      // isolate therefore assigns each worker a slot based on the previous
+      // actual launch time, avoiding short bursts after scheduler jitter.
+      final launchedAt = _clock.elapsedMicroseconds;
+      if (launchedAt >= deadline) return null;
+      _reserved++;
+      // Dart timers may resume slightly before their requested duration on
+      // this runtime. Keep a small guard band so real dispatch spacing stays
+      // at or below the configured request rate under scheduler jitter.
+      _nextSlotMicros = launchedAt + interval + 2000;
+      return launchedAt;
+    }
+    return null;
   }
 
   Future<void> _send(
@@ -182,33 +201,31 @@ class ReadLoadHarness {
         ..localPort = response.connectionInfo?.localPort
         ..headersMicros = _clock.elapsedMicroseconds - closeAt;
       phase = 'response_body';
-      final received = Completer<int>();
       var bodyBytes = 0;
-      final subscription = response.listen(
-        (chunk) => bodyBytes += chunk.length,
-        onError: received.completeError,
-        onDone: () => received.complete(bodyBytes),
-        cancelOnError: true,
-      );
+      final iterator = StreamIterator<List<int>>(response);
       try {
-        sample.responseBytes = await received.future.timeout(
+        while (await iterator.moveNext().timeout(
           _remaining(start, requestTimeout),
-        );
-      } on TimeoutException {
-        await subscription.cancel();
-        throw TimeoutException('response body timeout');
+        )) {
+          if (_stopped) throw StateError('load stopped');
+          bodyBytes += iterator.current.length;
+          _bytes += iterator.current.length;
+          sample.responseBytes = bodyBytes;
+          if (_bytes > responseByteCap) {
+            _stopped = true;
+            throw StateError('response byte cap reached');
+          }
+        }
+      } finally {
+        await iterator.cancel();
       }
       sample.bodyMicros =
           _clock.elapsedMicroseconds - closeAt - sample.headersMicros!;
-      if (sample.responseBytes! > responseByteCap - _bytes) {
-        throw StateError('response byte cap reached');
-      }
-      _bytes += sample.responseBytes!;
-      _completed++;
-      _samples.add(sample..totalMicros = _clock.elapsedMicroseconds - start);
       if (sample.statusCode! < 200 || sample.statusCode! >= 300) {
         throw HttpException('HTTP ${sample.statusCode}');
       }
+      _completed++;
+      _samples.add(sample..totalMicros = _clock.elapsedMicroseconds - start);
     } catch (error) {
       sample
         ..phase = phase
