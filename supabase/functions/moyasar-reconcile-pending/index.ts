@@ -1,7 +1,6 @@
 import postgres from "postgres";
 import {
   moyasarPaymentUrl,
-  moyasarSecretKey,
 } from "../_shared/moyasar.ts";
 import {
   createHandler,
@@ -9,6 +8,7 @@ import {
   type PendingIntent,
   type ProviderResult,
 } from "./handler.ts";
+import { reconciliationKey } from "./provider.ts";
 
 const LOCK_A = 1_472_026;
 const LOCK_B = 12_092_026;
@@ -150,7 +150,7 @@ async function loadRecords(): Promise<LoadedRecords> {
 }
 
 async function getPayment(id: string): Promise<ProviderResult> {
-  const key = moyasarSecretKey();
+  const key = reconciliationKey();
   const response = await fetch(moyasarPaymentUrl(id), {
     method: "GET",
     headers: { Authorization: `Basic ${btoa(`${key}:`)}` },
