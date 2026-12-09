@@ -15,6 +15,9 @@ verify_jwt = true
 [functions.moyasar-charge-saved-card]
 verify_jwt = true
 
+[functions.moyasar-reconcile-pending]
+verify_jwt = true
+
 [functions.moyasar-save-card]
 verify_jwt = true
 
