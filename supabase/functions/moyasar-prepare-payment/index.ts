@@ -1,6 +1,8 @@
 import {
   amountInMinorUnits,
+  firstRecord,
   getUserFromRequest,
+  isRecord,
   serviceFetch,
   userRpc,
 } from "../_shared/moyasar.ts";
@@ -15,17 +17,18 @@ export async function handleRequest(req: Request): Promise<Response> {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const user = await getUserFromRequest(req);
   if (!user) return json({ error: "Unauthorized" }, 401);
-  let body: any;
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    const parsedBody: unknown = await req.json();
+    if (!isRecord(parsedBody)) return json({ error: "Invalid request body" }, 400);
+    body = parsedBody;
   } catch {
     return json({ error: "Invalid JSON" }, 400);
   }
   const orderId = String(body?.orderId ?? "").trim();
   const subscriptionId = String(body?.subscriptionId ?? "").trim();
-  const checkout = body?.checkout;
-  const isCheckout = checkout !== null && typeof checkout === "object" &&
-    !Array.isArray(checkout);
+  const checkout = isRecord(body.checkout) ? body.checkout : null;
+  const isCheckout = checkout !== null;
   if (isCheckout && (orderId || subscriptionId)) {
     return json({ error: "Checkout cannot be combined with another target" }, 400);
   }
@@ -69,7 +72,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       p_address_id: addressId || null,
       p_expected_cart_revision: cartRevision,
     });
-    const quote = Array.isArray(quoteRows) ? quoteRows[0] : null;
+    const quote = firstRecord(quoteRows);
     if (!quote) return json({ error: "Checkout quote unavailable" }, 409);
     const quotedCartRevision = Number(quote.cart_revision);
     if (!Number.isSafeInteger(quotedCartRevision) || quotedCartRevision < 0) {
@@ -78,7 +81,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     const methods = await serviceFetch(
       `/payment_methods?select=id,code,is_online,is_active&code=eq.${encodeURIComponent(paymentMethodCode)}&limit=1`,
     );
-    const method = Array.isArray(methods) ? methods[0] : null;
+    const method = firstRecord(methods);
     if (!method?.is_active || !method?.is_online) {
       return json({ error: "Payment method is unavailable" }, 409);
     }
@@ -91,14 +94,17 @@ export async function handleRequest(req: Request): Promise<Response> {
     const existing = await serviceFetch(
       `/moyasar_checkout_intents?select=payment_id,amount,currency_code,status&user_id=eq.${encodeURIComponent(user.id)}&checkout_key=eq.${encodeURIComponent(idempotencyKey)}&status=in.(pending,captured,refunding,finalized)&limit=1`,
     );
-    const prior = Array.isArray(existing) ? existing[0] : null;
+    const prior = firstRecord(existing);
     if (prior?.status === "refunding") {
       return json({ error: "Refund confirmation is pending" }, 409);
     }
     if (prior) {
       return json({
         paymentId: prior.payment_id,
-        amount: amountInMinorUnits(prior.amount, prior.currency_code),
+        amount: amountInMinorUnits(
+          prior.amount,
+          String(prior.currency_code ?? "SAR"),
+        ),
         currency: prior.currency_code,
         description: "Coffee checkout",
       });
@@ -141,7 +147,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
   if (orderId) {
     const orderFilter = `id=eq.${encodeURIComponent(orderId)}`;
-    let rows: any[];
+    let rows: unknown;
     try {
       rows = await serviceFetch(
         `/orders?select=id,user_id,grand_total,currency_code,payment_status,test_only&${orderFilter}`,
@@ -155,7 +161,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         `/orders?select=id,user_id,grand_total,currency_code,payment_status&${orderFilter}`,
       );
     }
-    const order = Array.isArray(rows) ? rows[0] : null;
+    const order = firstRecord(rows);
     if (!order || order.user_id !== user.id) {
       return json({ error: "Order not found" }, 404);
     }
@@ -174,15 +180,16 @@ export async function handleRequest(req: Request): Promise<Response> {
         encodeURIComponent(subscriptionId)
       }`,
     );
-    const subscription = Array.isArray(rows) ? rows[0] : null;
+    const subscription = firstRecord(rows);
     if (!subscription || subscription.user_id !== user.id) {
       return json({ error: "Subscription not found" }, 404);
     }
     if (subscription.status !== "pending_payment") {
       return json({ error: "Subscription is not pending payment" }, 409);
     }
-    amount = subscription.plan?.price;
-    currency = String(subscription.plan?.currency_code ?? "SAR").toUpperCase();
+    const plan = isRecord(subscription.plan) ? subscription.plan : {};
+    amount = plan.price;
+    currency = String(plan.currency_code ?? "SAR").toUpperCase();
     targetId = subscriptionId;
   }
 

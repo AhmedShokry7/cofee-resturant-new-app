@@ -1,11 +1,37 @@
 import {
   amountInMinorUnits,
+  firstRecord,
   getUserFromRequest,
+  isRecord,
   moyasarApiRequest,
   moyasarRequest,
   serviceFetch,
   userRpc,
 } from "../_shared/moyasar.ts";
+
+type ProviderPayment = {
+  id?: string;
+  status?: string;
+  source?: { transaction_url?: string | null };
+};
+
+function parseProviderPayment(value: unknown): ProviderPayment {
+  if (!isRecord(value)) return {};
+  const source = isRecord(value.source) ? value.source : null;
+  return {
+    ...(typeof value.id === "string" ? { id: value.id } : {}),
+    ...(typeof value.status === "string" ? { status: value.status } : {}),
+    ...(source
+      ? {
+        source: {
+          transaction_url: typeof source.transaction_url === "string"
+            ? source.transaction_url
+            : null,
+        },
+      }
+      : {}),
+  };
+}
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -28,17 +54,18 @@ export async function handleRequest(req: Request): Promise<Response> {
   const user = await getUserFromRequest(req);
   if (!user) return json({ error: "Unauthorized" }, 401);
 
-  let body: any;
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    const parsedBody: unknown = await req.json();
+    if (!isRecord(parsedBody)) return json({ error: "Invalid request body" }, 400);
+    body = parsedBody;
   } catch {
     return json({ error: "Invalid JSON" }, 400);
   }
-  const checkout = body?.checkout;
+  const checkout = isRecord(body.checkout) ? body.checkout : null;
   const savedCardId = String(body?.savedCardId ?? "").trim();
   const subscriptionId = String(body?.subscriptionId ?? "").trim();
-  const validCheckout = checkout && typeof checkout === "object" && !Array.isArray(checkout);
-  if (!savedCardId || (!subscriptionId && !validCheckout)) {
+  if (!savedCardId || (!subscriptionId && !checkout)) {
     return json({ error: "Checkout and saved card are required" }, 400);
   }
 
@@ -47,7 +74,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       `&id=eq.${encodeURIComponent(savedCardId)}&user_id=eq.${encodeURIComponent(user.id)}` +
       `&provider=eq.moyasar&limit=1`,
   );
-  const card = Array.isArray(cardRows) ? cardRows[0] : null;
+  const card = firstRecord(cardRows);
   if (!card?.is_active || !String(card.moyasar_token_id ?? "")) {
     return json({ error: "Saved card not found" }, 404);
   }
@@ -60,15 +87,16 @@ export async function handleRequest(req: Request): Promise<Response> {
       `/subscriptions?select=id,user_id,status,plan(price,currency_code)` +
         `&id=eq.${encodeURIComponent(subscriptionId)}&limit=1`,
     );
-    const subscription = Array.isArray(rows) ? rows[0] : null;
+    const subscription = firstRecord(rows);
     if (!subscription || subscription.user_id !== user.id) {
       return json({ error: "Subscription not found" }, 404);
     }
     if (subscription.status !== "pending_payment") {
       return json({ error: "Subscription is not pending payment" }, 409);
     }
-    const amount = Number(subscription.plan?.price ?? 0);
-    const currency = String(subscription.plan?.currency_code ?? "SAR").toUpperCase();
+    const plan = isRecord(subscription.plan) ? subscription.plan : {};
+    const amount = Number(plan.price ?? 0);
+    const currency = String(plan.currency_code ?? "SAR").toUpperCase();
     const minorAmount = amountInMinorUnits(amount, currency);
     if (minorAmount < 100) return json({ error: "Invalid payment amount" }, 400);
 
@@ -87,7 +115,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       }),
     });
     try {
-      const payment = await moyasarApiRequest("payments", {
+      const payment = parseProviderPayment(await moyasarApiRequest("payments", {
         method: "POST",
         body: JSON.stringify({
           given_id: paymentId,
@@ -97,7 +125,7 @@ export async function handleRequest(req: Request): Promise<Response> {
           metadata: { user_id: user.id, subscription_id: subscriptionId },
           source: { type: "token", token: card.moyasar_token_id, "3ds": true },
         }),
-      });
+      }));
       return json({
         chargeId: payment?.id ?? paymentId,
         status: payment?.status ?? "pending",
@@ -111,6 +139,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
   }
 
+  if (!checkout) return json({ error: "Checkout and saved card are required" }, 400);
   const branchId = String(checkout.branch_id ?? "").trim();
   const lines = checkout.lines;
   const fulfillmentType = String(checkout.fulfillment_type ?? "");
@@ -137,7 +166,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     p_coupon_code: couponCode || null,
     p_expected_cart_revision: cartRevision,
   });
-  const quote = Array.isArray(quoteRows) ? quoteRows[0] : null;
+  const quote = firstRecord(quoteRows);
   if (!quote) return json({ error: "Checkout quote unavailable" }, 409);
   const quotedCartRevision = Number(quote.cart_revision);
   if (!Number.isSafeInteger(quotedCartRevision) || quotedCartRevision < 0) {
@@ -146,7 +175,7 @@ export async function handleRequest(req: Request): Promise<Response> {
   const methodRows = await serviceFetch(
     `/payment_methods?select=id,code,is_online,is_active&code=eq.${methodCode}&limit=1`,
   );
-  const method = Array.isArray(methodRows) ? methodRows[0] : null;
+  const method = firstRecord(methodRows);
   if (!method?.is_active || !method?.is_online) return json({ error: "Payment method unavailable" }, 409);
 
   const amount = quote.grand_total;
@@ -159,17 +188,17 @@ export async function handleRequest(req: Request): Promise<Response> {
       `&user_id=eq.${encodeURIComponent(user.id)}&checkout_key=eq.${encodeURIComponent(checkoutKey)}` +
       `&status=in.(pending,captured,refunding,finalized)&limit=1`,
   );
-  const old = Array.isArray(oldRows) ? oldRows[0] : null;
+  const old = firstRecord(oldRows);
   if (old?.status === "finalized") return json({ error: "Checkout already paid" }, 409);
   if (old?.status === "refunding") {
     return json({ error: "Refund confirmation is pending" }, 409);
   }
 
   let paymentId = String(old?.payment_id ?? crypto.randomUUID());
-  let payment: any;
+  let payment: ProviderPayment;
   if (old?.status === "pending") {
     try {
-      payment = await moyasarRequest(paymentId);
+      payment = parseProviderPayment(await moyasarRequest(paymentId));
     } catch {
       return json({ chargeId: paymentId, status: "pending", reused: true }, 200);
     }
@@ -211,7 +240,7 @@ export async function handleRequest(req: Request): Promise<Response> {
   }
 
   try {
-    payment = await moyasarApiRequest("payments", {
+    payment = parseProviderPayment(await moyasarApiRequest("payments", {
       method: "POST",
       body: JSON.stringify({
         given_id: paymentId,
@@ -221,7 +250,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         metadata: { user_id: user.id },
         source: { type: "token", token: card.moyasar_token_id, "3ds": true },
       }),
-    });
+    }));
     return json({
       chargeId: payment?.id ?? paymentId,
       status: payment?.status ?? "pending",

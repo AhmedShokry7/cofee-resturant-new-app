@@ -14,19 +14,17 @@ values (
   now()
 );
 
-insert into identity.profiles (id, full_name, email, phone, phone_verified_at)
+insert into identity.profiles (id, full_name, email, phone)
 values (
   '8f900000-0000-4000-8000-000000000001',
   'Moyasar Finalize Test',
   'moyasar-finalize@test.local',
-  '+966500000901',
-  now()
+  '+966500000901'
 )
 on conflict (id) do update
 set full_name = excluded.full_name,
     email = excluded.email,
-    phone = excluded.phone,
-    phone_verified_at = excluded.phone_verified_at;
+    phone = excluded.phone;
 
 insert into core.branches (
   id, brand_id, code, name_ar, name_en, address, is_active, settings

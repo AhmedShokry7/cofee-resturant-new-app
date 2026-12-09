@@ -1,3 +1,4 @@
+// deno-lint-ignore no-import-prefix -- Supabase Edge Functions resolve npm specifiers natively.
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import {
   buildCallerIdentity,

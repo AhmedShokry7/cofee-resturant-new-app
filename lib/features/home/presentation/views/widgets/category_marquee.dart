@@ -38,6 +38,14 @@ class CategoryMarquee extends StatefulWidget {
   /// moving rather than sitting stuck.
   static const double pixelsPerSecond = 16.0;
 
+  /// Maximum rate at which the moving row updates its scroll position.
+  ///
+  /// The ticker still supplies elapsed time, so throttling these updates does
+  /// not change the marquee's speed or cause it to drift. At this slow travel
+  /// speed, 30 updates per second keep the movement visually continuous while
+  /// avoiding a full scroll/layout/paint cycle on every display refresh.
+  static const Duration scrollUpdateInterval = Duration(milliseconds: 33);
+
   /// How long one full turn of a row of [chipCount] chips takes.
   static Duration turnFor(int chipCount) => Duration(
     microseconds:
@@ -52,8 +60,7 @@ class CategoryMarquee extends StatefulWidget {
   State<CategoryMarquee> createState() => _CategoryMarqueeState();
 }
 
-class _CategoryMarqueeState extends State<CategoryMarquee>
-    with SingleTickerProviderStateMixin {
+class _CategoryMarqueeState extends State<CategoryMarquee> {
   /// The width at each end where the row fades away.
   ///
   /// A chip cut clean off at the section's margin reads as the end of the row;
@@ -61,9 +68,9 @@ class _CategoryMarqueeState extends State<CategoryMarquee>
   static const double _edgeFade = AppSizes.px24;
 
   final ScrollController _scroll = ScrollController();
-  late final AnimationController _walk = AnimationController(vsync: this)
-    ..addListener(_followWalk);
-
+  Timer? _walkTimer;
+  Duration _walkElapsed = Duration.zero;
+  double _walkStartOffset = 0;
   Timer? _resumeTimer;
 
   /// Whether a finger is on the row. The walk stays off while one is.
@@ -90,13 +97,16 @@ class _CategoryMarqueeState extends State<CategoryMarquee>
   @override
   void didUpdateWidget(covariant CategoryMarquee oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.categories.length != widget.categories.length) _syncWalk();
+    if (oldWidget.categories.length != widget.categories.length) {
+      _stopWalk();
+      _syncWalk();
+    }
   }
 
   @override
   void dispose() {
     _resumeTimer?.cancel();
-    _walk.dispose();
+    _stopWalk();
     _scroll.dispose();
     super.dispose();
   }
@@ -105,23 +115,46 @@ class _CategoryMarqueeState extends State<CategoryMarquee>
   void _syncWalk() {
     if (!_walks) {
       _resumeTimer?.cancel();
-      _walk.stop();
+      _stopWalk();
       return;
     }
-    _walk.duration = CategoryMarquee.turnFor(widget.categories.length);
-    if (!_held && !_walk.isAnimating) _walk.repeat();
+    if (!_held && _walkTimer == null) _startWalk();
   }
 
-  /// Moves the row to wherever this point of the loop puts it.
+  void _startWalk({double? startOffset}) {
+    if (!_walks || _held) return;
+    _walkStartOffset =
+        (startOffset ?? (_scroll.hasClients ? _scroll.offset : 0.0)) % _cycle;
+    _walkElapsed = Duration.zero;
+    _walkTimer = Timer.periodic(CategoryMarquee.scrollUpdateInterval, (timer) {
+      _walkElapsed = Duration(
+        microseconds:
+            CategoryMarquee.scrollUpdateInterval.inMicroseconds * timer.tick,
+      );
+      _followWalk();
+    });
+  }
+
+  void _stopWalk() {
+    _walkTimer?.cancel();
+    _walkTimer = null;
+  }
+
+  /// Moves the row based on the timer's elapsed interval, without tying it to
+  /// every display frame.
   void _followWalk() {
-    if (!_scroll.hasClients || _cycle <= 0) return;
-    _scroll.jumpTo(_cycle * _walk.value);
+    if (_walkTimer == null || !_scroll.hasClients || _cycle <= 0) return;
+    final elapsedSeconds = _walkElapsed.inMicroseconds / 1e6;
+    final offset =
+        (_walkStartOffset + CategoryMarquee.pixelsPerSecond * elapsedSeconds) %
+        _cycle;
+    _scroll.jumpTo(offset);
   }
 
   void _hold() {
     _held = true;
     _resumeTimer?.cancel();
-    _walk.stop();
+    _stopWalk();
   }
 
   void _scheduleResume() {
@@ -136,9 +169,10 @@ class _CategoryMarqueeState extends State<CategoryMarquee>
     // Carry on from the chips on screen rather than from the first category.
     // The row repeats every [_cycle] pixels, so the same offset one turn
     // earlier shows exactly the same thing and the jump is invisible.
-    final offset = _scroll.hasClients ? _scroll.offset % _cycle : 0.0;
-    _walk.value = offset / _cycle;
-    _walk.repeat();
+    final offset = _scroll.hasClients && _cycle > 0
+        ? _scroll.offset % _cycle
+        : 0.0;
+    _startWalk(startOffset: offset);
   }
 
   /// How many copies of the list the row lays out.

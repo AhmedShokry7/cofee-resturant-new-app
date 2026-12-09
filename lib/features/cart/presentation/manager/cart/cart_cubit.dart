@@ -538,10 +538,12 @@ class CartCubit extends Cubit<CartState> {
       await load();
       return;
     }
+    final targetBranchId = branchId?.trim();
+    if (targetBranchId == null || targetBranchId.isEmpty) return;
     await _load(readServer: false);
     if (_canWriteToServer) {
       final target = await _cartRepository.fetchSnapshot(
-        branchId: branchId!.trim(),
+        branchId: targetBranchId,
       );
       if (target == null) return;
       final changes = cartDeltasBetween(
@@ -552,7 +554,7 @@ class CartCubit extends Cubit<CartState> {
         _pendingMutations.add(
           CartMutation(
             id: IdempotencyKey.create(),
-            branchId: branchId!.trim(),
+            branchId: targetBranchId,
             changes: changes,
           ),
         );

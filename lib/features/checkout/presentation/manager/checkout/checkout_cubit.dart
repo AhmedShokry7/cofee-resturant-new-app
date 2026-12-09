@@ -1179,7 +1179,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
               couponCode: orderArgs.couponCode,
               scheduledPickupAt: state.scheduledPickup,
               subscriptionRunId: _subscriptionRunId,
-              expectedCartRevision: expectedQuote!.cartRevision!,
+              expectedCartRevision: expectedQuote.cartRevision!,
             )
           : await _orders.placeOrder(
               branchId: orderArgs.branchId,

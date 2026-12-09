@@ -113,6 +113,28 @@ void main() {
       await retire(tester);
     });
 
+    testWidgets('it coalesces scroll updates between display frames', (
+      tester,
+    ) async {
+      await pumpRow(tester, chips(5));
+
+      await tester.pump(const Duration(milliseconds: 16));
+      final firstUpdate = rowOffset(tester);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(rowOffset(tester), firstUpdate);
+
+      await tester.pump(const Duration(milliseconds: 17));
+      expect(rowOffset(tester), greaterThan(firstUpdate));
+
+      final beforeFullSecond = rowOffset(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        rowOffset(tester) - beforeFullSecond,
+        closeTo(CategoryMarquee.pixelsPerSecond, 1),
+      );
+      await retire(tester);
+    });
+
     testWidgets('the chips behind the screen repeat the ones on it', (
       tester,
     ) async {

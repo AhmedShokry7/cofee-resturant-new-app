@@ -4,6 +4,15 @@ export function env(name: string): string {
   return value;
 }
 
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function firstRecord(value: unknown): Record<string, unknown> | null {
+  if (!Array.isArray(value)) return null;
+  return isRecord(value[0]) ? value[0] : null;
+}
+
 export function moyasarSecretKey(): string {
   const mode = env("MOYASAR_MODE");
   const key = env("MOYASAR_SECRET_KEY");
