@@ -125,18 +125,6 @@ abstract class OrdersRepository {
     int limit = 100,
   });
 
-  /// Replaces the caller's active server cart in one server transaction.
-  ///
-  /// If validation or repricing of any line fails, the previous cart is kept.
-  ///
-  /// Needed before any server-side check that reads `orders.cart_items`, since
-  /// those checks (`validate_coupon`) see only what was last mirrored, and the
-  /// device cart is the checkout source of truth.
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  });
-
   /// Replaces the server cart and places its order in one server transaction.
   ///
   /// [idempotencyKey] stays fixed across retries of this logical purchase and
@@ -309,7 +297,7 @@ abstract interface class CheckoutQuoteRepository {
     String? deliveryZoneId,
     String? addressId,
     String? couponCode,
-    int? expectedCartRevision,
+    required int expectedCartRevision,
   });
 
   Future<PlacedOrder> placeOrderWithQuote({
@@ -324,7 +312,7 @@ abstract interface class CheckoutQuoteRepository {
     String? note,
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
-    int? expectedCartRevision,
+    required int expectedCartRevision,
   });
 }
 

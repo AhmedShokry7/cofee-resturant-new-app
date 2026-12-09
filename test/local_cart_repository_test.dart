@@ -12,15 +12,20 @@ void main() {
   test('the offline repository reports that there is no server cart', () async {
     const repository = LocalCartRepository();
 
-    expect(await repository.fetchLines(branchId: 'branch-1'), isNull);
+    expect(await repository.fetchSnapshot(branchId: 'branch-1'), isNull);
   });
 
   test('the offline repository accepts a write without a server', () async {
     const repository = LocalCartRepository();
 
-    await repository.saveLines(
-      branchId: 'branch-1',
-      lines: const [CartLine(productId: 'p1', quantity: 2)],
+    expect(
+      () => repository.replaceSnapshot(
+        branchId: 'branch-1',
+        expectedRevision: 0,
+        operationId: 'offline-op',
+        lines: const [CartLine(productId: 'p1', quantity: 2)],
+      ),
+      throwsUnsupportedError,
     );
   });
 

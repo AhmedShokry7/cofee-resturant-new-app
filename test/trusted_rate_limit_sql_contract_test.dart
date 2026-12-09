@@ -52,4 +52,38 @@ void main() {
     );
     expect(couponMigration, contains('from public, anon;'));
   });
+
+  test(
+    'cart-scoped APIs require a revision and retire unversioned entry points',
+    () {
+      final cartMigration = File(
+        'supabase/migrations/20261209071012_cart_revision_idempotency.sql',
+      ).readAsStringSync();
+      expect(cartMigration, contains('public.replace_cart_versioned'));
+      expect(cartMigration, contains('public.validate_coupon_for_cart('));
+      expect(cartMigration, contains('p_expected_cart_revision bigint'));
+      expect(
+        cartMigration,
+        contains('drop function if exists public.replace_cart'),
+      );
+      expect(
+        cartMigration,
+        contains('drop function if exists public.upsert_cart_item'),
+      );
+      expect(
+        cartMigration,
+        contains('drop function if exists public.remove_cart_item'),
+      );
+      expect(
+        cartMigration,
+        contains('drop function if exists public.remove_all_cart_items'),
+      );
+      expect(cartMigration, contains('cart_revision_conflict'));
+      expect(cartMigration, contains("'cart_revision_required'"));
+      expect(
+        cartMigration,
+        contains("'payment checkout is missing its quoted cart revision'"),
+      );
+    },
+  );
 }

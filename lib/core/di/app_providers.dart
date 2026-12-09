@@ -379,12 +379,6 @@ class _UnavailableOrdersRepository implements OrdersRepository {
   }) async => const [];
 
   @override
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  }) async => throw StateError(_message);
-
-  @override
   Future<PlacedOrder> placeOrder({
     required String branchId,
     required List<PlaceOrderLine> lines,

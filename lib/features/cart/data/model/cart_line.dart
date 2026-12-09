@@ -53,7 +53,7 @@ class CartLine {
     bundleId: bundleId,
   );
 
-  /// The payload the server expects. It never carries a price: `replace_cart`
+  /// The payload the server expects. It never carries a price: `replace_cart_versioned`
   /// re-prices every line from the catalogue.
   Map<String, dynamic> toServerPayload() => <String, dynamic>{
     'product_id': productId,

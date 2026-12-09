@@ -270,12 +270,14 @@ class ValidatedCoupon {
     required this.coupon,
     required this.discount,
     required this.subtotal,
+    this.cartRevision,
     this.lines = const [],
   });
 
   final CouponModel coupon;
   final double discount;
   final double subtotal;
+  final int? cartRevision;
 
   /// Which cart lines the discount came off.
   ///
@@ -300,6 +302,7 @@ class ValidatedCoupon {
         coupon: coupon,
         discount: discount,
         subtotal: subtotal,
+        cartRevision: cartRevision,
         lines: lines,
       );
 }

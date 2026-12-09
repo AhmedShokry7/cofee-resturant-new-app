@@ -50,7 +50,7 @@ begin
   end if;
 
   select pg_get_functiondef(
-    'public.validate_coupon_for_cart(uuid,text,jsonb)'::regprocedure
+    'public.validate_coupon_for_cart(uuid,text,jsonb,bigint)'::regprocedure
   ) into v_definition;
   if position('enforce_customer_rate_limit' in v_definition) = 0 then
     raise exception 'validate_coupon_for_cart is missing the trusted quota check';
@@ -66,13 +66,16 @@ begin
   if has_function_privilege(
     'anon', 'public.validate_coupon(text,numeric,uuid)', 'EXECUTE'
   ) or has_function_privilege(
-    'anon', 'public.validate_coupon_for_cart(uuid,text,jsonb)', 'EXECUTE'
+    'anon', 'public.validate_coupon_for_cart(uuid,text,jsonb,bigint)', 'EXECUTE'
   ) or has_function_privilege(
     'authenticated', 'public.validate_coupon_unlimited(text,numeric,uuid)', 'EXECUTE'
   ) or has_function_privilege(
     'authenticated', 'public.validate_coupon_for_cart_unlimited(uuid,text,jsonb)', 'EXECUTE'
   ) then
     raise exception 'coupon validation bypass functions must remain private';
+  end if;
+  if to_regprocedure('public.validate_coupon_for_cart(uuid,text,jsonb)') is not null then
+    raise exception 'unversioned cart coupon validation must be unavailable';
   end if;
 end;
 $test$;

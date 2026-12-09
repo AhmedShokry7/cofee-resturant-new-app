@@ -72,6 +72,7 @@ declare
     'option_value_ids', '[]'::jsonb
   ));
   v_quote record;
+  v_cart record;
   v_first jsonb;
   v_retry jsonb;
   v_order_id uuid;
@@ -83,6 +84,12 @@ begin
     true
   );
 
+  select * into v_cart from public.replace_cart_versioned(
+    '8f900000-0000-4000-8000-000000000002',
+    v_lines,
+    0,
+    '8f900000-0000-4000-8000-000000000006'
+  );
   select * into v_quote
     from public.quote_checkout(
       '8f900000-0000-4000-8000-000000000002',
@@ -90,7 +97,8 @@ begin
       'pickup',
       null,
       null,
-      null
+      null,
+      v_cart.revision
     );
   if v_quote.grand_total is null or v_quote.grand_total <= 0 then
     raise exception 'FAIL: synthetic checkout quote is not payable';
@@ -107,7 +115,8 @@ begin
       'lines', v_lines,
       'idempotency_key', 'moyasar-finalize-contract-1',
       'fulfillment_type', 'pickup',
-      'payment_method_code', 'card'
+      'payment_method_code', 'card',
+      'cart_revision', v_quote.cart_revision
     ),
     'moyasar-finalize-contract-1',
     v_quote.grand_total,

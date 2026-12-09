@@ -381,14 +381,6 @@ class FakePostgrestServer {
         }
         _json(request, _cartSnapshot(userId, branch));
         return;
-      case 'replace_cart':
-        final rows = _replaceCart(userId, params);
-        _json(request, rows);
-        return;
-      case 'get_or_create_cart':
-        final branch = params['p_branch_id']?.toString() ?? '';
-        _json(request, _cartFor(userId, branch));
-        return;
       default:
         request.response.statusCode = HttpStatus.notFound;
         await request.response.close();

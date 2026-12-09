@@ -57,6 +57,7 @@ abstract class CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
+    required int expectedCartRevision,
   }) => validate(code: code, subtotal: subtotal, branchId: branchId);
 }
 
@@ -254,6 +255,7 @@ class CouponRepositoryImpl implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
+    required int expectedCartRevision,
   }) async {
     final normalized = code.trim().toUpperCase();
     if (normalized.isEmpty) {
@@ -285,6 +287,7 @@ class CouponRepositoryImpl implements CouponRepository {
                 'bundle_id': line.bundleId!.trim(),
             },
         ],
+        'p_expected_cart_revision': expectedCartRevision,
       },
     );
     return _parseValidation(client, normalized, rows);
@@ -335,6 +338,7 @@ class CouponRepositoryImpl implements CouponRepository {
       coupon: coupon,
       discount: discount,
       subtotal: validatedSubtotal ?? 0,
+      cartRevision: Db.asIntOrNull(row['cart_revision']),
     );
   }
 

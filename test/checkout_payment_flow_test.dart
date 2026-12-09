@@ -100,14 +100,15 @@ class _FakeOrdersWithQuote extends _FakeOrders
     String? deliveryZoneId,
     String? addressId,
     String? couponCode,
-    int? expectedCartRevision,
-  }) async => const CheckoutQuote(
+    required int expectedCartRevision,
+  }) async => CheckoutQuote(
     subtotal: 35,
     discountTotal: 0,
     deliveryFee: 0,
     taxTotal: 0,
     grandTotal: 35,
     currencyCode: 'SAR',
+    cartRevision: expectedCartRevision,
   );
 
   @override
@@ -123,7 +124,7 @@ class _FakeOrdersWithQuote extends _FakeOrders
     String? note,
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
-    int? expectedCartRevision,
+    required int expectedCartRevision,
   }) => placeOrder(
     branchId: branchId,
     lines: lines,
@@ -291,6 +292,7 @@ class _FakeCoupons implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
+    required int expectedCartRevision,
   }) => throw UnimplementedError();
 }
 

@@ -301,12 +301,12 @@ revoke all on function public.replace_cart(uuid, jsonb) from public, anon;
 grant execute on function public.replace_cart(uuid, jsonb) to authenticated,
   service_role;
 
--- These legacy item-level RPCs lack both a revision and an idempotency key.
--- Customer clients use replace_cart_versioned; deny old direct mutations.
-revoke execute on function public.upsert_cart_item(uuid, uuid, integer, text, uuid[], uuid),
-  public.upsert_cart_item(uuid, uuid, integer, text, uuid[]),
-  public.remove_cart_item(uuid), public.remove_all_cart_items(uuid)
-  from public, anon, authenticated;
+-- Retire the remaining public cart mutators. Internal orders.* functions stay
+-- available to server-owned flows; no Customer/Admin client calls these RPCs.
+drop function if exists public.get_or_create_cart(uuid);
+drop function if exists public.upsert_cart_item(uuid, uuid, integer, text, uuid[], uuid);
+drop function if exists public.remove_cart_item(uuid);
+drop function if exists public.remove_all_cart_items(uuid);
 
 -- Checkout quotes refresh the server cart before pricing. The current app
 -- supplies the revision it read; the same customer advisory lock spans the
@@ -478,6 +478,8 @@ declare
   v_uid uuid := auth.uid();
   v_cart_id uuid;
   v_revision bigint;
+  v_order record;
+  v_saved orders.orders%rowtype;
 begin
   if v_uid is null then
     raise exception 'authentication required' using errcode = '42501';
@@ -506,11 +508,17 @@ begin
               detail = 'checkout lines do not match the quoted cart';
     end if;
   end if;
-  return query select * from public.place_order_with_quote_unversioned(
+  select * into v_order from public.place_order_with_quote_unversioned(
     p_branch_id, p_lines, p_idempotency_key, p_fulfillment_type,
     p_expected_total, p_delivery_zone_id, p_coupon_code, p_note,
     p_address_id, p_subscription_run_id
   );
+  select * into v_saved from orders.orders where id = v_order.order_id;
+  return query select v_order.order_id, v_order.order_number,
+    v_order.subtotal, v_order.discount_total, v_order.delivery_fee,
+    v_order.tax_total, v_order.grand_total, v_order.points_earned,
+    v_order.reused_existing_order,
+    coalesce(v_saved.product_discount_total, 0);
 end;
 $fn$;
 revoke all on function public.place_order_with_quote(
@@ -729,39 +737,22 @@ begin
       perform set_config('request.jwt.claim.sub', v_user_id::text, true);
     end if;
     v_revision := nullif(v_payload->>'cart_revision', '')::bigint;
+    if v_revision is null then
+      raise exception 'cart_revision_required'
+        using errcode = '40001',
+              detail = 'payment checkout is missing its quoted cart revision';
+    end if;
 
     if nullif(v_payload->>'scheduled_pickup_at', '') is not null then
-      if v_revision is null then
-        select * into v_order from public.place_order_with_pickup_schedule(
-          (v_payload->>'branch_id')::uuid, v_payload->'lines',
-          v_payload->>'idempotency_key', v_intent.amount,
-          nullif(v_payload->>'delivery_zone_id', '')::uuid,
-          nullif(v_payload->>'coupon_code', ''), null,
-          nullif(v_payload->>'address_id', '')::uuid,
-          (v_payload->>'scheduled_pickup_at')::timestamptz,
-          nullif(v_payload->>'subscription_run_id', '')::uuid
-        );
-      else
-        select * into v_order from public.place_order_with_pickup_schedule(
-          (v_payload->>'branch_id')::uuid, v_payload->'lines',
-          v_payload->>'idempotency_key', v_intent.amount,
-          nullif(v_payload->>'delivery_zone_id', '')::uuid,
-          nullif(v_payload->>'coupon_code', ''), null,
-          nullif(v_payload->>'address_id', '')::uuid,
-          (v_payload->>'scheduled_pickup_at')::timestamptz,
-          nullif(v_payload->>'subscription_run_id', '')::uuid,
-          v_revision
-        );
-      end if;
-    elsif v_revision is null then
-      select * into v_order from public.place_order_with_quote(
+      select * into v_order from public.place_order_with_pickup_schedule(
         (v_payload->>'branch_id')::uuid, v_payload->'lines',
-        v_payload->>'idempotency_key', v_payload->>'fulfillment_type',
-        v_intent.amount,
+        v_payload->>'idempotency_key', v_intent.amount,
         nullif(v_payload->>'delivery_zone_id', '')::uuid,
         nullif(v_payload->>'coupon_code', ''), null,
         nullif(v_payload->>'address_id', '')::uuid,
-        nullif(v_payload->>'subscription_run_id', '')::uuid
+        (v_payload->>'scheduled_pickup_at')::timestamptz,
+        nullif(v_payload->>'subscription_run_id', '')::uuid,
+        v_revision
       );
     else
       select * into v_order from public.place_order_with_quote(
@@ -818,6 +809,92 @@ revoke all on function public.finalize_moyasar_checkout(uuid, uuid)
   from public, anon;
 grant execute on function public.finalize_moyasar_checkout(uuid, uuid)
   to authenticated, service_role;
+
+-- First-release clients must use versioned cart mutations and checkout. Keep
+-- legacy implementations private to their SQL callers, but remove their
+-- PostgREST execution grants and drop the unversioned whole-cart writer.
+drop function if exists public.replace_cart(uuid, jsonb);
+revoke all on function public.quote_checkout(
+  uuid, jsonb, text, uuid, text, uuid
+) from public, anon, authenticated, service_role;
+revoke all on function public.place_order_with_quote(
+  uuid, jsonb, text, text, numeric, uuid, text, text, uuid, uuid
+) from public, anon, authenticated, service_role;
+revoke all on function public.place_order_with_pickup_schedule(
+  uuid, jsonb, text, numeric, uuid, text, text, uuid, timestamptz, uuid
+) from public, anon, authenticated, service_role;
+revoke all on function public.place_order_with_lines(
+  uuid, jsonb, text, text, uuid, text, text, uuid
+) from public, anon, authenticated, service_role;
+
+-- Coupon validation used to rewrite the server cart from client lines without
+-- a version token. The revision-aware endpoint checks the locked cart before
+-- reading server-priced lines and applying the existing usage-limit rules.
+drop function if exists public.validate_coupon_for_cart(uuid, text, jsonb);
+create function public.validate_coupon_for_cart(
+  p_branch_id uuid,
+  p_code text,
+  p_lines jsonb,
+  p_expected_cart_revision bigint
+)
+returns table (
+  coupon_id uuid,
+  code text,
+  discount numeric,
+  message text,
+  cart_subtotal numeric,
+  reason_code text,
+  cart_revision bigint
+)
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  v_uid uuid := auth.uid();
+  v_cart_id uuid;
+  v_revision bigint;
+  v_subtotal numeric;
+  v_result record;
+begin
+  if v_uid is null then
+    raise exception 'authentication required' using errcode = '42501';
+  end if;
+  if p_expected_cart_revision is null then
+    raise exception 'cart_revision_required' using errcode = '40001';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_uid::text || ':cart', 0));
+  select c.id, c.revision into v_cart_id, v_revision
+    from orders.carts c where c.user_id = v_uid
+      and c.branch_id = p_branch_id and c.status = 'active' for update;
+  v_revision := coalesce(v_revision, 0);
+  if v_revision <> p_expected_cart_revision
+     or (v_cart_id is null and jsonb_array_length(p_lines) > 0)
+     or (v_cart_id is not null
+         and not orders.cart_lines_match(v_cart_id, p_lines)) then
+    raise exception 'cart_revision_conflict'
+      using errcode = '40001', detail = format(
+        'expected_revision=%s actual_revision=%s',
+        p_expected_cart_revision, v_revision);
+  end if;
+  select coalesce(round(sum(ci.line_total), 2), 0)
+    into v_subtotal
+    from orders.cart_items ci where ci.cart_id = v_cart_id;
+  perform public.enforce_customer_rate_limit('coupon_validation', 1);
+  select * into v_result from marketing.validate_coupon(
+    p_code, v_subtotal, p_branch_id
+  );
+  return query select v_result.coupon_id, v_result.code, v_result.discount,
+    v_result.message, v_subtotal, v_result.reason_code,
+    coalesce(v_revision, 0);
+end;
+$fn$;
+revoke all on function public.validate_coupon_for_cart(
+  uuid, text, jsonb, bigint
+) from public, anon;
+grant execute on function public.validate_coupon_for_cart(
+  uuid, text, jsonb, bigint
+) to authenticated, service_role;
 
 notify pgrst, 'reload schema';
 commit;

@@ -88,7 +88,6 @@ class CartCubit extends Cubit<CartState> {
   /// Key of the flag that records "the device cart still has to reach the
   /// server". It lives next to the cart itself so the two always describe the
   /// same account.
-  String get _pendingKey => '${_key}_pending';
 
   /// Identity whose lines are currently in state. Null means guest.
   ///
@@ -193,12 +192,22 @@ class CartCubit extends Cubit<CartState> {
   CartSnapshot? _serverSnapshot;
   Future<void> _persistChain = Future<void>.value();
   bool _lastPersistenceSucceeded = true;
-  bool _legacyPendingWithoutJournal = false;
 
   /// Current server version, when a versioned repository has read this branch.
   int? get serverRevision => _serverSnapshot?.revision;
-  bool get hasPendingServerChanges =>
-      _pendingMutations.isNotEmpty || _legacyPendingWithoutJournal;
+  bool get hasPendingServerChanges => _pendingMutations.isNotEmpty;
+
+  /// Records the server revision returned by a cart-scoped validation that
+  /// synchronized the same line snapshot.
+  void acceptServerRevision(int revision) {
+    final snapshot = _serverSnapshot;
+    if (snapshot == null || revision < snapshot.revision) return;
+    _serverSnapshot = CartSnapshot(
+      cartId: snapshot.cartId,
+      revision: revision,
+      lines: snapshot.lines,
+    );
+  }
 
   Future<void> load() {
     final future = _load(readServer: true);
@@ -258,45 +267,14 @@ class CartCubit extends Cubit<CartState> {
       // the new account's cart.
       if (generation != _loadGeneration) return;
       if (readServer && _canReadFromServer) {
-        // A change the server has not accepted yet is newer than anything the
-        // server can answer with, so it goes first. Let any queued write
-        // finish first so the two never reach the server out of order.
-        if (_cartRepository is VersionedCartRepository) {
-          try {
-            final snapshot = await (_cartRepository as VersionedCartRepository)
-                .fetchSnapshot(branchId: branchId!.trim());
-            _serverSnapshot = snapshot;
-            serverLines = snapshot?.lines;
-            if (_legacyPendingWithoutJournal && serverLines != null) {
-              // An old release persisted only a snapshot and boolean, so its
-              // base is unknowable. Keep it local rather than replaying stale
-              // whole-cart state over the newer server cart.
-              serverError = CartRevisionConflict(
-                -1,
-                _serverSnapshot?.revision ?? 0,
-              );
-            }
-          } catch (error) {
-            serverError = error;
-          }
-        } else if (_serverWritesEnabled && await _hasPendingSync()) {
-          _syncTimer?.cancel();
-          _syncTimer = null;
-          await _writeChain;
-          if (isClosed || generation != _loadGeneration) return;
-          try {
-            await _saveLines(serverLinesForEntries(cachedEntries));
-            await _setPendingSync(false);
-          } catch (error) {
-            serverError = error;
-          }
-        }
-        if (serverError == null && serverLines == null) {
-          try {
-            serverLines = await _cartRepository.fetchLines(branchId: branchId);
-          } catch (error) {
-            serverError = error;
-          }
+        try {
+          final snapshot = await _cartRepository.fetchSnapshot(
+            branchId: branchId!.trim(),
+          );
+          _serverSnapshot = snapshot;
+          serverLines = snapshot?.lines;
+        } catch (error) {
+          serverError = error;
         }
       }
       if (isClosed) return;
@@ -305,15 +283,7 @@ class CartCubit extends Cubit<CartState> {
 
       final entries = serverLines == null
           ? cachedEntries
-          : mergeServerLines(
-              (_legacyPendingWithoutJournal || _pendingMutations.isNotEmpty)
-                  ? _conservativeLegacyUnion(
-                      serverLines,
-                      serverLinesForEntries(cachedEntries),
-                    )
-                  : serverLines,
-              cachedEntries,
-            );
+          : mergeServerLines(serverLines, cachedEntries);
       final items = await _resolveItems(entries, catalog);
       if (isClosed) return;
       if (generation != _loadGeneration) return;
@@ -483,7 +453,6 @@ class CartCubit extends Cubit<CartState> {
               _enqueueCartMutation(preAdoptionItems, state.items);
               await _persist();
               // The merged cart has to reach the server as well.
-              await _setPendingSync(_pendingMutations.isNotEmpty);
             }
           }
         } catch (error, stackTrace) {
@@ -546,29 +515,6 @@ class CartCubit extends Cubit<CartState> {
 
   bool get _canWriteToServer => _serverWritesEnabled && _canReadFromServer;
 
-  List<CartLine> _conservativeLegacyUnion(
-    List<CartLine> server,
-    List<CartLine> local,
-  ) {
-    final merged = <String, CartLine>{
-      for (final line in server) line.identity: line,
-    };
-    for (final line in local) {
-      final current = merged[line.identity];
-      if (current == null || line.quantity > current.quantity) {
-        merged[line.identity] = CartLine(
-          productId: line.productId,
-          quantity: line.quantity,
-          note: line.note,
-          optionValueIds: line.optionValueIds,
-          unitPrice: current?.unitPrice ?? line.unitPrice,
-          bundleId: line.bundleId,
-        );
-      }
-    }
-    return merged.values.toList(growable: false);
-  }
-
   /// Points the cart at another branch.
   ///
   /// The cart belongs to the customer, not to the branch: the lines stay, only
@@ -587,9 +533,10 @@ class CartCubit extends Cubit<CartState> {
       return;
     }
     await _load(readServer: false);
-    if (_cartRepository is VersionedCartRepository && _canWriteToServer) {
-      final repository = _cartRepository as VersionedCartRepository;
-      final target = await repository.fetchSnapshot(branchId: branchId!.trim());
+    if (_canWriteToServer) {
+      final target = await _cartRepository.fetchSnapshot(
+        branchId: branchId!.trim(),
+      );
       if (target == null) return;
       final changes = cartDeltasBetween(
         target.lines,
@@ -874,16 +821,11 @@ class CartCubit extends Cubit<CartState> {
     return super.close();
   }
 
-  /// A cart change: keep the device copy and send the cart to the server.
-  ///
-  /// The device copy is written first so a change survives an app that is
-  /// killed before the server answered, and the "pending" flag records that
-  /// the server still has to catch up.
+  /// A cart change: persist its semantic operation before scheduling sync.
   void _onCartChanged({required List<CartItem> previousItems}) {
     if (!_suppressServerSync) _enqueueCartMutation(previousItems, state.items);
     unawaited(_persist());
     if (_suppressServerSync) return;
-    _setPendingSync(true);
     _scheduleServerSync();
   }
 
@@ -962,34 +904,26 @@ class CartCubit extends Cubit<CartState> {
     if (_userId != identity) return;
     if (!_canWriteToServer) return;
     try {
-      if (_cartRepository is VersionedCartRepository) {
-        await _drainVersionedMutations(identity);
-        if (_pendingMutations.isEmpty && !_legacyPendingWithoutJournal) {
-          final snapshot = _serverSnapshot;
-          if (snapshot != null && !isClosed && _userId == identity) {
-            final entries = mergeServerLines(
-              snapshot.lines,
-              _entriesForItems(state.items),
-            );
-            final products = await _resolveItems(entries, () async => {});
-            if (!isClosed && _userId == identity) {
-              emit(CartState(items: products));
-            }
+      await _drainVersionedMutations(identity);
+      if (_pendingMutations.isEmpty) {
+        final snapshot = _serverSnapshot;
+        if (snapshot != null && !isClosed && _userId == identity) {
+          final entries = mergeServerLines(
+            snapshot.lines,
+            _entriesForItems(state.items),
+          );
+          final products = await _resolveItems(entries, () async => {});
+          if (!isClosed && _userId == identity) {
+            emit(CartState(items: products));
           }
         }
-      } else {
-        await _saveLines(serverLinesForItems(state.items));
       }
       if (isClosed || _userId != identity) return;
-      await _setPendingSync(
-        _pendingMutations.isNotEmpty || _legacyPendingWithoutJournal,
-      );
       if (!isClosed && state.error != null) {
         emit(CartState(items: state.items));
       }
     } catch (error, stackTrace) {
       if (_userId != identity) return;
-      await _setPendingSync(true);
       if (!isClosed) {
         emit(CartState(items: state.items, error: AppCopy.cartSyncFailed));
         addError(error, stackTrace);
@@ -997,13 +931,8 @@ class CartCubit extends Cubit<CartState> {
     }
   }
 
-  Future<void> _saveLines(List<CartLine> lines) =>
-      _cartRepository.saveLines(branchId: branchId, lines: lines);
-
   Future<void> _drainVersionedMutations(String? identity) async {
-    final repository = _cartRepository;
-    if (repository is! VersionedCartRepository || !_serverWritesEnabled) return;
-    final versionedRepository = repository as VersionedCartRepository;
+    if (!_serverWritesEnabled) return;
     await _persistChain;
     if (!_lastPersistenceSucceeded) {
       throw StateError('Cart changes could not be saved on this device.');
@@ -1018,7 +947,7 @@ class CartCubit extends Cubit<CartState> {
         base = mutation.branchId == (branchId?.trim() ?? '')
             ? _serverSnapshot
             : null;
-        base ??= await versionedRepository.fetchSnapshot(
+        base ??= await _cartRepository.fetchSnapshot(
           branchId: mutation.branchId,
         );
         if (base == null) throw StateError('Cart snapshot is unavailable.');
@@ -1038,7 +967,7 @@ class CartCubit extends Cubit<CartState> {
       }
 
       try {
-        final accepted = await versionedRepository.replaceSnapshot(
+        final accepted = await _cartRepository.replaceSnapshot(
           branchId: mutation.branchId,
           expectedRevision: mutation.expectedRevision!,
           operationId: mutation.id,
@@ -1062,7 +991,7 @@ class CartCubit extends Cubit<CartState> {
         // A known rejected CAS did not apply the operation. Rebase only its
         // semantic deltas over a fresh server snapshot and pin the next exact
         // request before sending. Network-unknown outcomes are never rebased.
-        final fresh = await versionedRepository.fetchSnapshot(
+        final fresh = await _cartRepository.fetchSnapshot(
           branchId: mutation.branchId,
         );
         if (fresh == null) rethrow;
@@ -1347,7 +1276,6 @@ class CartCubit extends Cubit<CartState> {
                 'pending_operations': [
                   for (final operation in _pendingMutations) operation.toJson(),
                 ],
-                'legacy_conflict': _legacyPendingWithoutJournal,
               });
         completion.complete(
           await SharedPref.setValueConfirmed(key: _key, value: value),
@@ -1390,7 +1318,6 @@ class CartCubit extends Cubit<CartState> {
 
   Future<void> _restorePendingMutations(String? raw) async {
     _pendingMutations.clear();
-    _legacyPendingWithoutJournal = false;
     if (_userId == null) return;
     if (raw != null && raw.isNotEmpty) {
       final decoded = jsonDecode(raw);
@@ -1407,37 +1334,7 @@ class CartCubit extends Cubit<CartState> {
             }
           }
         }
-        _legacyPendingWithoutJournal = decoded['legacy_conflict'] == true;
       }
     }
-    final pendingFlag = await SharedPref.getValue(key: _pendingKey);
-    final oldPending =
-        pendingFlag != null && pendingFlag.isNotEmpty && pendingFlag != '0';
-    if (_pendingMutations.isEmpty && oldPending) {
-      _legacyPendingWithoutJournal = true;
-    }
-  }
-
-  /// Records that the server still has to accept the device cart.
-  Future<void> _setPendingSync(bool pending) async {
-    if (_userId == null) return;
-    try {
-      final hasPending =
-          pending ||
-          _pendingMutations.isNotEmpty ||
-          _legacyPendingWithoutJournal;
-      await SharedPref.setValue(key: _pendingKey, value: hasPending ? '1' : '');
-    } catch (_) {
-      // Best-effort: a missing flag only means one more attempt later.
-    }
-  }
-
-  Future<bool> _hasPendingSync() async {
-    if (_userId == null) return false;
-    if (_pendingMutations.isNotEmpty || _legacyPendingWithoutJournal) {
-      return true;
-    }
-    final raw = await SharedPref.getValue(key: _pendingKey);
-    return raw != null && raw.isNotEmpty && raw != '0';
   }
 }

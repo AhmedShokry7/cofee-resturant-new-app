@@ -39,9 +39,9 @@ select case when pg_get_functiondef('public.phase13_test_checkout(uuid,uuid)'::r
   ilike '%set_config(''app.phase13_test_run_id''%'
   then 'PASS' else 'FAIL: checkout identity, expiry, normal order writer, or run context missing' end as checkout_contract;
 
-select case when pg_get_functiondef('public.quote_checkout(uuid,jsonb,text,uuid,text,uuid)'::regprocedure)
-  ilike '%payments.phase13_test_checkout_context()%' and pg_get_functiondef('public.quote_checkout(uuid,jsonb,text,uuid,text,uuid)'::regprocedure)
-  ilike '%core.brands%' and pg_get_functiondef('catalog.resolve_product_base_price(uuid,uuid)'::regprocedure)
+select case when pg_get_functiondef('public.quote_checkout_unversioned(uuid,jsonb,text,uuid,text,uuid)'::regprocedure)
+  ilike '%payments.phase13_test_checkout_context()%' and pg_get_functiondef('public.quote_checkout(uuid,jsonb,text,uuid,text,uuid,bigint)'::regprocedure)
+  ilike '%p_expected_cart_revision%' and pg_get_functiondef('catalog.resolve_product_base_price(uuid,uuid)'::regprocedure)
   ilike '%payments.phase13_test_checkout_context()%' and pg_get_functiondef('catalog.resolve_product_base_price(uuid,uuid)'::regprocedure)
   ilike '%8d98c73d-43e9-484f-9dab-9a10d0513e70%'
   then 'PASS' else 'FAIL: test-only pricing path is not run/product scoped' end as pricing_scope;
