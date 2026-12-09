@@ -223,6 +223,12 @@ class CartCubit extends Cubit<CartState> {
   @visibleForTesting
   Future<void> get settled => _pendingLoad ?? Future<void>.value();
 
+  /// Completes after the currently queued local cart writes have settled.
+  ///
+  /// Cart actions update UI state synchronously and persist in the background.
+  /// Callers that must observe the device snapshot can await this barrier.
+  Future<void> get persistenceSettled => _persistChain;
+
   /// Writes the cart to the server right now instead of waiting for the
   /// debounce window to close.
   Future<void> flushServerSync() => _syncToServer();

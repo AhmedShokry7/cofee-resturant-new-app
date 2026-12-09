@@ -9,6 +9,8 @@
 - Customer client: durable cart operation journal, conflict rebase, versioned checkout quote/order submission, and profile-mode suppression of cart and marketing-event writes.
 - Admin client: avoid redundant navigation refreshes and poll requests when the user cannot see those counters.
 
+**Proposed deployment order after hosted-schema validation and explicit owner approval:** apply the two migrations in timestamp order, deploy the three listed Edge Functions, then release the Customer client that uses the versioned RPCs. This order is prepared but not authorized or executed.
+
 ## Contract and security changes
 
 Cart reads return the caller's active cart, its server revision, and its lines from one RPC. Writes use an expected revision and operation UUID. The server serializes mutations by authenticated customer, performs compare-and-swap, and records a private idempotency receipt. Explicit revision conflicts rebase semantic line deltas; transport-unknown outcomes retry the same pinned payload and operation UUID. Row triggers increment revisions for item and option mutations, including server and checkout paths.
@@ -27,7 +29,8 @@ Search still identifies authenticated callers through Auth and enforces the exis
 ## Verification evidence
 
 - Supplied PostgreSQL tools: PostgreSQL **17.12**; Supabase CLI **3.4.0**. The catalog normalization migration applied successfully. The cart migration was applied to the isolated replay database; after subsequent contract corrections, its changed SQL functions and retired-RPC drops were applied and exercised individually. Arabic normalization, cart CAS/idempotency/stale-revision, coupon read-only revision, trusted rate-limit/ACL, and Moyasar finalization SQL regressions passed.
-- Flutter focused cart-race, checkout, payment-flow, local-cart, repository-contract, and migration-contract tests: **61 passed**.
+- Flutter cart/checkout/payment regression command (`cart_sync_race_test`, `checkout_cubit_test`, `checkout_payment_flow_test`, `cart_cubit_test`, `supabase_order_repository_atomic_test`, and `migration_chain_dependency_test`): **74 passed** after adding an awaitable local-cart persistence barrier and synchronizing the persistence assertions. The initial run of those same six files exposed three tests reading SharedPreferences before queued writes finished. The earlier 61 and 63 totals were not captured with a reproducible identical command; this is the current comparable result.
+- `flutter analyze --no-pub --no-plugins` completed in 310.9 seconds with **189 analyzer diagnostics** and exit 1. The cart/checkout/payment paths showed style warnings (initializing-formals and unnecessary `!`); this is not a clean analyzer pass. The attempted narrower `dart analyze lib/features/cart` did not complete within its bounded run and was stopped.
 - Moyasar prepare-payment and saved-card Edge tests: **3 passed** with mocked transport and `--allow-env`.
 - The full historical migration replay stopped before these target migrations at unrelated migration `305_delivery_status_security_completion.sql`, whose postflight expects a legacy delivery-status RPC absent from the replay schema. The target migrations were then applied and exercised directly in the disposable database. The Moyasar SQL test used the local `phone_verified_at` column shim because replay stopped before its historical prerequisite. This is not a clean end-to-end replay of the full historical chain.
 - Supabase local status cannot start because Docker/Podman is unavailable. No hosted migration, Edge deployment, provider transaction, or business write was performed.
@@ -44,7 +47,8 @@ This is one review package, not deployment authorization. Applying either migrat
 
 ## Remaining blockers
 
-- **External:** the complete historical migration chain is blocked by the unrelated migration 305 replay postflight; the two target migrations and focused SQL contracts were validated separately. Docker-backed Supabase `db reset` remains unavailable.
+- **External:** hosted schema and migration-history reads for `webzzasosevzymftgszn` fail with CLI `401 Invalid access token`. Therefore current RPC dependencies, permissions, triggers, pending payment state, and recovery artifacts could not be verified against production. No deployment approval is requested until read-only access is restored and the exact files are validated against that schema.
+- **External:** the complete historical migration chain is blocked by the unrelated migration 305 replay postflight; the cart migration was initially applied to a disposable replay database, then later corrections were exercised individually, and the search migration applied fully. This is not a full application of the final cart migration file against the authoritative hosted baseline. Docker-backed Supabase `db reset` remains unavailable.
 - **External:** clean Customer emulator is not attached in this worktree (only the existing `emulator-5554` is visible; it will not be cleared). Sustained Flutter VM Service measurements remain uncollected.
 - **External:** authenticated Admin browser performance instrumentation is still not available; previous dashboard rendering verification is not a performance measurement.
 - **Non-critical:** the earlier ten-user run remains aborted and search remains unverified after local optimization. No scaling claim above the completed five-user stage is made.
