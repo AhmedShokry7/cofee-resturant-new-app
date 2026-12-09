@@ -114,3 +114,18 @@ Deno.test("prepare payment rejects unauthenticated requests before backend acces
     assert(backendCalls === 0, "unauthorized request must not call backend");
   });
 });
+
+Deno.test("prepare payment answers browser preflight without backend access", async () => {
+  const response = await handleRequest(new Request("https://local.test", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "http://127.0.0.1:8093",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers":
+        "apikey, authorization, content-type, x-client-info",
+    },
+  }));
+  assert(response.status === 204, "preflight should succeed without authentication");
+  assert(response.headers.get("Access-Control-Allow-Origin") === "*", "preflight must allow browser origin");
+  assert(response.headers.get("Access-Control-Allow-Methods") === "POST, OPTIONS", "preflight must allow POST");
+});

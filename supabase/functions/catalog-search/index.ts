@@ -15,6 +15,12 @@ const USER_LIMIT = 120;
 const GUEST_LIMIT = 60;
 const MAX_PAGE = 500;
 const MAX_PAGE_SIZE = 100;
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
 
 type RpcResult = { data: unknown; error: unknown };
 type RpcStore = {
@@ -48,6 +54,9 @@ export async function handleRequest(
   deps: Dependencies,
 ): Promise<Response> {
   const handlerStartedAt = performance.now();
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
   if (request.method !== "POST") {
     return json({ error: "Method not allowed" }, 405);
   }
@@ -158,7 +167,11 @@ export async function handleRequest(
   }
   return new Response(responseBody, {
     status: 200,
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    headers: {
+      ...CORS_HEADERS,
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
   });
 }
 
@@ -272,6 +285,7 @@ function json(
   return new Response(JSON.stringify(body), {
     status,
     headers: {
+      ...CORS_HEADERS,
       "Content-Type": "application/json",
       "Cache-Control": "no-store",
       ...headers,

@@ -1,6 +1,6 @@
 # Real Application Test Tracker — 2026-12-09
 
-**Worktree:** `codex/security-performance-hardening` at `a4b228f6bd8805b8be1405ee795cab449676fc63`
+**Worktree branch:** `codex/security-performance-hardening` (based on `a4b228f6bd8805b8be1405ee795cab449676fc63`)
 **Hosted target:** `webzzasosevzymftgszn`
 **Status:** Deployment authorized but stopped at read-only preflight before any hosted write because unresolved payment records depend on pre-migration checkout payloads. No hosted schema change, Edge deployment, financial transaction, customer/admin record mutation, or load stage was run.
 
@@ -12,6 +12,7 @@
 - Recovery archive exists at the private local backup path; 4,768,600 bytes, SHA-256 `60AE0DEED99F07334F1F535BB160AF576DD5FC82DCD95575CC1164034491CB77`. The archive manifest hash matches and `pg_restore --list` succeeds (4,923 entries). It contains table data, including auth and migration-history data. Full isolated restoreability remains unproven; earlier rehearsals failed on hosted-role `ADMIN OPTION` and unavailable `pg_cron`.
 - **Blocking payment dependency:** live read-only counts show 4 `pending` rows in `public.moyasar_checkout_intents`; none has a `cart_revision` in `checkout_payload` (created Nov 28–29). There are also 8 `pending` rows in `payments.payment_transactions` with no matching checkout intent (created Nov 26–28). The approved finalizer rejects a captured intent lacking a cart revision. Provider state/expiry for these rows is not verified. Deploying the approved RPC/function contract could strand a later payment completion, so no migration or function was deployed. No payment rows were changed.
 - The CLI migration-list query from the security worktree could not authenticate its database login role with the supplied CLI token. Direct read-only SQL using the existing configured DB credentials confirmed the target versions and relevant prerequisites. Project and function metadata reads through the CLI succeeded. No credentials were printed.
+- Browser checks on the existing synthetic Customer session attempted English and Arabic catalog search. Both failed before reaching search logic: the live `catalog-search` endpoint returned HTTP 405 to `OPTIONS`, and the browser reported `net::ERR_FAILED`. The same unauthenticated CORS preflight to the two approved Moyasar functions also returned HTTP 405. Local handlers had no preflight support, so the confirmed defect was fixed in all three approved function sources. CORS/preflight tests were added; final focused Deno check/lint passed for the three handlers and tests passed **18/18**. The live functions remain unchanged until the payment dependency gate is resolved.
 
 ## Completed and verified
 
@@ -21,7 +22,7 @@
 - **Customer app:** Existing synthetic Customer identity authenticated in an isolated Chrome profile. Home, live category/product content, and authenticated read flows rendered. Session survived reload. Read-only profiling mode was used; no customer/cart/order writes were sent. `get_my_cart_snapshot` returned 404 because the pending migration/RPC is not deployed, so hosted cart synchronization and checkout remain release-gated. No insecure fallback was added.
 - **Admin app:** Existing synthetic Owner and Branch Manager identities each authenticated successfully in separate isolated browser contexts (Auth token endpoint 200). Owner dashboard rendered live metrics and management navigation. Branch Manager dashboard rendered branch-scoped operational counts and omitted Owner-only Products and other management sections. No Admin mutation controls were used.
 - **Idle performance:** Before the marquee change, 3 normal 5-second Home windows showed renderer CPU 4.70–5.42 CPU-seconds per 5 seconds, GPU 1.99–2.17, frame p95 26.8 ms, 75–113 frames over 16.7 ms, and up to four long tasks. Reduced-motion samples showed renderer 0.62–0.68 and GPU 0.27–0.30 CPU-seconds per 5 seconds. A first scroll-throttle-only change did not materially help. Replacing the per-frame ticker with a lifecycle-managed 33 ms timer kept marquee motion and pause/resume behavior; three normal windows then showed renderer 2.37–3.01 (median 2.51), GPU 1.27–1.57 (median 1.38), frame p95 13.5 ms, one missed frame per window, and no long tasks. Idle windows had no repeated network requests after the initial banner image load. The focused marquee suite passed **13/13** after the final timer change. This is an isolated Chrome profile build; process-group memory varied about 1.19–1.21 GB and includes browser/GPU overhead, so it is not tab-only Flutter memory.
-- **Other focused suites:** Cart/checkout/payment suite passed **74/74** before cleanup; the focused post-cleanup subset passed **9/9**. Deno check/lint passed for `catalog-search`, `moyasar-prepare-payment`, and `moyasar-charge-saved-card`; focused Deno tests passed **14/14**.
+- **Other focused suites:** Cart/checkout/payment suite passed **74/74** before cleanup; the focused post-cleanup subset passed **9/9**. The earlier Deno function batch passed **14/14**; after adding browser CORS handling to all three approved functions, their focused suite passed **18/18** and handler check/lint passed.
 
 ## Analyzer status
 
@@ -36,6 +37,7 @@
 - `lib/features/home/presentation/views/widgets/category_marquee.dart`: replaced per-frame `AnimationController` tick updates with 33 ms timer-driven scroll updates while retaining continuous marquee behavior and existing pause/resume/reduced-motion behavior.
 - `test/home_categories_marquee_test.dart`: coverage for coalesced scroll updates; 13/13 focused tests passed.
 - `supabase/functions/_shared/moyasar.ts`, `catalog-search/index.ts`, `moyasar-prepare-payment/index.ts`, `moyasar-charge-saved-card/index.ts`: typed provider result guards and record validation; Deno checks passed.
+- The three approved Edge Functions now answer browser preflight with the required CORS headers and include CORS headers on JSON responses. Regression tests cover preflight for each endpoint and catalog search response headers; **18/18** focused tests pass.
 - `supabase/tests/moyasar_checkout_finalization_test.sql`: corrected synthetic profile fixture to actual `identity.profiles` columns.
 
 ## Remaining release gates

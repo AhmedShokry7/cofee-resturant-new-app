@@ -179,7 +179,38 @@ Deno.test("only POST requests are accepted", async () => {
   const { deps, calls } = createHarness();
   const response = await handleRequest(request({}, "GET"), deps);
   assertEquals(response.status, 405);
+  assertEquals(response.headers.get("Access-Control-Allow-Origin"), "*");
   assertEquals(calls.length, 0);
+});
+
+Deno.test("browser preflight accepts the Supabase invoke headers", async () => {
+  const { deps, calls } = createHarness();
+  const req = new Request("https://example.test/catalog-search", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "http://127.0.0.1:8093",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers":
+        "apikey, authorization, content-type, x-client-info",
+    },
+  });
+
+  const response = await handleRequest(req, deps);
+  assertEquals(response.status, 204);
+  assertEquals(response.headers.get("Access-Control-Allow-Origin"), "*");
+  assertEquals(response.headers.get("Access-Control-Allow-Methods"), "POST, OPTIONS");
+  assertEquals(
+    response.headers.get("Access-Control-Allow-Headers"),
+    "authorization, x-client-info, apikey, content-type",
+  );
+  assertEquals(calls.length, 0);
+});
+
+Deno.test("search responses include browser CORS headers", async () => {
+  const { deps } = createHarness();
+  const response = await handleRequest(request({ query: "latte" }), deps);
+  assertEquals(response.status, 200);
+  assertEquals(response.headers.get("Access-Control-Allow-Origin"), "*");
 });
 
 Deno.test("catalogue RPC errors are masked from the caller", async () => {
