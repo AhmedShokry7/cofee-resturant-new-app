@@ -334,6 +334,7 @@ class _FailedQuoteOrders extends _FakeOrders
     String? deliveryZoneId,
     String? addressId,
     String? couponCode,
+    int? expectedCartRevision,
   }) async => throw StateError('private database quote details');
 
   @override
@@ -349,6 +350,7 @@ class _FailedQuoteOrders extends _FakeOrders
     String? note,
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
+    int? expectedCartRevision,
   }) => placeOrder(
     branchId: branchId,
     lines: lines,

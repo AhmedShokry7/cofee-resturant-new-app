@@ -119,9 +119,11 @@ export async function handleRequest(req: Request): Promise<Response> {
   const zoneId = String(checkout.delivery_zone_id ?? "").trim();
   const addressId = String(checkout.address_id ?? "").trim();
   const couponCode = String(checkout.coupon_code ?? "").trim();
+  const cartRevision = Number(checkout.cart_revision);
   if (!/^[0-9a-f-]{36}$/i.test(branchId) || !Array.isArray(lines) || !lines.length ||
     lines.length > 100 || !checkoutKey || !["pickup", "delivery"].includes(fulfillmentType) ||
     !["card", "mada"].includes(methodCode) ||
+    !Number.isSafeInteger(cartRevision) || cartRevision < 0 ||
     (fulfillmentType === "delivery" && (!zoneId || !addressId))) {
     return json({ error: "Invalid checkout details" }, 400);
   }
@@ -130,12 +132,17 @@ export async function handleRequest(req: Request): Promise<Response> {
     p_branch_id: branchId,
     p_lines: lines,
     p_fulfillment_type: fulfillmentType,
-    ...(zoneId ? { p_delivery_zone_id: zoneId } : {}),
-    ...(addressId ? { p_address_id: addressId } : {}),
-    ...(couponCode ? { p_coupon_code: couponCode } : {}),
+    p_delivery_zone_id: zoneId || null,
+    p_address_id: addressId || null,
+    p_coupon_code: couponCode || null,
+    p_expected_cart_revision: cartRevision,
   });
   const quote = Array.isArray(quoteRows) ? quoteRows[0] : null;
   if (!quote) return json({ error: "Checkout quote unavailable" }, 409);
+  const quotedCartRevision = Number(quote.cart_revision);
+  if (!Number.isSafeInteger(quotedCartRevision) || quotedCartRevision < 0) {
+    return json({ error: "Checkout cart revision unavailable" }, 409);
+  }
   const methodRows = await serviceFetch(
     `/payment_methods?select=id,code,is_online,is_active&code=eq.${methodCode}&limit=1`,
   );
@@ -192,7 +199,10 @@ export async function handleRequest(req: Request): Promise<Response> {
         payment_id: paymentId,
         user_id: user.id,
         checkout_key: checkoutKey,
-        checkout_payload: checkout,
+        checkout_payload: {
+          ...checkout,
+          cart_revision: quotedCartRevision,
+        },
         amount,
         currency_code: currency,
         status: "pending",

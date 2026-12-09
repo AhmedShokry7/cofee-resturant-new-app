@@ -18,6 +18,7 @@ class RecordingCartRepository implements CartRepository {
   final List<Completer<void>> _gates = <Completer<void>>[];
   int _inFlight = 0;
   int maxConcurrentWrites = 0;
+  int fetches = 0;
 
   /// When true every write waits for [release] before answering.
   bool holdWrites = false;
@@ -31,8 +32,10 @@ class RecordingCartRepository implements CartRepository {
   }
 
   @override
-  Future<List<CartLine>?> fetchLines({String? branchId}) async =>
-      const <CartLine>[];
+  Future<List<CartLine>?> fetchLines({String? branchId}) async {
+    fetches++;
+    return const <CartLine>[];
+  }
 
   @override
   Future<void> saveLines({
@@ -69,12 +72,13 @@ void main() {
   late String identity;
   late CartCubit cubit;
 
-  CartCubit build() {
+  CartCubit build({bool serverWritesEnabled = true}) {
     final built = CartCubit(
       cartRepository: repo,
       catalogRepository: MockProductRepository(),
       branchId: 'branch-1',
       userIdProvider: () => identity,
+      serverWritesEnabled: serverWritesEnabled,
     );
     addTearDown(built.close);
     return built;
@@ -100,6 +104,21 @@ void main() {
     // The stale timer must not write the new account's empty cart.
     expect(repo.writes, isEmpty);
   });
+
+  test(
+    'read-only profiling fetches the cart but never replays pending writes',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        '${CartCubit.storageKeyFor('user-a')}_pending': '1',
+      });
+
+      cubit = build(serverWritesEnabled: false);
+      await cubit.settled;
+
+      expect(repo.fetches, 1);
+      expect(repo.writes, isEmpty);
+    },
+  );
 
   test('two cart changes never reach the server out of order', () async {
     cubit = build();

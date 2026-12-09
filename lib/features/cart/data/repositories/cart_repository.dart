@@ -1,4 +1,5 @@
 import 'package:new_coffee/features/cart/data/model/cart_line.dart';
+import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
 
 /// How much one cart may hold.
 ///
@@ -38,4 +39,20 @@ abstract class CartRepository {
   /// the previous one. A failure is reported, never swallowed, so the caller
   /// can tell the customer that the change did not reach the server.
   Future<void> saveLines({String? branchId, required List<CartLine> lines});
+}
+
+/// Versioned cart contract used by current clients. Kept separate from
+/// [CartRepository] so local/preview repositories and existing test fakes do
+/// not pretend to provide server concurrency guarantees.
+abstract interface class VersionedCartRepository {
+  Future<CartSnapshot?> fetchSnapshot({required String branchId});
+
+  /// Atomically replaces a cart only if [expectedRevision] is still current.
+  /// Repeating [operationId] with the same request is idempotent.
+  Future<CartSnapshot> replaceSnapshot({
+    required String branchId,
+    required int expectedRevision,
+    required String operationId,
+    required List<CartLine> lines,
+  });
 }

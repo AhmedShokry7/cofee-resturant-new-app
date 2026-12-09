@@ -95,6 +95,149 @@ void main() {
     expect(server.cartItems.values.single['quantity'], 2);
   });
 
+  test('two devices adding different lines preserve both changes', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final first = await device('customer.a@test.local');
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final second = await device('customer.a@test.local');
+
+    first.add(latte);
+    await first.flushServerSync();
+    second.add(
+      const ProductModel(
+        id: '2',
+        name: 'Mocha',
+        category: 'Hot Coffee',
+        description: 'd',
+        price: 40,
+        image: 'x',
+      ),
+    );
+    await second.flushServerSync();
+
+    expect(server.cartItems.values.map((row) => row['product_id']).toSet(), {
+      '2',
+      '3',
+    });
+  });
+
+  test(
+    'stale offline addition rebases without replacing newer server lines',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final first = await device('customer.a@test.local');
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final stale = await device('customer.a@test.local');
+
+      first.add(latte);
+      await first.flushServerSync();
+      stale.add(
+        const ProductModel(
+          id: '2',
+          name: 'Mocha',
+          category: 'Hot Coffee',
+          description: 'd',
+          price: 40,
+          image: 'x',
+        ),
+      );
+      server.failNextWriteWithStatus = 503;
+      await stale.flushServerSync();
+      expect(server.cartItems.values.map((row) => row['product_id']), ['3']);
+
+      await stale.flushServerSync();
+      expect(server.cartItems.values.map((row) => row['product_id']).toSet(), {
+        '2',
+        '3',
+      });
+    },
+  );
+
+  test(
+    'concurrent increments are additive after a revision conflict',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final first = await device('customer.a@test.local');
+      first.add(latte);
+      await first.flushServerSync();
+
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final second = await device('customer.a@test.local');
+      first.incrementLine(first.state.items.single.lineId);
+      await first.flushServerSync();
+      second.incrementLine(second.state.items.single.lineId);
+      await second.flushServerSync();
+
+      expect(server.cartItems.values.single['quantity'], 3);
+    },
+  );
+
+  test(
+    'stale removal preserves another device increment and additions',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final first = await device('customer.a@test.local');
+      first.add(latte);
+      await first.flushServerSync();
+
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final stale = await device('customer.a@test.local');
+      final staleLineId = stale.state.items.single.lineId;
+
+      first.incrementLine(first.state.items.single.lineId);
+      first.add(
+        const ProductModel(
+          id: '2',
+          name: 'Mocha',
+          category: 'Hot Coffee',
+          description: 'd',
+          price: 40,
+          image: 'x',
+        ),
+      );
+      await first.flushServerSync();
+
+      stale.removeLine(staleLineId);
+      await stale.flushServerSync();
+
+      final rowsByProduct = {
+        for (final row in server.cartItems.values) row['product_id']: row,
+      };
+      expect(rowsByProduct['3']?['quantity'], 1);
+      expect(rowsByProduct, contains('2'));
+    },
+  );
+
+  test('response loss after commit retries one idempotent operation', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final first = await device('customer.a@test.local');
+    server.loseNextVersionedCartResponse = true;
+
+    first.add(latte);
+    await first.flushServerSync();
+    expect(first.state.error, isNotNull);
+    expect(server.cartItems.values.single['quantity'], 1);
+
+    await first.flushServerSync();
+    expect(server.cartItems.values.single['quantity'], 1);
+    expect(first.state.error, isNull);
+  });
+
+  test('pending operation survives app restart and resolves once', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final first = await device('customer.a@test.local');
+    server.failNextWriteWithStatus = 503;
+    first.add(latte);
+    await first.flushServerSync();
+    expect(server.cartItems, isEmpty);
+    await first.close();
+
+    final restarted = await device('customer.a@test.local');
+    await restarted.flushServerSync();
+    expect(server.cartItems.values.single['quantity'], 1);
+    expect(restarted.state.items.single.quantity, 1);
+  });
+
   test('a line added on one device shows up on the other one', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final first = await device('customer.a@test.local');

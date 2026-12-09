@@ -58,10 +58,12 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     required this._paymentMethods,
     required this._deliveryZoneRepository,
     required this._orders,
+    CartCubit? cartCubit,
     this.currentUserIdProvider,
     this.branchId,
     MarketingEventRecorder? marketingEventRecorder,
   }) : _addresses = addresses,
+       _cartCubit = cartCubit,
        _marketingEvents =
            marketingEventRecorder ?? const SupabaseMarketingEventRecorder(),
        _addressBook = AddressBookEditor(repository: addresses),
@@ -75,6 +77,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   final PaymentMethodRepository _paymentMethods;
   final DeliveryZoneRepository _deliveryZoneRepository;
   final OrdersRepository _orders;
+  final CartCubit? _cartCubit;
   final String? Function()? currentUserIdProvider;
   final MarketingEventRecorder _marketingEvents;
 
@@ -195,6 +198,35 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   Future<void> refreshCheckoutQuote(List<CartItem> items) async {
     final branch = branchId?.trim() ?? '';
     final delivery = state.fulfillment.isDelivery;
+    int? cartRevision;
+    final cartCubit = _cartCubit;
+    if (cartCubit != null) {
+      try {
+        if (cartCubit.branchId?.trim() != branch) {
+          throw StateError('The cart branch does not match checkout.');
+        }
+        await cartCubit.flushServerSync();
+        if (isClosed) return;
+        if (cartCubit.hasPendingServerChanges ||
+            cartCubit.serverRevision == null) {
+          throw StateError('The cart must sync before checkout can be quoted.');
+        }
+        items = cartCubit.state.items;
+        cartRevision = cartCubit.serverRevision;
+      } catch (error, stackTrace) {
+        if (!isClosed) {
+          emit(
+            state.copyWith(
+              clearCheckoutQuote: true,
+              quoteLoading: false,
+              quoteError: _quoteFailureMarker,
+            ),
+          );
+          addError(error, stackTrace);
+        }
+        return;
+      }
+    }
     if (branch.isEmpty ||
         items.isEmpty ||
         state.isResolvingZone ||
@@ -245,8 +277,12 @@ class CheckoutCubit extends Cubit<CheckoutState> {
               deliveryZoneId: delivery ? state.selectedDeliveryZone!.id : null,
               addressId: delivery ? state.selectedAddress!.id : null,
               couponCode: state.appliedCoupon?.coupon.code,
+              expectedCartRevision: cartRevision,
             )
           : _localPreviewQuote(items);
+      if (_cartCubit != null && quote.cartRevision == null) {
+        throw StateError('A versioned cart quote is required for checkout.');
+      }
       if (isClosed || generation != _quoteGeneration) return;
       emit(
         state.copyWith(
@@ -1024,6 +1060,10 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       emit(state.copyWith(orderError: AppCopy.orderFailed));
       return false;
     }
+    if (_cartCubit != null && expectedQuote?.cartRevision == null) {
+      emit(state.copyWith(orderError: AppCopy.orderFailed));
+      return false;
+    }
     // A shopper who asked for delivery but got "unavailable" must explicitly
     // choose pickup before checkout can proceed, so the order is never silently
     // placed as a pickup they did not pick.
@@ -1121,6 +1161,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
               couponCode: orderArgs.couponCode,
               scheduledPickupAt: state.scheduledPickup,
               subscriptionRunId: _subscriptionRunId,
+              expectedCartRevision: expectedQuote!.cartRevision,
             )
           : await _orders.placeOrder(
               branchId: orderArgs.branchId,
@@ -1249,6 +1290,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       'payment_method_code':
           state.selectedPaymentMethod?.code?.trim().toLowerCase() ?? 'card',
       'expected_total': quote.grandTotal,
+      if (quote.cartRevision != null) 'cart_revision': quote.cartRevision,
       if (state.fulfillment.isDelivery)
         'delivery_zone_id': state.selectedDeliveryZone!.id,
       if (state.fulfillment.isDelivery) 'address_id': state.selectedAddress!.id,

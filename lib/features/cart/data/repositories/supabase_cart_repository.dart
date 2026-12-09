@@ -1,6 +1,7 @@
 import 'package:new_coffee/core/data/db_values.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/cart/data/model/cart_line.dart';
+import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
 import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
 import 'package:new_coffee/shared/utils/rate_limit_client.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -17,7 +18,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// checkout already uses: it replaces the whole cart atomically, re-prices
 /// every line from the catalogue and validates the option selections, and it
 /// keeps the previous cart if any line is rejected.
-class SupabaseCartRepository implements CartRepository {
+class SupabaseCartRepository
+    implements CartRepository, VersionedCartRepository {
   SupabaseCartRepository({
     SupabaseClient? client,
     Future<dynamic> Function(String name, Map<String, dynamic> params)? rpc,
@@ -166,6 +168,99 @@ class SupabaseCartRepository implements CartRepository {
     if (Db.text(row['cart_id']).isEmpty) {
       throw StateError('replace_cart returned no cart id.');
     }
+  }
+
+  @override
+  Future<CartSnapshot?> fetchSnapshot({required String branchId}) async {
+    final branch = branchId.trim();
+    if (branch.isEmpty || !_signedIn) return null;
+    final response = await _rpc('get_my_cart_snapshot', <String, dynamic>{
+      'p_branch_id': branch,
+    });
+    if (response is! List || response.isEmpty || response.first is! Map) {
+      return null;
+    }
+    return _snapshotFromRow(Db.asMap(response.first));
+  }
+
+  @override
+  Future<CartSnapshot> replaceSnapshot({
+    required String branchId,
+    required int expectedRevision,
+    required String operationId,
+    required List<CartLine> lines,
+  }) async {
+    final branch = branchId.trim();
+    if (branch.isEmpty || !_signedIn) {
+      throw StateError('A signed-in customer and branch are required.');
+    }
+    final allowed = await RateLimitClient().check('replace_cart');
+    if (!allowed) {
+      throw StateError('replace_cart rate limit exceeded. Try again later.');
+    }
+    try {
+      final response = await _rpc('replace_cart_versioned', <String, dynamic>{
+        'p_branch_id': branch,
+        'p_lines': [for (final line in lines) line.toServerPayload()],
+        'p_expected_revision': expectedRevision,
+        'p_operation_id': operationId,
+      });
+      if (response is! List || response.isEmpty || response.first is! Map) {
+        throw StateError('replace_cart_versioned returned no cart.');
+      }
+      return _snapshotFromRow(Db.asMap(response.first));
+    } on PostgrestException catch (error) {
+      if (error.code == '40001' &&
+          (error.message.contains('cart_revision_conflict') ||
+              error.details?.toString().contains('cart_revision_conflict') ==
+                  true)) {
+        final actual = int.tryParse(
+          RegExp(r'actual_revision=(\d+)')
+                  .firstMatch('${error.message} ${error.details}')
+                  ?.group(1) ??
+              '',
+        );
+        throw CartRevisionConflict(
+          expectedRevision,
+          actual ?? expectedRevision + 1,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  CartSnapshot _snapshotFromRow(Map<String, dynamic> row) {
+    final rawLines = row['lines'];
+    final lines = <CartLine>[];
+    if (rawLines is List) {
+      for (final raw in rawLines) {
+        if (raw is! Map) continue;
+        final line = Map<String, dynamic>.from(raw);
+        lines.add(
+          CartLine(
+            productId: Db.text(line['product_id']),
+            quantity: Db.asInt(line['quantity'], fallback: 1),
+            note: Db.text(line['note']),
+            optionValueIds: canonicalOptionIds(
+              (line['option_value_ids'] as List? ?? const []).map(
+                (value) => value.toString(),
+              ),
+            ),
+            unitPrice: Db.asDoubleOrNull(line['unit_price']),
+            bundleId: Db.text(line['bundle_id']).trim().isEmpty
+                ? null
+                : Db.text(line['bundle_id']).trim(),
+          ),
+        );
+      }
+    }
+    final rawCartId = Db.text(row['cart_id']);
+    final cartId = rawCartId.isEmpty ? null : rawCartId;
+    return CartSnapshot(
+      cartId: cartId,
+      revision: Db.asInt(row['revision']),
+      lines: List<CartLine>.unmodifiable(lines),
+    );
   }
 
   Future<dynamic> _rpc(String name, Map<String, dynamic> params) {

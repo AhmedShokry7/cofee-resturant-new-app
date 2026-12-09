@@ -100,6 +100,7 @@ class _FakeOrdersWithQuote extends _FakeOrders
     String? deliveryZoneId,
     String? addressId,
     String? couponCode,
+    int? expectedCartRevision,
   }) async => const CheckoutQuote(
     subtotal: 35,
     discountTotal: 0,
@@ -122,6 +123,7 @@ class _FakeOrdersWithQuote extends _FakeOrders
     String? note,
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
+    int? expectedCartRevision,
   }) => placeOrder(
     branchId: branchId,
     lines: lines,

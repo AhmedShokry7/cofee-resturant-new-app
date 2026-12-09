@@ -271,9 +271,10 @@ List<Map<String, dynamic>> mergeServerLines(
 /// The stored cart, or nothing when the payload is not a list.
 List<Map<String, dynamic>> decodeCartEntries(String raw) {
   final decoded = jsonDecode(raw);
-  if (decoded is! List) return const [];
+  final entries = decoded is Map ? decoded['entries'] : decoded;
+  if (entries is! List) return const [];
   return [
-    for (final entry in decoded)
+    for (final entry in entries)
       if (entry is Map) Map<String, dynamic>.from(entry),
   ];
 }

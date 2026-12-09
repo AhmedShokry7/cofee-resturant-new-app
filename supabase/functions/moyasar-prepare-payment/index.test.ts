@@ -20,6 +20,7 @@ function checkout() {
       fulfillment_type: "pickup",
       payment_method_code: "card",
       idempotency_key: "synthetic-checkout-key",
+      cart_revision: 0,
     },
   };
 }
@@ -47,6 +48,7 @@ async function withMocks(fetchMock: typeof fetch, run: () => Promise<void>) {
 
 Deno.test("prepare payment quotes server-side and preserves idempotent reuse", async () => {
   const serviceCalls: Array<{ path: string; method: string; body?: Record<string, unknown> }> = [];
+  const quoteCalls: Array<Record<string, unknown>> = [];
   let existing: Record<string, unknown> | null = {
     payment_id: "existing-payment",
     amount: 12.5,
@@ -59,7 +61,8 @@ Deno.test("prepare payment quotes server-side and preserves idempotent reuse", a
     if (url.pathname === "/auth/v1/user") return Response.json(user);
     if (url.pathname === "/rest/v1/rpc/quote_checkout") {
       assert(init?.headers && new Headers(init.headers).get("Authorization") === "Bearer synthetic-user-token", "quote must preserve the customer JWT");
-      return Response.json([{ grand_total: 15, currency_code: "SAR" }]);
+      quoteCalls.push(JSON.parse(String(init?.body)));
+      return Response.json([{ grand_total: 15, currency_code: "SAR", cart_revision: 1 }]);
     }
     if (url.pathname === "/rest/v1/payment_methods") {
       return Response.json([{ is_active: true, is_online: true }]);
@@ -88,6 +91,10 @@ Deno.test("prepare payment quotes server-side and preserves idempotent reuse", a
     const insert = serviceCalls.find((call) => call.method === "POST");
     assert(insert?.body?.user_id === user.id, "intent must be scoped to authenticated user");
     assert(insert?.body?.amount === 15, "intent must persist the server quote");
+    assert((insert?.body?.checkout_payload as Record<string, unknown>)?.cart_revision === 1,
+      "intent must persist the post-quote cart revision for idempotent finalization");
+    assert(quoteCalls.every((call) => call.p_expected_cart_revision === 0),
+      "quote must be conditional on the revision read by the Customer client");
     assert(typeof insert?.body?.payment_id === "string", "payment ID must be generated server-side");
   });
 });

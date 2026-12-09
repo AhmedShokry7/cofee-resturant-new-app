@@ -46,6 +46,20 @@ void main() {
     expect(calls, 0);
   });
 
+  test('read-only profiling suppresses startup and activity event writes', () async {
+    var calls = 0;
+    final recorder = SupabaseMarketingEventRecorder(
+      enabled: false,
+      isAuthenticated: () => true,
+      rpc: (_, __) async => calls++,
+    );
+
+    await recorder.record(eventType: 'app_opened');
+    await recorder.record(eventType: 'product_viewed');
+
+    expect(calls, 0);
+  });
+
   test('swallows transport errors so tracking cannot interrupt shopping', () async {
     final recorder = SupabaseMarketingEventRecorder(
       isAuthenticated: () => true,

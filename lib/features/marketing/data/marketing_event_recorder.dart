@@ -22,15 +22,20 @@ class SupabaseMarketingEventRecorder implements MarketingEventRecorder {
     Future<dynamic> Function(String, Map<String, dynamic>)? rpc,
     bool Function()? isAuthenticated,
     String Function()? eventIdFactory,
+    bool enabled = !const bool.fromEnvironment(
+      'NEW_COFFEE_READ_ONLY_PROFILE',
+    ),
   }) : _client = client,
        _rpc = rpc,
        _isAuthenticatedOverride = isAuthenticated,
-       _eventIdFactory = eventIdFactory;
+       _eventIdFactory = eventIdFactory,
+       _enabled = enabled;
 
   final SupabaseClient? _client;
   final Future<dynamic> Function(String, Map<String, dynamic>)? _rpc;
   final bool Function()? _isAuthenticatedOverride;
   final String Function()? _eventIdFactory;
+  final bool _enabled;
 
   @override
   Future<void> record({
@@ -39,6 +44,7 @@ class SupabaseMarketingEventRecorder implements MarketingEventRecorder {
     String? eventId,
     Map<String, Object?> properties = const {},
   }) async {
+    if (!_enabled) return;
     final client =
         _client ?? (SupabaseService.isReady ? SupabaseService.client : null);
     final authenticated =

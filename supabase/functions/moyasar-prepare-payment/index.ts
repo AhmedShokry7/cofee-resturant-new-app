@@ -48,10 +48,12 @@ export async function handleRequest(req: Request): Promise<Response> {
     const couponCode = String(checkout.coupon_code ?? "").trim();
     const scheduledPickupAt = String(checkout.scheduled_pickup_at ?? "").trim();
     const subscriptionRunId = String(checkout.subscription_run_id ?? "").trim();
+    const cartRevision = Number(checkout.cart_revision);
     if (!/^[0-9a-f-]{36}$/i.test(branchId) || !Array.isArray(lines) ||
       lines.length === 0 || lines.length > 100 || !idempotencyKey ||
       !["pickup", "delivery"].includes(fulfillmentType) ||
-      !["card", "mada", "stc_pay", "apple_pay", "samsung_pay"].includes(paymentMethodCode)) {
+      !["card", "mada", "stc_pay", "apple_pay", "samsung_pay"].includes(paymentMethodCode) ||
+      !Number.isSafeInteger(cartRevision) || cartRevision < 0) {
       return json({ error: "Invalid checkout details" }, 400);
     }
     if (fulfillmentType === "delivery" &&
@@ -62,12 +64,17 @@ export async function handleRequest(req: Request): Promise<Response> {
       p_branch_id: branchId,
       p_lines: lines,
       p_fulfillment_type: fulfillmentType,
-      ...(zoneId ? { p_delivery_zone_id: zoneId } : {}),
-      ...(couponCode ? { p_coupon_code: couponCode } : {}),
-      ...(addressId ? { p_address_id: addressId } : {}),
+      p_delivery_zone_id: zoneId || null,
+      p_coupon_code: couponCode || null,
+      p_address_id: addressId || null,
+      p_expected_cart_revision: cartRevision,
     });
     const quote = Array.isArray(quoteRows) ? quoteRows[0] : null;
     if (!quote) return json({ error: "Checkout quote unavailable" }, 409);
+    const quotedCartRevision = Number(quote.cart_revision);
+    if (!Number.isSafeInteger(quotedCartRevision) || quotedCartRevision < 0) {
+      return json({ error: "Checkout cart revision unavailable" }, 409);
+    }
     const methods = await serviceFetch(
       `/payment_methods?select=id,code,is_online,is_active&code=eq.${encodeURIComponent(paymentMethodCode)}&limit=1`,
     );
@@ -104,6 +111,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       fulfillment_type: fulfillmentType,
       payment_method_code: paymentMethodCode,
       idempotency_key: idempotencyKey,
+      cart_revision: quotedCartRevision,
       ...(zoneId ? { delivery_zone_id: zoneId } : {}),
       ...(addressId ? { address_id: addressId } : {}),
       ...(couponCode ? { coupon_code: couponCode } : {}),

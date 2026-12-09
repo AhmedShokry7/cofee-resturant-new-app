@@ -133,10 +133,6 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       watchOrders: widget.session.hasPermission('orders.read'),
       watchKitchen: widget.session.hasPermission('kitchen.read'),
       watchNotifications: widget.session.hasPermission('notifications.read'),
-      watchEventRequests:
-          widget.session.hasPermission('tables.read') ||
-          widget.session.hasPermission('tables.manage') ||
-          widget.session.isOwner,
     );
   }
 
@@ -209,7 +205,6 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       _searchTextController.clear();
     });
     _assistantCubit.setPageContext(id);
-    _navCubit.refresh();
   }
 
   /// يختار قسمًا بعد التأكد أن المستخدم مخوّل لرؤيته.

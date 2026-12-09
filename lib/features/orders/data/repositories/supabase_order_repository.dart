@@ -270,6 +270,7 @@ class SupabaseOrdersRepository
     String? note,
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
+    int? expectedCartRevision,
   }) => _submitOrder(
     branchId: branchId,
     lines: lines,
@@ -282,6 +283,7 @@ class SupabaseOrdersRepository
     expectedTotal: expectedTotal,
     subscriptionRunId: subscriptionRunId,
     scheduledPickupAt: scheduledPickupAt,
+    expectedCartRevision: expectedCartRevision,
   );
 
   Future<PlacedOrder> _submitOrder({
@@ -296,6 +298,7 @@ class SupabaseOrdersRepository
     double? expectedTotal,
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
+    int? expectedCartRevision,
   }) async {
     _requireUserId();
     final branch = branchId.trim();
@@ -328,21 +331,35 @@ class SupabaseOrdersRepository
       scheduledPickupAt != null
           ? 'place_order_with_pickup_schedule'
           : expectedTotal == null
-              ? 'place_order_with_lines'
-              : 'place_order_with_quote',
+          ? 'place_order_with_lines'
+          : 'place_order_with_quote',
       <String, dynamic>{
         'p_branch_id': branch,
         'p_lines': _cartLinePayload(lines),
         'p_idempotency_key': idempotencyKey,
         if (scheduledPickupAt == null) 'p_fulfillment_type': fulfillmentType,
         'p_expected_total': ?expectedTotal,
-        if (scheduledPickupAt != null)
+        if (expectedCartRevision != null) ...{
+          'p_delivery_zone_id': zoneId.isEmpty ? null : zoneId,
+          'p_address_id': addressIdValue.isEmpty ? null : addressIdValue,
+          'p_coupon_code': coupon.isEmpty ? null : coupon,
+          'p_note': orderNote.isEmpty ? null : orderNote,
+          'p_subscription_run_id': subscriptionRunId,
+          'p_scheduled_pickup_at': scheduledPickupAt?.toUtc().toIso8601String(),
+          'p_expected_cart_revision': expectedCartRevision,
+        },
+        if (scheduledPickupAt != null && expectedCartRevision == null)
           'p_scheduled_pickup_at': scheduledPickupAt.toUtc().toIso8601String(),
-        if (zoneId.isNotEmpty) 'p_delivery_zone_id': zoneId,
-        if (addressIdValue.isNotEmpty) 'p_address_id': addressIdValue,
-        if (coupon.isNotEmpty) 'p_coupon_code': coupon,
-        if (orderNote.isNotEmpty) 'p_note': orderNote,
-        if (subscriptionRunId?.trim().isNotEmpty ?? false)
+        if (zoneId.isNotEmpty && expectedCartRevision == null)
+          'p_delivery_zone_id': zoneId,
+        if (addressIdValue.isNotEmpty && expectedCartRevision == null)
+          'p_address_id': addressIdValue,
+        if (coupon.isNotEmpty && expectedCartRevision == null)
+          'p_coupon_code': coupon,
+        if (orderNote.isNotEmpty && expectedCartRevision == null)
+          'p_note': orderNote,
+        if ((subscriptionRunId?.trim().isNotEmpty ?? false) &&
+            expectedCartRevision == null)
           'p_subscription_run_id': subscriptionRunId!.trim(),
       },
     );
@@ -374,19 +391,39 @@ class SupabaseOrdersRepository
     String? deliveryZoneId,
     String? addressId,
     String? couponCode,
+    int? expectedCartRevision,
   }) async {
     _requireUserId();
-    final response = await _rpc('quote_checkout', <String, dynamic>{
+    final params = <String, dynamic>{
       'p_branch_id': branchId.trim(),
       'p_lines': _cartLinePayload(lines),
       'p_fulfillment_type': fulfillmentType,
-      if (deliveryZoneId?.trim().isNotEmpty ?? false)
-        'p_delivery_zone_id': deliveryZoneId!.trim(),
-      if (addressId?.trim().isNotEmpty ?? false)
-        'p_address_id': addressId!.trim(),
-      if (couponCode?.trim().isNotEmpty ?? false)
-        'p_coupon_code': couponCode!.trim(),
-    });
+    };
+    if (expectedCartRevision != null) {
+      params.addAll({
+        'p_delivery_zone_id': deliveryZoneId?.trim().isNotEmpty == true
+            ? deliveryZoneId!.trim()
+            : null,
+        'p_address_id': addressId?.trim().isNotEmpty == true
+            ? addressId!.trim()
+            : null,
+        'p_coupon_code': couponCode?.trim().isNotEmpty == true
+            ? couponCode!.trim()
+            : null,
+        'p_expected_cart_revision': expectedCartRevision,
+      });
+    } else {
+      if (deliveryZoneId?.trim().isNotEmpty ?? false) {
+        params['p_delivery_zone_id'] = deliveryZoneId!.trim();
+      }
+      if (addressId?.trim().isNotEmpty ?? false) {
+        params['p_address_id'] = addressId!.trim();
+      }
+      if (couponCode?.trim().isNotEmpty ?? false) {
+        params['p_coupon_code'] = couponCode!.trim();
+      }
+    }
+    final response = await _rpc('quote_checkout', params);
     if (response is! List || response.isEmpty || response.first is! Map) {
       throw StateError('quote_checkout returned no price.');
     }
@@ -399,6 +436,7 @@ class SupabaseOrdersRepository
       grandTotal: Db.asDouble(row['grand_total']),
       currencyCode: Db.text(row['currency_code']),
       productDiscountTotal: Db.asDouble(row['product_discount_total']),
+      cartRevision: int.tryParse(row['cart_revision']?.toString() ?? ''),
     );
   }
 

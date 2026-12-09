@@ -92,6 +92,7 @@ class CheckoutQuote {
     required this.grandTotal,
     required this.currencyCode,
     this.productDiscountTotal = 0,
+    this.cartRevision,
   });
 
   final double subtotal;
@@ -108,6 +109,7 @@ class CheckoutQuote {
   final double taxTotal;
   final double grandTotal;
   final String currencyCode;
+  final int? cartRevision;
 }
 
 /// Customer-facing order history.
@@ -307,6 +309,7 @@ abstract interface class CheckoutQuoteRepository {
     String? deliveryZoneId,
     String? addressId,
     String? couponCode,
+    int? expectedCartRevision,
   });
 
   Future<PlacedOrder> placeOrderWithQuote({
@@ -321,6 +324,7 @@ abstract interface class CheckoutQuoteRepository {
     String? note,
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
+    int? expectedCartRevision,
   });
 }
 

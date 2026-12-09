@@ -57,12 +57,13 @@ class AdminNavCubit extends Cubit<AdminNavCounts> {
     required bool watchOrders,
     required bool watchKitchen,
     bool watchNotifications = false,
-    bool watchEventRequests = false,
   }) {
     _timer?.cancel();
     _watchNotifications = watchNotifications;
-    _isWatching =
-        watchOrders || watchKitchen || watchNotifications || watchEventRequests;
+    // This cubit owns order, kitchen, and notification counters only. Event
+    // request pages have their own data lifecycle and must not start a timer
+    // that repeatedly fetches unrelated navigation counts.
+    _isWatching = watchOrders || watchKitchen || watchNotifications;
     if (!_isWatching) {
       unawaited(_closeFeed());
       if (state != AdminNavCounts.empty) emit(AdminNavCounts.empty);
