@@ -95,13 +95,16 @@ void main() {
       expect(glyphTheme(tester, AppIcons.mail).color, AppColor.greyColor);
     });
 
-    testWidgets('a focused field colours its own glyph', (tester) async {
+    testWidgets('a focused field keeps its glyph on the lead grey', (
+      tester,
+    ) async {
       await pumpScreen(tester, const LoginPageBody());
 
       await tester.tap(find.byType(TextField).first);
       await tester.pumpAndSettle();
 
-      expect(glyphTheme(tester, AppIcons.mail).color, AppColor.secondryColor);
+      // داخل مربع النص لا أخضر: الأيقونة بنفس الرصاصي الموحّد مركّزًا كان أم لا.
+      expect(glyphTheme(tester, AppIcons.mail).color, AppColor.greyColor);
       expect(
         glyphTheme(tester, AppIcons.password).color,
         AppColor.greyColor,

@@ -1,0 +1,39 @@
+// Deterministic carts, reviews, AI conversation, and loyalty fixture.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+const root=resolve('tools/synthetic_seed'),project='webzzasosevzymftgszn';
+const authPath=resolve(root,'.seed_auth_checkpoint.json'),statePath=resolve(root,'.seed_misc_checkpoint.json');
+if(!existsSync(authPath))throw Error('Auth checkpoint required');
+const auth=JSON.parse(readFileSync(authPath,'utf8'));
+if(auth.project!==project||Object.keys(auth.created).length!==1040)throw Error('Auth seed incomplete');
+const execute=process.argv.includes('--execute');
+if(execute&&(process.env.NEW_COFFEE_SEED_TARGET!==project||!process.env.PGPASSWORD))throw Error('Explicit target and database password required');
+const q=s=>`'${String(s).replaceAll("'","''")}'`;
+function id(scope,n){const b=Buffer.from(createHash('sha256').update(`new-coffee-v1:${scope}:${n}`).digest().subarray(0,16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;const h=b.toString('hex');return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`}
+const customer=n=>auth.created[`customer${String(n).padStart(4,'0')}@newcoffee.example`];
+const suppression=`create temporary table seed_channel_restore on commit drop as select key,value from core.app_settings where key in ('email_function_url','push_function_url');\nupdate core.app_settings set value=to_jsonb(''::text) where key in ('email_function_url','push_function_url');`;
+const restoration=`update core.app_settings a set value=h.value from seed_channel_restore h where a.key=h.key;\ndo $$ begin if exists(select 1 from seed_channel_restore h join core.app_settings a using(key) where a.value is distinct from h.value) then raise exception 'channel settings restoration failed'; end if; end $$;`;
+const phases=[];
+const carts=[];
+for(let i=0;i<250;i++){const status=i<150?'active':'abandoned',cid=id('cart',i),p=id('product',i%120),user=customer(i+1);carts.push(`insert into orders.carts(id,user_id,branch_id,status,expires_at) values ('${cid}','${user}','${id('branch',i%5)}',${q(status)},now()+interval '${status==='active'?7:-7} days') on conflict (id) do nothing;`);carts.push(`insert into orders.cart_items(id,cart_id,product_id,quantity,unit_price,line_total) select '${id('cart_item',i)}','${cid}',p.id,1,p.base_price,p.base_price from catalog.products p where p.id='${p}' on conflict (id) do nothing;`)}
+carts.push(`do $$ begin if (select count(*) from orders.carts where id='${id('cart',0)}')<>1 or (select count(*) from orders.carts where id='${id('cart',249)}')<>1 then raise exception 'cart seed failed'; end if; end $$;`);
+phases.push(['carts',carts,false]);
+const reviews=[];const reviewBodies=[['نكهة متوازنة ورائحة جميلة','Balanced flavour and lovely aroma'],['قهوة ممتازة وتحضير متقن','Excellent coffee and careful preparation'],['طعم غني يناسب الصباح','Rich taste for the morning'],['تجربة جميلة وسأطلبه مجددًا','Lovely experience; I will order again'],['جودة واضحة في كل رشفة','Quality in every sip']];
+for(let i=0;i<500;i++){const body=reviewBodies[i%5];reviews.push(`insert into engagement.product_reviews(id,product_id,user_id,order_id,rating,title_ar,title_en,body_ar,body_en,is_published,created_at) values ('${id('review',i)}','${id('product',i%120)}','${customer(i+1)}','${id('order',i)}',${3+i%3},${q('تجربة قهوة مميزة')},${q('A memorable coffee')},${q(body[0])},${q(body[1])},true,now()-interval '${i%300} days') on conflict (id) do nothing;`)}
+reviews.push(`do $$ begin if (select count(*) from engagement.product_reviews where id='${id('review',0)}')<>1 or (select count(*) from engagement.product_reviews where id='${id('review',499)}')<>1 then raise exception 'review seed failed'; end if; end $$;`);
+phases.push(['reviews',reviews,false]);
+const ai=[];const topics=[['اقتراحات الإسبريسو','هل لديكم إسبريسو مناسب للصباح؟','نعم، يمكنك تجربة الإسبريسو الكلاسيكي أو خلطة البيت.'],['القهوة المثلجة','ما أفضل مشروب بارد لديكم؟','جرّب القهوة المثلجة أو مشروب الكولد برو.'],['خيارات الحليب','هل يتوفر حليب الشوفان؟','نعم، يمكنك اختيار حليب الشوفان ضمن خيارات المشروب.'],['أوقات العمل','متى يفتح الفرع؟','راجع ساعات الفرع في صفحة الفروع قبل الزيارة.']];
+for(let i=0;i<100;i++){const t=topics[i%4],cid=id('conversation',i),user=customer(i+1),at=`now()-interval '${i*3} days'`;ai.push(`insert into ai.assistant_conversations(id,customer_id,topic,subject,started_at,last_message_at,message_count) values ('${cid}','${user}',${q(t[0])},${q(t[0])},${at},${at},2) on conflict (id) do nothing;`);for(let m=0;m<2;m++)ai.push(`insert into ai.assistant_messages(id,conversation_id,customer_id,role,text,created_at) values ('${id('assistant_message',i*2+m)}','${cid}','${user}',${q(m===0?'user':'assistant')},${q(t[m+1])},${at}) on conflict (id) do nothing;`)}
+ai.push(`do $$ begin if (select count(*) from ai.assistant_conversations where id='${id('conversation',0)}')<>1 or (select count(*) from ai.assistant_conversations where id='${id('conversation',99)}')<>1 then raise exception 'AI conversation seed failed'; end if; end $$;`);
+phases.push(['ai_conversations',ai,false]);
+for(let batch=0;batch<10;batch++){const loyalty=[];for(let j=0;j<100;j++){const i=batch*100+j,user=customer(i+1);loyalty.push(`insert into loyalty.loyalty_accounts(user_id,points_balance,lifetime_points,tier) values ('${user}',25,30,${q(i%10===0?'silver':'bronze')}) on conflict (user_id) do nothing;`);for(let k=0;k<3;k++){const pts=[10,20,-5][k],balance=[10,30,25][k];loyalty.push(`insert into loyalty.loyalty_transactions(id,user_id,points,balance_after,reason,reference_type,reference_id,note,created_at) values ('${id('loyalty_tx',i*3+k)}','${user}',${pts},${balance},${q(k<2?'earn_order':'adjustment')},${k<2?q('order'):'null'},${k<2?`'${id('order',i+k*1000)}'`:'null'},${q('Synthetic loyalty history')},now()-interval '${30-k*10} days') on conflict (id) do nothing;`)}}loyalty.push(`do $$ begin if (select count(*) from loyalty.loyalty_transactions where id='${id('loyalty_tx',batch*300)}')<>1 then raise exception 'loyalty batch failed'; end if; end $$;`);phases.push([`loyalty_${String(batch+1).padStart(2,'0')}`,loyalty,true])}
+const state=existsSync(statePath)?JSON.parse(readFileSync(statePath,'utf8')):{project,done:[]};if(state.project!==project)throw Error('Checkpoint project mismatch');
+const psql=resolve('.tmp/postgres-tools/bin/psql.exe');
+const pgHost=process.env.NEW_COFFEE_PG_HOST ?? `db.${project}.supabase.co`;
+const pgUser=process.env.NEW_COFFEE_PG_USER ?? 'postgres';
+function run(sql){const r=spawnSync(psql,['-X','-v','ON_ERROR_STOP=1','-h',pgHost,'-U',pgUser,'-d','postgres','-f','-'],{input:sql,encoding:'utf8',env:{...process.env,PGCONNECT_TIMEOUT:'15'},maxBuffer:8*1024*1024});if(r.status!==0)throw Error(`Misc phase failed: ${r.stderr.slice(0,900)}`)}
+for(const [name,statements,mask] of phases){const check=statements.at(-1).replace(/^do \$\$ begin /,'').replace(/ end \$\$;$/,'');const body=statements.slice(0,-1).join('\n');const sql=`begin;\nselect pg_advisory_xact_lock(hashtext('new-coffee-synthetic-misc-seed'));\n${mask?suppression:''}\ndo $seed$ begin\n${body}\n${check}\nend $seed$;\n${mask?restoration:''}\ncommit;\n`;writeFileSync(resolve(root,`${name}.sql`),sql);if(!execute||state.done.includes(name))continue;if(state.done.length===0)run(`do $$ begin if (select count(*) from orders.orders)<>5000 or (select count(*) from catalog.products where id in (${Array.from({length:120},(_,i)=>q(id('product',i))).join(',')}))<>120 then raise exception 'misc seed prerequisites failed'; end if; end $$;`);run(sql);state.done.push(name);writeFileSync(statePath,JSON.stringify(state,null,2))}
+console.log(execute?'Misc fixture complete':'Generated carts, reviews, AI, and loyalty phases; no hosted writes');
+

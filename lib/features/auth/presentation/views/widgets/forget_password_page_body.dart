@@ -105,7 +105,7 @@ class _ForgetPasswordPageBodyState extends State<ForgetPasswordPageBody> {
                     icon: AppIcons.mail,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.done,
-                    validator: AuthFormRules.email,
+                    validator: AuthFormRules.emailForDelivery,
                   ),
                   SizedBox(height: AuthSpacings.fieldsGap),
                   CustomBtn(

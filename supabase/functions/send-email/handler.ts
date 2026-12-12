@@ -228,13 +228,13 @@ function emailShellHtml(
     0,
     Math.min(32, Number.parseInt(design.cardRadius ?? "18") || 0),
   );
+  const appName = direction === "rtl" ? design.appNameAr : design.appNameEn;
   const logo =
     design.showLogo !== "false" && /^https:\/\//i.test(design.logoUrl ?? "")
       ? `<img src="${
         escapeAuthHtml(design.logoUrl)
-      }" alt="" width="${logoWidth}" style="max-width:100%;max-height:100px;height:auto;margin:0 auto 18px">`
+      }" alt="${escapeAuthHtml(appName)}" width="${logoWidth}" style="display:block;width:${logoWidth}px;max-width:100%;max-height:100px;height:auto;margin:0 auto 18px">`
       : "";
-  const appName = direction === "rtl" ? design.appNameAr : design.appNameEn;
   const footer = (direction === "rtl" ? design.footerAr : design.footerEn)
     .replaceAll("{{app_name}}", appName);
   const align = design.layoutStyle === "simple" ? "left" : "center";
@@ -372,6 +372,18 @@ export async function handleAuthEmailHook(
     ),
     replyTo: deps.env("EMAIL_REPLY_TO") ?? null,
   }, fetcher);
+  if (!result.ok) {
+    const providerStatus = /brevo_provider_rejected_(\d{3})/.exec(
+      result.error ?? "",
+    )?.[1];
+    console.error("auth email delivery failed", {
+      provider: "brevo",
+      status: providerStatus ??
+        (result.error === "brevo_transport_failure"
+          ? "transport_failure"
+          : "provider_error"),
+    });
+  }
   return result.ok
     ? new Response("{}", {
       status: 200,

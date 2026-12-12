@@ -53,6 +53,13 @@ class AdminSidebar extends StatelessWidget {
       'notifications',
       'eventRequests',
       'more',
+      'hrOverviewWorkspace',
+      'hrEmployeesWorkspace',
+      'hrTimeWorkspace',
+      'hrLeaveWorkspace',
+      'hrPayrollWorkspace',
+      'hrApprovalsWorkspace',
+      'hrSettingsWorkspace',
     };
     final visible = destinations
         .where((destination) => primaryIds.contains(destination.id))

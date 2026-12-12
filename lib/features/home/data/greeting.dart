@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/constant/app_images.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 
 String getGreeting(DateTime time) {
@@ -8,6 +9,12 @@ String getGreeting(DateTime time) {
 }
 
 bool isDaytime(DateTime time) => time.hour >= 6 && time.hour < 17;
+
+/// أيقونة جنب كلمة التحية تتبع كلمة التحية نفسها لا حد النهار العام:
+/// شمس مع «صباح الخير» وقمر مع «مساء الخير» (بعد الظهر والمساء)،
+/// فلا يظهر قمرٌ مع صباح ولا شمسٌ مع مساء في أي وقت.
+String greetingIconAsset(DateTime time) =>
+    time.hour < 12 ? AppImages.sun : AppImages.moon;
 
 String? firstNameOf(String? fullName) {
   final parts = (fullName ?? '')

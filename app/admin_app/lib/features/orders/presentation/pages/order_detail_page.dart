@@ -132,6 +132,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                             _controller,
                             order.refundMethod!,
                           ),
+                          onPartialRefund: () => partialRefundOrder(context, _controller),
                           onRemoveItem: (itemId) =>
                               removeOrderLine(context, _controller, itemId),
                           onAddProduct: () =>

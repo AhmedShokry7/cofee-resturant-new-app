@@ -333,7 +333,19 @@ void main() {
         (classicBalance.decoration! as BoxDecoration).borderRadius,
         BorderRadius.circular(AppRadius.r20),
       );
-      expect(classicBalance.padding, EdgeInsets.all(AppSpacing.xl));
+      // الحشو على الـ Padding الداخلي حول المحتوى (الزخارف على حدود
+      // الكارت نفسه بلا حشو)، فيُقرأ منه لا من حاوية التدرج.
+      final classicPadding = tester.widget<Padding>(
+        find.descendant(
+          of: find.byWidget(classicBalance),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Padding &&
+                widget.padding == EdgeInsets.all(AppSpacing.xl),
+          ),
+        ),
+      );
+      expect(classicPadding.padding, EdgeInsets.all(AppSpacing.xl));
       expect(
         tester.takeException(),
         isNull,
@@ -384,7 +396,17 @@ void main() {
         (modernBalance.decoration! as BoxDecoration).borderRadius,
         BorderRadius.circular(AppRadius.r20 * 1.25),
       );
-      expect(modernBalance.padding, EdgeInsets.all(AppSpacing.xl * 1.12));
+      final modernPadding = tester.widget<Padding>(
+        find.descendant(
+          of: find.byWidget(modernBalance),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Padding &&
+                widget.padding == EdgeInsets.all(AppSpacing.xl * 1.12),
+          ),
+        ),
+      );
+      expect(modernPadding.padding, EdgeInsets.all(AppSpacing.xl * 1.12));
       expect(
         tester.takeException(),
         isNull,

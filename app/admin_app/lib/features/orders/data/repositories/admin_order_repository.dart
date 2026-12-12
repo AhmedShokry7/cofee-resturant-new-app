@@ -14,6 +14,23 @@ class AdminOrderRepository implements OrderRepository {
 
   SupabaseClient get _supabase => _client ?? SupabaseService.client;
 
+  Future<void> partialMoyasarRefund(String orderId, int amountMinor, String requestId) async {
+    final response = await _supabase.functions.invoke(
+      'moyasar-partial-refund',
+      body: {
+        'order_id': orderId,
+        'amount_minor': amountMinor,
+        'request_id': requestId,
+      },
+    );
+    if (response.status < 200 || response.status >= 300 ||
+        response.data is! Map || response.data['status'] != 'partially_refunded') {
+      final errorCode = response.data is Map
+          ? response.data['error']?.toString() : null;
+      throw StateError('order_refund:${errorCode ?? 'request_failed'}');
+    }
+  }
+
   @override
   Future<List<AdminOrder>> loadOrders() async {
     final response = await AdminAvatarLinks.signTree(

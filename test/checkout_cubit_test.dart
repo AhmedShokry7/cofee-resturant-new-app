@@ -79,6 +79,7 @@ class _FakeCoupons implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
+    required int expectedCartRevision,
   }) {
     cartValidationCalls++;
     validatedCartLines = lines;
@@ -125,6 +126,7 @@ class _DeferredCoupons implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
+    required int expectedCartRevision,
   }) => validate(code: code, subtotal: subtotal, branchId: branchId);
 }
 
@@ -270,7 +272,6 @@ class _FakeOrders implements OrdersRepository {
   int placeCalls = 0;
   Completer<PlacedOrder>? pendingPlace;
 
-  @override
   Future<void> syncCart({
     required String branchId,
     required List<PlaceOrderLine> lines,
@@ -334,6 +335,7 @@ class _FailedQuoteOrders extends _FakeOrders
     String? deliveryZoneId,
     String? addressId,
     String? couponCode,
+    required int expectedCartRevision,
   }) async => throw StateError('private database quote details');
 
   @override
@@ -349,6 +351,7 @@ class _FailedQuoteOrders extends _FakeOrders
     String? note,
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
+    required int expectedCartRevision,
   }) => placeOrder(
     branchId: branchId,
     lines: lines,

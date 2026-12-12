@@ -44,7 +44,7 @@ async function withMocks(fetchMock: typeof fetch, run: () => Promise<void>) {
   }
 }
 
-function mockFetch(options: { provider?: "success" | "timeout"; paymentProvider?: "moyasar" | "pos_counter" }) {
+function mockFetch(options: { provider?: "success" | "timeout" | "already_refunded"; paymentProvider?: "moyasar" | "pos_counter"; reused?: boolean }) {
   const serviceCalls: Array<{ path: string; body?: Record<string, unknown> }> = [];
   const userRpcCalls: string[] = [];
   let providerCalls = 0;
@@ -69,14 +69,18 @@ function mockFetch(options: { provider?: "success" | "timeout"; paymentProvider?
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       serviceCalls.push({ path: url.pathname, body });
       if (url.pathname === "/rest/v1/rpc/claim_payment_refund") {
-        return Response.json({ status: "pending", refund_id: "synthetic-refund" });
+        return Response.json({ status: "pending", refund_id: "synthetic-refund", reused: options.reused ?? false });
       }
       return Response.json(null);
     }
     if (url.hostname === "api.moyasar.com") {
       providerCalls++;
-      if (options.provider === "timeout") throw new Error("synthetic timeout");
-      return Response.json({ id: "synthetic-provider-refund", status: "refunded", refunded: 1000 });
+      if (init?.method === "POST") {
+        if (options.provider === "timeout") throw new Error("synthetic timeout");
+        return Response.json({ id: "synthetic-charge", status: "refunded", refunded: 1000 });
+      }
+      return Response.json({ id: "synthetic-charge", status: options.provider === "already_refunded" ? "refunded" : "paid", amount: 1000,
+        currency: "SAR", refunded: options.provider === "already_refunded" ? 1000 : 0 });
     }
     throw new Error(`unexpected mocked request: ${url}`);
   };
@@ -95,9 +99,9 @@ Deno.test("refund handler authorizes and settles only confirmed or staff-atteste
     const response = await handler!(request());
     const body = await response.json();
     assert(response.status === 200 && body.status === "cancelled", "confirmed refund should cancel order");
-    assert(success.providerCalls === 1, "only the local provider mock should be called");
-    assert(success.serviceCalls.map((call) => call.path).join(",") === "/rest/v1/rpc/claim_payment_refund,/rest/v1/rpc/complete_payment_refund", "refund must reserve then record");
-    assert(success.userRpcCalls.join(",") === "admin_prepare_order_refund,cancel_order", "cancellation follows confirmed refund");
+    assert(success.providerCalls === 2, "refund should fetch provider state before posting");
+    assert(success.serviceCalls.map((call) => call.path).join(",") === "/rest/v1/rpc/claim_payment_refund,/rest/v1/rpc/identify_moyasar_refund,/rest/v1/rpc/mark_moyasar_refund_dispatched,/rest/v1/rpc/complete_payment_refund,/rest/v1/rpc/finalize_moyasar_refunded_order", "refund must reserve, identify, mark dispatch, record and finalize");
+    assert(success.userRpcCalls.join(",") === "admin_prepare_order_refund", "refund must require staff authorization");
   });
 
   const timeout = mockFetch({ provider: "timeout" });
@@ -108,6 +112,21 @@ Deno.test("refund handler authorizes and settles only confirmed or staff-atteste
     const completion = timeout.serviceCalls.find((call) => call.path === "/rest/v1/rpc/complete_payment_refund");
     assert(completion?.body?.p_status === "unknown", "ambiguous refund should be quarantined");
     assert(!timeout.userRpcCalls.includes("cancel_order"), "unconfirmed refund must not cancel order");
+  });
+
+  const repeated = mockFetch({ reused: true });
+  await withMocks(repeated.fetchMock, async () => {
+    const response = await handler!(request());
+    assert(response.status === 409, "reused unresolved refund must remain pending");
+    assert(repeated.providerCalls === 1, "reused refund may fetch but must not POST");
+    assert(!repeated.serviceCalls.some((call) => call.path === "/rest/v1/rpc/complete_payment_refund"), "reused unresolved refund stays unconfirmed");
+  });
+
+  const recovered = mockFetch({ provider: "already_refunded", reused: true });
+  await withMocks(recovered.fetchMock, async () => {
+    const response = await handler!(request());
+    assert(response.status === 200, "lost refund response should recover from provider cumulative amount");
+    assert(recovered.providerCalls === 1, "recovery must not issue another refund POST");
   });
 
   const counter = mockFetch({ paymentProvider: "pos_counter" });

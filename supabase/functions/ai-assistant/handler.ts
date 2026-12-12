@@ -65,6 +65,13 @@ import {
 const MAX_MESSAGES = 20;
 const MAX_CONTENT_CHARS = 4000;
 const MAX_TOTAL_CHARS = 12000;
+/** Hard byte cap on the request body, enforced while reading it: this
+ * endpoint is unauthenticated for guests, so an oversized body must be
+ * refused before it is parsed into memory. */
+const MAX_BODY_BYTES = 65536;
+/** Overall budget for the plain provider loop: 30s per provider with up
+ * to four providers could otherwise hold one request for ~120s. */
+const PLAIN_DEADLINE_MS = 45000;
 // Reasoning Flash models can exceed 15s even for short Arabic replies. The
 // app-side timeout must be longer than this or it abandons the API first.
 const REQUEST_TIMEOUT_MS = 30000;
@@ -475,11 +482,70 @@ function buildNaturalConversationInstruction(
   return instructions.join("\n");
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  headers: Record<string, string> = {},
+): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
   });
+}
+
+/**
+ * Reads and parses the request body with a hard byte cap enforced while
+ * streaming, so an unauthenticated guest cannot force an unbounded parse.
+ * Throws Error("body_too_large") past the cap, Error("invalid_json") on
+ * undecodable or malformed input.
+ */
+async function readJsonBodyCapped(req: Request): Promise<any> {
+  const declared = Number(req.headers.get("content-length") ?? 0);
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    throw new Error("body_too_large");
+  }
+  const reader = req.body?.getReader();
+  if (!reader) {
+    const text = await req.text();
+    if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
+      throw new Error("body_too_large");
+    }
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new Error("invalid_json");
+    }
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      total += value.length;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error("body_too_large");
+      }
+      chunks.push(value);
+    }
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.length;
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(merged));
+  } catch {
+    throw new Error("invalid_json");
+  }
+}
+
+/** Strips HTML tags from model text: replies are plain chat text. */
+function stripHtmlTags(text: string): string {
+  return text.replace(/<[^>]*>/g, "");
 }
 
 /**
@@ -977,6 +1043,30 @@ function readUserToken(req: Request): string | null {
   return token;
 }
 
+/**
+ * Resolves the caller with a hard timeout: the underlying auth fetch has
+ * no deadline of its own, so a hung auth service must degrade to "no
+ * user" (guest, or 401 for staff modes) instead of stalling the request.
+ */
+async function resolveUserCapped(
+  deps: AssistantDeps,
+  req: Request,
+): Promise<{ id: string } | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      deps.resolveUser(req),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("resolve_user_timeout")), 5000);
+      }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 /// The body sent to an OpenAI-compatible endpoint.
 ///
 /// The budget has to be generous: the free models that reason out loud
@@ -1113,9 +1203,13 @@ export async function createPersonalizedRecommendation(
 async function askProvider(
   provider: Provider,
   messages: Message[],
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
 ): Promise<ProviderAnswer> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(
+    () => controller.abort(),
+    Math.max(1, Math.floor(timeoutMs)),
+  );
 
   try {
     const headers: Record<string, string> = {
@@ -1601,6 +1695,7 @@ export type AssistantDeps = {
   askProvider: (
     provider: Provider,
     messages: Message[],
+    timeoutMs?: number,
   ) => Promise<ProviderAnswer>;
   askProviderTools?: typeof askProviderWithTools;
   log: (entry: Diagnostic) => void;
@@ -2210,8 +2305,11 @@ async function handleRequestInternal(
   }
   let body: any;
   try {
-    body = await req.json();
-  } catch {
+    body = await readJsonBodyCapped(req);
+  } catch (error) {
+    if (error instanceof Error && error.message === "body_too_large") {
+      return jsonResponse({ error: "Request too large" }, 413);
+    }
     return jsonResponse({ error: "Invalid JSON" }, 400);
   }
 
@@ -2219,7 +2317,7 @@ async function handleRequestInternal(
     body?.action === "test_provider_key" ||
     body?.action === "test_admin_tool_calling"
   ) {
-    const testUser = await deps.resolveUser(req);
+    const testUser = await resolveUserCapped(deps, req);
     if (!testUser || !await deps.authorizeAdminTest?.(req)) {
       return jsonResponse({ error: "Unauthorized" }, 401);
     }
@@ -2504,6 +2602,14 @@ async function handleRequestInternal(
   // Admin conversations are isolated from customer memory and web search.
   const adminAgent = body?.assistantMode === "admin_agent";
   const adminChat = body?.assistantMode === "admin_chat" || adminAgent;
+  // Client-supplied system messages are never trusted on the chat paths:
+  // only the server-built prompt may speak as system. The admin agent
+  // already filters its own (it builds its prompt server-side); customer
+  // and admin_chat messages lose any system role here, so a guest cannot
+  // override the shop persona or fake assistant history.
+  const clientMessages: Message[] = adminAgent
+    ? rawMessages
+    : rawMessages.filter((m: Message) => m.role !== "system");
   const diagnosticMode = body?.diagnosticMode === true;
   const syntheticDiagnostic = body?.syntheticDiagnostic === true;
   const syntheticScenarioKey = typeof body?.syntheticScenario === "string"
@@ -2534,7 +2640,7 @@ async function handleRequestInternal(
   const token = readUserToken(req);
   let userId: string | null = null;
   if (token) {
-    const user = await deps.resolveUser(req);
+    const user = await resolveUserCapped(deps, req);
     if (!user) {
       return jsonResponse({ error: "Unauthorized" }, 401);
     }
@@ -2584,8 +2690,15 @@ async function handleRequestInternal(
   // The memory comes before the limiter. A question the assistant already
   // knows costs the provider nothing, so it must not spend the customer's
   // hourly allowance either.
-  const questionKey = !adminChat && typeof body?.questionKey === "string"
+  const rawQuestionKey = !adminChat && typeof body?.questionKey === "string"
     ? body.questionKey.trim()
+    : "";
+  // مفتاح ذاكرة صالح فقط بطول معقول وبلا أسطر/تحكم: المفاجيح الطويلة
+  // أو العشوائية تلوث الذاكرة المشتركة وتصادماتها بلا فائدة تعلم.
+  const questionKey = rawQuestionKey.length >= 8 &&
+      rawQuestionKey.length <= 128 &&
+      !/[\u0000-\u001f\u007f]/.test(rawQuestionKey)
+    ? rawQuestionKey
     : "";
   // Whose answer this is. A reply written with one customer's memories in the
   // prompt is theirs alone: it must not be read out of the shared cache, and it
@@ -2680,6 +2793,7 @@ async function handleRequestInternal(
         ...(retryAfter === null ? {} : { retryAfterSeconds: retryAfter }),
       },
       429,
+      retryAfter === null ? {} : { "Retry-After": String(retryAfter) },
     );
   }
 
@@ -3310,7 +3424,7 @@ async function handleRequestInternal(
     const webStartedAt = performance.now();
     try {
       searched = await deps.searchWeb(
-        rawMessages,
+        clientMessages,
         channelKeySelected ? channelProvider : undefined,
       );
     } catch (error) {
@@ -3369,7 +3483,7 @@ async function handleRequestInternal(
   // gap queue. Strip common identifiers before storage; the queue is for
   // improving shop knowledge, not building customer profiles.
   if (!adminChat && body?.captureKnowledgeGap === true && userId !== null) {
-    const lastUserText = [...rawMessages]
+    const lastUserText = [...clientMessages]
       .reverse()
       .find((message: Message) => message.role === "user")?.content ?? "";
     const question = sanitizeKnowledgeGap(lastUserText);
@@ -3396,14 +3510,21 @@ async function handleRequestInternal(
 
   const failures: Array<{ provider: string; status: number }> = [];
   const configuredMessages = adminChat
-    ? rawMessages
-    : applyAdminInstructions(rawMessages, runtimeConfig);
+    ? clientMessages
+    : applyAdminInstructions(clientMessages, runtimeConfig);
   const modelMessages = adminChat
     ? configuredMessages
     : await addConversationExamples(configuredMessages);
+  const plainDeadline = Date.now() + PLAIN_DEADLINE_MS;
   for (const provider of providers) {
+    const remainingMs = plainDeadline - Date.now();
+    if (remainingMs <= 0) break;
     const providerStartedAt = performance.now();
-    const result = await deps.askProvider(provider, modelMessages);
+    const result = await deps.askProvider(
+      provider,
+      modelMessages,
+      Math.min(REQUEST_TIMEOUT_MS, remainingMs),
+    );
     if ("text" in result) {
       try {
         await deps.recordUsage?.(
@@ -3420,15 +3541,17 @@ async function handleRequestInternal(
           status: 500,
         });
       }
-      const answerText = limitAssistantReply(
-        result.text,
-        adminChat ? 0 : runtimeConfig?.max_reply_chars ?? 0,
+      const answerText = stripHtmlTags(
+        limitAssistantReply(
+          result.text,
+          adminChat ? 0 : runtimeConfig?.max_reply_chars ?? 0,
+        ),
       );
       // The answer is remembered so the next customer who asks the same
       // question gets it without a model call. A question about the
       // customer's own order is never learned: its answer goes stale.
       if (mayLearn && questionKey) {
-        const lastUser = [...rawMessages].reverse().find((m) =>
+        const lastUser = [...clientMessages].reverse().find((m) =>
           m.role === "user"
         );
         try {
@@ -3481,9 +3604,11 @@ async function handleRequestInternal(
   if (runtimeConfig?.fallback_reply?.trim()) {
     return jsonResponse(
       {
-        text: limitAssistantReply(
-          runtimeConfig.fallback_reply,
-          runtimeConfig.max_reply_chars,
+        text: stripHtmlTags(
+          limitAssistantReply(
+            runtimeConfig.fallback_reply,
+            runtimeConfig.max_reply_chars,
+          ),
         ),
         topic: "fallback",
         provider: "fallback",

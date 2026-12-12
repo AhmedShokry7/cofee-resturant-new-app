@@ -124,8 +124,8 @@ void main() {
     addTearDown(cubit.close);
     await cubit.prepareMoyasarPayment();
 
-    expect(await cubit.verifyCharge(), PaymentOutcome.failed);
-    expect(cubit.state.status, CardPaymentStatus.paymentFailed);
+    expect(await cubit.verifyCharge(), PaymentOutcome.pending);
+    expect(cubit.state.status, CardPaymentStatus.paymentPending);
   });
 
   test('double tap charges a saved card once', () async {

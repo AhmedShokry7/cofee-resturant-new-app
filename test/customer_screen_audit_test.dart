@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' as mui;
@@ -153,7 +153,7 @@ void main() {
     File('docs/design-system/route-capture-manifest.json')
       ..createSync(recursive: true)
       ..writeAsStringSync(
-        const JsonEncoder.withIndent('  ').convert({
+        '${const JsonEncoder.withIndent('  ').convert({
               'fixture': 'MyApp(previewMode: true), Supabase not initialized, empty/offline preview repositories',
               'viewports': [
                 for (final viewport in viewports)
@@ -197,8 +197,7 @@ void main() {
                 },
               ],
               'routes': routeEvidence,
-            }) +
-            '\n',
+            })}\n',
       );
     tester.view.reset();
   });

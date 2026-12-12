@@ -145,3 +145,53 @@ Deno.test("refund webhook settles a claimed checkout only after provider confirm
     }
   }
 });
+
+Deno.test("a partial-refund webhook leaves target capture to the refund ledger", async () => {
+  const names = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY",
+    "MOYASAR_WEBHOOK_SECRET_TOKEN", "MOYASAR_MODE", "MOYASAR_SECRET_KEY"];
+  const oldEnv = new Map(names.map((name) => [name, Deno.env.get(name)]));
+  const oldFetch = globalThis.fetch;
+  const paymentId = "a6fc1e70-d080-4eb7-9570-9d6e5a267b9e";
+  let finalizerCalls = 0;
+  Deno.env.set("SUPABASE_URL", "https://project.test");
+  Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-test-key");
+  Deno.env.set("MOYASAR_WEBHOOK_SECRET_TOKEN", "unit-test-token");
+  Deno.env.set("MOYASAR_MODE", "sandbox");
+  Deno.env.set("MOYASAR_SECRET_KEY", "sk_test_unit-test-secret");
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/rest/v1/moyasar_checkout_intents") return Response.json([]);
+    if (url.pathname === "/rest/v1/payment_transactions") {
+      return Response.json([{ id: "tx-fixture", order_id: "order-fixture",
+        subscription_id: null, status: "captured", amount: 10,
+        currency_code: "SAR", provider_reference: paymentId }]);
+    }
+    if (url.pathname === "/rest/v1/rpc/finalize_moyasar_target_attempt") {
+      finalizerCalls++;
+      return Response.json({ error: "should_not_run" }, { status: 503 });
+    }
+    if (url.pathname === "/rest/v1/payment_events") {
+      return new Response(null, { status: 204 });
+    }
+    if (url.hostname === "api.moyasar.com") {
+      return Response.json({ id: paymentId, amount: 1000,
+        currency: "SAR", status: "refunded", refunded: 300 });
+    }
+    throw new Error(`Unexpected fixture request: ${url}`);
+  };
+  try {
+    const response = await handleRequest(new Request("https://local.test/webhook", {
+      method: "POST", body: JSON.stringify({ type: "payment_refunded",
+        secret_token: "unit-test-token", live: false,
+        data: { id: paymentId } }),
+    }));
+    if (response.status !== 200 || finalizerCalls !== 0) {
+      throw new Error("Refund webhook incorrectly retried target capture");
+    }
+  } finally {
+    globalThis.fetch = oldFetch;
+    for (const [name, value] of oldEnv) {
+      if (value === undefined) Deno.env.delete(name); else Deno.env.set(name, value);
+    }
+  }
+});

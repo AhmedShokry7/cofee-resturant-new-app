@@ -195,9 +195,7 @@ class CustomSheetPaymentInfo {
 
   ///@nodoc
   void _nullCheckExtraPaymentInfo(){
-    if (extraPaymentInfo == null) {
-      extraPaymentInfo = {};
-    }
+    extraPaymentInfo ??= {};
   }
 
   /// API to return the country code, where merchant is operating.

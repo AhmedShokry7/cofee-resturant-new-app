@@ -182,6 +182,18 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
       try {
         await _deleteCategory(categoryId);
         deleted.add(categoryId);
+        if (isClosed) {
+          return (deleted: deleted.length, failed: failures);
+        }
+        emit(
+          state.copyWith(
+            categories: state.categories
+                .where((category) => category.id != categoryId)
+                .toList(growable: false),
+            selectedIds: state.selectedIds.difference(<String>{categoryId}),
+            isDeletingSelected: true,
+          ),
+        );
       } catch (_) {
         failures++;
       }
@@ -191,10 +203,6 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
     final current = state;
     emit(
       current.copyWith(
-        categories: current.categories
-            .where((c) => !deleted.contains(c.id))
-            .toList(growable: false),
-        selectedIds: current.selectedIds.difference(deleted),
         isDeletingSelected: false,
         clearError: true,
       ),

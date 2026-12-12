@@ -80,6 +80,9 @@ values ('$product', '$category', 'PAYFIN-$tag', 'payment-finalize-product-$tag',
 insert into inventory.branch_stock (branch_id, product_id, variant_key, quantity_on_hand, allow_negative)
 values ('$branch', '$product', '00000000-0000-0000-0000-000000000000', 10, false);
 select set_config('request.jwt.claim.sub', '$user', false);
+select * from orders.replace_customer_cart('$branch', jsonb_build_array(jsonb_build_object(
+  'product_id', '$product', 'quantity', 1, 'note', '', 'option_value_ids', '[]'::jsonb
+)));
 with checkout_lines as (
   select jsonb_build_array(jsonb_build_object(
     'product_id', '$product', 'quantity', 1, 'note', '', 'option_value_ids', '[]'::jsonb
@@ -94,6 +97,8 @@ insert into public.moyasar_checkout_intents (
 )
 select '$payment', '$user', jsonb_build_object(
          'branch_id', '$branch', 'lines', quote.lines,
+         'cart_revision', (select revision from orders.carts
+           where user_id='$user' and branch_id='$branch' and status='active'),
          'idempotency_key', '$key', 'fulfillment_type', 'pickup',
          'payment_method_code', 'card'
        ),

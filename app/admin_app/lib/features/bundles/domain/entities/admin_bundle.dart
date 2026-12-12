@@ -94,6 +94,8 @@ class AdminBundle {
     this.descriptionEn,
     this.imageUrl,
     this.bundlePrice,
+    this.periodType,
+    this.autoRenew = false,
     this.isActive = true,
     this.sortOrder = 0,
     this.startsAt,
@@ -108,6 +110,8 @@ class AdminBundle {
   final String? descriptionEn;
   final String? imageUrl;
   final double? bundlePrice;
+  final String? periodType;
+  final bool autoRenew;
   final bool isActive;
   final int sortOrder;
   final String? startsAt;
@@ -138,6 +142,9 @@ class AdminBundle {
     bool clearImageUrl = false,
     double? bundlePrice,
     bool clearBundlePrice = false,
+    String? periodType,
+    bool clearPeriodType = false,
+    bool? autoRenew,
     bool? isActive,
     int? sortOrder,
     String? startsAt,
@@ -158,6 +165,8 @@ class AdminBundle {
           : (descriptionEn ?? this.descriptionEn),
       imageUrl: clearImageUrl ? null : (imageUrl ?? this.imageUrl),
       bundlePrice: clearBundlePrice ? null : (bundlePrice ?? this.bundlePrice),
+      periodType: clearPeriodType ? null : (periodType ?? this.periodType),
+      autoRenew: autoRenew ?? this.autoRenew,
       isActive: isActive ?? this.isActive,
       sortOrder: sortOrder ?? this.sortOrder,
       startsAt: clearStartsAt ? null : (startsAt ?? this.startsAt),
@@ -185,6 +194,8 @@ class AdminBundle {
       descriptionEn: json['description_en'] as String?,
       imageUrl: json['image_url'] as String?,
       bundlePrice: (json['bundle_price'] as num?)?.toDouble(),
+      periodType: json['period_type'] as String?,
+      autoRenew: json['auto_renew'] == true,
       isActive: json['is_active'] != false,
       sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
       startsAt: json['starts_at'] as String?,
@@ -200,6 +211,8 @@ class AdminBundle {
     'description_en': descriptionEn,
     'image_url': imageUrl,
     'bundle_price': bundlePrice,
+    'period_type': periodType,
+    'auto_renew': autoRenew,
     'is_active': isActive,
     'sort_order': sortOrder,
     'starts_at': startsAt,

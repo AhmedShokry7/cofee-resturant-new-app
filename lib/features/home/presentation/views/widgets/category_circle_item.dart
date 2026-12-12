@@ -84,6 +84,10 @@ class CategoryCircleItem extends StatelessWidget {
         color: AppColor.transparent,
         child: InkWell(
           onTap: onTap,
+          // بلا حبر ضغط على الإطلاق: لا ظل دائري أسود تحت الإصبع عند
+          // اللمس، فالدائرة ثابتة المظهر في الحالتين.
+          splashColor: AppColor.transparent,
+          highlightColor: AppColor.transparent,
           // Ink that follows the shape being pressed. A square splash behind a
           // circle reads as a bug the moment anyone taps it.
           customBorder: modern ? modernShape : const CircleBorder(),
@@ -99,21 +103,25 @@ class CategoryCircleItem extends StatelessWidget {
                       ? BorderRadius.circular(AppRadius.r20)
                       : null,
                   color: AppColor.lightGreyColor,
-                  border: Border.all(
-                    color: modern ? AppColor.borderColor : AppColor.primaryRing,
-                  ),
-                  boxShadow: AppShadows.tile,
+                  border: Border.all(color: AppColor.borderColor),
                 ),
                 // The database picture when the row carries one, otherwise the
                 // icon mapped from `icon_key`. Both live in the same circle so a
-                // category without an image never renders an empty box.
+                // category without an image never renders an empty box. The
+                // picture is contained, never stretched or clipped by the
+                // circle, so the whole image stays visible inside it.
                 child: imageUrl.isEmpty
                     ? Icon(
                         category.icon,
                         size: AppSizes.px24,
                         color: AppColor.primaryColor,
                       )
-                    : DbImage(image: imageUrl, iconSize: AppSizes.px24),
+                    : DbImage(
+                        image: imageUrl,
+                        iconSize: AppSizes.px24,
+                        fit: BoxFit.contain,
+                        respectFit: true,
+                      ),
               ),
               SizedBox(height: gap),
               SizedBox(

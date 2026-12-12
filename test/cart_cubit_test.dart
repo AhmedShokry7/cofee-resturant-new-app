@@ -68,6 +68,7 @@ void main() {
       cubit.decrementLine(cubit.state.items.first.lineId);
       expect(cubit.state.items.first.quantity, 1);
 
+      await cubit.persistenceSettled;
       final prefs = await SharedPreferences.getInstance();
       final stored = jsonDecode(prefs.getString('cart_v1_guest')!) as List;
       expect(stored.first['optionValueIds'], ['a', 'b']);
@@ -93,6 +94,7 @@ void main() {
       // latest write wins, matching the server's ON CONFLICT update.
       cubit.add(product!, bundleId: 'bundle-x');
       cubit.add(product, bundleId: 'bundle-y');
+      await cubit.persistenceSettled;
 
       expect(cubit.state.items, hasLength(1));
       expect(cubit.state.items.single.quantity, 2);
@@ -109,6 +111,7 @@ void main() {
         catalogRepository: repository,
       );
       await restored.load();
+      await restored.persistenceSettled;
 
       expect(restored.state.items.single.bundleId, 'bundle-y');
       expect(restored.state.items.single.quantity, 2);
@@ -216,6 +219,7 @@ void main() {
     // The device slot is written with the same cap, so what is on screen is
     // what a restart brings back. A line accepted past the cap used to sit
     // on screen and vanish on the next launch.
+    await cubit.persistenceSettled;
     final prefs = await SharedPreferences.getInstance();
     final stored = jsonDecode(prefs.getString('cart_v1_guest')!) as List;
     expect(stored, hasLength(CartLimits.maxLines));

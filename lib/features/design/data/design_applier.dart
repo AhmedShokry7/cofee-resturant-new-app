@@ -24,21 +24,23 @@ void applyPublishedTheme(PublishedTheme theme) {
   AppColor.secondryColor =
       theme.color(ThemeColorRole.secondary) ??
       (modern ? AppColor.modernSecondary : AppColor.secondryDefault);
-  AppColor.cardSurface =
-      theme.color(ThemeColorRole.surface) ??
-      (modern ? AppColor.modernCardSurface : AppColor.cardSurfaceDefault);
-  AppColor.background =
-      theme.color(ThemeColorRole.background) ??
-      (modern ? AppColor.modernBackground : AppColor.backgroundDefault);
-  AppColor.textPrimary =
-      theme.color(ThemeColorRole.textPrimary) ??
-      (modern ? AppColor.modernTextPrimary : AppColor.textPrimaryDefault);
-  AppColor.textSecondary =
-      theme.color(ThemeColorRole.textSecondary) ??
-      (modern ? AppColor.modernTextSecondary : AppColor.textSecondaryDefault);
-  AppColor.borderColor =
-      theme.color(ThemeColorRole.border) ??
-      (modern ? AppColor.modernBorder : AppColor.borderDefault);
+  AppColor.setPublishedRoles(
+    cardSurface:
+        theme.color(ThemeColorRole.surface) ??
+        (modern ? AppColor.modernCardSurface : AppColor.cardSurfaceDefault),
+    background:
+        theme.color(ThemeColorRole.background) ??
+        (modern ? AppColor.modernBackground : AppColor.backgroundDefault),
+    textPrimary:
+        theme.color(ThemeColorRole.textPrimary) ??
+        (modern ? AppColor.modernTextPrimary : AppColor.textPrimaryDefault),
+    textSecondary:
+        theme.color(ThemeColorRole.textSecondary) ??
+        (modern ? AppColor.modernTextSecondary : AppColor.textSecondaryDefault),
+    border:
+        theme.color(ThemeColorRole.border) ??
+        (modern ? AppColor.modernBorder : AppColor.borderDefault),
+  );
   applyPreviewTheme();
 }
 

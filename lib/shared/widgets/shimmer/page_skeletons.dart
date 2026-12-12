@@ -156,9 +156,9 @@ class ProductDetailsSkeleton extends StatelessWidget {
   }
 }
 
-/// Skeleton mirroring the bundle details body: full-width [AppDimensions.bundleHeroHeight] hero radius
-/// [AppRadius.r16], title / subtitle lines, "what's inside" rows ([AppSpacing.xxxl] thumbs radius
-/// [AppRadius.r8]) and three price rows.
+/// Skeleton mirroring the bundle details body: bundle data card
+/// (title / subtitle / data rows), "what's inside" rows
+/// ([AppSpacing.xxxl] thumbs radius [AppRadius.r8]) and price rows.
 class BundleDetailsSkeleton extends StatelessWidget {
   const BundleDetailsSkeleton({super.key});
 
@@ -168,20 +168,40 @@ class BundleDetailsSkeleton extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       padding: skeletonListPadding(context),
       children: [
-        Shimmer(
-          child: ShimmerBox(
-            width: double.infinity,
-            height: AppDimensions.bundleHeroHeight,
-            borderRadius: BorderRadius.circular(AppRadius.r16),
+        Container(
+          padding: EdgeInsets.all(AppSpacing.md),
+          decoration: skeletonCardDecoration(
+            context,
+            radius: AppDimensions.cardRadius,
           ),
-        ),
-        SizedBox(height: AppSpacing.lg),
-        const Shimmer(
-          child: ShimmerLine(width: AppSizes.px200, height: AppSizes.px19),
-        ),
-        SizedBox(height: AppSpacing.xs),
-        const Shimmer(
-          child: ShimmerLine(widthFactor: 0.7, height: AppSizes.px13),
+          child: Shimmer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const ShimmerLine(width: AppSizes.px200, height: AppSizes.px19),
+                SizedBox(height: AppSpacing.xs),
+                const ShimmerLine(widthFactor: 0.7, height: AppSizes.px13),
+                SizedBox(height: AppSpacing.md),
+                for (var i = 0; i < 3; i++) ...[
+                  Row(
+                    children: [
+                      const ShimmerLine(
+                        width: AppSizes.px90,
+                        height: AppSizes.px13,
+                      ),
+                      const Spacer(),
+                      ShimmerLine(
+                        width: AppSizes.px52,
+                        height: AppSizes.px13,
+                        radius: AppRadius.r6,
+                      ),
+                    ],
+                  ),
+                  if (i < 2) SizedBox(height: AppSpacing.xs),
+                ],
+              ],
+            ),
+          ),
         ),
         SizedBox(height: AppSpacing.lg),
         const Shimmer(

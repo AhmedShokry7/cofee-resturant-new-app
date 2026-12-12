@@ -29,12 +29,22 @@ double bundleOriginalTotal(
   return total;
 }
 
+/// Uses the stored bundle price when present, and the component total for
+/// bundles whose database price is NULL (automatic pricing).
+double bundleEffectivePrice(
+  BundleModel bundle,
+  Map<String, ProductModel> productsById,
+) =>
+    bundle.price > 0 ? bundle.price : bundleOriginalTotal(bundle, productsById);
+
 /// Never negative: a bundle can legitimately be priced above its contents.
 double bundleSavings(
   BundleModel bundle,
   Map<String, ProductModel> productsById,
 ) {
-  final saving = bundleOriginalTotal(bundle, productsById) - bundle.price;
+  final saving =
+      bundleOriginalTotal(bundle, productsById) -
+      bundleEffectivePrice(bundle, productsById);
   return saving > 0 ? saving : 0;
 }
 
@@ -50,6 +60,7 @@ Map<String, double> bundleShares(
 ) {
   final products = bundleProducts(bundle, productsById);
   if (products.isEmpty) return const {};
+  final effectivePrice = bundleEffectivePrice(bundle, productsById);
   final quantities = {
     for (final component in bundle.components)
       component.productId: component.quantity,
@@ -68,9 +79,9 @@ Map<String, double> bundleShares(
     for (var i = 0; i < products.length; i++) {
       final quantity = quantities[products[i].id] ?? 1;
       if (i == products.length - 1) {
-        shares[products[i].id] = _cents(bundle.price - assigned);
+        shares[products[i].id] = _cents(effectivePrice - assigned);
       } else {
-        final share = _cents(bundle.price * quantity / totalQuantity);
+        final share = _cents(effectivePrice * quantity / totalQuantity);
         shares[products[i].id] = share;
         assigned += share;
       }
@@ -81,10 +92,10 @@ Map<String, double> bundleShares(
   var assigned = 0.0;
   for (var i = 0; i < products.length; i++) {
     if (i == products.length - 1) {
-      shares[products[i].id] = _cents(bundle.price - assigned);
+      shares[products[i].id] = _cents(effectivePrice - assigned);
     } else {
       final share = _cents(
-        bundle.price * (weights[products[i].id] ?? 0) / totalWeight,
+        effectivePrice * (weights[products[i].id] ?? 0) / totalWeight,
       );
       shares[products[i].id] = share;
       assigned += share;

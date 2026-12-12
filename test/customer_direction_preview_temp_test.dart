@@ -41,10 +41,12 @@ void main() {
     final boundary = tester.renderObject<RenderRepaintBoundary>(
       find.byKey(const Key('preview-board')),
     );
-    final image = await boundary.toImage(pixelRatio: 1);
-    final png = await image.toByteData(format: ui.ImageByteFormat.png);
-    File(_output).writeAsBytesSync(png!.buffer.asUint8List());
-    image.dispose();
+    await tester.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 1);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      File(_output).writeAsBytesSync(png!.buffer.asUint8List());
+      image.dispose();
+    });
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     tester.view.reset();

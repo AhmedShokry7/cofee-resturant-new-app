@@ -26,6 +26,28 @@ class AppColor {
   /// mutable pair, so the ring has to repaint with the runtime theme.
   static Color get primaryRing => primaryColor.withAlpha(75);
 
+  /// الذهبي الهادئ لشعار الهيدر الأخضر وأيقونة الولاء فوقه: لون واحد يعرفه
+  /// كل سطح داكن يحتاج لمسة العلامة الدافئة بلا لون خام في الشاشات.
+  static const Color brandGold = Color(0xFFC7925B);
+
+  /// التدرج الأخضر العميق للجزء العلوي من الرئيسية على ثلاث درجات:
+  /// الترويسة من [homeHeaderStart] إلى [homeHeaderMid]، وشريط البحث
+  /// من [homeHeaderMid] إلى [homeHeaderEnd]، فتبدو الكتلة كلها تدرجًا
+  /// واحدًا متواصلًا من أغمق درجة في الأعلى إلى طرف الزر الأساسي في
+  /// الأسفل، وتبقى على هوية التطبيق الحالية وتتحدث حين تتحدث.
+  static Color get homeHeaderStart =>
+      Color.lerp(primaryColor, blackDefault, 0.5)!;
+  static Color get homeHeaderMid =>
+      Color.lerp(primaryColor, blackDefault, 0.32)!;
+  static Color get homeHeaderEnd => primaryColorDeep;
+
+  /// سطح شفاف فوق الأخضر العميق (كبسولة الولاء وزر الجرس): أبيض مخفف
+  /// بلا كتابة ألفا في الشاشات.
+  static Color get onPrimarySurface => whiteColor.withAlpha(31);
+
+  /// حلقة فوق الأخضر العميق حول زر الجرس وكبسولة الولاء.
+  static Color get onPrimaryRing => whiteColor.withAlpha(64);
+
   static Color secondryColor = secondryDefault;
 
   // Neutrals
@@ -66,10 +88,10 @@ class AppColor {
   static Color textPrimary = textPrimaryDefault;
   static Color textSecondary = textSecondaryDefault;
 
-  /// Input hints follow the published secondary-text role in light mode and
-  /// the accessible dark-mode secondary role on dark surfaces.
-  static Color get inputTextColor =>
-      isDarkMode ? darkTextSecondary : textSecondary;
+  /// لون نص أي مربع نص وهينته موحّد بلون الرصاصي نفسه في التطبيق:
+  /// لون نص زراري جوجل ورقم الهاتف ([greyColor])، في النهاري والداكن معًا،
+  /// فلا يتبع دور النص الثانوي المنشور ولا يختلف هينت عن نص مكتوب.
+  static Color get inputTextColor => greyColor;
 
   /// الأصل الذي ترجع إليه الأدوار حين يلغيها مستند أو لا مستند: تُكتب مرة واحدة
   /// في هذا الملف، فلا يحفظ قارئ التصميم شاشةً ويسترجعها من ذاكرته.
@@ -81,10 +103,48 @@ class AppColor {
   static const Color textPrimaryDefault = _black;
   static const Color textSecondaryDefault = _grey;
 
+  // Keep the published light palette separate from the colours currently
+  // painted. A design refresh may arrive while dark mode is active.
+  static Color _lightBackground = backgroundDefault;
+  static Color _lightCardSurface = cardSurfaceDefault;
+  static Color _lightTextPrimary = textPrimaryDefault;
+  static Color _lightTextSecondary = textSecondaryDefault;
+  static Color _lightBorder = borderDefault;
+
+  static void setPublishedRoles({
+    required Color background,
+    required Color cardSurface,
+    required Color textPrimary,
+    required Color textSecondary,
+    required Color border,
+  }) {
+    _lightBackground = background;
+    _lightCardSurface = cardSurface;
+    _lightTextPrimary = textPrimary;
+    _lightTextSecondary = textSecondary;
+    _lightBorder = border;
+    applyModeRoles(isDarkMode);
+  }
+
+  static void setPreviewSurface(Color surface) {
+    _lightCardSurface = surface;
+    applyModeRoles(isDarkMode);
+  }
+
+  static void applyModeRoles(bool isDark) {
+    isDarkMode = isDark;
+    background = isDark ? darkBackground : _lightBackground;
+    cardSurface = isDark ? darkCard : _lightCardSurface;
+    surfaceColor = isDark ? darkSurface : surfaceDefault;
+    textPrimary = isDark ? darkText : _lightTextPrimary;
+    textSecondary = isDark ? darkTextSecondary : _lightTextSecondary;
+    borderColor = isDark ? darkBorder : _lightBorder;
+  }
+
   /// Built-in Modern preset colours. Kept in the shared semantic token file so
   /// the runtime theme applier selects roles instead of defining raw swatches.
   static const Color modernPrimary = Color(0xFF075E4B);
-  static const Color modernSecondary = Color(0xFFC7925B);
+  static const Color modernSecondary = brandGold;
   static const Color modernCardSurface = Color(0xFFFFFDF9);
   static const Color modernBackground = Color(0xFFF7F3ED);
   static const Color modernTextPrimary = Color(0xFF2E241E);

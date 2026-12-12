@@ -286,6 +286,11 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
   }) {
     final field = TextField(
       controller: controller,
+      style: TextStyle(
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppColor.darkTextSecondary
+            : AppColor.greyColor,
+      ),
       decoration: InputDecoration(labelText: label),
       keyboardType: TextInputType.numberWithOptions(decimal: decimal),
       onChanged: onChanged,
@@ -344,6 +349,11 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                 Expanded(
                   child: TextField(
                     controller: _nameAr,
+                    style: TextStyle(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColor.darkTextSecondary
+                          : AppColor.greyColor,
+                    ),
                     decoration: InputDecoration(labelText: S.zoneNameArabic),
                     textDirection: TextDirection.rtl,
                   ),
@@ -352,6 +362,11 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                 Expanded(
                   child: TextField(
                     controller: _nameEn,
+                    style: TextStyle(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColor.darkTextSecondary
+                          : AppColor.greyColor,
+                    ),
                     decoration: InputDecoration(labelText: S.zoneNameEnglish),
                   ),
                 ),
@@ -602,6 +617,11 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                 Expanded(
                   child: TextField(
                     controller: _description,
+                    style: TextStyle(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColor.darkTextSecondary
+                          : AppColor.greyColor,
+                    ),
                     decoration: InputDecoration(labelText: S.description),
                   ),
                 ),

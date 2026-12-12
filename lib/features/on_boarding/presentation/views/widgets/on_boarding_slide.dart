@@ -12,10 +12,6 @@ class OnBoardingSlide extends StatelessWidget {
 
   final OnBoardingModel slide;
 
-  /// The art is drawn to fill the slide box at this height; the copy always
-  /// stays below it, whatever the screen.
-  static const double _imageHeight = double.infinity;
-
   /// Gap between the art and the headline. The headline is the second thing
   /// the eye lands on, so it sits further away than a spacing step.
   static const double _artGap = 40;
@@ -25,20 +21,16 @@ class OnBoardingSlide extends StatelessWidget {
     return Column(
       children: [
         SizedBox(height: AppSpacing.lg),
-        // The words come first: when a slide needs more height than the box
-        // has, the art gives way instead of the copy being cut. At the design
-        // size the art was drawn for, this shortfall is a single pixel.
-        Flexible(
+        // Lay out the copy first, then let the art use only the remaining
+        // finite height. An unbounded image height breaks this flex layout.
+        Expanded(
           child: slide.image.startsWith('http')
-              ? DbImage(
-                  image: slide.image,
-                  height: double.infinity,
-                  fit: BoxFit.fill,
-                )
+              ? DbImage(image: slide.image, fit: BoxFit.fill)
               : Image.asset(
                   slide.image,
-                  height: _imageHeight,
                   fit: BoxFit.fill,
+                  errorBuilder: (context, error, stackTrace) =>
+                      const SizedBox.shrink(),
                 ),
         ),
         SizedBox(height: _artGap),

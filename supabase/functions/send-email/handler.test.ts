@@ -413,6 +413,45 @@ Deno.test("the picture is shown only when it is a public object of this project"
   assertEquals(parsed?.imageUrl, null);
 });
 
+Deno.test("the configured email logo renders with a useful fallback label", () => {
+  const html = emailHtmlOf(
+    makeNotification(),
+    "en",
+    "https://project.supabase.co/functions/v1/send-email/unsubscribe",
+    {
+      appNameAr: "غيم وسحب",
+      appNameEn: "New Coffee",
+      logoUrl: PUBLIC_IMAGE,
+      logoWidth: "160",
+      cardRadius: "18",
+      layoutStyle: "centered",
+      showLogo: "true",
+      primaryColor: "#078A75",
+      buttonColor: "#078A75",
+      otpCodeColor: "#078A75",
+      backgroundColor: "#F3F6F5",
+      surfaceColor: "#FFFFFF",
+      textColor: "#172522",
+      footerAr: "",
+      footerEn: "",
+      signupSubjectAr: "",
+      signupTitleAr: "",
+      signupBodyAr: "",
+      signupSubjectEn: "",
+      signupTitleEn: "",
+      signupBodyEn: "",
+      otpLabelAr: "",
+      otpLabelEn: "",
+    },
+  );
+  assertEquals(
+    html.includes(
+      `<img src="${PUBLIC_IMAGE}" alt="New Coffee" width="160" style="display:block;width:160px;`,
+    ),
+    true,
+  );
+});
+
 Deno.test("text written by an admin cannot open a tag in the mail", () => {
   const html = emailHtmlOf(
     makeNotification({

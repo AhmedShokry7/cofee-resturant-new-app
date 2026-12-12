@@ -9,10 +9,10 @@ String formatAmount(num value) {
   final parts = fixed.split('.');
   final whole = _groupDigits(parts.first);
   final fraction = parts.length > 1 ? parts[1] : '00';
-  return '$whole.$fraction';
+  return localizeDigits('$whole.$fraction');
 }
 
-String formatCount(int value) => _groupDigits('$value');
+String formatCount(int value) => localizeDigits(_groupDigits('$value'));
 
 /// زيادة أو خصم يُعرض فوق سعر أساس.
 ///
@@ -37,7 +37,7 @@ String formatDateTime(DateTime? value) {
   final local = value.toLocal();
   final date = '${local.year}-${_two(local.month)}-${_two(local.day)}';
   final time = '${_two(local.hour)}:${_two(local.minute)}';
-  return '$date $time';
+  return localizeDigits('$date $time');
 }
 
 String _groupDigits(String digits) {

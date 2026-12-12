@@ -98,6 +98,8 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
   List<AdminCategory> _categories = const <AdminCategory>[];
   List<AdminBundle> _bundles = const <AdminBundle>[];
   bool _loadingTargets = true;
+  bool _loadingBundles = true;
+  bool _bundlesFailed = false;
 
   /// قراءة الكتالوج رُفضت، لا أن صفوفها صفر.
   bool _targetsFailed = false;
@@ -134,6 +136,7 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
     _imageUrl = b?.imageUrl;
     _isPublished = b?.isPublished ?? true;
     _loadTargets();
+    _loadBundles();
   }
 
   Future<void> _loadTargets() async {
@@ -149,12 +152,6 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
         _categories = snapshot.categories;
         _loadingTargets = false;
       });
-      try {
-        final bundles = await AdminBundleRepository().loadBundles();
-        if (mounted) setState(() => _bundles = bundles);
-      } catch (_) {
-        // The rest of the target pickers remain usable if bundles are offline.
-      }
     } catch (_) {
       // رفض القراءة ليس «لا منتجات»: تُقال القراءة الفاشلة ويُترك للأدمن أن
       // يعيدها، وإلا حفظ بانرًا يشير إلى منتج لم يُعرض أصلًا.
@@ -162,6 +159,29 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
       setState(() {
         _loadingTargets = false;
         _targetsFailed = true;
+      });
+    }
+  }
+
+  Future<void> _loadBundles() async {
+    if (mounted) {
+      setState(() {
+        _loadingBundles = true;
+        _bundlesFailed = false;
+      });
+    }
+    try {
+      final bundles = await AdminBundleRepository().loadBundles();
+      if (!mounted) return;
+      setState(() {
+        _bundles = bundles;
+        _loadingBundles = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingBundles = false;
+        _bundlesFailed = true;
       });
     }
   }
@@ -371,66 +391,51 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ClipRRect(
+                  InkWell(
+                    onTap: _changeImage,
                     borderRadius: BorderRadius.circular(AppRadius.lg),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 220,
-                      child: _imageUrl != null && _imageUrl!.trim().isNotEmpty
-                          ? CachedNetworkImage(
-                              imageUrl: _imageUrl!,
-                              fit: BoxFit.fill,
-                              errorWidget: (_, _, _) => const ColoredBox(
-                                color: AppColor.secondaryColor,
-                                child: Icon(AppIcons.imageAdd01),
-                              ),
-                            )
-                          : const ColoredBox(
-                              color: AppColor.secondaryColor,
-                              child: Icon(AppIcons.imageAdd01),
-                            ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 220,
+                        child: _imageUrl != null && _imageUrl!.trim().isNotEmpty
+                            ? CachedNetworkImage(
+                                imageUrl: _imageUrl!,
+                                fit: BoxFit.cover,
+                                errorWidget: (_, _, _) => _imagePlaceholder(),
+                              )
+                            : _imagePlaceholder(),
+                      ),
                     ),
                   ),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Theme(
-                      data: Theme.of(context).copyWith(
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: S.changeImage,
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints.tightFor(
-                              width: 32,
-                              height: 32,
-                            ),
-                            padding: EdgeInsets.zero,
-                            iconSize: 18,
-                            onPressed: _changeImage,
-                            icon: const Icon(AppIcons.imageAdd01),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _changeImage,
+                          icon: const Icon(AppIcons.imageAdd01),
+                          label: Text(
+                            _imageUrl == null || _imageUrl!.trim().isEmpty
+                                ? S.uploadFromDevice
+                                : S.changeImage,
                           ),
-                          if (_imageUrl != null && _imageUrl!.trim().isNotEmpty)
-                            IconButton(
-                              tooltip: S.delete,
-                              visualDensity: VisualDensity.compact,
-                              constraints: const BoxConstraints.tightFor(
-                                width: 32,
-                                height: 32,
-                              ),
-                              padding: EdgeInsets.zero,
-                              iconSize: 18,
-                              onPressed: _removeImage,
-                              icon: const Icon(
-                                AppIcons.delete01,
-                                color: AppColor.errorColor,
-                              ),
-                            ),
-                        ],
+                        ),
                       ),
-                    ),
+                      if (_imageUrl != null &&
+                          _imageUrl!.trim().isNotEmpty) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        IconButton(
+                          tooltip: S.delete,
+                          onPressed: _removeImage,
+                          icon: const Icon(
+                            AppIcons.delete01,
+                            color: AppColor.errorColor,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ),
@@ -580,23 +585,7 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
                       ),
                   ],
                 ),
-              if (_targetTypeController.text == 'bundle')
-                _targetPicker(
-                  label: S.targetBundle,
-                  emptyLabel: S.noBundlesFound,
-                  failedLabel: S.noBundlesFound,
-                  items: [
-                    for (final bundle in _bundles.where(
-                      (item) => item.isActive,
-                    ))
-                      DropdownMenuItem(
-                        value: bundle.id,
-                        child: Text(
-                          bundle.nameFor(AppLocale.instance.language),
-                        ),
-                      ),
-                  ],
-                ),
+              if (_targetTypeController.text == 'bundle') _bundlePicker(),
               if (_targetTypeController.text == 'url') ...[
                 const SizedBox(height: AppSpacing.md),
                 TextField(
@@ -643,6 +632,64 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
                 )
               : Text(S.save),
         ),
+      ],
+    );
+  }
+
+  Widget _imagePlaceholder() => ColoredBox(
+    color: AppColor.secondaryColor,
+    child: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(AppIcons.imageAdd01, size: 32),
+          const SizedBox(height: AppSpacing.sm),
+          Text(S.uploadFromDevice),
+        ],
+      ),
+    ),
+  );
+
+  Widget _bundlePicker() {
+    if (_loadingBundles) {
+      return const Padding(
+        padding: EdgeInsets.all(AppSpacing.md),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_bundlesFailed || _bundles.isEmpty) {
+      final message = _bundlesFailed
+          ? (AppLocale.instance.isArabic
+                ? '\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0628\u0627\u0642\u0627\u062a'
+                : 'Could not load bundles')
+          : S.noBundlesFound;
+      return Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${S.targetBundle}: $message',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: _bundlesFailed
+                    ? AppColor.errorColor
+                    : AppColor.greyColor,
+              ),
+            ),
+          ),
+          if (_bundlesFailed)
+            TextButton(onPressed: _loadBundles, child: Text(S.retry)),
+        ],
+      );
+    }
+    return _targetPicker(
+      label: S.targetBundle,
+      emptyLabel: S.noBundlesFound,
+      failedLabel: S.noBundlesFound,
+      items: [
+        for (final bundle in _bundles)
+          DropdownMenuItem(
+            value: bundle.id,
+            child: Text(bundle.nameFor(AppLocale.instance.language)),
+          ),
       ],
     );
   }

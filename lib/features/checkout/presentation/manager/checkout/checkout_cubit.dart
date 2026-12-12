@@ -58,6 +58,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     required this._paymentMethods,
     required this._deliveryZoneRepository,
     required this._orders,
+    this._cartCubit,
     this.currentUserIdProvider,
     this.branchId,
     MarketingEventRecorder? marketingEventRecorder,
@@ -75,6 +76,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   final PaymentMethodRepository _paymentMethods;
   final DeliveryZoneRepository _deliveryZoneRepository;
   final OrdersRepository _orders;
+  final CartCubit? _cartCubit;
   final String? Function()? currentUserIdProvider;
   final MarketingEventRecorder _marketingEvents;
 
@@ -195,6 +197,35 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   Future<void> refreshCheckoutQuote(List<CartItem> items) async {
     final branch = branchId?.trim() ?? '';
     final delivery = state.fulfillment.isDelivery;
+    int? cartRevision;
+    final cartCubit = _cartCubit;
+    if (cartCubit != null) {
+      try {
+        if (cartCubit.branchId?.trim() != branch) {
+          throw StateError('The cart branch does not match checkout.');
+        }
+        await cartCubit.flushServerSync();
+        if (isClosed) return;
+        if (cartCubit.hasPendingServerChanges ||
+            cartCubit.serverRevision == null) {
+          throw StateError('The cart must sync before checkout can be quoted.');
+        }
+        items = cartCubit.state.items;
+        cartRevision = cartCubit.serverRevision;
+      } catch (error, stackTrace) {
+        if (!isClosed) {
+          emit(
+            state.copyWith(
+              clearCheckoutQuote: true,
+              quoteLoading: false,
+              quoteError: _quoteFailureMarker,
+            ),
+          );
+          addError(error, stackTrace);
+        }
+        return;
+      }
+    }
     if (branch.isEmpty ||
         items.isEmpty ||
         state.isResolvingZone ||
@@ -245,8 +276,12 @@ class CheckoutCubit extends Cubit<CheckoutState> {
               deliveryZoneId: delivery ? state.selectedDeliveryZone!.id : null,
               addressId: delivery ? state.selectedAddress!.id : null,
               couponCode: state.appliedCoupon?.coupon.code,
+              expectedCartRevision: cartRevision ?? 0,
             )
           : _localPreviewQuote(items);
+      if (_orders is CheckoutQuoteRepository && quote.cartRevision == null) {
+        throw StateError('A versioned cart quote is required for checkout.');
+      }
       if (isClosed || generation != _quoteGeneration) return;
       emit(
         state.copyWith(
@@ -828,11 +863,9 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// Returns false when the code is unknown, expired, below minimum spend, over
   /// a usage limit or outside the cart's scope.
   ///
-  /// The device cart is mirrored to the server cart first, because the server
-  /// decides the discount from ITS snapshot of the cart (product/category
-  /// scope). The numeric discount then comes from the response, never from a
-  /// client recomputation, so the shown figure is the amount that will be
-  /// charged.
+  /// Coupon validation requires the current server cart revision and reads
+  /// server-priced lines. The numeric discount comes from the response, never
+  /// from a client recomputation, so the shown figure is the amount charged.
   Future<bool> applyCoupon(String code, {required List<CartItem> items}) async {
     final normalized = code.trim();
     if (normalized.isEmpty || isClosed) return false;
@@ -841,6 +874,18 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     _latestCartSignature = signature;
     final subtotal = items.fold<double>(0, (sum, item) => sum + item.total);
     try {
+      final cartCubit = _cartCubit;
+      int? expectedCartRevision;
+      if (cartCubit != null) {
+        await cartCubit.flushServerSync();
+        if (cartCubit.hasPendingServerChanges ||
+            cartCubit.serverRevision == null) {
+          throw StateError(
+            'Cart must be synchronized before coupon validation.',
+          );
+        }
+        expectedCartRevision = cartCubit.serverRevision;
+      }
       final branch = branchId?.trim() ?? '';
       if (branch.isEmpty) return false;
       final validated = await _coupons.validateForCart(
@@ -848,7 +893,14 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         subtotal: subtotal,
         branchId: branch,
         lines: _lines(items),
+        expectedCartRevision: expectedCartRevision ?? 0,
       );
+      if (expectedCartRevision != null && validated.cartRevision == null) {
+        throw StateError('Coupon validation did not return a cart revision.');
+      }
+      if (expectedCartRevision != null && validated.cartRevision != null) {
+        cartCubit!.acceptServerRevision(validated.cartRevision!);
+      }
       if (isClosed || generation != _couponGeneration) return false;
       // The cart changed while the server was answering: the approval is for a
       // cart the shopper no longer has, so it is not applied.
@@ -1024,6 +1076,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       emit(state.copyWith(orderError: AppCopy.orderFailed));
       return false;
     }
+    if (_orders is CheckoutQuoteRepository &&
+        expectedQuote?.cartRevision == null) {
+      emit(state.copyWith(orderError: AppCopy.orderFailed));
+      return false;
+    }
     // A shopper who asked for delivery but got "unavailable" must explicitly
     // choose pickup before checkout can proceed, so the order is never silently
     // placed as a pickup they did not pick.
@@ -1121,6 +1178,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
               couponCode: orderArgs.couponCode,
               scheduledPickupAt: state.scheduledPickup,
               subscriptionRunId: _subscriptionRunId,
+              expectedCartRevision: expectedQuote.cartRevision!,
             )
           : await _orders.placeOrder(
               branchId: orderArgs.branchId,
@@ -1249,6 +1307,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       'payment_method_code':
           state.selectedPaymentMethod?.code?.trim().toLowerCase() ?? 'card',
       'expected_total': quote.grandTotal,
+      if (quote.cartRevision != null) 'cart_revision': quote.cartRevision,
       if (state.fulfillment.isDelivery)
         'delivery_zone_id': state.selectedDeliveryZone!.id,
       if (state.fulfillment.isDelivery) 'address_id': state.selectedAddress!.id,

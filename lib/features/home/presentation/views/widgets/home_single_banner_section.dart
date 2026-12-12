@@ -32,7 +32,10 @@ class HomeSingleBannerSection extends StatelessWidget {
     final banner = context.watch<HomeCubit>().state.promoBannerAt(bannerIndex);
     if (banner == null) return const SizedBox.shrink();
     return SizedBox(
-      height: height ?? AppDimensions.homeBannerHeight,
+      // سقف ارتفاع التطبيق نفسه كما في بانر الكاروسيل أعلاه.
+      height: (height ?? AppDimensions.homeBannerHeight)
+          .clamp(AppSpacing.none, AppDimensions.homeBannerHeight)
+          .toDouble(),
       child: Semantics(
         link: true,
         label: banner.title,

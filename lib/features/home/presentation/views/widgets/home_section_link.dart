@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/shared/widgets/drawn_underline_text.dart';
 
-/// Bordered action link used at the end of home section headings.
+/// رابطة إجراء في نهاية عناوين أقسام الرئيسية: بلا أي حدّ خارجي،
+/// والخط تحت النص هو ما يحمل دلالة الرابطة بصريًا.
 class HomeSectionLink extends StatelessWidget {
   const HomeSectionLink({super.key, required this.label, required this.onTap});
 
@@ -22,27 +24,20 @@ class HomeSectionLink extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadius.r6),
-          child: Container(
+          child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.xs,
               vertical: AppSpacing.px3,
             ),
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: AppColor.greyColor,
-                width: AppSizes.px1,
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.r6),
-            ),
-            child: Text(
-              label,
+            // الخط تحت النص عنصر مرسوم مستقل بمسافة محسوبة من
+            // التوكن بينه وبين النص، لا خطية نص افتراضية ملاصقة له.
+            child: DrawnUnderlineText(
+              text: label,
               style: AppFonts.of(
                 context,
                 size: AppFontSizes.size11,
                 weight: AppFontWeights.medium,
               ).copyWith(color: AppColor.greyColor),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ),
         ),

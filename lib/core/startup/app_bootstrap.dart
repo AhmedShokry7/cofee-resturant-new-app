@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
@@ -10,10 +8,11 @@ import 'package:new_coffee/core/services/session_repository.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/startup/backend_health_check.dart';
 import 'package:new_coffee/core/startup/preview_theme.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/data/repositories/design_repository.dart';
 import 'package:new_coffee/core/startup/startup_logging.dart';
 import 'package:new_coffee/features/notifications/data/services/push_service.dart';
 import 'package:new_coffee/features/notifications/data/services/push_tap_opener.dart';
-import 'package:new_coffee/features/marketing/data/marketing_event_recorder.dart';
 import 'package:new_coffee/firebase_options.dart';
 
 /// Where the app resumes: the route the customer left, and whether the
@@ -22,6 +21,7 @@ typedef StartupTarget = ({
   String? currentRoute,
   bool onboardingDone,
   bool backendReady,
+  PublishedDesign? initialDesign,
 });
 
 /// Loads only the local state and backend client needed to compose the app.
@@ -33,6 +33,13 @@ Future<StartupTarget> bootstrapApp() async {
 
   // Locale first: everything else renders through it.
   await runGuarded('AppLocale.init', () => AppLocale.instance.initialize());
+
+  // آخر مستند منشور صالح على الجهاز قبل أي شبكة: بذرة تُرسم بها
+  // الافتتاحية من أول إطار فلا تتبدل إعداداتها عند وصول القراءة.
+  PublishedDesign? initialDesign;
+  await runGuarded('Design.lastKnown', () async {
+    initialDesign = await SupabaseDesignRepository().lastKnown();
+  });
 
   // Supabase.initialize may restore an expired session and wait on token
   // refresh. Bound that wait so an offline device reaches an explicit startup
@@ -49,13 +56,10 @@ Future<StartupTarget> bootstrapApp() async {
     backendReady = client != null;
   });
 
-  final target = await _readSavedSession(backendReady: backendReady);
-  if (backendReady && SupabaseService.client.auth.currentSession != null) {
-    unawaited(
-      const SupabaseMarketingEventRecorder().record(eventType: 'app_opened'),
-    );
-  }
-
+  final target = await _readSavedSession(
+    backendReady: backendReady,
+    initialDesign: initialDesign,
+  );
   // Preview colours are local URL state and can be applied without waiting on
   // any network service.
   await runGuarded('PreviewTheme.apply', () async => applyPreviewTheme());
@@ -102,7 +106,10 @@ Future<void> _initFirebase() async {
 
 /// The saved session decides where the app resumes. Reading it can fail on a
 /// locked profile, and the app still has to start.
-Future<StartupTarget> _readSavedSession({required bool backendReady}) async {
+Future<StartupTarget> _readSavedSession({
+  required bool backendReady,
+  PublishedDesign? initialDesign,
+}) async {
   const session = SessionRepository();
   String? currentRoute;
   var onboardingDone = false;
@@ -114,5 +121,6 @@ Future<StartupTarget> _readSavedSession({required bool backendReady}) async {
     currentRoute: currentRoute,
     onboardingDone: onboardingDone,
     backendReady: backendReady,
+    initialDesign: initialDesign,
   );
 }

@@ -408,8 +408,10 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
         enabled: _enabled,
         customerApiKey: null,
         adminApiKey: null,
-        useCustomerKey: false,
-        useAdminKey: false,
+        // الحفظ يمرّر علمَي استخدام المفاتيح المحمّلين كما هما:
+        // تصفيرهما هنا كان يقلب مصدر مفتاح القناة عند أي حفظ إعدادات.
+        useCustomerKey: _useCustomerKey,
+        useAdminKey: _useAdminKey,
       );
       await _load();
       if (mounted) _notice(S.aiKnowledgeSaved);

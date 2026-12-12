@@ -111,7 +111,11 @@ class _BannerCarouselState extends State<_BannerCarousel> {
       child: Column(
         children: [
           SizedBox(
-            height: widget.height ?? AppDimensions.homeBannerHeight,
+            // سقف التطبيق للارتفاع: قيمة مستند أكبر من التوكن تُقصّ
+            // عنده، وأصغر منه أو غائبة تبقى كما هي.
+            height: (widget.height ?? AppDimensions.homeBannerHeight)
+                .clamp(AppSpacing.none, AppDimensions.homeBannerHeight)
+                .toDouble(),
             child: PageView.builder(
               controller: _controller,
               itemCount: widget.banners.length,

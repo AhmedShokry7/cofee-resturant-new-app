@@ -76,12 +76,20 @@ declare
   v_retry jsonb;
   v_order_id uuid;
   v_payment_id uuid := '8f900000-0000-4000-8000-000000000005';
+  v_revision bigint;
 begin
   perform set_config(
     'request.jwt.claim.sub',
     '8f900000-0000-4000-8000-000000000001',
     true
   );
+
+  perform orders.replace_customer_cart(
+    '8f900000-0000-4000-8000-000000000002',v_lines);
+  select revision into v_revision from orders.carts
+    where user_id='8f900000-0000-4000-8000-000000000001'
+      and branch_id='8f900000-0000-4000-8000-000000000002'
+      and status='active';
 
   select * into v_quote
     from public.quote_checkout(
@@ -105,6 +113,7 @@ begin
     jsonb_build_object(
       'branch_id', '8f900000-0000-4000-8000-000000000002',
       'lines', v_lines,
+      'cart_revision',v_revision,
       'idempotency_key', 'moyasar-finalize-contract-1',
       'fulfillment_type', 'pickup',
       'payment_method_code', 'card'

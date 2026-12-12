@@ -9,6 +9,7 @@ import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:new_coffee/shared/widgets/drawn_underline_text.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/location/data/model/location_failure.dart';
@@ -539,12 +540,10 @@ class _LocationPickerState extends State<LocationPicker> {
             alignment: AlignmentDirectional.centerStart,
             child: GestureDetector(
               onTap: Geolocator.openAppSettings,
-              child: Text(
-                S.openSettings,
-                style: AppFonts.medium12(context).copyWith(
-                  color: AppColor.primaryColor,
-                  decoration: TextDecoration.underline,
-                ),
+              child: DrawnUnderlineText(
+                text: S.openSettings,
+                style: AppFonts.medium12(context)
+                    .copyWith(color: AppColor.primaryColor),
               ),
             ),
           ),

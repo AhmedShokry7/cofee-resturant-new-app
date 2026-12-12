@@ -37,9 +37,14 @@ class DashboardTopProductsPanel extends StatelessWidget {
       label: S.dashboardViewAllProducts,
       icon: AppIcons.arrowLeft01,
     ),
+    fillChild: products.isEmpty,
     // بلا شارة عدد: أرقام الصفوف نفسها تنتهي بعدّهم، فشارة «٥» فوق خمسة مزدحمة.
     child: products.isEmpty
-        ? AdminEmptyState(icon: AppIcons.coffee01, message: emptyMessage)
+        ? AdminEmptyState(
+            icon: AppIcons.coffee01,
+            message: emptyMessage,
+            compact: true,
+          )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

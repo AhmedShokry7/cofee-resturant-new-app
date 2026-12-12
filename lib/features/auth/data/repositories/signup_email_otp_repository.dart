@@ -13,11 +13,17 @@ abstract interface class SignupEmailOtpRepository {
 
 /// Keeps older/mock repositories compatible while real Supabase uses the
 /// distinct `signup` OTP type.
+///
+/// The call inside each branch goes through the [SignupEmailOtpRepository]
+/// type, not the receiver's [AuthRepository] type: on the latter the same
+/// extension method would be selected again and recurse until the stack
+/// overflows, which the cubits then report as an unexpected failure.
 extension SignupEmailOtpRepositoryAccess on AuthRepository {
   Future<void> resendSignupConfirmationCode({required String email}) {
     final repository = this;
     if (repository is SignupEmailOtpRepository) {
-      return repository.resendSignupConfirmationCode(email: email);
+      return (repository as SignupEmailOtpRepository)
+          .resendSignupConfirmationCode(email: email);
     }
     return sendEmailCode(email: email);
   }
@@ -28,7 +34,10 @@ extension SignupEmailOtpRepositoryAccess on AuthRepository {
   }) {
     final repository = this;
     if (repository is SignupEmailOtpRepository) {
-      return repository.verifySignupEmailCode(email: email, code: code);
+      return (repository as SignupEmailOtpRepository).verifySignupEmailCode(
+        email: email,
+        code: code,
+      );
     }
     return verifyEmailCode(email: email, code: code);
   }

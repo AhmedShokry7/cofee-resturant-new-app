@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert";
-import { handleRequest } from "./index.ts";
+import { handleRequest, identifyCatalogCaller } from "./index.ts";
 import type { CallerIdentity } from "../_shared/assistant-guard.ts";
 
 const userIdentity: CallerIdentity = { kind: "user", key: "user:customer-1" };
@@ -17,9 +17,12 @@ function createHarness(options: {
   searchError?: unknown;
 } = {}) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
+  const telemetry: Record<string, string | number | null>[] = [];
   const deps = {
     identify: async () => options.identity ?? userIdentity,
     now: () => new Date("2026-12-07T03:00:00.000Z"),
+    telemetry: (metrics: Record<string, string | number | null>) =>
+      telemetry.push(metrics),
     store: {
       rpc: async (name: string, args: Record<string, unknown>) => {
         calls.push({ name, args });
@@ -37,7 +40,7 @@ function createHarness(options: {
       },
     },
   };
-  return { deps: deps as any, calls };
+  return { deps: deps as any, calls, telemetry };
 }
 
 function request(body: unknown, method = "POST"): Request {
@@ -48,8 +51,48 @@ function request(body: unknown, method = "POST"): Request {
   });
 }
 
+Deno.test("the public bearer key is identified as a guest without an Auth call", async () => {
+  let authLookups = 0;
+  const req = new Request("https://example.test/catalog-search", {
+    headers: {
+      Authorization: "Bearer public-key",
+      "cf-connecting-ip": "203.0.113.9",
+    },
+  });
+  const identity = await identifyCatalogCaller(
+    req,
+    ["public-key"],
+    async () => {
+      authLookups++;
+      return null;
+    },
+  );
+
+  assertEquals(identity.kind, "guest");
+  assertEquals(authLookups, 0);
+});
+
+Deno.test("a non-public bearer token is verified before assigning user quota", async () => {
+  let authLookups = 0;
+  const req = new Request("https://example.test/catalog-search", {
+    headers: { Authorization: "Bearer user-access-token" },
+  });
+  const identity = await identifyCatalogCaller(
+    req,
+    ["public-key"],
+    async () => {
+      authLookups++;
+      return { id: "customer-1" };
+    },
+  );
+
+  assertEquals(identity.kind, "user");
+  assertEquals(identity.key, "user:customer-1");
+  assertEquals(authLookups, 1);
+});
+
 Deno.test("catalog search returns the bounded, parsed result rows", async () => {
-  const { deps, calls } = createHarness({ identity: guestIdentity });
+  const { deps, calls, telemetry } = createHarness({ identity: guestIdentity });
   const response = await handleRequest(request({ query: " latte " }), deps);
   assertEquals(response.status, 200);
   assertEquals(await response.json(), [{ id: "product-1" }]);
@@ -61,6 +104,11 @@ Deno.test("catalog search returns the bounded, parsed result rows", async () => 
   assertEquals(calls[0].args.p_bucket_key, "catalog-search:guest:8a9f1c");
   assertEquals(calls[1].args.p_query, "latte");
   assertEquals(calls[1].args.p_page_size, 100);
+  assertEquals(telemetry.length, 1);
+  assertEquals(telemetry[0].result_count, 1);
+  assertEquals(typeof telemetry[0].quota_rpc_ms, "number");
+  assertEquals(typeof telemetry[0].search_rpc_ms, "number");
+  assertEquals(typeof telemetry[0].response_bytes, "number");
 });
 
 Deno.test("a signed-in customer uses the customer quota", async () => {
@@ -131,7 +179,38 @@ Deno.test("only POST requests are accepted", async () => {
   const { deps, calls } = createHarness();
   const response = await handleRequest(request({}, "GET"), deps);
   assertEquals(response.status, 405);
+  assertEquals(response.headers.get("Access-Control-Allow-Origin"), "*");
   assertEquals(calls.length, 0);
+});
+
+Deno.test("browser preflight accepts the Supabase invoke headers", async () => {
+  const { deps, calls } = createHarness();
+  const req = new Request("https://example.test/catalog-search", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "http://127.0.0.1:8093",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers":
+        "apikey, authorization, content-type, x-client-info",
+    },
+  });
+
+  const response = await handleRequest(req, deps);
+  assertEquals(response.status, 204);
+  assertEquals(response.headers.get("Access-Control-Allow-Origin"), "*");
+  assertEquals(response.headers.get("Access-Control-Allow-Methods"), "POST, OPTIONS");
+  assertEquals(
+    response.headers.get("Access-Control-Allow-Headers"),
+    "authorization, x-client-info, apikey, content-type",
+  );
+  assertEquals(calls.length, 0);
+});
+
+Deno.test("search responses include browser CORS headers", async () => {
+  const { deps } = createHarness();
+  const response = await handleRequest(request({ query: "latte" }), deps);
+  assertEquals(response.status, 200);
+  assertEquals(response.headers.get("Access-Control-Allow-Origin"), "*");
 });
 
 Deno.test("catalogue RPC errors are masked from the caller", async () => {

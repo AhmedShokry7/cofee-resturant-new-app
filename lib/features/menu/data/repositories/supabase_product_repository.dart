@@ -52,7 +52,8 @@ class SupabaseProductRepository
 
   static const _bundleColumns =
       'id, name_ar, name_en, description_ar, description_en, image_url, '
-      'bundle_price, is_active, sort_order';
+      'bundle_price, is_active, sort_order, period_type, auto_renew, '
+      'starts_at, ends_at';
 
   static const _bundleItemColumns =
       'id, bundle_id, product_id, quantity, allow_options, sort_order, '
@@ -1084,11 +1085,13 @@ class SupabaseProductRepository
               .from('categories')
               .select(_categoryColumns)
               .order('sort_order', ascending: true)
+              .order('id', ascending: true)
         : _client
               .from('categories')
               .select(_categoryColumns)
               .eq('is_active', true)
-              .order('sort_order', ascending: true));
+              .order('sort_order', ascending: true)
+              .order('id', ascending: true));
     return rows.map(CategoryModel.fromJson).toList();
   }
 
@@ -1118,7 +1121,8 @@ class SupabaseProductRepository
         .from('categories')
         .select(_categoryColumns)
         .eq('parent_id', parentId)
-        .order('sort_order', ascending: true);
+        .order('sort_order', ascending: true)
+        .order('id', ascending: true);
     return rows.map(CategoryModel.fromJson).toList();
   }
 }
@@ -1142,3 +1146,4 @@ class _BranchPrice {
   final DateTime? discountEndsAt;
   final bool useGeneralDiscount;
 }
+

@@ -403,12 +403,17 @@ class AdminProductRepository
     // Older product records may have an image_url without a gallery row.
     // Import that image as the primary gallery item so it can be managed here.
     try {
-      await _supabase.from('product_images').insert({
-        'product_id': productId,
-        'image_url': fallbackUrl,
-        'sort_order': 0,
-        'is_primary': true,
-      });
+      final row = await _supabase
+          .from('product_images')
+          .insert({
+            'product_id': productId,
+            'image_url': fallbackUrl,
+            'sort_order': 0,
+            'is_primary': true,
+          })
+          .select()
+          .single();
+      return <AdminProductImage>[AdminProductImage.fromRow(row)];
     } on PostgrestException {
       // A second opener may have imported it first. Return the row if it now
       // exists; otherwise preserve the original permission or database error.
@@ -416,7 +421,6 @@ class AdminProductRepository
       if (refreshed.isNotEmpty) return refreshed;
       rethrow;
     }
-    return _loadProductImageRows(productId);
   }
 
   Future<List<AdminProductImage>> _loadProductImageRows(

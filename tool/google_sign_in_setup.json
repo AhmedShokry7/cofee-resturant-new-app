@@ -1,7 +1,7 @@
 {
   "_readme": [
     "What this file is: the record of what Google Cloud holds for this app,",
-    "measured from this repository and from the console itself on 2026-11-02.",
+    "measured from this repository and from the console itself on 2026-12-10.",
     "tool/check_google_sign_in_config.dart reads it, and",
     "test/auth_google_sign_in_configuration_test.dart fails while it says the",
     "registration is missing.",
@@ -9,6 +9,12 @@
     "It contains no secret. A client id and a SHA-1 certificate fingerprint are",
     "public identifiers: the client id is compiled into the APK and the",
     "fingerprint is meant to be pasted into the Google console.",
+    "The debug keystore was replaced on 2026-11-18. On 2026-12-10 the installed",
+    "APK and the local keystore both signed with 9D:5D:02:BC:..., while the",
+    "previously registered client expected B6:67:92:1C:.... Google Play",
+    "Services logged UNREGISTERED_ON_API_CONSOLE before issuing any ID token.",
+    "A new Android client was created for the current debug key; the older",
+    "client remains available for builds signed with the previous key.",
     "",
     "The two Google Cloud projects are deliberately different. 644544428760",
     "(new-coffee-4d196) is the Firebase project that google-services.json and",
@@ -57,15 +63,26 @@
 
   "packageName": "com.example.new_coffee",
 
+  "iosOAuthClient": {
+    "bundleId": "com.newcoffee.customer",
+    "clientName": "new_coffee iOS Customer",
+    "clientId": "496541472556-734j0e36372lcaf1uu8449sms321doef.apps.googleusercontent.com",
+    "reversedClientId": "com.googleusercontent.apps.496541472556-734j0e36372lcaf1uu8449sms321doef",
+    "createdOn": "2026-12-10",
+    "supabaseProviderConfiguredOn": "2026-12-10",
+    "supabaseSkipNonceChecks": true,
+    "provenOnDevice": null
+  },
+
   "signingCertificates": [
     {
       "kind": "debug",
       "subject": "C=US,O=Android,CN=Android Debug",
-      "sha1": "B6:67:92:1C:68:76:20:59:C6:9C:DD:B6:F9:27:7B:66:88:47:E8:FC",
-      "sha256": "93:4F:3C:4B:45:8B:04:F5:28:D3:4C:DD:A1:5C:4A:7C:EB:97:3E:8E:50:8A:0B:37:62:78:A6:98:75:F9:E2:54",
-      "androidOAuthClientName": "new_coffee Android Debug",
-      "androidOAuthClientId": "496541472556-a3kk3ia1r553upg5lnphc8u1a94qmp5p.apps.googleusercontent.com",
-      "provenOnDevice": "emulator-5554, 2026-11-02 12:18 - a Supabase session completed"
+      "sha1": "9D:5D:02:BC:F0:42:18:4B:B2:C9:50:1E:A6:92:D1:11:31:50:56:65",
+      "sha256": "01:B1:8E:40:D6:74:67:D1:0D:52:4A:88:46:03:9E:66:B0:D2:6B:B6:7B:7E:A8:7F:D2:14:AA:8B:16:A2:E3:D8",
+      "androidOAuthClientName": "new_coffee Android Debug 2026-11",
+      "androidOAuthClientId": "496541472556-7t9bstqp7gqs44qcdf78ubk2g247kpns.apps.googleusercontent.com",
+      "provenOnDevice": null
     },
     {
       "kind": "release",
@@ -73,13 +90,23 @@
       "sha1": "72:3B:C4:D6:5D:03:7F:15:9F:64:58:84:97:D1:6B:9F:48:16:D8:7F",
       "sha256": "8F:BF:66:BD:F4:0B:75:70:CB:40:89:08:1C:81:9C:CF:2C:17:0A:E6:D0:2E:F7:62:DF:A5:31:AF:32:C8:B0:44",
       "androidOAuthClientName": "new_coffee Android Release",
-      "androidOAuthClientId": "496541472556-242v0m3940b99d5rvj2kokf7b3o75vnk.apps.googleusercontent.com",
+      "androidOAuthClientId": "496541472556-5injdqta1a2mdf7llctljtvs4neuc28f.apps.googleusercontent.com",
       "provenOnDevice": null
     }
   ],
 
+  "historicalSigningCertificates": [
+    {
+      "kind": "debug",
+      "sha1": "B6:67:92:1C:68:76:20:59:C6:9C:DD:B6:F9:27:7B:66:88:47:E8:FC",
+      "androidOAuthClientName": "new_coffee Android Debug",
+      "androidOAuthClientId": "496541472556-a3kk3ia1r553upg5lnphc8u1a94qmp5p.apps.googleusercontent.com",
+      "provenOnDevice": "emulator-5554, 2026-11-02 12:18 - a Supabase session completed"
+    }
+  ],
+
   "androidClientConfirmed": true,
-  "confirmedOn": "2026-11-02",
+  "confirmedOn": "2026-12-10",
 
   "consentScreen": {
     "publishingStatus": "Testing",

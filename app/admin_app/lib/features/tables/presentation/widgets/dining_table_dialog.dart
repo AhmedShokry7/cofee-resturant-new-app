@@ -166,8 +166,9 @@ class _DiningTableDialogState extends State<_DiningTableDialog> {
       if (!mounted) return;
       setState(() => _imageUrl.text = storage.getPublicUrl(path));
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'تعذر رفع صورة المكان، حاول مرة أخرى.');
+      }
     } finally {
       if (mounted) setState(() => _uploadingImage = false);
     }

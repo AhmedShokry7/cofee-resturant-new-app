@@ -180,8 +180,10 @@ class _ProductCardState extends State<ProductCard> {
   }
 
   String _formatAmount(double value) {
-    if (value == value.roundToDouble()) return value.toStringAsFixed(0);
-    return value.toStringAsFixed(2);
+    if (value == value.roundToDouble()) {
+      return localizeDigits(value.toStringAsFixed(0));
+    }
+    return localizeDigits(value.toStringAsFixed(2));
   }
 
   String get _categoryName {

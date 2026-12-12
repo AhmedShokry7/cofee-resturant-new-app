@@ -1768,8 +1768,16 @@ Deno.test("admin chat uses the admin key without customer context or learning", 
   assertEquals(rememberCalls, 0);
   assertEquals(searchCalls, 0);
   assertEquals(gapCalls, 0);
-  assertEquals(modelMessages.length, 2);
-  assertEquals(modelMessages[0].content, "admin chat prompt");
+  // رسالة النظام المرسلة من العميل تُجرّد قبل النموذج: يصل السؤال
+  // وحده، ولا تصل تعليمات العميل مهما ادّعت دور النظام.
+  assertEquals(modelMessages.length, 1);
+  assertEquals(modelMessages[0].content, "write a product description");
+  assertEquals(
+    modelMessages.some((message) =>
+      message.content.includes("admin chat prompt")
+    ),
+    false,
+  );
   assertEquals(
     modelMessages.some((message) =>
       message.content.includes("customer-only settings prompt")

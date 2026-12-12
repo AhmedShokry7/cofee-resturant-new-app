@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
-import 'package:admin_app/core/theme/theme_class.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
+import 'package:admin_app/core/theme/theme_class.dart';
 import 'package:admin_app/core/models/admin_branch.dart';
 import 'package:admin_app/features/branches/domain/entities/admin_branch_draft.dart';
 import 'package:admin_app/features/branches/domain/entities/admin_branch_metrics.dart';
@@ -208,6 +208,22 @@ void main() {
       expect(metrics.staffAssigned, 5);
       expect(metrics.activeShare, closeTo(.75, 1e-9));
       expect(AdminBranchMetrics.empty.activeShare, 0);
+    });
+
+    test('VAT is loaded and serialized as an unchanged string', () {
+      final branch = AdminBranch.fromRow({
+        'id': 'vat1',
+        'code': 'VAT',
+        'name_ar': 'فرع',
+        'name_en': 'Branch',
+        'address': 'Address',
+        'vat_number': '300000000000003',
+      });
+      expect(branch.vatNumber, '300000000000003');
+      expect(
+        AdminBranchDraft.fromBranch(branch).toJson()['vat_number'],
+        '300000000000003',
+      );
     });
 
     test('the draft omits the id when creating and keeps it when editing', () {
@@ -507,6 +523,20 @@ void main() {
   });
 
   group('branch data dialog', () {
+    testWidgets('tapping branch hours opens the time picker', (tester) async {
+      _setViewport(tester, 900, 1100);
+      await _openBranchDialog(
+        tester,
+        initialBranch: _branch(1),
+        onSave: (_) async => BranchSaveOutcome.saved,
+      );
+
+      await tester.tap(_field(S.opensAt));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TimePickerDialog), findsOneWidget);
+    });
+
     testWidgets('an empty form reports the invalid code', (tester) async {
       _setViewport(tester, 900, 1100);
       await _openBranchDialog(
@@ -600,6 +630,94 @@ void main() {
       expect(saved?.vatNumber, '310123456789003');
       expect(saved?.legalName, 'مقهى النخبة للتجارة');
       expect(find.byType(BranchDataDialog), findsNothing);
+    });
+
+    testWidgets('VAT paste normalizes copied digits and invisible marks', (
+      tester,
+    ) async {
+      _setViewport(tester, 900, 1100);
+      AdminBranchDraft? saved;
+      await _openBranchDialog(
+        tester,
+        onSave: (draft) async {
+          saved = draft;
+          return BranchSaveOutcome.saved;
+        },
+      );
+      await _fillRequiredFields(tester);
+
+      // Simulates the complete replacement text delivered by paste on web,
+      // desktop, and mobile input connections.
+      await tester.enterText(
+        _field(S.branchVatNumber),
+        '\u200f ۳۰۰۰۰۰۰۰۰۰۰۰۰۰۳\u200b ',
+      );
+      expect(
+        tester.widget<TextField>(_field(S.branchVatNumber)).controller!.text,
+        '300000000000003',
+      );
+      await tester.enterText(_field(S.branchVatNumber), '300000000000003');
+      await tester.tap(find.byKey(const Key('branch-data-save')));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(saved?.vatNumber, '300000000000003');
+    });
+
+    testWidgets('VAT field blocks digits beyond 15 and validates while typing', (
+      tester,
+    ) async {
+      _setViewport(tester, 900, 1100);
+      await _openBranchDialog(
+        tester,
+        onSave: (_) async => BranchSaveOutcome.saved,
+      );
+      final field = _field(S.branchVatNumber);
+
+      await tester.enterText(field, '300000000000003');
+      await tester.pump();
+      expect(tester.widget<TextField>(field).controller!.text, '300000000000003');
+      await tester.enterText(field, '3000000000000039');
+      await tester.pump();
+      expect(tester.widget<TextField>(field).controller!.text, '300000000000003');
+
+      await tester.enterText(field, '100000000000003');
+      await tester.pump();
+      expect(find.text(S.branchInvalidVatNumber), findsOneWidget);
+    });
+
+
+    testWidgets('VAT field stays LTR in Arabic layout and edits old values', (
+      tester,
+    ) async {
+      _setViewport(tester, 900, 1100);
+      AppLocale.instance.debugSet(AppLanguage.arabic);
+      final branch = AdminBranch(
+        id: 'vat-edit',
+        code: 'VAT',
+        nameAr: 'فرع',
+        nameEn: 'Branch',
+        address: 'عنوان',
+        vatNumber: '300000000000003',
+      );
+      AdminBranchDraft? saved;
+      await _openBranchDialog(
+        tester,
+        initialBranch: branch,
+        onSave: (draft) async {
+          saved = draft;
+          return BranchSaveOutcome.saved;
+        },
+      );
+      expect(
+        tester.widget<TextField>(_field(S.branchVatNumber)).textDirection,
+        TextDirection.ltr,
+      );
+      await tester.enterText(_field(S.branchVatNumber), '300000000000003');
+      await tester.tap(find.byKey(const Key('branch-data-save')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(saved?.vatNumber, '300000000000003');
     });
 
     testWidgets('a duplicate code keeps the dialog open with the reason', (

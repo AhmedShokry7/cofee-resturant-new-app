@@ -10,6 +10,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     as sdk_localizations;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/config/app_config.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
@@ -125,6 +126,8 @@ class _CardPaymentPageState extends State<CardPaymentPage>
   @override
   void initState() {
     super.initState();
+    PaymentConfig.callbackUrl =
+        '${AppConfig.supabaseUrl}/functions/v1/moyasar-token-callback';
     WidgetsBinding.instance.addObserver(this);
     final cubit = context.read<CardPaymentCubit>();
     // The saved-card flow creates the charge before this page is opened. That
@@ -149,7 +152,7 @@ class _CardPaymentPageState extends State<CardPaymentPage>
       checkoutDraft: widget.checkoutDraft,
       reset: !alreadyCharged,
     );
-    if (!alreadyCharged && MoyasarCheckoutConfig.enabled) {
+    if (!alreadyCharged && MoyasarCheckoutConfig.isConfigured) {
       if (_chargesSavedCard) {
         unawaited(
           cubit.chargeSavedCard().then((_) {
@@ -196,7 +199,7 @@ class _CardPaymentPageState extends State<CardPaymentPage>
   }
 
   Future<void> _launch3DS(String url) async {
-    final uri = PaymentRedirectPolicy.parseHttps(url);
+    final uri = PaymentRedirectPolicy.parseMoyasarTransaction(url);
     if (uri == null) return;
     _redirectLaunched = true;
     try {
@@ -298,6 +301,7 @@ class _CardPaymentPageState extends State<CardPaymentPage>
         on3DSLaunch: _launch3DS,
         onMoyasarResult: _handleMoyasarResult,
         onRetryVerification: _verifySavedCardAfterCreate,
+        onVerified: _finish,
       ),
     );
   }
@@ -342,10 +346,12 @@ class _CardPaymentView extends StatelessWidget {
     required this.onMoyasarResult,
     required this.paymentMethod,
     required this.onRetryVerification,
+    required this.onVerified,
   });
 
   final String paymentMethod;
   final VoidCallback onRetryVerification;
+  final VoidCallback onVerified;
   final Function(String) on3DSLaunch;
   final Function(dynamic) onMoyasarResult;
 
@@ -359,7 +365,11 @@ class _CardPaymentView extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocConsumer<CardPaymentCubit, CardPaymentState>(
       listener: (context, state) {
-        if (state.status == CardPaymentStatus.chargeCreated) {
+        if (state.status == CardPaymentStatus.paymentSucceeded) {
+          onVerified();
+        }
+        if (state.status == CardPaymentStatus.chargeCreated ||
+            state.status == CardPaymentStatus.paymentPending) {
           final url = state.transactionUrl;
           if (url != null && url.isNotEmpty) on3DSLaunch(url);
         }
@@ -373,7 +383,7 @@ class _CardPaymentView extends StatelessWidget {
           body: Column(
             children: [
               if (!chargesSavedCard &&
-                  MoyasarCheckoutConfig.enabled &&
+                  MoyasarCheckoutConfig.isConfigured &&
                   (paymentMethod == 'card' || paymentMethod == 'mada'))
                 CheckboxListTile(
                   value: saveCard,
@@ -389,7 +399,7 @@ class _CardPaymentView extends StatelessWidget {
               Expanded(
                 child: chargesSavedCard
                     ? _SavedCardPaymentNotice(state: state)
-                    : MoyasarCheckoutConfig.enabled
+                    : MoyasarCheckoutConfig.isConfigured
                     ? _buildMoyasarForm(
                         context,
                         state,
@@ -432,8 +442,11 @@ class _CardPaymentView extends StatelessWidget {
     Function(dynamic) onResult,
     bool saveCard,
   ) {
-    if (MoyasarCheckoutConfig.publishableKey.isEmpty) {
+    if (!MoyasarCheckoutConfig.isConfigured) {
       return Center(child: Text(S.onlinePaymentUnavailable));
+    }
+    if (state.status == CardPaymentStatus.verifying) {
+      return const Center(child: CircularProgressIndicator());
     }
     if (state.chargeId == null || state.paymentAmountMinor == null) {
       if (state.status == CardPaymentStatus.paymentFailed) {
@@ -788,7 +801,7 @@ class _CardThreeDsPageState extends State<_CardThreeDsPage> {
   @override
   void initState() {
     super.initState();
-    final transactionUri = PaymentRedirectPolicy.parseHttps(
+    final transactionUri = PaymentRedirectPolicy.parseMoyasarTransaction(
       widget.transactionUrl,
     );
     if (transactionUri == null) {

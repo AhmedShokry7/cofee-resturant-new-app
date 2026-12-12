@@ -246,15 +246,10 @@ class SupabaseOrdersRepository
     String? addressId,
     String? couponCode,
     String? note,
-  }) => _submitOrder(
-    branchId: branchId,
-    lines: lines,
-    idempotencyKey: idempotencyKey,
-    fulfillmentType: fulfillmentType,
-    deliveryZoneId: deliveryZoneId,
-    addressId: addressId,
-    couponCode: couponCode,
-    note: note,
+  }) => Future.error(
+    StateError(
+      'Checkout quote and cart revision are required to place an order.',
+    ),
   );
 
   @override
@@ -270,6 +265,7 @@ class SupabaseOrdersRepository
     String? note,
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
+    required int expectedCartRevision,
   }) => _submitOrder(
     branchId: branchId,
     lines: lines,
@@ -282,6 +278,7 @@ class SupabaseOrdersRepository
     expectedTotal: expectedTotal,
     subscriptionRunId: subscriptionRunId,
     scheduledPickupAt: scheduledPickupAt,
+    expectedCartRevision: expectedCartRevision,
   );
 
   Future<PlacedOrder> _submitOrder({
@@ -296,6 +293,7 @@ class SupabaseOrdersRepository
     double? expectedTotal,
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
+    required int expectedCartRevision,
   }) async {
     _requireUserId();
     final branch = branchId.trim();
@@ -327,23 +325,21 @@ class SupabaseOrdersRepository
     final response = await _rpc(
       scheduledPickupAt != null
           ? 'place_order_with_pickup_schedule'
-          : expectedTotal == null
-              ? 'place_order_with_lines'
-              : 'place_order_with_quote',
+          : 'place_order_with_quote',
       <String, dynamic>{
         'p_branch_id': branch,
         'p_lines': _cartLinePayload(lines),
         'p_idempotency_key': idempotencyKey,
         if (scheduledPickupAt == null) 'p_fulfillment_type': fulfillmentType,
         'p_expected_total': ?expectedTotal,
+        'p_delivery_zone_id': zoneId.isEmpty ? null : zoneId,
+        'p_address_id': addressIdValue.isEmpty ? null : addressIdValue,
+        'p_coupon_code': coupon.isEmpty ? null : coupon,
+        'p_note': orderNote.isEmpty ? null : orderNote,
+        'p_subscription_run_id': subscriptionRunId,
         if (scheduledPickupAt != null)
           'p_scheduled_pickup_at': scheduledPickupAt.toUtc().toIso8601String(),
-        if (zoneId.isNotEmpty) 'p_delivery_zone_id': zoneId,
-        if (addressIdValue.isNotEmpty) 'p_address_id': addressIdValue,
-        if (coupon.isNotEmpty) 'p_coupon_code': coupon,
-        if (orderNote.isNotEmpty) 'p_note': orderNote,
-        if (subscriptionRunId?.trim().isNotEmpty ?? false)
-          'p_subscription_run_id': subscriptionRunId!.trim(),
+        'p_expected_cart_revision': expectedCartRevision,
       },
     );
 
@@ -374,23 +370,35 @@ class SupabaseOrdersRepository
     String? deliveryZoneId,
     String? addressId,
     String? couponCode,
+    required int expectedCartRevision,
   }) async {
     _requireUserId();
-    final response = await _rpc('quote_checkout', <String, dynamic>{
+    final params = <String, dynamic>{
       'p_branch_id': branchId.trim(),
       'p_lines': _cartLinePayload(lines),
       'p_fulfillment_type': fulfillmentType,
-      if (deliveryZoneId?.trim().isNotEmpty ?? false)
-        'p_delivery_zone_id': deliveryZoneId!.trim(),
-      if (addressId?.trim().isNotEmpty ?? false)
-        'p_address_id': addressId!.trim(),
-      if (couponCode?.trim().isNotEmpty ?? false)
-        'p_coupon_code': couponCode!.trim(),
+    };
+    params.addAll({
+      'p_delivery_zone_id': deliveryZoneId?.trim().isNotEmpty == true
+          ? deliveryZoneId!.trim()
+          : null,
+      'p_address_id': addressId?.trim().isNotEmpty == true
+          ? addressId!.trim()
+          : null,
+      'p_coupon_code': couponCode?.trim().isNotEmpty == true
+          ? couponCode!.trim()
+          : null,
+      'p_expected_cart_revision': expectedCartRevision,
     });
+    final response = await _rpc('quote_checkout', params);
     if (response is! List || response.isEmpty || response.first is! Map) {
       throw StateError('quote_checkout returned no price.');
     }
     final row = Db.asMap(response.first as Map);
+    final cartRevision = int.tryParse(row['cart_revision']?.toString() ?? '');
+    if (cartRevision == null || cartRevision < 0) {
+      throw StateError('quote_checkout returned no cart revision.');
+    }
     return CheckoutQuote(
       subtotal: Db.asDouble(row['subtotal']),
       discountTotal: Db.asDouble(row['discount_total']),
@@ -399,44 +407,8 @@ class SupabaseOrdersRepository
       grandTotal: Db.asDouble(row['grand_total']),
       currencyCode: Db.text(row['currency_code']),
       productDiscountTotal: Db.asDouble(row['product_discount_total']),
+      cartRevision: cartRevision,
     );
-  }
-
-  /// Replaces the caller's server cart atomically with the device snapshot.
-  @override
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  }) async {
-    _requireUserId();
-    final branch = branchId.trim();
-    if (branch.isEmpty) {
-      throw ArgumentError.value(branchId, 'branchId', 'must not be empty');
-    }
-    await _rebuildCart(branch: branch, lines: lines);
-  }
-
-  /// Replaces the caller's active server cart in one RPC. The server reprices
-  /// and validates every line; a failure rolls the whole replacement back.
-  Future<String> _rebuildCart({
-    required String branch,
-    required List<PlaceOrderLine> lines,
-  }) async {
-    final allowed = await RateLimitClient().check('replace_cart');
-    if (!allowed) {
-      throw StateError('replace_cart rate limit exceeded. Try again later.');
-    }
-    final response = await _rpc('replace_cart', <String, dynamic>{
-      'p_branch_id': branch,
-      'p_lines': _cartLinePayload(lines),
-    });
-    if (response is! List || response.isEmpty || response.first is! Map) {
-      throw StateError('replace_cart returned no cart.');
-    }
-    final row = Map<String, dynamic>.from(response.first as Map);
-    final cartId = row['cart_id']?.toString() ?? '';
-    if (cartId.isEmpty) throw StateError('replace_cart returned no cart id.');
-    return cartId;
   }
 
   static List<Map<String, dynamic>> _cartLinePayload(
@@ -533,16 +505,6 @@ class LocalOrdersRepository implements OrdersRepository {
     OrderStatus? status,
     int limit = 100,
   }) async => const [];
-
-  @override
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  }) => Future.error(
-    UnsupportedError(
-      'Cart sync needs the order backend. Connect Supabase and sign in first.',
-    ),
-  );
 
   @override
   Future<PlacedOrder> placeOrder({

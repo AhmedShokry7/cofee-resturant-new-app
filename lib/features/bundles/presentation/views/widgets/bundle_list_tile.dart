@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/bundles/data/bundle_pricing.dart'
@@ -6,7 +7,7 @@ import 'package:new_coffee/features/bundles/data/bundle_pricing.dart'
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
 import 'package:new_coffee/features/bundles/presentation/views/bundle_details_page.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
-import 'package:new_coffee/features/menu/presentation/views/widgets/product_image.dart';
+import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/shared/utils/direction_aware_icons.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -24,13 +25,22 @@ class BundleListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final byId = productsById ?? const <String, ProductModel>{};
-    final products = pricing.bundleProducts(bundle, byId);
-    final imageProduct = products.isEmpty ? null : products.first;
+    final bundleImage = bundle.image.trim();
+    final periodLabel = switch (bundle.periodType) {
+      'monthly' => S.monthlyBundle,
+      'weekly' => S.weeklyBundle,
+      'daily' => S.dailyBundle,
+      'yearly' => S.yearlyBundle,
+      _ => null,
+    };
     // Without the loaded catalogue there is nothing to compare the bundle
     // price against, so the tile shows its own price as the pre-discount one.
     final original = productsById == null
         ? bundle.price
         : pricing.bundleOriginalTotal(bundle, byId);
+    final bundlePrice = productsById == null
+        ? bundle.price
+        : pricing.bundleEffectivePrice(bundle, byId);
     return GestureDetector(
       onTap: () =>
           Navigator.of(context)
@@ -46,17 +56,17 @@ class BundleListTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-              child: imageProduct == null
-                  ? SizedBox(width: AppSizes.px78, height: AppSizes.px78)
-                  : SizedBox(
-                      height: AppSizes.px78,
-                      width: AppSizes.px78,
-                      child: ProductImageView(product: imageProduct),
-                    ),
-            ),
-            SizedBox(width: AppSpacing.md),
+            if (bundleImage.isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+                child: SizedBox(
+                  height: AppSizes.px78,
+                  width: AppSizes.px78,
+                  child: DbImage(image: bundleImage),
+                ),
+              ),
+              SizedBox(width: AppSpacing.md),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,19 +85,29 @@ class BundleListTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (periodLabel != null) ...[
+                    SizedBox(height: AppSpacing.xs),
+                    Text(
+                      periodLabel,
+                      style: AppFonts.regular12(context)
+                          .copyWith(color: AppColor.greyColor),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                   SizedBox(height: AppSpacing.xs),
                   Row(
                     children: [
                       Flexible(
                         child: PriceLabel(
-                          amount: bundle.price,
+                          amount: bundlePrice,
                           style: AppFonts.semiBold14(context)
                               .copyWith(color: AppColor.primaryColor),
                           iconSize: AppSizes.px14,
                           iconColor: AppColor.primaryColor,
                         ),
                       ),
-                      if (original > bundle.price) ...[
+                      if (original > bundlePrice) ...[
                         SizedBox(width: AppSpacing.xs),
                         Flexible(
                           child: PriceLabel(

@@ -1,0 +1,173 @@
+import 'package:admin_app/core/services/supabase_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class MoyasarReliabilityItem {
+  const MoyasarReliabilityItem({
+    required this.paymentId,
+    required this.kind,
+    required this.status,
+    required this.amount,
+    required this.currency,
+    required this.updatedAt,
+    this.orderId,
+  });
+
+  final String paymentId;
+  final String? orderId;
+  final String kind;
+  final String status;
+  final num amount;
+  final String currency;
+  final DateTime? updatedAt;
+
+  factory MoyasarReliabilityItem.fromJson(Map<String, dynamic> json) =>
+      MoyasarReliabilityItem(
+        paymentId: (json['payment_id'] ?? '').toString(),
+        orderId: json['order_id']?.toString(),
+        kind: (json['kind'] ?? '').toString(),
+        status: (json['status'] ?? '').toString(),
+        amount: (json['amount'] as num?) ?? 0,
+        currency: (json['currency_code'] ?? 'SAR').toString(),
+        updatedAt: DateTime.tryParse((json['updated_at'] ?? '').toString()),
+      );
+}
+
+class MoyasarReliabilityRepository {
+  MoyasarReliabilityRepository({SupabaseClient? client})
+    : _client = client ?? SupabaseService.client;
+
+  final SupabaseClient _client;
+
+  Future<List<MoyasarReliabilityItem>> load() async {
+    final response = await _client.rpc('admin_moyasar_reliability_queue');
+    if (response is! List) throw StateError('Invalid payment recovery queue');
+    return [
+      for (final row in response)
+        if (row is Map)
+          MoyasarReliabilityItem.fromJson(Map<String, dynamic>.from(row)),
+    ];
+  }
+
+  Future<List<MoyasarSettlementRow>> loadSettlements({int offset = 0}) async {
+    final response = await _client.rpc(
+      'admin_moyasar_settlement_report',
+      params: {'p_limit': 500, 'p_offset': offset},
+    );
+    if (response is! List) throw StateError('Invalid settlement report');
+    return [
+      for (final row in response)
+        if (row is Map)
+          MoyasarSettlementRow.fromJson(Map<String, dynamic>.from(row)),
+    ];
+  }
+
+  Future<List<MoyasarSettlementRow>> exportSettlements() async {
+    final rows = <MoyasarSettlementRow>[];
+    while (true) {
+      final page = await loadSettlements(offset: rows.length);
+      rows.addAll(page);
+      if (page.length < 500) return rows;
+    }
+  }
+
+  Future<List<MoyasarUnsettledPayment>> loadUnsettled() async {
+    final response = await _client.rpc('admin_moyasar_unsettled_payments');
+    if (response is! List) throw StateError('Invalid unsettled payment report');
+    return [
+      for (final row in response)
+        if (row is Map)
+          MoyasarUnsettledPayment.fromJson(Map<String, dynamic>.from(row)),
+    ];
+  }
+
+  Future<void> requestRecheck(String paymentId) async {
+    await _client.rpc(
+      'admin_request_moyasar_recheck',
+      params: {'p_payment_id': paymentId},
+    );
+  }
+}
+
+class MoyasarSettlementRow {
+  const MoyasarSettlementRow({
+    required this.settlementId,
+    required this.paymentId,
+    required this.status,
+    required this.lineType,
+    required this.currency,
+    required this.paymentAmountMinor,
+    required this.netAmountMinor,
+    required this.feeMinor,
+    required this.taxMinor,
+    required this.openIssues,
+    this.orderId,
+    this.transactedAt,
+  });
+
+  final String settlementId;
+  final String paymentId;
+  final String? orderId;
+  final String status;
+  final String lineType;
+  final String currency;
+  final int paymentAmountMinor;
+  final int netAmountMinor;
+  final int feeMinor;
+  final int taxMinor;
+  final int openIssues;
+  final DateTime? transactedAt;
+
+  String amountText(int minor) => formatMoyasarMinor(minor, currency);
+
+  factory MoyasarSettlementRow.fromJson(Map<String, dynamic> row) =>
+      MoyasarSettlementRow(
+        settlementId: (row['settlement_id'] ?? '').toString(),
+        paymentId: (row['payment_id'] ?? '').toString(),
+        orderId: row['order_id']?.toString(),
+        status: (row['settlement_status'] ?? '').toString(),
+        lineType: (row['line_type'] ?? '').toString(),
+        currency: (row['currency_code'] ?? '').toString(),
+        paymentAmountMinor: (row['payment_amount_minor'] as num?)?.toInt() ?? 0,
+        netAmountMinor: (row['settlement_amount_minor'] as num?)?.toInt() ?? 0,
+        feeMinor: (row['fee_minor'] as num?)?.toInt() ?? 0,
+        taxMinor: (row['tax_minor'] as num?)?.toInt() ?? 0,
+        openIssues: (row['open_issues'] as num?)?.toInt() ?? 0,
+        transactedAt: DateTime.tryParse(
+          (row['transacted_at'] ?? '').toString(),
+        ),
+      );
+}
+
+String formatMoyasarMinor(int minor, String currency) {
+  const three = {'BHD','IQD','JOD','KWD','LYD','OMR','TND'};
+  const zero = {'BIF','CLP','DJF','GNF','ISK','JPY','KMF','KRW',
+    'PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF'};
+  final code = currency.toUpperCase();
+  final decimals = three.contains(code) ? 3 : zero.contains(code) ? 0 : 2;
+  final factor = decimals == 3 ? 1000 : decimals == 0 ? 1 : 100;
+  return (minor / factor).toStringAsFixed(decimals);
+}
+
+class MoyasarUnsettledPayment {
+  const MoyasarUnsettledPayment({
+    required this.paymentId,
+    required this.amount,
+    required this.currency,
+    required this.createdAt,
+    this.orderId,
+  });
+  final String paymentId;
+  final String? orderId;
+  final num amount;
+  final String currency;
+  final DateTime? createdAt;
+
+  factory MoyasarUnsettledPayment.fromJson(Map<String, dynamic> row) =>
+      MoyasarUnsettledPayment(
+        paymentId: (row['payment_id'] ?? '').toString(),
+        orderId: row['order_id']?.toString(),
+        amount: (row['amount'] as num?) ?? 0,
+        currency: (row['currency_code'] ?? '').toString(),
+        createdAt: DateTime.tryParse((row['created_at'] ?? '').toString()),
+      );
+}

@@ -189,6 +189,9 @@ class AuthCubit extends Cubit<AuthState> {
         lower.contains('no user')) {
       return AppCopy.authUserNotFound;
     }
+    if (lower.contains('email_must_be_deliverable')) {
+      return AppCopy.authEmailMustBeDeliverable;
+    }
     if (lower.contains('staff_account') || lower.contains('staff account')) {
       return AppCopy.authStaffAccount;
     }
@@ -212,6 +215,15 @@ class AuthCubit extends Cubit<AuthState> {
     }
     if (lower.contains('otp_expired') || lower.contains('invalid token')) {
       return AppCopy.authOtpInvalid;
+    }
+    // The mail hook answered 502: GoTrue reached the send-email function
+    // and its delivery provider refused the message (measured 2026-12-10:
+    // `unexpected_failure` / "Unexpected status code returned from hook").
+    // The request was not rejected for anything the customer typed, and no
+    // message left the backend, so it must not read as a signing failure.
+    if (lower.contains('unexpected_failure') ||
+        lower.contains('returned from hook')) {
+      return AppCopy.authEmailSendFailed;
     }
     if (lower.contains('phone_exists') ||
         lower.contains('phone already') ||

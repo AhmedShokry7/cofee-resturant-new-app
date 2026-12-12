@@ -692,17 +692,24 @@ class AdminAssistantOrderAction {
         'takeaway',
       ]);
 
+  // مجموعة موحّدة مع تأكيدات الكتالوج والوكيل (انظر
+  // AdminAssistantCatalogActionParser.isConfirm).
   bool _isConfirm(String text) => const {
     'اكد تنفيذ الطلب',
+    'اكد تنفيذ التغيير',
+    'اكد تنفيذ التعديل',
     'اكد',
     'تأكيد الطلب',
     'تاكيد الطلب',
+    'تأكيد',
+    'تاكيد',
     'نفذ الطلب',
     'موافق',
     'انا موافق',
     'ايوه',
     'تمام',
     'confirm order',
+    'confirm change',
     'confirm',
     'yes',
     'approved',

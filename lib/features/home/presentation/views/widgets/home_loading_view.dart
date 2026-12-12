@@ -25,18 +25,21 @@ class HomeLoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // الكتلة الخضراء كما في الصفحة الممتلئة: الترويسة والبحث متلاصقان بلا
+    // فجوة وبلا حشو علوي، فلا تقفز الصفحة حين تصل البيانات.
     return ListView(
       physics: physics ?? const AlwaysScrollableScrollPhysics(),
-      padding: HomeSection.bodyPadding,
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       children: [
-        const HomeSection(child: HomeHeader()),
-        SizedBox(height: AppSpacing.xs),
-        const HomeSection(child: HomeSearchBar()),
-        SizedBox(height: AppSpacing.xs),
+        const HomeHeader(),
+        const HomeSearchBar(),
+        // نفس فراغات حول البانر في الصفحة المحمّلة حتى لا يقفز.
+        SizedBox(height: AppSpacing.sm),
         const BannerSkeleton(),
-        SizedBox(height: AppSpacing.lg),
+        SizedBox(height: AppSpacing.md),
         const HomeSection(child: HomeCategoriesSkeleton()),
-        SizedBox(height: AppSpacing.lg),
+        // نفس فراغ فوق «الأكثر طلبًا» في الصفحة المحمّلة.
+        SizedBox(height: AppSpacing.md),
         const HomeSection(child: ProductsCarouselSkeleton()),
         SizedBox(height: AppSpacing.lg),
         // The middle banner may be a single item, so do not reserve room for

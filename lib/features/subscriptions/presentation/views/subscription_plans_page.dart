@@ -10,6 +10,7 @@ import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.d
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
 import 'package:new_coffee/features/subscriptions/presentation/manager/subscription/subscription_cubit.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plan_details_page.dart';
+import 'package:new_coffee/features/subscriptions/presentation/views/subscription_renewal_choice.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_plan_card.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -141,7 +142,9 @@ class _SubscriptionPlansView extends StatelessWidget {
   Future<void> _subscribe(BuildContext context, SubscriptionPlan plan) async {
     final cubit = context.read<SubscriptionCubit>();
     final messenger = ScaffoldMessenger.of(context);
-    final subscription = await cubit.subscribe(plan);
+    final autoRenew = await chooseSubscriptionRenewal(context, plan);
+    if (autoRenew == null) return;
+    final subscription = await cubit.subscribe(plan, autoRenew: autoRenew);
     if (subscription == null) {
       messenger.showSnackBar(
         SnackBar(

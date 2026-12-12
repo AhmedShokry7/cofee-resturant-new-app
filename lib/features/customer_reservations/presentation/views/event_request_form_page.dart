@@ -81,12 +81,14 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
           final date = DateTime.tryParse(draft['date'] as String? ?? '');
           if (date != null &&
               !date.isBefore(DateUtils.dateOnly(DateTime.now())) &&
-              date.isBefore(DateTime.now().add(const Duration(days: 366))))
+              date.isBefore(DateTime.now().add(const Duration(days: 366)))) {
             _date = date;
+          }
           TimeOfDay restoreTime(String key, TimeOfDay fallback) {
             final minutes = draft[key];
-            if (minutes is! int || minutes < 0 || minutes >= 1440)
+            if (minutes is! int || minutes < 0 || minutes >= 1440) {
               return fallback;
+            }
             return TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
           }
 
@@ -145,10 +147,11 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
       if (!mounted) return;
       setState(() {
         _branches = List<Map<String, dynamic>>.from(rows);
-        if (!_branches.any((b) => b['id'] == _branchId))
+        if (!_branches.any((b) => b['id'] == _branchId)) {
           _branchId = _branches.isEmpty
               ? null
               : _branches.first['id'] as String;
+        }
         _loading = false;
         _branchLoadFailed = false;
       });
@@ -418,11 +421,12 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
                       firstDate: DateTime.now(),
                       lastDate: DateTime.now().add(const Duration(days: 365)),
                     );
-                    if (d != null)
+                    if (d != null) {
                       setState(() {
                         _date = d;
                         _changed();
                       });
+                    }
                   },
                 ),
                 Row(

@@ -202,7 +202,10 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
   /// The answer is the return value, not [SubscriptionState.subscription]: the
   /// state can still hold a subscription the customer already had, and paying
   /// for a new plan against that id would charge the wrong one.
-  Future<CustomerSubscription?> subscribe(SubscriptionPlan plan) async {
+  Future<CustomerSubscription?> subscribe(
+    SubscriptionPlan plan, {
+    required bool autoRenew,
+  }) async {
     if (state.isMutating) return null;
     emit(state.copyWith(isMutating: true, clearActionError: true));
     final intent = 'subscribe:${plan.id}';
@@ -210,6 +213,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       final subscription = await _repository.subscribe(
         planId: plan.id,
         idempotencyKey: _keyFor(intent),
+        autoRenew: autoRenew,
       );
       _idempotencyKeys.remove(intent);
       if (isClosed) return null;

@@ -233,8 +233,15 @@ class _AddToCartButtonVisual extends StatelessWidget {
 
     final BoxDecoration decoration;
     if (!enabled) {
+      // التدرج نفسه مخففًا لا لون مسطح: الزر المعطل يبقى بنفس هوية
+      // زر المنتج المفعّل، أفتح منه فقط.
       decoration = BoxDecoration(
-        color: AppColor.primaryColor.withValues(alpha: 0.5),
+        gradient: LinearGradient(
+          colors: [
+            AppColor.primaryColor.withValues(alpha: 0.5),
+            AppColor.primaryColorEnd.withValues(alpha: 0.5),
+          ],
+        ),
         borderRadius: _radius,
       );
     } else if (status == _AddToCartStatus.added) {

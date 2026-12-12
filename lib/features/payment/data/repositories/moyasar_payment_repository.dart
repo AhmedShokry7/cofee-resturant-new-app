@@ -1,5 +1,6 @@
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/payment/data/repositories/payment_repository.dart';
+import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class MoyasarPaymentIntent {
@@ -8,12 +9,14 @@ class MoyasarPaymentIntent {
     required this.amount,
     required this.currency,
     required this.description,
+    this.reused = false,
   });
 
   final String paymentId;
   final int amount;
   final String currency;
   final String description;
+  final bool reused;
 
   factory MoyasarPaymentIntent.fromJson(Map<String, dynamic> json) =>
       MoyasarPaymentIntent(
@@ -21,6 +24,7 @@ class MoyasarPaymentIntent {
         amount: (json['amount'] as num?)?.toInt() ?? 0,
         currency: (json['currency'] ?? 'SAR').toString(),
         description: (json['description'] ?? '').toString(),
+        reused: json['reused'] == true,
       );
 }
 
@@ -55,6 +59,7 @@ class SupabaseMoyasarPaymentRepository
     final response = await _client.functions.invoke(
       'moyasar-prepare-payment',
       body: {
+        'mode': MoyasarCheckoutConfig.mode,
         if (orderId case final id? when id.isNotEmpty) 'orderId': id,
         if (subscriptionId case final id? when id.isNotEmpty)
           'subscriptionId': id,
@@ -77,6 +82,7 @@ class SupabaseMoyasarPaymentRepository
     final response = await _client.functions.invoke(
       'moyasar-charge-saved-card',
       body: {
+        'mode': MoyasarCheckoutConfig.mode,
         if (orderId case final id? when id.isNotEmpty) 'orderId': id,
         if (subscriptionId case final id? when id.isNotEmpty)
           'subscriptionId': id,
@@ -109,6 +115,7 @@ class SupabaseMoyasarPaymentRepository
       finalizedOrder: data['finalizedOrder'] is Map
           ? Map<String, dynamic>.from(data['finalizedOrder'] as Map)
           : null,
+      transactionUrl: data['transactionUrl']?.toString(),
     );
   }
 }

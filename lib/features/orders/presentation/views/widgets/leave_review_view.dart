@@ -123,7 +123,7 @@ class _LeaveReviewViewState extends State<LeaveReviewView> {
                 maxLines: 6,
                 style: AppFonts.regular14(context)
                     .copyWith(color: AppColor.inputTextColor),
-                cursorColor: AppColor.primaryColor,
+                cursorColor: AppColor.greyColor,
                 decoration: InputDecoration(
                   border: InputBorder.none,
                   isDense: true,

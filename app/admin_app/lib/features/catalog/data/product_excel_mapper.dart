@@ -353,7 +353,21 @@ class ProductExcelMapper {
     return value.toIso8601String().split('T').first;
   }
 
-  static String _normalize(String value) => value.trim().toLowerCase();
+  static String _normalize(String value) {
+    final text = value.trim().toLowerCase();
+    return const <String, String>{
+      'معرّف المنتج': 'product id', 'رمز المنتج': 'sku',
+      'الاسم بالعربية': 'name (arabic)', 'الاسم بالإنجليزية': 'name (english)',
+      'الوصف بالعربية': 'description (arabic)',
+      'الوصف بالإنجليزية': 'description (english)', 'الرابط المختصر': 'slug',
+      'الفئة': 'category', 'السعر الأساسي': 'base price',
+      'السعر قبل الخصم': 'compare-at price', 'نسبة الخصم': 'discount percentage',
+      'بداية الخصم': 'discount start date', 'نهاية الخصم': 'discount end date',
+      'نشط': 'active', 'مميز': 'featured', 'دقائق التحضير': 'prep minutes',
+      'السعرات الحرارية': 'calories', 'مسببات الحساسية': 'allergens',
+      'رابط الصورة': 'image url', 'آخر تحديث': 'updated at',
+    }[text] ?? text;
+  }
 
   static String _label(String header) => ProductExcelService.headers.firstWhere(
     (entry) => _normalize(entry) == header,

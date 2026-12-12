@@ -1,12 +1,89 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/features/orders/presentation/manager/admin_order_detail_controller.dart';
+import 'package:admin_app/features/orders/data/repositories/admin_order_repository.dart';
 import 'package:admin_app/features/orders/presentation/order_refusal_reasons.dart';
 import 'package:admin_app/features/orders/presentation/order_refund_errors.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_product_picker.dart';
 import 'package:admin_app/shared/widgets/admin_feedback.dart';
+
+String _refundRequestId() {
+  final bytes = List<int>.generate(16, (_) => Random.secure().nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes.map((value) => value.toRadixString(16).padLeft(2, '0')).join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+}
+
+Future<void> partialRefundOrder(
+  BuildContext context,
+  OrderDetailController controller,
+) async {
+  final amountController = TextEditingController();
+  final input = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(S.orderPartialRefund),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(S.orderPartialRefundConfirm),
+          const SizedBox(height: 12),
+          TextField(
+            controller: amountController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: S.orderPartialRefundAmount),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(S.cancel)),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, amountController.text.trim()),
+          child: Text(S.orderRefundConfirmAction),
+        ),
+      ],
+    ),
+  );
+  amountController.dispose();
+  if (input == null || !context.mounted) return;
+  if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(input)) {
+    showErrorSnackBar(context, S.orderPartialRefundInvalid);
+    return;
+  }
+  final parts = input.split('.');
+  final whole = int.tryParse(parts[0]);
+  if (whole == null || whole > 1000000000) {
+    showErrorSnackBar(context, S.orderPartialRefundInvalid);
+    return;
+  }
+  final amountMinor = whole * 100 +
+      (parts.length == 2 ? int.parse(parts[1].padRight(2, '0')) : 0);
+  if (amountMinor <= 0) {
+    showErrorSnackBar(context, S.orderPartialRefundInvalid);
+    return;
+  }
+  try {
+    await AdminOrderRepository().partialMoyasarRefund(
+      controller.order.id, amountMinor, _refundRequestId());
+    await controller.reload();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.orderPartialRefundSuccess)),
+      );
+    }
+  } catch (error) {
+    if (context.mounted) {
+      showErrorSnackBar(context, orderRefundErrorMessage(error));
+    }
+  }
+}
 
 Future<void> refundAndCancelOrder(
   BuildContext context,

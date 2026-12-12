@@ -145,6 +145,9 @@ flutter:
 
 # Local Android migration removes Moyasar's deprecated Kotlin Gradle Plugin usage.
 dependency_overrides:
+  # Keep the Android Google Sign-In implementation at the last committed
+  # working version while play-services-auth 22.0.0 is being investigated.
+  google_sign_in_android: 7.2.18
   moyasar:
     path: third_party/moyasar
 

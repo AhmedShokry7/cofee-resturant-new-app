@@ -449,6 +449,25 @@ class AdminProductCubit extends Cubit<AdminProductState> {
       try {
         await _deleteProduct(productId);
         deleted.add(productId);
+        if (isClosed) return;
+        final current = state;
+        final removedFromLoaded = current.products
+            .where((product) => product.id == productId)
+            .length;
+        emit(
+          current.copyWith(
+            products: current.products
+                .where((product) => product.id != productId)
+                .toList(growable: false),
+            selectedIds: current.selectedIds.difference(<String>{productId}),
+            total: (current.total - 1).clamp(0, current.total),
+            loadedCount: (current.loadedCount - removedFromLoaded).clamp(
+              0,
+              current.loadedCount,
+            ),
+            isDeletingSelected: true,
+          ),
+        );
       } catch (_) {
         if (isClosed) return;
         failures++;
@@ -457,20 +476,8 @@ class AdminProductCubit extends Cubit<AdminProductState> {
 
     if (isClosed) return;
     final current = state;
-    final removedFromLoaded = current.products
-        .where((product) => deleted.contains(product.id))
-        .length;
     emit(
       current.copyWith(
-        products: current.products
-            .where((product) => !deleted.contains(product.id))
-            .toList(growable: false),
-        selectedIds: current.selectedIds.difference(deleted),
-        total: (current.total - deleted.length).clamp(0, current.total),
-        loadedCount: (current.loadedCount - removedFromLoaded).clamp(
-          0,
-          current.loadedCount,
-        ),
         clearDeletingSelected: true,
         clearError: failures == 0,
         notice: failures == 0 ? S.productsDeleted(deleted.length) : null,

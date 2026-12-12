@@ -20,6 +20,7 @@ import 'package:new_coffee/features/design/presentation/manager/design/design_cu
 import 'support/mock_product_repository.dart';
 
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_card.dart';
+import 'package:new_coffee/shared/utils/formatters.dart';
 
 /// The card must show the whole price. When a product is discounted the row
 /// holds the live price, the currency symbol and the struck-through old price;
@@ -72,10 +73,10 @@ void main() {
     await _pumpCard(tester, ProductCard(product: discounted));
 
     // The live price and the old price are both on screen...
-    expect(find.text(discounted.price.toStringAsFixed(2)), findsOneWidget);
-    expect(find.text(discounted.oldPrice!.toStringAsFixed(2)), findsOneWidget);
+    expect(find.text(Formatters.amount(discounted.price)), findsOneWidget);
+    expect(find.text(Formatters.amount(discounted.oldPrice!)), findsOneWidget);
     // ...and the live price is not cut short.
-    expect(_isTruncated(tester, discounted.price.toStringAsFixed(2)), isFalse);
+    expect(_isTruncated(tester, Formatters.amount(discounted.price)), isFalse);
   });
 
   testWidgets('a discounted card shows two prices and no percentage', (
@@ -89,8 +90,8 @@ void main() {
 
     await _pumpCard(tester, ProductCard(product: discounted));
 
-    expect(find.text(discounted.price.toStringAsFixed(2)), findsOneWidget);
-    expect(find.text(discounted.oldPrice!.toStringAsFixed(2)), findsOneWidget);
+    expect(find.text(Formatters.amount(discounted.price)), findsOneWidget);
+    expect(find.text(Formatters.amount(discounted.oldPrice!)), findsOneWidget);
     expect(
       find.textContaining('%'),
       findsNothing,
@@ -104,8 +105,8 @@ void main() {
 
     await _pumpCard(tester, ProductCard(product: plain));
 
-    expect(find.text(plain.price.toStringAsFixed(2)), findsOneWidget);
-    expect(_isTruncated(tester, plain.price.toStringAsFixed(2)), isFalse);
+    expect(find.text(Formatters.amount(plain.price)), findsOneWidget);
+    expect(_isTruncated(tester, Formatters.amount(plain.price)), isFalse);
   });
 
   testWidgets('a cart card shows the piece price beside the add button', (
@@ -121,10 +122,10 @@ void main() {
     );
 
     // The price of one piece sits next to the add button...
-    expect(find.text(product.price.toStringAsFixed(2)), findsOneWidget);
+    expect(find.text(Formatters.amount(product.price)), findsOneWidget);
     // ...and the line total stays where it was.
     expect(
-      find.text((product.price * quantity).toStringAsFixed(2)),
+      find.text(Formatters.amount(product.price * quantity)),
       findsOneWidget,
     );
     // The add button is still there.

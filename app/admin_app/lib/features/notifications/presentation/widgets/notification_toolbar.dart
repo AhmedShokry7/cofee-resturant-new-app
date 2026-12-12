@@ -223,44 +223,25 @@ class _DateFilterButton extends StatelessWidget {
             notificationDateLabel(to),
           )
         : S.notificationsFilterDate;
+    // نفس سطح أزرار الفلاتر المجاورة (AdminToolbarSurface / AdminToolbarIcon)
+    // حتى يتطابق الارتفاع والحدود والخط والحالة النشطة.
     return Tooltip(
       message: S.notificationsFilterDate,
-      child: compact
-          ? IconButton(
-              onPressed: () => _select(context),
-              style: IconButton.styleFrom(
-                fixedSize: const Size(32, 32),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                padding: EdgeInsets.zero,
-              ),
-              icon: AppIcon(
-                AppIcons.calendar03,
-                size: 17,
-                color: active ? AppColor.adminAccent : AppColor.adminMuted,
-              ),
-            )
-          : OutlinedButton.icon(
-              onPressed: () => _select(context),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              icon: AppIcon(
-                AppIcons.calendar03,
-                size: 14,
-                color: active ? AppColor.adminAccent : AppColor.adminMuted,
-              ),
-              label: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: active ? AppColor.adminAccent : AppColor.adminMuted,
-                  fontSize: AppFontSizes.size9,
+      child: Material(
+        color: AppColor.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: InkWell(
+          onTap: () => _select(context),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: compact
+              ? AdminToolbarIcon(icon: AppIcons.calendar03, active: active)
+              : AdminToolbarSurface(
+                  label: label,
+                  icon: AppIcons.calendar03,
+                  active: active,
                 ),
-              ),
-            ),
+        ),
+      ),
     );
   }
 }

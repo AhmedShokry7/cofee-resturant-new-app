@@ -38,10 +38,12 @@ class DashboardChannelsCard extends StatelessWidget {
         surface: AppColor.adminInfoSurface,
         color: AppColor.adminInfo,
       ),
+      fillChild: total <= 0,
       child: total <= 0
           ? AdminEmptyState(
               icon: AppIcons.deliveryTruck01,
               message: S.dashboardChannelsEmpty,
+              compact: true,
             )
           : LayoutBuilder(
               builder: (context, constraints) {

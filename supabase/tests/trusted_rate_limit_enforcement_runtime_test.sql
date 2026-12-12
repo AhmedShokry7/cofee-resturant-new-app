@@ -4,10 +4,11 @@
 
 begin;
 
-insert into auth.users (id, email)
+insert into auth.users (id, email, phone, phone_confirmed_at)
 values (
   'd6100000-0000-4000-8000-000000000001',
-  'trusted-rate-limit-runtime@example.invalid'
+  'trusted-rate-limit-runtime@example.invalid',
+  '+966500000099',now()
 );
 
 insert into core.branches (id, brand_id, code, name_ar, name_en, address)
@@ -24,7 +25,7 @@ insert into public.rate_limit_counters
   (user_id, endpoint, count, window_start, expires_at)
 values
   ('d6100000-0000-4000-8000-000000000001', 'db:place_order', 10, now(), now() + interval '1 hour'),
-  ('d6100000-0000-4000-8000-000000000001', 'db:replace_cart', 59, now(), now() + interval '1 hour'),
+  ('d6100000-0000-4000-8000-000000000001', 'db:replace_cart', 60, now(), now() + interval '1 hour'),
   ('d6100000-0000-4000-8000-000000000001', 'db:coupon_validation', 28, now(), now() + interval '1 hour');
 
 set local role authenticated;
@@ -50,7 +51,7 @@ begin
     from public.validate_coupon_for_cart(
       'd6100000-0000-4000-8000-000000000002',
       'SYNTHETIC-NOT-FOUND',
-      '[]'::jsonb
+      '[]'::jsonb, 0
     );
   if v_reason <> 'not_found' then
     raise exception 'FAIL: validate_coupon_for_cart caller contract returned %, expected not_found', v_reason;
@@ -107,7 +108,7 @@ begin
 
   v_denied := false;
   begin
-    perform * from public.validate_coupon_for_cart(null, 'SYNTHETIC', '[]'::jsonb);
+    perform * from public.validate_coupon_for_cart(null, 'SYNTHETIC', '[]'::jsonb, 0);
   exception when sqlstate 'P0001' then
     if sqlerrm <> 'rate_limit_exceeded' then raise; end if;
     v_denied := true;

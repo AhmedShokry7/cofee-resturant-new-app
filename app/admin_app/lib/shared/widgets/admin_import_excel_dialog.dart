@@ -31,7 +31,7 @@ class AdminImportExcelDialog extends StatelessWidget {
         icon: const ExcelIcon(size: 18),
         label: Text(S.downloadSampleFile),
       ),
-      FilledButton.icon(
+      OutlinedButton.icon(
         onPressed: onPickFile,
         icon: const ExcelIcon(size: 18),
         label: Text(S.uploadFromDevice),

@@ -9,6 +9,21 @@ import 'package:new_coffee/core/locale/app_locale.dart';
 /// around it lives here.
 class S {
   S._();
+  static String get paymentRecoveryChecking => _ar
+      ? 'جارٍ التحقق من المدفوعات السابقة…'
+      : 'Checking previous payments…';
+  static String get paymentContinueAuthentication => _ar
+      ? 'متابعة التحقق البنكي'
+      : 'Continue bank authentication';
+  static String get paymentRecoveryPending => _ar
+      ? 'هناك عملية دفع لم تُحسم بعد. لا تبدأ دفعًا جديدًا حتى تظهر نتيجتها.'
+      : 'A payment is still unresolved. Wait for its result before starting another charge.';
+  static String get paymentRecoveryCompleted => _ar
+      ? 'تم تأكيد طلب مدفوع سابق. يمكنك عرضه في طلباتي.'
+      : 'A previous paid order was confirmed. View it in My Orders.';
+  static String get paymentRecoveryUnavailable => _ar
+      ? 'تعذر التحقق من عملية الدفع السابقة. لن نعتبرها فاشلة.'
+      : 'Could not check the previous payment. Its outcome remains unknown.';
   static String get issueTitle => _ar ? 'مشكلة في الطلب' : 'Order issue';
   static String get issueNew => _ar ? 'عندي مشكلة في الطلب' : 'Report an issue';
   static String get issueMissing => _ar ? 'صنف ناقص' : 'Missing item';
@@ -183,6 +198,8 @@ class S {
   static String get navSettings => _ar ? 'الإعدادات' : 'Settings';
 
   // ---------- Home ----------
+  // نفس نص سؤال الترويسة في المستند المنشور الافتراضي حرفيًا، حتى
+  // لا يتبدل السؤال بين شاشة التحميل والصفحة المحمّلة.
   static String get homeQuestion =>
       _ar ? 'ماذا تريد اليوم؟' : 'What would you like today?';
 
@@ -208,6 +225,20 @@ class S {
       ? 'اختيارات على ذوقك ومناسبة لطقس اليوم'
       : 'Picks for your taste and today’s weather';
   static String get bundles => _ar ? 'الباقات' : 'Bundles';
+  static String get startingFrom => _ar ? 'ابتداءً من' : 'Starting from';
+  static String get productsCount => _ar ? 'عدد المنتجات' : 'Products';
+  static String get periodLabel => _ar ? 'الدورية' : 'Period';
+  static String get validFrom => _ar ? 'صالحة من' : 'Valid from';
+  static String get validUntil => _ar ? 'صالحة حتى' : 'Valid until';
+  static String get yes => _ar ? 'نعم' : 'Yes';
+  static String get no => _ar ? 'لا' : 'No';
+  static String get monthlyBundle => _ar ? 'باقة شهرية' : 'Monthly bundle';
+  static String get weeklyBundle => _ar ? 'باقة أسبوعية' : 'Weekly bundle';
+  static String get dailyBundle => _ar ? 'باقة يومية' : 'Daily bundle';
+  static String get yearlyBundle => _ar ? 'باقة سنوية' : 'Yearly bundle';
+  static String get yearly => _ar ? 'سنوي' : 'Yearly';
+  static String get autoRenewAvailable =>
+      _ar ? 'التجديد التلقائي متاح' : 'Auto renewal available';
   static String get goodMorning => _ar ? 'صباح الخير' : 'Good Morning';
   static String get goodAfternoon => _ar ? 'مساء الخير' : 'Good Afternoon';
   static String get goodEvening => _ar ? 'مساء الخير' : 'Good Evening';
@@ -228,6 +259,7 @@ class S {
   static String get search => _ar ? 'بحث' : 'Search';
   static String get searchHint =>
       _ar ? 'ابحث عن القهوة...' : 'Search coffee...';
+
   static String get searchPromptTitle =>
       _ar ? 'ابحث عن ما تريد' : 'Search for what you crave';
   static String get searchPromptHint => _ar
@@ -724,7 +756,7 @@ class S {
       : 'Bundles will appear here once they are added';
   static String get bundlePrice => _ar ? 'سعر الباقة' : 'Bundle price';
   static String get originalTotal => _ar ? 'الإجمالي الأصلي' : 'Original total';
-  static String get youSave => _ar ? 'أنت توفر' : 'You save';
+  static String get youSave => _ar ? 'وفّر' : 'Save';
   static String get whatsInside => _ar ? 'محتويات الباقة' : "What's inside";
   static String addedBundleToCart(String title) =>
       _ar ? 'تمت إضافة $title إلى السلة' : '$title added to cart';
@@ -1490,6 +1522,9 @@ class S {
   static String get authInvalidEmail => _ar
       ? 'إيميل غير صحيح، برجاء إدخال إيميل صحيح'
       : 'Enter a valid email address.';
+  static String get authEmailMustBeDeliverable => _ar
+      ? 'استخدم بريدًا حقيقيًا يمكنك استقبال رسائل التحقق عليه.'
+      : 'Use a real email inbox that can receive verification messages.';
   static String get authFailed => _ar
       ? 'حدث خطأ أثناء الدخول. حاول مرة أخرى.'
       : 'Something went wrong signing in. Please try again.';
@@ -1540,6 +1575,13 @@ class S {
             'أو سجّل الدخول بالبريد الإلكتروني وكلمة المرور.'
       : 'The verification message could not be sent. Try again in a moment, '
             'or sign in with your email and password.';
+
+  /// تسليم البريد نفسه تعطل: الطلب وصل الخادم لكن رسالة التحقق لم تغادر
+  /// لأن مزود البريد رفضها (Hook ‏502). العميل لم يخطئ ولا الكود فاسد،
+  /// فلا تُقرأ كرفض دخول عام.
+  static String get authEmailSendFailed => _ar
+      ? 'تعذّر إرسال رسالة البريد حالياً. حاول مرة أخرى بعد قليل.'
+      : 'The email could not be sent right now. Please try again in a moment.';
 
   /// Shown when the backend could not be reached at all. Distinct from
   /// [authFailed], which means the request itself was rejected.
@@ -1968,7 +2010,7 @@ class S {
   static String get cupsCarriedOver => _ar ? 'المرحل' : 'Carried over';
   static String get extraCredit => _ar ? 'الرصيد الإضافي' : 'Extra credit';
   static String get creditExpires => _ar ? 'انتهاء الرصيد' : 'Credit expires';
-  static String get autoRenew => _ar ? 'تجديد تلقائي' : 'Auto renew';
+  static String get autoRenew => _ar ? 'تلقائي' : 'Auto';
   static String get checkPaymentStatus =>
       _ar ? 'التحقق من حالة الدفع' : 'Check payment status';
   static String get showQrCode => _ar ? 'عرض رمز QR' : 'Show QR code';

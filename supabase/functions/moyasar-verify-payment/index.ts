@@ -199,102 +199,23 @@ export async function handleRequest(req: Request): Promise<Response> {
         });
       }
     } else {
-      await serviceFetch(
-        `/payment_transactions?provider=eq.moyasar&provider_reference=eq.${
-          encodeURIComponent(paymentId)
-        }${verified ? "" : "&status=neq.captured"}`,
-        {
-          method: "PATCH",
-          body: JSON.stringify({
-            status,
-            verified_by_server: verified,
-            paid_at: verified ? now : null,
-            card_brand: payment?.source?.company ?? null,
-            card_last4: String(payment?.source?.number ?? "").slice(-4) || null,
-            card_holder_name: payment?.source?.name ?? null,
-          }),
-        },
-      );
-    }
-    if (!intent && tx.order_id) {
-      const orderFilter = verified
-        ? `id=eq.${encodeURIComponent(tx.order_id)}`
-        : `id=eq.${encodeURIComponent(tx.order_id)}&payment_status=neq.paid`;
-      await serviceFetch(`/orders?${orderFilter}`, {
-        method: "PATCH",
-        body: JSON.stringify({ payment_status: targetPaymentStatus }),
-      });
-    }
-    if (!intent && verified && tx.subscription_id) {
-      await serviceFetch("/rpc/activate_subscription", {
+      await serviceFetch("/rpc/finalize_moyasar_target_attempt", {
         method: "POST",
         body: JSON.stringify({
-          p_subscription_id: tx.subscription_id,
-          p_payment_reference: paymentId,
+          p_payment_id: paymentId,
+          p_provider_status: payment.status,
         }),
       });
     }
   } catch {
-    if (intent && verified) {
-      // The SQL finalizer is atomic. A committed order changes the intent to
-      // finalized; a captured intent with no order is safe to refund. If the
-      // status read is unavailable, do not risk refunding a committed order.
-      try {
-        const latestRows = await serviceFetch(
-          `/moyasar_checkout_intents?select=status,order_id&payment_id=eq.${
-            encodeURIComponent(paymentId)
-          }&limit=1`,
-        );
-        const latest = Array.isArray(latestRows) ? latestRows[0] : null;
-        if (latest?.status === "finalized" && latest.order_id) {
-          finalizedOrder = await userRpc(req, "finalize_moyasar_checkout", {
-            p_payment_id: paymentId,
-          });
-        } else if (latest?.status === "captured" && !latest.order_id) {
-          const claimed = await serviceFetch(
-            "/rpc/claim_moyasar_checkout_refund",
-            {
-              method: "POST",
-              body: JSON.stringify({ p_payment_id: paymentId }),
-            },
-          );
-          if (claimed !== true) {
-            return json({
-              error: "Payment captured; checkout confirmation is being retried",
-            }, 503);
-          }
-          const refund = await moyasarApiRequest(
-            `payments/${encodeURIComponent(paymentId)}/refund`,
-            { method: "POST", body: JSON.stringify({}) },
-          );
-          if (Number(refund?.refunded ?? 0) >= Number(payment?.amount ?? 0)) {
-            await serviceFetch("/rpc/complete_moyasar_checkout_refund", {
-              method: "POST",
-              body: JSON.stringify({ p_payment_id: paymentId }),
-            });
-            return json({
-              paymentId,
-              status: "refunded",
-              verified: false,
-              orderPaymentStatus: "failed",
-              finalizedOrder: null,
-              savedCardStatus: "not_requested",
-            });
-          }
-        }
-      } catch {
-        // Leave the captured intent retryable for the webhook or next verify.
-      }
-      if (!finalizedOrder) {
-        return json({
-          error: "Payment captured; checkout confirmation is being retried",
-        }, 503);
-      }
-    } else {
-      return json({
-        error: "Payment recorded by provider; local confirmation pending",
-      }, 503);
-    }
+    // A provider-confirmed charge is never converted into a failed checkout
+    // or refunded because local order finalization temporarily failed. The
+    // durable attempt remains captured for the recovery worker to retry.
+    return json({
+      error: verified
+        ? "Payment captured; checkout confirmation is being retried"
+        : "Payment recorded by provider; local confirmation pending",
+    }, 503);
   }
   // Saving a reusable token is an optional post-payment step. It must never
   // turn a verified payment into a failed checkout if card storage is delayed.
@@ -361,6 +282,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     savedCardStatus,
     orderPaymentStatus: targetPaymentStatus,
     finalizedOrder,
+    transactionUrl: status === "pending" && payment?.status === "initiated"
+      ? payment?.source?.transaction_url ?? null
+      : null,
   });
 }
 

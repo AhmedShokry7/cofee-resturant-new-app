@@ -329,59 +329,167 @@ class _BalanceCard extends StatelessWidget {
     final theme = context.maybeRead<DesignCubit>()?.state.theme;
     final radiusFactor = theme?.radiusScale.factor ?? 1;
     final spacingFactor = theme?.spacingScale.factor ?? 1;
+    final muted = AppColor.whiteColor.withValues(alpha: 0.85);
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(AppSpacing.xl * spacingFactor),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         // Not const: the brand colours are read from the CMS at start-up, so a
         // const gradient would freeze the values the app shipped with.
+        // تدرج قطري ككارت الباقة الداكن: عمقٌ على السطح بدل شريط مسطح.
         gradient: LinearGradient(
           colors: [AppColor.primaryColor, AppColor.primaryColorEnd],
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
         ),
         borderRadius: BorderRadius.circular(AppRadius.r20 * radiusFactor),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Text(
-            S.yourBalance,
-            style: AppFonts.regular14(context)
-                .copyWith(color: AppColor.whiteColor.withValues(alpha: 0.85)),
+          // زخارف خافتة بنفس لغة الهيدر وكارد الباقة: دائرة ممتلئة
+          // في زاوية النهاية العليا وحلقة في زاوية البداية السفلى،
+          // كلتاهما بيضاء بشفافيات بالغة الضعف ومقصوصتان بالحواف.
+          PositionedDirectional(
+            top: -AppSizes.px28,
+            end: -AppSizes.px20,
+            child: _BalanceDecorCircle(size: AppSizes.px96, filled: true),
           ),
-          SizedBox(height: AppSpacing.xs * spacingFactor),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '$balance',
-                style: AppFonts.semiBold32(context)
-                    .copyWith(color: AppColor.whiteColor),
-              ),
-              SizedBox(width: AppSpacing.xs * spacingFactor),
-              Padding(
-                padding: EdgeInsets.only(bottom: AppSpacing.xs * spacingFactor),
-                child: Text(
-                  S.pointsWord,
-                  style: AppFonts.medium16(context).copyWith(
-                    color: AppColor.whiteColor.withValues(alpha: 0.85),
-                  ),
+          PositionedDirectional(
+            bottom: -AppSizes.px20,
+            start: -AppSizes.px16,
+            child: _BalanceDecorCircle(size: AppSizes.px64),
+          ),
+          // الحشو على المحتوى وحده لا على الكارت كله: الزخارف تصل
+          // إلى حواف الكارد وزواياه فلا يبدو بينها وبين الحافة فراغ.
+          Padding(
+            padding: EdgeInsets.all(AppSpacing.xl * spacingFactor),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        S.yourBalance,
+                        style: AppFonts.regular14(context)
+                            .copyWith(color: muted),
+                      ),
+                    ),
+                    // شارة هدية دائرية كزرّي الولاء والجرس في الهيدر:
+                    // سطح أبيض مخفف وحدّ حلقي وأيقونة بيضاء.
+                    Container(
+                      width: AppSizes.px44,
+                      height: AppSizes.px44,
+                      decoration: BoxDecoration(
+                        color: AppColor.onPrimarySurface,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColor.onPrimaryRing,
+                          width: AppSizes.px1,
+                        ),
+                      ),
+                      child: Icon(
+                        AppIcons.gift,
+                        size: AppSizes.px22,
+                        color: AppColor.whiteColor,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          SizedBox(height: AppSpacing.xs * spacingFactor),
-          Text(
-            earnText,
-            style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.whiteColor.withValues(alpha: 0.85)),
-          ),
-          SizedBox(height: AppSpacing.xs * spacingFactor),
-          Text(
-            accountText,
-            style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.whiteColor.withValues(alpha: 0.85)),
+                SizedBox(height: AppSpacing.xs * spacingFactor),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '$balance',
+                      style: AppFonts.semiBold32(context)
+                          .copyWith(color: AppColor.whiteColor),
+                    ),
+                    SizedBox(width: AppSpacing.xs * spacingFactor),
+                    Padding(
+                      padding: EdgeInsets.only(
+                        bottom: AppSpacing.xs * spacingFactor,
+                      ),
+                      child: Text(
+                        S.pointsWord,
+                        style: AppFonts.medium16(context)
+                            .copyWith(color: muted),
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: AppSpacing.sm * spacingFactor),
+                _BalanceInfoRow(
+                  icon: AppIcons.star,
+                  text: earnText,
+                  color: muted,
+                ),
+                SizedBox(height: AppSpacing.xxs * spacingFactor),
+                _BalanceInfoRow(
+                  icon: AppIcons.wallet,
+                  text: accountText,
+                  color: muted,
+                ),
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// سطر معلومة واحدة في كارد الرصيد: أيقونة صغيرة بيضاء خافتة بجانب
+/// نصها على سطر واحد.
+class _BalanceInfoRow extends StatelessWidget {
+  const _BalanceInfoRow({
+    required this.icon,
+    required this.text,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: AppSizes.px16, color: color),
+        SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: Text(
+            text,
+            style: AppFonts.regular12(context).copyWith(color: color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// دائرة زخرفية خافتة في خلفية كارد الرصيد.
+class _BalanceDecorCircle extends StatelessWidget {
+  const _BalanceDecorCircle({required this.size, this.filled = false});
+
+  final double size;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final faint = AppColor.whiteColor.withValues(alpha: filled ? 0.08 : 0.14);
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: filled ? faint : AppColor.transparent,
+          border: filled
+              ? null
+              : Border.all(color: faint, width: AppSizes.px1_5),
+        ),
       ),
     );
   }

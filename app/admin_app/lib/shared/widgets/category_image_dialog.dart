@@ -24,7 +24,7 @@ class CategoryImageDialog extends StatefulWidget {
     this.previewHeight = AppDimensions.imageDialogPreviewHeight,
     this.maxBodyHeight = AppDimensions.imageDialogMaxBodyHeight,
     this.bodyWidth = AppDimensions.dialogBodyWidthWide,
-    this.previewFit = BoxFit.fill,
+    this.previewFit = BoxFit.cover,
   });
 
   /// The picture the category has right now, if any.
@@ -66,87 +66,89 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
 
     return AlertDialog(
       title: Text(S.imageSource),
-      content: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: widget.bodyWidth,
-          maxHeight: widget.maxBodyHeight,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.currentImageUrl != null &&
-                  widget.currentImageUrl!.trim().isNotEmpty) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: widget.previewHeight,
-                    child: CachedNetworkImage(
-                      imageUrl: widget.currentImageUrl!,
-                      fit: widget.previewFit,
-                      errorWidget: (_, _, _) => const ColoredBox(
-                        color: AppColor.secondaryColor,
-                        child: Center(child: Icon(AppIcons.imageAdd01)),
+      // عرض ثابت لا حد أقصى فقط: بدونه ينكمش الحوار على أضيق خيار
+      // (سطرا الرفع والرابط) فيظهر رفيعًا صغيرًا لا يليق بخياراته.
+      content: SizedBox(
+        width: widget.bodyWidth,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: widget.maxBodyHeight),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.currentImageUrl != null &&
+                    widget.currentImageUrl!.trim().isNotEmpty) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: widget.previewHeight,
+                      child: CachedNetworkImage(
+                        imageUrl: widget.currentImageUrl!,
+                        fit: widget.previewFit,
+                        errorWidget: (_, _, _) => const ColoredBox(
+                          color: AppColor.secondaryColor,
+                          child: Center(child: Icon(AppIcons.imageAdd01)),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-              ],
-              if (_busy) ...[
-                Center(child: CircularProgressIndicator()),
-                if (_phaseText != null) ...[
                   const SizedBox(height: AppSpacing.md),
-                  Text(
-                    _phaseText!,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColor.greyColor,
-                    ),
-                  ),
                 ],
-              ] else ...[
-                ListTile(
-                  leading: const Icon(AppIcons.imageAdd01, size: 20),
-                  title: Text(S.uploadFromDevice),
-                  subtitle: Text(
-                    S.imageFormats,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColor.greyColor,
+                if (_busy) ...[
+                  Center(child: CircularProgressIndicator()),
+                  if (_phaseText != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      _phaseText!,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColor.greyColor,
+                      ),
                     ),
-                  ),
-                  onTap: _busy ? null : _pickFromDevice,
-                ),
-                if (widget.allowLink) ...[
+                  ],
+                ] else ...[
                   ListTile(
-                    leading: const Icon(AppIcons.link01, size: 20),
-                    title: Text(S.useImageLink),
-                    onTap: _busy ? null : _askForLink,
-                  ),
-                ],
-                if (widget.currentImageUrl != null &&
-                    widget.currentImageUrl!.isNotEmpty &&
-                    widget.onRemove != null) ...[
-                  const Divider(),
-                  ListTile(
-                    leading: const Icon(
-                      AppIcons.delete01,
-                      size: 20,
-                      color: AppColor.errorColor,
+                    leading: const Icon(AppIcons.imageAdd01, size: 20),
+                    title: Text(S.uploadFromDevice),
+                    subtitle: Text(
+                      S.imageFormats,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColor.greyColor,
+                      ),
                     ),
-                    title: Text(
-                      S.deleteImage,
-                      style: theme.textTheme.bodyMedium?.copyWith(
+                    onTap: _busy ? null : _pickFromDevice,
+                  ),
+                  if (widget.allowLink) ...[
+                    ListTile(
+                      leading: const Icon(AppIcons.link01, size: 20),
+                      title: Text(S.useImageLink),
+                      onTap: _busy ? null : _askForLink,
+                    ),
+                  ],
+                  if (widget.currentImageUrl != null &&
+                      widget.currentImageUrl!.isNotEmpty &&
+                      widget.onRemove != null) ...[
+                    const Divider(),
+                    ListTile(
+                      leading: const Icon(
+                        AppIcons.delete01,
+                        size: 20,
                         color: AppColor.errorColor,
                       ),
+                      title: Text(
+                        S.deleteImage,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColor.errorColor,
+                        ),
+                      ),
+                      onTap: _busy ? null : _removeImage,
                     ),
-                    onTap: _busy ? null : _removeImage,
-                  ),
+                  ],
                 ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -192,6 +194,11 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
         content: TextField(
           controller: controller,
           autofocus: true,
+          style: TextStyle(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? AppColor.darkTextSecondary
+                : AppColor.greyColor,
+          ),
           decoration: InputDecoration(hintText: S.imageUrl),
         ),
         actions: [

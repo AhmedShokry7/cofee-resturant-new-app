@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
 
@@ -69,11 +70,12 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
     final colorScheme = theme.colorScheme;
     final onSurface = colorScheme.onSurface;
 
-    // Light mode focuses with the primary accent; the dark appearance keeps
-    // the brand secondary tone so the ring stays visible on dark surfaces.
-    final focusColor = theme.brightness == Brightness.dark
-        ? colorScheme.secondary
-        : colorScheme.primary;
+    // حبر الحقل رمادي محايد في الحالتين: النص المكتوب والمؤشر وحدّ التركيز
+    // وأيقونة البداية عند التركيز، بلا أخضر العلامة داخل مربع النص.
+    final fieldInk = theme.brightness == Brightness.dark
+        ? AppColor.darkTextSecondary
+        : AppColor.greyColor;
+    final focusColor = fieldInk;
 
     final borderColor = _isFocused
         ? focusColor
@@ -159,11 +161,10 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
         onFieldSubmitted: widget.onFieldSubmitted,
         cursorColor: focusColor,
         textAlignVertical: TextAlignVertical.center,
-        style: AppFonts.semiBold16(context).copyWith(color: onSurface),
+        style: AppFonts.semiBold16(context).copyWith(color: focusColor),
         decoration: InputDecoration(
           hintText: widget.hint,
-          hintStyle: AppFonts.semiBold14(context)
-              .copyWith(color: onSurface.withValues(alpha: 0.55)),
+          hintStyle: AppFonts.semiBold14(context).copyWith(color: focusColor),
           prefixIcon: widget.prefixIcon == null
               ? null
               : Padding(

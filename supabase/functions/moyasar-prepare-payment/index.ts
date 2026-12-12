@@ -1,31 +1,48 @@
 import {
   amountInMinorUnits,
+  firstRecord,
+  env,
   getUserFromRequest,
+  isRecord,
   serviceFetch,
   userRpc,
 } from "../_shared/moyasar.ts";
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
   });
 
 export async function handleRequest(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const user = await getUserFromRequest(req);
   if (!user) return json({ error: "Unauthorized" }, 401);
-  let body: any;
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    const parsedBody: unknown = await req.json();
+    if (!isRecord(parsedBody)) return json({ error: "Invalid request body" }, 400);
+    body = parsedBody;
   } catch {
     return json({ error: "Invalid JSON" }, 400);
   }
+  if (body.mode !== env("MOYASAR_MODE")) {
+    return json({ error: "Payment environment mismatch" }, 409);
+  }
   const orderId = String(body?.orderId ?? "").trim();
   const subscriptionId = String(body?.subscriptionId ?? "").trim();
-  const checkout = body?.checkout;
-  const isCheckout = checkout !== null && typeof checkout === "object" &&
-    !Array.isArray(checkout);
+  const checkout = isRecord(body.checkout) ? body.checkout : null;
+  const isCheckout = checkout !== null;
   if (isCheckout && (orderId || subscriptionId)) {
     return json({ error: "Checkout cannot be combined with another target" }, 400);
   }
@@ -48,10 +65,12 @@ export async function handleRequest(req: Request): Promise<Response> {
     const couponCode = String(checkout.coupon_code ?? "").trim();
     const scheduledPickupAt = String(checkout.scheduled_pickup_at ?? "").trim();
     const subscriptionRunId = String(checkout.subscription_run_id ?? "").trim();
+    const cartRevision = Number(checkout.cart_revision);
     if (!/^[0-9a-f-]{36}$/i.test(branchId) || !Array.isArray(lines) ||
       lines.length === 0 || lines.length > 100 || !idempotencyKey ||
       !["pickup", "delivery"].includes(fulfillmentType) ||
-      !["card", "mada", "stc_pay", "apple_pay", "samsung_pay"].includes(paymentMethodCode)) {
+      !["card", "mada", "stc_pay", "apple_pay", "samsung_pay"].includes(paymentMethodCode) ||
+      !Number.isSafeInteger(cartRevision) || cartRevision < 0) {
       return json({ error: "Invalid checkout details" }, 400);
     }
     if (fulfillmentType === "delivery" &&
@@ -62,16 +81,21 @@ export async function handleRequest(req: Request): Promise<Response> {
       p_branch_id: branchId,
       p_lines: lines,
       p_fulfillment_type: fulfillmentType,
-      ...(zoneId ? { p_delivery_zone_id: zoneId } : {}),
-      ...(couponCode ? { p_coupon_code: couponCode } : {}),
-      ...(addressId ? { p_address_id: addressId } : {}),
+      p_delivery_zone_id: zoneId || null,
+      p_coupon_code: couponCode || null,
+      p_address_id: addressId || null,
+      p_expected_cart_revision: cartRevision,
     });
-    const quote = Array.isArray(quoteRows) ? quoteRows[0] : null;
+    const quote = firstRecord(quoteRows);
     if (!quote) return json({ error: "Checkout quote unavailable" }, 409);
+    const quotedCartRevision = Number(quote.cart_revision);
+    if (!Number.isSafeInteger(quotedCartRevision) || quotedCartRevision < 0) {
+      return json({ error: "Checkout cart revision unavailable" }, 409);
+    }
     const methods = await serviceFetch(
       `/payment_methods?select=id,code,is_online,is_active&code=eq.${encodeURIComponent(paymentMethodCode)}&limit=1`,
     );
-    const method = Array.isArray(methods) ? methods[0] : null;
+    const method = firstRecord(methods);
     if (!method?.is_active || !method?.is_online) {
       return json({ error: "Payment method is unavailable" }, 409);
     }
@@ -81,22 +105,6 @@ export async function handleRequest(req: Request): Promise<Response> {
     const minorAmount = amountInMinorUnits(amount, currency);
     if (minorAmount < 100) return json({ error: "Invalid payment amount" }, 400);
 
-    const existing = await serviceFetch(
-      `/moyasar_checkout_intents?select=payment_id,amount,currency_code,status&user_id=eq.${encodeURIComponent(user.id)}&checkout_key=eq.${encodeURIComponent(idempotencyKey)}&status=in.(pending,captured,refunding,finalized)&limit=1`,
-    );
-    const prior = Array.isArray(existing) ? existing[0] : null;
-    if (prior?.status === "refunding") {
-      return json({ error: "Refund confirmation is pending" }, 409);
-    }
-    if (prior) {
-      return json({
-        paymentId: prior.payment_id,
-        amount: amountInMinorUnits(prior.amount, prior.currency_code),
-        currency: prior.currency_code,
-        description: "Coffee checkout",
-      });
-    }
-
     const paymentId = crypto.randomUUID();
     const checkoutPayload = {
       branch_id: branchId,
@@ -104,36 +112,39 @@ export async function handleRequest(req: Request): Promise<Response> {
       fulfillment_type: fulfillmentType,
       payment_method_code: paymentMethodCode,
       idempotency_key: idempotencyKey,
+      cart_revision: quotedCartRevision,
       ...(zoneId ? { delivery_zone_id: zoneId } : {}),
       ...(addressId ? { address_id: addressId } : {}),
       ...(couponCode ? { coupon_code: couponCode } : {}),
       ...(scheduledPickupAt ? { scheduled_pickup_at: scheduledPickupAt } : {}),
       ...(subscriptionRunId ? { subscription_run_id: subscriptionRunId } : {}),
     };
-    await serviceFetch("/moyasar_checkout_intents", {
+    const reserved = await serviceFetch("/rpc/reserve_moyasar_checkout_intent", {
       method: "POST",
-      headers: { "Prefer": "return=minimal" },
       body: JSON.stringify({
-        payment_id: paymentId,
-        user_id: user.id,
-        checkout_payload: checkoutPayload,
-        checkout_key: idempotencyKey,
-        amount,
-        currency_code: currency,
-        status: "pending",
+        p_payment_id: paymentId,
+        p_user_id: user.id,
+        p_checkout_payload: checkoutPayload,
+        p_checkout_key: idempotencyKey,
+        p_amount: amount,
+        p_currency_code: currency,
       }),
     });
+    if (reserved?.same_checkout !== true || reserved?.status === "refunding") {
+      return json({ error: "An earlier checkout requires recovery", paymentId: reserved?.payment_id }, 409);
+    }
     return json({
-      paymentId,
-      amount: minorAmount,
-      currency,
+      paymentId: reserved.payment_id,
+      amount: amountInMinorUnits(reserved.amount, String(reserved.currency_code)),
+      currency: reserved.currency_code,
       description: `Coffee checkout ${targetId}`,
+      reused: reserved.reused === true,
     });
   }
 
   if (orderId) {
     const orderFilter = `id=eq.${encodeURIComponent(orderId)}`;
-    let rows: any[];
+    let rows: unknown;
     try {
       rows = await serviceFetch(
         `/orders?select=id,user_id,grand_total,currency_code,payment_status,test_only&${orderFilter}`,
@@ -147,7 +158,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         `/orders?select=id,user_id,grand_total,currency_code,payment_status&${orderFilter}`,
       );
     }
-    const order = Array.isArray(rows) ? rows[0] : null;
+    const order = firstRecord(rows);
     if (!order || order.user_id !== user.id) {
       return json({ error: "Order not found" }, 404);
     }
@@ -166,29 +177,47 @@ export async function handleRequest(req: Request): Promise<Response> {
         encodeURIComponent(subscriptionId)
       }`,
     );
-    const subscription = Array.isArray(rows) ? rows[0] : null;
+    const subscription = firstRecord(rows);
     if (!subscription || subscription.user_id !== user.id) {
       return json({ error: "Subscription not found" }, 404);
     }
     if (subscription.status !== "pending_payment") {
       return json({ error: "Subscription is not pending payment" }, 409);
     }
-    amount = subscription.plan?.price;
-    currency = String(subscription.plan?.currency_code ?? "SAR").toUpperCase();
+    const plan = isRecord(subscription.plan) ? subscription.plan : {};
+    amount = plan.price;
+    currency = String(plan.currency_code ?? "SAR").toUpperCase();
     targetId = subscriptionId;
   }
 
   const minorAmount = amountInMinorUnits(amount, currency);
   if (minorAmount < 100) return json({ error: "Invalid payment amount" }, 400);
 
-  // A fresh provider id is created for every attempt. It also ties the SDK
-  // payment to this server-priced order before card details are entered.
-  const paymentId = crypto.randomUUID();
+  // The target row is locked while the durable provider ID is allocated.
+  // Repeated requests from any device receive the same unresolved attempt.
+  const reserved = await serviceFetch("/rpc/reserve_moyasar_target_attempt", {
+    method: "POST",
+    body: JSON.stringify({
+      p_user_id: user.id,
+      p_payment_id: crypto.randomUUID(),
+      p_order_id: orderId || null,
+      p_subscription_id: subscriptionId || null,
+      p_amount: amount,
+      p_currency_code: currency,
+    }),
+  });
+  if (reserved?.same_price !== true) {
+    return json({ error: "An earlier payment requires recovery", paymentId: reserved?.payment_id }, 409);
+  }
+  const paymentId = String(reserved.payment_id);
+  if (!/^[0-9a-f-]{36}$/i.test(paymentId)) {
+    return json({ error: "Payment reservation unavailable" }, 503);
+  }
   const methods = await serviceFetch(
     "/payment_methods?select=id&code=eq.card&limit=1",
   );
   const methodId = Array.isArray(methods) ? methods[0]?.id : null;
-  if (orderId && methodId) {
+  if (!reserved.reused && orderId && methodId) {
     await serviceFetch("/payment_attempts", {
       method: "POST",
       headers: { "Prefer": "return=minimal" },
@@ -201,27 +230,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }),
     });
   }
-  await serviceFetch("/payment_transactions", {
-    method: "POST",
-    headers: { "Prefer": "return=minimal" },
-    body: JSON.stringify({
-      ...(orderId
-        ? { order_id: orderId }
-        : { subscription_id: subscriptionId }),
-      provider: "moyasar",
-      provider_reference: paymentId,
-      amount,
-      currency_code: currency,
-      status: "pending",
-      verified_by_server: false,
-    }),
-  });
-
   return json({
     paymentId,
     amount: minorAmount,
     currency,
     description: `Coffee order ${targetId}`,
+    reused: reserved.reused === true,
   });
 }
 

@@ -175,7 +175,7 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
     // Cardholder data goes directly from the app to Moyasar with its public
     // key. Supabase only receives the resulting token ID after 3DS.
     final key = MoyasarCheckoutConfig.publishableKey;
-    if (!key.startsWith('pk_test_') && !key.startsWith('pk_live_')) {
+    if (!MoyasarCheckoutConfig.isConfigured) {
       throw const SaveCardException(
         AppCopy.cardSavingNotConfigured,
         failure: SaveCardFailure.notConfigured,

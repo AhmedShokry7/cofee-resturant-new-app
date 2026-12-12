@@ -77,7 +77,12 @@ class CategoriesCubit extends Cubit<CategoriesState> {
         _repository.getProducts(branchId: requestedBranchId, limit: 60),
         _repository.getBundles(branchId: requestedBranchId),
       ]);
-      final categories = results[0] as List<CategoryModel>;
+      final categories = (results[0] as List<CategoryModel>).toList()
+        ..sort((a, b) {
+          final byOrder = a.sortOrder.compareTo(b.sortOrder);
+          if (byOrder != 0) return byOrder;
+          return (a.id ?? '').compareTo(b.id ?? '');
+        });
       final products = results[1] as List<ProductModel>;
       final bundles = results[2] as List<BundleModel>;
 

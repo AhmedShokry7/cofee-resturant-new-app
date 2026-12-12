@@ -39,7 +39,7 @@ class _EmailAuthPageBodyState extends State<EmailAuthPageBody> {
   /// one string and checking it against another is how a correct code fails.
   String? get _address {
     final text = _emailController.text.trim();
-    return AuthFormRules.email(text) == null ? text : null;
+    return AuthFormRules.emailForDelivery(text) == null ? text : null;
   }
 
   void _submit() {
@@ -106,7 +106,7 @@ class _EmailAuthPageBodyState extends State<EmailAuthPageBody> {
                     icon: AppIcons.mail,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.done,
-                    validator: AuthFormRules.email,
+                    validator: AuthFormRules.emailForDelivery,
                   ),
                   SizedBox(height: AuthSpacings.fieldsGap),
                   CustomBtn(

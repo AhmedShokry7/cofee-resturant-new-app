@@ -120,11 +120,6 @@ export async function handleRequest(req: Request): Promise<Response> {
     : tx.status;
   const status = monotonicPaymentStatus(priorStatus, payment.status);
   const verified = status === "captured";
-  const orderPaymentStatus = verified
-    ? "paid"
-    : status === "failed"
-    ? "failed"
-    : "pending";
   const eventId = String(
     event?.id ?? `${event.type}:${paymentId}:${event?.created_at ?? ""}`,
   );
@@ -151,42 +146,18 @@ export async function handleRequest(req: Request): Promise<Response> {
         }),
       });
     }
-  } else {
-    await serviceFetch(
-      `/payment_transactions?provider=eq.moyasar&provider_reference=eq.${
-        encodeURIComponent(paymentId)
-      }${verified ? "" : "&status=neq.captured"}`,
-      {
-        method: "PATCH",
-        body: JSON.stringify({
-          status,
-          verified_by_server: verified,
-          ...(verified ? { paid_at: new Date().toISOString() } : {}),
-          card_brand: payment?.source?.company ?? null,
-          card_last4: String(payment?.source?.number ?? "").slice(-4) || null,
-          card_holder_name: payment?.source?.name ?? null,
-        }),
-      },
-    );
-  }
-  if (!intent && tx.order_id) {
-    const filter = verified
-      ? `id=eq.${encodeURIComponent(tx.order_id)}`
-      : `id=eq.${encodeURIComponent(tx.order_id)}&payment_status=neq.paid`;
-    await serviceFetch(`/orders?${filter}`, {
-      method: "PATCH",
-      body: JSON.stringify({ payment_status: orderPaymentStatus }),
-    });
-  }
-  if (!intent && verified && tx.subscription_id) {
-    await serviceFetch("/rpc/activate_subscription", {
+  } else if (payment.status !== "refunded") {
+    await serviceFetch("/rpc/finalize_moyasar_target_attempt", {
       method: "POST",
       body: JSON.stringify({
-        p_subscription_id: tx.subscription_id,
-        p_payment_reference: paymentId,
+        p_payment_id: paymentId,
+        p_provider_status: payment.status,
       }),
     });
   }
+  // Moyasar also reports a partially refunded payment as `refunded`.
+  // The refund ledger and scheduled reconciliation own that transition;
+  // re-running target capture here would reject a valid refund webhook.
   // Persist only a small allowlist. The provider payload can contain a saved
   // token and is deliberately never written to the event table.
   try {

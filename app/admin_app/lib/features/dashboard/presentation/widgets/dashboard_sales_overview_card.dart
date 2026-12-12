@@ -48,10 +48,12 @@ class DashboardSalesOverviewCard extends StatelessWidget {
               : dashboardMonthRangeDays,
         ),
       ),
+      fillChild: metrics.revenueWindow(rangeDays) <= 0,
       child: metrics.revenueWindow(rangeDays) <= 0
           ? AdminEmptyState(
               icon: AppIcons.chartLineData01,
               message: S.dashboardSalesEmpty,
+              compact: true,
             )
           : DashboardSalesFigure(metrics: metrics, rangeDays: rangeDays),
     );

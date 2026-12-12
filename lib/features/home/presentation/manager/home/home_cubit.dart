@@ -161,7 +161,9 @@ class HomeCubit extends Cubit<HomeState> {
     );
     final categoriesFuture = section(
       'categories',
-      'home_categories',
+      // Version the key so an older cached name/UUID order cannot override the
+      // catalogue's explicit sort_order after an app upgrade.
+      'home_categories_sort_order_v1',
       _repository.getCategories,
       state.categories,
     );

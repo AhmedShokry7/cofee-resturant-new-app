@@ -203,6 +203,12 @@ class _RecordingClient implements LlmClient {
       ..addAll(history);
     return const LlmReply(text: 'المتجر يفتح السابعة صباحاً', provider: 'groq');
   }
+
+  /// كل ما رآه النموذج فعلًا: النظام زائد رسالة البيانات والتاريخ.
+  String get combinedPrompt => [
+    lastSystem,
+    for (final message in lastHistory) message['content'] ?? '',
+  ].join('\n');
 }
 
 class _FakeRetrieval implements AssistantRetrieval {
@@ -380,9 +386,9 @@ void main() {
       await cubit.sendMessage('ايه رأيك في طقس اليوم؟');
       await Future<void>.delayed(const Duration(milliseconds: 200));
 
-      expect(client.lastSystem, contains('[faq-hours]'));
+      expect(client.combinedPrompt, contains('[faq-hours]'));
       expect(
-        client.lastSystem,
+        client.combinedPrompt,
         isNot(contains('Menu (name | category | price in SAR')),
         reason: 'the menu is not dumped when the shop already answered the question',
       );
@@ -427,7 +433,7 @@ void main() {
       await cubit.sendMessage('ايه رأيك في طقس اليوم؟');
       await Future<void>.delayed(const Duration(milliseconds: 200));
 
-      expect(client.lastSystem, contains('[preference] prefers:لاتيه'));
+      expect(client.combinedPrompt, contains('[preference] prefers:لاتيه'));
     });
 
     test(
@@ -492,7 +498,7 @@ void main() {
       await cubit.sendMessage('ايه رأيك في طقس اليوم؟');
       await Future<void>.delayed(const Duration(milliseconds: 200));
 
-      expect(client.lastSystem, contains('[faq-hours]'));
+      expect(client.combinedPrompt, contains('[faq-hours]'));
       expect(
         client.lastWebSearch,
         isFalse,

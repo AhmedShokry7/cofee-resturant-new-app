@@ -18,7 +18,7 @@ $publicKeys = @(
   'PASSWORD_RECOVERY_REDIRECT', 'GOOGLE_SERVER_CLIENT_ID',
   'MOYASAR_PUBLISHABLE_KEY', 'MOYASAR_STC_PAY_ENABLED',
   'MOYASAR_APPLE_PAY_MERCHANT_ID', 'MOYASAR_SAMSUNG_PAY_SERVICE_ID',
-  'MOYASAR_MERCHANT_NAME', 'USE_MOYASAR'
+  'MOYASAR_MERCHANT_NAME', 'MOYASAR_MODE', 'USE_MOYASAR'
 )
 $values = @{}
 foreach ($line in Get-Content -LiteralPath $envPath) {
@@ -60,10 +60,16 @@ if ($googleClientId) {
 $moyasarPublicKey = $values['MOYASAR_PUBLISHABLE_KEY']
 $useMoyasar = $values['USE_MOYASAR']
 if ($useMoyasar -eq 'true') {
-  if ($moyasarPublicKey -notmatch '^pk_test_[A-Za-z0-9_-]+$') {
-    throw 'USE_MOYASAR=true requires a Moyasar pk_test_ publishable key.'
+  $moyasarMode = $values['MOYASAR_MODE']
+  if ($moyasarMode -notin @('sandbox', 'production')) {
+    throw 'USE_MOYASAR=true requires MOYASAR_MODE=sandbox or production.'
+  }
+  $expectedPrefix = if ($moyasarMode -eq 'production') { 'pk_live_' } else { 'pk_test_' }
+  if ($moyasarPublicKey -notmatch "^$([regex]::Escape($expectedPrefix))[A-Za-z0-9_-]+$") {
+    throw "MOYASAR_MODE=$moyasarMode requires a matching Moyasar publishable key."
   }
   $jsonValues['MOYASAR_PUBLISHABLE_KEY'] = $moyasarPublicKey
+  $jsonValues['MOYASAR_MODE'] = $moyasarMode
   $jsonValues['USE_MOYASAR'] = 'true'
 } elseif ($useMoyasar -and $useMoyasar -ne 'false') {
   throw 'USE_MOYASAR must be true or false.'

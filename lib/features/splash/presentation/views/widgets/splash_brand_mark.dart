@@ -8,6 +8,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/constant/app_images.dart';
 import 'package:new_coffee/features/design/data/model/native_section.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_state.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 
 /// محتوى الافتتاحية المنشور. رابط الصورة الخاص بها يعلو على شعار الهوية؛
@@ -131,15 +133,33 @@ class SplashBrandMark extends StatelessWidget {
 
   /// الصورة الخاصة بالافتتاحية تقول كلمتها قبل شعار الهوية؛ غيابها يعود للشعار.
   ///
-  /// نراقب كامل حالة التصميم لا `logoUrl` وحده: مستند المعاينة قد يتغيّر
-  /// بصورة الافتتاحية نفسها، وفي تلك الحالة لا يتحرك `logoUrl` إطلاقًا.
+  /// عند وجود موفّر تصميم نشترك في حالته كاملة حتى يصل الشعار الجديد
+  /// فور وصوله، وعند غيابه (شاشة بدء التشغيل قبل التطبيق) نرسم الشعار
+  /// المضمّن وحده بلا اشتراك ولا استثناء.
   Widget _brandImage(
     BuildContext context,
     SplashSettings settings,
     double width,
     double? height,
   ) {
-    final logoUrl = context.watch<DesignCubit>().state.logoUrl;
+    final cubit = context.maybeRead<DesignCubit>();
+    if (cubit == null) {
+      return _image(context, settings, width, height, null);
+    }
+    return BlocBuilder<DesignCubit, DesignState>(
+      bloc: cubit,
+      builder: (context, state) =>
+          _image(context, settings, width, height, state.logoUrl),
+    );
+  }
+
+  Widget _image(
+    BuildContext context,
+    SplashSettings settings,
+    double width,
+    double? height,
+    String? logoUrl,
+  ) {
     final custom = settings.imageUrl?.trim();
     final source = custom != null && custom.isNotEmpty ? custom : logoUrl;
     if (source != null && source.trim().isNotEmpty) {

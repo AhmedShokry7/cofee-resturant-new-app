@@ -12,8 +12,6 @@ import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/assistant/data/assistant_retrieval.dart';
 import 'package:new_coffee/features/assistant/data/assistant_server_memory.dart';
-import 'package:new_coffee/features/assistant/data/llm/http_llm_client.dart';
-import 'package:new_coffee/features/assistant/data/llm/llm_config.dart';
 import 'package:new_coffee/features/assistant/data/llm/supabase_llm_client.dart';
 import 'package:new_coffee/features/assistant/data/model/chat_message.dart';
 import 'package:new_coffee/features/assistant/presentation/manager/assistant/assistant_cubit.dart';
@@ -69,6 +67,9 @@ class AssistantPage extends StatelessWidget {
         // The language model runs behind an edge function, so the key stays on
         // the server. A guest reaches it too: the function answers anybody and
         // only spends the provider's quota on a real question.
+        // بلا Supabase مهيّأ لا عميل نموذج على الإطلاق: عميل HTTP
+        // المكوّن الفارغ كان يُحقن دائمًا فيومض مؤشر الكتابة ثم يسقط
+        // فورًا للمحلي. الآن `_llmAvailable` صادق بحق.
         llmClient: SupabaseService.isConfigured
             ? const SupabaseLlmClient(
                 // Some configured reasoning models take longer than a few
@@ -76,7 +77,7 @@ class AssistantPage extends StatelessWidget {
                 // limit the cubit falls back to its grounded local answer.
                 timeout: Duration(seconds: 35),
               )
-            : const HttpLlmClient(LlmConfig()),
+            : null,
         // Both need a live client, not merely a configured one: reading the
         // memory of the wrong account is the one mistake this feature is not
         // allowed to make.

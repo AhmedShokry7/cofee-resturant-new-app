@@ -18,6 +18,8 @@ String orderRefundErrorMessage(Object error) {
     'provider_refund_record_failed' => S.orderProviderRefundRecordFailed,
     'refund_recorded_cancel_failed' => S.orderRefundRecordedCancelFailed,
     'refund_confirmation_pending' => S.orderRefundPending,
+    'invalid_partial_refund' => S.orderPartialRefundInvalid,
+    'unsupported_currency' => S.orderPartialRefundInvalid,
     'refund_not_pending' => S.orderRefundReservationFailed,
     'refund_or_cancellation_failed' => S.orderRefundServiceNotUpdated,
     'refund_method_mismatch' => S.orderRefundMethodMismatch,

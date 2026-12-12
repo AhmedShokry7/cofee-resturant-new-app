@@ -11,6 +11,8 @@ import 'package:new_coffee/features/payment/presentation/manager/card_payment/ca
 import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_state.dart';
 import 'package:new_coffee/features/payment/presentation/views/card_payment_page.dart';
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
+import 'package:new_coffee/features/payment/data/repositories/moyasar_recovery_repository.dart';
+import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/shared/widgets/primary_bottom_bar.dart';
 
 class PaymentMethodBottomBar extends StatefulWidget {
@@ -60,7 +62,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
     // order that looks like a successful online checkout.
     if (selectedMethod.isOnline &&
         selectedMethod.isCardMethod &&
-        !MoyasarCheckoutConfig.enabled) {
+        !MoyasarCheckoutConfig.isConfigured) {
       messenger.showSnackBar(
         const SnackBar(
           content: Text(
@@ -95,6 +97,31 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
         return;
       }
       if (!context.mounted) return;
+
+      if (SupabaseService.isReady) {
+        try {
+          final attempts = await MoyasarRecoveryRepository().recover();
+          if (!context.mounted) return;
+          final checkoutKey = checkoutDraft['idempotency_key']?.toString();
+          final conflicting = attempts.any((attempt) =>
+              attempt.isUnresolved &&
+              (attempt.status != 'pending' ||
+                  attempt.kind != 'checkout' ||
+                  attempt.checkoutKey != checkoutKey));
+          if (conflicting) {
+            messenger.showSnackBar(
+              SnackBar(content: Text(S.paymentRecoveryPending)),
+            );
+            return;
+          }
+        } catch (_) {
+          if (!context.mounted) return;
+          messenger.showSnackBar(
+            SnackBar(content: Text(S.paymentRecoveryUnavailable)),
+          );
+          return;
+        }
+      }
 
       // No order is inserted here. The payment screen finalizes the checkout
       // on the server only after Moyasar confirms a captured payment.

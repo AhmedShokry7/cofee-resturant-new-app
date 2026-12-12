@@ -113,9 +113,9 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = _isFocused
-        ? AppColor.secondryColor
-        : AppColor.borderColor;
+    // داخل مربع النص كله موحّد بالرصاصي: حد التركيز وتظليله بلون
+    // [AppColor.greyColor] نفسه كلون النص والهينت، بلا أخضر العلامة.
+    final borderColor = _isFocused ? AppColor.greyColor : AppColor.borderColor;
 
     return Padding(
       padding: EdgeInsets.only(bottom: widget.bottomPadding),
@@ -143,9 +143,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
               color: !widget.showFocusTint
                   ? AppColor.transparent
                   : _isFocused
-                  ? AppColor.secondryColor.withValues(
-                      alpha: AppShadows.focusTint,
-                    )
+                  ? AppColor.greyColor.withValues(alpha: AppShadows.focusTint)
                   : AppColor.cardSurface,
               borderRadius: BorderRadius.circular(_fieldRadius),
             ),
@@ -167,7 +165,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
                 validator: widget.validator,
                 onSaved: widget.onSaved,
                 onChanged: widget.onChanged,
-                cursorColor: AppColor.secondryColor,
+                cursorColor: AppColor.greyColor,
                 style: AppFonts.semiBold16(context)
                     .copyWith(color: AppColor.inputTextColor),
                 decoration: InputDecoration(
@@ -194,7 +192,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
                   border: _buildBorder(),
                   enabledBorder: _buildBorder(color: borderColor),
                   focusedBorder: _buildBorder(
-                    color: AppColor.secondryColor,
+                    color: AppColor.greyColor,
                     width: AppDimensions.fieldBorderWidthActive,
                   ),
                   errorBorder: _buildBorder(color: AppColor.errorColor),
@@ -220,7 +218,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
   Widget? _buildPrefixIcon() {
     // Set the color on both the glyph and its theme so custom prefix widgets
     // respond to focus along with the field border.
-    final iconColor = _isFocused ? AppColor.secondryColor : AppColor.greyColor;
+    final iconColor = AppColor.greyColor;
     final leading = widget.icon == null
         ? widget.prefixIcon
         : Icon(widget.icon, color: iconColor, size: AppIconSize.field);

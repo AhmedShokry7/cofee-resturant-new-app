@@ -65,6 +65,12 @@ class AppConfig {
     defaultValue: '496541472556-j23g42irr9r93rmeuo078513nj6skiu7.apps.googleusercontent.com',
   );
 
+  /// Native iOS OAuth client registered for the Runner bundle identifier.
+  /// The iOS sign-in plugin needs this at initialization; the web client above
+  /// remains the audience for the token exchanged with Supabase.
+  static const String googleIosClientId =
+      '496541472556-734j0e36372lcaf1uu8449sms321doef.apps.googleusercontent.com';
+
   /// Shown if public configuration was intentionally cleared. Never includes
   /// a key value, and speaks the language the customer is reading the app in:
   /// this reaches an `AuthException` the sign-in screen can show.

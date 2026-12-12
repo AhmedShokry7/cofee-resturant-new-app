@@ -92,6 +92,7 @@ class CheckoutQuote {
     required this.grandTotal,
     required this.currencyCode,
     this.productDiscountTotal = 0,
+    this.cartRevision,
   });
 
   final double subtotal;
@@ -108,6 +109,7 @@ class CheckoutQuote {
   final double taxTotal;
   final double grandTotal;
   final String currencyCode;
+  final int? cartRevision;
 }
 
 /// Customer-facing order history.
@@ -121,18 +123,6 @@ abstract class OrdersRepository {
   Future<List<OrderItemModel>> listOrders({
     OrderStatus? status,
     int limit = 100,
-  });
-
-  /// Replaces the caller's active server cart in one server transaction.
-  ///
-  /// If validation or repricing of any line fails, the previous cart is kept.
-  ///
-  /// Needed before any server-side check that reads `orders.cart_items`, since
-  /// those checks (`validate_coupon`) see only what was last mirrored, and the
-  /// device cart is the checkout source of truth.
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
   });
 
   /// Replaces the server cart and places its order in one server transaction.
@@ -307,6 +297,7 @@ abstract interface class CheckoutQuoteRepository {
     String? deliveryZoneId,
     String? addressId,
     String? couponCode,
+    required int expectedCartRevision,
   });
 
   Future<PlacedOrder> placeOrderWithQuote({
@@ -321,6 +312,7 @@ abstract interface class CheckoutQuoteRepository {
     String? note,
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
+    required int expectedCartRevision,
   });
 }
 

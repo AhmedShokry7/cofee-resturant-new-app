@@ -54,7 +54,10 @@ class OptionGroupCard extends StatelessWidget {
         : (maxValues > visibleValueRows ? visibleValueRows + 1 : maxValues);
     // The title plus its following spacing occupy 28 logical pixels at the
     // default text scale; reserving only 20 made populated cards overflow.
-    return chromeExtent + scaler.scale(28 + chipRows * 22 + valueRows * 22);
+    // Wrap badges can occupy fewer rows than the conservative width estimate,
+    // leaving too little space for a real option line. Reserve the measured
+    // title/gaps/value line plus a 20px guard for badge and font metric variance.
+    return chromeExtent + scaler.scale(28 + chipRows * 22 + valueRows * 22) + 20;
   }
 
   @override

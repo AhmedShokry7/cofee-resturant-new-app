@@ -49,7 +49,7 @@ class AddressControl extends SheetControl{
     if ((sheetItemType == SheetItemType.BILLING_ADDRESS.name) || (sheetItemType == SheetItemType.SHIPPING_ADDRESS.name) || (sheetItemType == SheetItemType.ZIP_ONLY_ADDRESS.name)){
       sheetItem = SheetItem(sheetItemType: sheetItemType);
     } else {
-      throw ArgumentError("AddressControl : sheetItemType must be either BILLING_ADDRESS or " "SHIPPING_ADDRESS or" + "ZIP_ONLY_ADDRESS.");
+      throw ArgumentError("AddressControl : sheetItemType must be either BILLING_ADDRESS or " "SHIPPING_ADDRESS or" "ZIP_ONLY_ADDRESS.");
     }
   }
 

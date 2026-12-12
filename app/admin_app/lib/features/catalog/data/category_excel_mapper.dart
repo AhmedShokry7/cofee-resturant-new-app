@@ -173,7 +173,15 @@ class CategoryExcelMapper {
     }
   }
 
-  static String _normalize(String value) => value.trim().toLowerCase();
+  static String _normalize(String value) {
+    final text = value.trim().toLowerCase();
+    return const <String, String>{
+      'المعرّف': 'id', 'الاسم بالعربية': 'name (arabic)',
+      'الاسم بالإنجليزية': 'name (english)',
+      'الوصف بالعربية': 'description (arabic)',
+      'الوصف بالإنجليزية': 'description (english)', 'نشط': 'active',
+    }[text] ?? text;
+  }
 
   static String _label(String header) => CategoryExcelService.headers
       .firstWhere((entry) => _normalize(entry) == header, orElse: () => header);

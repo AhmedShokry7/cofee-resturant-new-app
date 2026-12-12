@@ -25,6 +25,7 @@ class OrderDetailBody extends StatelessWidget {
     required this.controller,
     required this.onStatusChanged,
     required this.onRefundAndCancel,
+    required this.onPartialRefund,
     required this.onRemoveItem,
     required this.onAddProduct,
     required this.navigationOrders,
@@ -35,6 +36,7 @@ class OrderDetailBody extends StatelessWidget {
   final OrderDetailController controller;
   final ValueChanged<String> onStatusChanged, onRemoveItem;
   final VoidCallback onRefundAndCancel;
+  final VoidCallback onPartialRefund;
   final VoidCallback onAddProduct;
   final List<AdminOrder> navigationOrders;
   final ValueChanged<String> onSelectOrder;
@@ -100,6 +102,16 @@ class OrderDetailBody extends StatelessWidget {
       ),
       const SizedBox(height: AppSizes.px12),
       payment,
+      if (controller.canManage && order.refundMethod == 'moyasar' &&
+          order.paymentStatus == 'paid')
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: controller.saving ? null : onPartialRefund,
+            icon: const Icon(Icons.currency_exchange),
+            label: Text(S.orderPartialRefund),
+          ),
+        ),
     ];
     final side = <Widget>[
       customer,

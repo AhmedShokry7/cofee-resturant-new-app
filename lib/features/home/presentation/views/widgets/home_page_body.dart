@@ -13,6 +13,7 @@ import 'package:new_coffee/features/customer_reservations/data/model/customer_ev
 import 'package:new_coffee/features/customer_reservations/presentation/views/event_reminder_home_section.dart';
 import 'package:new_coffee/features/home/presentation/manager/home/home_cubit.dart';
 import 'package:new_coffee/features/home/data/model/banner_model.dart';
+import 'package:new_coffee/features/home/presentation/views/widgets/design_section_chrome.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_banner_section.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_bundles_section.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_categories_section.dart';
@@ -28,61 +29,124 @@ import 'package:new_coffee/shared/widgets/empty_state.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/preview/preview_section.dart';
 
-class HomePageBody extends StatelessWidget {
+/// هل الكتلة الخضراء ما تزال تحت شريط الحالة الآن؟ تقرأها هيكل
+/// التبديب الرئيسي لتلوين أيقونات الشريط: بيضاء فوق الأخضر، وداكنة
+/// بعده. تُحدَّث من تمرير الصفحة في [HomePageBody] نفسها.
+final ValueNotifier<bool> homeGreenContainsStatusBar = ValueNotifier(true);
+
+class HomePageBody extends StatefulWidget {
   const HomePageBody({super.key});
 
   @override
+  State<HomePageBody> createState() => _HomePageBodyState();
+}
+
+class _HomePageBodyState extends State<HomePageBody> {
+  bool _syncScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncGreenVisibility());
+  }
+
+  void _scheduleSync() {
+    if (_syncScheduled) return;
+    _syncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncScheduled = false;
+      _syncGreenVisibility();
+    });
+  }
+
+  /// الكتلة الخضراء تحت الشريط ما دام أسفلها المرئي يتجاوز حافة
+  /// شريط الحالة؛ ومتى مرّت كلها فوقه (أو فُكّت من الشجرة لبعدها
+  /// عن المنظر) يقلب الشريط داكنًا على خلفية الصفحة العادية.
+  void _syncGreenVisibility() {
+    if (!mounted) return;
+    final topInset = MediaQuery.paddingOf(context).top;
+    var greenBottom = 0.0;
+    var found = false;
+    void visit(Element element) {
+      if (element.widget is HomeHeader || element.widget is HomeSearchBar) {
+        final renderObject = element.renderObject;
+        if (renderObject is RenderBox && renderObject.hasSize) {
+          final bottom = renderObject
+              .localToGlobal(Offset(0, renderObject.size.height))
+              .dy;
+          if (bottom > greenBottom) greenBottom = bottom;
+          found = true;
+        }
+      }
+      element.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    final visible = found && greenBottom > topInset;
+    if (homeGreenContainsStatusBar.value != visible) {
+      homeGreenContainsStatusBar.value = visible;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AppBreakpoints.contentMaxWidth,
-          ),
-          child: BlocBuilder<HomeCubit, HomeState>(
-            builder: (context, state) {
-              // First load: every section is empty, so show skeletons that mirror
-              // the real sections instead of a blank page with one spinner.
-              if (state.isFirstLoad) {
-                return HomeLoadingView(
-                  showPersonalBundles: SupabaseService.isSignedIn,
-                );
-              }
-              // Total failure: nothing to show and no silent blank page. The
-              // message names the degraded sections and offers a retry.
-              if (!state.isLoading &&
-                  state.error != null &&
-                  state.hasNoContent) {
-                return Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(AppSpacing.lg),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        EmptyState(
-                          icon: AppIcons.offline,
-                          title: S.homeLoadError,
-                          subtitle: state.error!,
-                        ),
-                        SizedBox(height: AppSpacing.md),
-                        CustomBtn(
-                          text: S.retry,
-                          onPressed: () => context.read<HomeCubit>().load(
-                            forceRefresh: true,
+    // بلا حشو علوي: الكتلة الخضراء الأولى (الترويسة أو البحث) تمتد من خلف
+    // شريط الحالة وتحسب حافته بنفسها، وحشو المنطقة الآمنة فوقها كان
+    // سيترك شريطًا أبيض يقطعها عن أعلى الشاشة.
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        _scheduleSync();
+        return false;
+      },
+      child: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppBreakpoints.contentMaxWidth,
+            ),
+            child: BlocBuilder<HomeCubit, HomeState>(
+              builder: (context, state) {
+                // First load: every section is empty, so show skeletons that mirror
+                // the real sections instead of a blank page with one spinner.
+                if (state.isFirstLoad) {
+                  return HomeLoadingView(
+                    showPersonalBundles: SupabaseService.isSignedIn,
+                  );
+                }
+                // Total failure: nothing to show and no silent blank page. The
+                // message names the degraded sections and offers a retry.
+                if (!state.isLoading &&
+                    state.error != null &&
+                    state.hasNoContent) {
+                  return Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(AppSpacing.lg),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          EmptyState(
+                            icon: AppIcons.offline,
+                            title: S.homeLoadError,
+                            subtitle: state.error!,
                           ),
-                        ),
-                      ],
+                          SizedBox(height: AppSpacing.md),
+                          CustomBtn(
+                            text: S.retry,
+                            onPressed: () => context.read<HomeCubit>().load(
+                              forceRefresh: true,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              }
-              final isCatalogEmpty =
-                  state.hasLoadedOnce &&
-                  state.hasNoContent &&
-                  !state.isPersonalBundlesLoading;
-              return ListView(
-                padding: HomeSection.bodyPadding,
-                children: _homeChildren(
+                  );
+                }
+                final isCatalogEmpty =
+                    state.hasLoadedOnce &&
+                    state.hasNoContent &&
+                    !state.isPersonalBundlesLoading;
+                final children = _homeChildren(
                   context.watch<DesignCubit>().state.homeSections,
                   state.eventReminders
                       .where(
@@ -94,9 +158,24 @@ class HomePageBody extends StatelessWidget {
                   isCatalogEmpty: isCatalogEmpty,
                   onRetry: () =>
                       context.read<HomeCubit>().load(forceRefresh: true),
-                ),
-              );
-            },
+                );
+                // الكتلة الخضراء أولى الصفحة تبدأ من حافة الشاشة العليا
+                // فحشوها العلوي صفر؛ وغيرها يبقى كما كان: حافة شريط الحالة
+                // زائد الحشو المعتاد تحتها.
+                final firstIsGreen =
+                    children.isNotEmpty &&
+                    _greenKind(children.first) != _GreenKind.other;
+                return ListView(
+                  padding: EdgeInsets.only(
+                    top: firstIsGreen
+                        ? AppSpacing.none
+                        : MediaQuery.paddingOf(context).top + AppSpacing.md,
+                    bottom: AppSpacing.lg,
+                  ),
+                  children: children,
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -117,10 +196,11 @@ List<Widget> _homeChildren(
   final sections = buildHomeDocumentSections(document);
   final pageSections = sections.isEmpty ? _defaultHomeSections : sections;
   if (isCatalogEmpty && sections.isEmpty) {
+    // الكتلتان الخضراوان متجاورتان بلا فجوة كالكتلة الواحدة في الصفحة
+    // الممتلئة، وحشو القسم عنهما مرفوع لتمتد الخضراء من حافة لحافة.
     return [
-      const HomeSection(child: HomeHeader()),
-      SizedBox(height: AppSpacing.xs),
-      const HomeSection(child: HomeSearchBar()),
+      const HomeHeader(),
+      const HomeSearchBar(),
       SizedBox(height: AppSpacing.xs),
       HomeSection(child: _HomeCatalogEmptyState(onRetry: onRetry)),
     ];
@@ -140,22 +220,60 @@ List<Widget> _homeChildren(
   return <Widget>[
     for (var index = 0; index < children.length; index++) ...<Widget>[
       if (index > 0)
-        SizedBox(
-          height:
-              _isSearchSection(children[index - 1]) ||
-                  _isSearchSection(children[index])
-              ? AppSpacing.xs
-              : AppSpacing.lg,
-        ),
+        SizedBox(height: _gapBetween(children[index - 1], children[index])),
       children[index],
     ],
   ];
 }
 
-bool _isSearchSection(Widget widget) {
-  final section = widget is PreviewSectionTap ? widget.child : widget;
-  return section is HomeSection && section.child is HomeSearchBar;
+/// الفراغ بين قسمين متجاورين.
+///
+/// الترويسة والبحث كتلة خضراء واحدة: متجاورين بلا فراغ أصلًا وإلا ظهر
+/// خط أبيض يقطعهما، وبجوار البحث وحده فراغ ضيق كما كان، وغير ذلك الفراغ
+/// الكبير المعتاد بين أقسام الصفحة.
+double _gapBetween(Widget previous, Widget current) {
+  final previousKind = _greenKind(previous);
+  final currentKind = _greenKind(current);
+  final fused =
+      (previousKind == _GreenKind.header && currentKind == _GreenKind.search) ||
+      (previousKind == _GreenKind.search && currentKind == _GreenKind.header);
+  if (fused) return AppSpacing.none;
+  // حول البانر مسافة أصغر قليلًا من فراغات الصفحة المعتادة (فوقه
+  // `sm` وتحته `md`): تنفس خفيف بلا إسراف، وبغير ذلك يبقى الفراغ
+  // الكبير المعتاد بين أقسام الصفحة.
+  if (previousKind == _GreenKind.search && currentKind == _GreenKind.banner) {
+    return AppSpacing.sm;
+  }
+  if (previousKind == _GreenKind.banner) return AppSpacing.md;
+  // فوق «الأكثر طلبًا» نفس فراغ ما فوق «ترشيحات لك» (تحت البانر):
+  // مسافتان متساويتان على توكن واحد.
+  if (currentKind == _GreenKind.popular) return AppSpacing.md;
+  if (previousKind == _GreenKind.search) return AppSpacing.md;
+  if (currentKind == _GreenKind.search) return AppSpacing.xs;
+  return AppSpacing.lg;
 }
+
+/// نوع القسم من زاوية الكتلة الخضراء، عبر أغلفة القسم والتصميم والمعاينة.
+_GreenKind _greenKind(Widget widget) {
+  var current = widget;
+  while (true) {
+    if (current is HomeHeader) return _GreenKind.header;
+    if (current is HomeSearchBar) return _GreenKind.search;
+    if (current is HomeBannerSection) return _GreenKind.banner;
+    if (current is HomePopularSection) return _GreenKind.popular;
+    if (current is PreviewSectionTap) {
+      current = current.child;
+    } else if (current is DesignSectionChrome) {
+      current = current.child;
+    } else if (current is HomeSection) {
+      current = current.child;
+    } else {
+      return _GreenKind.other;
+    }
+  }
+}
+
+enum _GreenKind { header, search, banner, popular, other }
 
 class _HomeCatalogEmptyState extends StatelessWidget {
   const _HomeCatalogEmptyState({required this.onRetry});
@@ -253,8 +371,10 @@ int _reminderIndex(
 /// حرس التطابق في `test/home_section_order_parity_test.dart` يربطه بالمستند
 /// الافتراضي في اللوحة، فلا ينقلب أحد الطرفين عن الآخر بغير قرار.
 const List<Widget> _defaultHomeSections = <Widget>[
-  HomeSection(child: HomeHeader()),
-  HomeSection(child: HomeSearchBar()),
+  // بلا حشو قسم: الترويسة والبحث يرسمان الكتلة الخضراء بعرض الشاشة
+  // وحشوهما الأفقي الداخلي كافٍ، وحشو القسم فوقهما يقطع امتدادها.
+  HomeHeader(),
+  HomeSearchBar(),
   HomeBannerSection(),
   HomeSection(child: HomeCategoriesSection()),
   HomeSection(child: HomePopularSection()),

@@ -6,10 +6,11 @@ import 'package:moyasar/src/samsung_pay_sdk/spay_core.dart';
 /// This control is used for displaying 2-line text with title or 1-line text without title.
 ///
 
-class PlainTextControl extends SheetControl{
+class PlainTextControl extends SheetControl {
   SheetItem? sheetItem;
 
-  PlainTextControl(String controlId) : super(controltype: Controltype.PLAINTEXT){
+  PlainTextControl(String controlId)
+      : super(controltype: Controltype.PLAINTEXT) {
     setControlId(controlId);
   }
 
@@ -21,10 +22,9 @@ class PlainTextControl extends SheetControl{
   ///      This ID is used to compare and identify the other SheetControls.
   ///
 
-  PlainTextControl._builder(String controlId, SheetItem sheetItem) : super(controltype: Controltype.PLAINTEXT)
-  {
+  PlainTextControl._builder(String controlId, SheetItem this.sheetItem)
+      : super(controltype: Controltype.PLAINTEXT) {
     setControlId(controlId);
-    this.sheetItem = sheetItem;
   }
 
   /// API to set the title and text.
@@ -35,8 +35,7 @@ class PlainTextControl extends SheetControl{
   ///
   ///
 
-  void setText(String title , String text)
-  {
+  void setText(String title, String text) {
     sheetItem = SheetItem(id: "", title: title, sValue: text);
   }
 
@@ -73,14 +72,15 @@ class PlainTextControl extends SheetControl{
   }
 
   ///@nodoc
-  factory PlainTextControl.fromJson(Map<String, dynamic> json) =>  PlainTextControl._builder(
-    json["controlId"],
-    SheetItem.fromJson(json["sheetItem"]),
-  );
+  factory PlainTextControl.fromJson(Map<String, dynamic> json) =>
+      PlainTextControl._builder(
+        json["controlId"],
+        SheetItem.fromJson(json["sheetItem"]),
+      );
 
   ///@nodoc
   @override
-  Map<String, dynamic> toJson(){
+  Map<String, dynamic> toJson() {
     Map<String, dynamic> data = super.toJson();
     data.addAll({
       "sheetItem": sheetItem?.toJson(),

@@ -32,6 +32,7 @@ class PaymentVerificationResult {
     required this.orderPaymentStatus,
     this.savedCardStatus,
     this.finalizedOrder,
+    this.transactionUrl,
   });
 
   final String chargeId;
@@ -40,6 +41,7 @@ class PaymentVerificationResult {
   final String orderPaymentStatus;
   final String? savedCardStatus;
   final Map<String, dynamic>? finalizedOrder;
+  final String? transactionUrl;
 
   factory PaymentVerificationResult.fromMap(Map<String, dynamic> json) {
     return PaymentVerificationResult(
@@ -50,6 +52,7 @@ class PaymentVerificationResult {
       finalizedOrder: json['finalizedOrder'] is Map
           ? Map<String, dynamic>.from(json['finalizedOrder'] as Map)
           : null,
+      transactionUrl: json['transactionUrl']?.toString(),
     );
   }
 }

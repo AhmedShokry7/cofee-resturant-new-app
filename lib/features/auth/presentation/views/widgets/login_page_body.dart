@@ -19,6 +19,7 @@ import 'package:new_coffee/features/main/presentation/views/main_page.dart';
 import 'package:new_coffee/shared/widgets/auth_message_dialog.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
+import 'package:new_coffee/shared/widgets/drawn_underline_text.dart';
 import 'package:new_coffee/shared/widgets/skip_btn.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
@@ -164,12 +165,10 @@ class _LoginPageBodyState extends State<LoginPageBody> {
                           onPressed: () =>
                               Navigator.of(context)
                                   .pushNamed(ForgetPasswordPage.routeName),
-                          child: Text(
-                            S.forgotPasswordQ,
-                            style: AppFonts.regular12(context).copyWith(
-                              color: AppColor.primaryColor,
-                              decoration: TextDecoration.underline,
-                            ),
+                          child: DrawnUnderlineText(
+                            text: S.forgotPasswordQ,
+                            style: AppFonts.regular12(context)
+                                .copyWith(color: AppColor.primaryColor),
                           ),
                         ),
                       ),

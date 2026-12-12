@@ -14,6 +14,9 @@ class SearchTextField extends StatelessWidget {
     this.controller,
     this.hint,
     this.textInputAction = TextInputAction.search,
+    this.readOnly = false,
+    this.onTap,
+    this.enableInteractiveSelection = true,
   });
 
   final ValueChanged<String> onChanged;
@@ -21,10 +24,17 @@ class SearchTextField extends StatelessWidget {
   final String? hint;
   final TextInputAction textInputAction;
 
+  /// للقراءة فقط: يعرض الحقل نفسه بلا تحرير ولا لوحة مفاتيح
+  /// (مدخل الرئيسية الذي يفتح صفحة البحث عند لمسه)، فيبقى الشكل
+  /// والهينت والارتفاع لصفحة البحث حرفيًا.
+  final bool readOnly;
+  final VoidCallback? onTap;
+  final bool enableInteractiveSelection;
+
   @override
   Widget build(BuildContext context) {
-    // Keep the entered text and placeholder on the border color role so the
-    // visual editor controls every input field from the same swatch.
+    // Keep the entered text and placeholder on the one lead-grey role
+    // ([AppColor.inputTextColor]) so every input field reads the same.
     final textStyle = AppFonts.regular16(context)
         .copyWith(color: AppColor.inputTextColor);
     final border = OutlineInputBorder(
@@ -34,9 +44,13 @@ class SearchTextField extends StatelessWidget {
     return TextField(
       controller: controller,
       onChanged: onChanged,
+      readOnly: readOnly,
+      onTap: onTap,
+      enableInteractiveSelection: enableInteractiveSelection,
+      showCursor: readOnly ? false : null,
       textInputAction: textInputAction,
       style: textStyle,
-      cursorColor: AppColor.primaryColor,
+      cursorColor: AppColor.greyColor,
       decoration: InputDecoration(
         hintText: hint ?? S.searchHint,
         hintStyle: AppFonts.regular14(context)

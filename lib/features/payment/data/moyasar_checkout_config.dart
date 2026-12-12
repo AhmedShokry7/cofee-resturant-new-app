@@ -1,5 +1,3 @@
-import 'moyasar_public_config.dart';
-
 abstract final class MoyasarCheckoutConfig {
   // STC Pay is a core test payment method. Keep it available for normal
   // Flutter launches too; release/test scripts may still explicitly turn it
@@ -20,10 +18,14 @@ abstract final class MoyasarCheckoutConfig {
   );
   static const enabled = bool.fromEnvironment(
     'USE_MOYASAR',
-    defaultValue: true,
+    defaultValue: false,
   );
+  static const mode = String.fromEnvironment('MOYASAR_MODE');
   static const publishableKey = String.fromEnvironment(
     'MOYASAR_PUBLISHABLE_KEY',
-    defaultValue: MoyasarPublicConfig.publishableKey,
   );
+
+  static bool get isConfigured => enabled &&
+      ((mode == 'sandbox' && publishableKey.startsWith('pk_test_')) ||
+       (mode == 'production' && publishableKey.startsWith('pk_live_')));
 }

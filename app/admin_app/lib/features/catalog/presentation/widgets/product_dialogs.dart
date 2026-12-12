@@ -705,12 +705,31 @@ class _ProductDataDialogState extends State<ProductDataDialog> {
     String label, {
     ValueChanged<String>? onChanged,
   }) {
+    Future<void> pickDate() async {
+      FocusScope.of(context).unfocus();
+      final initial =
+          DateTime.tryParse(controller.text.trim()) ?? DateTime.now();
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: initial,
+        firstDate: DateTime(2000),
+        lastDate: DateTime(2100),
+      );
+      if (picked == null || !mounted) return;
+      controller.text =
+          '${picked.year.toString().padLeft(4, '0')}-'
+          '${picked.month.toString().padLeft(2, '0')}-'
+          '${picked.day.toString().padLeft(2, '0')}';
+      onChanged?.call(controller.text);
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       child: TextField(
         controller: controller,
         keyboardType: TextInputType.datetime,
         onChanged: onChanged,
+        onTap: pickDate,
         style: Theme.of(context).textTheme.bodyMedium,
         decoration: InputDecoration(
           labelText: label,
@@ -718,22 +737,7 @@ class _ProductDataDialogState extends State<ProductDataDialog> {
           suffixIcon: IconButton(
             tooltip: S.date,
             icon: const Icon(AppIcons.calendar01, size: 18),
-            onPressed: () async {
-              final initial =
-                  DateTime.tryParse(controller.text.trim()) ?? DateTime.now();
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: initial,
-                firstDate: DateTime(2000),
-                lastDate: DateTime(2100),
-              );
-              if (picked == null) return;
-              controller.text =
-                  '${picked.year.toString().padLeft(4, '0')}-'
-                  '${picked.month.toString().padLeft(2, '0')}-'
-                  '${picked.day.toString().padLeft(2, '0')}';
-              onChanged?.call(controller.text);
-            },
+            onPressed: pickDate,
           ),
           labelStyle: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: AppColor.greyColor),

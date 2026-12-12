@@ -13,6 +13,11 @@ abstract final class PaymentRedirectPolicy {
     return uri;
   }
 
+  static Uri? parseMoyasarTransaction(String raw) {
+    final uri = parseHttps(raw);
+    return uri?.host.toLowerCase() == 'api.moyasar.com' ? uri : null;
+  }
+
   static bool isCallback(Uri destination, Uri callback) =>
       destination.scheme.toLowerCase() == 'https' &&
       callback.scheme.toLowerCase() == 'https' &&

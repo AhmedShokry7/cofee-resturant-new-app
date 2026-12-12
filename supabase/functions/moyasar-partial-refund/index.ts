@@ -1,0 +1,131 @@
+import {
+  amountInMinorUnits,
+  getUserFromRequest,
+  moyasarApiRequest,
+  moyasarRequest,
+  serviceFetch,
+  userRpc,
+} from "../_shared/moyasar.ts";
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { "Content-Type": "application/json" },
+});
+
+export async function handleRequest(req: Request): Promise<Response> {
+  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  const user = await getUserFromRequest(req);
+  if (!user) return json({ error: "unauthorized" }, 401);
+  let stage = "prepare";
+  try {
+    const body = await req.json();
+    const orderId = body.order_id;
+    const amountMinor = body.amount_minor;
+    const requestId = body.request_id;
+    if (typeof orderId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId) ||
+        !Number.isSafeInteger(amountMinor) || amountMinor < 1 ||
+        typeof requestId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
+      return json({ error: "invalid_partial_refund" }, 400);
+    }
+    const payment = await userRpc(req, "admin_prepare_moyasar_partial_refund", {
+      p_order_id: orderId,
+    });
+    const currency = String(payment.currency_code ?? "").toUpperCase();
+    if (currency !== "SAR") return json({ error: "unsupported_currency" }, 409);
+    const totalMinor = amountInMinorUnits(Number(payment.transaction_amount), currency);
+    const priorMinor = amountInMinorUnits(Number(payment.prior_refunded), currency);
+    const remainingMinor = amountInMinorUnits(Number(payment.remaining_amount), currency);
+    if (amountMinor >= remainingMinor || priorMinor + remainingMinor !== totalMinor) {
+      return json({ error: "invalid_partial_refund" }, 400);
+    }
+    stage = "refund_reservation";
+    const refund = await serviceFetch("/rpc/claim_payment_refund", {
+      method: "POST",
+      body: JSON.stringify({
+        p_transaction_id: payment.transaction_id,
+        p_amount: amountMinor / 100,
+        p_reason: typeof body.reason === "string" && body.reason.trim()
+          ? body.reason.trim().slice(0, 500) : "Staff partial refund",
+        p_idempotency_key: `admin-partial-${requestId}`,
+        p_staff_user_id: user.id,
+      }),
+    });
+    await serviceFetch("/rpc/identify_moyasar_refund", {
+      method: "POST", body: JSON.stringify({ p_refund_id: refund.refund_id }),
+    });
+    if (refund.status === "succeeded") {
+      return json({ status: "partially_refunded", refund_id: refund.refund_id });
+    }
+    if (refund.status !== "pending") return json({ error: "refund_confirmation_pending" }, 409);
+    stage = "provider_refund";
+    let provider: any;
+    try {
+      provider = await moyasarRequest(String(payment.provider_reference), AbortSignal.timeout(5000));
+    } catch {
+      return json({ error: "refund_confirmation_pending" }, 409);
+    }
+    if (String(provider?.id ?? "") !== String(payment.provider_reference) ||
+        String(provider?.currency ?? "").toUpperCase() !== currency ||
+        Number(provider?.amount) !== totalMinor ||
+        !["paid", "captured", "refunded"].includes(String(provider?.status ?? ""))) {
+      return json({ error: "refund_confirmation_pending" }, 409);
+    }
+    const refundedMinor = Number(provider.refunded ?? 0);
+    const expectedMinor = priorMinor + amountMinor;
+    if (refundedMinor !== priorMinor && refundedMinor !== expectedMinor) {
+      return json({ error: "refund_confirmation_pending" }, 409);
+    }
+    if (refundedMinor === priorMinor && refund.reused === true) {
+      return json({ error: "refund_confirmation_pending" }, 409);
+    }
+    let result: any = provider;
+    if (refundedMinor === priorMinor) {
+      await serviceFetch("/rpc/mark_moyasar_refund_dispatched", {
+        method: "POST", body: JSON.stringify({ p_refund_id: refund.refund_id }),
+      });
+      try {
+        result = await moyasarApiRequest(
+          `payments/${encodeURIComponent(String(payment.provider_reference))}/refund`,
+          { method: "POST", body: JSON.stringify({ amount: amountMinor }),
+            signal: AbortSignal.timeout(15000) },
+        );
+      } catch {
+        await serviceFetch("/rpc/complete_payment_refund", {
+          method: "POST",
+          body: JSON.stringify({ p_refund_id: refund.refund_id, p_status: "unknown",
+            p_confirmed_amount: null, p_provider_refund_id: null,
+            p_provider_metadata: { source: "partial_refund_unknown" } }),
+        });
+        return json({ error: "refund_confirmation_pending" }, 409);
+      }
+      if (String(result?.id ?? "") !== String(payment.provider_reference) ||
+          Number(result?.refunded) !== expectedMinor) {
+        await serviceFetch("/rpc/complete_payment_refund", {
+          method: "POST",
+          body: JSON.stringify({ p_refund_id: refund.refund_id, p_status: "unknown",
+            p_confirmed_amount: null, p_provider_refund_id: null,
+            p_provider_metadata: { source: "partial_refund_response_mismatch" } }),
+        });
+        return json({ error: "refund_confirmation_pending" }, 409);
+      }
+    }
+    stage = "refund_record";
+    await serviceFetch("/rpc/complete_payment_refund", {
+      method: "POST",
+      body: JSON.stringify({
+        p_refund_id: refund.refund_id, p_status: "succeeded",
+        p_confirmed_amount: amountMinor / 100,
+        p_provider_refund_id: result?.source?.refund_reference ?? null,
+        p_provider_metadata: { source: refundedMinor === expectedMinor
+          ? "partial_refund_recovered" : "partial_refund_post" },
+      }),
+    });
+    return json({ status: "partially_refunded", refund_id: refund.refund_id });
+  } catch {
+    console.error("Moyasar partial refund failed", stage);
+    return json({ error: "refund_confirmation_pending" }, 409);
+  }
+}
+
+if (import.meta.main) Deno.serve(handleRequest);

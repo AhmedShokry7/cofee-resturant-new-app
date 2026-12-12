@@ -33,6 +33,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:new_coffee/core/config/app_config.dart';
 
 import '../tool/check_google_sign_in_config.dart';
 
@@ -194,5 +195,31 @@ void main() {
         reason: 'the printed fingerprints must be checked against the record',
       );
     });
+  });
+
+  test('iOS Google client and callback match the registered bundle', () {
+    final iosClient = record['iosOAuthClient'] as Map<String, dynamic>;
+    final clientId = iosClient['clientId'] as String;
+    final reversedClientId = iosClient['reversedClientId'] as String;
+    final bundleId = iosClient['bundleId'] as String;
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    final project = File('ios/Runner.xcodeproj/project.pbxproj')
+        .readAsStringSync();
+
+    expect(clientId, startsWith('${record['authProjectNumber']}-'));
+    expect(AppConfig.googleIosClientId, clientId);
+    expect(
+      reversedClientId,
+      'com.googleusercontent.apps.${clientId.replaceFirst('.apps.googleusercontent.com', '')}',
+    );
+    expect(project, contains('PRODUCT_BUNDLE_IDENTIFIER = $bundleId;'));
+    expect(
+      RegExp(r'<key>GIDClientID</key>\s*<string>([^<]+)</string>')
+          .firstMatch(plist)
+          ?.group(1),
+      clientId,
+    );
+    expect(plist, contains('<key>CFBundleURLTypes</key>'));
+    expect(plist, contains('<string>$reversedClientId</string>'));
   });
 }

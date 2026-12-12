@@ -347,7 +347,7 @@ void main() {
       expect(group.values[1].priceDelta, 3);
     });
 
-    testWidgets('a product option template can be saved before assignment', (
+    testWidgets('a new product option group can be linked while creating', (
       tester,
     ) async {
       final (saved, _) = await _pumpDialog(tester);
@@ -358,11 +358,13 @@ void main() {
       await _fillValue(tester, 1, name: 'Large');
 
       expect(find.text(S.optionGroupProductAssignmentHelper), findsOneWidget);
+      expect(find.byKey(const Key('admin-pickable-p1')), findsOneWidget);
+      await _tap(tester, const Key('admin-pickable-p1'));
       await _tap(tester, Key('option-group-save'));
 
       expect(saved, hasLength(1));
       expect(saved.single.scope, AdminOptionGroupScope.products);
-      expect(saved.single.productIds, isEmpty);
+      expect(saved.single.productIds, <String>['p1']);
     });
 
     testWidgets('codes are generated from names automatically', (tester) async {

@@ -85,6 +85,8 @@ class ThemeClass {
         filled: true,
         fillColor: AppColor.lightGreyColor,
         hintStyle: const TextStyle(color: AppColor.greyColor),
+        labelStyle: const TextStyle(color: AppColor.greyColor),
+        floatingLabelStyle: const TextStyle(color: AppColor.greyColor),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
           vertical: AppSpacing.md,
@@ -100,7 +102,7 @@ class ThemeClass {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(_radius),
           borderSide: const BorderSide(
-            color: AppColor.secondaryStrong,
+            color: AppColor.greyColor,
             width: AppDimensions.borderStrong,
           ),
         ),
@@ -108,6 +110,13 @@ class ThemeClass {
           borderRadius: BorderRadius.circular(_radius),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),
+      ),
+      // نص الحقول رمادي محايد: المؤشر والتحديد والمقابض بلا أخضر العلامة،
+      // في كل حقل خام لا يمرّ بالحقل المشترك أيضًا.
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: AppColor.greyColor,
+        selectionColor: AppColor.greyColor.withAlpha(64),
+        selectionHandleColor: AppColor.greyColor,
       ),
       cardTheme: CardThemeData(
         color: AppColor.whiteColor,
@@ -229,6 +238,8 @@ class ThemeClass {
         filled: true,
         fillColor: AppColor.darkSurfaceContainer,
         hintStyle: const TextStyle(color: AppColor.darkTextSecondary),
+        labelStyle: const TextStyle(color: AppColor.darkTextSecondary),
+        floatingLabelStyle: const TextStyle(color: AppColor.darkTextSecondary),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
           vertical: AppSpacing.md,
@@ -244,7 +255,7 @@ class ThemeClass {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(_radius),
           borderSide: const BorderSide(
-            color: AppColor.secondaryColor,
+            color: AppColor.darkTextSecondary,
             width: AppDimensions.borderStrong,
           ),
         ),
@@ -252,6 +263,11 @@ class ThemeClass {
           borderRadius: BorderRadius.circular(_radius),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: AppColor.darkTextSecondary,
+        selectionColor: AppColor.darkTextSecondary.withAlpha(64),
+        selectionHandleColor: AppColor.darkTextSecondary,
       ),
       cardTheme: CardThemeData(
         color: AppColor.darkSurface,

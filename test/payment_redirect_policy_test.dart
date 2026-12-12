@@ -3,6 +3,26 @@ import 'package:new_coffee/features/payment/data/payment_redirect_policy.dart';
 
 void main() {
   group('payment provider redirect URLs', () {
+    test('starts 3DS only at Moyasar while allowing HTTPS issuer redirects', () {
+      expect(
+        PaymentRedirectPolicy.parseMoyasarTransaction(
+          'https://api.moyasar.com/v1/transaction_auths/fixture',
+        ),
+        isNotNull,
+      );
+      expect(
+        PaymentRedirectPolicy.parseMoyasarTransaction(
+          'https://attacker.example/v1/transaction_auths/fixture',
+        ),
+        isNull,
+      );
+      expect(
+        PaymentRedirectPolicy.parseMoyasarTransaction(
+          'https://api.moyasar.com.attacker.example/3ds',
+        ),
+        isNull,
+      );
+    });
     test('accepts HTTPS issuer destinations', () {
       expect(
         PaymentRedirectPolicy.parseHttps('https://issuer.example/3ds?id=1'),

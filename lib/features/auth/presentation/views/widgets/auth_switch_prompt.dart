@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/shared/widgets/drawn_underline_text.dart';
 
 class AuthSwitchPrompt extends StatelessWidget {
   const AuthSwitchPrompt({
@@ -42,12 +43,10 @@ class AuthSwitchPrompt extends StatelessWidget {
                   horizontal: AppSpacing.xs,
                   vertical: AppSizes.px8,
                 ),
-                child: Text(
-                  actionText,
-                  style: AppFonts.medium14(context).copyWith(
-                    color: AppColor.primaryColor,
-                    decoration: TextDecoration.underline,
-                  ),
+                child: DrawnUnderlineText(
+                  text: actionText,
+                  style: AppFonts.medium14(context)
+                      .copyWith(color: AppColor.primaryColor),
                 ),
               ),
             ),

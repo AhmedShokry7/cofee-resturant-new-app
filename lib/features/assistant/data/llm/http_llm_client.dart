@@ -58,7 +58,10 @@ class HttpLlmClient implements LlmClient {
           (message?['message'] as Map<String, dynamic>?)?['content'];
       final text = content is String ? content.trim() : '';
       if (text.isEmpty) return null;
-      return LlmReply(text: sanitizeLlmReply(text));
+      // كعميل Supabase: التعقيم أولًا ثم الحكم على الفراغ.
+      final sanitized = sanitizeLlmReply(text);
+      if (sanitized.trim().isEmpty) return null;
+      return LlmReply(text: sanitized);
     } catch (_) {
       return null;
     }

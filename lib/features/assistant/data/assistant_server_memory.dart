@@ -339,12 +339,16 @@ class ServerAssistantMemoryStore implements AssistantMemoryStore {
     String? locale,
   }) {
     return _call<String?>(() async {
+      // أسرار صحية (حساسية ونحوها) لا تغادر الجهاز بنصها أصلًا:
+      // الخادم لا يخزّن القيمة بلا مفتاح تشفير مُهيّأ أصلًا، فإرسالها
+      // كان عبورًا بلا فائدة. يصل المفتاح والتصنيف فقط.
+      final wireValue = isSecret ? '' : value;
       final id = await _client.rpc<dynamic>(
         'assistant_remember',
         params: {
           'p_kind': kind.wire,
           'p_memory_key': key,
-          'p_value': value,
+          'p_value': wireValue,
           'p_source': source.wire,
           'p_confidence': confidence,
           'p_is_secret': isSecret,

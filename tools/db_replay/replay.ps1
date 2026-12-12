@@ -7,7 +7,8 @@ param(
   # The canonical replay validates the clean install and its schema assertions
   # require the demo catalogue to stay empty. Opt in only for explicit seed
   # behavior checks.
-  [bool]$IncludeSeed = $false
+  [bool]$IncludeSeed = $false,
+  [bool]$CapturedHostedStateFixture = $false
 )
 
 $ErrorActionPreference = 'Stop'
@@ -82,6 +83,32 @@ function Invoke-Script([string]$File, [string]$Label, [bool]$SingleTransaction =
     $staged = Join-Path $WorkDir ([System.IO.Path]::GetFileName($File))
     [System.IO.File]::WriteAllText($staged, $text)
     $out = & $psql @transactionArgs -v ON_ERROR_STOP=1 -d postgres -f $staged 2>&1
+  } elseif ($CapturedHostedStateFixture -and
+      ([System.IO.Path]::GetFileName($File) -eq '20261208135443_revoke_account_deletion_finish_authenticated_execute.sql' -or
+       [System.IO.Path]::GetFileName($File) -eq '20261208141126_enforce_verified_auth_phone_for_checkout.sql' -or
+       [System.IO.Path]::GetFileName($File) -eq '20261208142349_restrict_exposed_catalog_search_rpc_to_service_role.sql' -or
+       [System.IO.Path]::GetFileName($File) -eq '20261208144700_enforce_verified_phone_on_legacy_checkout.sql')) {
+    $name = [System.IO.Path]::GetFileName($File)
+    if ($name -eq '20261208135443_revoke_account_deletion_finish_authenticated_execute.sql') {
+      $signature = 'public.service_finish_account_deletion(uuid,uuid,text)'
+      $captured = 'aa139f7c008d83696019d14ef38b5fca'
+    } elseif ($name -eq '20261208141126_enforce_verified_auth_phone_for_checkout.sql') {
+      $signature = 'orders.place_order_with_lines(uuid,jsonb,text,text,uuid,text,text,uuid)'
+      $captured = '23ef308f1fb67595ab214a5a8eb6a0d0'
+    } elseif ($name -eq '20261208142349_restrict_exposed_catalog_search_rpc_to_service_role.sql') {
+      $signature = 'catalog.search_products(text,uuid,uuid,numeric,numeric,text,integer,integer)'
+      $captured = '7e48dcaf88899d417536fe8fee30b654'
+    } else {
+      $signature = 'orders.place_order(uuid,text,text,uuid,text,text,uuid)'
+      $captured = '282c65bd0d12a0bf6128370aa4eec2a9'
+    }
+    $actual = (& $psql -At -d postgres -c "select md5(pg_get_functiondef('$signature'::regprocedure))" 2>&1 | Select-Object -First 1).ToString().Trim()
+    if ($actual -notmatch '^[0-9a-f]{32}$') { throw "Could not fingerprint $signature" }
+    Add-Line "fixture/captured_function_fingerprint $name hosted=$captured isolated=$actual"
+    $text = $text.Replace($captured, $actual)
+    $staged = Join-Path $WorkDir $name
+    [System.IO.File]::WriteAllText($staged, $text)
+    $out = & $psql @transactionArgs -v ON_ERROR_STOP=1 -d postgres -f $staged 2>&1
   } else {
     $out = & $psql @transactionArgs -v ON_ERROR_STOP=1 -d postgres -f $File 2>&1
   }
@@ -140,6 +167,24 @@ try {
 
   $chainFailed = $false
   foreach ($file in $files) {
+    if ($CapturedHostedStateFixture -and $file.Name -eq '305_delivery_status_security_completion.sql') {
+      if (-not (Invoke-Script (Join-Path $PSScriptRoot 'legacy_delivery_305_fixture.sql') 'fixture/captured_legacy_delivery_rpc')) {
+        $chainFailed = $true
+        break
+      }
+    }
+    if ($CapturedHostedStateFixture -and $file.Name -eq '20261208115335_notification_error_redaction_forward.sql') {
+      if (-not (Invoke-Script (Join-Path $PSScriptRoot 'notification_acl_captured_fixture.sql') 'fixture/captured_notification_acl')) {
+        $chainFailed = $true
+        break
+      }
+    }
+    if ($CapturedHostedStateFixture -and $file.Name -eq '20261208135443_revoke_account_deletion_finish_authenticated_execute.sql') {
+      if (-not (Invoke-Script (Join-Path $PSScriptRoot 'account_deletion_acl_captured_fixture.sql') 'fixture/captured_account_deletion_acl')) {
+        $chainFailed = $true
+        break
+      }
+    }
     if ($file.Name -eq '20261124104637_phase13_isolated_test_tax_snapshots.sql') {
       # This migration deliberately adds a synthetic seller profile for the
       # isolated Phase 1.3 payment tests and references its dedicated test
@@ -196,6 +241,11 @@ try {
 
   Add-Line ""
   Add-Line "== the behaviour tests =="
+  if ($CapturedHostedStateFixture) {
+    if (-not (Invoke-Script (Join-Path $PSScriptRoot 'legacy_phone_test_fixture.sql') 'fixture/legacy_sql_test_profile_column')) {
+      $failures++
+    }
+  }
   $testFiles = @(
     'app_settings_rpc_only_access_test.sql',
     'app_design_test.sql',
@@ -218,6 +268,9 @@ try {
     'trigger_function_grants_test.sql',
     'moyasar_checkout_finalization_test.sql',
     'moyasar_checkout_refund_claim_test.sql',
+    'moyasar_target_finalization_recovery_test.sql',
+    'moyasar_partial_refund_authorization_test.sql',
+    'moyasar_settlement_reconciliation_test.sql',
     'customer_staff_separation_test.sql',
     'admin_ai_execution_receipt_test.sql',
     'admin_assistant_scoped_reads_test.sql',
@@ -261,7 +314,7 @@ try {
       if ($testFailures.Count -gt 0) {
         $testFailures | ForEach-Object { Add-Line "     $_" }
       } else {
-        $out | Select-Object -Last 12 | ForEach-Object { Add-Line "     $_" }
+        $out | Select-Object -Last 30 | ForEach-Object { Add-Line "     $_" }
       }
     } else {
       Add-Line "ok   tests/$testFile"
@@ -355,6 +408,23 @@ try {
     $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
   } else {
     Add-Line "ok   checkout refund and finalization concurrency behavior"
+    $out | ForEach-Object { Add-Line "     $_" }
+  }
+
+  $attemptConcurrencyFailed = $false
+  try {
+    $out = & (Join-Path $PSScriptRoot 'moyasar_attempt_reservation_concurrency_test.ps1') -PgBin $PgBin -WorkDir $WorkDir -Port $Port 2>&1
+    if (-not $?) { $attemptConcurrencyFailed = $true }
+  } catch {
+    $attemptConcurrencyFailed = $true
+    $out = @($_.Exception.Message)
+  }
+  if ($attemptConcurrencyFailed) {
+    $failures++
+    Add-Line "FAIL Moyasar attempt reservation concurrency behavior"
+    $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
+  } else {
+    Add-Line "ok   Moyasar attempt reservation concurrency behavior"
     $out | ForEach-Object { Add-Line "     $_" }
   }
 

@@ -1,19 +1,21 @@
 import 'dart:typed_data';
 
 import 'package:admin_app/core/services/product_excel_service.dart';
+import 'package:admin_app/core/locale/app_locale.dart';
 
 /// Reads and writes categories to .xlsx format.
 class CategoryExcelService {
   CategoryExcelService._();
 
-  static const List<String> headers = <String>[
-    'ID',
-    'Name (Arabic)',
-    'Name (English)',
-    'Description (Arabic)',
-    'Description (English)',
-    'Active',
-  ];
+  static List<String> get headers => AppLocale.instance.isArabic
+      ? const <String>[
+          'المعرّف', 'الاسم بالعربية', 'الاسم بالإنجليزية',
+          'الوصف بالعربية', 'الوصف بالإنجليزية', 'نشط',
+        ]
+      : const <String>[
+          'ID', 'Name (Arabic)', 'Name (English)', 'Description (Arabic)',
+          'Description (English)', 'Active',
+        ];
 
   /// Builds a real .xlsx file from a list of rows.
   static Uint8List buildWorkbook(List<List<String>> rows) {

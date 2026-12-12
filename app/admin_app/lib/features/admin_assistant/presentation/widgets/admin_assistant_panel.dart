@@ -117,7 +117,12 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
               controller: _scroll,
               padding: const EdgeInsets.all(AppSpacing.md),
               children: [
-                for (final message in state.messages) _message(message, theme),
+                for (final (index, message) in state.messages.indexed)
+                  _message(
+                    message,
+                    theme,
+                    isLatest: index == state.messages.length - 1,
+                  ),
                 if (state.executionReceipts.isNotEmpty)
                   ExpansionTile(
                     title: Text(
@@ -484,7 +489,11 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
     );
   }
 
-  Widget _message(AdminAssistantMessage message, ThemeData theme) {
+  Widget _message(
+    AdminAssistantMessage message,
+    ThemeData theme, {
+    required bool isLatest,
+  }) {
     final user = message.isUser;
     return Align(
       alignment: user
@@ -539,7 +548,11 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                           ),
                         ),
                       if (message.actionPreview case final preview?)
-                        _actionPreviewCard(preview, theme),
+                        _actionPreviewCard(
+                          preview,
+                          theme,
+                          actionable: isLatest,
+                        ),
                       if (message.executionReceipt case final receipt?)
                         _executionReceiptCard(receipt, theme),
                     ],
@@ -1365,7 +1378,11 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
     );
   }
 
-  Widget _actionPreviewCard(Map<String, dynamic> preview, ThemeData theme) {
+  Widget _actionPreviewCard(
+    Map<String, dynamic> preview,
+    ThemeData theme, {
+    required bool actionable,
+  }) {
     final isArabic = Directionality.of(context) == TextDirection.rtl;
     final labels = isArabic
         ? (
@@ -1463,24 +1480,32 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
           detail(labels.$6, preview['expires_at']),
           const SizedBox(height: AppSpacing.sm),
           BlocBuilder<AdminAssistantCubit, AdminAssistantState>(
+            // الأزرار تعمل فقط على أحدث معاينة ما دامت معلّقة فعلًا:
+            // بطاقات قديمة محلولة أو مبدّلة لا تنفّذ قرارًا على غيرها.
             builder: (context, state) => Wrap(
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
               children: [
                 FilledButton.tonal(
                   key: const ValueKey('admin_assistant_confirm_action'),
-                  onPressed: state.isSending
-                      ? null
-                      : () => _sendText(
+                  onPressed:
+                      actionable &&
+                          state.hasPendingConfirmation &&
+                          !state.isSending
+                      ? () => _sendText(
                           isArabic ? 'أكد تنفيذ التغيير' : 'confirm change',
-                        ),
+                        )
+                      : null,
                   child: Text('${preview['confirm_label'] ?? labels.$7}'),
                 ),
                 TextButton(
                   key: const ValueKey('admin_assistant_cancel_action'),
-                  onPressed: state.isSending
-                      ? null
-                      : () => _sendText(isArabic ? 'إلغاء' : 'cancel'),
+                  onPressed:
+                      actionable &&
+                          state.hasPendingConfirmation &&
+                          !state.isSending
+                      ? () => _sendText(isArabic ? 'إلغاء' : 'cancel')
+                      : null,
                   child: Text(labels.$8),
                 ),
               ],

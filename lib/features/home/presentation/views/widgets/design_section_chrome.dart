@@ -1,5 +1,4 @@
 import 'package:new_coffee/core/theme/tokens.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/features/design/data/model/published_design.dart';
@@ -65,6 +64,15 @@ class DesignSectionChrome extends StatelessWidget {
     return false;
   }
 
+  /// أقسام يرسمها التطبيق بمكوّناتها الحقيقية بهندستها الخاصة —
+  /// الترويسة والبحث كتلة خضراء واحدة بعرض الشاشة، والبانران بارتفاع
+  /// شرائحهما — فلا يفرض عليها المستند نسبة أبعاد ولا مقاسًا هيكليًا.
+  static bool _ownsGeometry(String type) =>
+      type == DesignWidgetTypes.header ||
+      type == DesignWidgetTypes.searchBar ||
+      type == DesignWidgetTypes.bannerCarousel ||
+      type == DesignWidgetTypes.promoBanner;
+
   Color? _hexColor(String? hex) {
     if (hex == null || hex.isEmpty) return null;
     final trimmed = hex.trim();
@@ -88,8 +96,14 @@ class DesignSectionChrome extends StatelessWidget {
       current = Opacity(opacity: opacity, child: current);
     }
 
+    // الأقسام التي تملك هندستها بنفسها (الترويسة والبحث والبانران)
+    // لا تُفرض عليها نسبة أبعاد ولا مقاس هيكلي من المستند: قيم شاردة
+    // محفوظة في المستند (نسبة 10 مثلًا) كانت تسحق مربع البحث إلى
+    // عُشر عرضه في الصفحة المحمّلة بينما يظهر سليمًا في شاشة
+    // التحميل التي لا تمر بهذه الطبقة، فيبدو مربعان مختلفان.
+    final ownsGeometry = _ownsGeometry(section.type);
     final aspectRatio = section.numberProperty('aspectRatio');
-    if (aspectRatio != null && aspectRatio > 0) {
+    if (!ownsGeometry && aspectRatio != null && aspectRatio > 0) {
       current = AspectRatio(aspectRatio: aspectRatio, child: current);
     }
 
@@ -138,11 +152,10 @@ class DesignSectionChrome extends StatelessWidget {
       final decoration = BoxDecoration(
         color: background,
         borderRadius: radius,
-        border: (borderColor != null || borderWidth != null)
-            ? Border.all(
-                color: borderColor ?? AppColor.blackDefault,
-                width: borderWidth ?? AppSizes.px1,
-              )
+        // حدّ بلا لون لا يُرسم: قيمة سمك وحيدة محفوظة في المستند
+        // كانت تتحول إلى إطار أسود سميك حول القسم لم يطلبه أحد.
+        border: borderColor != null
+            ? Border.all(color: borderColor, width: borderWidth ?? AppSizes.px1)
             : null,
         boxShadow: shadowColor == null
             ? null
@@ -159,28 +172,29 @@ class DesignSectionChrome extends StatelessWidget {
       current = DecoratedBox(decoration: decoration, child: current);
       // القصّ يغلّف حين توجد زوايا أو حدّ أو ظلّ: محتوى يخرج عن الخلفية
       // الملوّنة يمزّق الشكل الذي طلبه الموظف.
-      if (hasRadius || borderColor != null || borderWidth != null) {
+      if (hasRadius || borderColor != null) {
         current = ClipRRect(borderRadius: radius, child: current);
       }
     }
 
-    // البانران يملكان ارتفاعًا ذاتيًا (ارتفاع الشرائح) يُدار من خاصية
-    // `height` نفسها: تكبيره هنا يضاعف الارتفاع ويخرج النقاط من الإطار.
-    final structuralHeight =
-        section.type == 'section.banner_carousel' ||
-        section.type == 'section.promo_banner';
+    // الأقسام مالكة الهندسة (الترويسة والبحث والبانران) تُدار مقاساتها
+    // من مكوّناتها الحقيقية وخصائصها المختصة (`height` البانر مثلًا
+    // يقرأها قسم البانر نفسه): تكبيرها هنا يضاعف الارتفاع أو يسحقه
+    // ويخرج الشكل عن إطاره، كما فعلت قيمة `height` الشاردة بمربع
+    // البحث في المستند المنشور.
     final width = section.numberProperty('width');
-    final height = structuralHeight ? null : section.numberProperty('height');
+    final height = section.numberProperty('height');
     final minWidth = section.numberProperty('minWidth');
     final maxWidth = section.numberProperty('maxWidth');
     final minHeight = section.numberProperty('minHeight');
     final maxHeight = section.numberProperty('maxHeight');
-    if (width != null ||
-        height != null ||
-        minWidth != null ||
-        maxWidth != null ||
-        minHeight != null ||
-        maxHeight != null) {
+    if (!ownsGeometry &&
+        (width != null ||
+            height != null ||
+            minWidth != null ||
+            maxWidth != null ||
+            minHeight != null ||
+            maxHeight != null)) {
       current = ConstrainedBox(
         constraints: BoxConstraints(
           minWidth: minWidth ?? 0,

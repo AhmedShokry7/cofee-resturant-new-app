@@ -5,6 +5,7 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/menu/presentation/manager/product_details/product_details_cubit.dart';
+import 'package:new_coffee/shared/widgets/drawn_underline_text.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
 class ProductDescription extends StatelessWidget {
@@ -49,12 +50,10 @@ class ProductDescription extends StatelessWidget {
                     context.read<ProductDetailsCubit>().toggleDescription(),
                 child: Padding(
                   padding: EdgeInsets.only(top: AppSpacing.xs),
-                  child: Text(
-                    isExpanded ? S.readLess : S.readMore,
-                    style: AppFonts.medium14(context).copyWith(
-                      color: AppColor.primaryColor,
-                      decoration: TextDecoration.underline,
-                    ),
+                  child: DrawnUnderlineText(
+                    text: isExpanded ? S.readLess : S.readMore,
+                    style: AppFonts.medium14(context)
+                        .copyWith(color: AppColor.primaryColor),
                   ),
                 ),
               ),

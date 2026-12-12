@@ -159,67 +159,90 @@ class ProductCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          product.name,
-                          maxLines: editorial ? 2 : 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppFonts.semiBold16(context),
-                        ),
-                        SizedBox(height: AppSizes.px2),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                product.category.trim().isEmpty
-                                    ? product.description
-                                    : product.category,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppFonts.regular12(context)
-                                    .copyWith(color: AppColor.textSecondary),
-                              ),
+                        // ارتفاع محجوز لسطري الاسم في المتغير التحريري:
+                        // اسم من سطر واحد لا يسرق من ارتفاع الصورة،
+                        // فتبقى كل الصور في الصف الواحد متساوية.
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: editorial
+                                ? AppSizes.px48
+                                : AppSpacing.none,
+                          ),
+                          child: Align(
+                            alignment: AlignmentDirectional.topStart,
+                            child: Text(
+                              product.name,
+                              maxLines: editorial ? 2 : 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppFonts.semiBold16(context),
                             ),
-                            if (product.reviewCount > 0) ...[
-                              SizedBox(width: AppSpacing.xs),
-                              Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.xs,
-                                  vertical: AppSpacing.xxs,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColor.primaryColor.withValues(
-                                    alpha: 0.08,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.r8,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      AppIcons.star,
-                                      size: AppSizes.px12,
-                                      color: AppColor.primaryColor,
-                                    ),
-                                    SizedBox(width: AppSizes.px2),
-                                    Text(
-                                      product.averageRating.toStringAsFixed(1),
-                                      style: AppFonts.medium12(
-                                        context,
-                                      ).copyWith(color: AppColor.textPrimary),
-                                    ),
-                                  ],
+                          ),
+                        ),
+                        SizedBox(height: AppSizes.px2),
+                        // ارتفاع محجوز لسطر الوصف والتقييم معًا: ظهور
+                        // شريحة التقييم لبعض المنتجات لا يطوّل هذا السطر
+                        // فيسرق من ارتفاع صورته دون غيره.
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: AppSizes.px22,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  product.category.trim().isEmpty
+                                      ? product.description
+                                      : product.category,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppFonts.regular12(context)
+                                      .copyWith(color: AppColor.textSecondary),
                                 ),
                               ),
+                              if (product.reviewCount > 0) ...[
+                                SizedBox(width: AppSpacing.xs),
+                                Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.xs,
+                                    vertical: AppSpacing.xxs,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColor.primaryColor.withValues(
+                                      alpha: 0.08,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.r8,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        AppIcons.star,
+                                        size: AppSizes.px12,
+                                        color: AppColor.primaryColor,
+                                      ),
+                                      SizedBox(width: AppSizes.px2),
+                                      Text(
+                                        product.averageRating.toStringAsFixed(
+                                          1,
+                                        ),
+                                        style: AppFonts.medium12(
+                                          context,
+                                        ).copyWith(color: AppColor.textPrimary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                        if (showPrice) ...[
-                          SizedBox(height: AppSpacing.xxs),
-                          ProductOldPrice(product: product),
-                        ],
-                        SizedBox(height: AppSizes.px2),
+                        // السعر القديم داخل صف السعر نفسه (لا سطر
+                        // مستقل): ارتفاع الصورة يكبر بما كان يشغله
+                        // السطر الفارغ، ويبقى موحّدًا بين المخفّض
+                        // وغير المخفّض لأن ارتفاع الصف يحدده الزر.
+                        SizedBox(height: AppSpacing.xs),
                         Row(
                           children: [
                             if (showPrice)
@@ -227,10 +250,7 @@ class ProductCard extends StatelessWidget {
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   alignment: AlignmentDirectional.centerStart,
-                                  child: ProductPrice(
-                                    product: product,
-                                    showOldPrice: false,
-                                  ),
+                                  child: ProductPrice(product: product),
                                 ),
                               )
                             else
@@ -238,7 +258,7 @@ class ProductCard extends StatelessWidget {
                             SizedBox(width: AppSpacing.xs),
                             AnimatedAddToCartIconButton(
                               size: AppDimensions.addToCartButtonCard,
-                              tapTargetSize: AppSizes.px48,
+                              tapTargetSize: AppDimensions.tapTargetMin,
                               onAdd: () async =>
                                   context.read<CartCubit>().add(product),
                             ),

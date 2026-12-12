@@ -51,7 +51,6 @@ class _FakeOrders implements OrdersRepository {
     int limit = 100,
   }) async => const [];
 
-  @override
   Future<void> syncCart({
     required String branchId,
     required List<PlaceOrderLine> lines,
@@ -100,13 +99,15 @@ class _FakeOrdersWithQuote extends _FakeOrders
     String? deliveryZoneId,
     String? addressId,
     String? couponCode,
-  }) async => const CheckoutQuote(
+    required int expectedCartRevision,
+  }) async => CheckoutQuote(
     subtotal: 35,
     discountTotal: 0,
     deliveryFee: 0,
     taxTotal: 0,
     grandTotal: 35,
     currencyCode: 'SAR',
+    cartRevision: expectedCartRevision,
   );
 
   @override
@@ -122,6 +123,7 @@ class _FakeOrdersWithQuote extends _FakeOrders
     String? note,
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
+    required int expectedCartRevision,
   }) => placeOrder(
     branchId: branchId,
     lines: lines,
@@ -289,6 +291,7 @@ class _FakeCoupons implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
+    required int expectedCartRevision,
   }) => throw UnimplementedError();
 }
 

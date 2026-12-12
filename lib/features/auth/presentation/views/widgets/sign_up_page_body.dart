@@ -162,7 +162,7 @@ class _SignUpPageBodyState extends State<SignUpPageBody> {
                         icon: AppIcons.mail,
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
-                        validator: AuthFormRules.email,
+                        validator: AuthFormRules.emailForDelivery,
                       ),
                       CustomTextFormField(
                         showFocusTint: false,

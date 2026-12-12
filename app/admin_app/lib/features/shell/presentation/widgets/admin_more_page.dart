@@ -42,6 +42,7 @@ class AdminMorePage extends StatelessWidget {
     final secondary = destinations
         .where(
           (destination) =>
+              destination.visibleInMore &&
               !_primaryDestinationIds.contains(destination.id) &&
               destination.id != 'more',
         )

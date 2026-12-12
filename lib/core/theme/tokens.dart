@@ -80,6 +80,7 @@ abstract final class AppSizes {
   /// Additional measured component dimensions centralized for tuning.
   static const double px1_4 = 1.4;
   static const double px2_5 = 2.5;
+  static const double px7_5 = 7.5;
   static const double px19 = 19;
   static const double px42 = 42;
   static const double px62 = 62;
@@ -252,6 +253,13 @@ abstract final class AppDimensions {
   /// The square search button beside a field.
   static const double searchButtonBox = AppSizes.px46;
 
+  /// ارتفاع كتلة نص التحية والسؤال في الهيدر ثابتًا من التوكن: كان
+  /// يُشتق من ارتفاع سطري النص، فإذا تغيّر خط الرسم في أول الإطارات
+  /// (قبل تحميل خط التطبيق) أو تغيّر تكبير خط النظام انكمشت الكتلة
+  /// الخضراء بعد البدء وانكمش معها موضع كل ما تحتها. الثبات هنا يمنع
+  /// أي قفز بعد أول إطار مهما تغيّرت مقاييس النص.
+  static const double homeGreetingBlockHeight = AppSizes.px56;
+
   /// The top tab strip of the categories page.
   static const double tabBarHeight = AppSizes.px50;
 
@@ -287,20 +295,20 @@ abstract final class AppDimensions {
   /// The product image at the top of the details page.
   static const double productHeroHeight = 350.0;
 
-  /// The bundles strip on the home page.
-  static const double bundleSectionHeight = 250.0;
+  /// ارتفاع شريط الباقات وكروته: أقل من ارتفاع كارد المنتجات
+  /// بقدر توكن مسافة واحد حتى تستوي صفوف الصفحة على إيقاع قريب.
+  static const double bundleSectionHeight = productCardHeight - AppSpacing.md;
 
   /// The banner of a bundle's own page.
   static const double bundleHeroHeight = 200.0;
 
   /// The home carousel slide, single banner included.
   ///
-  /// The pictures the dashboard uploads are 16:9 and both slots are wider than
-  /// that, so the number is the closest the two shapes get: on a 390pt phone
-  /// the full-bleed carousel is exactly 16:9 here, and the inset promo banner
-  /// (screen - 2x AppSpacing.lg = 328) stretches a mild 17% under `fill`.
-  /// Raised from 184 because the slot read as a thin strip.
-  static const double homeBannerHeight = 192.0;
+  /// الارتفاع المعتمد للبانر العلوي في التطبيق وسقفه في الوقت نفسه:
+  /// قيمة مستند أكبر منه (200 المنشورة حاليًا) تُقصّ عنده، وأصغر
+  /// منه تبقى كما نشرها الموظف، فيبقى البانر منخفضًا قليلًا عن
+  /// السابق ومطابقًا لشكل التحميل الذي يقرأ التوكن نفسه.
+  static const double homeBannerHeight = 180.0;
 
   /// The success ring on the payment-success page, mark included.
   static const double paymentSuccessMark = 124.0;

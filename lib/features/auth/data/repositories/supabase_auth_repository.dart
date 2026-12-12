@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:new_coffee/core/services/shared_pref.dart';
 
 import 'package:new_coffee/core/config/app_config.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/services/pending_card_token_store.dart';
 import 'package:new_coffee/features/auth/data/model/auth_exception.dart';
@@ -45,6 +46,12 @@ class SupabaseAuthRepository
     : _recoverySessionWait = recoverySessionWait ?? const Duration(seconds: 20);
 
   final Duration _recoverySessionWait;
+
+  AuthException _emailValidationException(String message) => AuthException(
+    message == S.authEmailMustBeDeliverable
+        ? 'email_must_be_deliverable'
+        : 'invalid email',
+  );
 
   /// Completes when Supabase reports a PASSWORD_RECOVERY event, which happens
   /// when the user returns from the emailed reset link.
@@ -232,6 +239,10 @@ class SupabaseAuthRepository
   }) async {
     _guard;
     _signUpNeedsConfirmation = false;
+    final emailError = AuthFormRules.emailForDelivery(email);
+    if (emailError != null) {
+      throw _emailValidationException(emailError);
+    }
     final metadata = <String, dynamic>{'full_name': name.trim()};
     if (phone != null) metadata['phone'] = phone;
     try {
@@ -294,6 +305,10 @@ class SupabaseAuthRepository
   @override
   Future<void> sendPasswordResetEmail({required String email}) async {
     _guard;
+    final emailError = AuthFormRules.emailForDelivery(email);
+    if (emailError != null) {
+      throw _emailValidationException(emailError);
+    }
     await _client.auth.resetPasswordForEmail(
       email.trim().toLowerCase(),
       redirectTo: AppConfig.passwordRecoveryRedirect.isEmpty
@@ -595,7 +610,10 @@ class SupabaseAuthRepository
       await _ensureGoogleInitialized();
       account = await GoogleSignIn.instance.authenticate();
     } on GoogleSignInException catch (error) {
-      _logGoogleFailure('GoogleSignInException');
+      _logGoogleFailure(
+        'GoogleSignInException code=${error.code.name} '
+        'reason=${credentialManagerReason(error.description) ?? 'none'}',
+      );
       if (error.code == GoogleSignInExceptionCode.canceled) {
         // Credential Manager reports two very different things as `canceled`:
         // the customer closing the account sheet, and the framework refusing
@@ -630,13 +648,29 @@ class SupabaseAuthRepository
       // Credential Manager reports a misconfigured client as a platform error
       // rather than a GoogleSignInException, so this branch is what a release
       // build actually hits.
-      _logGoogleFailure('PlatformException');
+      _logGoogleFailure('PlatformException code=${error.code}');
       throw AuthException('google_sign_in_failed: ${error.code}');
     }
     final idToken = account.authentication.idToken;
     if (idToken == null || idToken.isEmpty) {
       _logGoogleFailure('MissingIdToken');
       throw const AuthException('google_sign_in_missing_token');
+    }
+    const scopes = <String>['email', 'profile'];
+    final GoogleSignInClientAuthorization authorization;
+    try {
+      authorization =
+          await account.authorizationClient.authorizationForScopes(scopes) ??
+          await account.authorizationClient.authorizeScopes(scopes);
+    } on GoogleSignInException catch (error) {
+      _logGoogleFailure(
+        'AuthorizationException code=${error.code.name} '
+        'reason=${credentialManagerReason(error.description) ?? 'none'}',
+      );
+      throw AuthException('google_sign_in_failed: ${error.code.name}');
+    } on PlatformException catch (error) {
+      _logGoogleFailure('AuthorizationPlatformException code=${error.code}');
+      throw AuthException('google_sign_in_failed: ${error.code}');
     }
     // No nonce is sent to Supabase here, and that is deliberate.
     //
@@ -653,6 +687,7 @@ class SupabaseAuthRepository
       final response = await _client.auth.signInWithIdToken(
         provider: OAuthProvider.google,
         idToken: idToken,
+        accessToken: authorization.accessToken,
       );
       final user = response.user;
       if (user == null) {
@@ -707,6 +742,9 @@ class SupabaseAuthRepository
   Future<void> _ensureGoogleInitialized() async {
     if (_googleInitialized) return;
     await GoogleSignIn.instance.initialize(
+      clientId: defaultTargetPlatform == TargetPlatform.iOS
+          ? AppConfig.googleIosClientId
+          : null,
       serverClientId: AppConfig.googleServerClientId.isEmpty
           ? null
           : AppConfig.googleServerClientId,
@@ -857,8 +895,9 @@ class SupabaseAuthRepository
   Future<void> sendEmailCode({required String email}) async {
     _guard;
     final address = email.trim().toLowerCase();
-    if (AuthFormRules.email(address) != null) {
-      throw const AuthException('invalid email');
+    final emailError = AuthFormRules.emailForDelivery(address);
+    if (emailError != null) {
+      throw _emailValidationException(emailError);
     }
     try {
       // A code requested for an address the project has never seen creates the
@@ -877,8 +916,9 @@ class SupabaseAuthRepository
   Future<void> resendSignupConfirmationCode({required String email}) async {
     _guard;
     final address = email.trim().toLowerCase();
-    if (AuthFormRules.email(address) != null) {
-      throw const AuthException('invalid email');
+    final emailError = AuthFormRules.emailForDelivery(address);
+    if (emailError != null) {
+      throw _emailValidationException(emailError);
     }
     try {
       await _client.auth.resend(type: OtpType.signup, email: address);
@@ -896,8 +936,9 @@ class SupabaseAuthRepository
   }) async {
     _guard;
     final address = email.trim().toLowerCase();
-    if (AuthFormRules.email(address) != null) {
-      throw const AuthException('invalid email');
+    final emailError = AuthFormRules.emailForDelivery(address);
+    if (emailError != null) {
+      throw _emailValidationException(emailError);
     }
     try {
       final response = await _client.auth.verifyOTP(
@@ -929,8 +970,9 @@ class SupabaseAuthRepository
   }) async {
     _guard;
     final address = email.trim().toLowerCase();
-    if (AuthFormRules.email(address) != null) {
-      throw const AuthException('invalid email');
+    final emailError = AuthFormRules.emailForDelivery(address);
+    if (emailError != null) {
+      throw _emailValidationException(emailError);
     }
     try {
       final response = await _client.auth.verifyOTP(

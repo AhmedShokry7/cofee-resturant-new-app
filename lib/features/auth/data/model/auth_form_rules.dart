@@ -21,6 +21,21 @@ abstract final class AuthFormRules {
     return null;
   }
 
+  /// Email operations that deliver a verification or recovery message need a
+  /// real mailbox. Reserved development domains such as `test.local` pass the
+  /// shape check above but can never receive a message from Supabase.
+  static String? emailForDelivery(String? value) {
+    final text = (value ?? '').trim();
+    final shapeError = email(text);
+    if (shapeError != null) return shapeError;
+    final domain = text.split('@').last.toLowerCase();
+    const reservedTlds = {'local', 'localhost', 'test', 'invalid', 'example'};
+    if (reservedTlds.contains(domain.split('.').last)) {
+      return S.authEmailMustBeDeliverable;
+    }
+    return null;
+  }
+
   static String? name(String? value) =>
       (value ?? '').trim().isEmpty ? S.nameRequired : null;
 

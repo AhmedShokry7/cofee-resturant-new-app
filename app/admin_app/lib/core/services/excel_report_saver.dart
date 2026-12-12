@@ -18,12 +18,13 @@ class ExcelReportSaver {
     required List<List<String>> rows,
     required String dialogTitle,
     required String baseName,
+    String sheetName = 'Products',
   }) async {
     final date = DateTime.now().toIso8601String().split('T').first;
     final path = await FilePicker.saveFile(
       dialogTitle: dialogTitle,
       fileName: '$baseName-$date.xlsx',
-      bytes: ProductExcelService.buildWorkbook(rows),
+      bytes: ProductExcelService.buildWorkbook(rows, sheetName: sheetName),
     );
     return path != null;
   }

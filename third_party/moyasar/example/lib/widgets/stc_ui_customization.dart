@@ -1,5 +1,4 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:moyasar/moyasar.dart';
 
 /// Example-only widget showing a custom STC Pay UI (dialog flow). For standard integration use [STCPay] from package:moyasar.
@@ -33,12 +32,12 @@ class _STCPayCustomizerState extends State<STCPayCustomizer> {
           borderRadius: BorderRadius.circular(8),
         ),
       ),
-      child: Row(
+      child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.phone_android, color: Colors.white),
-          const SizedBox(width: 12),
-          const Text(
+          Icon(Icons.phone_android, color: Colors.white),
+          SizedBox(width: 12),
+          Text(
             'Custom STC UI Demo',
             style: TextStyle(
               color: Colors.white,
@@ -62,7 +61,6 @@ class _STCPayCustomizerState extends State<STCPayCustomizer> {
   }
 
   Future<void> _handlePayment(BuildContext context) async {
-
     await showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -94,86 +92,84 @@ class _STCPayCustomizerState extends State<STCPayCustomizer> {
                     ),
                   ),
                 ],
-
               ],
             ),
             actions: [
               TextButton(
-                onPressed: isLoading
-                    ? null
-                    : () => Navigator.pop(context),
+                onPressed: isLoading ? null : () => Navigator.pop(context),
                 child: const Text('Cancel'),
               ),
               ElevatedButton(
                 onPressed: isLoading
                     ? null
                     : () async {
-                  setState(() {
-                    isLoading = true;
-                    error = null;
-                  });
-
-                  try {
-                    if (transactionUrl == null) {
-                      // Initiate payment
-                      final source = StcRequestSource(
-                          mobile: phoneController.text
-                      );
-                      final paymentConfig = PaymentConfig(
-                        publishableApiKey: widget.config.publishableApiKey,
-                        amount: widget.config.amount,
-                        description: widget.config.description,
-                      );
-                      final paymentRequest = PaymentRequest(
-                        paymentConfig,
-                        source,
-                      );
-                      final result = await Moyasar.pay(
-                        apiKey: widget.config.publishableApiKey,
-                        paymentRequest: paymentRequest,
-                      );
-
-                      if (result is PaymentResponse &&
-                          result.status == PaymentStatus.initiated) {
-                        final stcResponse = result.source as StcResponseSource;
                         setState(() {
-                          transactionUrl = stcResponse.transactionUrl;
+                          isLoading = true;
+                          error = null;
                         });
-                      } else {
-                        throw Exception('Failed to initiate payment');
-                      }
-                    } else {
-                      // Verify OTP
-                      final navigator = Navigator.of(context);
-                      final otpRequest = OtpRequestSource(
-                        otpValue: otpController.text,
-                      );
-                      final result = await Moyasar.verifyOTP(
-                        transactionURL: transactionUrl!,
-                        otpRequest: otpRequest,
-                      );
-                      if (mounted) {
-                        widget.onPaymentResult(result);
-                        navigator.pop();
-                      }
-                    }
-                  } catch (e) {
-                    setState(() => error = e.toString());
-                  } finally {
-                    if (mounted) {
-                      setState(() => isLoading = false);
-                    }
-                  }
-                },
+
+                        try {
+                          if (transactionUrl == null) {
+                            // Initiate payment
+                            final source =
+                                StcRequestSource(mobile: phoneController.text);
+                            final paymentConfig = PaymentConfig(
+                              publishableApiKey:
+                                  widget.config.publishableApiKey,
+                              amount: widget.config.amount,
+                              description: widget.config.description,
+                            );
+                            final paymentRequest = PaymentRequest(
+                              paymentConfig,
+                              source,
+                            );
+                            final result = await Moyasar.pay(
+                              apiKey: widget.config.publishableApiKey,
+                              paymentRequest: paymentRequest,
+                            );
+
+                            if (result is PaymentResponse &&
+                                result.status == PaymentStatus.initiated) {
+                              final stcResponse =
+                                  result.source as StcResponseSource;
+                              setState(() {
+                                transactionUrl = stcResponse.transactionUrl;
+                              });
+                            } else {
+                              throw Exception('Failed to initiate payment');
+                            }
+                          } else {
+                            // Verify OTP
+                            final navigator = Navigator.of(context);
+                            final otpRequest = OtpRequestSource(
+                              otpValue: otpController.text,
+                            );
+                            final result = await Moyasar.verifyOTP(
+                              transactionURL: transactionUrl!,
+                              otpRequest: otpRequest,
+                            );
+                            if (mounted) {
+                              widget.onPaymentResult(result);
+                              navigator.pop();
+                            }
+                          }
+                        } catch (e) {
+                          setState(() => error = e.toString());
+                        } finally {
+                          if (mounted) {
+                            setState(() => isLoading = false);
+                          }
+                        }
+                      },
                 child: isLoading
                     ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
-                  ),
-                )
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
                     : Text(transactionUrl == null ? 'Pay' : 'Verify OTP'),
               ),
             ],

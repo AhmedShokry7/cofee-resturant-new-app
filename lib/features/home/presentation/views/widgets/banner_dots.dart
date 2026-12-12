@@ -10,9 +10,13 @@ class BannerDots extends StatelessWidget {
   final int count;
   final int current;
 
-  /// Compact rectangular indicators for the banner position.
-  static const double _height = 6;
-  static const double _width = 12;
+  /// نقاط دائرية فاتحة والدائرة النشطة بيضاوية خضراء أطول منها:
+  /// شكل مؤشر موضع البانر المعتمد، ويتحرك النشط بعرضه بحركة الصفحة.
+  /// ارتفاعها أقل بنصف بكسل من مقاس الدائرة القياسي وعرضها أوسع قليلًا
+  /// منه لتأتي بيضاوية مسطحة كالشكل المرجعي.
+  static const double _dotHeight = AppSizes.px7_5;
+  static const double _dotWidth = AppSizes.px10;
+  static const double _activeWidth = AppSizes.px20;
 
   @override
   Widget build(BuildContext context) {
@@ -24,10 +28,10 @@ class BannerDots extends StatelessWidget {
           duration: MotionTokens.contentMorph,
           curve: MotionTokens.entranceCurve,
           margin: const EdgeInsets.symmetric(horizontal: AppSizes.px1_5),
-          height: _height,
-          width: _width,
+          height: _dotHeight,
+          width: isActive ? _activeWidth : _dotWidth,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppSizes.px1),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
             color: isActive ? AppColor.primaryColor : AppColor.borderColor,
           ),
         );

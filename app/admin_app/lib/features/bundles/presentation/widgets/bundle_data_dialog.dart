@@ -79,6 +79,8 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
   String? _error;
   bool _saving = false;
   bool _priceIsAutomatic = true;
+  String? _periodType;
+  bool _autoRenew = false;
 
   @override
   void initState() {
@@ -100,6 +102,8 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
       text: bundle?.sortOrder.toString() ?? '0',
     );
     _components = List.from(bundle?.components ?? []);
+    _periodType = bundle?.periodType;
+    _autoRenew = bundle?.autoRenew ?? false;
     final initialTotal = _componentsTotal;
     final initialPrice = double.tryParse(_priceController.text.trim());
     // NULL is the persisted contract for automatic bundle pricing. A stored
@@ -392,6 +396,9 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
               // Keep auto/manual mode across edits without another schema flag.
               bundlePrice: _priceIsAutomatic ? null : price,
               clearBundlePrice: _priceIsAutomatic,
+              periodType: _periodType,
+              clearPeriodType: _periodType == null,
+              autoRenew: _autoRenew,
               sortOrder: sort ?? 0,
               components: _components,
             );
@@ -470,6 +477,39 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
                   labelText: '${S.description} (${S.englishLabel})',
                 ),
                 maxLines: 2,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              DropdownButtonFormField<String>(
+                initialValue: _periodType ?? 'none',
+                decoration: InputDecoration(labelText: S.bundlePeriod),
+                items: [
+                  DropdownMenuItem<String>(
+                    value: 'none',
+                    child: Text(S.noRecurrence),
+                  ),
+                  for (final period in const [
+                    'daily',
+                    'weekly',
+                    'monthly',
+                    'yearly',
+                  ])
+                    DropdownMenuItem<String>(
+                      value: period,
+                      child: Text(_periodLabel(period)),
+                    ),
+                ],
+                onChanged: (value) => setState(() {
+                  _periodType = value == 'none' ? null : value;
+                  if (_periodType == null) _autoRenew = false;
+                }),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: Text(S.bundleAutoRenew),
+                value: _autoRenew,
+                onChanged: _periodType == null
+                    ? null
+                    : (value) => setState(() => _autoRenew = value),
               ),
               const SizedBox(height: AppSpacing.md),
               Row(
@@ -708,4 +748,12 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
       ],
     );
   }
+
+  String _periodLabel(String value) => switch (value) {
+    'daily' => S.periodDaily,
+    'weekly' => S.periodWeekly,
+    'monthly' => S.periodMonthly,
+    'yearly' => S.periodYearly,
+    _ => value,
+  };
 }

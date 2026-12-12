@@ -59,24 +59,6 @@ class ThemeModeCubit extends Cubit<ThemeMode> {
   void syncRoles() => applyRoles(isDark: state == ThemeMode.dark);
 
   static void applyRoles({required bool isDark}) {
-    AppColor.isDarkMode = isDark;
-    AppColor.background = isDark
-        ? AppColor.darkBackground
-        : AppColor.backgroundDefault;
-    AppColor.cardSurface = isDark
-        ? AppColor.darkCard
-        : AppColor.cardSurfaceDefault;
-    AppColor.surfaceColor = isDark
-        ? AppColor.darkSurface
-        : AppColor.surfaceDefault;
-    AppColor.textPrimary = isDark
-        ? AppColor.darkText
-        : AppColor.textPrimaryDefault;
-    AppColor.textSecondary = isDark
-        ? AppColor.darkTextSecondary
-        : AppColor.textSecondaryDefault;
-    AppColor.borderColor = isDark
-        ? AppColor.darkBorder
-        : AppColor.borderDefault;
+    AppColor.applyModeRoles(isDark);
   }
 }

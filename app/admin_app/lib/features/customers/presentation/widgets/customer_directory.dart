@@ -36,7 +36,9 @@ class CustomerDirectory extends StatefulWidget {
 }
 
 class _CustomerDirectoryState extends State<CustomerDirectory> {
-  static const _pageSize = 5;
+  // A fuller page keeps the directory useful on the admin's wide layouts and
+  // avoids reserving most of the table for decorative empty rows.
+  static const _pageSize = 9;
 
   late final TextEditingController _searchController;
   final Set<String> _selectedIds = <String>{};

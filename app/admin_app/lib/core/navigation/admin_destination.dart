@@ -12,6 +12,8 @@ class AdminDestination {
     this.section,
     this.tables = const <String>[],
     this.immersive = false,
+    this.primary = false,
+    this.visibleInMore = true,
   });
 
   final String id;
@@ -41,4 +43,12 @@ class AdminDestination {
   /// A workspace page such as the counter trades the permanent sidebar for a
   /// drawer, so its secondary panel still fits beside the main one.
   final bool immersive;
+
+  /// Whether this destination belongs in the main admin navigation.
+  final bool primary;
+
+  /// Whether secondary destinations should appear in the More directory.
+  /// Legacy feature routes can stay permission-checkable for workspace tabs
+  /// while remaining hidden as separate navigation destinations.
+  final bool visibleInMore;
 }

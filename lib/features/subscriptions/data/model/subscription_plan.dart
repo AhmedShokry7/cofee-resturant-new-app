@@ -86,6 +86,14 @@ class SubscriptionPlan {
     _ => productScope,
   };
 
+  String get durationLabel => switch (durationDays) {
+    1 => S.daily,
+    7 => S.weekly,
+    30 => S.monthly,
+    365 => S.yearly,
+    _ => S.daysCount(durationDays),
+  };
+
   /// Whether the plan is served by a list of products it names.
   ///
   /// Only then is there a list worth reading from the repository.

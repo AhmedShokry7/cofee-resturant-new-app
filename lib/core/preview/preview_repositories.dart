@@ -6,6 +6,7 @@ import 'package:new_coffee/features/auth/data/model/auth_exception.dart';
 import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/cart/data/model/cart_line.dart';
+import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
 import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
 import 'package:new_coffee/features/branch/data/model/branch_model.dart';
 import 'package:new_coffee/features/branch/data/repositories/branch_repository.dart';
@@ -100,6 +101,7 @@ class PreviewCouponRepository implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
+    required int expectedCartRevision,
   }) async => throw StateError('Coupon validation is disabled in preview.');
 }
 
@@ -132,7 +134,8 @@ class PreviewContentRepository implements ContentRepository {
 }
 
 class PreviewSubscriptionRepository implements SubscriptionRepository {
-  const PreviewSubscriptionRepository();
+  const PreviewSubscriptionRepository({this.subscriptions = const []});
+  final List<CustomerSubscription> subscriptions;
   StateError get _blocked =>
       StateError('Subscriptions are disabled in preview.');
   @override
@@ -143,11 +146,12 @@ class PreviewSubscriptionRepository implements SubscriptionRepository {
   @override
   Future<CustomerSubscription?> mySubscription() async => null;
   @override
-  Future<List<CustomerSubscription>> mySubscriptions() async => const [];
+  Future<List<CustomerSubscription>> mySubscriptions() async => subscriptions;
   @override
   Future<CustomerSubscription> subscribe({
     required String planId,
     required String idempotencyKey,
+    required bool autoRenew,
   }) async => throw _blocked;
   @override
   Future<int> reserveForOrder({
@@ -260,15 +264,36 @@ class PreviewAuthRepository implements AuthRepository {
 
 class PreviewMemoryCartRepository implements CartRepository {
   List<CartLine> _lines = const <CartLine>[];
+  int _revision = 0;
+  final Map<String, CartSnapshot> _accepted = {};
   @override
-  Future<List<CartLine>?> fetchLines({String? branchId}) async =>
-      List<CartLine>.unmodifiable(_lines);
+  Future<CartSnapshot?> fetchSnapshot({required String branchId}) async =>
+      CartSnapshot(
+        cartId: 'preview-cart',
+        revision: _revision,
+        lines: List<CartLine>.unmodifiable(_lines),
+      );
   @override
-  Future<void> saveLines({
-    String? branchId,
+  Future<CartSnapshot> replaceSnapshot({
+    required String branchId,
+    required int expectedRevision,
+    required String operationId,
     required List<CartLine> lines,
   }) async {
+    final repeated = _accepted[operationId];
+    if (repeated != null) return repeated;
+    if (expectedRevision != _revision) {
+      throw CartRevisionConflict(expectedRevision, _revision);
+    }
     _lines = List<CartLine>.of(lines);
+    _revision++;
+    final result = CartSnapshot(
+      cartId: 'preview-cart',
+      revision: _revision,
+      lines: List<CartLine>.unmodifiable(_lines),
+    );
+    _accepted[operationId] = result;
+    return result;
   }
 }
 

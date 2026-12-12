@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
@@ -20,6 +21,7 @@ import 'package:new_coffee/core/theme/design_motion_scope.dart';
 import 'package:new_coffee/core/theme/theme_mode_cubit.dart';
 import 'package:new_coffee/core/theme/theme_rebuild.dart';
 import 'package:new_coffee/features/design/data/design_applier.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_state.dart';
 import 'package:new_coffee/features/notifications/presentation/manager/foreground_push_banners.dart';
@@ -35,6 +37,7 @@ class MyApp extends StatefulWidget {
     this.onboardingDone = false,
     this.initialThemeMode,
     this.previewMode = false,
+    this.initialDesign,
   });
 
   /// The route the saved session left the customer on.
@@ -47,6 +50,10 @@ class MyApp extends StatefulWidget {
   /// leave it null so the customer's saved preference is still read.
   final ThemeMode? initialThemeMode;
   final bool previewMode;
+
+  /// آخر مستند منشور صالح على الجهاز: بذرة [DesignCubit] حتى تُرسم
+  /// الافتتاحية وبقية الشاشات بالمنشور من أول إطار.
+  final PublishedDesign? initialDesign;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -76,6 +83,7 @@ class _MyAppState extends State<MyApp> {
       create: (_) => ThemeModeCubit(initialMode: widget.initialThemeMode),
       child: AppProviders(
         previewMode: widget.previewMode,
+        initialDesign: widget.initialDesign,
         // A publish can happen while this app is in the background (the admin
         // editor is a separate app). Re-read on resume as a fallback even if
         // the Realtime channel was unavailable on that network.
@@ -132,18 +140,34 @@ class _MyAppState extends State<MyApp> {
                               spacingScale: design.theme.spacingScale,
                               preset: design.theme.preset,
                             ),
-                            builder: (context, child) => DesignMotionScope(
-                              preset: design.theme.motionPreset,
-                              child: applyDesignTextScale(
-                                context: context,
-                                factor: design.textFactor,
-                                child: Directionality(
-                                  textDirection:
-                                      AppLocale.instance.textDirection,
-                                  child: child ?? const SizedBox.shrink(),
+                            builder: (context, child) {
+                              final dark =
+                                  Theme.of(context).brightness ==
+                                  Brightness.dark;
+                              final overlay =
+                                  (dark
+                                          ? SystemUiOverlayStyle.light
+                                          : SystemUiOverlayStyle.dark)
+                                      .copyWith(
+                                        statusBarColor: Theme.of(context)
+                                            .scaffoldBackgroundColor,
+                                      );
+                              return AnnotatedRegion<SystemUiOverlayStyle>(
+                                value: overlay,
+                                child: DesignMotionScope(
+                                  preset: design.theme.motionPreset,
+                                  child: applyDesignTextScale(
+                                    context: context,
+                                    factor: design.textFactor,
+                                    child: Directionality(
+                                      textDirection:
+                                          AppLocale.instance.textDirection,
+                                      child: child ?? const SizedBox.shrink(),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
+                              );
+                            },
                             navigatorKey: rootNavigatorKey,
                             scaffoldMessengerKey: rootScaffoldMessengerKey,
                             // The assistant FAB is owned by the Home page scaffold, not by

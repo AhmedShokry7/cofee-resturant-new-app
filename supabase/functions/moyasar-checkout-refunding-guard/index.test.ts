@@ -7,13 +7,14 @@ const savedCardId = "d7fc1e70-d080-4eb7-9570-9d6e5a267b9e";
 const paymentId = "a6fc1e70-d080-4eb7-9570-9d6e5a267b9e";
 
 async function runGuard(kind: "prepare" | "saved_card") {
-  const envNames = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"];
+  const envNames = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "MOYASAR_MODE"];
   const oldEnv = new Map(envNames.map((name) => [name, Deno.env.get(name)]));
   const oldFetch = globalThis.fetch;
   const calls: Array<{ pathname: string; hostname: string; method: string }> =
     [];
   Deno.env.set("SUPABASE_URL", "https://project.test");
   Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-test-key");
+  Deno.env.set("MOYASAR_MODE", "sandbox");
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
     calls.push({
@@ -34,7 +35,7 @@ async function runGuard(kind: "prepare" | "saved_card") {
       }]);
     }
     if (url.pathname === "/rest/v1/rpc/quote_checkout") {
-      return Response.json([{ grand_total: 10, currency_code: "SAR" }]);
+      return Response.json([{ grand_total: 10, currency_code: "SAR", cart_revision: 1 }]);
     }
     if (url.pathname === "/rest/v1/payment_methods") {
       return Response.json([{
@@ -44,13 +45,15 @@ async function runGuard(kind: "prepare" | "saved_card") {
         is_active: true,
       }]);
     }
-    if (url.pathname === "/rest/v1/moyasar_checkout_intents") {
-      return Response.json([{
+    if (url.pathname === "/rest/v1/rpc/reserve_moyasar_checkout_intent") {
+      return Response.json({
         payment_id: paymentId,
         amount: 10,
         currency_code: "SAR",
         status: "refunding",
-      }]);
+        same_checkout: true,
+        reused: true,
+      });
     }
     if (url.hostname === "api.moyasar.com") {
       throw new Error("A quarantined checkout must not contact Moyasar");
@@ -64,15 +67,18 @@ async function runGuard(kind: "prepare" | "saved_card") {
       body: JSON.stringify(
         kind === "prepare"
           ? {
+            mode: "sandbox",
             checkout: {
               branch_id: branchId,
               lines: [{ product_id: "product-test", quantity: 1 }],
               fulfillment_type: "pickup",
               payment_method_code: "card",
               idempotency_key: "checkout-key-test",
+              cart_revision: 0,
             },
           }
           : {
+            mode: "sandbox",
             savedCardId,
             checkout: {
               branch_id: branchId,
@@ -80,6 +86,7 @@ async function runGuard(kind: "prepare" | "saved_card") {
               fulfillment_type: "pickup",
               payment_method_code: "card",
               idempotency_key: "checkout-key-test",
+              cart_revision: 0,
             },
           },
       ),

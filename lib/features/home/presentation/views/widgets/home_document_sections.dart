@@ -61,32 +61,27 @@ bool _isFreeContent(String type) => switch (type) {
 Widget? buildHomeDocumentSection(PublishedSection section) {
   if (!section.visible) return null;
   final Widget? native = switch (section.type) {
-    DesignWidgetTypes.header => HomeSection(
-      child: HomeHeader(
-        greeting: section.localizedText('greeting')?.trim().isNotEmpty == true
-            ? section.localizedText('greeting')!.trim()
-            : null,
-        question: section.localizedText('question')?.trim().isNotEmpty == true
-            ? section.localizedText('question')!.trim()
-            : null,
-        showGreeting: section.flagProperty('showGreeting', fallback: true),
-        showLoyaltyPill: section.flagProperty(
-          'showLoyaltyPill',
-          fallback: true,
-        ),
-        showNotification: section.flagProperty(
-          'showNotification',
-          fallback: true,
-        ),
+    // الترويسة والبحث بعرض الشاشة كاملة: الكتلة الخضراء العليا ترسم
+    // حشوها الأفقي بنفسها، وحشو القسم فوقها كان سيترك شريطًا أبيض على
+    // الجانبين يقطع امتدادها من حافة لحافة.
+    DesignWidgetTypes.header => HomeHeader(
+      greeting: section.localizedText('greeting')?.trim().isNotEmpty == true
+          ? section.localizedText('greeting')!.trim()
+          : null,
+      question: section.localizedText('question')?.trim().isNotEmpty == true
+          ? section.localizedText('question')!.trim()
+          : null,
+      showGreeting: section.flagProperty('showGreeting', fallback: true),
+      showLoyaltyPill: section.flagProperty('showLoyaltyPill', fallback: true),
+      showNotification: section.flagProperty(
+        'showNotification',
+        fallback: true,
       ),
     ),
-    DesignWidgetTypes.searchBar => HomeSection(
-      child: HomeSearchBar(
-        hintText: section.localizedText('hint')?.trim().isNotEmpty == true
-            ? section.localizedText('hint')!.trim()
-            : null,
-      ),
-    ),
+    // حقل بحث الرئيسية هو حقل صفحة البحث نفسه بهينته نفسها: نص
+    // التلميح من المستند لا يُمرَّر هنا حتى لا يختلف عن الصفحة
+    // التي يفتحها المربع.
+    DesignWidgetTypes.searchBar => const HomeSearchBar(),
     DesignWidgetTypes.bannerCarousel =>
       // إذا حمل التصميم قائمة بانرات، تُعرض هنا كبديل للقائمة المنشورة،
       // فيظهر أثر النشر دون تعديل جدول البانرات يدويًا. المفتاح يعيد إنشاء

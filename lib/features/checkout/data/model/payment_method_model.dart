@@ -102,7 +102,7 @@ class PaymentMethodModel {
       case 'sadad_bill':
         return false;
       default:
-        return !isOnline || (MoyasarCheckoutConfig.enabled && isCardMethod);
+        return !isOnline || (MoyasarCheckoutConfig.isConfigured && isCardMethod);
     }
   }
 
@@ -112,7 +112,7 @@ class PaymentMethodModel {
     final isArabic = AppLocale.instance.isArabic;
     switch (code) {
       case 'apple_pay':
-        if (!MoyasarCheckoutConfig.enabled) {
+        if (!MoyasarCheckoutConfig.isConfigured) {
           return isArabic
               ? 'الدفع الإلكتروني غير مفعّل في هذه النسخة.'
               : 'Online payments are not enabled in this build.';
@@ -126,7 +126,7 @@ class PaymentMethodModel {
             ? 'يلزم إعداد Merchant ID وشهادة Apple Pay.'
             : 'Apple Pay Merchant ID and certificate setup are required.';
       case 'samsung_pay':
-        if (!MoyasarCheckoutConfig.enabled) {
+        if (!MoyasarCheckoutConfig.isConfigured) {
           return isArabic
               ? 'الدفع الإلكتروني غير مفعّل في هذه النسخة.'
               : 'Online payments are not enabled in this build.';
@@ -145,7 +145,7 @@ class PaymentMethodModel {
             ? 'يلزم جهاز Samsung مؤهل ومحفظة Samsung مفعّلة.'
             : 'A supported Samsung device with Samsung Wallet is required.';
       case 'stc_pay':
-        if (!MoyasarCheckoutConfig.enabled) {
+        if (!MoyasarCheckoutConfig.isConfigured) {
           return isArabic
               ? 'الدفع الإلكتروني غير مفعّل في هذه النسخة.'
               : 'Online payments are not enabled in this build.';

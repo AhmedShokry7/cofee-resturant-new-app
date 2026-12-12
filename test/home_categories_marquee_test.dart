@@ -78,18 +78,13 @@ List<String> chipLabels(WidgetTester tester) => tester
     .map((chip) => chip.category.label)
     .toList();
 
-/// Takes the row out of the tree so its ticker and its resume timer die with
-/// the test: a repeating animation that outlives it fails the next one.
+/// Takes the row out of the tree so its scroll position dies with the test.
 Future<void> retire(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pump();
 }
 
 /// How far the row sits from a whole number of turns, in pixels.
-///
-/// The walk restarts its loop at the boundary, and the clock rounds, so a test
-/// that cares about "one turn later" asks about the boundary rather than about
-/// which side of it the frame landed on.
 double offTurn(WidgetTester tester, double cycle) {
   final turns = rowOffset(tester) / cycle;
   return (turns - turns.roundToDouble()).abs() * cycle;
@@ -97,31 +92,72 @@ double offTurn(WidgetTester tester, double cycle) {
 
 void main() {
   group('Home category row', () {
-    testWidgets('it walks on its own, at a speed a name can be read at', (
+    testWidgets('it stays where it is instead of walking on its own', (
       tester,
     ) async {
       await pumpRow(tester, chips(5));
+      expect(rowOffset(tester), 0);
+
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(rowOffset(tester), 0);
+      await retire(tester);
+    });
+
+    testWidgets('each category appears exactly once, never repeated', (
+      tester,
+    ) async {
+      const count = 6;
+      await pumpRow(tester, chips(count));
+
+      final labels = chipLabels(tester);
+      final row = tester.widget<ListView>(
+        find.descendant(
+          of: find.byType(CategoryMarquee),
+          matching: find.byType(ListView),
+        ),
+      );
+      // One item per category the customer actually has: no second copy of
+      // the list laid out behind the first.
+      expect(row.childrenDelegate.estimatedChildCount, count);
+      expect(labels, isNotEmpty);
+      expect(labels.toSet(), hasLength(labels.length));
+      await retire(tester);
+    });
+
+    testWidgets('seven categories stand still and eight start walking', (
+      tester,
+    ) async {
+      await pumpRow(tester, chips(7));
+      await tester.pump(const Duration(seconds: 2));
+      expect(rowOffset(tester), 0);
+      await retire(tester);
+
+      await pumpRow(tester, chips(8));
+      await tester.pump(const Duration(seconds: 1));
+      expect(rowOffset(tester), greaterThan(0));
+      await retire(tester);
+    });
+
+    testWidgets('above seven it walks on its own again', (tester) async {
+      await pumpRow(tester, chips(9));
       expect(rowOffset(tester), 0);
 
       await tester.pump(const Duration(seconds: 1));
 
       final moved = rowOffset(tester);
       expect(moved, greaterThan(0));
-      // Never faster than one chip a second, or the labels stop being readable
-      // while they pass.
       expect(moved, lessThan(CategoryCircleItem.slot));
       await retire(tester);
     });
 
-    testWidgets('the chips behind the screen repeat the ones on it', (
+    testWidgets('above seven the chips repeat behind the screen', (
       tester,
     ) async {
-      const count = 5;
+      const count = 9;
       await pumpRow(tester, chips(count));
 
       final labels = chipLabels(tester);
-      // ListView builds only visible chips. Its item count still covers at
-      // least two complete cycles so scrolling cannot reach a seam.
       final row = tester.widget<ListView>(
         find.descendant(
           of: find.byType(CategoryMarquee),
@@ -130,55 +166,44 @@ void main() {
       );
       expect(row.childrenDelegate.estimatedChildCount, greaterThan(count));
       expect(labels, isNotEmpty);
-      // And one turn later is the same list again, which is what lets the walk
-      // roll into its next turn without a seam.
       for (var index = 0; index + count < labels.length; index++) {
         expect(labels[index + count], labels[index]);
       }
       await retire(tester);
     });
 
-    testWidgets('one full turn lands on the boundary it started from', (
+    testWidgets('above seven one full turn lands on its starting boundary', (
       tester,
     ) async {
-      const count = 5;
+      const count = 9;
       const cycle = count * CategoryCircleItem.slot;
       await pumpRow(tester, chips(count));
 
-      // Half a turn: the row sits half a cycle along, so it walks steadily
-      // rather than in jumps.
       await tester.pump(CategoryMarquee.turnFor(count) * 0.5);
       expect(rowOffset(tester), closeTo(cycle / 2, 1));
 
-      // A whole turn brings it back to a cycle boundary. The chips repeat every
-      // boundary, so the picture there is the one the row started with - which
-      // is what makes the wrap invisible.
       await tester.pump(CategoryMarquee.turnFor(count) * 0.5);
       expect(offTurn(tester, cycle), lessThan(1.0));
       await retire(tester);
     });
 
-    testWidgets('a finger holds the row still and it starts again after', (
+    testWidgets('above seven a finger holds the row and it starts again', (
       tester,
     ) async {
-      await pumpRow(tester, chips(5));
+      await pumpRow(tester, chips(9));
       await tester.pump(const Duration(seconds: 1));
       final walking = rowOffset(tester);
       expect(walking, greaterThan(0));
 
-      // A finger on the row: it answers to them, not to its own clock.
       final gesture = await tester.startGesture(const Offset(180, 40));
       await tester.pump(const Duration(seconds: 1));
       expect(rowOffset(tester), walking);
 
       await gesture.up();
 
-      // The pause outlasts the touch: they stopped it to read a name.
       await tester.pump(MotionTokens.marqueeResumeHold);
       expect(rowOffset(tester), walking);
 
-      // Then it carries on, from the chip it was left on and at the same speed,
-      // not back at the start of the loop.
       await tester.pump(const Duration(seconds: 1));
       expect(
         rowOffset(tester),
@@ -188,7 +213,8 @@ void main() {
     });
 
     testWidgets('the customer can swipe it like any other row', (tester) async {
-      await pumpRow(tester, chips(5));
+      // Nine chips overflow the 360-wide row, so there is something to swipe to.
+      await pumpRow(tester, chips(9));
       final before = rowOffset(tester);
 
       await tester.drag(find.byType(ListView), const Offset(-100, 0));
@@ -264,7 +290,9 @@ void main() {
       await retire(tester);
     });
 
-    testWidgets('the row walks the same way right-to-left', (tester) async {
+    testWidgets('the row starts at the reading edge in right-to-left', (
+      tester,
+    ) async {
       await pumpRow(tester, chips(5), direction: TextDirection.rtl);
 
       // The first chip starts at the reading edge, not the left one.
@@ -273,7 +301,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       expect(tester.takeException(), isNull);
-      expect(rowOffset(tester), greaterThan(0));
+      expect(rowOffset(tester), 0);
       await retire(tester);
     });
 

@@ -12,6 +12,7 @@ import 'package:new_coffee/features/payment/data/model/saved_card_model.dart';
 import 'package:new_coffee/features/payment/presentation/views/widgets/add_card_tile.dart';
 import 'package:new_coffee/features/payment/presentation/manager/saved_cards/saved_cards_cubit.dart';
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
+import 'package:new_coffee/features/payment/presentation/views/widgets/moyasar_recovery_banner.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/payment_option_tile.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
@@ -31,7 +32,7 @@ class PaymentMethodPageBody extends StatelessWidget {
         final cards = saved.cards
             .where(
               (card) =>
-                  !MoyasarCheckoutConfig.enabled || card.provider == 'moyasar',
+                  !MoyasarCheckoutConfig.isConfigured || card.provider == 'moyasar',
             )
             .toList();
         final selected = checkout.state.selectedSavedCard;
@@ -44,6 +45,7 @@ class PaymentMethodPageBody extends StatelessWidget {
           return ListView(
             padding: AppLayout.pageBody,
             children: [
+              const MoyasarRecoveryBanner(),
               if (state.paymentMethods.isEmpty) ...[
                 Padding(
                   padding: EdgeInsets.only(bottom: AppSpacing.md),
@@ -68,7 +70,7 @@ class PaymentMethodPageBody extends StatelessWidget {
               SizedBox(height: AppSpacing.lg),
               Text(S.creditDebitCard, style: AppFonts.semiBold16(context)),
               SizedBox(height: AppSpacing.md),
-              if (!MoyasarCheckoutConfig.enabled)
+              if (!MoyasarCheckoutConfig.isConfigured)
                 AddCardTile(
                   onTap: () =>
                       Navigator.of(context).pushNamed(AddCardPage.routeName),
@@ -81,7 +83,7 @@ class PaymentMethodPageBody extends StatelessWidget {
                   final cards = saved.cards
                       .where(
                         (card) =>
-                            !MoyasarCheckoutConfig.enabled ||
+                            !MoyasarCheckoutConfig.isConfigured ||
                             card.provider == 'moyasar',
                       )
                       .toList();

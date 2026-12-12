@@ -3,6 +3,13 @@
 # No credentials live in this file; the access token comes from the environment.
 project_id = "webzzasosevzymftgszn"
 
+# Auth OTP length lives on the hosted project, not in this file:
+# `mailer_otp_length = 6` and `sms_otp_length = 6` (Authentication config).
+# Both must stay 6 — the app's OTP boxes accept exactly 6 digits
+# (OtpCodeController._defaultLength), so an 8-digit mailer code can never
+# be entered. If the hosted value ever drifts back to 8, email sign-up
+# breaks while SMS keeps working.
+
 [functions.moyasar-prepare-payment]
 verify_jwt = true
 
@@ -10,6 +17,9 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.moyasar-refund-order]
+verify_jwt = true
+
+[functions.moyasar-partial-refund]
 verify_jwt = true
 
 [functions.moyasar-charge-saved-card]
@@ -26,6 +36,12 @@ verify_jwt = false
 
 # Moyasar authenticates its webhooks with the configured shared secret token.
 [functions.moyasar-webhook]
+verify_jwt = false
+
+[functions.moyasar-reconcile]
+verify_jwt = false
+
+[functions.moyasar-settlement-reconcile]
 verify_jwt = false
 
 [functions.invoice-documents]

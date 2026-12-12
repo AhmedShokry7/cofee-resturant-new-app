@@ -331,8 +331,8 @@ class _V3StudioState extends State<V3Studio> {
       children: [
         Text(
           side == CatalogSide.current
-              ? 'Current · ${_route}'
-              : 'Proposed · ${_route}',
+              ? 'Current · $_route'
+              : 'Proposed · $_route',
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 6),
@@ -1207,7 +1207,7 @@ class _V3ComponentGalleryState extends State<V3ComponentGallery> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       DropdownButtonFormField<String>(
-        value: _choice,
+        initialValue: _choice,
         decoration: InputDecoration(
           labelText: widget.arabic ? 'طريقة الاستلام' : 'Fulfillment',
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
@@ -1640,7 +1640,7 @@ Widget _sampleProduct(
           child: Image.asset(
             'packages/new_coffee/assets/images/product.png',
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => ColoredBox(
+            errorBuilder: (_, _, _) => ColoredBox(
               color: t.disabled,
               child: const Icon(AppIcons.coffee, size: 56),
             ),
@@ -1777,10 +1777,10 @@ class V3RoutePreview extends StatelessWidget {
             ),
             child: Directionality(
               textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
-            child: Material(
-              color: t.canvas,
-              child: SafeArea(child: _routeFrame(context, t, width)),
-            ),
+              child: Material(
+                color: t.canvas,
+                child: SafeArea(child: _routeFrame(context, t, width)),
+              ),
             ),
           ),
         );
@@ -1840,7 +1840,7 @@ class V3RoutePreview extends StatelessWidget {
                 child: Image.asset(
                   'packages/new_coffee/assets/images/banar.png',
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => ColoredBox(
+                  errorBuilder: (_, _, _) => ColoredBox(
                     color: t.primary,
                     child: const Center(
                       child: Text(
@@ -1913,7 +1913,7 @@ class V3RoutePreview extends StatelessWidget {
                 child: Image.asset(
                   'packages/new_coffee/assets/images/product.png',
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => ColoredBox(
+                  errorBuilder: (_, _, _) => ColoredBox(
                     color: t.disabled,
                     child: const Icon(AppIcons.coffee, size: 80),
                   ),
@@ -2005,7 +2005,7 @@ class V3RoutePreview extends StatelessWidget {
                 'packages/new_coffee/assets/images/logo.png',
                 width: 74,
                 height: 74,
-                errorBuilder: (_, __, ___) =>
+                errorBuilder: (_, _, _) =>
                     Icon(Icons.coffee, size: 64, color: t.primary),
               ),
             ),
@@ -2267,7 +2267,7 @@ class V3RoutePreview extends StatelessWidget {
   Widget _button(CatalogTokens t, String label) =>
       SizedBox(height: 52, child: sideButton(t, label));
   Widget sideButton(CatalogTokens t, String label) {
-    if (side == CatalogSide.current)
+    if (side == CatalogSide.current) {
       return ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: CustomBtn(
@@ -2277,6 +2277,7 @@ class V3RoutePreview extends StatelessWidget {
           onPressed: () {},
         ),
       );
+    }
     return FilledButton(
       style: FilledButton.styleFrom(
         backgroundColor: t.primary,
@@ -2359,7 +2360,7 @@ class V3RoutePreview extends StatelessWidget {
               width: 72,
               height: 72,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
+              errorBuilder: (_, _, _) => Container(
                 width: 72,
                 height: 72,
                 color: t.disabled,

@@ -10,6 +10,7 @@ import 'package:new_coffee/features/subscriptions/data/repositories/subscription
 import 'package:new_coffee/features/subscriptions/presentation/manager/subscription/subscription_cubit.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_detail_row.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_plan_image.dart';
+import 'package:new_coffee/features/subscriptions/presentation/views/subscription_renewal_choice.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -53,7 +54,9 @@ class _PlanDetailsView extends StatelessWidget {
   Future<void> _subscribe(BuildContext context) async {
     final cubit = context.read<SubscriptionCubit>();
     final messenger = ScaffoldMessenger.of(context);
-    final subscription = await cubit.subscribe(plan);
+    final autoRenew = await chooseSubscriptionRenewal(context, plan);
+    if (autoRenew == null) return;
+    final subscription = await cubit.subscribe(plan, autoRenew: autoRenew);
     if (subscription == null) {
       messenger.showSnackBar(
         SnackBar(content: Text(S.couldNotStartSubscription)),
@@ -98,7 +101,7 @@ class _PlanDetailsView extends StatelessWidget {
               ),
               SubscriptionDetailRow(
                 label: S.durationLabel,
-                value: S.daysCount(plan.durationDays),
+                value: plan.durationLabel,
               ),
               SubscriptionDetailRow(
                 label: S.cupsPerCycle,

@@ -44,6 +44,7 @@ class SupabasePaymentMethodRepository implements PaymentMethodRepository {
     ].where((method) => method.code != 'pos').toList();
     if (methods.any((method) => method.code == 'samsung_pay')) {
       final canCheckSamsungPay =
+          MoyasarCheckoutConfig.isConfigured &&
           MoyasarCheckoutConfig.samsungPayServiceId.isNotEmpty &&
           defaultTargetPlatform == TargetPlatform.android &&
           !kIsWeb;

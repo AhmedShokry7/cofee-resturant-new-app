@@ -60,7 +60,7 @@ void main() {
         ),
       );
 
-      expect(find.text('25.00'), findsOneWidget);
+      expect(find.text('25'), findsOneWidget);
       expect(find.textContaining('SAR'), findsNothing);
       expect(find.byType(CurrencyIcon), findsOneWidget);
     });
@@ -86,8 +86,8 @@ void main() {
         ),
       );
 
-      expect(find.text('-5.00'), findsOneWidget);
-      expect(find.text('+3.00'), findsOneWidget);
+      expect(find.text('-5'), findsOneWidget);
+      expect(find.text('+3'), findsOneWidget);
       expect(find.byType(CurrencyIcon), findsNWidgets(2));
     });
   });
@@ -137,8 +137,9 @@ void main() {
     test('price keeps a currency suffix for prose and slider labels', () {
       // Suffix follows the active locale (SAR in English, ر.س in Arabic);
       // visual labels use the icon instead.
-      expect(Formatters.price(25), startsWith('25.00'));
-      expect(Formatters.amount(25), '25.00');
+      expect(Formatters.price(25), startsWith('25'));
+      expect(Formatters.amount(25), '25');
+      expect(Formatters.amount(24.65), '24.65');
     });
   });
 }

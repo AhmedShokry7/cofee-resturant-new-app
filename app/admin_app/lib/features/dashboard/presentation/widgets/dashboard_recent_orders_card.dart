@@ -38,8 +38,13 @@ class DashboardRecentOrdersCard extends StatelessWidget {
         label: S.dashboardViewAllOrders,
         icon: AppIcons.arrowLeft01,
       ),
+      fillChild: orders.isEmpty,
       child: orders.isEmpty
-          ? AdminEmptyState(icon: AppIcons.receiptDollar, message: emptyMessage)
+          ? AdminEmptyState(
+              icon: AppIcons.receiptDollar,
+              message: emptyMessage,
+              compact: true,
+            )
           : DashboardOrdersTable(orders: orders, onOpenOrder: openOrder),
     );
   }

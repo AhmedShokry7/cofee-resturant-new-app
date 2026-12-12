@@ -71,6 +71,7 @@ abstract final class AppIcons {
 
   // Account
   static const user = HugeIcons.strokeRoundedUser;
+  static const users = HugeIcons.strokeRoundedUserGroup;
   static const profile = HugeIcons.strokeRoundedUserCircle;
   static const mail = HugeIcons.strokeRoundedMail01;
   static const password = HugeIcons.strokeRoundedCirclePassword;

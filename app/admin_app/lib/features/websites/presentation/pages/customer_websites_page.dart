@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -135,7 +135,7 @@ class _WebsiteList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView.separated(
     itemCount: records.length,
-    separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+    separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
     itemBuilder: (context, index) => _WebsiteCard(website: records[index]),
   );
 }

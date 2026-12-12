@@ -209,9 +209,20 @@ class AdminAssistantRepository {
     }
   }
 
-  bool get hasPendingAction =>
-      _agentPendingConfirmation != null ||
-      (_orderActionInstance?.hasPendingAction ?? false);
+  bool get hasPendingAction {
+    if (_agentPendingConfirmation != null) return true;
+    if (_orderActionInstance?.hasPendingAction ?? false) return true;
+    // قراءة علمَي موجّه الكتالوج قد تهيّئه كسولًا لأول مرة، وهو ما
+    // يرمي عند غياب عميل Supabase (اختبارات معزولة): الانتظار غير
+    // معروف حينها، والمأمون إرجاع «لا شيء معلّق» بدل رمي الاستثناء
+    // في اشتقاق الحالة. عند أول استخدام حقيقي للموجّه يُبنى بعميله.
+    try {
+      return _catalogActionRouter.hasPendingPreview ||
+          _catalogActionRouter.hasMissingCommand;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Map<String, dynamic>? takeActionPreview() {
     final preview = _lastActionPreview;
@@ -283,6 +294,13 @@ class AdminAssistantRepository {
       }
       if (_orderAction.hasPendingAction) {
         return (await _orderAction.handle(query))!;
+      }
+      // معاينة كتالوج معلّقة أو أمر بانتظار بيانات: تُحسم محليًا قبل
+      // السحابة، وإلا علقت أو ابتلعها الوكيل كمحادثة جديدة.
+      if (_catalogActionRouter.hasPendingPreview ||
+          _catalogActionRouter.hasMissingCommand) {
+        final catalogReply = await _catalogActionRouter.handle(query);
+        if (catalogReply != null) return catalogReply;
       }
       final orderActionReply = await _orderAction.handle(query);
       if (orderActionReply != null) return orderActionReply;
@@ -543,11 +561,16 @@ class AdminAssistantRepository {
               : 'admin_assistant_cancel_action',
           params: {'p_preview_id': pending['preview_id']},
         );
+        _agentPendingConfirmation = null;
         return AppLocale.instance.isArabic
             ? 'ألغيت المعاينة. لم يتم تغيير أي بيانات.'
             : 'Preview cancelled. No data was changed.';
-      } finally {
-        _agentPendingConfirmation = null;
+      } catch (_) {
+        // فشل إلغاء الخادم لا يُنسِي المعاينة: تبقى معلّقة كما هي
+        // ويُعاد طلب الإلغاء صراحة بدل جواب أوفلاين لا علاقة له.
+        return AppLocale.instance.isArabic
+            ? 'تعذّر إلغاء المعاينة على الخادم؛ ما زالت معلّقة. حاول الإلغاء مجددًا.'
+            : 'The preview could not be cancelled on the server; it is still pending. Please try cancelling again.';
       }
     }
     if (!AdminAssistantCatalogActionParser.isConfirm(normalized)) {

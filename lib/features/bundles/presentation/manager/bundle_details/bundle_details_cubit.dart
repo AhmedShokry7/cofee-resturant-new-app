@@ -99,6 +99,9 @@ class BundleDetailsCubit extends Cubit<BundleDetailsState> {
   double originalTotalFor() =>
       pricing.bundleOriginalTotal(bundle, state.productsById);
 
+  double effectivePriceFor() =>
+      pricing.bundleEffectivePrice(bundle, state.productsById);
+
   double savingsFor() => pricing.bundleSavings(bundle, state.productsById);
 
   Map<String, double> sharesFor() =>

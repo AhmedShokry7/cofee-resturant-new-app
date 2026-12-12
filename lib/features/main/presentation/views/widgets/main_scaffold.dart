@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/features/home/presentation/views/widgets/home_page_body.dart';
 import 'package:new_coffee/features/main/presentation/manager/main/main_cubit.dart';
 import 'package:new_coffee/features/main/presentation/views/widgets/main_bottom_bar.dart';
 import 'package:new_coffee/features/main/presentation/views/widgets/main_tabs.dart';
@@ -83,6 +85,27 @@ class _MainScaffoldState extends State<MainScaffold> {
     super.dispose();
   }
 
+  Widget _scaffold(
+    BuildContext context,
+    MainState state,
+    List<MainTabView> tabs,
+  ) => Scaffold(
+    // A tab is built only after the customer opens it, and stays built
+    // afterwards, so switching away never loses its state.
+    body: IndexedStack(
+      index: state.index,
+      children: [
+        for (var i = 0; i < tabs.length; i++)
+          state.isBuilt(i) ? tabs[i].page : const SizedBox.shrink(),
+      ],
+    ),
+    bottomNavigationBar: MainBottomBar(
+      tabs: tabs,
+      currentIndex: state.index,
+      onTap: (index) => context.read<MainCubit>().changeTab(index),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final tabs = buildMainTabs();
@@ -93,22 +116,35 @@ class _MainScaffoldState extends State<MainScaffold> {
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop) _handleBack();
           },
-          child: Scaffold(
-            // A tab is built only after the customer opens it, and stays built
-            // afterwards, so switching away never loses its state.
-            body: IndexedStack(
-              index: state.index,
-              children: [
-                for (var i = 0; i < tabs.length; i++)
-                  state.isBuilt(i) ? tabs[i].page : const SizedBox.shrink(),
-              ],
-            ),
-            bottomNavigationBar: MainBottomBar(
-              tabs: tabs,
-              currentIndex: state.index,
-              onTap: (index) => context.read<MainCubit>().changeTab(index),
-            ),
-          ),
+          // أيقونات شريط الحالة تتبع الكتلة الخضراء في الرئيسية:
+          // بيضاء ما دامت الكتلة تحت الشريط، وداكنة على خلفية الصفحة
+          // العادية بعد أن تمرّ فوقه (وفي الوضع الداكن تبقى فاتحة
+          // لأن ما تحتها داكن أصلًا). الشرط على التبويب المختار لا
+          // على وجود الصفحة في الشجرة، لأن التبويبات المخفية باقية
+          // فيها بـ IndexedStack.
+          child: state.index == 0
+              ? ValueListenableBuilder<bool>(
+                  valueListenable: homeGreenContainsStatusBar,
+                  builder: (context, greenOnTop, _) {
+                    final isDark =
+                        Theme.of(context).brightness == Brightness.dark;
+                    // فوق الأخضر: أيقونات بيضاء على شفافية. بعده في
+                    // الوضع الفاتح: أيقونات داكنة على شفافية أيضًا.
+                    // وفي الداكن تبقى فاتحة لأن ما تحتها داكن أصلًا.
+                    final style = (greenOnTop || isDark)
+                        ? SystemUiOverlayStyle.light.copyWith(
+                            statusBarColor: AppColor.transparent,
+                          )
+                        : SystemUiOverlayStyle.dark.copyWith(
+                            statusBarColor: AppColor.transparent,
+                          );
+                    return AnnotatedRegion<SystemUiOverlayStyle>(
+                      value: style,
+                      child: _scaffold(context, state, tabs),
+                    );
+                  },
+                )
+              : _scaffold(context, state, tabs),
         );
       },
     );

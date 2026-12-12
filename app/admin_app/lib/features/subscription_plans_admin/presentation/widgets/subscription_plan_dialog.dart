@@ -287,6 +287,38 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
                           validator: _validateRollover,
                         ),
                       ]),
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(S.subscriptionPlanPeriodQuickSelect),
+                            SizedBox(height: AppSpacing.xxs),
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              children: [
+                                for (final entry in const [
+                                  (1, 'periodDaily'),
+                                  (7, 'periodWeekly'),
+                                  (30, 'periodMonthly'),
+                                  (365, 'periodYearly'),
+                                ])
+                                  ActionChip(
+                                    label: Text(switch (entry.$2) {
+                                      'periodDaily' => S.periodDaily,
+                                      'periodWeekly' => S.periodWeekly,
+                                      'periodMonthly' => S.periodMonthly,
+                                      _ => S.periodYearly,
+                                    }),
+                                    onPressed: () => setState(
+                                      () => _duration.text = '${entry.$1}',
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
                       _section(S.subscriptionPlanBenefitsSection),
                       _choiceRow<String>(
                         label: S.subscriptionPlanBonusType,

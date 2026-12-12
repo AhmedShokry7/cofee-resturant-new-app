@@ -71,7 +71,11 @@ class AdminAssistantReportExporter {
         normalized.contains('email') ||
         normalized.contains('phone') ||
         normalized.contains('token') ||
-        normalized.contains('address');
+        normalized.contains('address') ||
+        // أسماء العملاء لا تخرج إلى ملفات محلية رغم أن اسم المنتج
+        // (مفتاح `name` وحده) جزء مشروع من التقرير.
+        normalized.contains('full_name') ||
+        normalized.contains('customer_name');
   }
 
   static Future<bool> save(List<Map<String, dynamic>> cards) {

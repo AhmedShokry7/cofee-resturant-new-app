@@ -80,44 +80,57 @@ class ProductPageBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final header = ProductPageHeader(
+      count: total ?? products.length,
+      selectedCount: selectedIds.length,
+      isSelectingAll: isSelectingAll,
+      isDeletingSelected: isDeletingSelected,
+      onSelectAll: onSelectAll,
+      onClearSelection: onClearSelection,
+      onDeleteSelected: onDeleteSelected,
+      onAdd: onAdd,
+      onPickFile: onPickFile,
+      onDownloadSample: onDownloadSample,
+      onExport: onExport,
+      importProgress: importProgress,
+      exportProgress: exportProgress,
+    );
     return AdminPageFrame(
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ProductPageHeader(
-              count: total ?? products.length,
-              selectedCount: selectedIds.length,
-              isSelectingAll: isSelectingAll,
-              isDeletingSelected: isDeletingSelected,
-              onSelectAll: onSelectAll,
-              onClearSelection: onClearSelection,
-              onDeleteSelected: onDeleteSelected,
-              onAdd: onAdd,
-              onPickFile: onPickFile,
-              onDownloadSample: onDownloadSample,
-              onExport: onExport,
-              importProgress: importProgress,
-              exportProgress: exportProgress,
+      child: products.isEmpty
+          // بلا منتجات لا شيء يُمرَّر: الرأس يبقى أعلى الصفحة والفراغ يأخذ
+          // ما بقي من ارتفاعها ويتمركز وسطه، بدل أن يجلس تحت الرأس مباشرة
+          // ويترك أسفل الشاشة مساحة فارغة يوهم أنها جزء من الصفحة.
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                const SizedBox(height: AppSpacing.lg),
+                Expanded(child: footer ?? const SizedBox.shrink()),
+              ],
+            )
+          : SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  const SizedBox(height: AppSpacing.lg),
+                  ProductRecords(
+                    products: products,
+                    categories: categories,
+                    savingProductId: savingProductId,
+                    onCreateCategory: onCreateCategory,
+                    onToggleFeatured: onToggleFeatured,
+                    onDelete: onDelete,
+                    onSave: onSave,
+                    onOpenImages: onOpenImages,
+                    onOpenOptions: onOpenOptions,
+                    onSelect: onSelect,
+                    selectedIds: selectedIds,
+                    footer: footer,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            ProductRecords(
-              products: products,
-              categories: categories,
-              savingProductId: savingProductId,
-              onCreateCategory: onCreateCategory,
-              onToggleFeatured: onToggleFeatured,
-              onDelete: onDelete,
-              onSave: onSave,
-              onOpenImages: onOpenImages,
-              onOpenOptions: onOpenOptions,
-              onSelect: onSelect,
-              selectedIds: selectedIds,
-              footer: footer,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

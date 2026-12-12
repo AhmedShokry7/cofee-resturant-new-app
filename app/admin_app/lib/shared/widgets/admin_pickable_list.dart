@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
@@ -133,7 +134,12 @@ class _AdminPickableListState extends State<AdminPickableList> {
             child: TextField(
               key: Key('admin-pickable-search-${widget.title}'),
               controller: _search,
-              style: TextStyle(fontSize: AppFontSizes.size11),
+              style: TextStyle(
+                fontSize: AppFontSizes.size11,
+                color: theme.brightness == Brightness.dark
+                    ? AppColor.darkTextSecondary
+                    : AppColor.greyColor,
+              ),
               decoration: InputDecoration(
                 isDense: true,
                 hintText: S.search,

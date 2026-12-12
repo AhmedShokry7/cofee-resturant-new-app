@@ -4,6 +4,15 @@ export function env(name: string): string {
   return value;
 }
 
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function firstRecord(value: unknown): Record<string, unknown> | null {
+  if (!Array.isArray(value)) return null;
+  return isRecord(value[0]) ? value[0] : null;
+}
+
 export function moyasarSecretKey(): string {
   const mode = env("MOYASAR_MODE");
   const key = env("MOYASAR_SECRET_KEY");
@@ -23,6 +32,12 @@ export function moyasarSecretKey(): string {
 
 export function moyasarPaymentUrl(paymentId: string): string {
   return `https://api.moyasar.com/v1/payments/${encodeURIComponent(paymentId)}`;
+}
+
+export class MoyasarApiError extends Error {
+  constructor(readonly status: number) {
+    super(`Moyasar API returned ${status}`);
+  }
 }
 
 export async function moyasarApiRequest(
@@ -47,19 +62,24 @@ export async function moyasarApiRequest(
   }
   if (!response.ok) {
     // Keep provider response bodies out of logs and client-visible exceptions.
-    throw new Error(`Moyasar API returned ${response.status}`);
+    throw new MoyasarApiError(response.status);
   }
   return json;
 }
 
-export async function moyasarRequest(paymentId: string): Promise<any> {
+export async function moyasarRequest(paymentId: string, signal?: AbortSignal): Promise<any> {
   return await moyasarApiRequest(
     `payments/${encodeURIComponent(paymentId)}`,
+    { signal },
   );
 }
 
 export function supabaseUrl(): string {
   return env("SUPABASE_URL");
+}
+
+export function moyasarCallbackUrl(): string {
+  return `${supabaseUrl()}/functions/v1/moyasar-token-callback`;
 }
 
 export function serviceRoleKey(): string {

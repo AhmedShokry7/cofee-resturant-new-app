@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart' show RouteSettings;
+import 'package:material_ui/material_ui.dart' show RouteSettings;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_coffee/core/navigation/app_routes.dart';
 import 'package:new_coffee/core/navigation/app_route_generator.dart';

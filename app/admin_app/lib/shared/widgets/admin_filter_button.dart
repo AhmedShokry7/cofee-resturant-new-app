@@ -98,10 +98,13 @@ class AdminFilterButton<T> extends StatelessWidget {
       for (final option in options)
         _entry(context, option, optionLabel(option), option == filter),
     ],
-    child: AdminToolbarSurface(
-      label: buttonLabel ?? S.filterAction,
-      icon: buttonIcon,
-      active: hasActiveFilter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+      child: AdminToolbarSurface(
+        label: buttonLabel ?? S.filterAction,
+        icon: buttonIcon,
+        active: hasActiveFilter,
+      ),
     ),
   );
 

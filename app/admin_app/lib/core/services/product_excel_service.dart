@@ -5,43 +5,72 @@ import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/locale/app_locale.dart';
 
 /// Reads and writes the small subset of the .xlsx format the product catalogue
 /// needs: one sheet, inline or shared strings, no formulas, no styling.
 class ProductExcelService {
   ProductExcelService._();
 
-  static const List<String> headers = <String>[
-    'Product ID',
-    'SKU',
-    'Name (Arabic)',
-    'Name (English)',
-    'Description (Arabic)',
-    'Description (English)',
-    'Slug',
-    'Category',
-    'Base Price',
-    'Compare-at Price',
-    'Discount Percentage',
-    'Discount Start Date',
-    'Discount End Date',
-    'Active',
-    'Featured',
-    'Prep Minutes',
-    'Calories',
-    'Allergens',
-    'Image URL',
-    'Updated At',
-  ];
+  static List<String> get headers => AppLocale.instance.isArabic
+      ? const <String>[
+          'معرّف المنتج',
+          'رمز المنتج',
+          'الاسم بالعربية',
+          'الاسم بالإنجليزية',
+          'الوصف بالعربية',
+          'الوصف بالإنجليزية',
+          'الرابط المختصر',
+          'الفئة',
+          'السعر الأساسي',
+          'السعر قبل الخصم',
+          'نسبة الخصم',
+          'بداية الخصم',
+          'نهاية الخصم',
+          'نشط',
+          'مميز',
+          'دقائق التحضير',
+          'السعرات الحرارية',
+          'مسببات الحساسية',
+          'رابط الصورة',
+          'آخر تحديث',
+        ]
+      : const <String>[
+          'Product ID',
+          'SKU',
+          'Name (Arabic)',
+          'Name (English)',
+          'Description (Arabic)',
+          'Description (English)',
+          'Slug',
+          'Category',
+          'Base Price',
+          'Compare-at Price',
+          'Discount Percentage',
+          'Discount Start Date',
+          'Discount End Date',
+          'Active',
+          'Featured',
+          'Prep Minutes',
+          'Calories',
+          'Allergens',
+          'Image URL',
+          'Updated At',
+        ];
 
   /// Builds a real .xlsx file from a list of rows. Each row is a list whose
   /// length matches [headers].
-  static Uint8List buildWorkbook(List<List<String>> rows) {
+  static Uint8List buildWorkbook(
+    List<List<String>> rows, {
+    String sheetName = 'Products',
+  }) {
     final archive = Archive();
 
     archive.addFile(ArchiveFile.string('[Content_Types].xml', _contentTypes));
     archive.addFile(ArchiveFile.string('_rels/.rels', _rels));
-    archive.addFile(ArchiveFile.string('xl/workbook.xml', _workbook));
+    archive.addFile(
+      ArchiveFile.string('xl/workbook.xml', _workbook(sheetName)),
+    );
     archive.addFile(
       ArchiveFile.string('xl/_rels/workbook.xml.rels', _workbookRels),
     );
@@ -189,10 +218,10 @@ class ProductExcelService {
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
       '</Relationships>';
 
-  static const String _workbook =
+  static String _workbook(String sheetName) =>
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-      '<sheets><sheet name="Products" sheetId="1" r:id="rId1"/></sheets>'
+      '<sheets><sheet name="${_escape(sheetName)}" sheetId="1" r:id="rId1"/></sheets>'
       '</workbook>';
 
   static const String _workbookRels =

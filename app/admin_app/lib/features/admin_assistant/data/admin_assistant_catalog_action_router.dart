@@ -31,6 +31,9 @@ class AdminAssistantCatalogActionRouter {
 
   bool get hasPendingPreview => _hasPendingPreview;
 
+  /// هل ثمة أمر كتالوج بانتظار بيانات ناقصة يكملها المستخدم؟
+  bool get hasMissingCommand => _missingCommand != null;
+
   Future<String?> handle(String input) async {
     final normalized = AdminAssistantCatalogActionParser.normalize(input);
     if (_hasPendingPreview) return _handlePreviewDecision(normalized);
@@ -849,20 +852,37 @@ class AdminAssistantCatalogActionParser {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
+  // مجموعة موحّدة مع تأكيدات الطلبات: أي صيغة تأكيد معروفة تصلح
+  // لأي معاينة معلّقة، حتى لا تفسد الصيغة الخاطئة التدفق.
   static bool isConfirm(String query) => const {
     'اكد تنفيذ التغيير',
     'اكد تنفيذ التعديل',
+    'اكد تنفيذ الطلب',
+    'اكد',
+    'تأكيد الطلب',
+    'تاكيد الطلب',
+    'نفذ الطلب',
     'موافق',
     'انا موافق',
+    'ايوه',
+    'تمام',
     'تأكيد',
     'تاكيد',
     'confirm change',
+    'confirm order',
     'confirm',
     'yes',
+    'approved',
   }.contains(query);
 
-  static bool isCancel(String query) =>
-      const {'الغاء', 'الغيه', 'مش موافق', 'cancel', 'stop'}.contains(query);
+  static bool isCancel(String query) => const {
+    'الغاء',
+    'الغيه',
+    'مش موافق',
+    'لا تنفذ',
+    'cancel',
+    'stop',
+  }.contains(query);
 
   static bool _containsAny(String text, List<String> terms) =>
       terms.any((term) => text.contains(normalize(term)));

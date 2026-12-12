@@ -77,7 +77,7 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
   /// to this user-owned order and preventing a client supplied price from
   /// being accepted as proof of payment.
   Future<void> prepareMoyasarPayment() async {
-    if (!MoyasarCheckoutConfig.enabled || state.isBusy) return;
+    if (!MoyasarCheckoutConfig.isConfigured || state.isBusy) return;
     final repository = this.repository;
     if (repository is! MoyasarPaymentOperations) {
       emit(
@@ -116,6 +116,7 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
           paymentCurrency: intent.currency,
         ),
       );
+      if (intent.reused) await verifyCharge();
     } catch (_) {
       if (isClosed || attempt != _attempt) return;
       emit(
@@ -159,7 +160,7 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
     if (savedCardId == null || savedCardId.isEmpty) return;
     final paymentRepository = repository;
     if (paymentRepository is! MoyasarPaymentOperations ||
-        !MoyasarCheckoutConfig.enabled) {
+        !MoyasarCheckoutConfig.isConfigured) {
       emit(
         state.copyWith(
           status: CardPaymentStatus.paymentFailed,
@@ -251,7 +252,10 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
         );
         return PaymentOutcome.succeeded;
       } else if (result.orderPaymentStatus == 'pending') {
-        emit(state.copyWith(status: CardPaymentStatus.paymentPending));
+        emit(state.copyWith(
+          status: CardPaymentStatus.paymentPending,
+          transactionUrl: result.transactionUrl,
+        ));
         return PaymentOutcome.pending;
       } else {
         emit(
@@ -262,15 +266,15 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
         );
         return PaymentOutcome.failed;
       }
-    } catch (error) {
+    } catch (_) {
       if (isClosed || attempt != _attempt || state.chargeId != id) return null;
       emit(
         state.copyWith(
-          status: CardPaymentStatus.paymentFailed,
+          status: CardPaymentStatus.paymentPending,
           errorMessage: AppCopy.paymentVerificationFailed,
         ),
       );
-      return PaymentOutcome.failed;
+      return PaymentOutcome.pending;
     }
   }
 }

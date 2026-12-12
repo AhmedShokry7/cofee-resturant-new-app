@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/config/app_config.dart';
@@ -27,7 +26,13 @@ class DbImage extends StatelessWidget {
     this.memCacheHeight,
     this.borderRadius,
     this.iconSize = 24,
-  }) : fit = BoxFit.fill;
+    this.respectFit = false,
+  }) : fit = respectFit ? fit : BoxFit.fill;
+
+  /// Honors the caller's [fit] instead of the app-wide fill — for the few
+  /// tiles (home category circles) whose picture must stay whole and
+  /// undistorted inside a fixed shape rather than stretch to its edges.
+  final bool respectFit;
 
   /// Raw value from the database column. May be a URL, an asset path, or
   /// null/empty when the row carries no picture.
@@ -103,7 +108,7 @@ class DbImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = image?.trim() ?? '';
-    const displayFit = BoxFit.fill;
+    final displayFit = fit;
     Widget content;
     if (url.isEmpty) {
       content = _UnavailableDbImage(iconSize: iconSize);

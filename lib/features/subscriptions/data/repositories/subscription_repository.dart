@@ -15,6 +15,7 @@ abstract class SubscriptionRepository {
   Future<CustomerSubscription> subscribe({
     required String planId,
     required String idempotencyKey,
+    required bool autoRenew,
   });
   Future<int> reserveForOrder({
     required String orderId,
@@ -118,14 +119,19 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
   Future<CustomerSubscription> subscribe({
     required String planId,
     required String idempotencyKey,
+    required bool autoRenew,
   }) async {
     final client = _client;
     if (client == null) {
       throw StateError('Subscriptions need a configured Supabase backend.');
     }
     await client.rpc(
-      'create_pending_subscription',
-      params: {'p_plan_id': planId, 'p_idempotency_key': idempotencyKey},
+      'create_pending_subscription_with_preference',
+      params: {
+        'p_plan_id': planId,
+        'p_idempotency_key': idempotencyKey,
+        'p_auto_renew': autoRenew,
+      },
     );
     final subscription = await mySubscription();
     if (subscription == null) throw StateError('Subscription was not created.');

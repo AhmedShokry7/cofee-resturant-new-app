@@ -26,6 +26,7 @@ import 'package:new_coffee/features/branch/data/repositories/branch_repository.d
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/content/data/repositories/content_repository.dart';
 import 'package:new_coffee/features/coupon/data/repositories/coupon_repository.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/design/data/repositories/design_repository.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
@@ -58,10 +59,15 @@ class AppProviders extends StatelessWidget {
     super.key,
     required this.child,
     this.previewMode = false,
+    this.initialDesign,
   });
 
   final Widget child;
   final bool previewMode;
+
+  /// آخر مستند منشور صالح على الجهاز: يُبذر [DesignCubit] به من أول
+  /// إطار حتى لا تتبدل أي شاشة بين الافتراضي والمنشور عند التحميل.
+  final PublishedDesign? initialDesign;
 
   /// The one place that decides which auth implementation runs.
   ///
@@ -209,8 +215,10 @@ class AppProviders extends StatelessWidget {
           BlocProvider(
             // يقرأ المنشور عند الإنشاء ويرسمه. الإقلاع طبّقه قبل أول إطار حين
             // وصلت القراءة، فهذه الثانية من الذاكرة لا من القاعدة.
-            create: (context) =>
-                DesignCubit(repository: context.read<DesignRepository>()),
+            create: (context) => DesignCubit(
+              repository: context.read<DesignRepository>(),
+              seed: initialDesign,
+            ),
           ),
           BlocProvider(
             create: (_) => BranchCubit(

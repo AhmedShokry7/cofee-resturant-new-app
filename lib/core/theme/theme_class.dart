@@ -179,7 +179,7 @@ class ThemeClass {
           borderRadius: BorderRadius.circular(
             _scaledRadius(AppDimensions.controlRadius, radiusFactor),
           ),
-          borderSide: BorderSide(color: AppColor.primaryColor),
+          borderSide: BorderSide(color: AppColor.greyColor),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(
@@ -193,6 +193,12 @@ class ThemeClass {
           ),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),
+      ),
+      // المؤشر والتحديد ومقابضه بلون الرصاصي الموحّد نفسه في كل الحقول.
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: AppColor.greyColor,
+        selectionColor: AppColor.greyColor.withAlpha(64),
+        selectionHandleColor: AppColor.greyColor,
       ),
       cardTheme: CardThemeData(
         color: AppColor.cardSurface,
@@ -482,7 +488,7 @@ class ThemeClass {
           borderRadius: BorderRadius.circular(
             _scaledRadius(AppDimensions.controlRadius, radiusFactor),
           ),
-          borderSide: BorderSide(color: AppColor.primaryColor),
+          borderSide: BorderSide(color: AppColor.greyColor),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(
@@ -496,6 +502,11 @@ class ThemeClass {
           ),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: AppColor.greyColor,
+        selectionColor: AppColor.greyColor.withAlpha(64),
+        selectionHandleColor: AppColor.greyColor,
       ),
       cardTheme: CardThemeData(
         color: AppColor.darkSurface,

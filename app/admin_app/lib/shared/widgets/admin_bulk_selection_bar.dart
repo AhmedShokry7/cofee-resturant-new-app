@@ -40,19 +40,42 @@ class AdminBulkSelectionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.brightness == Brightness.dark
-        ? AppColor.darkTextSecondary
-        : AppColor.greyColor;
     final allSelected = selectedCount >= totalCount;
 
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.xs,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(
-          selectedLabel,
-          style: theme.textTheme.bodySmall?.copyWith(color: muted),
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(
+          alpha: theme.brightness == Brightness.dark ? 0.42 : 0.55,
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.65)),
+      ),
+      child: Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          decoration: BoxDecoration(
+            color: AppColor.primaryColor.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
+          child: Text(
+            selectedLabel,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: AppColor.primaryColor,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ),
         TextButton.icon(
           onPressed: _busy
@@ -82,9 +105,13 @@ class AdminBulkSelectionBar extends StatelessWidget {
                 )
               : const Icon(AppIcons.delete01, size: 18),
           label: Text(deleteLabel),
-          style: FilledButton.styleFrom(foregroundColor: AppColor.errorColor),
+          style: FilledButton.styleFrom(
+            foregroundColor: AppColor.errorColor,
+            backgroundColor: AppColor.errorColor.withValues(alpha: 0.10),
+          ),
         ),
-      ],
+        ],
+      ),
     );
   }
 }

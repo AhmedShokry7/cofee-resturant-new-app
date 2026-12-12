@@ -24,7 +24,9 @@ import 'package:new_coffee/features/auth/presentation/manager/phone_auth/phone_a
 import 'package:new_coffee/features/auth/presentation/manager/phone_auth/phone_auth_state.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/phone_auth_page_body.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+
 import 'support/fake_design_repository.dart';
+
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// Phone sign-in against the provider's answers rather than a fake repository.
@@ -96,6 +98,8 @@ class _Provider {
     this.otpError,
     this.verifyStatus = 200,
     this.verifyError,
+    this.resendStatus = 200,
+    this.resendError,
     this.hasCustomerRow = true,
     this.phoneInProfile,
   });
@@ -104,6 +108,8 @@ class _Provider {
   final Map<String, Object>? otpError;
   final int verifyStatus;
   final Map<String, Object>? verifyError;
+  final int resendStatus;
+  final Map<String, Object>? resendError;
 
   /// Whether identity.profiles holds a row for this uid.
   final bool hasCustomerRow;
@@ -139,6 +145,12 @@ class _Provider {
             : (jsonDecode(request.body) as Map<String, dynamic>),
       );
 
+      if (path.endsWith('/auth/v1/resend')) {
+        if (resendError != null) {
+          return _json(resendError!, resendStatus, request);
+        }
+        return _json({}, 200, request);
+      }
       if (path.endsWith('/auth/v1/otp')) {
         if (otpError != null) return _json(otpError!, otpStatus, request);
         return _json({}, 200, request);
@@ -444,6 +456,33 @@ void main() {
       expect((thrown as AuthException).message, 'otp_expired');
       expect(AuthCubit.messageFor(thrown.message), S.authOtpInvalid);
     });
+
+    test(
+      'a mail hook outage is its own answer, not a signing failure',
+      () async {
+        final provider = _Provider(
+          resendStatus: 500,
+          resendError: {
+            'code': 500,
+            'error_code': 'unexpected_failure',
+            'msg': 'Unexpected status code returned from hook: 502',
+          },
+        );
+        SupabaseService.debugSetClient(provider.client());
+
+        final thrown = await _throwing(
+          () => SupabaseAuthRepository().resendSignupConfirmationCode(
+            email: 'customer@example.com',
+          ),
+        );
+
+        expect(thrown, isA<AuthException>());
+        expect(
+          AuthCubit.messageFor((thrown as AuthException).message),
+          S.authEmailSendFailed,
+        );
+      },
+    );
 
     test(
       'a number that belongs to staff is refused and the session dropped',

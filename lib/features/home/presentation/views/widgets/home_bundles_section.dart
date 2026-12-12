@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/bundles/data/bundle_pricing.dart'
@@ -11,9 +12,9 @@ import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
 import 'package:new_coffee/features/home/presentation/manager/home/home_cubit.dart';
 import 'package:new_coffee/features/bundles/presentation/views/bundle_details_page.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_section_title.dart';
-import 'package:new_coffee/features/menu/presentation/views/widgets/product_image.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/shared/widgets/animated_add_to_cart_button.dart';
+import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
@@ -48,9 +49,9 @@ class HomeBundlesSection extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             itemCount: bundles.length,
             separatorBuilder: (context, index) =>
-                SizedBox(width: AppSpacing.md),
+                SizedBox(width: AppSpacing.lg),
             itemBuilder: (context, index) =>
-                _BundleCard(bundle: bundles[index]),
+                _BundleCard(bundle: bundles[index], index: index),
           ),
         ),
       ],
@@ -58,112 +59,273 @@ class HomeBundlesSection extends StatelessWidget {
   }
 }
 
+/// كارت باقة بخلفية ملونة متناوبة: شارة الأيقونة وزر الإضافة في صف
+/// أعلى الكارت، ثم العنوان والوصف، ومميزات الباقة (عدد المنتجات
+/// والدورية والتجديد) شرائح تحت بعضها عموديًا، والسعر في الأسفل
+/// وصورة الباقة ملتصقة بأسفل طرفه المقابل.
+/// الأولى كريمية والثانية خضراء داكنة بتدرج الهيدر نفسه.
 class _BundleCard extends StatelessWidget {
-  const _BundleCard({required this.bundle});
+  const _BundleCard({required this.bundle, required this.index});
 
   final BundleModel bundle;
+  final int index;
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<HomeCubit>();
-    final products = cubit.productsIn(bundle);
-    final imageProduct = products.isEmpty ? null : products.first;
+    final bundleImage = bundle.image.trim();
     final original = cubit.originalTotalFor(bundle);
+    final bundlePrice = pricing.bundleEffectivePrice(
+      bundle,
+      cubit.state.bundleProducts,
+    );
     final hasAllProducts =
         bundle.components.isNotEmpty &&
         bundle.components.every(
           (component) =>
               cubit.state.bundleProducts.containsKey(component.productId),
         );
+    // لوحة ألوان متناوبة من أربع خلفيات: كريمية، خضراء داكنة
+    // متدرجة، ذهبية، وخضراء فاتحة — تتكرر بالترتيب على الكروت.
+    final (
+      :isGradient,
+      :bgColor,
+      :titleColor,
+      :subColor,
+      :priceColor,
+      :saveBgColor,
+      :saveFgColor,
+      :badgeBgColor,
+      :badgeIconColor,
+    ) = switch (index % 4) {
+      1 => (
+        isGradient: true,
+        bgColor: AppColor.transparent,
+        titleColor: AppColor.whiteColor,
+        subColor: AppColor.whiteMuted,
+        priceColor: AppColor.whiteColor,
+        saveBgColor: AppColor.brandGold,
+        saveFgColor: AppColor.homeHeaderEnd,
+        badgeBgColor: AppColor.whiteColor,
+        badgeIconColor: AppColor.homeHeaderEnd,
+      ),
+      2 => (
+        isGradient: false,
+        bgColor: AppColor.brandGold,
+        titleColor: AppColor.modernTextPrimary,
+        subColor: AppColor.modernTextPrimary,
+        priceColor: AppColor.modernTextPrimary,
+        saveBgColor: AppColor.homeHeaderEnd,
+        saveFgColor: AppColor.whiteColor,
+        badgeBgColor: AppColor.whiteColor,
+        badgeIconColor: AppColor.homeHeaderEnd,
+      ),
+      3 => (
+        isGradient: false,
+        bgColor: AppColor.primarySoft,
+        titleColor: AppColor.textPrimary,
+        subColor: AppColor.textSecondary,
+        priceColor: AppColor.primaryColor,
+        saveBgColor: AppColor.primaryColor,
+        saveFgColor: AppColor.whiteColor,
+        badgeBgColor: AppColor.brandGold.withValues(alpha: 0.18),
+        badgeIconColor: AppColor.primaryColorDeep,
+      ),
+      _ => (
+        isGradient: false,
+        bgColor: AppColor.modernBackground,
+        titleColor: AppColor.modernTextPrimary,
+        subColor: AppColor.modernTextSecondary,
+        priceColor: AppColor.primaryColor,
+        saveBgColor: AppColor.primaryColor,
+        saveFgColor: AppColor.whiteColor,
+        badgeBgColor: AppColor.brandGold.withValues(alpha: 0.18),
+        badgeIconColor: AppColor.primaryColorDeep,
+      ),
+    };
+    final radius = BorderRadius.circular(AppRadius.r20);
+    // لون زخارف خلفية الكارت: أبيض خافت على الخلفيتين الغامقتين
+    // (التدرج والذهبية)، ولون العلامة خافتًا على الفاتحتين.
+    final decorColor = (isGradient || index % 4 == 2)
+        ? AppColor.whiteColor
+        : AppColor.primaryColor;
+    // العدد يمثل المنتجات المختلفة، أما كمية كل منتج فتظهر في التفاصيل.
+    final itemsCount = bundle.components.length;
+    final productsLabel = itemsCount == 0
+        ? null
+        : Formatters.productsCountLabel(itemsCount);
+    final periodLabel = switch (bundle.periodType) {
+      'monthly' => S.monthly,
+      'weekly' => S.weekly,
+      'daily' => S.daily,
+      'yearly' => S.yearly,
+      _ => null,
+    };
+    // مميزات الباقة في قائمة واحدة تُرسم تحت بعضها عموديًا، لا شرائح
+    // متجاورة بالعرض.
+    final featureChips = <Widget>[
+      if (productsLabel != null)
+        _BundleMetaChip(
+          icon: AppIcons.package,
+          label: productsLabel,
+          background: badgeBgColor,
+          foreground: badgeIconColor,
+        ),
+      if (periodLabel != null)
+        _BundleMetaChip(
+          icon: AppIcons.calendar,
+          label: periodLabel,
+          background: badgeBgColor,
+          foreground: badgeIconColor,
+        ),
+      if (bundle.autoRenew)
+        _BundleMetaChip(
+          icon: AppIcons.refresh,
+          label: S.autoRenew,
+          background: badgeBgColor,
+          foreground: badgeIconColor,
+        ),
+    ];
     return Semantics(
       link: true,
       label: bundle.title,
       child: Material(
-        color: AppColor.transparent,
-        borderRadius: BorderRadius.circular(AppRadius.r16),
+        color: bgColor,
+        shape: RoundedRectangleBorder(borderRadius: radius),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () =>
               Navigator.of(context)
                   .pushNamed(BundleDetailsPage.routeName, arguments: bundle),
-          borderRadius: BorderRadius.circular(AppRadius.r16),
-          child: Container(
+          borderRadius: radius,
+          // العرض من التوكن صراحة: القائمة الأفقية تعطي عرضًا غير
+          // محدود، وبدونه تنهار مرونة صفوف السعر داخل الكارت.
+          child: SizedBox(
             width: AppDimensions.bundleCardWidth,
-            padding: EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppColor.cardSurface,
-              borderRadius: BorderRadius.circular(AppRadius.r16),
-              border: Border.all(color: AppColor.borderColor),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Stack(
               children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(
-                      AppDimensions.cardRadius,
+                if (isGradient)
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        // تدرج قطري يعطي سطح الأخضر عمقًا كالمرجع
+                        // بدل شريط عمودي مسطح.
+                        gradient: LinearGradient(
+                          colors: [
+                            AppColor.homeHeaderMid,
+                            AppColor.homeHeaderEnd,
+                          ],
+                          begin: AlignmentDirectional.topStart,
+                          end: AlignmentDirectional.bottomEnd,
+                        ),
+                      ),
                     ),
-                    child: imageProduct == null
-                        ? const SizedBox.shrink()
-                        : SizedBox.expand(
-                            child: ProductImageView(product: imageProduct),
-                          ),
                   ),
-                ),
-                SizedBox(height: AppSpacing.sm),
-                Text(
-                  bundle.title,
-                  style: AppFonts.semiBold14(context),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                SizedBox(height: AppSpacing.xs),
-                Text(
-                  bundle.subtitle,
-                  style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.greyColor),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                SizedBox(height: AppSpacing.xs),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
+                _BundleDecorations(color: decorColor),
+                Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: AppSpacing.md,
+                    end: AppSpacing.md,
+                    top: AppSpacing.sm,
+                    bottom: AppSpacing.md,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // شارة الأيقونة في البداية وزر الإضافة في النهاية على
+                      // نفس الصف أعلى الكارت، بمسافة بينهما توزّع الطرفين،
+                      // وحجم الشارة نفس حجم الزر المرئي.
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          _BundleBadge(
+                            background: badgeBgColor,
+                            iconColor: badgeIconColor,
+                            glyph: AppIcons.bundle,
+                          ),
+                          AnimatedAddToCartIconButton(
+                            enabled: hasAllProducts,
+                            size: AppDimensions.addToCartButtonCard,
+                            tapTargetSize: AppDimensions.tapTargetMin,
+                            onAdd: () async => _addBundle(context, cubit),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        bundle.title,
+                        style: AppFonts.semiBold16(context)
+                            .copyWith(color: titleColor),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        bundle.subtitle,
+                        style: AppFonts.regular12(context)
+                            .copyWith(color: subColor),
+                        // مع المميزات المكدسة يأخذ الوصف سطرًا واحدًا،
+                        // وإلا فاضت محتويات الكارت الثابت الارتفاع.
+                        maxLines: featureChips.isEmpty ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (featureChips.isNotEmpty) ...[
+                        SizedBox(height: AppSpacing.sm),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final (index, chip)
+                                in featureChips.indexed) ...[
+                              if (index > 0) SizedBox(height: AppSpacing.xs),
+                              chip,
+                            ],
+                          ],
+                        ),
+                      ],
+                      const Spacer(),
+                      // السعر في الأسفل، والسعر القديم مشطوب عند التخفيض.
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          PriceLabel(
-                            amount: bundle.price,
-                            style: AppFonts.semiBold14(context)
-                                .copyWith(color: AppColor.primaryColor),
-                            iconSize: AppSizes.px14,
-                            iconColor: AppColor.primaryColor,
-                          ),
-                          if (original > bundle.price)
+                          if (original > bundlePrice) ...[
+                            SizedBox(height: AppSpacing.xxs),
                             PriceLabel(
                               amount: original,
                               style: AppFonts.regular12(context).copyWith(
-                                color: AppColor.greyColor,
+                                color: subColor,
                                 decoration: TextDecoration.lineThrough,
                               ),
                               iconSize: AppSizes.px12,
-                              iconColor: AppColor.greyColor,
+                              iconColor: subColor,
                             ),
-                          if (original > bundle.price)
-                            Text(
-                              '${S.youSave}: ${Formatters.price(original - bundle.price)}',
-                              style: AppFonts.semiBold12(context)
-                                  .copyWith(color: AppColor.primaryColor),
-                            ),
+                          ],
+                          SizedBox(height: AppSpacing.xxs),
+                          PriceLabel(
+                            amount: bundlePrice,
+                            style: AppFonts.semiBold18(context)
+                                .copyWith(color: priceColor),
+                            iconSize: AppSizes.px18,
+                            iconColor: priceColor,
+                          ),
                         ],
                       ),
-                    ),
-                    AnimatedAddToCartIconButton(
-                      enabled: hasAllProducts,
-                      size: AppDimensions.addToCartButtonCard,
-                      onAdd: () async => _addBundle(context, cubit),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                if (bundleImage.isNotEmpty)
+                  PositionedDirectional(
+                    // صورة الباقة تُرسم بعد النص لتبقى في المقدمة عند التقاطع.
+                    end: AppSpacing.xxs,
+                    bottom: AppSpacing.xxs,
+                    child: IgnorePointer(
+                      child: SizedBox(
+                        width: AppSizes.px100,
+                        height: AppSizes.px130,
+                        child: DbImage(image: bundleImage),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -192,9 +354,160 @@ class _BundleCard extends StatelessWidget {
       image: bundle.image.trim().isNotEmpty
           ? bundle.image
           : firstProduct.displayImageUrl ?? firstProduct.image,
-      price: bundle.price,
+      price: pricing.bundleEffectivePrice(bundle, products),
       components: components,
       quantity: 1,
+    );
+  }
+}
+
+/// زخارف خلفية كارد الباقة: دوائر وحلقات خافتة بلون [color] مقصوصة
+/// بحواف الكارت، خلف الصورة والمحتوى جميعًا.
+class _BundleDecorations extends StatelessWidget {
+  const _BundleDecorations({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Stack(
+        children: [
+          PositionedDirectional(
+            top: -AppSizes.px28,
+            end: -AppSizes.px20,
+            child: _BundleDecorCircle(
+              size: AppSizes.px96,
+              color: color,
+              filled: true,
+            ),
+          ),
+          PositionedDirectional(
+            top: AppSpacing.xxl,
+            end: AppSpacing.sm,
+            child: _BundleDecorCircle(size: AppSizes.px44, color: color),
+          ),
+          PositionedDirectional(
+            bottom: -AppSizes.px20,
+            start: -AppSizes.px16,
+            child: _BundleDecorCircle(size: AppSizes.px64, color: color),
+          ),
+          PositionedDirectional(
+            bottom: AppSizes.px96 - AppSpacing.sm,
+            start: AppSpacing.lg,
+            child: _BundleDecorCircle(
+              size: AppSizes.px10,
+              color: color,
+              filled: true,
+              alpha: 0.16,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// دائرة زخرفية واحدة في خلفية الكارت: ممتلئة أو مفرّغة بحدّ.
+class _BundleDecorCircle extends StatelessWidget {
+  const _BundleDecorCircle({
+    required this.size,
+    required this.color,
+    this.filled = false,
+    this.alpha,
+  });
+
+  final double size;
+  final Color color;
+  final bool filled;
+  final double? alpha;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = color.withValues(alpha: alpha ?? (filled ? 0.08 : 0.14));
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: filled ? tint : AppColor.transparent,
+          border: filled
+              ? null
+              : Border.all(color: tint, width: AppSizes.px1_5),
+        ),
+      ),
+    );
+  }
+}
+
+/// شارة أيقونة الكارت في أعلاه: دائرة بلون الخلفية الحالية من
+/// لوحة الكارت — خفيفة على الفاتح وبيضاء على الغامق والذهبي.
+class _BundleBadge extends StatelessWidget {
+  const _BundleBadge({
+    required this.background,
+    required this.iconColor,
+    required this.glyph,
+  });
+
+  final Color background;
+  final Color iconColor;
+  final IconData glyph;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      // حجم الشارة نفس حجم زر الإضافة المرئي في الكارت.
+      width: AppDimensions.addToCartButtonCard,
+      height: AppDimensions.addToCartButtonCard,
+      decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+      child: Icon(glyph, size: AppSizes.px18, color: iconColor),
+    );
+  }
+}
+
+/// شريحة معلومة واحدة من بيانات الباقة: عدد المنتجات أو دوريتها
+/// أو تجديدها التلقائي، بخلفية الشارة نفسها في لوحة الكارت.
+class _BundleMetaChip extends StatelessWidget {
+  const _BundleMetaChip({
+    required this.icon,
+    required this.label,
+    required this.background,
+    required this.foreground,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xxs,
+      ),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: AppSizes.px12, color: foreground),
+          SizedBox(width: AppSpacing.xxs),
+          Text(
+            label,
+            style: AppFonts.of(
+              context,
+              size: AppFontSizes.size11,
+              weight: AppFontWeights.medium,
+            ).copyWith(color: foreground),
+            maxLines: 1,
+          ),
+        ],
+      ),
     );
   }
 }

@@ -38,7 +38,7 @@ void main() {
     var calls = 0;
     final recorder = SupabaseMarketingEventRecorder(
       isAuthenticated: () => false,
-      rpc: (_, __) async => calls++,
+      rpc: (_, _) async => calls++,
     );
 
     await recorder.record(eventType: 'app_opened');
@@ -49,7 +49,7 @@ void main() {
   test('swallows transport errors so tracking cannot interrupt shopping', () async {
     final recorder = SupabaseMarketingEventRecorder(
       isAuthenticated: () => true,
-      rpc: (_, __) async => throw StateError('offline'),
+      rpc: (_, _) async => throw StateError('offline'),
     );
 
     await expectLater(

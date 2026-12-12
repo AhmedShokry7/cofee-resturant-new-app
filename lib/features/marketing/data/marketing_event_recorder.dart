@@ -18,14 +18,11 @@ abstract interface class MarketingEventRecorder {
 
 class SupabaseMarketingEventRecorder implements MarketingEventRecorder {
   const SupabaseMarketingEventRecorder({
-    SupabaseClient? client,
-    Future<dynamic> Function(String, Map<String, dynamic>)? rpc,
+    this._client,
+    this._rpc,
     bool Function()? isAuthenticated,
-    String Function()? eventIdFactory,
-  }) : _client = client,
-       _rpc = rpc,
-       _isAuthenticatedOverride = isAuthenticated,
-       _eventIdFactory = eventIdFactory;
+    this._eventIdFactory,
+  }) : _isAuthenticatedOverride = isAuthenticated;
 
   final SupabaseClient? _client;
   final Future<dynamic> Function(String, Map<String, dynamic>)? _rpc;

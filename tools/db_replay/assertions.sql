@@ -83,7 +83,7 @@ select case when has_table_privilege('authenticated', 'public.cart_items', 'INSE
        then 'FAIL' else 'PASS' end as cart_items_read_only_for_customer;
 
 select case when has_function_privilege(
-                'anon', 'public.validate_coupon_for_cart(uuid,text,jsonb)', 'EXECUTE')
+                'anon', 'public.validate_coupon_for_cart(uuid,text,jsonb,bigint)', 'EXECUTE')
        then 'FAIL' else 'PASS' end as validate_coupon_for_cart_not_for_anon;
 
 \echo '-- the bundle identity'

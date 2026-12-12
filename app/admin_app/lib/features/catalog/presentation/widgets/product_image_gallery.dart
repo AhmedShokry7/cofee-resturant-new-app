@@ -370,20 +370,24 @@ class _ProductImageGalleryState extends State<ProductImageGallery> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(S.imageSource),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(AppIcons.imageAdd01, size: 20),
-              title: Text(S.uploadFromDevice),
-              onTap: () => Navigator.of(context).pop(_ImageChoice.device),
-            ),
-            ListTile(
-              leading: const Icon(AppIcons.link01, size: 20),
-              title: Text(S.useImageLink),
-              onTap: () => Navigator.of(context).pop(_ImageChoice.link),
-            ),
-          ],
+        // عرض ثابت كحوار مصدر الصورة المشترك حتى لا ينكمش على النصوص.
+        content: SizedBox(
+          width: AppDimensions.dialogBodyWidthWide,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(AppIcons.imageAdd01, size: 20),
+                title: Text(S.uploadFromDevice),
+                onTap: () => Navigator.of(context).pop(_ImageChoice.device),
+              ),
+              ListTile(
+                leading: const Icon(AppIcons.link01, size: 20),
+                title: Text(S.useImageLink),
+                onTap: () => Navigator.of(context).pop(_ImageChoice.link),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(

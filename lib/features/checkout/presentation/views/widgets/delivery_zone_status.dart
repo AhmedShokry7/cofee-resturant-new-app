@@ -6,6 +6,7 @@ import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/checkout/data/model/delivery_zone_model.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
+import 'package:new_coffee/shared/widgets/drawn_underline_text.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
 /// How a zone prices a delivery, in the customer's language.
@@ -136,12 +137,10 @@ class OutOfZoneNotice extends StatelessWidget {
             SizedBox(height: AppSpacing.sm),
             GestureDetector(
               onTap: onChooseManually,
-              child: Text(
-                S.deliveryChooseZoneManually,
-                style: AppFonts.medium12(context).copyWith(
-                  color: AppColor.primaryColor,
-                  decoration: TextDecoration.underline,
-                ),
+              child: DrawnUnderlineText(
+                text: S.deliveryChooseZoneManually,
+                style: AppFonts.medium12(context)
+                    .copyWith(color: AppColor.primaryColor),
               ),
             ),
           ],

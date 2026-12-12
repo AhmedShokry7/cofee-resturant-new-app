@@ -118,7 +118,7 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                     borderSide: BorderSide(
                       color: widget.error == null
-                          ? AppColor.primaryColor
+                          ? AppColor.greyColor
                           : AppColor.errorColor,
                     ),
                   ),

@@ -529,6 +529,14 @@ class _OptionGroupDataDialogState extends State<OptionGroupDataDialog> {
                       if (widget.initialGroup == null)
                         _section(S.productAssignmentSection, [
                           _helper(S.optionGroupProductAssignmentHelper),
+                          const SizedBox(height: AppSizes.px8),
+                          AdminPickableList(
+                            title: S.pickProductsTitle,
+                            items: _productItems,
+                            selectedIds: _productIds,
+                            onChanged: (next) =>
+                                setState(() => _productIds = next),
+                          ),
                         ]),
                       if (widget.initialGroup != null)
                         _section(S.scopeSection, [

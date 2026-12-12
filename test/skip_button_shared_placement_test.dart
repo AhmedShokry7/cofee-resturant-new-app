@@ -122,23 +122,37 @@ void main() {
       }
     });
 
-    testWidgets('the word is underlined by the text engine, not by a rule', (
-      tester,
-    ) async {
-      await skipRectOn(tester, authScreen(const LoginPageBody()));
+    testWidgets(
+      'the word carries a drawn rule with the shared gap, not the engine '
+      'underline',
+      (tester) async {
+        await skipRectOn(tester, authScreen(const LoginPageBody()));
 
-      final label = tester.widget<Text>(find.text(S.skip));
-      expect(label.style?.decoration, TextDecoration.underline);
-      expect(
-        find.descendant(
+        final label = tester.widget<Text>(find.text(S.skip));
+        expect(label.style?.decoration, isNot(TextDecoration.underline));
+        final rule = find.descendant(
           of: find.byType(SkipBtn),
           matching: find.byType(Container),
-        ),
-        findsNothing,
-        reason:
-            'the underline used to be a box capped at a fixed width, so it '
-            'stuck out past the word it was meant to sit under',
-      );
-    });
+        );
+        expect(rule, findsOneWidget);
+        final labelRect = tester.getRect(find.text(S.skip));
+        final ruleRect = tester.getRect(rule);
+        expect(ruleRect.height, AppSizes.px1);
+        expect(
+          ruleRect.width,
+          closeTo(labelRect.width, 1.0),
+          reason:
+              'the rule sits exactly under the word it belongs to, neither '
+              'sticking out past it nor stopping short of it',
+        );
+        expect(
+          ruleRect.top - labelRect.bottom,
+          closeTo(AppSizes.px1_5, 0.6),
+          reason:
+              'every underlined action keeps the same breathing gap between '
+              'its text and its rule as «عرض الكل» on Home',
+        );
+      },
+    );
   });
 }

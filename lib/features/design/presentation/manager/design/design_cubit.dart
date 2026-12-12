@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/features/design/data/design_applier.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/design/data/repositories/design_repository.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_state.dart';
 
@@ -21,9 +22,13 @@ import 'package:new_coffee/features/design/presentation/manager/design/design_st
 /// بلا جواب حين لم يعرف واحدة. عند بلا جواب يُترك ما على الشاشة من شكل — لأن
 /// إقلاعًا طبّق منشورًا ثم انقطعت الشبكة في تحديث لا يعود بالتطبيق إلى الأصل.
 class DesignCubit extends Cubit<DesignState> {
-  DesignCubit({required DesignRepository repository})
-    : _repository = repository,
-      super(const DesignState()) {
+  /// [seed] آخر مستند صالح محفوظ على الجهاز: يُبذر الحالة والثيم به
+  /// من أول إطار فلا يرسم أي شاشة (الافتتاحية أولها) بإعدادات
+  /// افتراضية ثم تتبدل عند وصول الشبكة. القراءة التالية تؤكد النسخة
+  /// نفسها أو تستبدلها بواحدة أحدث نُشرت فعلًا.
+  DesignCubit({required this._repository, PublishedDesign? seed})
+    : super(seed == null ? const DesignState() : DesignState(design: seed)) {
+    if (seed != null) applyPublishedTheme(seed.theme);
     initialLoad = load();
     _openPublishedChannel();
   }

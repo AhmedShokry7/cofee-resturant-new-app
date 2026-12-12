@@ -1,12 +1,9 @@
-import 'package:new_coffee/core/theme/app_color.dart';
-
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/motion_tokens.dart';
-import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/category_circle_item.dart';
 
@@ -16,6 +13,11 @@ import 'package:new_coffee/features/home/presentation/views/widgets/category_cir
 /// of the customer without them touching the screen. They can still swipe it
 /// like any other row: the walk stops under the finger and starts again once
 /// the finger is gone and they have had a moment to read where it landed.
+///
+/// With seven categories or fewer there is nothing to walk to: the row stands
+/// still and shows each category exactly once. The walk and its repeating
+/// copies only start above seven, where the list no longer fits one screen
+/// and the repetition is what lets the loop roll without a seam.
 class CategoryMarquee extends StatefulWidget {
   const CategoryMarquee({
     super.key,
@@ -54,12 +56,6 @@ class CategoryMarquee extends StatefulWidget {
 
 class _CategoryMarqueeState extends State<CategoryMarquee>
     with SingleTickerProviderStateMixin {
-  /// The width at each end where the row fades away.
-  ///
-  /// A chip cut clean off at the section's margin reads as the end of the row;
-  /// the fade says the rest is off-screen and still to come.
-  static const double _edgeFade = AppSizes.px24;
-
   final ScrollController _scroll = ScrollController();
   late final AnimationController _walk = AnimationController(vsync: this)
     ..addListener(_followWalk);
@@ -76,9 +72,10 @@ class _CategoryMarqueeState extends State<CategoryMarquee>
   /// The distance one full turn covers: every chip laid out once.
   double get _cycle => widget.categories.length * CategoryCircleItem.slot;
 
-  /// One chip is nowhere to walk to, and a customer who asked for less motion
-  /// should not get any.
-  bool get _walks => !_reduceMotion && widget.categories.length > 1;
+  /// One chip is nowhere to walk to, seven or fewer stand still as one
+  /// shown-once row, and a customer who asked for less motion should not
+  /// get any. Above seven the walk runs as before.
+  bool get _walks => !_reduceMotion && widget.categories.length > 7;
 
   @override
   void didChangeDependencies() {
@@ -143,60 +140,45 @@ class _CategoryMarqueeState extends State<CategoryMarquee>
 
   /// How many copies of the list the row lays out.
   ///
-  /// One category is not a string of chips to repeat, so it stands alone. Two
-  /// or more get copies: at least two, because the loop rolls from the end of
-  /// the first turn into the second, plus enough more that the screen stays
-  /// full of chips at the moment the walk wraps back to the start.
+  /// Seven or fewer stand alone as one shown-once row: no second copy peeking
+  /// behind the first. Above seven there are copies: at least two, because
+  /// the loop rolls from the end of the first turn into the second, plus
+  /// enough more that the screen stays full of chips at the moment the walk
+  /// wraps back to the start.
   int _copies(double viewportWidth) {
-    if (widget.categories.length < 2) return 1;
+    if (widget.categories.length <= 7) return 1;
     return math.max(2, (viewportWidth / _cycle).ceil() + 1);
   }
-
-  /// The fraction of the row each edge fade covers, so it stays [_edgeFade]
-  /// wide however wide the row is.
-  double _fadeStop(double width) =>
-      math.min(_edgeFade / math.max(width, 1.0), 0.4);
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final copies = _copies(constraints.maxWidth);
-        final stop = _fadeStop(constraints.maxWidth);
+        // بلا تلاشي عند الحواف: الكروت كاملة اللون حتى حافتي الشاشة،
+        // فلا يظهر عليها بهتان عند اليمين واليسار.
         return Listener(
           onPointerDown: (_) => _hold(),
           onPointerUp: (_) => _scheduleResume(),
           onPointerCancel: (_) => _scheduleResume(),
-          child: ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (Rect bounds) => LinearGradient(
-              colors: [
-                AppColor.transparent,
-                AppColor.blackColor,
-                AppColor.blackColor,
-                AppColor.transparent,
-              ],
-              stops: [0.0, stop, 1.0 - stop, 1.0],
-            ).createShader(bounds),
-            child: SizedBox(
-              height: CategoryCircleItem.height(context),
-              child: ListView.builder(
-                controller: _scroll,
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.zero,
-                // Every chip the same width, so one turn of the loop is an
-                // exact distance and the wrap cannot land a pixel out.
-                itemExtent: CategoryCircleItem.slot,
-                itemCount: widget.categories.length * copies,
-                itemBuilder: (context, index) {
-                  final category =
-                      widget.categories[index % widget.categories.length];
-                  return CategoryCircleItem(
-                    category: category,
-                    onTap: () => widget.onTap(category),
-                  );
-                },
-              ),
+          child: SizedBox(
+            height: CategoryCircleItem.height(context),
+            child: ListView.builder(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.zero,
+              // Every chip the same width, so one turn of the loop is an
+              // exact distance and the wrap cannot land a pixel out.
+              itemExtent: CategoryCircleItem.slot,
+              itemCount: widget.categories.length * copies,
+              itemBuilder: (context, index) {
+                final category =
+                    widget.categories[index % widget.categories.length];
+                return CategoryCircleItem(
+                  category: category,
+                  onTap: () => widget.onTap(category),
+                );
+              },
             ),
           ),
         );

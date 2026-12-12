@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,6 +12,7 @@ import 'package:admin_app/core/catalog/admin_catalog_snapshot.dart';
 import 'package:admin_app/core/catalog/admin_product_exception.dart';
 import 'package:admin_app/features/catalog/presentation/manager/admin_product_cubit.dart';
 import 'package:admin_app/features/catalog/presentation/manager/admin_product_state.dart';
+import 'package:admin_app/features/catalog/presentation/widgets/product_page_actions.dart';
 
 class _FakeProductRepository extends AdminProductRepository {
   _FakeProductRepository({this.products = const <AdminProduct>[]});
@@ -30,6 +33,7 @@ class _FakeProductRepository extends AdminProductRepository {
   /// The pictures the fake holds, per product.
   final Map<String, List<AdminProductImage>> images =
       <String, List<AdminProductImage>>{};
+  Completer<List<AdminProductImage>>? pendingImages;
 
   /// The picture the fake refuses to write, to test a failing action.
   String? failingImageUrl;
@@ -74,6 +78,7 @@ class _FakeProductRepository extends AdminProductRepository {
     String productId, {
     String? fallbackImageUrl,
   }) async {
+    if (pendingImages case final pending?) return pending.future;
     return List<AdminProductImage>.from(images[productId] ?? const []);
   }
 
@@ -217,6 +222,40 @@ const AdminProduct _product = AdminProduct(
 );
 
 void main() {
+  testWidgets('product image dialog opens before its request finishes', (
+    tester,
+  ) async {
+    final pending = Completer<List<AdminProductImage>>();
+    final repository = _FakeProductRepository()..pendingImages = pending;
+    final cubit = AdminProductCubit(repository: repository);
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showProductImagesDialog(
+                context: context,
+                cubit: cubit,
+                product: _product,
+              ),
+              child: const Text('Open images'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open images'));
+    await tester.pump();
+    expect(find.text(S.productImages), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    pending.complete(const []);
+    await tester.pumpAndSettle();
+    expect(find.text(S.noImagesYet), findsOneWidget);
+  });
+
   test('the cubit loads the catalogue of the branch', () async {
     final cubit = AdminProductCubit(
       repository: _FakeProductRepository(

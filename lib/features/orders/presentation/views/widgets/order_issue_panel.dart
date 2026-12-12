@@ -166,7 +166,7 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
                           Image.memory(
                             base64Decode(i['photo'] as String),
                             height: 100,
-                            errorBuilder: (_, __, ___) =>
+                            errorBuilder: (_, _, _) =>
                                 const SizedBox.shrink(),
                           ),
                         Text(
