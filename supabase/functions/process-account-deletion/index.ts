@@ -18,10 +18,15 @@ Deno.serve((request) =>
     },
     claimRequest: async (caller, requestId) => {
       const { data, error } = await caller.rpc(
-        "admin_claim_account_deletion",
+        "admin_claim_account_deletion_v2",
         { p_id: requestId },
       );
-      return error || typeof data !== "string" ? null : data;
+      if (error || !data || typeof data !== "object") return null;
+      const claim = data as Record<string, unknown>;
+      return typeof claim.user_id === "string" &&
+          typeof claim.claim_token === "string"
+        ? { subjectId: claim.user_id, claimToken: claim.claim_token }
+        : null;
     },
     signOut: async (subjectId) => {
       if (!url || !serviceKey) throw new Error("service unavailable");
@@ -37,16 +42,27 @@ Deno.serve((request) =>
         auth: { autoRefreshToken: false, persistSession: false },
       });
       const { error } = await admin.auth.admin.deleteUser(subjectId);
-      if (error) throw error;
+      if (!error) return;
+      // Deletion may have succeeded even if the response was lost. Confirm
+      // absence before treating an already-removed identity as a retryable
+      // failure; this lets the leased finish RPC anonymize the retained profile.
+      const { data, error: lookupError } = await admin.auth.admin.getUserById(
+        subjectId,
+      );
+      if (data.user) throw error;
+      if (lookupError && lookupError.code !== "user_not_found") {
+        throw lookupError;
+      }
     },
-    finishRequest: async (requestId, subjectId, errorMessage) => {
+    finishRequest: async (requestId, subjectId, claimToken, errorMessage) => {
       if (!url || !serviceKey) throw new Error("service unavailable");
       const admin = createClient(url, serviceKey, {
         auth: { autoRefreshToken: false, persistSession: false },
       });
-      const { error } = await admin.rpc("service_finish_account_deletion", {
+      const { error } = await admin.rpc("service_finish_account_deletion_v2", {
         p_id: requestId,
         p_user: subjectId,
+        p_claim_token: claimToken,
         p_error: errorMessage,
       });
       if (error) throw error;

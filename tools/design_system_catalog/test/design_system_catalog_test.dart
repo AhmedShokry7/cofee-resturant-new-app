@@ -39,6 +39,9 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(CustomBtn), findsNWidgets(8));
+    expect(find.byType(ElevatedButton), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
     await expectLater(
       find.byKey(const Key('catalog-golden')),
       matchesGoldenFile('screenshots/catalog-buttons.png'),

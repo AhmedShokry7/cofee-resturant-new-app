@@ -184,23 +184,26 @@ class SupabaseAuthRepository
     try {
       rows = await _client.from('profiles').select('id').eq('id', uid).limit(1);
     } catch (_) {
-      // Sign-in has already persisted a provider session. If account
-      // classification fails, close it before propagating the lookup failure
-      // so the UI cannot report a failed sign-in with an active session.
-      try {
-        await _client.auth.signOut();
-      } catch (_) {
-        // signOut clears the local session before its best-effort server call.
-      }
+      // Sign-in has already persisted a provider session. Close that session
+      // only if it is still the one classified by this request.
+      await _signOutIfCurrentUser(uid);
       rethrow;
     }
+    if (_client.auth.currentUser?.id != uid) {
+      throw const AuthException('session changed');
+    }
     if (rows.isNotEmpty) return;
+    await _signOutIfCurrentUser(uid);
+    throw const AuthException('staff account');
+  }
+
+  Future<void> _signOutIfCurrentUser(String uid) async {
+    if (_client.auth.currentUser?.id != uid) return;
     try {
       await _client.auth.signOut();
     } catch (_) {
-      // The session was never usable; the refusal is the answer either way.
+      // signOut clears the local session before its best-effort server call.
     }
-    throw const AuthException('staff account');
   }
 
   @override
@@ -275,7 +278,10 @@ class SupabaseAuthRepository
       final domain = _toDomain(user);
       // An address that has not been confirmed is not a session, and its name
       // and email have no business sitting on this device yet.
-      if (!_signUpNeedsConfirmation) await _cacheProfile(domain);
+      if (!_signUpNeedsConfirmation) {
+        await _requireCustomerAccount(user.id);
+        await _cacheProfile(domain);
+      }
       return domain;
     } catch (error) {
       if (error is AuthException) rethrow;
@@ -441,24 +447,35 @@ class SupabaseAuthRepository
     _guard;
     final user = _client.auth.currentUser;
     if (user == null) throw const AuthException('Not signed in.');
+    await _requireCustomerAccount(user.id);
     if (phone != null &&
         (user.phoneConfirmedAt == null || phone.trim() != user.phone)) {
       throw const AuthException('phone verification required');
+    }
+    if (_client.auth.currentUser?.id != user.id) {
+      throw const AuthException('session changed');
     }
     await _client.auth.updateUser(
       UserAttributes(data: <String, dynamic>{'full_name': fullName.trim()}),
     );
     await _client.auth.refreshSession();
-    await _client
+    final updatedProfile = await _client
         .from('profiles')
         .update(<String, dynamic>{
           'full_name': fullName.trim(),
           if (phone != null) 'phone': phone.trim(),
           'updated_at': DateTime.now().toIso8601String(),
         })
-        .eq('id', user.id);
+        .eq('id', user.id)
+        .select('id')
+        .maybeSingle();
+    if (updatedProfile == null) {
+      throw const AuthException('Profile update failed.');
+    }
     final refreshed = _client.auth.currentUser;
-    if (refreshed == null) throw const AuthException('Profile update failed.');
+    if (refreshed == null || refreshed.id != user.id) {
+      throw const AuthException('session changed');
+    }
     final result = AuthUser(
       id: refreshed.id,
       name: fullName.trim(),
@@ -502,6 +519,10 @@ class SupabaseAuthRepository
       await _clearCachedProfile();
       return null;
     }
+    // v1 could be populated by an older offline fallback before the app had
+    // checked whether the session belonged to a customer or a staff member.
+    // Never use that unclassified identity as a customer session.
+    await SharedPref.setValue(key: _legacyProfileCacheKey, value: '');
     final cached = await _cachedProfile();
     if (cached != null && cached.id == user.id) {
       // Refresh in background without blocking the UI.
@@ -514,32 +535,60 @@ class SupabaseAuthRepository
         phoneVerified: user.phoneConfirmedAt != null,
       );
     }
+    if (cached != null) await _clearCachedProfile();
     final domain = _toDomain(user);
+    final Map<String, dynamic>? row;
     try {
-      final row = await _client
+      row = await _client
           .from('profiles')
           .select('full_name')
           .eq('id', user.id)
           .maybeSingle();
-      final result = AuthUser(
-        id: domain.id,
-        name: row?['full_name']?.toString() ?? domain.name,
-        email: domain.email,
-        phone: domain.phone,
-        phoneVerified: domain.phoneVerified,
-      );
-      await _cacheProfile(result);
-      return result;
     } catch (_) {
-      await _cacheProfile(domain);
-      return domain;
+      // Preserve the provider session on transient network failure, but only
+      // expose a customer identity from a cache previously written after
+      // successful customer classification. Unknown is not customer access.
+      return null;
     }
+
+    if (row == null) {
+      // Do not sign out a newer session that replaced this one while the
+      // profile request was in flight.
+      if (_client.auth.currentUser?.id == user.id) {
+        try {
+          await _client.auth.signOut();
+        } catch (_) {
+          // Supabase clears its local session before the server logout call.
+        }
+      }
+      await _clearCachedProfileFor(user.id);
+      return null;
+    }
+    if (_client.auth.currentUser?.id != user.id) return null;
+
+    final result = AuthUser(
+      id: domain.id,
+      name: row['full_name']?.toString() ?? domain.name,
+      email: domain.email,
+      phone: domain.phone,
+      phoneVerified: domain.phoneVerified,
+    );
+    await _cacheProfile(result);
+    return result;
   }
 
-  static const String _profileCacheKey = 'cached_profile_v1';
+  static const String _profileCacheKey = 'cached_profile_v2';
+  static const String _legacyProfileCacheKey = 'cached_profile_v1';
 
-  Future<void> _clearCachedProfile() =>
-      SharedPref.setValue(key: _profileCacheKey, value: '');
+  Future<void> _clearCachedProfile() async {
+    await SharedPref.setValue(key: _profileCacheKey, value: '');
+    await SharedPref.setValue(key: _legacyProfileCacheKey, value: '');
+  }
+
+  Future<void> _clearCachedProfileFor(String userId) async {
+    final cached = await _cachedProfile();
+    if (cached?.id == userId) await _clearCachedProfile();
+  }
 
   Future<void> _cacheProfile(AuthUser user) async {
     await SharedPref.setValue(
@@ -578,8 +627,18 @@ class SupabaseAuthRepository
           .select('full_name')
           .eq('id', user.id)
           .maybeSingle();
+      if (row == null) {
+        if (_client.auth.currentUser?.id == user.id) {
+          try {
+            await _client.auth.signOut();
+          } catch (_) {}
+        }
+        await _clearCachedProfileFor(user.id);
+        return;
+      }
+      if (_client.auth.currentUser?.id != user.id) return;
       final domain = _toDomain(user);
-      final name = row?['full_name']?.toString();
+      final name = row['full_name']?.toString();
       await _cacheProfile(
         AuthUser(
           id: domain.id,

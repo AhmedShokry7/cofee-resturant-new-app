@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/services/excel_report_saver.dart';
 import 'package:admin_app/features/payments/data/repositories/moyasar_reliability_repository.dart';
@@ -26,6 +27,10 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
   bool _showUnsettled = false;
   bool _exporting = false;
   String? _busyPaymentId;
+  DateTimeRange? _settlementDateRange;
+  String? _settlementBranchId;
+  final Set<String> _settlementBranchIds = <String>{};
+  final Map<String, MoyasarSettlementRow> _settlementBranchExamples = {};
 
   @override
   void initState() {
@@ -36,7 +41,36 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
   void _load() {
     _items = (widget.repository ?? MoyasarReliabilityRepository()).load();
     _settlements = (widget.repository ?? MoyasarReliabilityRepository())
-        .loadSettlements();
+        .exportSettlements(
+          dateFrom: _settlementDateRange?.start,
+          dateToExclusive: _settlementDateRange == null
+              ? null
+              : DateTime(
+                  _settlementDateRange!.end.year,
+                  _settlementDateRange!.end.month,
+                  _settlementDateRange!.end.day + 1,
+                ),
+          branchId: _settlementBranchId,
+        );
+    _settlements.then((rows) {
+      if (!mounted) return;
+      final ids = rows
+          .map((row) => row.branchId)
+          .whereType<String>()
+          .where((id) => id.isNotEmpty)
+          .toSet();
+      if (ids.difference(_settlementBranchIds).isNotEmpty) {
+        setState(() {
+          _settlementBranchIds.addAll(ids);
+          for (final row in rows) {
+            final id = row.branchId;
+            if (id != null && id.isNotEmpty) {
+              _settlementBranchExamples.putIfAbsent(id, () => row);
+            }
+          }
+        });
+      }
+    });
     _unsettled = (widget.repository ?? MoyasarReliabilityRepository())
         .loadUnsettled();
   }
@@ -69,7 +103,17 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
     setState(() => _exporting = true);
     try {
       final rows = await (widget.repository ?? MoyasarReliabilityRepository())
-          .exportSettlements();
+          .exportSettlements(
+            dateFrom: _settlementDateRange?.start,
+            dateToExclusive: _settlementDateRange == null
+                ? null
+                : DateTime(
+                    _settlementDateRange!.end.year,
+                    _settlementDateRange!.end.month,
+                    _settlementDateRange!.end.day + 1,
+                  ),
+            branchId: _settlementBranchId,
+          );
       await ExcelReportSaver.save(
         dialogTitle: S.moyasarSettlementExport,
         baseName: 'moyasar-settlements',
@@ -86,6 +130,12 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
             S.moyasarFee,
             S.moyasarTax,
             S.moyasarIssues,
+            S.moyasarBranchFilter,
+            S.moyasarSettlementNet,
+            S.moyasarSettlementFees,
+            S.moyasarSettlementVat,
+            S.moyasarSettlementDate,
+            S.moyasarTransactionsCount,
           ],
           for (final row in rows)
             [
@@ -99,6 +149,18 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
               row.amountText(row.feeMinor),
               row.amountText(row.taxMinor),
               '${row.openIssues}',
+              _branchLabel(row),
+              row.settlementNetMinor == null
+                  ? ''
+                  : row.settlementAmountText(row.settlementNetMinor!),
+              row.settlementFeeMinor == null
+                  ? ''
+                  : row.settlementAmountText(row.settlementFeeMinor!),
+              row.settlementTaxMinor == null
+                  ? ''
+                  : row.settlementAmountText(row.settlementTaxMinor!),
+              row.settlementAt?.toIso8601String() ?? '',
+              row.settlementCount?.toString() ?? '',
             ],
         ],
       );
@@ -110,6 +172,41 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
+  }
+
+  Future<void> _pickSettlementDates() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final selected = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: today.add(const Duration(days: 1)),
+      initialDateRange: _settlementDateRange,
+    );
+    if (!mounted || selected == _settlementDateRange) return;
+    setState(() {
+      _settlementDateRange = selected;
+      _load();
+    });
+  }
+
+  String _branchLabel(MoyasarSettlementRow row) {
+    final candidate = AppLocale.instance.isArabic
+        ? row.branchNameAr?.trim()
+        : row.branchNameEn?.trim();
+    final name = candidate?.isNotEmpty == true
+        ? candidate!
+        : row.branchCode?.trim().isNotEmpty == true
+        ? row.branchCode!.trim()
+        : row.branchId?.substring(0, 8) ?? '';
+    return row.branchCode?.trim().isNotEmpty == true &&
+            name != row.branchCode!.trim()
+        ? '$name (${row.branchCode})'
+        : name;
+  }
+
+  String _branchOptionLabel(String id) {
+    final row = _settlementBranchExamples[id];
+    return row == null ? id.substring(0, 8) : _branchLabel(row);
   }
 
   @override
@@ -261,9 +358,94 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
         );
       }
       final rows = snapshot.data ?? const <MoyasarSettlementRow>[];
+      final headerRows = <String, MoyasarSettlementRow>{
+        for (final row in rows) row.settlementId: row,
+      }.values.toList();
+      final currencies = headerRows
+          .map((row) => row.settlementCurrencyCode)
+          .toSet();
+      String totalFor(
+        String currency,
+        int? Function(MoyasarSettlementRow) amount,
+      ) {
+        final total = headerRows
+            .where((row) => row.settlementCurrencyCode == currency)
+            .fold<int>(0, (sum, row) => sum + (amount(row) ?? 0));
+        return '${formatMoyasarMinor(total, currency)} $currency';
+      }
+
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _pickSettlementDates,
+                icon: const Icon(Icons.calendar_month),
+                label: Text(
+                  _settlementDateRange == null
+                      ? S.moyasarDateRange
+                      : '${MaterialLocalizations.of(context).formatMediumDate(_settlementDateRange!.start)} – '
+                            '${MaterialLocalizations.of(context).formatMediumDate(_settlementDateRange!.end)}',
+                ),
+              ),
+              if (_settlementDateRange != null)
+                IconButton(
+                  tooltip: S.moyasarAllDates,
+                  onPressed: () => setState(() {
+                    _settlementDateRange = null;
+                    _load();
+                  }),
+                  icon: const Icon(Icons.clear),
+                ),
+              if (_settlementBranchIds.isNotEmpty)
+                DropdownButton<String?>(
+                  value: _settlementBranchIds.contains(_settlementBranchId)
+                      ? _settlementBranchId
+                      : null,
+                  hint: Text(S.moyasarAllBranches),
+                  onChanged: (value) => setState(() {
+                    _settlementBranchId = value;
+                    _load();
+                  }),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(S.moyasarAllBranches),
+                    ),
+                    for (final id in _settlementBranchIds.toList()..sort())
+                      DropdownMenuItem<String?>(
+                        value: id,
+                        child: Text(_branchOptionLabel(id)),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+          if (headerRows.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              S.moyasarSettlementTotals,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            for (final currency in currencies)
+              if (headerRows.any(
+                (row) =>
+                    row.settlementCurrencyCode == currency &&
+                    (row.settlementNetMinor != null ||
+                        row.settlementFeeMinor != null ||
+                        row.settlementTaxMinor != null),
+              ))
+                Text(
+                  '$currency · ${S.moyasarSettlementNet}: ${totalFor(currency, (row) => row.settlementNetMinor)} · '
+                  '${S.moyasarSettlementFees}: ${totalFor(currency, (row) => row.settlementFeeMinor)} · '
+                  '${S.moyasarSettlementVat}: ${totalFor(currency, (row) => row.settlementTaxMinor)}',
+                ),
+          ],
+          const SizedBox(height: AppSpacing.xs),
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: TextButton.icon(
@@ -292,6 +474,14 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
                             SelectableText(
                               '${S.moyasarSettlementId}: ${row.settlementId}',
                             ),
+                            if (row.settlementAt != null)
+                              Text(
+                                '${S.moyasarSettlementDate}: ${MaterialLocalizations.of(context).formatMediumDate(row.settlementAt!.toLocal())}',
+                              ),
+                            if (row.branchId != null)
+                              Text(
+                                '${S.moyasarBranchFilter}: ${_branchLabel(row)}',
+                              ),
                             SelectableText(
                               '${S.moyasarPaymentId}: ${row.paymentId}',
                             ),
@@ -301,13 +491,19 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
                               ),
                             Text(
                               '${S.moyasarGross}: ${row.amountText(row.paymentAmountMinor)} ${row.currency} · '
-                              '${S.moyasarNet}: ${row.amountText(row.netAmountMinor)} ${row.currency}',
+                              '${S.moyasarNet}: ${row.settlementAmountText(row.netAmountMinor)} ${row.settlementCurrencyCode}',
                             ),
                             Text(
                               '${S.moyasarFee}: ${row.amountText(row.feeMinor)} · '
                               '${S.moyasarTax}: ${row.amountText(row.taxMinor)} · '
                               '${S.moyasarIssues}: ${row.openIssues}',
                             ),
+                            if (row.openIssueKinds.isNotEmpty)
+                              Text(
+                                row.openIssueKinds
+                                    .map(S.moyasarRecoveryKind)
+                                    .join(' · '),
+                              ),
                           ],
                         ),
                       );

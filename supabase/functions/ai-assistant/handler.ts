@@ -1057,7 +1057,10 @@ async function resolveUserCapped(
     return await Promise.race([
       deps.resolveUser(req),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("resolve_user_timeout")), 5000);
+        timer = setTimeout(
+          () => reject(new Error("resolve_user_timeout")),
+          5000,
+        );
       }),
     ]);
   } catch {
@@ -1906,6 +1909,10 @@ function defaultDeps(): AssistantDeps {
       });
       const { data, error } = await supabase.rpc("recall_learned_answer", {
         p_question_key: questionKey,
+        // Migration 230 left the older two-argument overload in place. This
+        // explicit third argument makes PostgREST select the customer-aware
+        // signature unambiguously; memory hits here are shared-only.
+        p_customer: null,
       });
       if (error) return null;
       const rows = Array.isArray(data) ? data : [];
@@ -1935,6 +1942,10 @@ function defaultDeps(): AssistantDeps {
         p_answer: answer,
         p_provider: provider ?? null,
         p_topic: topic ?? "learned",
+        // Select the customer-aware overload explicitly while keeping these
+        // shared answers unowned.
+        p_scope: "shared",
+        p_customer: null,
       });
     },
     recordKnowledgeGap: async ({ question, locale, topic, customerId }) => {

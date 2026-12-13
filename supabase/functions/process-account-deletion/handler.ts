@@ -8,13 +8,19 @@ const corsHeaders = {
 };
 
 export type AccountDeletionDependencies<TCaller = unknown> = {
-  authenticate: (token: string) => Promise<{ id: string; client: TCaller } | null>;
-  claimRequest: (caller: TCaller, requestId: string) => Promise<string | null>;
+  authenticate: (
+    token: string,
+  ) => Promise<{ id: string; client: TCaller } | null>;
+  claimRequest: (
+    caller: TCaller,
+    requestId: string,
+  ) => Promise<{ subjectId: string; claimToken: string } | null>;
   signOut: (subjectId: string) => Promise<void>;
   deleteUser: (subjectId: string) => Promise<void>;
   finishRequest: (
     requestId: string,
     subjectId: string,
+    claimToken: string,
     errorMessage: string | null,
   ) => Promise<void>;
 };
@@ -27,8 +33,12 @@ export async function handleProcessAccountDeletion<TCaller>(
   request: Request,
   deps: AccountDeletionDependencies<TCaller>,
 ): Promise<Response> {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (request.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
+  if (request.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (request.method !== "POST") {
+    return reply({ error: "method_not_allowed" }, 405);
+  }
 
   const token = bearerToken(request.headers.get("authorization"));
   if (!token) return reply({ error: "unauthorized" }, 401);
@@ -49,40 +59,54 @@ export async function handleProcessAccountDeletion<TCaller>(
   } catch {
     return reply({ error: "invalid_request" }, 400);
   }
-  const requestId = parsed && typeof parsed === "object" && !Array.isArray(parsed)
-    ? (parsed as Record<string, unknown>).request_id
-    : null;
+  const requestId =
+    parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>).request_id
+      : null;
   if (typeof requestId !== "string" || !UUID_PATTERN.test(requestId)) {
     return reply({ error: "request_id_required" }, 400);
   }
 
-  let subjectId: string | null;
+  let claim: { subjectId: string; claimToken: string } | null;
   try {
-    // This RPC independently checks admin.staff.write before claiming the row.
-    subjectId = await deps.claimRequest(user.client, requestId);
+    // The RPC checks admin.staff.write and returns a lease token that must be
+    // presented to finish; an active worker cannot be claimed a second time.
+    claim = await deps.claimRequest(user.client, requestId);
   } catch {
     return reply({ error: "processing_unavailable" }, 503);
   }
-  if (!subjectId || !UUID_PATTERN.test(subjectId)) {
+  if (
+    !claim || !UUID_PATTERN.test(claim.subjectId) ||
+    !UUID_PATTERN.test(claim.claimToken)
+  ) {
     return reply({ error: "not_allowed_or_request_closed" }, 403);
   }
 
   try {
-    await deps.signOut(subjectId);
-    await deps.deleteUser(subjectId);
-    await deps.finishRequest(requestId, subjectId, null);
+    await deps.signOut(claim.subjectId);
+    await deps.deleteUser(claim.subjectId);
+    await deps.finishRequest(
+      requestId,
+      claim.subjectId,
+      claim.claimToken,
+      null,
+    );
     return reply({ status: "completed" }, 200);
   } catch {
     try {
       await deps.finishRequest(
         requestId,
-        subjectId,
+        claim.subjectId,
+        claim.claimToken,
         "Account revocation failed; retry required",
       );
     } catch {
       // Keep provider and database details out of the response and logs.
     }
-    return reply({ status: "pending", error: "processing_failed_retry_available" }, 503);
+    return reply({
+      status: "pending",
+      error: "processing_failed_retry_available",
+    }, 503);
   }
 }
 

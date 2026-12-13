@@ -444,6 +444,21 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('a pending payment cannot start another renewal', (tester) async {
+    _setSurface(tester);
+    SupabaseService.debugSetSignedIn(true);
+    final repository = _FakeRepository(
+      plansToReturn: const [_plan],
+      subscriptionToReturn: _subscription(status: 'pending_payment'),
+    );
+
+    await _pumpPage(tester, repository);
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.checkPaymentStatus), findsOneWidget);
+    expect(find.text(S.renew), findsNothing);
+    expect(repository.renewCalls, 0);
+  });
   testWidgets('a refresh that failed leaves the facts with a notice', (
     tester,
   ) async {

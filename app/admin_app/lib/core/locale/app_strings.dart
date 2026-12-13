@@ -7464,4 +7464,18 @@ class S {
   static String get searchEmailDesignHint => _ar
       ? '\u{627}\u{628}\u{62d}\u{62b} \u{641}\u{64a} \u{62a}\u{635}\u{645}\u{64a}\u{645} \u{627}\u{644}\u{628}\u{631}\u{64a}\u{62f}...'
       : 'Search email design...';
+  static String get moyasarDateRange => _ar ? 'الفترة' : 'Date range';
+  static String get moyasarAllDates => _ar ? 'كل التواريخ' : 'All dates';
+  static String get moyasarBranchFilter => _ar ? 'الفرع' : 'Branch';
+  static String get moyasarAllBranches => _ar ? 'كل الفروع' : 'All branches';
+  static String get moyasarSettlementTotals =>
+      _ar ? 'ملخص التسويات' : 'Settlement summary';
+  static String get moyasarSettlementNet =>
+      _ar ? 'صافي التحويل' : 'Transfer net';
+  static String get moyasarSettlementFees => _ar ? 'الرسوم' : 'Fees';
+  static String get moyasarSettlementVat => _ar ? 'ضريبة الرسوم' : 'Fee VAT';
+  static String get moyasarSettlementDate =>
+      _ar ? 'تاريخ التسوية' : 'Settlement date';
+  static String get moyasarTransactionsCount =>
+      _ar ? 'عدد العمليات' : 'Transactions';
 }

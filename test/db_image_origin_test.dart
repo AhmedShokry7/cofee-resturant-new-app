@@ -1,7 +1,32 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 
 void main() {
+  group('DbImage fit settings', () {
+    test('valid saved values map to their BoxFit values', () {
+      expect(DbImage.fitFromName('contain'), BoxFit.contain);
+      expect(DbImage.fitFromName('cover'), BoxFit.cover);
+      expect(DbImage.fitFromName('fitWidth'), BoxFit.fitWidth);
+      expect(DbImage.fitFromName('fitHeight'), BoxFit.fitHeight);
+      expect(DbImage.fitFromName('none'), BoxFit.none);
+      expect(DbImage.fitFromName('scaleDown'), BoxFit.scaleDown);
+      expect(DbImage.fitFromName('fill'), BoxFit.fill);
+    });
+
+    test('unknown or absent saved values retain fill as the fallback', () {
+      expect(DbImage.fitFromName(null), BoxFit.fill);
+      expect(DbImage.fitFromName('invalid'), BoxFit.fill);
+    });
+
+    test('an explicit fit is honored by default', () {
+      const image = DbImage(
+        image: 'https://example.test/image.png',
+        fit: BoxFit.contain,
+      );
+      expect(image.fit, BoxFit.contain);
+    });
+  });
   group('DbImage same-origin check', () {
     const configured = 'https://project.supabase.co';
 

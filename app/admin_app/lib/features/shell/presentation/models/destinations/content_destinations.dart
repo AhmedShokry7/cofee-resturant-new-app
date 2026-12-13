@@ -22,6 +22,7 @@ List<AdminDestination> get contentDestinations => <AdminDestination>[
     label: S.appearance,
     icon: AppIcons.paintBrush,
     searchHint: '',
+    permission: 'settings.write',
     section: S.sectionContent,
     tables: const <String>[],
   ),

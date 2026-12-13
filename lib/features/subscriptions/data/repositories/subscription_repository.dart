@@ -125,7 +125,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     if (client == null) {
       throw StateError('Subscriptions need a configured Supabase backend.');
     }
-    await client.rpc(
+    final createdId = await client.rpc<String>(
       'create_pending_subscription_with_preference',
       params: {
         'p_plan_id': planId,
@@ -133,7 +133,9 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
         'p_auto_renew': autoRenew,
       },
     );
-    final subscription = await mySubscription();
+    final subscription = (await mySubscriptions())
+        .where((item) => item.id == createdId)
+        .firstOrNull;
     if (subscription == null) throw StateError('Subscription was not created.');
     return subscription;
   }
@@ -173,18 +175,20 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     if (client == null) {
       throw StateError('Subscriptions need a configured Supabase backend.');
     }
-    final current = await mySubscription();
-    if (current == null || current.id != subscriptionId) {
-      throw StateError('Subscription not found.');
-    }
-    await client.rpc(
+    final current = (await mySubscriptions())
+        .where((item) => item.id == subscriptionId)
+        .firstOrNull;
+    if (current == null) throw StateError('Subscription not found.');
+    final renewedId = await client.rpc<String>(
       'create_pending_subscription',
       params: {
         'p_plan_id': current.planId,
         'p_idempotency_key': idempotencyKey,
       },
     );
-    final subscription = await mySubscription();
+    final subscription = (await mySubscriptions())
+        .where((item) => item.id == renewedId)
+        .firstOrNull;
     if (subscription == null) throw StateError('Subscription was not renewed.');
     return subscription;
   }

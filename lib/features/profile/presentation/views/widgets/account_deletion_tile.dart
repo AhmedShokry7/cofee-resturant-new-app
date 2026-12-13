@@ -8,27 +8,48 @@ import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// Account deletion belongs with the customer's account details.
 class AccountDeletionTile extends StatefulWidget {
-  const AccountDeletionTile({super.key});
+  const AccountDeletionTile({
+    super.key,
+    this.repository = const AccountDeletionRepository(),
+  });
+
+  final AccountDeletionRepository repository;
 
   @override
   State<AccountDeletionTile> createState() => _AccountDeletionTileState();
 }
 
-class _AccountDeletionTileState extends State<AccountDeletionTile> {
-  final _repository = const AccountDeletionRepository();
+class _AccountDeletionTileState extends State<AccountDeletionTile>
+    with WidgetsBindingObserver {
   Map<String, dynamic>? _request;
   bool _loading = false;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     try {
-      final request = await _repository.currentRequest();
-      if (mounted) setState(() => _request = request);
+      final request = await widget.repository.currentRequest();
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _request = request);
+      }
     } catch (_) {
       // A status read failure must not hide the account form.
     }
@@ -55,7 +76,7 @@ class _AccountDeletionTileState extends State<AccountDeletionTile> {
     if (accepted != true || !mounted || _loading) return;
     setState(() => _loading = true);
     try {
-      await _repository.requestDeletion();
+      await widget.repository.requestDeletion();
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context)

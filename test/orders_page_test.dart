@@ -45,12 +45,6 @@ class _FakeOrdersRepository implements OrdersRepository {
   }
 
   @override
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  }) => throw UnimplementedError();
-
-  @override
   Future<PlacedOrder> placeOrder({
     required String branchId,
     required List<PlaceOrderLine> lines,
@@ -169,8 +163,8 @@ void main() {
     expect(find.text(S.orderNumber('ORD-1')), findsOneWidget);
     expect(find.text(S.orderNumber('ORD-2')), findsOneWidget);
     expect(find.text('${S.itemsCount}: 3'), findsOneWidget);
-    expect(find.text('56.00'), findsOneWidget);
-    expect(find.text('30.00'), findsOneWidget);
+    expect(find.text('56'), findsOneWidget);
+    expect(find.text('30'), findsOneWidget);
   });
 
   testWidgets('an empty history shows the empty state', (tester) async {

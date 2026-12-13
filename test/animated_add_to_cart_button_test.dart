@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
@@ -133,5 +134,23 @@ void main() {
 
     expect(cart.state.count, 1);
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('catalog compact icon target is at least 48 logical pixels', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        AnimatedAddToCartIconButton(
+          tapTargetSize: AppDimensions.tapTargetPreferred,
+          onAdd: () async {},
+        ),
+      ),
+    );
+
+    expect(
+      tester.getSize(find.byType(AnimatedAddToCartIconButton)),
+      const Size(48, 48),
+    );
   });
 }

@@ -35,21 +35,31 @@ class _Fixture extends MoyasarReliabilityRepository {
   ];
 
   @override
-  Future<List<MoyasarSettlementRow>> loadSettlements({int offset = 0}) async =>
-      [
-        const MoyasarSettlementRow(
-          settlementId: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
-          paymentId: 'a6fc1e70-d080-4eb7-9570-9d6e5a267b9e',
-          status: 'discrepancy',
-          lineType: 'payment',
-          currency: 'SAR',
-          paymentAmountMinor: 1000,
-          netAmountMinor: 960,
-          feeMinor: 40,
-          taxMinor: 5,
-          openIssues: 1,
-        ),
-      ];
+  Future<List<MoyasarSettlementRow>> loadSettlements({
+    int offset = 0,
+    DateTime? dateFrom,
+    DateTime? dateToExclusive,
+    String? branchId,
+  }) async => [
+    MoyasarSettlementRow(
+      settlementId: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+      paymentId: 'a6fc1e70-d080-4eb7-9570-9d6e5a267b9e',
+      status: 'discrepancy',
+      lineType: 'payment',
+      currency: 'SAR',
+      paymentAmountMinor: 1000,
+      netAmountMinor: 960,
+      feeMinor: 40,
+      taxMinor: 5,
+      openIssues: 1,
+      branchId: 'branch-0001',
+      settlementAt: DateTime.utc(2026, 12, 12),
+      settlementNetMinor: 960,
+      settlementFeeMinor: 40,
+      settlementTaxMinor: 5,
+      settlementCount: 1,
+    ),
+  ];
 
   @override
   Future<List<MoyasarUnsettledPayment>> loadUnsettled() async => [

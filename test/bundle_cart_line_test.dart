@@ -36,6 +36,7 @@ void main() {
     expect(cubit.state.items.single.product.name, 'Bundle');
     expect(cubit.state.items.single.total, 100);
     expect(cubit.state.items.single.bundleComponents, hasLength(2));
+    await cubit.persistenceSettled;
 
     final prefs = await SharedPreferences.getInstance();
     final stored = jsonDecode(prefs.getString('cart_v1_guest')!) as List;
@@ -114,6 +115,7 @@ void main() {
       expect(serverLines.map((line) => line.productId), ['1', '2']);
       expect(serverLines.map((line) => line.quantity), [2, 1]);
       expect(serverLines.every((line) => line.bundleId == null), isTrue);
+      await cubit.persistenceSettled;
 
       final prefs = await SharedPreferences.getInstance();
       final entry =

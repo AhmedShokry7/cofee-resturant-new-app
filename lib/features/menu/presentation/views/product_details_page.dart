@@ -15,6 +15,7 @@ import 'package:new_coffee/features/menu/presentation/views/widgets/product_deta
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_details_bottom_bar.dart';
 import 'package:new_coffee/shared/utils/direction_aware_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 class ProductDetailsPage extends StatefulWidget {
   const ProductDetailsPage({super.key, required this.product, this.heroTag});
@@ -263,41 +264,28 @@ class _HeaderIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: AppSpacing.xs,
+    return CustomIconButton(
+      tooltip: tooltip ?? '',
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(
+        width: AppSizes.px48,
+        height: AppSizes.px48,
       ),
-      child: SizedBox.square(
-        dimension: AppSizes.px40,
-        child: Material(
-          color: AppColor.transparent,
-          child: InkWell(
-            onTap: onPressed,
-            customBorder: const CircleBorder(),
-            child: Center(
-              child: Material(
-                color:
-                    backgroundColor ??
-                    AppColor.whiteColor.withValues(alpha: 0.9),
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                elevation: AppElevation.raised,
-                shadowColor: AppColor.shadowStrong,
-                child: SizedBox.square(
-                  dimension: diameter,
-                  child: Center(
-                    child: Tooltip(
-                      message: tooltip ?? '',
-                      child: Icon(
-                        icon,
-                        size: iconSize,
-                        color: color ?? AppColor.blackColor,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+      iconSize: iconSize,
+      icon: Material(
+        color: backgroundColor ?? AppColor.whiteColor.withValues(alpha: 0.9),
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        elevation: AppElevation.raised,
+        shadowColor: AppColor.shadowStrong,
+        child: SizedBox.square(
+          dimension: diameter,
+          child: Center(
+            child: Icon(
+              icon,
+              size: iconSize,
+              color: color ?? AppColor.blackColor,
             ),
           ),
         ),

@@ -38,8 +38,12 @@ void main() {
   test(
     'Edge search verifies users and hashes guest addresses before counting',
     () {
-      expect(edge, contains('getUserFromRequest(req)'));
-      expect(edge, contains('buildCallerIdentity(user?.id ?? null, req)'));
+      // Authentication is injected so public publishable-key requests can be
+      // recognized without an Auth round trip while real bearer tokens still
+      // use the same verifier. The Deno tests exercise both paths.
+      expect(edge, contains('resolveUser(request)'));
+      expect(edge, contains('getUserFromRequest,'));
+      expect(edge, contains('buildCallerIdentity(user?.id ?? null, request)'));
       expect(edge, contains('increment_catalog_search_rate_limit'));
       expect(edge, contains('catalog-search:\${identity.key}'));
       expect(identity, contains('sha256Hex(ip)'));

@@ -4,6 +4,7 @@ import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/core/theme/typography.dart';
 
 /// The row under a page header that drives a bulk action on picked records.
 class AdminBulkSelectionBar extends StatelessWidget {
@@ -60,56 +61,56 @@ class AdminBulkSelectionBar extends StatelessWidget {
         runSpacing: AppSpacing.xs,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-        Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xs,
-          ),
-          decoration: BoxDecoration(
-            color: AppColor.primaryColor.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-          ),
-          child: Text(
-            selectedLabel,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: AppColor.primaryColor,
-              fontWeight: FontWeight.w700,
+          Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
+            decoration: BoxDecoration(
+              color: AppColor.primaryColor.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+            child: Text(
+              selectedLabel,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: AppColor.primaryColor,
+                fontWeight: AppFontWeights.bold,
+              ),
             ),
           ),
-        ),
-        TextButton.icon(
-          onPressed: _busy
-              ? null
-              : allSelected
-              ? onClearSelection
-              : onSelectAll,
-          icon: isSelectingAll
-              ? const SizedBox(
-                  width: AppSizes.px16,
-                  height: AppSizes.px16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(
-                  allSelected ? AppIcons.cancel01 : AppIcons.tick01,
-                  size: 18,
-                ),
-          label: Text(allSelected ? S.clearSelection : selectAllLabel),
-        ),
-        FilledButton.tonalIcon(
-          onPressed: _busy ? null : onDelete,
-          icon: isDeletingSelected
-              ? const SizedBox(
-                  width: AppSizes.px16,
-                  height: AppSizes.px16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(AppIcons.delete01, size: 18),
-          label: Text(deleteLabel),
-          style: FilledButton.styleFrom(
-            foregroundColor: AppColor.errorColor,
-            backgroundColor: AppColor.errorColor.withValues(alpha: 0.10),
+          TextButton.icon(
+            onPressed: _busy
+                ? null
+                : allSelected
+                ? onClearSelection
+                : onSelectAll,
+            icon: isSelectingAll
+                ? const SizedBox(
+                    width: AppSizes.px16,
+                    height: AppSizes.px16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    allSelected ? AppIcons.cancel01 : AppIcons.tick01,
+                    size: 18,
+                  ),
+            label: Text(allSelected ? S.clearSelection : selectAllLabel),
           ),
-        ),
+          FilledButton.tonalIcon(
+            onPressed: _busy ? null : onDelete,
+            icon: isDeletingSelected
+                ? const SizedBox(
+                    width: AppSizes.px16,
+                    height: AppSizes.px16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(AppIcons.delete01, size: 18),
+            label: Text(deleteLabel),
+            style: FilledButton.styleFrom(
+              foregroundColor: AppColor.errorColor,
+              backgroundColor: AppColor.errorColor.withValues(alpha: 0.10),
+            ),
+          ),
         ],
       ),
     );

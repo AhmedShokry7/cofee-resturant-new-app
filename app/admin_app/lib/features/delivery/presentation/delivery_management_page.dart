@@ -281,11 +281,15 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
               children: [
                 AppIcon(icon, size: AppSizes.px18, color: foreground),
                 const SizedBox(width: AppSpacing.sm),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppFonts.medium14(context).copyWith(color: foreground),
+                Flexible(
+                  fit: FlexFit.loose,
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.medium14(context)
+                        .copyWith(color: foreground),
+                  ),
                 ),
               ],
             ),
@@ -2241,14 +2245,15 @@ class _OrderCard extends StatelessWidget {
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         '#${order.number}',
                         style: AppFonts.semiBold16(context),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
                       AdminStatusBadge(label: statusLabel, color: statusColor),
                     ],
                   ),

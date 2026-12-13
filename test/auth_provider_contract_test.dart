@@ -26,7 +26,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 /// "authorised to reset", and the signed-out device still held the previous
 /// customer's name.
 
-const _profileCacheKey = 'cached_profile_v1';
+const _profileCacheKey = 'cached_profile_v2';
 const _uid = '7d000000-0000-4000-8000-000000000002';
 const _email = 'ahmed@gmail.com';
 

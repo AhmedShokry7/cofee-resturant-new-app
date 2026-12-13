@@ -227,7 +227,8 @@ class _DetailsSheet extends StatelessWidget {
               name: product.name,
               price: cubit.unitPrice,
               regularPrice: cubit.hasDiscount ? cubit.regularPrice : null,
-              productId: product.id,
+              averageRating: product.averageRating,
+              reviewCount: product.reviewCount,
             )
           else ...[
             Row(
@@ -242,7 +243,10 @@ class _DetailsSheet extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: AppSizes.px12),
-                ProductReviewsSection(productId: product.id),
+                ProductReviewRatingBadge(
+                  averageRating: product.averageRating,
+                  reviewCount: product.reviewCount,
+                ),
               ],
             ),
             SizedBox(height: AppSpacing.xs),
@@ -366,6 +370,9 @@ class _DetailsSheet extends StatelessWidget {
               ),
           ],
 
+          SizedBox(height: AppSpacing.xl),
+          ProductReviewsSection(productId: product.id),
+
           if (state.pairs.isNotEmpty) ...[
             SizedBox(height: AppSpacing.xl),
             HomeProductsCarousel(
@@ -407,14 +414,16 @@ class _ModernProductHeading extends StatelessWidget {
     required this.name,
     required this.price,
     required this.regularPrice,
-    required this.productId,
+    required this.averageRating,
+    required this.reviewCount,
   });
 
   final String category;
   final String name;
   final double price;
   final double? regularPrice;
-  final String productId;
+  final double averageRating;
+  final int reviewCount;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -441,7 +450,10 @@ class _ModernProductHeading extends StatelessWidget {
             ),
           ),
           SizedBox(width: AppSizes.px12),
-          ProductReviewsSection(productId: productId),
+          ProductReviewRatingBadge(
+            averageRating: averageRating,
+            reviewCount: reviewCount,
+          ),
         ],
       ),
       SizedBox(height: AppSpacing.md),

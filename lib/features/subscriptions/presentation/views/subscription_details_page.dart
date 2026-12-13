@@ -377,14 +377,15 @@ class _SubscriptionBody extends StatelessWidget {
                   label: 'showQrCode',
                 ),
               ),
-            CustomOutlinedButton(
-              onPressed: busy ? null : () => _renew(context),
-              child: DesignText(
-                S.renew,
-                page: 'subscription_details',
-                label: 'renew',
+            if (!subscription.isPendingPayment)
+              CustomOutlinedButton(
+                onPressed: busy ? null : () => _renew(context),
+                child: DesignText(
+                  S.renew,
+                  page: 'subscription_details',
+                  label: 'renew',
+                ),
               ),
-            ),
             CustomOutlinedButton(
               onPressed: subscription.isActive && !busy
                   ? () => _cancel(context)

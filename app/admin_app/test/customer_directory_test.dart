@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/customers/domain/entities/admin_customer.dart';
 import 'package:admin_app/features/customers/domain/entities/admin_customer_metrics.dart';
 import 'package:admin_app/features/customers/presentation/widgets/customer_cards.dart';
@@ -29,13 +31,9 @@ AdminCustomer _customer(
   lastOrderAt: orders > 0 ? DateTime(2026, 9, 1) : null,
 );
 
-List<AdminCustomer> _customers() => [
-  _customer(1, vip: true, orders: 2),
-  _customer(2),
-  _customer(3),
-  _customer(4),
-  _customer(5),
-  _customer(6),
+List<AdminCustomer> _customers({int count = 6}) => [
+  for (var index = 1; index <= count; index++)
+    _customer(index, vip: index == 1, orders: index == 1 ? 2 : 0),
 ];
 
 Widget _wrap(Widget child, {double width = 1100, double height = 700}) =>
@@ -80,12 +78,12 @@ void main() {
 
   testWidgets('the directory paginates the real customer rows', (tester) async {
     _setViewport(tester);
-    await tester.pumpWidget(_wrap(_directory(_customers())));
+    await tester.pumpWidget(_wrap(_directory(_customers(count: 12))));
     await tester.pump();
 
     expect(find.text('Customer 1'), findsOneWidget);
-    expect(find.text('Customer 5'), findsOneWidget);
-    expect(find.text('Customer 6'), findsNothing);
+    expect(find.text('Customer 9'), findsOneWidget);
+    expect(find.text('Customer 10'), findsNothing);
 
     await tester.tap(
       find.descendant(
@@ -95,7 +93,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Customer 6'), findsOneWidget);
+    expect(find.text('Customer 10'), findsOneWidget);
     expect(find.text('Customer 1'), findsNothing);
   });
 
@@ -205,10 +203,13 @@ void main() {
   testWidgets('the pagination speaks Arabic numerals', (tester) async {
     _setViewport(tester);
     AppLocale.instance.debugSet(AppLanguage.arabic);
-    await tester.pumpWidget(_wrap(_directory(_customers())));
+    await tester.pumpWidget(_wrap(_directory(_customers(count: 12))));
     await tester.pump();
 
-    expect(find.text('عرض ١–٥ من ٦ عميلًا'), findsOneWidget);
+    expect(
+      find.text(localizeDigits(S.customersRowsLabel(1, 9, 12))),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the metric cards show the aggregates from the backend', (

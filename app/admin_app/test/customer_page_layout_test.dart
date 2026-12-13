@@ -49,7 +49,7 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    expect(find.text(S.customersRowsLabel(1, 5, 6)), findsWidgets);
+    expect(find.text(S.customersRowsLabel(1, 6, 6)), findsWidgets);
   });
 
   testWidgets('a very narrow page with an active filter fits', (tester) async {

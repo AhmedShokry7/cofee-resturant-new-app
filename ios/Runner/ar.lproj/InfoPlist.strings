@@ -1,2 +1,6 @@
 "CFBundleDisplayName" = "غيم وسحب";
 "CFBundleName" = "غيم وسحب";
+
+"NSLocationWhenInUseUsageDescription" = "نستخدم موقعك للتوصيات المرتبطة بالطقس، وعند اختيار عنوان للتوصيل أو البحث عن فرع قريب. يمكنك أيضاً البحث عن الموقع أو تحديده يدوياً.";
+"NSPhotoLibraryUsageDescription" = "نصل إلى مكتبة الصور عند اختيار صورة للملف الشخصي فقط.";
+"NSCameraUsageDescription" = "نستخدم الكاميرا عند اختيار التقاط صورة للملف الشخصي فقط.";

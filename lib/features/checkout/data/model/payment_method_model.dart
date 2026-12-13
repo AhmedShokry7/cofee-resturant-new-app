@@ -80,20 +80,27 @@ class PaymentMethodModel {
   /// of them it can actually take. Apple Pay on Android is not something the
   /// customer can use, and offering it there only leads to a failed payment.
   bool get isAvailableOnThisDevice {
+    final methodCode = code?.trim().toLowerCase() ?? '';
     switch (code) {
       case 'pos':
         return false;
       case 'apple_pay':
-        return !kIsWeb &&
+        return MoyasarCheckoutConfig.isConfigured &&
+            MoyasarCheckoutConfig.isPaymentMethodEnabled('apple_pay') &&
+            !kIsWeb &&
             defaultTargetPlatform == TargetPlatform.iOS &&
             MoyasarCheckoutConfig.applePayMerchantId.isNotEmpty;
       case 'samsung_pay':
-        return !kIsWeb &&
+        return MoyasarCheckoutConfig.isConfigured &&
+            MoyasarCheckoutConfig.isPaymentMethodEnabled('samsung_pay') &&
+            !kIsWeb &&
             defaultTargetPlatform == TargetPlatform.android &&
             MoyasarCheckoutConfig.samsungPayServiceId.isNotEmpty &&
             (deviceEligible ?? true);
       case 'stc_pay':
-        return !kIsWeb &&
+        return MoyasarCheckoutConfig.isConfigured &&
+            MoyasarCheckoutConfig.isPaymentMethodEnabled('stc_pay') &&
+            !kIsWeb &&
             MoyasarCheckoutConfig.stcPayEnabled &&
             (defaultTargetPlatform == TargetPlatform.iOS ||
                 defaultTargetPlatform == TargetPlatform.android);
@@ -102,7 +109,12 @@ class PaymentMethodModel {
       case 'sadad_bill':
         return false;
       default:
-        return !isOnline || (MoyasarCheckoutConfig.isConfigured && isCardMethod);
+        return !isOnline ||
+            (MoyasarCheckoutConfig.isConfigured &&
+                isCardMethod &&
+                MoyasarCheckoutConfig.isPaymentMethodEnabled(
+                  methodCode.isEmpty ? 'card' : methodCode,
+                ));
     }
   }
 

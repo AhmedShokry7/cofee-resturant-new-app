@@ -26,12 +26,6 @@ class _NoOrders implements OrdersRepository {
   }) async => const [];
 
   @override
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  }) async {}
-
-  @override
   Future<PlacedOrder> placeOrder({
     required String branchId,
     required List<PlaceOrderLine> lines,

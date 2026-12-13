@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/main/presentation/views/widgets/main_tabs.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
@@ -48,21 +49,20 @@ class MainBottomBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 10),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.px10,
+        ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(AppRadius.r28),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: AppColor.cardSurface,
               border: Border.all(color: AppColor.borderColor),
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x16000000),
-                  blurRadius: 18,
-                  offset: Offset(0, 5),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(AppRadius.r28),
+              boxShadow: AppShadows.floatingBottomNavigation,
             ),
             child: bar,
           ),

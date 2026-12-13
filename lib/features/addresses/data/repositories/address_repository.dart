@@ -67,6 +67,7 @@ class SupabaseAddressRepository implements AddressRepository {
   }
 
   @override
+  @override
   Future<List<AddressModel>> listAddresses() async {
     final client = _requireClient();
 
@@ -97,7 +98,8 @@ class SupabaseAddressRepository implements AddressRepository {
     if (userId == null) {
       throw StateError('Addresses need a signed-in account.');
     }
-    final rows =
+
+    Future<List> insertAddress({required bool makeDefault}) async =>
         await client
                 .from('customer_addresses')
                 .insert(
@@ -107,11 +109,21 @@ class SupabaseAddressRepository implements AddressRepository {
                     details: details,
                     latitude: latitude,
                     longitude: longitude,
-                    isDefault: isDefault,
+                    isDefault: makeDefault,
                   ),
                 )
                 .select()
             as List;
+
+    late final List rows;
+    try {
+      rows = await insertAddress(makeDefault: isDefault);
+    } on PostgrestException catch (error) {
+      // Two devices can both read an empty address book and try to create its
+      // first default. Keep the losing valid address as non-default.
+      if (!isDefault || error.code != '23505') rethrow;
+      rows = await insertAddress(makeDefault: false);
+    }
     if (rows.isEmpty || rows.first is! Map<String, dynamic>) {
       throw StateError('Could not save the address.');
     }
@@ -137,6 +149,7 @@ class SupabaseAddressRepository implements AddressRepository {
                   'longitude': ?longitude,
                 })
                 .eq('id', id)
+                .isFilter('archived_at', null)
                 .select()
             as List;
     if (rows.isEmpty || rows.first is! Map<String, dynamic>) {
@@ -170,6 +183,7 @@ class SupabaseAddressRepository implements AddressRepository {
                   'archived_at': DateTime.now().toUtc().toIso8601String(),
                 })
                 .eq('id', id)
+                .isFilter('archived_at', null)
                 .select()
             as List;
     if (rows.isEmpty) {

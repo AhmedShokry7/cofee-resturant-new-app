@@ -884,3 +884,73 @@ Release builds remain paused. The previously requested customer AAB is recorded 
 - Added rollback-only moyasar_checkout_finalization_test.sql and a disposable PostgreSQL two-session regression for public.finalize_moyasar_checkout. The test constructs a synthetic confirmed customer, active branch, product, stock, quote, and captured intent; two authenticated sessions finalize the same intent while session A holds its transaction open. Session B is observed waiting on the intent-row lock; both sessions return the same order ID.
 - Postconditions verify exactly one paid order, one captured Moyasar transaction keyed by the payment ID, one order item, and one sale stock movement. The synthetic invoice and its document are removed during local cleanup by temporarily disabling then re-enabling only their immutability triggers inside the cleanup transaction. A post-cleanup query confirms no synthetic Auth user, order, intent, branch, category, product, or stock rows remain; both immutability triggers are enabled.
 - The rollback-only SQL contract and two-session test are registered in tools/db_replay/replay.ps1. Full isolated PostgreSQL 17.12 replay: **458 migrations, 35 schema assertions, 42 behavior contracts, 3 multi-session concurrency checks, zero failures**. Transcript .tmp/db-replay-payment-finalizer-20261208/replay-report.txt, SHA-256 719A13B6CEF2AF1FBA87DF5F213596435B8615AF0889A74EC07F18E0EB8F9A77. The transcript predates the standalone concurrency script added post-cleanup zero-residue assertions; that current script was rerun separately on the same isolated DB under PowerShell 7 and passed (exit 0), confirming zero synthetic user/order/intent/branch/category/product/stock rows. No provider, hosted database, or production data was used.
+
+### Customer and Admin suite triage — 2026-12-12
+
+Evidence: `.tmp/flutter-customer-full.log`, `.tmp/flutter-admin-full.log`, and the focused follow-up log `.tmp/cart-invoice-focused.log`. The comprehensive customer run recorded **1,591 passed, 44 skipped, 37 failed**; the comprehensive Admin run recorded **1,710 passed, 5 skipped, 23 failed**. After the customer run, 16 customer failures were rechecked and resolved by focused tests: the cart/bundle contract tests, stale fake PostgREST cart RPC behavior, and invoice amount finder. The 24-case focused run passed. The remaining 21 customer failures and all 23 Admin failures are unrelated to Moyasar paths. No baseline run was performed; a historical baseline commit exists, but each item's baseline relationship is **unverified**. Do not describe these as pre-existing.
+
+#### Customer failures resolved by focused follow-up
+
+- `test/bundle_cart_line_test.dart`: “adding a bundle creates one bundle cart line” and “a personal bundle stays one cart line but prices regular components” read SharedPreferences before the Cubit's queued persistence settled. The tests now await `persistenceSettled`; bundle identity and serialized values remain asserted.
+- `test/cart_cross_device_sync_test.dart`: “a line added on one device is stored on the server, not only on screen”; “a quantity change reaches the server”; “a line added on one device shows up on the other one”; “a line removed on one device disappears on the other one”; “an emptied cart reaches the server”; “a repeated add never duplicates the line”; “a refused write is reported and never presented as a saved cart”; “one account never sees or touches the cart of another”; “signing out does not delete the server cart”; “a guest cart is adopted into the account and reaches the server”; “another branch keeps the lines and mirrors them into its server cart”; “a bundle keeps its wrapper on the device that added it”; “a standalone line is never absorbed into a bundle of the same product”; and “component lines without a cached wrapper keep their bundle identity.” The fake server implemented the current `get_my_cart_snapshot` and `replace_cart_versioned` contracts, revisions, and injected read/write failures. All cart sync cases passed; production cart code did not change.
+- `test/order_invoice_card_test.dart`: “shows issued invoice tax breakdown and opens only signed URL” expected `100.00` and `15.00`, while `PriceLabel` intentionally strips trailing `.00`. Assertions now check the rendered `100` and `15`; the signed-URL restriction remains. The full focused invoice file passed.
+
+#### Remaining customer failures — individual classification
+
+These remain open in the customer UI/test backlog. Each row records the observed failing assertion; root cause beyond that observation and baseline status are unverified.
+
+| Test | Observed failure | Payment relation / status |
+|---|---|---|
+| `customer_catalog_search_boundary_contract_test.dart`: “Edge search verifies users and hashes guest addresses before counting” | Static source assertion requires literal `getUserFromRequest(req)`; current Edge implementation uses a different verifier spelling/path. | Catalog search contract only; unrelated to payments. Open. |
+| `design_native_pages_test.dart`: “the welcome screen a published hero image replaces the bundled photo” | Expected `BoxFit.contain`, got `BoxFit.fill`. | Welcome design layout. Open. |
+| `design_theme_screen_override_test.dart`: “screen preset selects a local card variant while others inherit” | Expected 16px radius, got 18px. | Design token/layout expectation. Open. |
+| `home_fab_favorite_test.dart`: “card keeps the taller shared aspect ratio” | Expected product card finder was absent (`No element`). | Home catalog layout. Open. |
+| `home_fab_favorite_test.dart`: “grid delegate matches the card aspect ratio” | Expected aspect ratio 0.6, got 1.0. | Home catalog layout. Open. |
+| `local_cart_repository_test.dart` (compile/load) | Test calls removed `LocalCartRepository.fetchLines` and `saveLines`; current interface is snapshot based. | Test/API contract mismatch; cart feature, not payment. Open. |
+| `modern_product_cards_visual_test.dart`: “Modern product cards render populated RTL and LTR fixtures” | Arabic golden dimensions differ; the same test also expects `56.00` while `PriceLabel` renders integer prices without `.00`. | Catalog card visuals/format contract. Open. |
+| `orders_page_test.dart`: “renders one card per order with number, items and total” | Expected exact `100.00` text not found. | Order display formatting; unrelated to payment processing. Open. |
+| `product_card_visual_test.dart`: “photo-led product cards fit mobile in English and Arabic” | Expected width 300, got 350. | Product card layout. Open. |
+| `product_details_layout_test.dart`: “product details skeleton mirrors the full-width image plus info column” | Golden differs by 54.88%. | Product details visual. Open. |
+| `product_details_layout_test.dart`: “product details layout captures the populated product under Classic and Modern” | Golden comparison fails. | Product details visual. Open. |
+| `product_details_layout_test.dart`: “product details layout image spans the full width below the header” | Expected image/layout finder is absent. | Product details structure. Open. |
+| `product_details_layout_test.dart`: “product details layout header back and favourite keep the same edge gap” | Expected two AppBar `IconButton`s; found zero. | Product details structure. Open. |
+| `product_details_layout_test.dart`: “favorite buttons everywhere details header heart fills red when saved” | Tap finder could not find the expected AppBar favorite `IconButton`. | Favorite UI. Open. |
+| `product_reviews_test.dart`: “the reviews section shows the average, the reviewer and the verified badge” | Expected “Customer reviews” text absent. | Product reviews. Open. |
+| `shimmer_skeleton_test.dart`: “ProductsGridSkeleton shows six cards in a phone row” | Expected `BoxFit.cover`, got `BoxFit.fill`. | Catalog loading visual. Open. |
+| `splash_view_test.dart`: “published splash image, optional text and background are used” | Expected `BoxFit.cover`, got `BoxFit.fill`. | Splash visual. Open. |
+| `subscription_cubit_test.dart` (compile/load) | Fake repository override lacks required `autoRenew`; seven test calls also omit required argument. | Subscription test/API contract mismatch. Open. |
+| `subscription_plans_page_test.dart` (compile/load) | Fake repository override lacks required `autoRenew`. | Subscription test/API contract mismatch. Open. |
+| `subscription_plan_card_test.dart`: “SubscriptionPlanImage shows the whole picture, keeping its own ratio” | Expected `BoxFit.contain`, got `BoxFit.fill`. | Subscription image visual. Open. |
+| `subscription_plan_details_page_test.dart` (compile/load) | Fake repository override lacks required `autoRenew`. | Subscription test/API contract mismatch. Open. |
+
+#### Admin failures — individual classification
+
+All are in HR, coupon/customer directories, delivery, design tokens, role/staff screens, or shared admin goldens. They are not payment failures; baseline relationship remains unverified.
+
+| Test | Observed failure | Status |
+|---|---|---|
+| `admin_shell_test.dart` (compile/load) | Imports two absent HR pages and references removed `routeSync` and `adminShellWorkspaceForRoute` APIs. | Open test/source contract drift. |
+| `banner_targets_test.dart`: “معاينة صورة البانر كبيرة وأزرارها صغيرة” | Expected two `IconButton`s; only one is found. | Open banner UI assertion. |
+| `coupon_page_layout_test.dart`: “the narrow page switches to coupon cards” | Expected key `coupon-card-c2` absent. | Open coupon layout. |
+| `customer_directory_test.dart`: “the directory paginates the real customer rows” | Test expected `Customer 6` absent; it is present. | Open pagination boundary. |
+| `customer_directory_test.dart`: “the pagination speaks Arabic numerals” | Expected `عرض ١–٥ من ٦ عميلًا` absent. | Open Arabic pagination label. |
+| `customer_page_layout_test.dart`: “a narrow page fits without overflowing” | Expected `Showing 1–5 of 6 customers` absent. | Open narrow directory layout/label. |
+| `design_token_ast_scan_test.dart`: “the real tree passes the ratchet every in-scope file is within its ratchet baseline” | Raw `FontWeight.w700` at `lib/shared/widgets/admin_bulk_selection_bar.dart:76`, baseline 0. | Open design-token violation. |
+| `design_token_audit_test.dart`: “rawFontWeight does not exceed its ratchet baseline” | Same `FontWeight.w700` violation. | Same code defect; both tests remain listed. |
+| `features/delivery/delivery_management_page_test.dart`: “delivery queue scrolls without overflow across widths, locales, and long fixture data” | 131px right overflow at 390×844 English width. | Open delivery layout. |
+| `features/delivery/delivery_management_page_test.dart`: “sanitized mobile delivery screens match their screenshots” | English mobile golden differs by 43.78%; subsequent Handover finder is absent. | Open delivery golden/screen path. |
+| `features/delivery/delivery_management_page_test.dart`: “assignment with no eligible representative stays queued” | `ensureVisible` target finder returns no element. | Open delivery queue flow. |
+| `features/delivery/delivery_management_page_test.dart`: “manual assignment opens the sanitized handover preview” | `ensureVisible` target finder returns no element. | Open delivery assignment flow. |
+| `features/delivery/delivery_management_page_test.dart`: “assigned order opens the sanitized handover preview” | Expected “Handover” text absent. | Open delivery assignment flow. |
+| `features/delivery/delivery_management_page_test.dart`: “cash discrepancy requires a reason before recording” | `WidgetController.ensureVisible` throws `StateError: No element` at test line 447 because the expected target finder is absent. | Open delivery cash collection flow/finder. |
+| `features/delivery/delivery_management_page_test.dart`: “branch timing policy saves through the injected fixture” | `WidgetController.ensureVisible` throws `StateError: No element` at test line 479 because the expected target finder is absent. | Open delivery settings flow/finder. |
+| `page_patterns_golden_test.dart`: “directory page pattern, narrow and wide (ar)” | Narrow golden differs 0.29%; wide differs 0.22%. | Open shared directory goldens. |
+| `role_page_layout_test.dart`: “a narrow page fits and paginates the roles” | Expected “Manager” absent. | Open role directory layout/data. |
+| `role_page_layout_test.dart`: “an Arabic right-to-left page fits” | Expected “مدير عام” absent. | Open Arabic role directory layout/data. |
+| `shared_components_golden_ext_test.dart`: “page header wraps cleanly at a narrow desktop width (ar)” | Golden differs 0.41%. | Open shared component golden. |
+| `shared_components_golden_ext_test.dart`: “badges and active filter (en ltr)” | Golden differs 0.39%. | Open shared component golden. |
+| `shared_components_golden_test.dart`: “filter button, idle and active (ar)” | Golden differs 0.95%. | Open shared component golden. |
+| `shared_components_golden_test.dart`: “page header with filter, create and refresh actions (ar rtl)” | Golden differs 0.36%. | Open shared component golden. |
+| `shared_components_golden_test.dart`: “page header with actions (en ltr)” | Golden differs 0.37%. | Open shared component golden. |
+
+No UI golden was regenerated, no tests were skipped or weakened, and no unrelated defect was changed as part of Moyasar payment work. Recheck these items against the historical baseline before assigning “pre-existing” status.

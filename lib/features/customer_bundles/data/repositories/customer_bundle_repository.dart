@@ -30,7 +30,8 @@ class CustomerBundleRepository {
         .select('*, items:customer_bundle_items(*)')
         .eq('user_id', uid)
         .order('is_favorite', ascending: false)
-        .order('updated_at', ascending: false);
+        .order('updated_at', ascending: false)
+        .order('sort_order', referencedTable: 'items');
     return _mapBundles((rows as List).whereType<Map>());
   }
 
@@ -41,6 +42,7 @@ class CustomerBundleRepository {
         .select('*, items:customer_bundle_items(*)')
         .eq('id', id)
         .eq('user_id', uid)
+        .order('sort_order', referencedTable: 'items')
         .maybeSingle();
     if (row == null) return null;
     return (await _mapBundles([Map<String, dynamic>.from(row)])).first;
@@ -52,39 +54,16 @@ class CustomerBundleRepository {
     bool isFavorite = false,
     List<CustomerBundleItem> items = const [],
   }) async {
-    final uid = _uid;
-    final inserted = await _db
-        .from('customer_bundles')
-        .insert({
-          'user_id': uid,
-          'name': name.trim(),
-          'description': (description ?? '').trim().isEmpty
-              ? null
-              : description!.trim(),
-          'is_favorite': isFavorite,
-          'is_active': true,
-        })
-        .select()
-        .single();
-    final bundleId = inserted['id'].toString();
-    if (items.isNotEmpty) {
-      await _db
-          .from('customer_bundle_items')
-          .insert(
-            items
-                .map(
-                  (i) => {
-                    'bundle_id': bundleId,
-                    'product_id': i.productId,
-                    'quantity': i.quantity,
-                    'selected_options': i.selectedOptions,
-                    'note': i.note,
-                  },
-                )
-                .toList(),
-          );
-    }
-    return (await getBundle(bundleId))!;
+    final bundleId = await _saveBundle(
+      id: null,
+      name: name,
+      description: description,
+      isFavorite: isFavorite,
+      isActive: true,
+      items: items,
+    );
+    return (await getBundle(bundleId)) ??
+        (throw StateError('Created bundle could not be loaded'));
   }
 
   Future<CustomerBundle> updateBundle({
@@ -95,48 +74,21 @@ class CustomerBundleRepository {
     bool? isActive,
     List<CustomerBundleItem>? items,
   }) async {
-    final uid = _uid;
-    final patch = <String, dynamic>{
-      'name': name.trim(),
-      'description': (description ?? '').trim().isEmpty
-          ? null
-          : description!.trim(),
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    };
-    if (isFavorite != null) patch['is_favorite'] = isFavorite;
-    if (isActive != null) patch['is_active'] = isActive;
-    await _db
-        .from('customer_bundles')
-        .update(patch)
-        .eq('id', id)
-        .eq('user_id', uid);
-    if (items != null) {
-      await _db.from('customer_bundle_items').delete().eq('bundle_id', id);
-      if (items.isNotEmpty) {
-        await _db
-            .from('customer_bundle_items')
-            .insert(
-              items
-                  .map(
-                    (i) => {
-                      'bundle_id': id,
-                      'product_id': i.productId,
-                      'quantity': i.quantity,
-                      'selected_options': i.selectedOptions,
-                      'note': i.note,
-                    },
-                  )
-                  .toList(),
-            );
-      }
-    }
-    return (await getBundle(id))!;
+    final bundleId = await _saveBundle(
+      id: id,
+      name: name,
+      description: description,
+      isFavorite: isFavorite,
+      isActive: isActive,
+      items: items,
+    );
+    return (await getBundle(bundleId)) ??
+        (throw StateError('Updated bundle could not be loaded'));
   }
 
   Future<void> deleteBundle(String id) async {
-    final uid = _uid;
-    await _db.from('customer_bundle_items').delete().eq('bundle_id', id);
-    await _db.from('customer_bundles').delete().eq('id', id).eq('user_id', uid);
+    final _ = _uid;
+    await _db.rpc('delete_my_customer_bundle', params: {'p_bundle_id': id});
   }
 
   Future<CustomerBundle> duplicateBundle(String id) async {
@@ -151,15 +103,37 @@ class CustomerBundleRepository {
   }
 
   Future<void> markUsed(String id) async {
-    final uid = _uid;
-    await _db
-        .from('customer_bundles')
-        .update({
-          'last_used_at': DateTime.now().toUtc().toIso8601String(),
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        })
-        .eq('id', id)
-        .eq('user_id', uid);
+    final _ = _uid;
+    await _db.rpc('mark_my_customer_bundle_used', params: {'p_bundle_id': id});
+  }
+
+  Future<String> _saveBundle({
+    required String? id,
+    required String name,
+    required String? description,
+    required bool? isFavorite,
+    required bool? isActive,
+    required List<CustomerBundleItem>? items,
+  }) async {
+    final _ = _uid;
+    final result = await _db.rpc(
+      'save_my_customer_bundle',
+      params: {
+        'p_bundle_id': id,
+        'p_name': name.trim(),
+        'p_description': (description ?? '').trim().isEmpty
+            ? null
+            : description!.trim(),
+        'p_is_favorite': isFavorite,
+        'p_is_active': isActive,
+        'p_replace_items': items != null,
+        'p_items': items?.map((item) => item.toInsertJson()).toList(),
+      },
+    );
+    if (result is! String || result.isEmpty) {
+      throw const FormatException('Bundle save returned no identifier');
+    }
+    return result;
   }
 
   Future<List<CustomerBundle>> _mapBundles(Iterable<Map> rows) async {

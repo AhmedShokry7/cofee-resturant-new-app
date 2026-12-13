@@ -29,6 +29,7 @@ import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
 import 'package:new_coffee/features/payment/data/model/card_brand.dart';
 import 'package:new_coffee/features/payment/presentation/formatters/card_input_formatters.dart';
 import 'package:new_coffee/features/payment/presentation/views/widgets/card_preview.dart';
+import 'package:new_coffee/features/payment/presentation/views/widgets/saved_card_payment_notice.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -112,6 +113,8 @@ class _CardPaymentPageState extends State<CardPaymentPage>
   /// app comes back from it, so this is what tells the resume handler that
   /// there is something to verify.
   bool _redirectLaunched = false;
+  bool _redirectLaunchInProgress = false;
+  bool _redirectLaunchFailed = false;
   bool _saveCardForFuture = false;
   bool _finished = false;
 
@@ -199,12 +202,31 @@ class _CardPaymentPageState extends State<CardPaymentPage>
   }
 
   Future<void> _launch3DS(String url) async {
+    if (_redirectLaunchInProgress || _redirectLaunched) return;
     final uri = PaymentRedirectPolicy.parseMoyasarTransaction(url);
-    if (uri == null) return;
-    _redirectLaunched = true;
+    if (uri == null) {
+      if (!mounted) return;
+      setState(() => _redirectLaunchFailed = true);
+      _showMessage(S.paymentRetryLater);
+      return;
+    }
+    setState(() {
+      _redirectLaunchInProgress = true;
+      _redirectLaunchFailed = false;
+    });
+    var launched = false;
     try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {}
+      launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // Keep the existing charge recoverable when the platform cannot launch.
+    }
+    if (!mounted) return;
+    setState(() {
+      _redirectLaunchInProgress = false;
+      _redirectLaunched = launched;
+      _redirectLaunchFailed = !launched;
+    });
+    if (!launched) _showMessage(S.paymentRetryLater);
   }
 
   /// Verifies the charge after the customer came back from the bank.
@@ -299,6 +321,7 @@ class _CardPaymentPageState extends State<CardPaymentPage>
         onSaveCardChanged: (value) =>
             setState(() => _saveCardForFuture = value),
         on3DSLaunch: _launch3DS,
+        redirectLaunchFailed: _redirectLaunchFailed,
         onMoyasarResult: _handleMoyasarResult,
         onRetryVerification: _verifySavedCardAfterCreate,
         onVerified: _finish,
@@ -343,6 +366,7 @@ class _CardPaymentView extends StatelessWidget {
     required this.saveCard,
     required this.onSaveCardChanged,
     required this.on3DSLaunch,
+    required this.redirectLaunchFailed,
     required this.onMoyasarResult,
     required this.paymentMethod,
     required this.onRetryVerification,
@@ -353,6 +377,7 @@ class _CardPaymentView extends StatelessWidget {
   final VoidCallback onRetryVerification;
   final VoidCallback onVerified;
   final Function(String) on3DSLaunch;
+  final bool redirectLaunchFailed;
   final Function(dynamic) onMoyasarResult;
 
   /// A stored card is charged without the card form: there is nothing for the
@@ -398,7 +423,11 @@ class _CardPaymentView extends StatelessWidget {
                 ),
               Expanded(
                 child: chargesSavedCard
-                    ? _SavedCardPaymentNotice(state: state)
+                    ? SavedCardPaymentNotice(
+                        state: state,
+                        redirectLaunchFailed: redirectLaunchFailed,
+                        onRetry3DS: on3DSLaunch,
+                      )
                     : MoyasarCheckoutConfig.isConfigured
                     ? _buildMoyasarForm(
                         context,
@@ -1275,45 +1304,6 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
         ),
         const SizedBox(height: AppSpacing.px10),
       ],
-    );
-  }
-}
-
-/// What the customer sees while a stored card is being charged.
-class _SavedCardPaymentNotice extends StatelessWidget {
-  const _SavedCardPaymentNotice({required this.state});
-
-  final CardPaymentState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final waiting =
-        state.isBusy ||
-        state.status == CardPaymentStatus.chargeCreated ||
-        state.status == CardPaymentStatus.paymentPending;
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (waiting)
-              const CircularProgressIndicator()
-            else
-              Icon(
-                AppIcons.creditCard,
-                size: AppSpacing.xxxl,
-                color: AppColor.primaryColor,
-              ),
-            SizedBox(height: AppSpacing.md),
-            Text(
-              waiting ? S.paymentProcessing : S.payment,
-              style: AppFonts.base(context).copyWith(color: AppColor.greyColor),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

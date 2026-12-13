@@ -59,12 +59,6 @@ class _FakeRepository implements OrdersRepository, ReviewRepository {
   }) async => const [];
 
   @override
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  }) async {}
-
-  @override
   Future<PlacedOrder> placeOrder({
     required String branchId,
     required List<PlaceOrderLine> lines,
@@ -90,12 +84,6 @@ class _ReadOnlyRepository implements OrdersRepository {
     OrderStatus? status,
     int limit = 100,
   }) async => const [];
-
-  @override
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  }) async {}
 
   @override
   Future<PlacedOrder> placeOrder({

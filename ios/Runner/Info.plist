@@ -40,7 +40,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>We use your location to show weather-based coffee recommendations.</string>
+	<string>We use your location for weather-based recommendations and when you choose a delivery address or nearby-branch feature. You can also search or choose a spot manually.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>We use your photo library so you can choose a profile picture.</string>
 	<key>NSCameraUsageDescription</key>

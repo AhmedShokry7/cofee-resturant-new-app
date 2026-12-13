@@ -42,12 +42,6 @@ class _FakeOrdersRepository implements OrdersRepository {
   }
 
   @override
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  }) => throw UnimplementedError();
-
-  @override
   Future<PlacedOrder> placeOrder({
     required String branchId,
     required List<PlaceOrderLine> lines,

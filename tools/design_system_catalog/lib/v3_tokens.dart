@@ -169,10 +169,14 @@ abstract final class CatalogContrast {
         : math.pow((c + .055) / 1.055, 2.4).toDouble();
   }
 
+  static int _red(Color color) => (color.toARGB32() >> 16) & 0xff;
+  static int _green(Color color) => (color.toARGB32() >> 8) & 0xff;
+  static int _blue(Color color) => color.toARGB32() & 0xff;
+
   static double luminance(Color color) =>
-      .2126 * _channel(color.red) +
-      .7152 * _channel(color.green) +
-      .0722 * _channel(color.blue);
+      .2126 * _channel(_red(color)) +
+      .7152 * _channel(_green(color)) +
+      .0722 * _channel(_blue(color));
 
   static double ratio(Color foreground, Color background) {
     final a = luminance(foreground), b = luminance(background);
@@ -182,9 +186,9 @@ abstract final class CatalogContrast {
   static Color composite(Color foreground, Color background, double alpha) =>
       Color.fromARGB(
         255,
-        (foreground.red * alpha + background.red * (1 - alpha)).round(),
-        (foreground.green * alpha + background.green * (1 - alpha)).round(),
-        (foreground.blue * alpha + background.blue * (1 - alpha)).round(),
+        (_red(foreground) * alpha + _red(background) * (1 - alpha)).round(),
+        (_green(foreground) * alpha + _green(background) * (1 - alpha)).round(),
+        (_blue(foreground) * alpha + _blue(background) * (1 - alpha)).round(),
       );
 }
 
@@ -246,18 +250,28 @@ List<ContrastPair> contrastPairs(CatalogTokens t) {
   if (t.side == CatalogSide.current) {
     final inputText = Color.lerp(t.border, const Color(0xff000000), .35)!;
     for (final bg in [t.canvas, t.surface]) {
-      out.add(ContrastPair(
-        'published inputTextColor interpolation · field', inputText, bg, 4.5,
-        source: 'current app border-to-black interpolation',
-      ));
+      out.add(
+        ContrastPair(
+          'published inputTextColor interpolation · field',
+          inputText,
+          bg,
+          4.5,
+          source: 'current app border-to-black interpolation',
+        ),
+      );
     }
     if (!t.isDark) {
       const disabledText = Color(0xff667085);
       for (final bg in [t.canvas, t.surface, t.disabled]) {
-        out.add(ContrastPair(
-          'published disabled override · surface', disabledText, bg, 4.5,
-          source: 'public app_settings disabled role',
-        ));
+        out.add(
+          ContrastPair(
+            'published disabled override · surface',
+            disabledText,
+            bg,
+            4.5,
+            source: 'public app_settings disabled role',
+          ),
+        );
       }
     }
   }

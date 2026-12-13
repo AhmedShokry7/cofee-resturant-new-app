@@ -9,6 +9,7 @@ import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/addresses/presentation/views/addresses_page.dart';
 import 'package:new_coffee/features/product_subscriptions/data/repositories/product_subscription_repository.dart';
+import 'package:new_coffee/shared/utils/idempotency_key.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
@@ -25,6 +26,7 @@ class ProductSubscriptionFormPage extends StatefulWidget {
 class _ProductSubscriptionFormPageState
     extends State<ProductSubscriptionFormPage> {
   final _name = TextEditingController();
+  final _idempotencyKey = IdempotencyKey.create();
   String _frequency = 'weekly';
   int _intervalValue = 1;
   DateTime _startDate = DateTime.now().add(const Duration(days: 1));
@@ -145,7 +147,7 @@ class _ProductSubscriptionFormPageState
         'items': _quantities.entries
             .map((entry) => {'product_id': entry.key, 'quantity': entry.value})
             .toList(),
-      });
+      }, idempotencyKey: _idempotencyKey);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(S.createSubscription)));

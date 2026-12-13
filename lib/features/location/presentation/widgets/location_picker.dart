@@ -13,6 +13,7 @@ import 'package:new_coffee/shared/widgets/drawn_underline_text.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/location/data/model/location_failure.dart';
+import 'package:new_coffee/features/location/data/services/location_permission_service.dart';
 import 'package:new_coffee/features/location/data/model/place_suggestion.dart';
 import 'package:new_coffee/features/location/data/repositories/place_search_repository.dart';
 import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
@@ -441,14 +442,7 @@ class _LocationPickerState extends State<LocationPicker> {
     }
   }
 
-  Future<bool> _hasPermission() async {
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-    return permission == LocationPermission.whileInUse ||
-        permission == LocationPermission.always;
-  }
+  Future<bool> _hasPermission() => LocationPermissionService.hasPermission();
 
   Future<({Position? position, LocationFailure? failure})>
   _devicePosition() async {
@@ -456,10 +450,7 @@ class _LocationPickerState extends State<LocationPicker> {
       if (!await Geolocator.isLocationServiceEnabled()) {
         return (position: null, failure: LocationFailure.servicesDisabled);
       }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
+      final permission = await LocationPermissionService.requestForUserIntent();
       if (permission == LocationPermission.deniedForever) {
         return (
           position: null,

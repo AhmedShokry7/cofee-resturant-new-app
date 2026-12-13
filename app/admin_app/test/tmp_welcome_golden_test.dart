@@ -120,6 +120,7 @@ void main() {
 
     final cubit = VisualEditorCubit(repository: _Repo(document));
     await cubit.initialize();
+    addTearDown(cubit.close);
     cubit.loadPage('welcome');
 
     tester.view.physicalSize = const Size(1600, 1000);

@@ -51,6 +51,24 @@ begin
         and kind='unmatched_payment') <> 1 then
     raise exception 'duplicate issue inserted';
   end if;
+  update payments.moyasar_settlements set settlement_count=2
+    where id=(v_settlement->>'id')::uuid;
+  v_result := public.finalize_moyasar_settlement((v_settlement->>'id')::uuid);
+  if v_result->>'status' <> 'discrepancy' or
+      not exists(select 1 from payments.moyasar_settlement_issues
+        where settlement_id=(v_settlement->>'id')::uuid
+          and kind='settlement_count_mismatch' and resolved_at is null
+          and expected_minor=2 and observed_minor=1) then
+    raise exception 'provider transaction count mismatch was not reported';
+  end if;
+  update payments.moyasar_settlements set settlement_count=1
+    where id=(v_settlement->>'id')::uuid;
+  perform public.finalize_moyasar_settlement((v_settlement->>'id')::uuid);
+  if exists(select 1 from payments.moyasar_settlement_issues
+      where settlement_id=(v_settlement->>'id')::uuid
+        and kind='settlement_count_mismatch' and resolved_at is null) then
+    raise exception 'resolved settlement count mismatch remained open';
+  end if;
   if (select next_page from payments.moyasar_settlements
       where id=(v_settlement->>'id')::uuid) <> 2 then
     raise exception 'settlement cursor not durable';

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 Future<bool?> chooseSubscriptionRenewal(
   BuildContext context,
@@ -22,11 +23,11 @@ Future<bool?> chooseSubscriptionRenewal(
           onChanged: (value) => setState(() => enabled = value),
         ),
         actions: [
-          TextButton(
+          CustomTextButton(
             onPressed: () => Navigator.of(dialogContext).pop(null),
             child: Text(S.cancel),
           ),
-          FilledButton(
+          CustomFilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(enabled),
             child: Text(S.continueToPayment),
           ),

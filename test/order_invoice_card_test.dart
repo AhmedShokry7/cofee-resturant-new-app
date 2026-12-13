@@ -135,8 +135,8 @@ void main() {
     expect(find.text('INV-100'), findsOneWidget);
     expect(find.text(S.taxableAmount), findsOneWidget);
     expect(find.text(S.vat), findsOneWidget);
-    expect(find.text('100.00'), findsOneWidget);
-    expect(find.text('15.00'), findsOneWidget);
+    expect(find.text('100'), findsOneWidget);
+    expect(find.text('15'), findsOneWidget);
     await tester.tap(find.text(S.downloadInvoice));
     await tester.pumpAndSettle();
     expect(opened?.scheme, 'https');

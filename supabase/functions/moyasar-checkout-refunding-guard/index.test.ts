@@ -7,7 +7,12 @@ const savedCardId = "d7fc1e70-d080-4eb7-9570-9d6e5a267b9e";
 const paymentId = "a6fc1e70-d080-4eb7-9570-9d6e5a267b9e";
 
 async function runGuard(kind: "prepare" | "saved_card") {
-  const envNames = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "MOYASAR_MODE"];
+  const envNames = [
+    "SUPABASE_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "MOYASAR_MODE",
+    "MOYASAR_SECRET_KEY",
+  ];
   const oldEnv = new Map(envNames.map((name) => [name, Deno.env.get(name)]));
   const oldFetch = globalThis.fetch;
   const calls: Array<{ pathname: string; hostname: string; method: string }> =
@@ -15,6 +20,7 @@ async function runGuard(kind: "prepare" | "saved_card") {
   Deno.env.set("SUPABASE_URL", "https://project.test");
   Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-test-key");
   Deno.env.set("MOYASAR_MODE", "sandbox");
+  Deno.env.set("MOYASAR_SECRET_KEY", "sk_test_synthetic");
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
     calls.push({
@@ -35,7 +41,11 @@ async function runGuard(kind: "prepare" | "saved_card") {
       }]);
     }
     if (url.pathname === "/rest/v1/rpc/quote_checkout") {
-      return Response.json([{ grand_total: 10, currency_code: "SAR", cart_revision: 1 }]);
+      return Response.json([{
+        grand_total: 10,
+        currency_code: "SAR",
+        cart_revision: 1,
+      }]);
     }
     if (url.pathname === "/rest/v1/payment_methods") {
       return Response.json([{

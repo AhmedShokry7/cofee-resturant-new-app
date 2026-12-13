@@ -441,29 +441,71 @@ class _HeaderBeanPainter extends CustomPainter {
       ..strokeWidth = 1.4;
     final branch = Path()
       ..moveTo(size.width * 0.08, size.height * 0.90)
-      ..cubicTo(size.width * 0.36, size.height * 0.68, size.width * 0.63,
-          size.height * 0.38, size.width * 0.94, size.height * 0.08);
+      ..cubicTo(
+        size.width * 0.36,
+        size.height * 0.68,
+        size.width * 0.63,
+        size.height * 0.38,
+        size.width * 0.94,
+        size.height * 0.08,
+      );
     final leafPaths = <Path>[
       Path()
         ..moveTo(size.width * 0.30, size.height * 0.72)
-        ..cubicTo(size.width * 0.09, size.height * 0.68, size.width * 0.08,
-            size.height * 0.55, size.width * 0.38, size.height * 0.58)
-        ..cubicTo(size.width * 0.37, size.height * 0.65, size.width * 0.34,
-            size.height * 0.69, size.width * 0.30, size.height * 0.72)
+        ..cubicTo(
+          size.width * 0.09,
+          size.height * 0.68,
+          size.width * 0.08,
+          size.height * 0.55,
+          size.width * 0.38,
+          size.height * 0.58,
+        )
+        ..cubicTo(
+          size.width * 0.37,
+          size.height * 0.65,
+          size.width * 0.34,
+          size.height * 0.69,
+          size.width * 0.30,
+          size.height * 0.72,
+        )
         ..close(),
       Path()
         ..moveTo(size.width * 0.56, size.height * 0.47)
-        ..cubicTo(size.width * 0.53, size.height * 0.27, size.width * 0.67,
-            size.height * 0.18, size.width * 0.82, size.height * 0.23)
-        ..cubicTo(size.width * 0.77, size.height * 0.36, size.width * 0.68,
-            size.height * 0.44, size.width * 0.56, size.height * 0.47)
+        ..cubicTo(
+          size.width * 0.53,
+          size.height * 0.27,
+          size.width * 0.67,
+          size.height * 0.18,
+          size.width * 0.82,
+          size.height * 0.23,
+        )
+        ..cubicTo(
+          size.width * 0.77,
+          size.height * 0.36,
+          size.width * 0.68,
+          size.height * 0.44,
+          size.width * 0.56,
+          size.height * 0.47,
+        )
         ..close(),
       Path()
         ..moveTo(size.width * 0.72, size.height * 0.30)
-        ..cubicTo(size.width * 0.72, size.height * 0.12, size.width * 0.85,
-            size.height * 0.04, size.width * 0.98, size.height * 0.07)
-        ..cubicTo(size.width * 0.93, size.height * 0.19, size.width * 0.84,
-            size.height * 0.27, size.width * 0.72, size.height * 0.30)
+        ..cubicTo(
+          size.width * 0.72,
+          size.height * 0.12,
+          size.width * 0.85,
+          size.height * 0.04,
+          size.width * 0.98,
+          size.height * 0.07,
+        )
+        ..cubicTo(
+          size.width * 0.93,
+          size.height * 0.19,
+          size.width * 0.84,
+          size.height * 0.27,
+          size.width * 0.72,
+          size.height * 0.30,
+        )
         ..close(),
     ];
     canvas.drawPath(branch, outline);
@@ -483,8 +525,8 @@ class _HeaderCoffeeMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 28,
-    height: 9,
+    width: AppSpacing.paymentSectionGap,
+    height: AppSpacing.iconLabelGap,
     child: CustomPaint(
       painter: _CoffeeMarkPainter(
         color: AppColor.whiteColor.withValues(alpha: 0.10),

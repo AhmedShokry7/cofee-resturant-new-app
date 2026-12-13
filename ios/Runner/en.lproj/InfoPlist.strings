@@ -1,2 +1,6 @@
 "CFBundleDisplayName" = "Ghem & Sohob";
 "CFBundleName" = "Ghem & Sohob";
+
+"NSLocationWhenInUseUsageDescription" = "We use your location for weather-based recommendations and when you choose a delivery address or nearby-branch feature. You can also search or choose a spot manually.";
+"NSPhotoLibraryUsageDescription" = "We access your photo library only when you choose a profile picture.";
+"NSCameraUsageDescription" = "We use the camera only when you choose to take a profile picture.";

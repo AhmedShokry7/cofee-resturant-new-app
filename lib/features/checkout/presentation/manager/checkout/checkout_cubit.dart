@@ -49,6 +49,16 @@ Future<_CheckoutLoadValue<T>> _loadCheckoutValue<T>(
   }
 }
 
+PaymentMethodModel? _defaultPaymentMethod(List<PaymentMethodModel> methods) {
+  for (final method in methods) {
+    if (method.isOnline && method.isAvailableOnThisDevice) return method;
+  }
+  for (final method in methods) {
+    if (method.isAvailableOnThisDevice) return method;
+  }
+  return null;
+}
+
 class CheckoutCubit extends Cubit<CheckoutState> {
   static const _quoteFailureMarker = 'failed';
 
@@ -188,6 +198,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   String? _pendingOrderIdempotencyKey;
   String? _loadedAttemptUserId;
   bool _orderSubmissionInProgress = false;
+  bool _paymentSelectionLocked = false;
   String? _subscriptionRunId;
   int _quoteGeneration = 0;
   String? _requestedQuoteSignature;
@@ -358,6 +369,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     final couponResult = results[2] as _CheckoutLoadValue<List<CouponModel>>;
     final addresses = addressResult.value ?? const <AddressModel>[];
     final paymentMethods = methodResult.value ?? const <PaymentMethodModel>[];
+    final defaultPaymentMethod = _defaultPaymentMethod(paymentMethods);
     final coupons = couponResult.value ?? const <CouponModel>[];
     final failures = [
       addressResult,
@@ -376,13 +388,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
                 (address) => address.isDefault,
                 orElse: () => addresses.first,
               ),
-        selectedPaymentMethod: paymentMethods.isEmpty
-            ? null
-            : paymentMethods.firstWhere(
-                (method) => method.isOnline,
-                orElse: () => paymentMethods.last,
-              ),
-        clearSelectedPaymentMethod: paymentMethods.isEmpty,
+        selectedPaymentMethod: defaultPaymentMethod,
+        clearSelectedPaymentMethod: defaultPaymentMethod == null,
         isLoading: false,
         error: failures.isEmpty ? null : AppCopy.couldNotLoadCheckout,
         clearError: failures.isEmpty,
@@ -671,13 +678,14 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// before. Setting a card means the checkout charges it directly, so a
   /// customer who saved a card is never asked to type it again.
   void selectSavedCard(SavedCardModel? card) {
+    if (_paymentSelectionLocked) return;
     if (card == null) {
       emit(state.copyWith(clearSelectedSavedCard: true));
       return;
     }
     final code = card.brand == CardBrand.mada ? 'mada' : 'card';
     final method = state.paymentMethods.where((item) => item.code == code);
-    if (method.isEmpty) return;
+    if (method.isEmpty || !method.first.isAvailableOnThisDevice) return;
     emit(
       state.copyWith(
         selectedSavedCard: card,
@@ -849,6 +857,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   }
 
   void selectPaymentMethod(PaymentMethodModel method) {
+    if (_paymentSelectionLocked || !method.isAvailableOnThisDevice) return;
     // Tapping a payment option means a new payment through that option.
     // A saved card must be charged only when its own row was selected.
     emit(
@@ -857,6 +866,14 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         clearSelectedSavedCard: true,
       ),
     );
+  }
+
+  void lockPaymentSelectionForConfirmation() {
+    _paymentSelectionLocked = true;
+  }
+
+  void releasePaymentSelectionConfirmation() {
+    _paymentSelectionLocked = false;
   }
 
   /// Validates a coupon code against the server for the current [items].
@@ -1256,6 +1273,12 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   Future<Map<String, dynamic>> createMoyasarCheckoutDraft(
     List<CartItem> items,
   ) async {
+    final paymentMethod = state.selectedPaymentMethod;
+    if (paymentMethod == null ||
+        !paymentMethod.isOnline ||
+        !paymentMethod.isAvailableOnThisDevice) {
+      throw StateError('The selected payment method is unavailable.');
+    }
     final branch = branchId?.trim() ?? '';
     final quote = state.checkoutQuote;
     if (branch.isEmpty || items.isEmpty || _currentOrderUserId == null) {

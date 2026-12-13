@@ -236,6 +236,24 @@ void main() {
         }).chosen,
         isTrue,
       );
+      expect(
+        NotificationPreferences.fromJson({
+          'push_enabled': false,
+          'updated_at': '2026-11-01T10:00:00+00:00',
+          'push_choice_set': false,
+        }).chosen,
+        isFalse,
+        reason: 'an email-only preference change is not a push decision',
+      );
+      expect(
+        NotificationPreferences.fromJson({
+          'push_enabled': false,
+          'updated_at': null,
+          'push_choice_set': true,
+        }).chosen,
+        isTrue,
+        reason: 'the explicit server choice is authoritative',
+      );
     });
 
     test('a customer who has never chosen keeps the switch off', () async {

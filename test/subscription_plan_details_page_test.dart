@@ -55,6 +55,7 @@ class _FakeRepository implements SubscriptionRepository {
   @override
   Future<CustomerSubscription> subscribe({
     required String planId,
+    required bool autoRenew,
     required String idempotencyKey,
   }) async {
     subscribeCalls++;
@@ -62,7 +63,11 @@ class _FakeRepository implements SubscriptionRepository {
     if (gate != null) return gate.future;
     final error = subscribeError;
     if (error != null) throw error;
-    return CustomerSubscription(id: 'sub-$subscribeCalls', planId: planId);
+    return CustomerSubscription(
+      id: 'sub-$subscribeCalls',
+      planId: planId,
+      autoRenew: autoRenew,
+    );
   }
 
   @override
@@ -152,7 +157,10 @@ void main() {
       find.text('${S.priceLabel}: ${Formatters.price(149, 'SAR')}'),
       findsOneWidget,
     );
-    expect(find.text('${S.durationLabel}: ${S.daysCount(30)}'), findsOneWidget);
+    expect(
+      find.text('${S.durationLabel}: ${_plan.durationLabel}'),
+      findsOneWidget,
+    );
     expect(find.text('${S.cupsPerCycle}: ${S.cupsCount(60)}'), findsOneWidget);
     expect(
       find.text('${S.renewalLabel}: ${S.renewalAutomatic}'),

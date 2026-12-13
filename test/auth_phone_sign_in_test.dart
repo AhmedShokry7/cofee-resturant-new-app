@@ -41,7 +41,7 @@ import 'package:new_coffee/shared/widgets/custom_btn.dart';
 /// (`phone_provider_disabled`, `otp_disabled`, `otp_expired` were measured
 /// against it on 2026-11-02) and the ones the provider documents for SMS.
 
-const _profileCacheKey = 'cached_profile_v1';
+const _profileCacheKey = 'cached_profile_v2';
 const _uid = '7d000000-0000-4000-8000-000000000003';
 const _e164 = '+966501234567';
 

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/favorites/data/repositories/favorite_repository.dart';
@@ -210,7 +211,7 @@ void main() {
       expect(cardShape('cart-product').borderRadius, BorderRadius.circular(24));
       expect(
         cardShape('catalog-product').borderRadius,
-        BorderRadius.circular(16),
+        BorderRadius.circular(AppRadius.r18),
       );
       expect(tester.takeException(), isNull);
     },

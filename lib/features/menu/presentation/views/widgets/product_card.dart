@@ -258,7 +258,7 @@ class ProductCard extends StatelessWidget {
                             SizedBox(width: AppSpacing.xs),
                             AnimatedAddToCartIconButton(
                               size: AppDimensions.addToCartButtonCard,
-                              tapTargetSize: AppDimensions.tapTargetMin,
+                              tapTargetSize: AppDimensions.tapTargetPreferred,
                               onAdd: () async =>
                                   context.read<CartCubit>().add(product),
                             ),

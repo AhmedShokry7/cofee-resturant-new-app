@@ -85,10 +85,8 @@ Future<bool> _openWebAddress(BannerModel banner) async {
   final uri = _webAddress(banner.targetUrl);
   if (uri == null) return false;
   try {
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-      return true;
-    }
+    if (!await canLaunchUrl(uri)) return false;
+    return await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (_) {
     // Nothing on screen depends on the browser having opened.
   }

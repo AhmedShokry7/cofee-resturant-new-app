@@ -1118,19 +1118,23 @@ class _V3ComponentGalleryState extends State<V3ComponentGallery> {
         contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading,
       ),
-      RadioListTile<bool>(
-        value: true,
+      RadioGroup<bool>(
         groupValue: _radio,
-        onChanged: (v) => setState(() => _radio = v ?? false),
-        title: Text(widget.arabic ? 'توصيل للمنزل' : 'Home delivery'),
-        contentPadding: EdgeInsets.zero,
-      ),
-      RadioListTile<bool>(
-        value: false,
-        groupValue: _radio,
-        onChanged: (v) => setState(() => _radio = v ?? false),
-        title: Text(widget.arabic ? 'استلام من الفرع' : 'Pickup'),
-        contentPadding: EdgeInsets.zero,
+        onChanged: (value) => setState(() => _radio = value ?? false),
+        child: Column(
+          children: [
+            RadioListTile<bool>(
+              value: true,
+              title: Text(widget.arabic ? 'توصيل للمنزل' : 'Home delivery'),
+              contentPadding: EdgeInsets.zero,
+            ),
+            RadioListTile<bool>(
+              value: false,
+              title: Text(widget.arabic ? 'استلام من الفرع' : 'Pickup'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ],
+        ),
       ),
       SwitchListTile(
         value: _switch,

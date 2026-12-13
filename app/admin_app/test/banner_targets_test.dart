@@ -70,13 +70,15 @@ void main() {
     expect(find.text('تصنيفات كاملة (اختياري)'), findsNothing);
   });
 
-  testWidgets('معاينة صورة البانر كبيرة وأزرارها صغيرة', (tester) async {
+  testWidgets('معاينة الصورة تحافظ على هدف لمس يسهل الوصول إليه', (
+    tester,
+  ) async {
     await _pumpDialog(tester, _CatalogFake());
 
     expect(tester.getSize(find.byType(ClipRRect).first).height, 220);
     final imageButtons = tester.widgetList<IconButton>(find.byType(IconButton));
-    expect(imageButtons, hasLength(2));
-    expect(tester.getSize(find.byType(IconButton).first), const Size(24, 24));
+    expect(imageButtons, hasLength(1));
+    expect(tester.getSize(find.byType(IconButton).first), const Size(48, 48));
   });
 
   testWidgets('شبكة البانرات تعرض أربع بطاقات في الصف الواسع', (tester) async {

@@ -187,6 +187,7 @@ abstract final class AppRadius {
   /// Additional measured corner radii centralized for tuning.
   static const double r18 = 18;
   static const double r22 = 22;
+  static const double r28 = 28;
   static const double r30 = 30;
 
   /// A square corner.
@@ -230,6 +231,9 @@ abstract final class AppDimensions {
 
   /// The smallest tappable edge - the accessibility floor no screen goes under.
   static const double tapTargetMin = AppSizes.px44;
+
+  /// Preferred touch edge for compact icon actions in catalog cards.
+  static const double tapTargetPreferred = AppSizes.px48;
 
   /// How far the skip control sits from the top and end edges of the window.
   static const double skipInset = AppSpacing.lg;
@@ -445,6 +449,15 @@ abstract final class AppShadows {
       color: AppColor.stcPayShadow,
       blurRadius: AppSizes.px22,
       offset: const Offset(0, AppSizes.px10),
+    ),
+  ];
+
+  /// The low, soft lift used by the floating customer navigation bar.
+  static final List<BoxShadow> floatingBottomNavigation = [
+    const BoxShadow(
+      color: Color(0x16000000),
+      blurRadius: 18,
+      offset: Offset(0, 5),
     ),
   ];
 

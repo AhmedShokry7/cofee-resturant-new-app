@@ -32,57 +32,49 @@ class ProductCardSkeleton extends StatelessWidget {
         return SizedBox(
           width: resolved,
           height: ProductCard.cardHeight,
-          child: AspectRatio(
-            // Mirrors ProductCard.cardAspectRatio (kept literal to avoid a
-            // shared -> feature import).
-            aspectRatio: ProductCard.cardAspectRatio,
-            child: Container(
-              padding: EdgeInsets.all(AppSpacing.md),
-              decoration: skeletonCardDecoration(
-                context,
-                radius: AppRadius.r16,
-              ),
-              child: Shimmer(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: ShimmerBox(
-                              borderRadius: BorderRadius.circular(
-                                AppDimensions.cardRadius,
-                              ),
+          child: Container(
+            padding: EdgeInsets.all(AppSpacing.md),
+            decoration: skeletonCardDecoration(context, radius: AppRadius.r16),
+            child: Shimmer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: ShimmerBox(
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.cardRadius,
                             ),
                           ),
-                          Positioned(
-                            top: AppSpacing.xxs,
-                            left: AppSpacing.xs,
-                            child: ShimmerCircle(size: AppSizes.px28),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: AppSpacing.sm),
-                    const ShimmerLine(widthFactor: 0.9, height: AppSizes.px15),
-                    SizedBox(height: AppSpacing.xs),
-                    const ShimmerLine(widthFactor: 0.65, height: AppSizes.px11),
-                    SizedBox(height: AppSizes.px6),
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: ShimmerLine(
-                            widthFactor: 0.8,
-                            height: AppSizes.px13,
-                          ),
                         ),
-                        SizedBox(width: AppSpacing.xs),
-                        ShimmerCircle(size: AppSizes.px36),
+                        Positioned(
+                          top: AppSpacing.xxs,
+                          left: AppSpacing.xs,
+                          child: ShimmerCircle(size: AppSizes.px28),
+                        ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  SizedBox(height: AppSpacing.sm),
+                  const ShimmerLine(widthFactor: 0.9, height: AppSizes.px15),
+                  SizedBox(height: AppSpacing.xs),
+                  const ShimmerLine(widthFactor: 0.65, height: AppSizes.px11),
+                  SizedBox(height: AppSizes.px6),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: ShimmerLine(
+                          widthFactor: 0.8,
+                          height: AppSizes.px13,
+                        ),
+                      ),
+                      SizedBox(width: AppSpacing.xs),
+                      ShimmerCircle(size: AppSizes.px36),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -93,7 +85,7 @@ class ProductCardSkeleton extends StatelessWidget {
 }
 
 /// Skeleton grid mirroring [ProductsGridView]: same outer padding, the same
-/// self-counting row, the same spacings and the same child aspect ratio, so
+/// self-counting row, the same spacings and the same fixed card height, so
 /// real cards replace skeleton cards without any layout shift.
 class ProductsGridSkeleton extends StatelessWidget {
   const ProductsGridSkeleton({super.key, this.itemCount = 6, this.padding});

@@ -213,10 +213,10 @@ void main() {
       );
       await tester.pump();
 
-      // Edge-to-edge hero: spans the whole 360pt width at 300pt height.
+      // Edge-to-edge hero matches the shared product-details image token.
       final hero = tester.getSize(find.byType(ShimmerBox).first);
       expect(hero.width, 360);
-      expect(hero.height, 300);
+      expect(hero.height, AppDimensions.productHeroHeight);
       // Title, price, quantity, description and option groups below it.
       expect(find.byType(ShimmerLine), findsWidgets);
       expect(find.byType(ShimmerBox), findsWidgets);

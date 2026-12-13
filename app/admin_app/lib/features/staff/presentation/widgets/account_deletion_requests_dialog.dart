@@ -2,15 +2,25 @@ import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
+import 'package:admin_app/features/staff/data/repositories/account_deletion_requests_repository.dart';
 
-Future<void> showAccountDeletionRequestsDialog(BuildContext context) =>
-    showDialog<void>(
-      context: context,
-      builder: (_) => const _AccountDeletionRequestsDialog(),
-    );
+Future<void> showAccountDeletionRequestsDialog(
+  BuildContext context, {
+  AccountDeletionRequestsRepository? repository,
+}) => showDialog<void>(
+  context: context,
+  builder: (_) => _AccountDeletionRequestsDialog(
+    repository:
+        repository ??
+        SupabaseAccountDeletionRequestsRepository(SupabaseService.client),
+  ),
+);
 
 class _AccountDeletionRequestsDialog extends StatefulWidget {
-  const _AccountDeletionRequestsDialog();
+  const _AccountDeletionRequestsDialog({required this.repository});
+
+  final AccountDeletionRequestsRepository repository;
+
   @override
   State<_AccountDeletionRequestsDialog> createState() =>
       _AccountDeletionRequestsDialogState();
@@ -21,24 +31,27 @@ class _AccountDeletionRequestsDialogState
   List<Map<String, dynamic>> requests = [];
   bool loading = true;
   String? error;
+  final Map<String, String> _busyActions = <String, String>{};
+  int _loadGeneration = 0;
 
   Future<void> load() async {
+    if (!mounted) return;
+    final generation = ++_loadGeneration;
     setState(() {
       loading = true;
       error = null;
     });
     try {
-      final result = await SupabaseService.client.rpc(
-        'admin_list_account_deletion_requests',
-        params: {'p_limit': 100},
-      );
-      requests = (result as List)
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
+      final nextRequests = await widget.repository.load();
+      if (!mounted || generation != _loadGeneration) return;
+      requests = nextRequests;
     } catch (_) {
+      if (!mounted || generation != _loadGeneration) return;
       error = S.couldNotLoadDashboard;
     }
-    if (mounted) setState(() => loading = false);
+    if (mounted && generation == _loadGeneration) {
+      setState(() => loading = false);
+    }
   }
 
   @override
@@ -48,14 +61,9 @@ class _AccountDeletionRequestsDialogState
   }
 
   Future<void> process(String id) async {
+    if (!_beginAction(id, 'process')) return;
     try {
-      final result = await SupabaseService.client.functions.invoke(
-        'process-account-deletion',
-        body: {'request_id': id},
-      );
-      if (result.status < 200 || result.status >= 300) {
-        throw StateError('processing failed');
-      }
+      await widget.repository.process(id);
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(S.deletionCompleted)));
@@ -67,19 +75,33 @@ class _AccountDeletionRequestsDialogState
             .showSnackBar(SnackBar(content: Text(S.deletionFailed)));
       }
       await load();
+    } finally {
+      _endAction(id);
     }
   }
 
   Future<void> reject(String id) async {
+    if (!_beginAction(id, 'reject')) return;
     try {
-      await SupabaseService.client.rpc(
-        'admin_reject_account_deletion',
-        params: {'p_id': id, 'p_note': 'Reviewed by administration'},
-      );
+      await widget.repository.reject(id);
       await load();
     } catch (_) {
       if (mounted) setState(() => error = S.pickupSaveFailed);
+    } finally {
+      _endAction(id);
     }
+  }
+
+  bool _beginAction(String id, String action) {
+    if (!mounted || _busyActions.containsKey(id)) return false;
+    _busyActions[id] = action;
+    setState(() {});
+    return true;
+  }
+
+  void _endAction(String id) {
+    if (!mounted || _busyActions.remove(id) == null) return;
+    setState(() {});
   }
 
   @override
@@ -107,13 +129,31 @@ class _AccountDeletionRequestsDialogState
                       children: [
                         IconButton(
                           tooltip: S.rejectDeletion,
-                          onPressed: () => reject('${row['id']}'),
-                          icon: const Icon(Icons.close),
+                          onPressed: _busyActions.containsKey('${row['id']}')
+                              ? null
+                              : () => reject('${row['id']}'),
+                          icon: _busyActions['${row['id']}'] == 'reject'
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.close),
                         ),
                         IconButton(
                           tooltip: S.processDeletion,
-                          onPressed: () => process('${row['id']}'),
-                          icon: const Icon(Icons.delete_forever_outlined),
+                          onPressed: _busyActions.containsKey('${row['id']}')
+                              ? null
+                              : () => process('${row['id']}'),
+                          icon: _busyActions['${row['id']}'] == 'process'
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.delete_forever_outlined),
                         ),
                       ],
                     ),

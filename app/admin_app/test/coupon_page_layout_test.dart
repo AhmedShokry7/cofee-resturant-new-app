@@ -146,10 +146,16 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('coupon-card-c1')), findsOneWidget);
+    expect(find.text('Coupon 1'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('coupon-card-c2')),
+      300,
+      scrollable: find.byType(Scrollable).at(1),
+    );
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('coupon-card-c2')), findsOneWidget);
     expect(find.byKey(const Key('coupon-row-c1')), findsNothing);
     expect(find.text(S.couponsTableCoupon), findsNothing);
-    expect(find.text('Coupon 1'), findsOneWidget);
   });
 
   testWidgets('an empty directory offers to create the first coupon', (

@@ -247,6 +247,10 @@ try {
     }
   }
   $testFiles = @(
+    'account_deletion_legacy_claim_backfill_test.sql',
+    'account_deletion_claim_lease_test.sql',
+    'customer_rpc_execute_privileges_test.sql',
+    'public_bundle_view_security_test.sql',
     'app_settings_rpc_only_access_test.sql',
     'app_design_test.sql',
     'app_design_version_history_pagination_test.sql',
@@ -292,6 +296,7 @@ try {
     'coupon_redemptions_branch_scope_test.sql',
     'admin_orders_branch_scope_test.sql',
     'customer_product_subscription_authorization_runtime_test.sql',
+    'customer_bundle_atomic_mutations_test.sql',
     'cancel_order_test.sql'
   )
   foreach ($testFile in $testFiles) {
@@ -425,6 +430,23 @@ try {
     $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
   } else {
     Add-Line "ok   Moyasar attempt reservation concurrency behavior"
+    $out | ForEach-Object { Add-Line "     $_" }
+  }
+
+  $accountDeletionConcurrencyFailed = $false
+  try {
+    $out = & (Join-Path $PSScriptRoot 'account_deletion_claim_concurrency_test.ps1') -PgBin $PgBin -WorkDir $WorkDir -Port $Port 2>&1
+    if (-not $?) { $accountDeletionConcurrencyFailed = $true }
+  } catch {
+    $accountDeletionConcurrencyFailed = $true
+    $out = @($_.Exception.Message)
+  }
+  if ($accountDeletionConcurrencyFailed) {
+    $failures++
+    Add-Line "FAIL account deletion claim concurrency behavior"
+    $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
+  } else {
+    Add-Line "ok   account deletion claim concurrency behavior"
     $out | ForEach-Object { Add-Line "     $_" }
   }
 

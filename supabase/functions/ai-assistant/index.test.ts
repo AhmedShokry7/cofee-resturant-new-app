@@ -45,6 +45,62 @@ Deno.test("provider diagnostics retain status categories without exception text"
   );
 });
 
+Deno.test("shared memory recall selects the customer-aware RPC overload", async () => {
+  const oldFetch = globalThis.fetch;
+  const oldUrl = Deno.env.get("SUPABASE_URL");
+  const oldServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  let rpcParams: Record<string, unknown> | undefined;
+  Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
+  Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "local-test-service-key");
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(
+      input instanceof Request ? input.url : input.toString(),
+    );
+    assertEquals(url.pathname, "/rest/v1/rpc/recall_learned_answer");
+    rpcParams = JSON.parse(String(init?.body));
+    return new Response(
+      JSON.stringify([{
+        answer: "Opening hours are listed in the app.",
+        provider: "fixture",
+        topic: "hours",
+        score: 1,
+      }]),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+  }) as typeof fetch;
+
+  try {
+    const response = await handleRequest(
+      new Request(
+        "http://localhost/functions/v1/ai-assistant",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            messages: [{ role: "user", content: "What are your hours?" }],
+            questionKey: "shop-hours-key",
+          }),
+        },
+      ),
+    );
+    assertEquals(response.status, 200);
+    assertEquals(rpcParams, {
+      p_question_key: "shop-hours-key",
+      p_customer: null,
+    });
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldUrl === undefined) Deno.env.delete("SUPABASE_URL");
+    else Deno.env.set("SUPABASE_URL", oldUrl);
+    if (oldServiceKey === undefined) {
+      Deno.env.delete("SUPABASE_SERVICE_ROLE_KEY");
+    } else Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", oldServiceKey);
+  }
+});
+
 Deno.test("deterministic recovery reports the correlated provider rejection", () => {
   assertEquals(
     classifyAgentRecoveryReason(

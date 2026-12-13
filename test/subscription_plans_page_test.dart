@@ -86,6 +86,7 @@ class _FakeRepository implements SubscriptionRepository {
   @override
   Future<CustomerSubscription> subscribe({
     required String planId,
+    required bool autoRenew,
     required String idempotencyKey,
   }) async {
     subscribeCalls++;
@@ -93,7 +94,11 @@ class _FakeRepository implements SubscriptionRepository {
     if (gate != null) return gate.future;
     final error = subscribeError;
     if (error != null) throw error;
-    return CustomerSubscription(id: 'sub-$subscribeCalls', planId: planId);
+    return CustomerSubscription(
+      id: 'sub-$subscribeCalls',
+      planId: planId,
+      autoRenew: autoRenew,
+    );
   }
 
   @override

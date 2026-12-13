@@ -1,10 +1,13 @@
 abstract final class MoyasarCheckoutConfig {
-  // STC Pay is a core test payment method. Keep it available for normal
-  // Flutter launches too; release/test scripts may still explicitly turn it
-  // off by passing `--dart-define=MOYASAR_STC_PAY_ENABLED=false`.
+  // Wallets stay disabled unless the build explicitly enables them and the
+  // matching Moyasar configuration is present.
   static const stcPayEnabled = bool.fromEnvironment(
     'MOYASAR_STC_PAY_ENABLED',
-    defaultValue: true,
+    defaultValue: false,
+  );
+  static const enabledPaymentMethods = String.fromEnvironment(
+    'MOYASAR_ENABLED_PAYMENT_METHODS',
+    defaultValue: 'card,mada',
   );
   static const applePayMerchantId = String.fromEnvironment(
     'MOYASAR_APPLE_PAY_MERCHANT_ID',
@@ -25,7 +28,13 @@ abstract final class MoyasarCheckoutConfig {
     'MOYASAR_PUBLISHABLE_KEY',
   );
 
-  static bool get isConfigured => enabled &&
+  static bool get isConfigured =>
+      enabled &&
       ((mode == 'sandbox' && publishableKey.startsWith('pk_test_')) ||
-       (mode == 'production' && publishableKey.startsWith('pk_live_')));
+          (mode == 'production' && publishableKey.startsWith('pk_live_')));
+
+  static bool isPaymentMethodEnabled(String code) => enabledPaymentMethods
+      .split(',')
+      .map((method) => method.trim().toLowerCase())
+      .contains(code.trim().toLowerCase());
 }

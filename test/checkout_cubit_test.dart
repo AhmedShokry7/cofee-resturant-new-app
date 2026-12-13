@@ -185,8 +185,12 @@ class _DeferredAddresses extends _FakeAddresses {
 }
 
 class _FakePaymentMethods implements PaymentMethodRepository {
+  _FakePaymentMethods([this.methods = const []]);
+
+  final List<PaymentMethodModel> methods;
+
   @override
-  Future<List<PaymentMethodModel>> activeMethods() async => const [];
+  Future<List<PaymentMethodModel>> activeMethods() async => methods;
 }
 
 class _FakeDeliveryZones implements DeliveryZoneRepository {
@@ -399,11 +403,12 @@ CheckoutCubit _cubit(
   DeliveryZoneRepository? deliveryZones,
   CouponRepository? coupons,
   _FakeAddresses? addressesRepository,
+  List<PaymentMethodModel> paymentMethods = const [],
 }) {
   return CheckoutCubit(
     coupons: coupons ?? _FakeCoupons(),
     addresses: addressesRepository ?? _FakeAddresses(addresses),
-    paymentMethods: _FakePaymentMethods(),
+    paymentMethods: _FakePaymentMethods(paymentMethods),
     deliveryZoneRepository: deliveryZones ?? _FakeDeliveryZones(zones),
     orders: orders,
     currentUserIdProvider: currentUserIdProvider ?? () => 'test-user',
@@ -435,6 +440,102 @@ ValidatedCoupon _validated(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('checkout defaults to an available method when the first online method is unsupported', () async {
+    final cubit = _cubit(
+      _FakeOrders(result: _placed()),
+      paymentMethods: const [
+        PaymentMethodModel(
+          id: 'wallet-unavailable',
+          label: 'Unavailable wallet',
+          code: 'google_pay',
+          isOnline: true,
+        ),
+        PaymentMethodModel(id: 'cash', label: 'Cash', code: 'cash'),
+      ],
+    );
+    addTearDown(cubit.close);
+
+    await cubit.stream.firstWhere((state) => !state.isLoading);
+
+    expect(cubit.state.selectedPaymentMethod?.id, 'cash');
+  });
+
+  test(
+    'checkout clears selection when every payment method is unavailable',
+    () async {
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        paymentMethods: const [
+          PaymentMethodModel(
+            id: 'wallet-unavailable',
+            label: 'Unavailable wallet',
+            code: 'google_pay',
+            isOnline: true,
+          ),
+        ],
+      );
+      addTearDown(cubit.close);
+
+      await cubit.stream.firstWhere((state) => !state.isLoading);
+
+      expect(cubit.state.selectedPaymentMethod, isNull);
+    },
+  );
+
+  test('checkout ignores attempts to select an unavailable method', () async {
+    final cash = const PaymentMethodModel(
+      id: 'cash',
+      label: 'Cash',
+      code: 'cash',
+    );
+    final unavailable = const PaymentMethodModel(
+      id: 'wallet-unavailable',
+      label: 'Unavailable wallet',
+      code: 'google_pay',
+      isOnline: true,
+    );
+    final cubit = _cubit(
+      _FakeOrders(result: _placed()),
+      paymentMethods: [unavailable, cash],
+    );
+    addTearDown(cubit.close);
+
+    await cubit.stream.firstWhere((state) => !state.isLoading);
+    cubit.selectPaymentMethod(unavailable);
+
+    expect(cubit.state.selectedPaymentMethod?.id, 'cash');
+  });
+
+  test(
+    'checkout keeps the confirmed method fixed until confirmation ends',
+    () async {
+      final cash = const PaymentMethodModel(
+        id: 'cash',
+        label: 'Cash',
+        code: 'cash',
+      );
+      final alternate = const PaymentMethodModel(
+        id: 'cash-alternate',
+        label: 'Alternate cash',
+        code: 'cash',
+      );
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        paymentMethods: [cash, alternate],
+      );
+      addTearDown(cubit.close);
+
+      await cubit.stream.firstWhere((state) => !state.isLoading);
+      cubit.lockPaymentSelectionForConfirmation();
+      cubit.selectPaymentMethod(alternate);
+      expect(cubit.state.selectedPaymentMethod?.id, 'cash');
+
+      cubit.releasePaymentSelectionConfirmation();
+      cubit.selectPaymentMethod(alternate);
+      expect(cubit.state.selectedPaymentMethod?.id, 'cash-alternate');
+    },
+  );
 
   test('a stale checkout load cannot replace the newest addresses', () async {
     final addresses = _DeferredAddresses();

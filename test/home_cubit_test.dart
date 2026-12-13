@@ -1,10 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 import 'package:new_coffee/features/home/data/model/banner_model.dart';
 import 'package:new_coffee/features/home/presentation/manager/home/home_cubit.dart';
+import 'package:new_coffee/features/home/presentation/views/banner_opener.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 
 import 'support/mock_product_repository.dart';
@@ -40,6 +44,51 @@ void main() {
     expect(state.bundles, isNotEmpty);
     expect(state.error, isNull);
     await cubit.close();
+  });
+
+  testWidgets('a refused banner URL launch invokes its fallback', (
+    tester,
+  ) async {
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'canLaunch') return true;
+          if (call.method == 'launch') return false;
+          fail('Unexpected URL launcher call: ${call.method}');
+        });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    final cubit = HomeCubit(repository: MockProductRepository());
+    addTearDown(cubit.close);
+    var fallbacks = 0;
+    const banner = BannerModel(
+      id: 'banner-1',
+      image: 'fixture.png',
+      target: BannerTarget.url,
+      targetUrl: 'https://example.com/promotion',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider.value(
+          value: cubit,
+          child: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  openBanner(context, banner, fallback: () => fallbacks++),
+              child: const Text('Open promotion'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open promotion'));
+    await tester.pumpAndSettle();
+
+    expect(fallbacks, 1);
   });
 
   test('a failing banners source degrades instead of blanking home', () async {

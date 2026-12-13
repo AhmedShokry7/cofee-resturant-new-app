@@ -26,12 +26,11 @@ class DbImage extends StatelessWidget {
     this.memCacheHeight,
     this.borderRadius,
     this.iconSize = 24,
-    this.respectFit = false,
+    this.respectFit = true,
   }) : fit = respectFit ? fit : BoxFit.fill;
 
-  /// Honors the caller's [fit] instead of the app-wide fill — for the few
-  /// tiles (home category circles) whose picture must stay whole and
-  /// undistorted inside a fixed shape rather than stretch to its edges.
+  /// Honors the caller's [fit]. Set to false only for legacy callers that
+  /// intentionally require the app-wide fill behavior.
   final bool respectFit;
 
   /// Raw value from the database column. May be a URL, an asset path, or
@@ -52,8 +51,17 @@ class DbImage extends StatelessWidget {
   final BorderRadiusGeometry? borderRadius;
   final double iconSize;
 
-  /// App-wide image presentation fills its allocated bounds.
-  static BoxFit fitFromName(String? name) => BoxFit.fill;
+  /// Resolves persisted image presentation names and falls back safely.
+  static BoxFit fitFromName(String? name) => switch (name?.trim()) {
+    'fill' => BoxFit.fill,
+    'contain' => BoxFit.contain,
+    'cover' => BoxFit.cover,
+    'fitWidth' => BoxFit.fitWidth,
+    'fitHeight' => BoxFit.fitHeight,
+    'none' => BoxFit.none,
+    'scaleDown' => BoxFit.scaleDown,
+    _ => BoxFit.fill,
+  };
 
   /// The places a picture can sit in its space, with the names the database
   /// uses.

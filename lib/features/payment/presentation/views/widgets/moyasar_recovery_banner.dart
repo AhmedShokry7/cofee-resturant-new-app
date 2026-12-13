@@ -27,7 +27,8 @@ class _MoyasarRecoveryBannerState extends State<MoyasarRecoveryBanner>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _repository = widget.repository ??
+    _repository =
+        widget.repository ??
         (SupabaseService.isReady ? MoyasarRecoveryRepository() : null);
     _reload();
   }
@@ -44,7 +45,8 @@ class _MoyasarRecoveryBannerState extends State<MoyasarRecoveryBanner>
   }
 
   void _reload() {
-    _recovery = _repository?.recover() ??
+    _recovery =
+        _repository?.recover() ??
         Future.value(const <MoyasarRecoverableAttempt>[]);
   }
 
@@ -62,10 +64,15 @@ class _MoyasarRecoveryBannerState extends State<MoyasarRecoveryBanner>
         }
         final attempts = snapshot.data ?? const <MoyasarRecoverableAttempt>[];
         final unresolved = attempts.where((item) => item.isUnresolved).toList();
-        final recovered = attempts.where((item) => item.status == 'finalized').toList();
-        final redirect = unresolved.isEmpty ? null : PaymentRedirectPolicy
-            .parseMoyasarTransaction(_repository?.transactionUrlFor(
-                unresolved.first.paymentId) ?? '');
+        final recovered = attempts
+            .where((item) => item.status == 'finalized')
+            .toList();
+        final redirect = unresolved.isEmpty
+            ? null
+            : PaymentRedirectPolicy.parseMoyasarTransaction(
+                _repository?.transactionUrlFor(unresolved.first.paymentId) ??
+                    '',
+              );
         if (unresolved.isEmpty && recovered.isEmpty && !snapshot.hasError) {
           return const SizedBox.shrink();
         }
@@ -79,20 +86,31 @@ class _MoyasarRecoveryBannerState extends State<MoyasarRecoveryBanner>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(snapshot.hasError
-                  ? S.paymentRecoveryUnavailable
-                  : unresolved.isNotEmpty
-                  ? S.paymentRecoveryPending
-                  : S.paymentRecoveryCompleted),
+              Text(
+                snapshot.hasError
+                    ? S.paymentRecoveryUnavailable
+                    : unresolved.isNotEmpty
+                    ? S.paymentRecoveryPending
+                    : S.paymentRecoveryCompleted,
+              ),
               if (unresolved.isNotEmpty)
                 SelectableText(unresolved.first.paymentId),
               if (redirect != null)
                 CustomTextButton(
                   onPressed: () async {
+                    var opened = false;
                     try {
-                      await launchUrl(redirect, mode: LaunchMode.externalApplication);
+                      opened = await launchUrl(
+                        redirect,
+                        mode: LaunchMode.externalApplication,
+                      );
                     } catch (_) {
-                      if (mounted) setState(_reload);
+                      // Keep the unresolved attempt visible and retryable.
+                    }
+                    if (!opened && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(S.paymentRetryLater)),
+                      );
                     }
                   },
                   child: Text(S.paymentContinueAuthentication),

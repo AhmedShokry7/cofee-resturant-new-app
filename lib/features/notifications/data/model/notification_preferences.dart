@@ -35,11 +35,10 @@ class NotificationPreferences {
 
   /// Whether the customer has ever chosen, as the server records it.
   ///
-  /// `push_preferences()` answers a customer with no preferences row with a
-  /// synthesised object whose `updated_at` is null, while a stored row always
-  /// carries a timestamp. The difference is what lets the app tell "never
-  /// asked" from "asked and switched off" - only the first of the two may be
-  /// opened on the customer's behalf.
+  /// Newer server responses provide `push_choice_set`, which distinguishes a
+  /// push decision from email/category preference changes. Older local
+  /// schemas omit it; for those responses, a stored `updated_at` remains the
+  /// best available legacy signal.
   final bool chosen;
 
   factory NotificationPreferences.fromJson(Map<String, dynamic> json) =>
@@ -50,7 +49,9 @@ class NotificationPreferences {
         promo: Db.asBool(json['promo'], fallback: true),
         loyalty: Db.asBool(json['loyalty'], fallback: true),
         system: Db.asBool(json['system'], fallback: true),
-        chosen: Db.textOrNull(json['updated_at']) != null,
+        chosen: json['push_choice_set'] is bool
+            ? json['push_choice_set'] as bool
+            : Db.textOrNull(json['updated_at']) != null,
       );
 
   NotificationPreferences copyWith({

@@ -83,27 +83,31 @@ select set_config('request.jwt.claim.sub', '$user', false);
 select * from orders.replace_customer_cart('$branch', jsonb_build_array(jsonb_build_object(
   'product_id', '$product', 'quantity', 1, 'note', '', 'option_value_ids', '[]'::jsonb
 )));
-with checkout_lines as (
-  select jsonb_build_array(jsonb_build_object(
+select set_config('request.jwt.claim.role','service_role',true);
+do `$reserve`$
+declare
+  v_lines jsonb := jsonb_build_array(jsonb_build_object(
     'product_id', '$product', 'quantity', 1, 'note', '', 'option_value_ids', '[]'::jsonb
-  )) as lines
-), quote as (
-  select checkout_lines.lines, q.grand_total, q.currency_code
-    from checkout_lines
-    cross join lateral public.quote_checkout('$branch', checkout_lines.lines, 'pickup', null, null, null) q
-)
-insert into public.moyasar_checkout_intents (
-  payment_id, user_id, checkout_payload, checkout_key, amount, currency_code, status
-)
-select '$payment', '$user', jsonb_build_object(
-         'branch_id', '$branch', 'lines', quote.lines,
-         'cart_revision', (select revision from orders.carts
-           where user_id='$user' and branch_id='$branch' and status='active'),
-         'idempotency_key', '$key', 'fulfillment_type', 'pickup',
-         'payment_method_code', 'card'
-       ),
-       '$key', quote.grand_total, quote.currency_code, 'captured'
-  from quote;
+  ));
+  v_quote record;
+  v_revision bigint;
+begin
+  select * into v_quote from public.quote_checkout(
+    '$branch',v_lines,'pickup',null,null,null,
+    (select revision from orders.carts where user_id='$user' and branch_id='$branch' and status='active')
+  );
+  select revision into v_revision from orders.carts
+   where user_id='$user' and branch_id='$branch' and status='active';
+  perform public.reserve_moyasar_checkout_intent(
+    '$user','$payment','$key',jsonb_build_object(
+      'branch_id','$branch','lines',v_lines,'cart_revision',v_revision,
+      'idempotency_key','$key','fulfillment_type','pickup','payment_method_code','card'
+    ),v_quote.grand_total,v_quote.currency_code
+  );
+end;
+`$reserve`$;
+update public.moyasar_checkout_intents set status='captured' where payment_id='$payment';
+reset role;
 commit;
 "@ | Set-Content -LiteralPath $setup -Encoding utf8
   Invoke-Psql @('-v', 'ON_ERROR_STOP=1', '-d', 'postgres', '-f', $setup) | Out-Null

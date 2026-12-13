@@ -532,8 +532,7 @@ class AssistantMemoryExtractor {
       };
       // أسطر جديدة وأحرف تحكم تُطوى لمسافة واحدة: قيمة مخزنة بسطور
       // متعددة لا تصعد إلى البرومبت كتعليمات مستقلة.
-      final flat = (String value) =>
-          value.replaceAll(RegExp(r'\s+'), ' ').trim();
+      String flat(String value) => value.replaceAll(RegExp(r'\s+'), ' ').trim();
       final value = flat(item.isReadable ? item.value : '(kept private)');
       final caution = item.kind == AssistantMemoryKind.assumption
           ? ' — unconfirmed, ask rather than assume'

@@ -247,7 +247,7 @@ class _BundleCard extends StatelessWidget {
                           AnimatedAddToCartIconButton(
                             enabled: hasAllProducts,
                             size: AppDimensions.addToCartButtonCard,
-                            tapTargetSize: AppDimensions.tapTargetMin,
+                            tapTargetSize: AppDimensions.tapTargetPreferred,
                             onAdd: () async => _addBundle(context, cubit),
                           ),
                         ],

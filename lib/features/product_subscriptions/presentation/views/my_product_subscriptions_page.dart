@@ -292,7 +292,7 @@ class _ProductSubscriptionsView extends StatelessWidget {
                   leading: const Icon(Icons.cloud_off_outlined),
                   content: Text(S.couldNotLoadProductSubscriptions),
                   actions: [
-                    TextButton(
+                    CustomTextButton(
                       onPressed: () =>
                           context.read<ProductSubscriptionsCubit>().load(),
                       child: Text(S.retry),

@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
@@ -8,11 +11,15 @@ import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.d
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan_product.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_usage.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
+import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart'
+    show SubscriptionRepositoryImpl;
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:new_coffee/features/subscriptions/presentation/manager/subscription/subscription_cubit.dart';
 
 class _FakeRepository implements SubscriptionRepository {
   List<SubscriptionPlan> plansToReturn = const [];
   CustomerSubscription? subscription;
+  List<CustomerSubscription>? subscriptionsToReturn;
   List<SubscriptionUsage> usageToReturn = const [];
   Object? plansError;
   Object? usageError;
@@ -32,6 +39,7 @@ class _FakeRepository implements SubscriptionRepository {
 
   int _subscribeCalls = 0;
   int _renewCalls = 0;
+  final List<String> renewedFromIds = [];
   int cancelCalls = 0;
   int autoRenewCalls = 0;
   int qrCalls = 0;
@@ -66,7 +74,8 @@ class _FakeRepository implements SubscriptionRepository {
 
   @override
   Future<List<CustomerSubscription>> mySubscriptions() async =>
-      subscription == null ? const [] : [subscription!];
+      subscriptionsToReturn ??
+      (subscription == null ? const [] : [subscription!]);
 
   List<SubscriptionPlanProduct> planProductsToReturn = const [];
   Object? planProductsError;
@@ -90,6 +99,7 @@ class _FakeRepository implements SubscriptionRepository {
   @override
   Future<CustomerSubscription> subscribe({
     required String planId,
+    required bool autoRenew,
     required String idempotencyKey,
   }) async {
     subscribeKeys.add(idempotencyKey);
@@ -103,6 +113,7 @@ class _FakeRepository implements SubscriptionRepository {
     return subscription = CustomerSubscription(
       id: 'sub-$_subscribeCalls',
       planId: planId,
+      autoRenew: autoRenew,
     );
   }
 
@@ -113,6 +124,7 @@ class _FakeRepository implements SubscriptionRepository {
     required String idempotencyKey,
   }) async {
     _renewCalls++;
+    renewedFromIds.add(subscriptionId);
     await _waitForWrite();
     final error = renewError;
     if (error != null) throw error;
@@ -164,6 +176,113 @@ SubscriptionPlan _plan({String id = 'plan-1'}) {
 
 void main() {
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
+
+  test(
+    'repository renews selected active ID and returns the RPC-created ID',
+    () async {
+      var listCalls = 0;
+      var createdPlanId = '';
+      final client = SupabaseClient(
+        'https://subscriptions.test',
+        'publishable-test-key',
+        authOptions: const FlutterAuthClientOptions(
+          autoRefreshToken: false,
+          persistSession: false,
+        ),
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/auth/v1/token')) {
+            return http.Response(
+              jsonEncode({
+                'access_token': 'test-access-token',
+                'token_type': 'bearer',
+                'expires_in': 3600,
+                'refresh_token': 'test-refresh-token',
+                'user': {
+                  'id': 'subscription-customer',
+                  'aud': 'authenticated',
+                  'role': 'authenticated',
+                  'email': 'subscription@example.test',
+                  'app_metadata': {'provider': 'email'},
+                  'user_metadata': <String, dynamic>{},
+                  'created_at': '2026-12-01T00:00:00Z',
+                },
+              }),
+              200,
+              request: request,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          if (request.url.path.endsWith('/rest/v1/rpc/list_my_subscriptions')) {
+            listCalls++;
+            final rows = listCalls == 1
+                ? [
+                    {
+                      'id': 'newer-pending',
+                      'plan_id': 'plan-new',
+                      'status': 'pending_payment',
+                    },
+                    {
+                      'id': 'selected-active',
+                      'plan_id': 'plan-active',
+                      'status': 'active',
+                    },
+                  ]
+                : [
+                    {
+                      'id': 'rpc-created',
+                      'plan_id': createdPlanId,
+                      'status': 'pending_payment',
+                    },
+                    {
+                      'id': 'newer-pending',
+                      'plan_id': 'plan-new',
+                      'status': 'pending_payment',
+                    },
+                    {
+                      'id': 'selected-active',
+                      'plan_id': 'plan-active',
+                      'status': 'active',
+                    },
+                  ];
+            return http.Response(
+              jsonEncode(rows),
+              200,
+              request: request,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          if (request.url.path.endsWith(
+            '/rest/v1/rpc/create_pending_subscription',
+          )) {
+            final params = jsonDecode(request.body) as Map<String, dynamic>;
+            createdPlanId = params['p_plan_id'] as String;
+            return http.Response(
+              jsonEncode('rpc-created'),
+              200,
+              request: request,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response('unexpected ', 404, request: request);
+        }),
+      );
+      addTearDown(client.dispose);
+      await client.auth.signInWithPassword(
+        email: 'subscription@example.test',
+        password: 'synthetic-password',
+      );
+
+      final renewed = await SubscriptionRepositoryImpl(client: client).renew(
+        subscriptionId: 'selected-active',
+        paymentReference: 'unused-legacy-argument',
+        idempotencyKey: 'renewal-intent-1',
+      );
+
+      expect(createdPlanId, 'plan-active');
+      expect(renewed.id, 'rpc-created');
+      expect(listCalls, 2);
+    },
+  );
 
   group('SubscriptionCubit', () {
     test('load reads the history of the subscription it found', () async {
@@ -288,8 +407,8 @@ void main() {
           );
 
         final cubit = SubscriptionCubit(repository: repository);
-        await cubit.subscribe(_plan());
-        await cubit.subscribe(_plan());
+        await cubit.subscribe(_plan(), autoRenew: false);
+        await cubit.subscribe(_plan(), autoRenew: false);
 
         expect(repository.subscribeKeys, hasLength(2));
         expect(
@@ -305,8 +424,8 @@ void main() {
       final repository = _FakeRepository();
 
       final cubit = SubscriptionCubit(repository: repository);
-      await cubit.subscribe(_plan());
-      await cubit.subscribe(_plan());
+      await cubit.subscribe(_plan(), autoRenew: false);
+      await cubit.subscribe(_plan(), autoRenew: false);
 
       expect(
         repository.subscribeKeys.first,
@@ -343,7 +462,10 @@ void main() {
         final cubit = SubscriptionCubit(repository: repository);
         await cubit.load();
 
-        final created = await cubit.subscribe(_plan(id: 'plan-9'));
+        final created = await cubit.subscribe(
+          _plan(id: 'plan-9'),
+          autoRenew: false,
+        );
 
         expect(created?.id, 'sub-1');
         expect(created?.planId, 'plan-9');
@@ -359,8 +481,8 @@ void main() {
         final repository = _FakeRepository()..writeGate = gate;
         final cubit = SubscriptionCubit(repository: repository);
 
-        final first = cubit.subscribe(_plan());
-        expect(await cubit.subscribe(_plan()), isNull);
+        final first = cubit.subscribe(_plan(), autoRenew: false);
+        expect(await cubit.subscribe(_plan(), autoRenew: false), isNull);
 
         gate.complete();
         expect((await first)?.id, 'sub-1');
@@ -387,6 +509,35 @@ void main() {
       await cubit.close();
     });
 
+    test(
+      'renew keeps the selected active row when a newer pending row exists',
+      () async {
+        final active = const CustomerSubscription(
+          id: 'sub-active',
+          planId: 'plan-1',
+          status: 'active',
+        );
+        final pending = const CustomerSubscription(
+          id: 'sub-pending',
+          planId: 'plan-1',
+          status: 'pending_payment',
+        );
+        final repository = _FakeRepository()
+          ..plansToReturn = [_plan()]
+          ..subscription = pending
+          ..subscriptionsToReturn = [pending, active];
+
+        final cubit = SubscriptionCubit(repository: repository);
+        await cubit.load();
+
+        expect(cubit.state.subscription?.id, 'sub-active');
+        final renewed = await cubit.renew();
+
+        expect(repository.renewedFromIds, ['sub-active']);
+        expect(renewed?.id, 'renewed-1');
+        await cubit.close();
+      },
+    );
     test('a renewal with no subscription on screen writes nothing', () async {
       final repository = _FakeRepository();
       final cubit = SubscriptionCubit(repository: repository);

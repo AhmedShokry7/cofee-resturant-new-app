@@ -1,9 +1,10 @@
 import {
   amountInMinorUnits,
-  firstRecord,
   env,
+  firstRecord,
   getUserFromRequest,
   isRecord,
+  moyasarSecretKey,
   serviceFetch,
   userRpc,
 } from "../_shared/moyasar.ts";
@@ -21,6 +22,25 @@ const json = (body: unknown, status = 200) =>
     headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
   });
 
+const SUPPORTED_METHODS = new Set([
+  "card",
+  "mada",
+  "stc_pay",
+  "apple_pay",
+  "samsung_pay",
+]);
+
+export function serverEnabledPaymentMethods(): Set<string> {
+  const configured = Deno.env.get("MOYASAR_ENABLED_PAYMENT_METHODS");
+  const values = configured === undefined
+    ? ["card", "mada"]
+    : configured.split(",");
+  return new Set(
+    values.map((value) => value.trim().toLowerCase())
+      .filter((value) => SUPPORTED_METHODS.has(value)),
+  );
+}
+
 export async function handleRequest(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -31,7 +51,9 @@ export async function handleRequest(req: Request): Promise<Response> {
   let body: Record<string, unknown>;
   try {
     const parsedBody: unknown = await req.json();
-    if (!isRecord(parsedBody)) return json({ error: "Invalid request body" }, 400);
+    if (!isRecord(parsedBody)) {
+      return json({ error: "Invalid request body" }, 400);
+    }
     body = parsedBody;
   } catch {
     return json({ error: "Invalid JSON" }, 400);
@@ -39,14 +61,28 @@ export async function handleRequest(req: Request): Promise<Response> {
   if (body.mode !== env("MOYASAR_MODE")) {
     return json({ error: "Payment environment mismatch" }, 409);
   }
+  try {
+    // Fail closed before allocating a durable attempt when the verification
+    // credential for this Moyasar environment is missing or mismatched.
+    moyasarSecretKey();
+  } catch {
+    return json({ error: "Payment configuration unavailable" }, 503);
+  }
+  const enabledPaymentMethods = serverEnabledPaymentMethods();
   const orderId = String(body?.orderId ?? "").trim();
   const subscriptionId = String(body?.subscriptionId ?? "").trim();
   const checkout = isRecord(body.checkout) ? body.checkout : null;
   const isCheckout = checkout !== null;
   if (isCheckout && (orderId || subscriptionId)) {
-    return json({ error: "Checkout cannot be combined with another target" }, 400);
+    return json(
+      { error: "Checkout cannot be combined with another target" },
+      400,
+    );
   }
-  if (!isCheckout && ((!orderId && !subscriptionId) || (orderId && subscriptionId))) {
+  if (
+    !isCheckout &&
+    ((!orderId && !subscriptionId) || (orderId && subscriptionId))
+  ) {
     return json({ error: "Provide one payment target" }, 400);
   }
 
@@ -58,7 +94,8 @@ export async function handleRequest(req: Request): Promise<Response> {
     const branchId = String(checkout.branch_id ?? "").trim();
     const lines = checkout.lines;
     const fulfillmentType = String(checkout.fulfillment_type ?? "");
-    const paymentMethodCode = String(checkout.payment_method_code ?? "card").trim().toLowerCase();
+    const paymentMethodCode = String(checkout.payment_method_code ?? "card")
+      .trim().toLowerCase();
     const idempotencyKey = String(checkout.idempotency_key ?? "").trim();
     const zoneId = String(checkout.delivery_zone_id ?? "").trim();
     const addressId = String(checkout.address_id ?? "").trim();
@@ -66,15 +103,26 @@ export async function handleRequest(req: Request): Promise<Response> {
     const scheduledPickupAt = String(checkout.scheduled_pickup_at ?? "").trim();
     const subscriptionRunId = String(checkout.subscription_run_id ?? "").trim();
     const cartRevision = Number(checkout.cart_revision);
-    if (!/^[0-9a-f-]{36}$/i.test(branchId) || !Array.isArray(lines) ||
+    if (
+      !/^[0-9a-f-]{36}$/i.test(branchId) || !Array.isArray(lines) ||
       lines.length === 0 || lines.length > 100 || !idempotencyKey ||
       !["pickup", "delivery"].includes(fulfillmentType) ||
-      !["card", "mada", "stc_pay", "apple_pay", "samsung_pay"].includes(paymentMethodCode) ||
-      !Number.isSafeInteger(cartRevision) || cartRevision < 0) {
+      !["card", "mada", "stc_pay", "apple_pay", "samsung_pay"].includes(
+        paymentMethodCode,
+      ) ||
+      !Number.isSafeInteger(cartRevision) || cartRevision < 0
+    ) {
       return json({ error: "Invalid checkout details" }, 400);
     }
-    if (fulfillmentType === "delivery" &&
-      (!/^[0-9a-f-]{36}$/i.test(zoneId) || !/^[0-9a-f-]{36}$/i.test(addressId))) {
+    if (!enabledPaymentMethods.has(paymentMethodCode)) {
+      return json({
+        error: "Payment method is not enabled for this environment",
+      }, 409);
+    }
+    if (
+      fulfillmentType === "delivery" &&
+      (!/^[0-9a-f-]{36}$/i.test(zoneId) || !/^[0-9a-f-]{36}$/i.test(addressId))
+    ) {
       return json({ error: "Delivery details are incomplete" }, 400);
     }
     const quoteRows = await userRpc(req, "quote_checkout", {
@@ -93,7 +141,9 @@ export async function handleRequest(req: Request): Promise<Response> {
       return json({ error: "Checkout cart revision unavailable" }, 409);
     }
     const methods = await serviceFetch(
-      `/payment_methods?select=id,code,is_online,is_active&code=eq.${encodeURIComponent(paymentMethodCode)}&limit=1`,
+      `/payment_methods?select=id,code,is_online,is_active&code=eq.${
+        encodeURIComponent(paymentMethodCode)
+      }&limit=1`,
     );
     const method = firstRecord(methods);
     if (!method?.is_active || !method?.is_online) {
@@ -103,7 +153,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     currency = String(quote.currency_code ?? "SAR").toUpperCase();
     targetId = branchId;
     const minorAmount = amountInMinorUnits(amount, currency);
-    if (minorAmount < 100) return json({ error: "Invalid payment amount" }, 400);
+    if (minorAmount < 100) {
+      return json({ error: "Invalid payment amount" }, 400);
+    }
 
     const paymentId = crypto.randomUUID();
     const checkoutPayload = {
@@ -119,27 +171,43 @@ export async function handleRequest(req: Request): Promise<Response> {
       ...(scheduledPickupAt ? { scheduled_pickup_at: scheduledPickupAt } : {}),
       ...(subscriptionRunId ? { subscription_run_id: subscriptionRunId } : {}),
     };
-    const reserved = await serviceFetch("/rpc/reserve_moyasar_checkout_intent", {
-      method: "POST",
-      body: JSON.stringify({
-        p_payment_id: paymentId,
-        p_user_id: user.id,
-        p_checkout_payload: checkoutPayload,
-        p_checkout_key: idempotencyKey,
-        p_amount: amount,
-        p_currency_code: currency,
-      }),
-    });
+    const reserved = await serviceFetch(
+      "/rpc/reserve_moyasar_checkout_intent",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          p_payment_id: paymentId,
+          p_user_id: user.id,
+          p_checkout_payload: checkoutPayload,
+          p_checkout_key: idempotencyKey,
+          p_amount: amount,
+          p_currency_code: currency,
+        }),
+      },
+    );
     if (reserved?.same_checkout !== true || reserved?.status === "refunding") {
-      return json({ error: "An earlier checkout requires recovery", paymentId: reserved?.payment_id }, 409);
+      return json({
+        error: "An earlier checkout requires recovery",
+        paymentId: reserved?.payment_id,
+      }, 409);
     }
     return json({
       paymentId: reserved.payment_id,
-      amount: amountInMinorUnits(reserved.amount, String(reserved.currency_code)),
+      amount: amountInMinorUnits(
+        reserved.amount,
+        String(reserved.currency_code),
+      ),
       currency: reserved.currency_code,
       description: `Coffee checkout ${targetId}`,
       reused: reserved.reused === true,
     });
+  }
+
+  if (!isCheckout && !enabledPaymentMethods.has("card")) {
+    return json(
+      { error: "Card payments are not enabled for this environment" },
+      409,
+    );
   }
 
   if (orderId) {
@@ -153,7 +221,9 @@ export async function handleRequest(req: Request): Promise<Response> {
       // The optional test marker is absent in older production schemas. In
       // that case, retry the same owner and price lookup without the column.
       const message = error instanceof Error ? error.message : String(error);
-      if (!message.includes("column orders.test_only does not exist")) throw error;
+      if (!message.includes("column orders.test_only does not exist")) {
+        throw error;
+      }
       rows = await serviceFetch(
         `/orders?select=id,user_id,grand_total,currency_code,payment_status&${orderFilter}`,
       );
@@ -190,6 +260,15 @@ export async function handleRequest(req: Request): Promise<Response> {
     targetId = subscriptionId;
   }
 
+  const methodRows = await serviceFetch(
+    "/payment_methods?select=id,is_active,is_online&code=eq.card&limit=1",
+  );
+  const cardMethod = firstRecord(methodRows);
+  if (!cardMethod?.is_active || !cardMethod?.is_online) {
+    return json({ error: "Card payment method is unavailable" }, 409);
+  }
+  const methodId = String(cardMethod.id ?? "");
+
   const minorAmount = amountInMinorUnits(amount, currency);
   if (minorAmount < 100) return json({ error: "Invalid payment amount" }, 400);
 
@@ -207,16 +286,15 @@ export async function handleRequest(req: Request): Promise<Response> {
     }),
   });
   if (reserved?.same_price !== true) {
-    return json({ error: "An earlier payment requires recovery", paymentId: reserved?.payment_id }, 409);
+    return json({
+      error: "An earlier payment requires recovery",
+      paymentId: reserved?.payment_id,
+    }, 409);
   }
   const paymentId = String(reserved.payment_id);
   if (!/^[0-9a-f-]{36}$/i.test(paymentId)) {
     return json({ error: "Payment reservation unavailable" }, 503);
   }
-  const methods = await serviceFetch(
-    "/payment_methods?select=id&code=eq.card&limit=1",
-  );
-  const methodId = Array.isArray(methods) ? methods[0]?.id : null;
   if (!reserved.reused && orderId && methodId) {
     await serviceFetch("/payment_attempts", {
       method: "POST",

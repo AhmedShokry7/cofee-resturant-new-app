@@ -32,7 +32,8 @@ class PaymentMethodPageBody extends StatelessWidget {
         final cards = saved.cards
             .where(
               (card) =>
-                  !MoyasarCheckoutConfig.isConfigured || card.provider == 'moyasar',
+                  !MoyasarCheckoutConfig.isConfigured ||
+                  card.provider == 'moyasar',
             )
             .toList();
         final selected = checkout.state.selectedSavedCard;
@@ -66,6 +67,18 @@ class PaymentMethodPageBody extends StatelessWidget {
                   ),
                 ),
               ],
+              if (state.paymentMethods.isNotEmpty &&
+                  !state.paymentMethods.any(
+                    (method) => method.isAvailableOnThisDevice,
+                  ))
+                Padding(
+                  padding: EdgeInsets.only(bottom: AppSpacing.md),
+                  child: Text(
+                    S.noPaymentMethods,
+                    style: AppFonts.medium14(context)
+                        .copyWith(color: AppColor.errorColor),
+                  ),
+                ),
               const _PayableTotal(),
               SizedBox(height: AppSpacing.lg),
               Text(S.creditDebitCard, style: AppFonts.semiBold16(context)),

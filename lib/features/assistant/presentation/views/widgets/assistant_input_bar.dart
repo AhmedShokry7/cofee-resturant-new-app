@@ -5,6 +5,7 @@ import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// The question box and the button that sends it.
 ///
@@ -63,7 +64,7 @@ class _AssistantInputBarState extends State<AssistantInputBar> {
           ),
         ),
         SizedBox(width: AppSpacing.sm),
-        IconButton.filled(
+        CustomIconButton.filled(
           onPressed: _send,
           tooltip: S.assistantSendMessage,
           style: IconButton.styleFrom(

@@ -42,7 +42,7 @@ import 'support/fake_design_repository.dart';
 /// `validation_failed` are its answers), plus the codes the provider documents
 /// for a stale code and an exhausted mail quota.
 
-const _profileCacheKey = 'cached_profile_v1';
+const _profileCacheKey = 'cached_profile_v2';
 const _uid = '7d000000-0000-4000-8000-000000000004';
 const _address = 'ahmed@example.com';
 

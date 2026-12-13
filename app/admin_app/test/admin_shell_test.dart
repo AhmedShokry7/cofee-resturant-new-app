@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,13 +7,10 @@ import 'package:admin_app/core/auth/admin_permission_scope.dart';
 import 'package:admin_app/core/auth/admin_session.dart';
 import 'package:admin_app/features/shell/presentation/models/admin_destinations.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
-import 'package:admin_app/core/navigation/admin_route_sync.dart';
 import 'package:admin_app/features/shell/presentation/models/admin_shell_layout_data.dart';
 import 'package:admin_app/features/admin_assistant/presentation/widgets/assistant_launcher_button.dart';
 import 'package:admin_app/features/admin_assistant/presentation/widgets/admin_assistant_panel.dart';
 import 'package:admin_app/features/catalog/presentation/pages/product_page.dart';
-import 'package:admin_app/features/hr/employees/hr_employee_directory_page.dart';
-import 'package:admin_app/features/hr/self_service/hr_self_service_page.dart';
 import 'package:admin_app/features/branches/presentation/pages/delivery_zones_page.dart';
 import 'package:admin_app/features/shell/presentation/views/admin_shell.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_app_bar.dart';
@@ -81,7 +76,9 @@ AdminSession _sessionWithStaffRead() => const AdminSession(
   status: 'active',
   roles: [],
   permissionScopes: [
-    AdminPermissionScope(permissions: ['orders.read', 'admin.staff.read']),
+    AdminPermissionScope(
+      permissions: ['orders.read', 'admin.staff.read', 'hr.employee.read'],
+    ),
   ],
   canManageAllBranches: true,
 );
@@ -98,32 +95,6 @@ AdminSession _sessionWithPos() => const AdminSession(
   ],
   canManageAllBranches: true,
 );
-
-class _FakeAdminRouteSync implements AdminRouteSync {
-  final StreamController<String?> _routes =
-      StreamController<String?>.broadcast();
-  final List<String> writes = [];
-
-  @override
-  String? currentDestination;
-
-  @override
-  Stream<String?> get routeChanges => _routes.stream;
-
-  void emitRoute(String? id) {
-    currentDestination = id;
-    _routes.add(id);
-  }
-
-  @override
-  void selectDestination(String id) {
-    currentDestination = id;
-    writes.add(id);
-  }
-
-  @override
-  void dispose() => unawaited(_routes.close());
-}
 
 void _setViewport(WidgetTester tester, double width, {double height = 900}) {
   tester.view.physicalSize = Size(width, height);
@@ -158,6 +129,16 @@ AdminShellLayoutData _data({
 }
 
 void main() {
+  test('every navigation destination declares its access requirement', () {
+    for (final destination in adminDestinations) {
+      expect(
+        destination.permission != null || destination.anyPermissions.isNotEmpty,
+        isTrue,
+        reason: '${destination.id} must not be an unguarded destination',
+      );
+    }
+  });
+
   testWidgets('desktop layout shows the sidebar and the wide app bar', (
     tester,
   ) async {
@@ -259,27 +240,17 @@ void main() {
     expect(find.text('Sign out'), findsNothing);
   });
 
-  testWidgets('the Employees workspace replaces the separate HR staff card', (
+  testWidgets('staff records remain available from the More directory', (
     tester,
   ) async {
     _setViewport(tester, 1280);
     AppLocale.instance.debugSet(AppLanguage.english);
     addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
 
-    await tester.pumpWidget(MaterialApp(home: AdminShell(session: _session())));
-    await tester.pump();
-    // الصفحات الثانوية خرجت من الشريط الجانبي إلى صفحة «المزيد».
-    expect(_sidebarItem(S.staffLabel), findsNothing);
-
-    // Existing staff access now lives within the Employees workspace.
     await tester.pumpWidget(
       MaterialApp(home: AdminShell(session: _sessionWithStaffRead())),
     );
     await tester.pumpAndSettle();
-    expect(_sidebarItem(S.hrWorkspaceEmployees), findsOneWidget);
-    await tester.tap(_sidebarItem(S.hrWorkspaceEmployees));
-    await tester.pumpAndSettle();
-    expect(find.text(S.staffLabel), findsWidgets);
     await tester.tap(_sidebarItem(S.more));
     await tester.pumpAndSettle();
     expect(
@@ -287,8 +258,18 @@ void main() {
         of: find.byType(AdminMorePage),
         matching: find.text(S.staffLabel),
       ),
-      findsNothing,
+      findsWidgets,
     );
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(AdminMorePage),
+            matching: find.text(S.staffLabel),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(S.staffLabel), findsWidgets);
   });
 
   testWidgets('delivery zones are listed in More for branch managers', (
@@ -311,35 +292,25 @@ void main() {
     expect(find.byType(DeliveryZonesPage), findsOneWidget);
   });
 
-  testWidgets('browser history restores destinations and HR workspace routes', (
+  testWidgets('sidebar selection switches between dashboard and More', (
     tester,
   ) async {
     _setViewport(tester, 1280);
     AppLocale.instance.debugSet(AppLanguage.english);
     addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
-    final routeSync = _FakeAdminRouteSync()..currentDestination = 'more';
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: AdminShell(session: _session(), routeSync: routeSync),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byType(AdminMorePage), findsOneWidget);
-
-    routeSync.emitRoute('dashboard');
+    await tester.pumpWidget(MaterialApp(home: AdminShell(session: _session())));
     await tester.pumpAndSettle();
     expect(find.text(S.dashboard), findsWidgets);
 
     await tester.tap(_sidebarItem(S.more));
     await tester.pumpAndSettle();
-    expect(routeSync.writes.last, 'more');
-    expect(find.byType(AdminMorePage), findsOneWidget);
-    expect(
-      adminShellWorkspaceForRoute('hrEmployeeDirectory'),
-      'hrEmployeesWorkspace',
-    );
-    expect(adminShellWorkspaceForRoute('hrSchedules'), 'hrTimeWorkspace');
+    expect(find.byType(AdminMorePage, skipOffstage: false), findsOneWidget);
+
+    await tester.tap(_sidebarItem(S.dashboard));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminMorePage, skipOffstage: false), findsOneWidget);
+    expect(find.text(S.dashboard), findsWidgets);
   });
 
   testWidgets('the sidebar follows the language back to English', (
@@ -475,7 +446,7 @@ void main() {
   });
 
   testWidgets(
-    'a staff account without business permissions gets self-service and sign out',
+    'a staff account without business permissions sees no-access and sign out',
     (tester) async {
       _setViewport(tester, 1280);
       AppLocale.instance.debugSet(AppLanguage.english);
@@ -487,11 +458,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      // The personal HR destination is available; manager workspaces remain
-      // hidden by their permissions.
-      expect(find.byType(AdminSidebar), findsOneWidget);
-      expect(find.byType(HrSelfServicePage), findsNothing);
-      expect(find.byType(HrEmployeeDirectoryPage), findsNothing);
+      // No restricted business destination should render for this account.
+      expect(find.text(S.noAccessTitle), findsNWidgets(2));
+      expect(find.text(S.noAccessMessage), findsOneWidget);
       // A search box that filters nothing is not offered.
       expect(
         find.descendant(
@@ -502,13 +471,6 @@ void main() {
       );
       // Sign out stays reachable, otherwise the account is locked in a dead page.
       expect(find.text('Sign out'), findsOneWidget);
-
-      await tester.tap(find.widgetWithText(AdminSidebarItem, S.more));
-      await tester.pumpAndSettle();
-      expect(find.text(S.hrSelfService), findsOneWidget);
-      await tester.tap(find.text(S.hrSelfService).last);
-      await tester.pumpAndSettle();
-      expect(find.byType(HrSelfServicePage), findsOneWidget);
     },
   );
 }

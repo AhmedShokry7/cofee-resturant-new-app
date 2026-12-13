@@ -1,0 +1,560 @@
+{
+  "generated_at": "2026-12-13",
+  "root": "D:/final app/new_cofee",
+  "source_scope": {
+    "customer_source": 529,
+    "customer_test": 254,
+    "admin_source_dependency": 1125,
+    "admin_test_dependency": 242,
+    "database_migration": 512,
+    "edge_function_source": 73,
+    "database_contract_test": 114,
+    "database_test_harness": 1
+  },
+  "customer_lib_total_files": 530,
+  "customer_lib_dart_files": 529,
+  "customer_feature_directories": 31,
+  "customer_feature_names": [
+    "addresses",
+    "assistant",
+    "auth",
+    "branch",
+    "bundles",
+    "cart",
+    "categories",
+    "checkout",
+    "content",
+    "coupon",
+    "customer_bundles",
+    "customer_reservations",
+    "design",
+    "favorites",
+    "home",
+    "location",
+    "loyalty",
+    "main",
+    "marketing",
+    "menu",
+    "notifications",
+    "on_boarding",
+    "orders",
+    "payment",
+    "product_subscriptions",
+    "profile",
+    "search",
+    "splash",
+    "subscriptions",
+    "weather",
+    "welcome"
+  ],
+  "customer_test_total_files": 1055,
+  "customer_test_dart_files": 254,
+  "admin_lib_total_files": 1126,
+  "admin_lib_dart_files": 1125,
+  "admin_test_total_files": 299,
+  "admin_test_dart_files": 242,
+  "routes": [
+    {
+      "screen_class": "AddressFormPage",
+      "route_name": "addressFormRoute",
+      "source_path": "lib/features/addresses/presentation/views/address_form_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "AddressesPage",
+      "route_name": "addressesRoute",
+      "source_path": "lib/features/addresses/presentation/views/addresses_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "AssistantMemoryPage",
+      "route_name": "assistantMemoryRoute",
+      "source_path": "lib/features/assistant/presentation/views/assistant_memory_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "AssistantPage",
+      "route_name": "assistantRoute",
+      "source_path": "lib/features/assistant/presentation/views/assistant_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "AuthPage",
+      "route_name": "authRoute",
+      "source_path": "lib/features/auth/presentation/views/auth_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "EmailAuthPage",
+      "route_name": "emailAuthRoute",
+      "source_path": "lib/features/auth/presentation/views/email_auth_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "EmailOtpPage",
+      "route_name": "emailOtpRoute",
+      "source_path": "lib/features/auth/presentation/views/email_otp_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "ForgetPasswordPage",
+      "route_name": "forgetPasswordRoute",
+      "source_path": "lib/features/auth/presentation/views/forget_password_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "OtpPage",
+      "route_name": "otpRoute",
+      "source_path": "lib/features/auth/presentation/views/otp_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "PhoneAuthPage",
+      "route_name": "phoneAuthRoute",
+      "source_path": "lib/features/auth/presentation/views/phone_auth_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "ResetPasswordPage",
+      "route_name": "resetPasswordRoute",
+      "source_path": "lib/features/auth/presentation/views/reset_password_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "SignUpPage",
+      "route_name": "signUpRoute",
+      "source_path": "lib/features/auth/presentation/views/sign_up_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "BundleDetailsPage",
+      "route_name": "bundleDetailsRoute",
+      "source_path": "lib/features/bundles/presentation/views/bundle_details_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "AddAddressPage",
+      "route_name": "addAddressRoute",
+      "source_path": "lib/features/checkout/presentation/views/add_address_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "CheckoutPage",
+      "route_name": "checkoutRoute",
+      "source_path": "lib/features/checkout/presentation/views/checkout_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "EReceiptPage",
+      "route_name": "eReceiptRoute",
+      "source_path": "lib/features/checkout/presentation/views/e_receipt_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "PaymentMethodPage",
+      "route_name": "paymentMethodRoute",
+      "source_path": "lib/features/checkout/presentation/views/payment_method_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "PaymentSuccessPage",
+      "route_name": "paymentSuccessRoute",
+      "source_path": "lib/features/checkout/presentation/views/payment_success_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "ShippingAddressesPage",
+      "route_name": "shippingAddressesRoute",
+      "source_path": "lib/features/checkout/presentation/views/shipping_addresses_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "HelpPage",
+      "route_name": "helpRoute",
+      "source_path": "lib/features/content/presentation/views/help_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "PrivacyPolicyPage",
+      "route_name": "privacyPolicyRoute",
+      "source_path": "lib/features/content/presentation/views/privacy_policy_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "CouponPage",
+      "route_name": "couponRoute",
+      "source_path": "lib/features/coupon/presentation/views/coupon_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "CustomerBundleEditorPage",
+      "route_name": "/customer-bundle-editor",
+      "source_path": "lib/features/customer_bundles/presentation/views/customer_bundle_editor_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "MyBundlesPage",
+      "route_name": "/my-bundles",
+      "source_path": "lib/features/customer_bundles/presentation/views/my_bundles_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "EventRequestFormPage",
+      "route_name": "/event-request-form",
+      "source_path": "lib/features/customer_reservations/presentation/views/event_request_form_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "MyReservationsPage",
+      "route_name": "/my-reservations",
+      "source_path": "lib/features/customer_reservations/presentation/views/my_reservations_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "ReservationFormPage",
+      "route_name": "/reservation-form",
+      "source_path": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "BannerDetailsPage",
+      "route_name": "bannerDetailsRoute",
+      "source_path": "lib/features/home/presentation/views/banner_details_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "SeeAllProductsPage",
+      "route_name": "seeAllProductsRoute",
+      "source_path": "lib/features/home/presentation/views/see_all_products_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "LoyaltyPage",
+      "route_name": "loyaltyRoute",
+      "source_path": "lib/features/loyalty/presentation/views/loyalty_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "MainPage",
+      "route_name": "mainRoute",
+      "source_path": "lib/features/main/presentation/views/main_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "ProductDetailsPage",
+      "route_name": "productDetailsRoute",
+      "source_path": "lib/features/menu/presentation/views/product_details_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "NotificationSettingsPage",
+      "route_name": "notificationSettingsRoute",
+      "source_path": "lib/features/notifications/presentation/views/notification_settings_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "NotificationsPage",
+      "route_name": "notificationsRoute",
+      "source_path": "lib/features/notifications/presentation/views/notifications_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "OnBoardingView",
+      "route_name": "onBoardingView",
+      "source_path": "lib/features/on_boarding/presentation/views/on_boarding_view.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "LeaveReviewPage",
+      "route_name": "leaveReviewRoute",
+      "source_path": "lib/features/orders/presentation/views/leave_review_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "OrderDetailsPage",
+      "route_name": "orderDetailsRoute",
+      "source_path": "lib/features/orders/presentation/views/order_details_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "OrdersPage",
+      "route_name": "ordersRoute",
+      "source_path": "lib/features/orders/presentation/views/orders_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "TrackOrderPage",
+      "route_name": "trackOrderRoute",
+      "source_path": "lib/features/orders/presentation/views/track_order_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "AddCardPage",
+      "route_name": "addCardRoute",
+      "source_path": "lib/features/payment/presentation/views/add_card_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "SavedCardsPage",
+      "route_name": "savedCardsRoute",
+      "source_path": "lib/features/payment/presentation/views/saved_cards_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "MyProductSubscriptionsPage",
+      "route_name": "/my-product-subscriptions",
+      "source_path": "lib/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "ProductSubscriptionFormPage",
+      "route_name": "/product-subscription-form",
+      "source_path": "lib/features/product_subscriptions/presentation/views/product_subscription_form_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "EditProfilePage",
+      "route_name": "editProfileRoute",
+      "source_path": "lib/features/profile/presentation/views/edit_profile_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "SearchPage",
+      "route_name": "searchRoute",
+      "source_path": "lib/features/search/presentation/views/search_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "SplashView",
+      "route_name": "/splash",
+      "source_path": "lib/features/splash/presentation/views/splash_view.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "CashierSubscriptionConsumePage",
+      "route_name": "/cashier-subscription-consume",
+      "source_path": "lib/features/subscriptions/presentation/views/cashier_subscription_consume_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "MySubscriptionsPage",
+      "route_name": "/my-subscriptions",
+      "source_path": "lib/features/subscriptions/presentation/views/my_subscriptions_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "SubscriptionDetailsPage",
+      "route_name": "/subscription-details",
+      "source_path": "lib/features/subscriptions/presentation/views/subscription_details_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "SubscriptionPlanDetailsPage",
+      "route_name": "/subscription-plan-details",
+      "source_path": "lib/features/subscriptions/presentation/views/subscription_plan_details_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "SubscriptionPlansPage",
+      "route_name": "/subscriptions",
+      "source_path": "lib/features/subscriptions/presentation/views/subscription_plans_page.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    },
+    {
+      "screen_class": "WelcomePage",
+      "route_name": "welcomeView",
+      "source_path": "lib/features/welcome/presentation/views/welcome_view.dart",
+      "runtime_reachability": "Pending review",
+      "visual_verification": "Not performed",
+      "status": "Discovered"
+    }
+  ],
+  "limitations": [
+    "File inventory does not yet enumerate runtime UI widgets, database objects, buckets, RLS policies, scheduled jobs, or external services as first-class entities."
+  ],
+  "status": "Partial inventory; new database migrations and SQL contracts reconciled. File-by-file and workflow audits remain in progress.",
+  "declaration_inventory": {
+    "dart_declarations": 965,
+    "screen_route_declarations": 52,
+    "database_ddl_declarations": {
+      "materialized view": 4,
+      "index": 365,
+      "view": 89,
+      "sequence": 6,
+      "trigger": 137,
+      "policy": 278,
+      "function": 1241,
+      "table": 232
+    },
+    "database_migration_files": 512,
+    "edge_function_files": 73,
+    "coverage_matrix_entries": 7840,
+    "database_contract_test_files": 114
+  },
+  "scoped_files": 4466,
+  "supplemental_tracked_path_count": 1616,
+  "supplemental_tracked_path_status": "Discovered; pending individual review",
+  "supplemental_tracked_path_categories": [
+    {
+      "item_type": "admin_build_or_runtime_support",
+      "count": 153
+    },
+    {
+      "item_type": "admin_runtime_asset",
+      "count": 24
+    },
+    {
+      "item_type": "admin_test_artifact",
+      "count": 57
+    },
+    {
+      "item_type": "application_build_configuration",
+      "count": 11
+    },
+    {
+      "item_type": "backend_configuration_or_support",
+      "count": 63
+    },
+    {
+      "item_type": "customer_runtime_asset",
+      "count": 17
+    },
+    {
+      "item_type": "customer_test_artifact",
+      "count": 785
+    },
+    {
+      "item_type": "database_contract_support_file",
+      "count": 5
+    },
+    {
+      "item_type": "database_test_harness",
+      "count": 14
+    },
+    {
+      "item_type": "edge_function_support_file",
+      "count": 8
+    },
+    {
+      "item_type": "engineering_tooling_source",
+      "count": 120
+    },
+    {
+      "item_type": "platform_build_source_or_resource",
+      "count": 151
+    },
+    {
+      "item_type": "third_party_dependency_file",
+      "count": 208
+    }
+  ],
+  "inventory_boundary": "Coverage matrix represents 4,466 local paths (4,444 tracked and 22 untracked local files) plus nine linked-metadata references without local files. Supplemental expansion adds individually listed tracked test visuals/support, platform shells, application assets/configuration, replay/design tooling, and vendored dependency paths. Repository skill packages, editorial documentation, generated caches, and untracked files outside the declared application boundary are excluded.",
+  "coverage_matrix_entries": 7840,
+  "coverage_matrix_records": 7840,
+  "tracked_scope_file_count": 4444,
+  "untracked_scope_file_count": 22,
+  "linked_metadata_path_reference_count": 9,
+  "unique_path_reference_count": 4475
+}

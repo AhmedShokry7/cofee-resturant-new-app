@@ -27,10 +27,13 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
 
   Future<void> _confirm(BuildContext context) async {
     if (_confirming) return;
+    final checkout = context.read<CheckoutCubit>();
+    checkout.lockPaymentSelectionForConfirmation();
     setState(() => _confirming = true);
     try {
       await _runCheckout(context);
     } finally {
+      checkout.releasePaymentSelectionConfirmation();
       if (mounted) setState(() => _confirming = false);
     }
   }
@@ -43,13 +46,19 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
     final navigator = Navigator.of(context);
     final selectedMethod = checkout.state.selectedPaymentMethod;
     final selectedCard = checkout.state.selectedSavedCard;
-    final savedCard = selectedMethod?.isCardMethod == true &&
+    final savedCard =
+        selectedMethod?.isCardMethod == true &&
             selectedCard != null &&
             selectedCard.provider == 'moyasar'
         ? selectedCard
         : null;
     if (selectedMethod == null) {
       messenger.showSnackBar(SnackBar(content: Text(S.noPaymentMethods)));
+      return;
+    }
+    final unavailableReason = selectedMethod.unavailableReason;
+    if (unavailableReason != null) {
+      messenger.showSnackBar(SnackBar(content: Text(unavailableReason)));
       return;
     }
     if (!selectedMethod.isOnline && selectedMethod.code != 'cash') {
@@ -103,11 +112,13 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
           final attempts = await MoyasarRecoveryRepository().recover();
           if (!context.mounted) return;
           final checkoutKey = checkoutDraft['idempotency_key']?.toString();
-          final conflicting = attempts.any((attempt) =>
-              attempt.isUnresolved &&
-              (attempt.status != 'pending' ||
-                  attempt.kind != 'checkout' ||
-                  attempt.checkoutKey != checkoutKey));
+          final conflicting = attempts.any(
+            (attempt) =>
+                attempt.isUnresolved &&
+                (attempt.status != 'pending' ||
+                    attempt.kind != 'checkout' ||
+                    attempt.checkoutKey != checkoutKey),
+          );
           if (conflicting) {
             messenger.showSnackBar(
               SnackBar(content: Text(S.paymentRecoveryPending)),
