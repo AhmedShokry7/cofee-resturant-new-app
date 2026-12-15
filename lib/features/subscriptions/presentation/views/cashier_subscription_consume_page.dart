@@ -80,18 +80,21 @@ class _ConsumeForm extends StatelessWidget {
         child: Column(
           children: [
             TextField(
+              spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
               controller: tokenController,
               style: AppFonts.regular14(context)
                   .copyWith(color: AppColor.inputTextColor),
               decoration: InputDecoration(labelText: S.qrTokenLabel),
             ),
             TextField(
+              spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
               controller: productController,
               style: AppFonts.regular14(context)
                   .copyWith(color: AppColor.inputTextColor),
               decoration: InputDecoration(labelText: S.productIdLabel),
             ),
             TextField(
+              spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
               controller: quantityController,
               keyboardType: TextInputType.number,
               style: AppFonts.regular14(context)

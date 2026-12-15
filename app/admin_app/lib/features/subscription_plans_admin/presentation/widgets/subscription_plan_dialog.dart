@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/image_compression/image_compression_policy.dart';
 import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/core/services/admin_image_picker.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -74,6 +75,11 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
   String? _error;
 
   bool get _isEditing => widget.plan != null;
+
+  int get _selectedPackageUnits => _selectedProducts.values.fold<int>(
+    0,
+    (sum, product) => sum + product.quantity,
+  );
 
   @override
   void initState() {
@@ -266,16 +272,17 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
                           inputFormatters: [_integerFormatter],
                           validator: _validateDuration,
                         ),
-                        _field(
-                          fieldKey: const Key('plan-cups'),
-                          controller: _cups,
-                          label: S.subscriptionPlanCupsLabel,
-                          helpMessage: S.subscriptionPlanCycleCupsHelp,
-                          hint: '10',
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [_integerFormatter],
-                          validator: _validateCups,
-                        ),
+                        if (_productScope == 'all')
+                          _field(
+                            fieldKey: const Key('plan-cups'),
+                            controller: _cups,
+                            label: S.subscriptionPlanCupsLabel,
+                            helpMessage: S.subscriptionPlanCycleCupsHelp,
+                            hint: '10',
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [_integerFormatter],
+                            validator: _validateCups,
+                          ),
                         _field(
                           fieldKey: const Key('plan-rollover'),
                           controller: _rollover,
@@ -495,7 +502,10 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
       context: context,
       builder: (context) => CategoryImageDialog(
         currentImageUrl: plan.imageUrl,
-        onPickPicture: pickAdminImage,
+        compressionPolicy: ImageCompressionPolicies.product,
+        onPickPicture: () => pickAdminImage(
+          policy: ImageCompressionPolicies.product,
+        ),
         onApply: (ProductImageSource source) async {
           if (source.isLink) {
             await widget.cubit.updatePlanImage(plan.id, source.url);
@@ -778,6 +788,10 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
             ),
           ),
           if (scopeSelected) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _PackageUnitsSummary(total: _selectedPackageUnits),
+          ],
+          if (scopeSelected) ...[
             const SizedBox(height: AppSizes.px10),
             if (planState.productOptionsLoading && options.isEmpty)
               _ProductOptionsMessage(
@@ -1033,7 +1047,9 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
       price: _parseDecimal(_price.text) ?? 0,
       currencyCode: _currency.text.trim().toUpperCase(),
       durationDays: int.tryParse(normalizeDigits(_duration.text.trim())) ?? 0,
-      cupsPerCycle: int.tryParse(normalizeDigits(_cups.text.trim())) ?? 0,
+      cupsPerCycle: _productScope == 'selected'
+          ? _selectedPackageUnits
+          : (int.tryParse(normalizeDigits(_cups.text.trim())) ?? 0),
       bonusType: _bonusType,
       bonusValue: _bonusType == 'none'
           ? 0
@@ -1243,8 +1259,19 @@ class _SelectedPlanProductRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpacing.sm,
+        end: AppSpacing.xxs,
+        top: AppSpacing.xs,
+        bottom: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: adminTintedSurfaceColor(theme),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: adminCardBorderColor(theme)),
+      ),
       child: Row(
         children: [
           Expanded(
@@ -1273,42 +1300,97 @@ class _SelectedPlanProductRow extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            tooltip: S.subscriptionPlanDecreaseQuantity,
-            visualDensity: VisualDensity.compact,
-            onPressed: enabled && product.quantity > 1
-                ? () => onQuantityChanged(product.quantity - 1)
-                : null,
-            icon: const Icon(Icons.remove_circle_outline, size: 19),
-          ),
-          Text(
-            S.subscriptionPlanProductQuantity,
-            style: TextStyle(
-              color: adminMutedColor(theme),
-              fontSize: AppFontSizes.size9,
+          Container(
+            decoration: BoxDecoration(
+              color: adminTintedSurfaceColor(theme),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
-          ),
-          Text(
-            localizeDigits('${product.quantity}'),
-            style: TextStyle(
-              color: adminBodyColor(theme),
-              fontSize: AppFontSizes.size10_5,
-              fontWeight: AppFontWeights.semiBold,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: S.subscriptionPlanDecreaseQuantity,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: enabled && product.quantity > 1
+                      ? () => onQuantityChanged(product.quantity - 1)
+                      : null,
+                  icon: const Icon(Icons.remove, size: 17),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      localizeDigits('${product.quantity}'),
+                      style: TextStyle(
+                        color: adminBodyColor(theme),
+                        fontSize: AppFontSizes.size10_5,
+                        fontWeight: AppFontWeights.semiBold,
+                      ),
+                    ),
+                    Text(
+                      S.subscriptionPlanProductQuantity,
+                      style: TextStyle(
+                        color: adminMutedColor(theme),
+                        fontSize: AppFontSizes.size8_5,
+                      ),
+                    ),
+                  ],
+                ),
+                IconButton(
+                  tooltip: S.subscriptionPlanIncreaseQuantity,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: enabled && product.quantity < 999
+                      ? () => onQuantityChanged(product.quantity + 1)
+                      : null,
+                  icon: const Icon(Icons.add, size: 17),
+                ),
+              ],
             ),
-          ),
-          IconButton(
-            tooltip: S.subscriptionPlanIncreaseQuantity,
-            visualDensity: VisualDensity.compact,
-            onPressed: enabled && product.quantity < 999
-                ? () => onQuantityChanged(product.quantity + 1)
-                : null,
-            icon: const Icon(Icons.add_circle_outline, size: 19),
           ),
           IconButton(
             tooltip: S.subscriptionPlanProductRemove,
             visualDensity: VisualDensity.compact,
             onPressed: enabled ? onRemove : null,
             icon: const Icon(AppIcons.cancel01, size: 16),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PackageUnitsSummary extends StatelessWidget {
+  const _PackageUnitsSummary({required this.total});
+
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      key: const Key('plan-derived-cup-total'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: AppColor.adminAccent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: AppColor.adminAccent.withValues(alpha: 0.24)),
+      ),
+      child: Row(
+        children: [
+          Icon(AppIcons.coffee01, size: 18, color: AppColor.adminAccent),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              localizeDigits(S.subscriptionPlanPackageCupTotal(total)),
+              style: TextStyle(
+                color: adminHeadingColor(theme),
+                fontSize: AppFontSizes.size10_5,
+                fontWeight: AppFontWeights.semiBold,
+              ),
+            ),
           ),
         ],
       ),

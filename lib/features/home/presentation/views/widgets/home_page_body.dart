@@ -19,7 +19,8 @@ import 'package:new_coffee/features/home/presentation/views/widgets/home_bundles
 import 'package:new_coffee/features/home/presentation/views/widgets/home_categories_section.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_document_sections.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_header.dart';
-import 'package:new_coffee/features/home/presentation/views/widgets/home_loading_view.dart';
+import 'package:new_coffee/shared/widgets/shimmer/catalog_skeletons.dart';
+import 'package:new_coffee/shared/widgets/loading/app_skeletonizer.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_popular_section.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_recommendations_section.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_search_bar.dart';
@@ -107,13 +108,7 @@ class _HomePageBodyState extends State<HomePageBody> {
             ),
             child: BlocBuilder<HomeCubit, HomeState>(
               builder: (context, state) {
-                // First load: every section is empty, so show skeletons that mirror
-                // the real sections instead of a blank page with one spinner.
-                if (state.isFirstLoad) {
-                  return HomeLoadingView(
-                    showPersonalBundles: SupabaseService.isSignedIn,
-                  );
-                }
+                final isInitialLoading = state.isFirstLoad;
                 // Total failure: nothing to show and no silent blank page. The
                 // message names the degraded sections and offers a retry.
                 if (!state.isLoading &&
@@ -159,12 +154,19 @@ class _HomePageBodyState extends State<HomePageBody> {
                   onRetry: () =>
                       context.read<HomeCubit>().load(forceRefresh: true),
                 );
+                final renderedChildren = isInitialLoading
+                    ? _homeLoadingComposition(children, state)
+                    : children;
+                final sectionChildren = _homeLoadingComposition(
+                  renderedChildren,
+                  state,
+                );
                 // الكتلة الخضراء أولى الصفحة تبدأ من حافة الشاشة العليا
                 // فحشوها العلوي صفر؛ وغيرها يبقى كما كان: حافة شريط الحالة
                 // زائد الحشو المعتاد تحتها.
                 final firstIsGreen =
-                    children.isNotEmpty &&
-                    _greenKind(children.first) != _GreenKind.other;
+                    sectionChildren.isNotEmpty &&
+                    _greenKind(sectionChildren.first) != _GreenKind.other;
                 return ListView(
                   padding: EdgeInsets.only(
                     top: firstIsGreen
@@ -172,7 +174,7 @@ class _HomePageBodyState extends State<HomePageBody> {
                         : MediaQuery.paddingOf(context).top + AppSpacing.md,
                     bottom: AppSpacing.lg,
                   ),
-                  children: children,
+                  children: sectionChildren,
                 );
               },
             ),
@@ -225,6 +227,66 @@ List<Widget> _homeChildren(
     ],
   ];
 }
+
+List<Widget> _homeLoadingComposition(List<Widget> sections, HomeState state) =>
+    [for (final section in sections) _homeLoadingWidget(section, state)];
+
+/// Walk the production wrappers added by the published design renderer. This
+/// keeps loading presenters inside the same DesignSectionChrome, preview and
+/// section geometry as the loaded page instead of silently skipping wrapped
+/// dynamic sections.
+Widget _homeLoadingWidget(Widget widget, HomeState state) => switch (widget) {
+  HomeHeader _ || HomeSearchBar _ => widget,
+  HomeBannerSection banner => AppSkeletonizer(
+    enabled: banner.previewBanners == null && !state.isBannersResolved,
+    child: banner,
+  ),
+  HomeSection section => HomeSection(
+    key: section.key,
+    child: _homeLoadingWidget(section.child, state),
+  ),
+  DesignSectionChrome chrome => DesignSectionChrome(
+    key: chrome.key,
+    section: chrome.section,
+    child: _homeLoadingWidget(chrome.child, state),
+  ),
+  PreviewSectionTap preview => PreviewSectionTap(
+    key: preview.key,
+    section: preview.section,
+    pageId: preview.pageId,
+    child: _homeLoadingWidget(preview.child, state),
+  ),
+  HomeCategoriesSection _
+      when state.categories.isEmpty && !state.isCategoriesResolved =>
+    const HomeCategoriesSkeleton(),
+  HomePopularSection _
+      when state.popular.isEmpty &&
+          state.cachedPresentationProducts.isEmpty &&
+          !state.isFeaturedResolved =>
+    const ProductsCarouselSkeleton(),
+  HomeRecommendationsSection _
+      when state.recommendationPool.isEmpty &&
+          state.cachedPresentationProducts.isEmpty &&
+          !state.isProductsResolved =>
+    const ProductsCarouselSkeleton(showSubtitle: true),
+  HomeBundlesSection bundleSection
+      when state.bundles.isEmpty &&
+          state.cachedPresentationBundles.isEmpty &&
+          !state.isBundlesResolved =>
+    HomeBundlesSection(
+      key: bundleSection.key,
+      title: bundleSection.title,
+      showTitle: bundleSection.showTitle,
+      titleStyle: bundleSection.titleStyle,
+      forceSkeleton: true,
+    ),
+  HomePersonalBundlesSection personalBundles
+      when SupabaseService.isSignedIn &&
+          state.isPersonalBundlesLoading &&
+          state.personalBundles.isEmpty =>
+    HomePersonalBundlesSection(key: personalBundles.key, forceSkeleton: true),
+  _ => widget,
+};
 
 /// الفراغ بين قسمين متجاورين.
 ///

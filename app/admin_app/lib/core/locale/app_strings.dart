@@ -20,6 +20,232 @@ class S {
       : 'Enter a valid amount below the remaining balance';
   static String get moyasarRecoveryTitle =>
       _ar ? 'موثوقية مدفوعات مويسر' : 'Moyasar recovery';
+  static String get paymentControlCenterTitle =>
+      _ar ? 'مركز التحكم بالمدفوعات' : 'Payment Control Center';
+  static String get paymentControlOverview => _ar ? 'نظرة عامة' : 'Overview';
+  static String get paymentControlTransactions =>
+      _ar ? 'المعاملات' : 'Transactions';
+  static String get paymentControlMethods =>
+      _ar ? 'طرق الدفع' : 'Payment methods';
+  static String get paymentControlMerchant =>
+      _ar ? 'إعداد التاجر' : 'Merchant configuration';
+  static String get paymentControlRefunds =>
+      _ar ? 'الاستردادات والاعتمادات' : 'Refunds and approvals';
+  static String get paymentControlRecovery =>
+      _ar ? 'الاسترداد والمطابقة' : 'Recovery and reconciliation';
+  static String get paymentControlSettlements =>
+      _ar ? 'التسويات' : 'Settlements';
+  static String get paymentControlBankReconciliation =>
+      _ar ? 'مطابقة كشوف البنك' : 'Bank reconciliation';
+  static String get paymentControlOperations =>
+      _ar ? 'الويبهوك والمهام' : 'Webhooks and workers';
+  static String get paymentControlReports =>
+      _ar ? 'التقارير المالية' : 'Financial reports';
+  static String get paymentControlSettings =>
+      _ar ? 'الإعدادات والأمان' : 'Settings and security';
+  static String get paymentControlAudit =>
+      _ar ? 'سجل التدقيق' : 'Audit history';
+  static String get paymentControlInvoices =>
+      _ar ? 'الفواتير الضريبية' : 'Tax invoices';
+  static String get paymentControlSandbox => _ar ? 'اختبار' : 'Sandbox';
+  static String get paymentControlLive => _ar ? 'مباشر' : 'Live';
+  static String get paymentControlUnknown => _ar ? 'غير معروف' : 'Unknown';
+  static String get paymentControlConfigured => _ar ? 'مهيأ' : 'Configured';
+  static String get paymentControlEnabled => _ar ? 'مفعّل' : 'Enabled';
+  static String get paymentControlVerified => _ar ? 'تم التحقق' : 'Verified';
+  static String get paymentControlUnavailable =>
+      _ar ? 'غير متاح' : 'Unavailable';
+  static String get paymentControlFinancialActivity =>
+      _ar ? 'الحركة المالية' : 'Financial activity';
+  static String get paymentControlTransactionsCount =>
+      _ar ? 'المعاملات' : 'Transactions';
+  static String get paymentControlRefundsCount =>
+      _ar ? 'عمليات الاسترداد' : 'Refunds';
+  static String get paymentControlSettlementsCount =>
+      _ar ? 'التسويات' : 'Settlements';
+  static String get paymentControlOpenIssues =>
+      _ar ? 'حالات تحتاج متابعة' : 'Open issues';
+  static String get paymentControlEnvironment =>
+      _ar ? 'بيئة الدفع' : 'Payment environment';
+  static String get paymentControlCredentialStatus =>
+      _ar ? 'حالة بيانات الاعتماد' : 'Credential status';
+  static String get paymentControlMethodsMismatch => _ar
+      ? 'تعارض في إعداد طريقة الدفع'
+      : 'Payment method configuration mismatch';
+  static String get paymentControlDatabaseAvailability =>
+      _ar ? 'الإتاحة في قاعدة البيانات' : 'Database availability';
+  static String get paymentControlServerAvailability =>
+      _ar ? 'مهيأ على الخادم' : 'Server configured';
+  static String get paymentControlOperational =>
+      _ar ? 'الحالة التشغيلية' : 'Operational status';
+  static String get paymentControlMerchantVerification =>
+      _ar ? 'تحقق التاجر' : 'Merchant verified';
+  static String get paymentControlMethodPrerequisites =>
+      _ar ? 'متطلبات التفعيل' : 'Activation requirements';
+  static String get paymentControlConfigurationVerifiedAt =>
+      _ar ? 'آخر تحقق من الإعدادات' : 'Configuration last verified';
+  static String get paymentControlWebhookReceipts =>
+      _ar ? 'إشعارات الويبهوك المستلمة' : 'Webhook receipts';
+  static String get paymentControlWebhookFailures =>
+      _ar ? 'إشعارات الويبهوك الفاشلة' : 'Webhook failures';
+  static String get paymentControlDuplicates =>
+      _ar ? 'الإشعارات المكررة' : 'Duplicates';
+  static String get paymentControlNotificationsPending =>
+      _ar ? 'إشعارات العملاء المعلقة' : 'Customer notifications pending';
+  static String get paymentControlWorkerHealth =>
+      _ar ? 'حالة المهمة' : 'Worker health';
+  static String get paymentControlWorkerHealthy => _ar ? 'سليم' : 'Healthy';
+  static String get paymentControlWorkerRunning =>
+      _ar ? 'قيد التشغيل' : 'Running';
+  static String get paymentControlWorkerPending =>
+      _ar ? 'قيد الانتظار' : 'Pending';
+  static String get paymentControlWorkerDelayed => _ar ? 'متأخر' : 'Delayed';
+  static String get paymentControlWorkerFailed => _ar ? 'فشل' : 'Failed';
+  static String get paymentControlWorkerDisabled => _ar ? 'معطل' : 'Disabled';
+  static String get paymentControlWorkerUnknown =>
+      _ar ? 'الحالة غير معروفة' : 'Unknown';
+  static String get paymentControlLastSuccess =>
+      _ar ? 'آخر نجاح' : 'Last success';
+  static String get paymentControlNextRun =>
+      _ar ? 'التشغيل المتوقع' : 'Next expected run';
+  static String get paymentControlWebhookHealth =>
+      _ar ? 'صحة الويبهوك' : 'Webhook health';
+  static String get paymentControlWebhookAuthentication =>
+      _ar ? 'مصادقة الويبهوك' : 'Webhook authentication';
+  static String get paymentControlAuthenticated =>
+      _ar ? 'موثّق' : 'Authenticated';
+  static String get paymentControlSuspension =>
+      _ar ? 'إيقاف الدفع الإلكتروني' : 'Suspend electronic payments';
+  static String get paymentControlResume =>
+      _ar ? 'استئناف الدفع الإلكتروني' : 'Resume electronic payments';
+  static String get paymentControlSuspensionReason => _ar
+      ? 'سبب إلزامي للإيقاف أو الاستئناف'
+      : 'Reason required for suspension or resumption';
+  static String get paymentControlSuspensionConfirm => _ar
+      ? 'تأكيد تغيير حالة الدفع الإلكتروني'
+      : 'Confirm electronic payment state change';
+  static String get paymentControlCashUnaffected => _ar
+      ? 'لا يؤثر هذا الإعداد في الدفع النقدي.'
+      : 'This setting does not affect cash payments.';
+  static String get paymentControlInFlightRemain => _ar
+      ? 'لن تُلغى المحاولات التي أُنشئت بالفعل؛ تستمر معالجتها والتحقق منها دون إعادة إرسال تلقائي.'
+      : 'Attempts already issued are not cancelled; they continue through verification without automatic resubmission.';
+  static String get paymentControlNoData =>
+      _ar ? 'لا توجد بيانات متاحة' : 'No data available';
+  static String get paymentControlLoadFailed => _ar
+      ? 'تعذر تحميل حالة مركز الدفع'
+      : 'Could not load Payment Control status';
+  static String get paymentControlRetry => _ar ? 'إعادة المحاولة' : 'Retry';
+  static String get paymentControlEnable => _ar ? 'تفعيل' : 'Enable';
+  static String get paymentControlDisable => _ar ? 'تعطيل' : 'Disable';
+  static String get paymentControlConfirm => _ar ? 'تأكيد' : 'Confirm';
+  static String get paymentControlCancel => _ar ? 'إلغاء' : 'Cancel';
+  static String get paymentControlReason =>
+      _ar ? 'السبب (إلزامي)' : 'Reason (required)';
+  static String get paymentControlMerchantCapabilities =>
+      _ar ? 'قدرات التاجر' : 'Merchant capabilities';
+  static String get paymentControlNotVerified =>
+      _ar ? 'لم يتم التحقق' : 'Not verified';
+  static String get paymentControlWebhookConfigured =>
+      _ar ? 'سر الويبهوك مضبوط' : 'Webhook secret configured';
+  static String get paymentControlAuditTitle =>
+      _ar ? 'سجل التحكم' : 'Control audit';
+  static String get paymentControlAuditEmpty =>
+      _ar ? 'لا توجد تغييرات مسجلة' : 'No control changes recorded';
+  static String get paymentControlActor => _ar ? 'المنفذ' : 'Changed by';
+  static String get paymentControlSuspended =>
+      _ar ? 'الدفع الإلكتروني متوقف' : 'Electronic payments are suspended';
+  static String get paymentControlActive =>
+      _ar ? 'الدفع الإلكتروني متاح' : 'Electronic payments are available';
+  static String get paymentControlPrerequisiteMissing => _ar
+      ? 'يتطلب التفعيل توافق إعداد الخادم وقاعدة البيانات وبيئة التاجر.'
+      : 'Enablement requires matching server, database and merchant environment configuration.';
+  static String get paymentControlGlobalPermissionRequired => _ar
+      ? 'تتطلب هذه المعلومات صلاحية عرض إعدادات الدفع العامة.'
+      : 'Viewing this information requires global payment configuration permission.';
+  static String get paymentControlWebhookHistory =>
+      _ar ? 'سجل إشعارات الويبهوك' : 'Webhook receipt history';
+  static String get paymentControlNotificationSettings =>
+      _ar ? 'إعدادات إشعارات الدفع' : 'Payment notification settings';
+  static String get paymentControlNotificationActivation =>
+      _ar ? 'تفعيل الإشعارات' : 'Notification activation';
+  static String get paymentControlNotificationEventCount =>
+      _ar ? 'أحداث مسجلة' : 'Recorded events';
+  static String get paymentControlNotificationDeliveryCount =>
+      _ar ? 'محاولات تسليم مسجلة' : 'Recorded delivery rows';
+  static String get paymentControlNotActivated =>
+      _ar ? 'غير مفعّلة' : 'Not activated';
+  static String get paymentControlActivated => _ar ? 'مفعّلة' : 'Activated';
+  static String get paymentControlReadiness =>
+      _ar ? 'جاهزية الدفع' : 'Payment readiness';
+  static String get paymentControlSandboxReadiness =>
+      _ar ? 'إعداد بيئة الاختبار' : 'Sandbox runtime configuration';
+  static String get paymentControlMethodsReady =>
+      _ar ? 'طرق دفع متوافقة' : 'Compatible payment methods';
+  static String get paymentControlReadinessBlocked =>
+      _ar ? 'غير جاهز' : 'Blocked';
+  static String get paymentControlBankAcceptancePending => _ar
+      ? 'مطابقة كشف بنكي خارجي مطلوبة قبل القبول المالي النهائي.'
+      : 'External bank statement matching is required for final financial acceptance.';
+  static String get paymentControlProviderAcceptancePending => _ar
+      ? 'قدرات التاجر تحتاج تحققًا مستقلًا.'
+      : 'Merchant capabilities require independent verification.';
+  static String paymentControlWebhookEvent(String value) => switch (value) {
+    'payment_paid' => _ar ? 'تم الدفع' : 'Payment received',
+    'payment_failed' => _ar ? 'فشل الدفع' : 'Payment failed',
+    'payment_refunded' => _ar ? 'تم الاسترداد' : 'Payment refunded',
+    _ => _ar ? 'إشعار آخر' : 'Other event',
+  };
+  static String get paymentControlProcessingSuccess =>
+      _ar ? 'تمت المعالجة' : 'Processed';
+  static String get paymentControlProcessingIgnored =>
+      _ar ? 'تم التجاهل' : 'Ignored';
+  static String get paymentControlProcessingRejected =>
+      _ar ? 'مرفوض' : 'Rejected';
+  static String get paymentControlProcessingFailed => _ar ? 'فشل' : 'Failed';
+  static String get paymentControlProcessingPending =>
+      _ar ? 'قيد المعالجة' : 'Processing';
+  static String get paymentControlReconciliationVerified =>
+      _ar ? 'تمت المطابقة' : 'Verified';
+  static String get paymentControlReconciliationDiscrepancy =>
+      _ar ? 'يوجد اختلاف' : 'Discrepancy';
+  static String get paymentControlReconciliationUnknown =>
+      _ar ? 'غير معروف' : 'Unknown';
+  static String paymentControlWebhookFailureClass(
+    String? value,
+  ) => switch (value) {
+    'provider_unavailable' =>
+      _ar ? 'تعذر الاتصال بمزود الدفع' : 'Provider unavailable',
+    'payment_mismatch' => _ar ? 'بيانات الدفع غير متطابقة' : 'Payment mismatch',
+    'storage_unavailable' => _ar ? 'تعذر حفظ الحالة' : 'Storage unavailable',
+    'processing_error' => _ar ? 'تعذرت معالجة الإشعار' : 'Processing error',
+    _ => '',
+  };
+  static String get paymentControlSaved =>
+      _ar ? 'تم حفظ الإعداد' : 'Setting saved';
+  static String get paymentControlSaveFailed => _ar
+      ? 'تعذر حفظ الإعداد. حدّث الحالة قبل المحاولة.'
+      : 'Could not save. Refresh status before retrying.';
+  static String get paymentControlLiveDisabled =>
+      _ar ? 'تفعيل الدفع المباشر معطل' : 'Live payment activation is disabled';
+  static String get paymentControlRuntimeUnavailable => _ar
+      ? 'إعداد تشغيل مويسر غير متاح من هذه الخدمة'
+      : 'Moyasar runtime configuration is unavailable from this service';
+  static String get paymentControlMethodCard => _ar ? 'بطاقة' : 'Card';
+  static String get paymentControlMethodMada => 'mada';
+  static String get paymentControlMethodApplePay =>
+      _ar ? 'Apple Pay' : 'Apple Pay';
+  static String get paymentControlMethodSamsungPay =>
+      _ar ? 'Samsung Pay' : 'Samsung Pay';
+  static String get paymentControlMethodStcPay => 'STC Pay';
+  static String paymentControlMethodName(String code) => switch (code) {
+    'card' => paymentControlMethodCard,
+    'mada' => paymentControlMethodMada,
+    'apple_pay' => paymentControlMethodApplePay,
+    'samsung_pay' => paymentControlMethodSamsungPay,
+    'stc_pay' => paymentControlMethodStcPay,
+    _ => code,
+  };
   static String get moyasarRecoveryDescription => _ar
       ? 'المدفوعات غير المحسومة والطلبات المدفوعة غير المكتملة والفروقات والمبالغ المستردة المعلقة'
       : 'Unresolved payments, paid orders awaiting finalization, discrepancies, and pending refunds';
@@ -2112,8 +2338,8 @@ class S {
       ? 'هذا يحدد سياسة الباقة ودعمها فقط. لا ينفذ هذا الإعداد تحصيلًا أو تجديدًا تلقائيًا مجدولًا.'
       : 'This records the plan policy and support only. It does not itself charge or schedule an automatic renewal.';
   static String get subscriptionPlanProductScopeHelp => _ar
-      ? 'عند تحديد منتجات، يجب أن تكون المنتجات المستبدلة ضمن القائمة المحددة، ويغطي كل كوب وحدة واحدة. رصيد الأكواب مشترك بين المنتجات المؤهلة.'
-      : 'When products are selected, every redeemed product must be on that list and each cup covers one unit. The cup balance is shared across eligible products.';
+      ? 'عند اختيار منتجات محددة، يتحول مجموع كمياتها تلقائيًا إلى رصيد الأكواب للدورة. يمكن استهلاك الرصيد من أي منتج في القائمة، ويُخصم كوب لكل وحدة.'
+      : 'For selected products, their total quantities automatically set the cycle cup balance. The shared balance can be used on any listed product, with one cup deducted per unit.';
   static String get subscriptionPlanBranchScopeHelp => _ar
       ? 'نطاق الفروع المعروض هنا للقراءة فقط؛ لا يمكن تغيير الفروع من هذا النموذج.'
       : 'The branch scope shown here is read-only; branches cannot be changed in this form.';
@@ -2189,8 +2415,11 @@ class S {
       ? 'رصيد الأكواب واحد للباقة كلها، ويُستخدم مع أي منتج متاح؛ كوب واحد لكل وحدة.'
       : 'The cup balance is shared by the whole plan and can be used for any available product; one cup per unit.';
   static String get subscriptionPlanProductsSelectedHint => _ar
-      ? 'رصيد الأكواب واحد مشترك بين المنتجات المحددة، وليس رصيدًا منفصلًا لكل منتج؛ كوب واحد لكل وحدة مستبدلة.'
-      : 'Cups are one shared balance across selected products, not a separate allowance per product; one cup per redeemed unit.';
+      ? 'حدد الأصناف وكمياتها داخل الباقة. إجمالي الكميات هو رصيد الأكواب المتاح في كل دورة، ويُخصم كوب واحد لكل وحدة مستهلكة.'
+      : 'Set each included product and its quantity. Their total becomes the cups available each cycle; one cup is deducted per unit used.';
+  static String subscriptionPlanPackageCupTotal(int count) => _ar
+      ? 'إجمالي رصيد الدورة: $count كوب'
+      : 'Total cycle balance: $count cups';
   static String subscriptionPlanProductsSelectedCount(int count) =>
       _ar ? 'محدد: $count' : 'Selected: $count';
   static String get subscriptionPlanProductsChoose =>
@@ -2225,8 +2454,7 @@ class S {
       _ar ? 'غير نشط' : 'Inactive';
   static String get subscriptionPlanProductRemove =>
       _ar ? 'إزالة من الباقة' : 'Remove from plan';
-  static String get subscriptionPlanProductQuantity =>
-      _ar ? 'الكمية (كوب/طبق)' : 'Quantity (cups/dishes)';
+  static String get subscriptionPlanProductQuantity => _ar ? 'الكمية' : 'Qty';
   static String get subscriptionPlanDecreaseQuantity =>
       _ar ? 'تقليل الكمية' : 'Decrease quantity';
   static String get subscriptionPlanIncreaseQuantity =>
@@ -6520,6 +6748,9 @@ class S {
       : 'The address could not be read from the map. Type it manually.';
   static String get imageTooLarge =>
       _ar ? 'حجم الصورة أكبر من 5 ميجابايت.' : 'The image is bigger than 5 MB.';
+  static String imageOptimizedSummary(String summary) => _ar
+      ? 'تم تصغير الصورة: $summary. جارٍ الرفع…'
+      : 'Image optimized: $summary. Uploading…';
   static String get imageMustBeFormat => _ar
       ? 'يجب أن تكون الصورة بصيغة JPG أو PNG أو WEBP.'
       : 'The image must be a JPG, a PNG or a WEBP file.';

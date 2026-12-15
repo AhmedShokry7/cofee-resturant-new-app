@@ -21,7 +21,7 @@ class PaymentOptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final unavailableReason = method.unavailableReason;
+    final unavailableReason = method.newPaymentUnavailableReason;
     final enabled = unavailableReason == null;
     final reason = unavailableReason ?? '';
     return Semantics(

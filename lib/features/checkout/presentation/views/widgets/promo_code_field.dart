@@ -77,70 +77,76 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
         Row(
           children: [
             Expanded(
-              child: TextField(
-                controller: widget.controller,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => widget.onApply(),
-                style: AppFonts.regular14(context)
-                    .copyWith(color: AppColor.inputTextColor),
-                decoration: InputDecoration(
-                  hintText: S.promoCode,
-                  hintStyle: AppFonts.regular14(context)
+              child: SizedBox(
+                height: AppSizes.px48,
+                child: TextField(
+                  spellCheckConfiguration:
+                      const SpellCheckConfiguration.disabled(),
+                  controller: widget.controller,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => widget.onApply(),
+                  style: AppFonts.regular14(context)
                       .copyWith(color: AppColor.inputTextColor),
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.sm,
-                  ),
-                  suffixIcon: widget.controller.text.isEmpty
-                      ? null
-                      : CustomIconButton(
-                          onPressed: _clear,
-                          tooltip: S.clearPromoCode,
-                          icon: Icon(
-                            AppIcons.close,
-                            size: AppSizes.px18,
-                            color: AppColor.greyColor,
-                          ),
-                        ),
-                  suffixIconConstraints: BoxConstraints(
-                    minWidth: AppSizes.px40,
-                    minHeight: AppSizes.px40,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    borderSide: BorderSide(
-                      color: widget.error == null
-                          ? AppColor.borderColor
-                          : AppColor.errorColor,
+                  decoration: InputDecoration(
+                    hintText: S.promoCode,
+                    hintStyle: AppFonts.regular14(context)
+                        .copyWith(color: AppColor.inputTextColor),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.sm,
                     ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    borderSide: BorderSide(
-                      color: widget.error == null
-                          ? AppColor.greyColor
-                          : AppColor.errorColor,
+                    suffixIcon: widget.controller.text.isEmpty
+                        ? null
+                        : CustomIconButton(
+                            onPressed: _clear,
+                            tooltip: S.clearPromoCode,
+                            icon: Icon(
+                              AppIcons.close,
+                              size: AppSizes.px18,
+                              color: AppColor.greyColor,
+                            ),
+                          ),
+                    suffixIconConstraints: BoxConstraints(
+                      minWidth: AppSizes.px40,
+                      minHeight: AppSizes.px40,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      borderSide: BorderSide(
+                        color: widget.error == null
+                            ? AppColor.borderColor
+                            : AppColor.errorColor,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      borderSide: BorderSide(
+                        color: widget.error == null
+                            ? AppColor.greyColor
+                            : AppColor.errorColor,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
             SizedBox(width: AppSpacing.sm),
-            GestureDetector(
-              onTap: widget.onApply,
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xl,
-                  vertical: AppSpacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColor.primaryColor,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
-                child: Text(
-                  S.apply,
-                  style: AppFonts.medium14(context)
-                      .copyWith(color: AppColor.whiteColor),
+            SizedBox(
+              height: AppSizes.px48,
+              child: GestureDetector(
+                onTap: widget.onApply,
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColor.primaryColor,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    S.apply,
+                    style: AppFonts.medium14(context)
+                        .copyWith(color: AppColor.whiteColor),
+                  ),
                 ),
               ),
             ),

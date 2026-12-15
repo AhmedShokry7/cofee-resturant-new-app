@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/features/delivery/data/delivery_repository.dart';
 import 'package:admin_app/features/delivery/domain/delivery_handover.dart';
 import 'package:admin_app/features/delivery/domain/delivery_models.dart';
@@ -222,7 +223,7 @@ class _DeliveryHandoverPanelState extends State<DeliveryHandoverPanel> {
           arabic ? 'معاينة بيانات التوصيل' : 'Delivery handover preview',
         ),
         content: SizedBox(
-          width: 560,
+          width: AppDimensions.dialogPanelWidth,
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

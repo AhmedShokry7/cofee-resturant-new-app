@@ -22,6 +22,21 @@ void main() {
       HomeState(recommendationPool: pool);
 
   group('recommendations', () {
+    test(
+      'initial skeleton ends once the essential catalog snapshot arrives',
+      () {
+        expect(const HomeState(isLoading: true).isFirstLoad, isTrue);
+        expect(
+          const HomeState(isLoading: true, hasLoadedOnce: true).isFirstLoad,
+          isFalse,
+        );
+        expect(
+          const HomeState(isLoading: true, hasLoadedOnce: true).hasNoContent,
+          isTrue,
+        );
+      },
+    );
+
     final pool = [
       product('a'),
       product('b', categorySlug: 'cold-coffee'),

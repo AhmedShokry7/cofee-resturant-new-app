@@ -14,13 +14,30 @@ class ProductFavoriteButton extends StatelessWidget {
     super.key,
     required this.product,
     this.size = AppDimensions.addToCartButtonCard,
+    this.placeholder = false,
   });
 
   final ProductModel product;
   final double size;
 
+  /// Renders the same visual footprint without watching favorites or
+  /// registering a mutation callback. Used only by loading skeletons.
+  final bool placeholder;
+
   @override
   Widget build(BuildContext context) {
+    if (placeholder) {
+      return SizedBox.square(
+        dimension: AppSizes.px48,
+        child: Center(
+          child: _FavoriteVisual(
+            size: size,
+            icon: AppIcons.favourite,
+            color: AppColor.greyColor,
+          ),
+        ),
+      );
+    }
     final isFavorite = context.watch<FavoritesCubit>().state.ids.contains(
       product.id,
     );

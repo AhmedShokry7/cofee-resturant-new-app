@@ -19,6 +19,7 @@ import 'package:new_coffee/features/auth/data/repositories/signup_email_otp_repo
 import 'package:new_coffee/features/auth/data/repositories/signup_phone_repository.dart';
 import 'package:new_coffee/features/notifications/data/services/push_service.dart';
 import 'package:new_coffee/shared/utils/cache_manager.dart';
+import 'package:new_coffee/shared/utils/persistent_catalogue_cache.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 // The Supabase SDK ships its own AuthUser and AuthException. This layer deals
 // in the app's domain types, so the SDK's copies are hidden to keep every
@@ -437,6 +438,9 @@ class SupabaseAuthRepository
         'home_purchase_signals_${signingOutUserId}_',
       );
     }
+    // Stored catalogue snapshots are not per-account, but they are cleared at
+    // the same boundary so nothing from the previous session is shown first.
+    await PersistentCatalogueCache.shared.clear();
   }
 
   @override

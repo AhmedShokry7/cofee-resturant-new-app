@@ -83,7 +83,7 @@ class PaymentMethodPageBody extends StatelessWidget {
               SizedBox(height: AppSpacing.lg),
               Text(S.creditDebitCard, style: AppFonts.semiBold16(context)),
               SizedBox(height: AppSpacing.md),
-              if (!MoyasarCheckoutConfig.isConfigured)
+              if (MoyasarCheckoutConfig.isConfigured)
                 AddCardTile(
                   onTap: () =>
                       Navigator.of(context).pushNamed(AddCardPage.routeName),

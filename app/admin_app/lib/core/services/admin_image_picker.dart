@@ -1,21 +1,18 @@
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:admin_app/core/catalog/admin_product_exception.dart';
+import 'package:admin_app/core/image_compression/flutter_image_compress_adapter.dart';
+import 'package:admin_app/core/image_compression/image_compression_policy.dart';
+import 'package:admin_app/core/image_compression/image_compression_service.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/core/services/admin_image_bytes.dart';
 
-/// The longest edge a picked picture keeps.
-///
-/// The browser of the dashboard resizes the picked file on the main thread:
-/// a phone picture of twelve megapixels needs a canvas that big before the
-/// dashboard even sees its bytes, and the tab is dropped before that work
-/// ends. Keeping the edge bounded makes the picture small enough to open,
-/// preview and upload, and it is still far above any space the panel shows it
-/// in.
+/// The longest edge a picked picture keeps under the default (product)
+/// policy. Kept as a named constant for existing callers/tests; the
+/// authoritative bounds now live in the compression policies.
 const int adminImageMaxEdge = 2048;
 
 /// Maximum encoded bytes read from a picked file before decoding or resizing.
@@ -27,37 +24,54 @@ const int adminImageMaxSourceBytes = 32 * 1024 * 1024;
 /// Maximum bytes requested from the picked-file source in one read operation.
 const int adminImageReadChunkBytes = 1024 * 1024;
 
-/// The quality the picture is re-encoded at when it is shrunk.
+/// The quality the picture is re-encoded at under the default policy.
 const int adminImageQuality = 85;
 
-/// Picks a picture from the device and requests a dashboard-sized copy.
+/// Picks a picture from the device and processes it under [policy].
 ///
-/// Pickers may ignore their resize hints or return originals. The source-size
-/// and decode limits below bound those paths before upload. Returns null when
-/// the admin closes the picker.
+/// This is the single ingestion point for uploaded images in the admin
+/// app: every dialog that accepts a device file (product gallery,
+/// category, banner, branch, bundle, staff, subscription, dining table,
+/// visual editor, notification campaign) funnels through here, so the
+/// centralized compression pipeline runs exactly once, before any
+/// repository sees the bytes. Picker resize hints only bound what the
+/// browser/platform hands over early; the compression service's explicit
+/// target dimensions are authoritative because hints are ignored or
+/// misapplied on some platforms (notably: wide images on Web).
+///
+/// Returns null when the admin closes the picker.
 Future<ProductImageSource?> pickAdminImage({
   ImageSource source = ImageSource.gallery,
   Future<XFile?> Function()? pickFile,
+  ImageCompressionPolicy policy = ImageCompressionPolicies.product,
 }) async {
   final picked =
       await (pickFile?.call() ??
           ImagePicker().pickImage(
             source: source,
-            maxWidth: adminImageMaxEdge.toDouble(),
-            maxHeight: adminImageMaxEdge.toDouble(),
-            imageQuality: adminImageQuality,
+            maxWidth: policy.maxLongEdge.toDouble(),
+            maxHeight: policy.maxLongEdge.toDouble(),
+            imageQuality: policy.quality,
           ));
   if (picked == null) return null;
-  return adminImageSourceOf(picked);
+  return adminImageSourceOf(picked, policy: policy);
 }
 
-/// The bytes of a picked file, as the source of a picture.
+/// The bytes of a picked file, processed under [policy], as a source.
 ///
-/// The type comes from the bytes, not from the name: a picker may re-encode a
-/// picture while keeping the original name. A source larger than the bucket
-/// limit is re-encoded here; if its encoded size, decoded dimensions, or
-/// format exceed the explicit processing bounds, it is refused.
-Future<ProductImageSource> adminImageSourceOf(XFile picked) async {
+/// The type comes from the bytes, not from the name: a picker may
+/// re-encode a picture while keeping the original name. Sources that
+/// already satisfy the policy pass through untouched; everything else is
+/// resized/re-encoded by the centralized service (native WebP/JPEG/PNG
+/// where supported, pure-Dart fallback elsewhere) and verified before it
+/// can reach a repository. Failures keep the established admin messages:
+/// empty files and unprocessable/oversized files are refused here rather
+/// than at the bucket.
+Future<ProductImageSource> adminImageSourceOf(
+  XFile picked, {
+  ImageCompressionPolicy policy = ImageCompressionPolicies.product,
+  ImageCompressionService? service,
+}) async {
   final size = await picked.length();
   if (size == 0) {
     throw AdminProductException(S.imageIsEmpty);
@@ -66,22 +80,33 @@ Future<ProductImageSource> adminImageSourceOf(XFile picked) async {
     throw AdminProductException(S.imageTooLarge);
   }
   final bytes = await _readPickedBytes(picked);
-  final type =
-      adminImageSniffedType(bytes) ??
-      adminImageContentTypeOf(picked.name, picked.mimeType);
-  if (bytes.length <= adminImageMaxBytes) {
-    return ProductImageSource.file(bytes, picked.name, type);
-  }
-
-  final shrunk = await compute(_shrinkPicked, bytes);
-  if (shrunk == null || shrunk.length > adminImageMaxBytes) {
+  try {
+    final result = await (service ?? defaultImageCompressionService).compress(
+      bytes,
+      policy,
+    );
+    if (result.skipped) {
+      // Untouched original: keep the established naming/type behaviour so
+      // existing flows (and their tests) see the file they picked.
+      final type =
+          adminImageSniffedType(bytes) ??
+          adminImageContentTypeOf(picked.name, picked.mimeType);
+      return ProductImageSource.file(
+        bytes,
+        picked.name,
+        type,
+        compression: result,
+      );
+    }
+    return ProductImageSource.file(
+      result.bytes,
+      result.fileNameFor(picked.name),
+      result.mimeType,
+      compression: result,
+    );
+  } on ImageCompressionException {
     throw AdminProductException(S.imageTooLarge);
   }
-  return ProductImageSource.file(
-    shrunk,
-    adminImageJpegName(picked.name),
-    'image/jpeg',
-  );
 }
 
 /// Reads a picked source with a hard cap even if its length changes after the
@@ -127,8 +152,3 @@ String adminImageContentTypeOf(String fileName, String? mimeType) {
   if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
   return mimeType ?? 'image/jpeg';
 }
-
-/// The shrink runs away from the interface thread where the dashboard can be
-/// touched while a big picture is decoded.
-Uint8List? _shrinkPicked(Uint8List bytes) =>
-    adminImageShrinkToJpeg(bytes, adminImageQuality);

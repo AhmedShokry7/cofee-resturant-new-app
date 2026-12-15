@@ -344,7 +344,11 @@ class AdminProductRepository
   ) async {
     final rows = await _supabase
         .from('branch_product_pricing')
-        .select('*')
+        .select(
+          'branch_id,product_id,price_override,is_available,is_featured,'
+          'unavailable_reason,updated_at,discount_percentage,'
+          'discount_starts_at,discount_ends_at,use_general_discount',
+        )
         .eq('product_id', productId);
     return (rows as List)
         .whereType<Map>()

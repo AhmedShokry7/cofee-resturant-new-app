@@ -34,7 +34,7 @@ for (const line of readFileSync('.env', 'utf8').split(/\r?\n/)) {
   if (m) env[m[1]] = m[2].trim();
 }
 const url = env.SUPABASE_URL;
-const key = env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
+const key = env.SUPABASE_PUBLISHABLE_KEY;
 const email = env.STAFF_EMAIL;
 const password = env.STAFF_PASSWORD;
 if (!url || !key || !email || !password) {

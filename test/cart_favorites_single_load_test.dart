@@ -137,11 +137,16 @@ class _CountingCatalog implements CatalogRepository {
 /// Counts the guest-id migration, the one write a favourites load performs, and
 /// can hold it open so two loads provably overlap.
 class _CountingFavorites implements FavoritesRepository {
-  _CountingFavorites([FavoritesRepository? inner, this.gate])
-    : _inner = inner ?? FavoritesRepositoryImpl();
+  _CountingFavorites({
+    FavoritesRepository? inner,
+    this.gate,
+    this.synchronizeGate,
+  }) : _inner = inner ?? FavoritesRepositoryImpl();
 
   final FavoritesRepository _inner;
   final Future<void>? gate;
+  final Future<void>? synchronizeGate;
+  final Completer<void> synchronizeStarted = Completer<void>();
 
   int migrateCalls = 0;
 
@@ -164,11 +169,16 @@ class _CountingFavorites implements FavoritesRepository {
     required Set<String> localIds,
     required Set<String> remoteIds,
     required Set<String> validProductIds,
-  }) => _inner.synchronize(
-    localIds: localIds,
-    remoteIds: remoteIds,
-    validProductIds: validProductIds,
-  );
+  }) async {
+    if (!synchronizeStarted.isCompleted) synchronizeStarted.complete();
+    final held = synchronizeGate;
+    if (held != null) await held;
+    await _inner.synchronize(
+      localIds: localIds,
+      remoteIds: remoteIds,
+      validProductIds: validProductIds,
+    );
+  }
 
   @override
   Future<void> addFavorite(String productId) => _inner.addFavorite(productId);
@@ -288,8 +298,8 @@ void main() {
       });
       final gate = Completer<void>();
       final favorites = _CountingFavorites(
-        FavoritesRepositoryImpl(userIdProvider: () => 'user-a'),
-        gate.future,
+        inner: FavoritesRepositoryImpl(userIdProvider: () => 'user-a'),
+        gate: gate.future,
       );
 
       final cubit = FavoritesCubit(
@@ -330,14 +340,20 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'favorites_v1_guest': jsonEncode(['1', '2']),
       });
+      final synchronizeGate = Completer<void>();
+      final favoriteStore = _CountingFavorites(
+        synchronizeGate: synchronizeGate.future,
+      );
       final catalog = _CountingCatalog();
       final cubit = FavoritesCubit(
         repository: catalog,
-        favorites: FavoritesRepositoryImpl(),
+        favorites: favoriteStore,
       );
       addTearDown(cubit.close);
 
       await cubit.stream.firstWhere((state) => !state.isLoading);
+      await favoriteStore.synchronizeStarted.future;
+      expect(cubit.state.ids, containsAll(['1', '2']));
 
       // The hearts know their own product ids, so the load resolves exactly
       // those rows. Downloading a catalogue page to find two of them was the
@@ -347,6 +363,13 @@ void main() {
 
       // A reload reads the same two ids again: nothing is cached away from the
       // customer and nothing is fetched twice behind their back.
+      final joinedLoad = cubit.load();
+      expect(catalog.getByIdCalls, 2);
+      synchronizeGate.complete();
+      await joinedLoad;
+
+      // Once the original load and its best-effort sync finish, a genuinely
+      // later explicit load resolves its ids again.
       await cubit.load();
       expect(catalog.getByIdCalls, 4);
       expect(catalog.getProductsCalls, 0);

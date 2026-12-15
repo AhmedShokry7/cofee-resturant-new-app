@@ -12,6 +12,7 @@ $keyMatch = [regex]::Match($config, "static const String publishableKey\s*=\s*'(
 "CUSTOMER_DEFAULT_TEST_URL_MATCH=$($urlMatch.Success -and $urlMatch.Groups[1].Value -eq $values['SUPABASE_URL'])"
 "CUSTOMER_DEFAULT_PUBLIC_KEY_MATCH=$($keyMatch.Success -and $keyMatch.Groups[1].Value -eq $values['SUPABASE_PUBLISHABLE_KEY'])"
 
+if ($env:SUPABASE_SERVICE_ROLE_KEY) { $values['SUPABASE_SERVICE_ROLE_KEY'] = $env:SUPABASE_SERVICE_ROLE_KEY }
 $private = @('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ACCESS_TOKEN', 'RESEND_API_KEY') |
   Where-Object { $values.ContainsKey($_) -and $values[$_].Length -ge 16 }
 "PRIVATE_VALUES_CHECKED=$($private.Count)"

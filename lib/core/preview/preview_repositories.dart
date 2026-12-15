@@ -101,7 +101,7 @@ class PreviewCouponRepository implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
-    required int expectedCartRevision,
+    required int? expectedCartRevision,
   }) async => throw StateError('Coupon validation is disabled in preview.');
 }
 

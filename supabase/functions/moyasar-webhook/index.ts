@@ -1,6 +1,7 @@
 import {
   amountInMinorUnits,
   env,
+  MoyasarApiError,
   moyasarApiRequest,
   moyasarRequest,
   serviceFetch,
@@ -42,6 +43,80 @@ export async function handleRequest(req: Request): Promise<Response> {
     !safeEqual(event.secret_token, expectedToken)
   ) return json({ error: "Unauthorized" }, 401);
 
+  const mode = env("MOYASAR_MODE");
+  if (event.type !== "webhook_verification" &&
+      (typeof event?.live !== "boolean" || event.live !== (mode === "production"))) {
+    return json({ error: "Wrong payment environment" }, 403);
+  }
+  // Provider setup verification contains a one-time verification code and is
+  // not a payment event; never persist metadata derived from that request.
+  if (event.type === "webhook_verification") {
+    return await processAuthenticatedEvent(event, mode);
+  }
+  const paymentId = typeof event?.data?.id === "string" &&
+      /^[0-9a-f-]{36}$/i.test(event.data.id) ? event.data.id : null;
+  const eventType = typeof event?.type === "string" &&
+      /^[a-zA-Z0-9_:-]{1,100}$/.test(event.type) ? event.type : "unknown";
+  const rawId = typeof event?.id === "string" && event.id.length <= 160 &&
+      /^[a-zA-Z0-9._:-]+$/.test(event.id)
+    ? event.id
+    : `${eventType}:${paymentId ?? "none"}:${String(event?.created_at ?? "")}`;
+  const eventId = rawId.length <= 160 ? rawId : `sha256:${await crypto.subtle.digest(
+    "SHA-256", new TextEncoder().encode(rawId),
+  ).then((value) => [...new Uint8Array(value)].map((byte) => byte.toString(16).padStart(2, "0")).join(""))}`;
+  const receipt = await serviceFetch("/rpc/record_moyasar_webhook_receipt", {
+    method: "POST",
+    body: JSON.stringify({ p_environment: mode, p_event_id: eventId,
+      p_event_type: eventType, p_payment_reference: paymentId }),
+  }).catch(() => null);
+  const receiptId = typeof receipt?.id === "number" ? receipt.id : null;
+  if (receiptId == null) return json({ error: "Webhook receipt unavailable" }, 503);
+  if (receipt.duplicate === true && receipt.already_complete === true) {
+    return json({ received: true, duplicate: true });
+  }
+  if (receipt.in_progress === true) {
+    return new Response(JSON.stringify({ error: "Webhook event is already processing" }), {
+      status: 503,
+      headers: { "Content-Type": "application/json", "Retry-After": "15" },
+    });
+  }
+  const claimToken = typeof receipt.claim_token === "string" ? receipt.claim_token : null;
+  if (!claimToken) return json({ error: "Webhook claim unavailable" }, 503);
+  const startedAt = Date.now();
+  let response: Response;
+  let caughtFailure: string | null = null;
+  try {
+    response = await processAuthenticatedEvent(event, mode);
+  } catch (error) {
+    caughtFailure = error instanceof MoyasarApiError ? "provider_unavailable"
+      : error instanceof Error && error.message.startsWith("Supabase")
+      ? "storage_unavailable" : "processing_error";
+    response = json({ error: "Webhook processing unavailable" }, 503);
+  }
+  const body = await response.clone().json().catch(() => ({}));
+  const outcome = response.status >= 500 ? "failed" : response.status >= 400
+    ? "rejected" : body?.ignored ? "ignored" : "processed";
+  const failureClass = body?.rejected === "payment_mismatch"
+    ? "payment_mismatch"
+    : outcome === "failed" ? caughtFailure ?? "processing_error" : null;
+  const reconciliationStatus = eventType === "webhook_verification" || body?.ignored
+    ? "not_required"
+    : body?.rejected === "payment_mismatch"
+    ? "discrepancy"
+    : typeof body?.status === "string" && body.status !== "refund_confirmation_pending"
+    ? "verified"
+    : outcome === "failed" ? "unknown" : "pending";
+  const finished = await serviceFetch("/rpc/finish_moyasar_webhook_receipt_v2", {
+    method: "POST",
+    body: JSON.stringify({ p_id: receiptId, p_claim_token: claimToken, p_outcome: outcome,
+      p_failure_class: failureClass, p_reconciliation_status: reconciliationStatus,
+      p_processing_ms: Math.max(0, Date.now() - startedAt) }),
+  }).then(() => true).catch(() => false);
+  return finished ? response : json({ error: "Webhook processing acknowledgement unavailable" }, 503);
+}
+
+async function processAuthenticatedEvent(event: any, mode: string): Promise<Response> {
+
   if (event.type === "webhook_verification") {
     const webhookId = String(event?.data?.webhook_id ?? "");
     const code = String(event?.data?.verification_code ?? "");
@@ -61,7 +136,6 @@ export async function handleRequest(req: Request): Promise<Response> {
       return json({ error: "Webhook verification failed" }, 502);
     }
   }
-  const mode = env("MOYASAR_MODE");
   if (
     typeof event?.live !== "boolean" || event.live !== (mode === "production")
   ) {
@@ -105,7 +179,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     );
     if (
       expectedRefundMinor > 0 &&
-      Number(payment?.refunded ?? 0) >= expectedRefundMinor
+      payment?.refunded === expectedRefundMinor
     ) {
       await serviceFetch("/rpc/complete_moyasar_checkout_refund", {
         method: "POST",

@@ -110,6 +110,14 @@ class CartPage extends StatelessWidget {
                       return const CartLinesSkeleton();
                     }
                     if (state.isEmpty) {
+                      if (state.error != null) {
+                        return EmptyState(
+                          icon: AppIcons.cart,
+                          title: state.errorCopy!,
+                          actionLabel: S.retry,
+                          onAction: () => context.read<CartCubit>().load(),
+                        );
+                      }
                       return EmptyState(
                         icon: AppIcons.cart,
                         title: S.cartEmpty,

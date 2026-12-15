@@ -8,6 +8,7 @@ const envNames = [
   "MOYASAR_MODE",
   "MOYASAR_SECRET_KEY",
   "MOYASAR_ENABLED_PAYMENT_METHODS",
+  "MOYASAR_MERCHANT_VERIFIED_METHODS",
 ];
 
 function request(body: unknown) {
@@ -41,7 +42,11 @@ function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-async function withMocks(fetchMock: typeof fetch, run: () => Promise<void>) {
+async function withMocks(
+  fetchMock: typeof fetch,
+  run: () => Promise<void>,
+  entryState: unknown = { suspended: false },
+) {
   const previousEnv = new Map(
     envNames.map((name) => [name, Deno.env.get(name)]),
   );
@@ -51,7 +56,13 @@ async function withMocks(fetchMock: typeof fetch, run: () => Promise<void>) {
   Deno.env.set("MOYASAR_MODE", "sandbox");
   Deno.env.set("MOYASAR_SECRET_KEY", "sk_test_synthetic");
   Deno.env.delete("MOYASAR_ENABLED_PAYMENT_METHODS");
-  globalThis.fetch = fetchMock;
+  Deno.env.delete("MOYASAR_MERCHANT_VERIFIED_METHODS");
+  globalThis.fetch = async (input, init) => {
+    if (new URL(String(input)).pathname === "/rest/v1/rpc/moyasar_payment_entry_gate") {
+      return Response.json(entryState);
+    }
+    return await fetchMock(input, init);
+  };
   try {
     await run();
   } finally {
@@ -62,6 +73,42 @@ async function withMocks(fetchMock: typeof fetch, run: () => Promise<void>) {
     }
   }
 }
+
+Deno.test("suspension and unverifiable gate stop new reservations", async () => {
+  for (const [gateState, expected] of [[{ suspended: true }, 409], [{}, 503]] as const) {
+    let reservations = 0;
+    await withMocks(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/auth/v1/user") return Response.json(user);
+      if (url.pathname === "/rest/v1/payment_methods") {
+        return Response.json([{ is_active: true, is_online: true }]);
+      }
+      if (url.pathname === "/rest/v1/rpc/quote_checkout") {
+        return Response.json([{ grand_total: 15, currency_code: "SAR", cart_revision: 1 }]);
+      }
+      if (url.pathname === "/rest/v1/rpc/reserve_moyasar_checkout_intent") reservations++;
+      throw new Error(`unexpected request reached payment state: ${url.pathname}`);
+    }, async () => {
+      const response = await handleRequest(request(checkout()));
+      assert(response.status === expected, "payment entry gate did not fail closed");
+      assert(reservations === 0, "reservation occurred while suspended or unverifiable");
+    }, gateState);
+  }
+});
+
+Deno.test("non-numeric revisions cannot become an initial cart revision", async () => {
+  await withMocks(async (input) => {
+    if (new URL(String(input)).pathname === "/auth/v1/user") return Response.json(user);
+    throw new Error("unexpected quote or reservation");
+  }, async () => {
+    for (const value of [null, false, "", "0", [], -1, 0.1, Number.MAX_SAFE_INTEGER + 1]) {
+      const response = await handleRequest(request({
+        checkout: { ...checkout().checkout, cart_revision: value },
+      }));
+      assert(response.status === 400, "invalid revision accepted");
+    }
+  });
+});
 
 Deno.test("prepare payment quotes server-side and preserves idempotent reuse", async () => {
   const serviceCalls: Array<
@@ -95,7 +142,11 @@ Deno.test("prepare payment quotes server-side and preserves idempotent reuse", a
       }]);
     }
     if (url.pathname === "/rest/v1/payment_methods") {
-      return Response.json([{ is_active: true, is_online: true }]);
+      return Response.json([{
+        is_active: true,
+        is_online: true,
+        requires_saved_card: false,
+      }]);
     }
     if (url.pathname === "/rest/v1/rpc/reserve_moyasar_checkout_intent") {
       serviceCalls.push({
@@ -219,10 +270,15 @@ Deno.test("server payment allowlist defaults to cards and only enables explicit 
       "MOYASAR_ENABLED_PAYMENT_METHODS",
       "stc_pay,apple_pay,unknown",
     );
+    const configuredWithoutMerchantVerification = serverEnabledPaymentMethods();
+    assert(!configuredWithoutMerchantVerification.has("stc_pay") &&
+      !configuredWithoutMerchantVerification.has("apple_pay"),
+      "wallets cannot become eligible from an environment allowlist alone");
+    Deno.env.set("MOYASAR_MERCHANT_VERIFIED_METHODS", "stc_pay,unknown");
     const configured = serverEnabledPaymentMethods();
     assert(
-      configured.has("stc_pay") && configured.has("apple_pay"),
-      "explicit supported wallets should be enabled",
+      configured.has("stc_pay") && !configured.has("apple_pay"),
+      "wallets require both server allowlisting and merchant verification",
     );
     assert(
       !configured.has("unknown"),
@@ -263,6 +319,38 @@ Deno.test("prepare payment rejects an inactive checkout method before reservatio
     assert(
       reservations === 0,
       "inactive method must not create a durable payment attempt",
+    );
+  });
+});
+
+Deno.test("prepare payment does not bypass a saved-card-only merchant method", async () => {
+  let quoteCalls = 0;
+  let reservations = 0;
+  await withMocks(async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/auth/v1/user") return Response.json(user);
+    if (url.pathname === "/rest/v1/payment_methods") {
+      return Response.json([{
+        is_active: true,
+        is_online: true,
+        requires_saved_card: true,
+      }]);
+    }
+    if (url.pathname === "/rest/v1/rpc/quote_checkout") quoteCalls++;
+    if (url.pathname === "/rest/v1/rpc/reserve_moyasar_checkout_intent") {
+      reservations++;
+    }
+    throw new Error("saved-card-only card method reached payment preparation");
+  }, async () => {
+    const response = await handleRequest(request(checkout()));
+    assert(
+      response.status === 409,
+      "a saved-card-only method must reject a fresh card form",
+    );
+    assert(quoteCalls === 0, "rejected method must not request a checkout quote");
+    assert(
+      reservations === 0,
+      "rejected method must not reserve a payment attempt",
     );
   });
 });

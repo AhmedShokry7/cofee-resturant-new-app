@@ -169,9 +169,19 @@ void main() {
         containsAllInOrder(['local-start', 'remote-start']),
         reason: 'the server read must be issued while the device read is open',
       );
+      final duplicateLoad = cubit.load();
+      expect(
+        favorites.log.where((entry) => entry == 'local-start'),
+        hasLength(1),
+      );
+      expect(
+        favorites.log.where((entry) => entry == 'remote-start'),
+        hasLength(1),
+      );
 
       favorites.release.complete();
       await cubit.stream.firstWhere((state) => !state.isLoading);
+      await duplicateLoad;
       expect(
         favorites.log.indexOf('remote-start'),
         lessThan(favorites.log.indexOf('local-end')),

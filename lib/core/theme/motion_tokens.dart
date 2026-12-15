@@ -23,6 +23,9 @@ class MotionTokens {
   /// An entrance the customer watches: a fade, a scale, or both together.
   static const Duration entrance = Duration(milliseconds: 300);
 
+  /// Subtle image decode reveal; deliberately shorter than a content entrance.
+  static const Duration imageReveal = Duration(milliseconds: 180);
+
   /// The curve that belongs with [entrance]: it arrives quickly and settles.
   static const Curve entranceCurve = Curves.easeOutCubic;
   static const Curve easeOutCurve = Curves.easeOut;
@@ -36,9 +39,21 @@ class MotionTokens {
   /// Shorter than [entrance] on purpose - it answers an action the customer
   /// already took, so it must register rather than arrive.
   static const Duration stateChange = Duration(milliseconds: 200);
+  static const Duration paymentCardEntrance = Duration(milliseconds: 480);
+  static const Duration paymentCardFlip = Duration(milliseconds: 460);
+  static const Duration paymentNetworkLogo = Duration(milliseconds: 170);
+  static const Duration paymentFocus = Duration(milliseconds: 180);
   static const Duration addToCartPendingHold = Duration(milliseconds: 600);
   static const Duration addToCartSuccessHold = Duration(milliseconds: 1600);
   static const Duration addToCartErrorHold = Duration(milliseconds: 1000);
+  static const Duration cartPress = Duration(milliseconds: 100);
+  static const Duration cartLift = Duration(milliseconds: 120);
+  static const Duration cartFlight = Duration(milliseconds: 500);
+  static const Duration cartFlightTotal = Duration(milliseconds: 620);
+  static const Duration cartBounce = Duration(milliseconds: 240);
+  static const Duration cartBadge = Duration(milliseconds: 180);
+  static const Curve cartLiftCurve = Curves.easeOutCubic;
+  static const Curve cartFlightCurve = Curves.easeInOutCubic;
 
   /// How long a page indicator's dots take to change shape. It is shorter than
   /// [entrance] on purpose: the row has to be settled before the page it
@@ -51,6 +66,16 @@ class MotionTokens {
   /// rather than a cut, and it pairs with [entranceCurve] so the movement starts
   /// the moment it is asked for instead of easing in.
   static const Duration pageSlide = Duration(milliseconds: 280);
+
+  /// A product card morphing into its details page (expandable transition).
+  ///
+  /// Slower than [pageSlide] on purpose: the customer watches the card itself
+  /// travel, lift and reshape, so the eye needs time to follow the image.
+  /// The collapse is quicker — the customer already knows the destination.
+  static const Duration productExpand = Duration(milliseconds: 420);
+  static const Duration productCollapse = Duration(milliseconds: 340);
+  static const Curve productExpandCurve = Curves.easeInOutCubic;
+  static const Curve productCollapseCurve = Curves.easeInOutCubic;
 
   /// A confirmed purchase arriving at its resting success state.
   ///

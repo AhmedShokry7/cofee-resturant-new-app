@@ -42,6 +42,9 @@ Future<void> _pumpPage(
   WidgetTester tester, {
   required List<AdminStaffMember> staff,
   String search = '',
+  int? total,
+  StaffFilter filter = StaffFilter.all,
+  ValueChanged<StaffFilter>? onFilterChanged,
   bool canManage = false,
   ValueChanged<AdminStaffMember>? onManage,
   ValueChanged<AdminStaffMember>? onEdit,
@@ -61,6 +64,9 @@ Future<void> _pumpPage(
             staff: staff,
             search: search,
             onSearchChanged: (_) {},
+            total: total ?? staff.length,
+            filter: filter,
+            onFilterChanged: onFilterChanged,
             canManagePermissions: canManage,
             onManage: onManage ?? (_) {},
             onEdit: onEdit ?? (_) {},
@@ -134,14 +140,9 @@ void main() {
     await _pumpPage(
       tester,
       staff: [for (var index = 1; index <= 4; index++) _member(index)],
+      onFilterChanged: (_) {},
+      filter: StaffFilter.active,
     );
-
-    await tester.tap(find.byTooltip(S.staffFilter));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.widgetWithText(PopupMenuItem<StaffFilter>, S.staffFilterActive),
-    );
-    await tester.pumpAndSettle();
 
     expect(find.text('Staff 1'), findsOneWidget);
     expect(find.text('Staff 2'), findsNothing);

@@ -71,8 +71,15 @@ export async function handleRequest(req: Request): Promise<Response> {
         !["paid", "captured", "refunded"].includes(String(provider?.status ?? ""))) {
       return json({ error: "refund_confirmation_pending" }, 409);
     }
-    const refundedMinor = Number(provider.refunded ?? 0);
+    const refundedMinor = provider.refunded;
+    if (!Number.isSafeInteger(refundedMinor)) return json({ error: "refund_confirmation_pending" }, 409);
     const expectedMinor = priorMinor + amountMinor;
+    if (refundedMinor === expectedMinor && (refund.reused !== true ||
+        await serviceFetch("/rpc/moyasar_refund_was_dispatched", {
+          method: "POST", body: JSON.stringify({ p_refund_id: refund.refund_id }),
+        }) !== true)) {
+      return json({ error: "refund_confirmation_pending" }, 409);
+    }
     if (refundedMinor !== priorMinor && refundedMinor !== expectedMinor) {
       return json({ error: "refund_confirmation_pending" }, 409);
     }
@@ -95,17 +102,19 @@ export async function handleRequest(req: Request): Promise<Response> {
           method: "POST",
           body: JSON.stringify({ p_refund_id: refund.refund_id, p_status: "unknown",
             p_confirmed_amount: null, p_provider_refund_id: null,
-            p_provider_metadata: { source: "partial_refund_unknown" } }),
+            p_provider_metadata: { source: "partial_refund_unknown", request_started: true } }),
         });
         return json({ error: "refund_confirmation_pending" }, 409);
       }
       if (String(result?.id ?? "") !== String(payment.provider_reference) ||
-          Number(result?.refunded) !== expectedMinor) {
+          result?.currency !== currency || result?.amount !== totalMinor ||
+          !["paid", "captured", "refunded"].includes(result?.status) ||
+          result?.refunded !== expectedMinor) {
         await serviceFetch("/rpc/complete_payment_refund", {
           method: "POST",
           body: JSON.stringify({ p_refund_id: refund.refund_id, p_status: "unknown",
             p_confirmed_amount: null, p_provider_refund_id: null,
-            p_provider_metadata: { source: "partial_refund_response_mismatch" } }),
+            p_provider_metadata: { source: "partial_refund_response_mismatch", request_started: true } }),
         });
         return json({ error: "refund_confirmation_pending" }, 409);
       }

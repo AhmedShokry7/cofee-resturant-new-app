@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/delivery/data/delivery_repository.dart';
@@ -43,7 +44,7 @@ class _DeliveryCashCollectionControlState
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: Text(S.deliveryCashCollection),
           content: SizedBox(
-            width: 420,
+            width: AppDimensions.dialogFormWidth,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -47,6 +47,9 @@ async function runGuard(kind: "prepare" | "saved_card") {
         cart_revision: 1,
       }]);
     }
+    if (url.pathname === "/rest/v1/rpc/moyasar_payment_entry_gate") {
+      return Response.json({ suspended: false });
+    }
     if (url.pathname === "/rest/v1/payment_methods") {
       return Response.json([{
         id: "method-test",

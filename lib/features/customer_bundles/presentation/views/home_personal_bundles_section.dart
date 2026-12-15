@@ -20,12 +20,17 @@ import 'package:new_coffee/features/home/presentation/manager/home/home_cubit.da
 import 'package:new_coffee/features/home/presentation/views/widgets/home_section_title.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/shared/widgets/animated_add_to_cart_button.dart';
+import 'package:new_coffee/shared/widgets/cart_animation.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
+import 'package:new_coffee/shared/widgets/loading/app_skeletonizer.dart';
+import 'package:new_coffee/shared/widgets/loading/skeleton_placeholders.dart';
 
 /// Customer-created bundles are saved shopping lists, not subscription plans.
 /// Their total is refreshed from the current branch catalogue before display.
 class HomePersonalBundlesSection extends StatefulWidget {
-  const HomePersonalBundlesSection({super.key});
+  const HomePersonalBundlesSection({super.key, this.forceSkeleton = false});
+
+  final bool forceSkeleton;
 
   @override
   State<HomePersonalBundlesSection> createState() =>
@@ -119,6 +124,11 @@ class _HomePersonalBundlesSectionState
     final bundles = state.personalBundles;
     final products = state.personalBundleProducts;
     if (!SupabaseService.isSignedIn) return const SizedBox.shrink();
+    if (widget.forceSkeleton &&
+        state.isPersonalBundlesLoading &&
+        bundles.isEmpty) {
+      return AppSkeletonizer(child: _buildLoadingCards(context));
+    }
     // The first load is part of the home-page loading state. On later refreshes
     // keep this section's last result in place instead of showing its own spinner.
     if (state.isPersonalBundlesLoading && bundles.isEmpty) {
@@ -180,6 +190,58 @@ class _HomePersonalBundlesSectionState
     );
   }
 
+  Widget _buildLoadingCards(BuildContext context) {
+    final rows = List.generate(3, (index) {
+      final products = SkeletonPlaceholders.products(2);
+      final bundleId = SkeletonPlaceholders.id('personal_bundle', index);
+      final items = [
+        for (var itemIndex = 0; itemIndex < products.length; itemIndex++)
+          CustomerBundleItem(
+            id: SkeletonPlaceholders.id('personal_item', index * 2 + itemIndex),
+            bundleId: bundleId,
+            productId: products[itemIndex].id,
+            quantity: 1,
+            productNameEn: SkeletonPlaceholders.words(2),
+          ),
+      ];
+      return _PersonalBundleCard(
+        bundle: CustomerBundle(
+          id: bundleId,
+          userId: SkeletonPlaceholders.id('user', index),
+          name: SkeletonPlaceholders.words(2),
+          description: SkeletonPlaceholders.words(3),
+          items: items,
+        ),
+        products: {for (final product in products) product.id: product},
+        adding: false,
+        onAdd: () async {},
+        onManage: () {},
+      );
+    });
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        HomeSectionTitle(title: S.myBundles),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          S.personalBundleCurrentPriceNote,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: AppColor.greyColor),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SizedBox(
+          height: AppSizes.px240,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: rows.length,
+            separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
+            itemBuilder: (context, index) => rows[index],
+          ),
+        ),
+      ],
+    );
+  }
+
   Future<void> _openBundle(CustomerBundle bundle) async {
     await Navigator.of(context)
         .pushNamed(CustomerBundleEditorPage.routeName, arguments: bundle);
@@ -204,6 +266,7 @@ class _PersonalBundleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final animationAnchor = CartAnimationAnchor();
     final availableItems = bundle.items
         .where((item) => products.containsKey(item.productId))
         .toList(growable: false);
@@ -244,7 +307,7 @@ class _PersonalBundleCard extends StatelessWidget {
                     ),
                     child: Text(
                       bundle.description!.trim(),
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: AppColor.greyColor),
@@ -252,10 +315,12 @@ class _PersonalBundleCard extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: AppSpacing.md),
-                BundleProductImageStrip(
-                  items: bundle.items,
-                  imageSize: 52,
-                  maxImages: 2,
+                animationAnchor.wrap(
+                  BundleProductImageStrip(
+                    items: bundle.items,
+                    imageSize: 52,
+                    maxImages: 2,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
@@ -296,6 +361,11 @@ class _PersonalBundleCard extends StatelessWidget {
                   child: AnimatedAddToCartButton(
                     onAdd: onAdd,
                     label: S.addBundleItemsToCart,
+                    animationAnchor: animationAnchor,
+                    additionSpec: CartAdditionSpec.personalBundle(
+                      getCart: () => context.read<CartCubit>(),
+                      customerBundleId: bundle.id,
+                    ),
                     enabled:
                         !adding &&
                         bundle.items.isNotEmpty &&

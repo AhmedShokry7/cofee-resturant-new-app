@@ -46,4 +46,39 @@ void main() {
       );
     },
   );
+
+  test('sandbox build exposes only explicitly enabled card methods', () {
+    if (!MoyasarCheckoutConfig.isConfigured) return;
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    for (final code in const ['card', 'mada']) {
+      expect(MoyasarCheckoutConfig.isPaymentMethodEnabled(code), isTrue);
+      expect(
+        PaymentMethodModel(
+          id: code,
+          label: code,
+          code: code,
+          isOnline: true,
+        ).isAvailableOnThisDevice,
+        isTrue,
+        reason: '$code should be selectable in the configured sandbox build',
+      );
+    }
+
+    for (final code in const ['apple_pay', 'samsung_pay', 'stc_pay']) {
+      expect(MoyasarCheckoutConfig.isPaymentMethodEnabled(code), isFalse);
+      expect(
+        PaymentMethodModel(
+          id: code,
+          label: code,
+          code: code,
+          isOnline: true,
+        ).isAvailableOnThisDevice,
+        isFalse,
+        reason: '$code must stay unavailable until explicitly configured',
+      );
+    }
+  });
 }

@@ -112,6 +112,7 @@ class _OtpCodeInputState extends State<OtpCodeInput> {
         (index) => SizedBox(
           width: AppSizes.px46,
           child: TextFormField(
+            spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
             controller: controller.cells[index],
             focusNode: controller.focusNodes[index],
             autofocus: index == 0,

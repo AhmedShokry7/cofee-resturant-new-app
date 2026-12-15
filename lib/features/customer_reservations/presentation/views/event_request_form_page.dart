@@ -332,6 +332,8 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
                 if (_occasion == 'other') ...[
                   const SizedBox(height: AppSizes.px12),
                   TextField(
+                    spellCheckConfiguration:
+                        const SpellCheckConfiguration.disabled(),
                     controller: _occasionName,
                     maxLength: 120,
                     textInputAction: TextInputAction.next,
@@ -479,6 +481,8 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
                 ),
                 const SizedBox(height: AppSizes.px12),
                 TextField(
+                  spellCheckConfiguration:
+                      const SpellCheckConfiguration.disabled(),
                   controller: _services,
                   maxLength: 500,
                   decoration: InputDecoration(
@@ -492,6 +496,8 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
                 ),
                 const SizedBox(height: AppSizes.px8),
                 TextField(
+                  spellCheckConfiguration:
+                      const SpellCheckConfiguration.disabled(),
                   controller: _note,
                   maxLines: 3,
                   maxLength: 500,

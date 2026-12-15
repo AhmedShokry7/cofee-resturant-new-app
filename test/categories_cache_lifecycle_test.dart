@@ -1,0 +1,227 @@
+// Lifecycle tests for the Categories snapshot cache: branch/locale isolation,
+// network failure recovery, and sign-out while a refresh is in flight.
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
+import 'package:new_coffee/features/categories/data/model/categories_snapshot.dart';
+import 'package:new_coffee/features/categories/data/model/category_model.dart';
+import 'package:new_coffee/features/categories/presentation/manager/categories/categories_cubit.dart';
+import 'package:new_coffee/features/menu/data/model/product_model.dart';
+import 'package:new_coffee/shared/utils/persistent_catalogue_cache.dart';
+
+import 'support/mock_product_repository.dart';
+
+CategoryModel _cat(String id, String name) => CategoryModel(
+  id: id,
+  nameAr: name,
+  nameEn: name,
+  slug: id,
+  icon: AppIcons.coffeeHot,
+);
+
+/// Repository whose responses each test controls. Records every call so tests
+/// can assert which branch the request was made for.
+class _Catalog extends MockProductRepository {
+  List<CategoryModel> categories = [];
+  Object? failWith;
+  Completer<void>? gate;
+  final List<String?> productBranches = [];
+
+  @override
+  Future<List<CategoryModel>> getCategories({bool includeInactive = false}) async {
+    if (gate != null) await gate!.future;
+    if (failWith != null) throw failWith!;
+    return categories;
+  }
+
+  @override
+  Future<List<ProductModel>> getProducts({
+    String? branchId,
+    String? categoryId,
+    int limit = 100,
+    int offset = 0,
+    String? search,
+    bool withReviewSummaries = true,
+  }) async {
+    productBranches.add(branchId);
+    return const [];
+  }
+
+  @override
+  Future<List<BundleModel>> getBundles({
+    String? branchId,
+    int limit = 100,
+  }) async => const [];
+}
+
+/// Real SharedPreferences adapter, so persistence and scope keys are exercised
+/// as they are stored on the device.
+Future<PersistentCatalogueCache> _realCache(DateTime Function() clock) async {
+  return PersistentCatalogueCache(
+    preferences: SharedPreferences.getInstance,
+    clock: clock,
+  );
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(const {});
+    AppLocale.instance.setLanguage(AppLocale.instance.language);
+  });
+
+  group('network failure recovery', () {
+    test('failed load with no cache shows an error, not an empty catalogue',
+        () async {
+      final repo = _Catalog()..failWith = StateError('offline');
+      final cache = await _realCache(DateTime.now);
+      final cubit = CategoriesCubit(repository: repo, persistentCache: cache);
+      addTearDown(cubit.close);
+
+      await cubit.load();
+
+      expect(cubit.state.error, isNotNull);
+      expect(cubit.state.categories, isEmpty);
+      expect(cubit.state.isLoading, isFalse);
+    });
+
+    test('a failed refresh keeps the stored snapshot on screen', () async {
+      final cache = await _realCache(DateTime.now);
+      final online = _Catalog()..categories = [_cat('c1', 'Coffee')];
+      final first = CategoriesCubit(repository: online, persistentCache: cache);
+      await first.load();
+      await first.close();
+
+      final offline = _Catalog()..failWith = StateError('offline');
+      final second = CategoriesCubit(repository: offline, persistentCache: cache);
+      addTearDown(second.close);
+      await second.load();
+
+      expect(second.state.categories.map((c) => c.id), ['c1']);
+      expect(second.state.error, isNotNull);
+    });
+  });
+
+  group('branch and locale isolation', () {
+    test('switching branch loads that branch and never shows the other one',
+        () async {
+      final cache = await _realCache(DateTime.now);
+      final repo = _Catalog()..categories = [_cat('c1', 'Coffee')];
+      final cubit = CategoriesCubit(repository: repo, persistentCache: cache);
+      addTearDown(cubit.close);
+
+      await cubit.setBranch('branch-a');
+      await cubit.setBranch('branch-b');
+
+      expect(repo.productBranches, ['branch-a', 'branch-b']);
+      expect(cubit.branchId, 'branch-b');
+    });
+
+    test('a snapshot stored for one branch is not read for another', () async {
+      final cache = await _realCache(DateTime.now);
+      final writer = CategoriesCubit(
+        repository: _Catalog()..categories = [_cat('a', 'Branch A only')],
+        persistentCache: cache,
+        branchId: 'branch-a',
+      );
+      await writer.load();
+      await writer.close();
+
+      final reader = CategoriesCubit(
+        repository: _Catalog()..failWith = StateError('offline'),
+        persistentCache: cache,
+        branchId: 'branch-b',
+      );
+      addTearDown(reader.close);
+      await reader.load();
+
+      expect(reader.state.categories, isEmpty);
+    });
+
+    test('a snapshot stored in one locale is not read in another', () async {
+      final cache = await _realCache(DateTime.now);
+      AppLocale.instance.setLanguage(AppLocale.instance.language);
+      final writer = CategoriesCubit(
+        repository: _Catalog()..categories = [_cat('c1', 'Coffee')],
+        persistentCache: cache,
+      );
+      await writer.load();
+      await writer.close();
+
+      final scopeEn = '${AppLocale.instance.language.code}|base';
+      final other = scopeEn == 'en|base' ? 'ar|base' : 'en|base';
+      final hit = await cache.read<CategoriesSnapshot>(
+        name: 'categories',
+        scope: other,
+        decode: CategoriesSnapshot.fromJson,
+      );
+      expect(hit, isNull);
+    });
+  });
+
+  group('sign-out during an active refresh', () {
+    test('a response that arrives after clear() is not written back', () async {
+      final cache = await _realCache(DateTime.now);
+      final gate = Completer<void>();
+      final repo = _Catalog()
+        ..categories = [_cat('c1', 'Coffee')]
+        ..gate = gate;
+      final cubit = CategoriesCubit(repository: repo, persistentCache: cache);
+      addTearDown(cubit.close);
+
+      final inFlight = cubit.load();
+      // Sign-out clears the store while the refresh is still waiting.
+      await cache.clear();
+      gate.complete();
+      await inFlight;
+
+      final hit = await cache.read<CategoriesSnapshot>(
+        name: 'categories',
+        scope: '${AppLocale.instance.language.code}|base',
+        decode: CategoriesSnapshot.fromJson,
+      );
+      expect(hit, isNull, reason: 'pre-sign-out response must not persist');
+    });
+
+    test('a load started after clear() persists normally', () async {
+      final cache = await _realCache(DateTime.now);
+      await cache.clear();
+      final repo = _Catalog()..categories = [_cat('c1', 'Coffee')];
+      final cubit = CategoriesCubit(repository: repo, persistentCache: cache);
+      addTearDown(cubit.close);
+
+      await cubit.load();
+      await Future<void>.delayed(Duration.zero);
+
+      final hit = await cache.read<CategoriesSnapshot>(
+        name: 'categories',
+        scope: '${AppLocale.instance.language.code}|base',
+        decode: CategoriesSnapshot.fromJson,
+      );
+      expect(hit, isNotNull);
+    });
+  });
+
+  group('in-flight de-duplication', () {
+    test('two load() calls for the same scope share one request', () async {
+      final cache = await _realCache(DateTime.now);
+      final gate = Completer<void>();
+      final repo = _Catalog()
+        ..categories = [_cat('c1', 'Coffee')]
+        ..gate = gate;
+      final cubit = CategoriesCubit(repository: repo, persistentCache: cache);
+      addTearDown(cubit.close);
+
+      final a = cubit.load();
+      final b = cubit.load();
+      expect(identical(a, b), isTrue);
+      gate.complete();
+      await Future.wait([a, b]);
+      expect(repo.productBranches.length, 1);
+    });
+  });
+}

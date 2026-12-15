@@ -6,6 +6,7 @@ import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/image_compression/image_compression_policy.dart';
 import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
@@ -267,6 +268,7 @@ class _NotificationComposeDialogState extends State<NotificationComposeDialog> {
     await showDialog<void>(
       context: context,
       builder: (context) => CategoryImageDialog(
+        compressionPolicy: ImageCompressionPolicies.marketingBanner,
         currentImageUrl: _imageUrl,
         allowLink: false,
         onPickPicture: widget.onPickPicture,

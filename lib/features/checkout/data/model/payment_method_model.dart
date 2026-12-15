@@ -118,6 +118,21 @@ class PaymentMethodModel {
     }
   }
 
+  /// Whether this row can start a new payment form. A method configured for
+  /// saved cards remains available to [selectSavedCard], but must not open a
+  /// fresh-card form that bypasses the merchant's saved-card requirement.
+  bool get canStartNewPayment => isAvailableOnThisDevice && !requiresSavedCard;
+
+  /// Why the customer cannot start a new payment with this method. Saved-card
+  /// methods are selected from their saved-card row instead of this list.
+  String? get newPaymentUnavailableReason {
+    if (!isAvailableOnThisDevice) return unavailableReason;
+    if (!requiresSavedCard) return null;
+    return AppLocale.instance.isArabic
+        ? 'تتطلب هذه الطريقة بطاقة محفوظة. اختر بطاقة محفوظة أعلاه أو طريقة أخرى.'
+        : 'This method requires a saved card. Select one above or choose another method.';
+  }
+
   /// Why an active method is shown but cannot be selected in this build.
   String? get unavailableReason {
     if (isAvailableOnThisDevice) return null;

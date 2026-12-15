@@ -14,9 +14,13 @@ import 'package:new_coffee/features/bundles/presentation/views/bundle_details_pa
 import 'package:new_coffee/features/home/presentation/views/widgets/home_section_title.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/shared/widgets/animated_add_to_cart_button.dart';
+import 'package:new_coffee/shared/widgets/cart_animation.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/expandable_transition.dart';
+import 'package:new_coffee/shared/widgets/loading/app_skeletonizer.dart';
+import 'package:new_coffee/shared/widgets/loading/skeleton_placeholders.dart';
 
 class HomeBundlesSection extends StatelessWidget {
   const HomeBundlesSection({
@@ -24,37 +28,61 @@ class HomeBundlesSection extends StatelessWidget {
     this.title,
     this.showTitle = true,
     this.titleStyle,
+    this.forceSkeleton = false,
   });
 
   final String? title;
   final bool showTitle;
   final TextStyle? titleStyle;
+  final bool forceSkeleton;
 
   @override
   Widget build(BuildContext context) {
-    final bundles = context.watch<HomeCubit>().state.bundles;
+    final state = context.watch<HomeCubit>().state;
+    final useCached =
+        state.bundles.isEmpty &&
+        (!state.isBundlesResolved ||
+            state.degradedSections.contains('bundles')) &&
+        state.cachedPresentationBundles.isNotEmpty;
+    final showLoading =
+        forceSkeleton &&
+        state.bundles.isEmpty &&
+        state.cachedPresentationBundles.isEmpty;
+    final bundles = showLoading
+        ? SkeletonPlaceholders.bundles(3)
+        : useCached
+        ? [
+            for (final bundle in state.cachedPresentationBundles)
+              bundle.toCardModel(),
+          ]
+        : state.bundles;
     if (bundles.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (showTitle)
-          HomeSectionTitle(
-            title: title?.trim().isNotEmpty == true ? title!.trim() : S.bundles,
-            titleStyle: titleStyle,
+    return AppSkeletonizer(
+      enabled: showLoading,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (showTitle)
+            HomeSectionTitle(
+              title: title?.trim().isNotEmpty == true
+                  ? title!.trim()
+                  : S.bundles,
+              titleStyle: titleStyle,
+            ),
+          SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            height: AppDimensions.bundleSectionHeight,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: bundles.length,
+              separatorBuilder: (context, index) =>
+                  SizedBox(width: AppSpacing.lg),
+              itemBuilder: (context, index) =>
+                  _BundleCard(bundle: bundles[index], index: index),
+            ),
           ),
-        SizedBox(height: AppSpacing.sm),
-        SizedBox(
-          height: AppDimensions.bundleSectionHeight,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: bundles.length,
-            separatorBuilder: (context, index) =>
-                SizedBox(width: AppSpacing.lg),
-            itemBuilder: (context, index) =>
-                _BundleCard(bundle: bundles[index], index: index),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -72,13 +100,15 @@ class _BundleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final animationAnchor = CartAnimationAnchor();
     final cubit = context.read<HomeCubit>();
     final bundleImage = bundle.image.trim();
-    final original = cubit.originalTotalFor(bundle);
-    final bundlePrice = pricing.bundleEffectivePrice(
-      bundle,
-      cubit.state.bundleProducts,
-    );
+    final original = bundle.presentationOnly
+        ? 0.0
+        : cubit.originalTotalFor(bundle);
+    final bundlePrice = bundle.presentationOnly
+        ? double.nan
+        : pricing.bundleEffectivePrice(bundle, cubit.state.bundleProducts);
     final hasAllProducts =
         bundle.components.isNotEmpty &&
         bundle.components.every(
@@ -154,13 +184,6 @@ class _BundleCard extends StatelessWidget {
     final productsLabel = itemsCount == 0
         ? null
         : Formatters.productsCountLabel(itemsCount);
-    final periodLabel = switch (bundle.periodType) {
-      'monthly' => S.monthly,
-      'weekly' => S.weekly,
-      'daily' => S.daily,
-      'yearly' => S.yearly,
-      _ => null,
-    };
     // مميزات الباقة في قائمة واحدة تُرسم تحت بعضها عموديًا، لا شرائح
     // متجاورة بالعرض.
     final featureChips = <Widget>[
@@ -171,162 +194,174 @@ class _BundleCard extends StatelessWidget {
           background: badgeBgColor,
           foreground: badgeIconColor,
         ),
-      if (periodLabel != null)
-        _BundleMetaChip(
-          icon: AppIcons.calendar,
-          label: periodLabel,
-          background: badgeBgColor,
-          foreground: badgeIconColor,
-        ),
-      if (bundle.autoRenew)
-        _BundleMetaChip(
-          icon: AppIcons.refresh,
-          label: S.autoRenew,
-          background: badgeBgColor,
-          foreground: badgeIconColor,
-        ),
     ];
-    return Semantics(
-      link: true,
-      label: bundle.title,
-      child: Material(
-        color: bgColor,
-        shape: RoundedRectangleBorder(borderRadius: radius),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () =>
-              Navigator.of(context)
-                  .pushNamed(BundleDetailsPage.routeName, arguments: bundle),
-          borderRadius: radius,
-          // العرض من التوكن صراحة: القائمة الأفقية تعطي عرضًا غير
-          // محدود، وبدونه تنهار مرونة صفوف السعر داخل الكارت.
-          child: SizedBox(
-            width: AppDimensions.bundleCardWidth,
-            child: Stack(
-              children: [
-                if (isGradient)
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        // تدرج قطري يعطي سطح الأخضر عمقًا كالمرجع
-                        // بدل شريط عمودي مسطح.
-                        gradient: LinearGradient(
-                          colors: [
-                            AppColor.homeHeaderMid,
-                            AppColor.homeHeaderEnd,
-                          ],
-                          begin: AlignmentDirectional.topStart,
-                          end: AlignmentDirectional.bottomEnd,
+    return IgnorePointer(
+      ignoring: bundle.presentationOnly,
+      child: ExpandableBundleTransition(
+        bundle: bundle,
+        borderRadius: radius,
+        fallback: () =>
+            Navigator.of(context)
+                .pushNamed(BundleDetailsPage.routeName, arguments: bundle),
+        childBuilder: (context, open, slotTag, suppressGlobalKeys) => Semantics(
+          link: true,
+          label: bundle.title,
+          child: Material(
+            color: bgColor,
+            shape: RoundedRectangleBorder(borderRadius: radius),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: open,
+              borderRadius: radius,
+              // العرض من التوكن صراحة: القائمة الأفقية تعطي عرضًا غير
+              // محدود، وبدونه تنهار مرونة صفوف السعر داخل الكارت.
+              child: SizedBox(
+                width: AppDimensions.bundleCardWidth,
+                child: Stack(
+                  children: [
+                    if (isGradient)
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            // تدرج قطري يعطي سطح الأخضر عمقًا كالمرجع
+                            // بدل شريط عمودي مسطح.
+                            gradient: LinearGradient(
+                              colors: [
+                                AppColor.homeHeaderMid,
+                                AppColor.homeHeaderEnd,
+                              ],
+                              begin: AlignmentDirectional.topStart,
+                              end: AlignmentDirectional.bottomEnd,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                _BundleDecorations(color: decorColor),
-                Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    start: AppSpacing.md,
-                    end: AppSpacing.md,
-                    top: AppSpacing.sm,
-                    bottom: AppSpacing.md,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // شارة الأيقونة في البداية وزر الإضافة في النهاية على
-                      // نفس الصف أعلى الكارت، بمسافة بينهما توزّع الطرفين،
-                      // وحجم الشارة نفس حجم الزر المرئي.
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          _BundleBadge(
-                            background: badgeBgColor,
-                            iconColor: badgeIconColor,
-                            glyph: AppIcons.bundle,
-                          ),
-                          AnimatedAddToCartIconButton(
-                            enabled: hasAllProducts,
-                            size: AppDimensions.addToCartButtonCard,
-                            tapTargetSize: AppDimensions.tapTargetPreferred,
-                            onAdd: () async => _addBundle(context, cubit),
-                          ),
-                        ],
+                    _BundleDecorations(color: decorColor),
+                    Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        start: AppSpacing.md,
+                        end: AppSpacing.md,
+                        top: AppSpacing.sm,
+                        bottom: AppSpacing.md,
                       ),
-                      SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        bundle.title,
-                        style: AppFonts.semiBold16(context)
-                            .copyWith(color: titleColor),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        bundle.subtitle,
-                        style: AppFonts.regular12(context)
-                            .copyWith(color: subColor),
-                        // مع المميزات المكدسة يأخذ الوصف سطرًا واحدًا،
-                        // وإلا فاضت محتويات الكارت الثابت الارتفاع.
-                        maxLines: featureChips.isEmpty ? 2 : 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (featureChips.isNotEmpty) ...[
-                        SizedBox(height: AppSpacing.sm),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (final (index, chip)
-                                in featureChips.indexed) ...[
-                              if (index > 0) SizedBox(height: AppSpacing.xs),
-                              chip,
-                            ],
-                          ],
-                        ),
-                      ],
-                      const Spacer(),
-                      // السعر في الأسفل، والسعر القديم مشطوب عند التخفيض.
-                      Column(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (original > bundlePrice) ...[
-                            SizedBox(height: AppSpacing.xxs),
-                            PriceLabel(
-                              amount: original,
-                              style: AppFonts.regular12(context).copyWith(
-                                color: subColor,
-                                decoration: TextDecoration.lineThrough,
+                          // شارة الأيقونة في البداية وزر الإضافة في النهاية على
+                          // نفس الصف أعلى الكارت، بمسافة بينهما توزّع الطرفين،
+                          // وحجم الشارة نفس حجم الزر المرئي.
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              _BundleBadge(
+                                background: badgeBgColor,
+                                iconColor: badgeIconColor,
+                                glyph: AppIcons.bundle,
                               ),
-                              iconSize: AppSizes.px12,
-                              iconColor: subColor,
+                              AnimatedAddToCartIconButton(
+                                enabled:
+                                    hasAllProducts && !bundle.presentationOnly,
+                                size: AppDimensions.addToCartButtonCard,
+                                tapTargetSize: AppDimensions.tapTargetPreferred,
+                                animationAnchor: animationAnchor,
+                                additionSpec: CartAdditionSpec.bundle(
+                                  getCart: () => context.read<CartCubit>(),
+                                  bundleId: bundle.id,
+                                ),
+                                onAdd: () async => _addBundle(context, cubit),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            bundle.title,
+                            style: AppFonts.semiBold16(context)
+                                .copyWith(color: titleColor),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            bundle.subtitle,
+                            style: AppFonts.regular12(context)
+                                .copyWith(color: subColor),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (featureChips.isNotEmpty) ...[
+                            SizedBox(height: AppSpacing.sm),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (final (index, chip)
+                                    in featureChips.indexed) ...[
+                                  if (index > 0)
+                                    SizedBox(height: AppSpacing.xs),
+                                  chip,
+                                ],
+                              ],
                             ),
                           ],
-                          SizedBox(height: AppSpacing.xxs),
-                          PriceLabel(
-                            amount: bundlePrice,
-                            style: AppFonts.semiBold18(context)
-                                .copyWith(color: priceColor),
-                            iconSize: AppSizes.px18,
-                            iconColor: priceColor,
+                          const Spacer(),
+                          // السعر في الأسفل، والسعر القديم مشطوب عند التخفيض.
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (bundle.presentationOnly)
+                                Text(
+                                  S.pricePending,
+                                  style: AppFonts.semiBold18(context)
+                                      .copyWith(color: priceColor),
+                                )
+                              else if (original > bundlePrice) ...[
+                                SizedBox(height: AppSpacing.xxs),
+                                PriceLabel(
+                                  amount: original,
+                                  style: AppFonts.regular12(context).copyWith(
+                                    color: subColor,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                  iconSize: AppSizes.px12,
+                                  iconColor: subColor,
+                                ),
+                              ],
+                              SizedBox(height: AppSpacing.xxs),
+                              if (!bundle.presentationOnly)
+                                PriceLabel(
+                                  amount: bundlePrice,
+                                  style: AppFonts.semiBold18(context)
+                                      .copyWith(color: priceColor),
+                                  iconSize: AppSizes.px18,
+                                  iconColor: priceColor,
+                                ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-                if (bundleImage.isNotEmpty)
-                  PositionedDirectional(
-                    // صورة الباقة تُرسم بعد النص لتبقى في المقدمة عند التقاطع.
-                    end: AppSpacing.xxs,
-                    bottom: AppSpacing.xxs,
-                    child: IgnorePointer(
-                      child: SizedBox(
-                        width: AppSizes.px100,
-                        height: AppSizes.px130,
-                        child: DbImage(image: bundleImage),
-                      ),
                     ),
-                  ),
-              ],
+                    if (bundleImage.isNotEmpty)
+                      PositionedDirectional(
+                        // صورة الباقة تُرسم بعد النص لتبقى في المقدمة عند التقاطع.
+                        end: AppSpacing.xxs,
+                        bottom: AppSpacing.xxs,
+                        child: IgnorePointer(
+                          child: SizedBox(
+                            width: AppSizes.px100,
+                            height: AppSizes.px130,
+                            // Dropped while the transition runs (its GlobalKey
+                            // would duplicate in the package's collapsed copy).
+                            child: suppressGlobalKeys
+                                ? DbImage(image: bundleImage)
+                                : animationAnchor.wrap(
+                                    DbImage(image: bundleImage),
+                                  ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

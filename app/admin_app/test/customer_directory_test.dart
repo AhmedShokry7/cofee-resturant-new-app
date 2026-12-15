@@ -7,6 +7,7 @@ import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/customers/domain/entities/admin_customer.dart';
 import 'package:admin_app/features/customers/domain/entities/admin_customer_metrics.dart';
+import 'package:admin_app/features/customers/presentation/models/customer_filter.dart';
 import 'package:admin_app/features/customers/presentation/widgets/customer_cards.dart';
 import 'package:admin_app/features/customers/presentation/widgets/customer_directory.dart';
 import 'package:admin_app/features/customers/presentation/widgets/customer_page_body.dart';
@@ -58,15 +59,24 @@ void _setViewport(
 
 Widget _directory(
   List<AdminCustomer> customers, {
+  int? total,
+  int page = 0,
   String search = '',
   ValueChanged<String>? onSearchChanged,
+  ValueChanged<CustomerFilter>? onFilterChanged,
+  ValueChanged<int>? onPageChanged,
   ValueChanged<AdminCustomer>? onOpen,
-  ValueChanged<List<AdminCustomer>>? onExport,
+  ValueChanged<CustomerExportRequest>? onExport,
   ValueListenable<bool>? exporting,
 }) => CustomerDirectory(
   customers: customers,
+  total: total ?? customers.length,
+  page: page,
   search: search,
+  filter: CustomerFilter.all,
   onSearchChanged: onSearchChanged ?? (_) {},
+  onFilterChanged: onFilterChanged ?? (_) {},
+  onPageChanged: onPageChanged ?? (_) {},
   onOpen: onOpen ?? (_) {},
   onExport: onExport ?? (_) {},
   exporting: exporting,
@@ -76,14 +86,22 @@ void main() {
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
   tearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
 
-  testWidgets('the directory paginates the real customer rows', (tester) async {
+  testWidgets('the directory requests the next server page', (tester) async {
     _setViewport(tester);
-    await tester.pumpWidget(_wrap(_directory(_customers(count: 12))));
+    var requestedPage = 0;
+    await tester.pumpWidget(
+      _wrap(
+        _directory(
+          _customers(count: 9),
+          total: 12,
+          onPageChanged: (value) => requestedPage = value,
+        ),
+      ),
+    );
     await tester.pump();
 
     expect(find.text('Customer 1'), findsOneWidget);
     expect(find.text('Customer 9'), findsOneWidget);
-    expect(find.text('Customer 10'), findsNothing);
 
     await tester.tap(
       find.descendant(
@@ -91,10 +109,7 @@ void main() {
         matching: find.text('2'),
       ),
     );
-    await tester.pump();
-
-    expect(find.text('Customer 10'), findsOneWidget);
-    expect(find.text('Customer 1'), findsNothing);
+    expect(requestedPage, 1);
   });
 
   testWidgets('the filters narrow the directory', (tester) async {
@@ -112,16 +127,20 @@ void main() {
     expect(find.text('VIP customers'), findsOneWidget);
   });
 
-  testWidgets('the search field filters and resets the page', (tester) async {
+  testWidgets('the search field updates the query and requests a bounded page', (tester) async {
     _setViewport(tester);
     var search = '';
+    var requestedQuery = '';
     await tester.pumpWidget(
       StatefulBuilder(
         builder: (context, setState) => _wrap(
           _directory(
             _customers(),
             search: search,
-            onSearchChanged: (value) => setState(() => search = value),
+            onSearchChanged: (value) {
+              requestedQuery = value;
+              setState(() => search = value);
+            },
           ),
         ),
       ),
@@ -140,13 +159,14 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(requestedQuery, 'Customer 3');
   });
 
   testWidgets('exporting uses the selected rows, or all filtered rows', (
     tester,
   ) async {
     _setViewport(tester);
-    List<AdminCustomer>? exported;
+    CustomerExportRequest? exported;
     await tester.pumpWidget(
       _wrap(_directory(_customers(), onExport: (rows) => exported = rows)),
     );
@@ -157,14 +177,14 @@ void main() {
     await tester.tap(find.text('Export'));
     await tester.pump();
 
-    expect(exported?.map((customer) => customer.id), ['c1']);
+    expect(exported?.selectedIds, {'c1'});
 
     await tester.tap(find.byType(Checkbox).first);
     await tester.pump();
     await tester.tap(find.text('Export'));
     await tester.pump();
 
-    expect(exported, hasLength(6));
+    expect(exported?.selectedIds, hasLength(6));
   });
 
   testWidgets('opening a customer uses the real row', (tester) async {

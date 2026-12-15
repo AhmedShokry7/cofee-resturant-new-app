@@ -28,9 +28,15 @@ void main() {
 
   Future<List<ProductModel>> popularFrom(List<FeaturedProduct> featured) async {
     final cubit = HomeCubit(repository: _FeaturedCatalog(featured));
-    final state = await cubit.stream.firstWhere((s) => !s.isLoading);
-    await cubit.close();
-    return state.popular;
+    try {
+      // The initial catalog is visible before featured rows and bundles arrive.
+      final state = await cubit.stream
+          .firstWhere((s) => !s.isLoading && s.bundles.isNotEmpty)
+          .timeout(const Duration(seconds: 5));
+      return state.popular;
+    } finally {
+      await cubit.close();
+    }
   }
 
   test('a featured card shows its category name', () async {

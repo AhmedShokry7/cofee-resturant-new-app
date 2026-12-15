@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'support/memory_catalogue_cache.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/features/categories/presentation/manager/categories/categories_cubit.dart';
@@ -45,7 +48,10 @@ Future<void> _pump(
   addTearDown(tester.view.resetDevicePixelRatio);
 
   final catalog = MockProductRepository();
-  final categories = CategoriesCubit(repository: catalog);
+  final categories = CategoriesCubit(
+    repository: catalog,
+    persistentCache: memoryCatalogueCache(),
+  );
   addTearDown(categories.close);
   final designCubit = DesignCubit(repository: FakeDesignRepository(design));
   addTearDown(designCubit.close);

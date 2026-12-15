@@ -4,6 +4,7 @@ import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/features/staff/data/models/admin_staff.dart';
 import 'package:admin_app/features/staff/domain/entities/staff_edit_outcome.dart';
 import 'package:admin_app/features/staff/domain/entities/staff_invite_outcome.dart';
+import 'package:admin_app/features/staff/domain/entities/admin_staff_page.dart';
 
 /// عقد قراءة الموظفين والصلاحيات وكتابة ارتباطاتهما وبيانات الحساب.
 ///
@@ -12,6 +13,16 @@ import 'package:admin_app/features/staff/domain/entities/staff_invite_outcome.da
 abstract interface class StaffRepository {
   /// يقرأ كل الموظفين بترتيب القاعدة، وصورهم روابط صالحة للعرض.
   Future<List<AdminStaffMember>> loadStaff();
+
+  Future<AdminStaffPage> loadStaffPage({
+    required String search,
+    required String status,
+    required List<String> roleCodes,
+    required List<String> permissionCodes,
+    required List<String> statusCodes,
+    required int limit,
+    required int offset,
+  });
 
   /// يقرأ كتالوج الصلاحيات كصفوف خام.
   Future<List<Map<String, dynamic>>> loadPermissions();

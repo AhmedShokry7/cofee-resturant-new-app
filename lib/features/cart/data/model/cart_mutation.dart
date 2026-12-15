@@ -45,6 +45,29 @@ class CartMutation {
   final String id;
   final String branchId;
   final List<CartLineDelta> changes;
+
+  /// Only after a definitive server rejection. The undo must never have
+  /// been sent, and must reverse every component of the rejected addition.
+  bool isUndoneBundleAddition(CartMutation undo, String bundleId) {
+    if (branchId != undo.branchId ||
+        undo.expectedRevision != null ||
+        undo.requestLines != null ||
+        changes.isEmpty ||
+        changes.length != undo.changes.length)
+      return false;
+    final amounts = <String, int>{};
+    for (final change in changes) {
+      if (change.line.bundleId != bundleId ||
+          change.quantityDelta <= 0 ||
+          amounts.containsKey(change.line.identity))
+        return false;
+      amounts[change.line.identity] = change.quantityDelta;
+    }
+    return undo.changes.every(
+      (change) => amounts.remove(change.line.identity) == -change.quantityDelta,
+    );
+  }
+
   final int? expectedRevision;
 
   /// Exact request pinned before sending. Unknown network outcomes must retry

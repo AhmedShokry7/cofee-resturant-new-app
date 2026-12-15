@@ -1,3 +1,5 @@
+import 'support/memory_catalogue_cache.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -22,7 +24,10 @@ void main() {
   tearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
 
   Future<CategoriesCubit> cubitWith(List<CategoryModel> categories) async {
-    final cubit = CategoriesCubit(repository: _FakeCatalog(categories));
+    final cubit = CategoriesCubit(
+      repository: _FakeCatalog(categories),
+      persistentCache: memoryCatalogueCache(),
+    );
     cubit.ensureLoaded();
     await cubit.stream.firstWhere((state) => !state.isLoading);
     return cubit;

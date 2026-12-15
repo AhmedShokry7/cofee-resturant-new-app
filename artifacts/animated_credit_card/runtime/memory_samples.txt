@@ -1,0 +1,4 @@
+02:15:08            TOTAL PSS:   152211            TOTAL RSS:   282708      TOTAL SWAP (KB):        0
+02:15:15            TOTAL PSS:   160530            TOTAL RSS:   305456      TOTAL SWAP (KB):        0
+02:15:23            TOTAL PSS:   168116            TOTAL RSS:   309892      TOTAL SWAP (KB):        0
+02:15:29            TOTAL PSS:   154319            TOTAL RSS:   283508      TOTAL SWAP (KB):        0

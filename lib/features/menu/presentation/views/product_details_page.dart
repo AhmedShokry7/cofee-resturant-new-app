@@ -16,9 +16,15 @@ import 'package:new_coffee/features/menu/presentation/views/widgets/product_deta
 import 'package:new_coffee/shared/utils/direction_aware_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:new_coffee/shared/widgets/cart_animation.dart';
 
 class ProductDetailsPage extends StatefulWidget {
-  const ProductDetailsPage({super.key, required this.product, this.heroTag});
+  const ProductDetailsPage({
+    super.key,
+    required this.product,
+    this.heroTag,
+    this.expandableSlotTag,
+  });
 
   static const routeName = "productDetailsRoute";
 
@@ -27,6 +33,11 @@ class ProductDetailsPage extends StatefulWidget {
 
   final ProductModel product;
   final Object? heroTag;
+
+  /// Shared-element tag for the card-to-page expandable transition. When
+  /// set, the hero image flies from the card's slot instead of using
+  /// [heroTag]'s Hero flight, so the two never animate at once.
+  final Object? expandableSlotTag;
 
   @override
   State<ProductDetailsPage> createState() => _ProductDetailsPageState();
@@ -37,6 +48,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
   /// product name appears exactly when the hero starts sliding under it.
   final ScrollController _scrollController = ScrollController();
   final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
+  final CartAnimationAnchor _animationAnchor = CartAnimationAnchor();
 
   @override
   void initState() {
@@ -133,8 +145,12 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
             body: ProductDetailsBody(
               controller: _scrollController,
               heroTag: widget.heroTag,
+              expandableSlotTag: widget.expandableSlotTag,
+              animationAnchor: _animationAnchor,
             ),
-            bottomNavigationBar: const ProductDetailsBottomBar(),
+            bottomNavigationBar: ProductDetailsBottomBar(
+              animationAnchor: _animationAnchor,
+            ),
           ),
         ),
       ),

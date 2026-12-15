@@ -48,6 +48,7 @@ class OrderCard extends StatelessWidget {
             Text(S.saveOrderAsListHint),
             SizedBox(height: AppSpacing.sm),
             TextField(
+              spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
               controller: name,
               maxLength: 80,
               textCapitalization: TextCapitalization.sentences,
@@ -147,7 +148,10 @@ class OrderCard extends StatelessWidget {
                 )
           : const <String>{};
       optionGroups = await productRepository.getOptionsByProduct(
-        validLines.map((line) => line.product.id).toSet().toList(growable: false),
+        validLines
+            .map((line) => line.product.id)
+            .toSet()
+            .toList(growable: false),
       );
     } catch (_) {
       if (!context.mounted) return;
@@ -157,11 +161,13 @@ class OrderCard extends StatelessWidget {
     }
     if (!context.mounted) return;
     final byId = {for (final product in products) product.id: product};
-    final List<(OrderItemModel, ProductModel, List<String>, double)> available = [];
+    final List<(OrderItemModel, ProductModel, List<String>, double)> available =
+        [];
     final invalidOptions = <OrderItemModel>[];
     for (final line in validLines) {
       final product = byId[line.product.id];
-      if (product == null || branchUnavailable.contains(line.product.id)) continue;
+      if (product == null || branchUnavailable.contains(line.product.id))
+        continue;
       final groups = optionGroups[line.product.id] ?? const <OptionGroup>[];
       final saved = line.optionValueIds.toSet();
       final validIds = <String>[];
@@ -181,11 +187,13 @@ class OrderCard extends StatelessWidget {
         invalidOptions.add(line);
         continue;
       }
-      final resolved = await productRepository.resolvePrice(
-        product.id,
-        branchId: cart.branchId,
-        optionValueIds: validIds,
-      ).catchError((_) => null);
+      final resolved = await productRepository
+          .resolvePrice(
+            product.id,
+            branchId: cart.branchId,
+            optionValueIds: validIds,
+          )
+          .catchError((_) => null);
       if (resolved == null || !resolved.isAvailable) {
         invalidOptions.add(line);
         continue;
@@ -233,7 +241,7 @@ class OrderCard extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                         title: Text(entry.$2.name),
                         subtitle: Text(S.quantityLabel(entry.$1.quantity)),
-                      trailing: Text(Formatters.price(entry.$4)),
+                        trailing: Text(Formatters.price(entry.$4)),
                       ),
                     for (final line in unavailable)
                       ListTile(
@@ -273,7 +281,12 @@ class OrderCard extends StatelessWidget {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(S.reorderAdded(available.length, unavailable.length + invalidOptions.length)),
+        content: Text(
+          S.reorderAdded(
+            available.length,
+            unavailable.length + invalidOptions.length,
+          ),
+        ),
       ),
     );
   }

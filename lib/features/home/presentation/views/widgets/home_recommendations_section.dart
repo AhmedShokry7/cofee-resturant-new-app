@@ -38,6 +38,21 @@ class HomeRecommendationsSection extends StatelessWidget {
         final hasWeather =
             weather != null && home.recommendationPool.isNotEmpty;
         final hasPurchaseHistory = home.purchaseCategoryCounts.isNotEmpty;
+        final pending =
+            home.recommendationPool.isEmpty &&
+            (!home.isProductsResolved ||
+                home.degradedSections.contains('products')) &&
+            home.cachedPresentationProducts.isNotEmpty;
+        final products = pending
+            ? [
+                for (final product in home.cachedPresentationProducts)
+                  product.toCardModel(),
+              ]
+            : home.recommendations(
+                weather: weather,
+                favoriteIds: favoriteIds,
+                purchaseCategoryCounts: home.purchaseCategoryCounts,
+              );
 
         return HomeProductsCarousel(
           title: title?.trim().isNotEmpty == true
@@ -52,11 +67,8 @@ class HomeRecommendationsSection extends StatelessWidget {
               : weather.isHot
               ? S.hotDayPicks
               : S.coldDayPicks,
-          products: home.recommendations(
-            weather: weather,
-            favoriteIds: favoriteIds,
-            purchaseCategoryCounts: home.purchaseCategoryCounts,
-          ),
+          products: products,
+          pricePending: pending,
           maxItems: maxItems,
           showPrice: showPrice,
           showViewMore: showViewMore,

@@ -495,6 +495,43 @@ void main() {
     expect(cubit.state.query, 'mocha');
     expect(cubit.state.sort, SearchSort.priceLowHigh);
     expect(cubit.state.results.map((p) => p.id), ['hit-mocha']);
+    expect(catalog.calls.single.categoryId, isNull);
+    expect(catalog.calls.single.minPrice, isNull);
+    expect(catalog.calls.single.maxPrice, isNull);
+    expect(catalog.calls.single.sort, 'relevance');
+  });
+
+  testWidgets('concurrent filter changes share an unfiltered query page', (
+    tester,
+  ) async {
+    final catalog = _ControlledCatalog()..hold = true;
+    final cubit = SearchCubit(catalogRepository: catalog, branchId: null);
+    addTearDown(cubit.close);
+    await _boot(tester);
+
+    cubit.search('latte');
+    await tester.pump(_pause);
+    await tester.pump();
+    expect(catalog.calls, hasLength(1));
+
+    cubit.applyFilters(sort: SearchSort.priceLowHigh, category: 'cat-missing');
+    cubit.applyFilters(sort: SearchSort.nameAsc, minPrice: 5);
+    await tester.pump();
+    expect(catalog.calls, hasLength(1));
+    expect(catalog.calls.single.categoryId, isNull);
+
+    catalog.complete(0, 'latte');
+    await tester.pump();
+    await tester.pump();
+    expect(cubit.state.sort, SearchSort.nameAsc);
+    expect(cubit.state.minPrice, 5);
+    expect(cubit.state.results, isNotEmpty);
+    expect(catalog.calls, hasLength(1));
+
+    cubit.resetFilters();
+    await tester.pump();
+    expect(cubit.state.results, isNotEmpty);
+    expect(catalog.calls, hasLength(1));
   });
 
   testWidgets('the category list loads once, without a search', (tester) async {

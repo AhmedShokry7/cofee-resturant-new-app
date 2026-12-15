@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/features/customers/domain/entities/admin_customer.dart';
 import 'package:admin_app/features/customers/domain/entities/admin_customer_metrics.dart';
+import 'package:admin_app/features/customers/presentation/models/customer_filter.dart';
 import 'package:admin_app/features/customers/presentation/widgets/customer_directory.dart';
 import 'package:admin_app/features/customers/presentation/widgets/customer_metrics_cards.dart';
 import 'package:admin_app/features/customers/presentation/widgets/customer_page_header.dart';
@@ -14,9 +15,14 @@ class CustomerPageBody extends StatelessWidget {
   const CustomerPageBody({
     super.key,
     required this.customers,
+    this.total,
+    this.page = 0,
     required this.metrics,
     required this.search,
+    this.filter = CustomerFilter.all,
     required this.onSearchChanged,
+    this.onFilterChanged = _ignoreFilter,
+    this.onPageChanged = _ignorePage,
     required this.onOpen,
     required this.onExport,
     required this.exporting,
@@ -25,11 +31,16 @@ class CustomerPageBody extends StatelessWidget {
   });
 
   final List<AdminCustomer> customers;
+  final int? total;
+  final int page;
   final AdminCustomerMetrics metrics;
   final String search;
+  final CustomerFilter filter;
   final ValueChanged<String> onSearchChanged;
+  final ValueChanged<CustomerFilter> onFilterChanged;
+  final ValueChanged<int> onPageChanged;
   final ValueChanged<AdminCustomer> onOpen;
-  final ValueChanged<List<AdminCustomer>> onExport;
+  final ValueChanged<CustomerExportRequest> onExport;
   final ValueListenable<bool> exporting;
   final String? errorMessage;
   final VoidCallback? onRefresh;
@@ -49,8 +60,13 @@ class CustomerPageBody extends StatelessWidget {
           Expanded(
             child: CustomerDirectory(
               customers: customers,
+              total: total ?? customers.length,
+              page: page,
               search: search,
+              filter: filter,
               onSearchChanged: onSearchChanged,
+              onFilterChanged: onFilterChanged,
+              onPageChanged: onPageChanged,
               onOpen: onOpen,
               onExport: onExport,
               exporting: exporting,
@@ -61,3 +77,7 @@ class CustomerPageBody extends StatelessWidget {
     );
   }
 }
+
+void _ignoreFilter(CustomerFilter filter) {}
+
+void _ignorePage(int page) {}

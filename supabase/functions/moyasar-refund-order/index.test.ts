@@ -68,6 +68,7 @@ function mockFetch(options: { provider?: "success" | "timeout" | "already_refund
     if (url.pathname.startsWith("/rest/v1/rpc/")) {
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       serviceCalls.push({ path: url.pathname, body });
+      if (url.pathname.endsWith("/moyasar_refund_was_dispatched")) return Response.json(options.reused === true);
       if (url.pathname === "/rest/v1/rpc/claim_payment_refund") {
         return Response.json({ status: "pending", refund_id: "synthetic-refund", reused: options.reused ?? false });
       }
@@ -77,7 +78,7 @@ function mockFetch(options: { provider?: "success" | "timeout" | "already_refund
       providerCalls++;
       if (init?.method === "POST") {
         if (options.provider === "timeout") throw new Error("synthetic timeout");
-        return Response.json({ id: "synthetic-charge", status: "refunded", refunded: 1000 });
+        return Response.json({ id: "synthetic-charge", amount: 1000, currency: "SAR", status: "refunded", refunded: 1000 });
       }
       return Response.json({ id: "synthetic-charge", status: options.provider === "already_refunded" ? "refunded" : "paid", amount: 1000,
         currency: "SAR", refunded: options.provider === "already_refunded" ? 1000 : 0 });
@@ -120,6 +121,13 @@ Deno.test("refund handler authorizes and settles only confirmed or staff-atteste
     assert(response.status === 409, "reused unresolved refund must remain pending");
     assert(repeated.providerCalls === 1, "reused refund may fetch but must not POST");
     assert(!repeated.serviceCalls.some((call) => call.path === "/rest/v1/rpc/complete_payment_refund"), "reused unresolved refund stays unconfirmed");
+  });
+
+  const unrelated = mockFetch({ provider: "already_refunded" });
+  await withMocks(unrelated.fetchMock, async () => {
+    const response = await handler!(request());
+    assert(response.status === 409 && unrelated.providerCalls === 1,
+      "a fresh claim cannot take credit for an external refund");
   });
 
   const recovered = mockFetch({ provider: "already_refunded", reused: true });

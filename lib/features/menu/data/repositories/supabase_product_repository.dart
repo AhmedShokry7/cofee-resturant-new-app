@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:collection';
+
 import 'package:new_coffee/core/data/db_values.dart';
 import 'package:new_coffee/core/services/supabase_read_service.dart';
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
@@ -8,6 +11,7 @@ import 'package:new_coffee/features/home/data/repositories/banner_link_repositor
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/data/repositories/batch_product_repository.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Reads the catalogue from Supabase and sends searches through the quota
@@ -28,6 +32,96 @@ class SupabaseProductRepository
     : _client = client ?? SupabaseReadService.read;
 
   final SupabaseClient _client;
+
+  // Keep PostgREST `in` filters comfortably below common proxy URL limits.
+  // A bounded worker count prevents a large related-product request from
+  // turning into an unbounded burst of concurrent HTTP calls.
+  static const _maxIdsPerRequest = 40;
+  static const _maxConcurrentIdBatches = 3;
+  static int _activeIdRequests = 0;
+  static final Queue<Completer<void>> _idRequestWaiters =
+      Queue<Completer<void>>();
+
+  static Future<T> _withIdRequestLimit<T>(Future<T> Function() read) async {
+    if (_activeIdRequests >= _maxConcurrentIdBatches) {
+      final waiter = Completer<void>();
+      _idRequestWaiters.addLast(waiter);
+      await waiter.future;
+      // The completing reader transfers its slot directly to this waiter.
+    } else {
+      _activeIdRequests++;
+    }
+    try {
+      return await read();
+    } finally {
+      if (_idRequestWaiters.isNotEmpty) {
+        _idRequestWaiters.removeFirst().complete();
+      } else {
+        _activeIdRequests--;
+      }
+    }
+  }
+
+  /// These helpers wrap idempotent GET/SELECT reads only. One delayed retry is
+  /// enough to recover a short transport or server interruption without
+  /// multiplying load during a sustained outage.
+  static bool _isTransientReadError(Object error) {
+    if (error is TimeoutException || error is http.ClientException) return true;
+    if (error is PostgrestException) {
+      final status = int.tryParse(error.code ?? '');
+      return status == 408 ||
+          status == 429 ||
+          (status != null && status >= 500);
+    }
+    return false;
+  }
+
+  static List<List<String>> _idBatches(List<String> ids) {
+    final unique = ids.toSet().toList(growable: false);
+    return [
+      for (var start = 0; start < unique.length; start += _maxIdsPerRequest)
+        unique.sublist(
+          start,
+          start + _maxIdsPerRequest > unique.length
+              ? unique.length
+              : start + _maxIdsPerRequest,
+        ),
+    ];
+  }
+
+  Future<List<T>> _readIdBatches<T>(
+    List<String> ids,
+    Future<List<T>> Function(List<String> batch) read,
+  ) async {
+    final batches = _idBatches(ids);
+    if (batches.isEmpty) return const [];
+    final results = List<List<T>?>.filled(batches.length, null);
+    var next = 0;
+    Future<void> worker() async {
+      while (true) {
+        final index = next++;
+        if (index >= batches.length) return;
+        try {
+          results[index] = await _withIdRequestLimit(
+            () => read(batches[index]),
+          );
+        } catch (error) {
+          if (!_isTransientReadError(error)) rethrow;
+          await Future<void>.delayed(const Duration(milliseconds: 180));
+          // No loop: a second failure propagates to the caller.
+          results[index] = await _withIdRequestLimit(
+            () => read(batches[index]),
+          );
+        }
+      }
+    }
+
+    await Future.wait([
+      for (var i = 0; i < _maxConcurrentIdBatches && i < batches.length; i++)
+        worker(),
+    ]);
+    return [for (final result in results) ...?result];
+  }
 
   // Explicit column lists instead of select('*'): the client asks for exactly
   // what its models read, so a future column on the table can never leak into
@@ -73,15 +167,18 @@ class SupabaseProductRepository
     String? branchId,
   ) async {
     if (branchId == null || productIds.isEmpty) return {};
-    final rows = await _client
-        .from('branch_product_pricing')
-        .select(
-          'product_id, price_override, is_available, unavailable_reason, '
-          'discount_percentage, discount_starts_at, discount_ends_at, '
-          'use_general_discount',
-        )
-        .eq('branch_id', branchId)
-        .inFilter('product_id', productIds);
+    final rows = await _readIdBatches(
+      productIds,
+      (batch) async => await _client
+          .from('branch_product_pricing')
+          .select(
+            'product_id, price_override, is_available, unavailable_reason, '
+            'discount_percentage, discount_starts_at, discount_ends_at, '
+            'use_general_discount',
+          )
+          .eq('branch_id', branchId)
+          .inFilter('product_id', batch),
+    );
 
     return {
       for (final r in rows)
@@ -107,15 +204,27 @@ class SupabaseProductRepository
     List<ProductModel> products,
   ) async {
     if (products.isEmpty) return products;
+    final totals = await _reviewTotals(
+      products.map((product) => product.id).toList(),
+    );
+    return _applyReviewTotals(products, totals);
+  }
+
+  /// Reads published review totals for [productIds] in one request. Depends
+  /// only on the ids, so a caller can run it alongside other batch reads.
+  Future<Map<String, (int count, int sum)>> _reviewTotals(
+    List<String> productIds,
+  ) async {
+    if (productIds.isEmpty) return const {};
     try {
-      final rows = await _client
-          .from('product_reviews')
-          .select('product_id, rating')
-          .inFilter(
-            'product_id',
-            products.map((product) => product.id).toList(),
-          )
-          .eq('is_published', true);
+      final rows = await _readIdBatches(
+        productIds,
+        (batch) async => await _client
+            .from('product_reviews')
+            .select('product_id, rating')
+            .inFilter('product_id', batch)
+            .eq('is_published', true),
+      );
       final totals = <String, (int count, int sum)>{};
       for (final row in rows) {
         final id = row['product_id']?.toString();
@@ -123,22 +232,27 @@ class SupabaseProductRepository
         final previous = totals[id] ?? (0, 0);
         totals[id] = (previous.$1 + 1, previous.$2 + Db.asInt(row['rating']));
       }
-      return products
-          .map((product) {
-            final summary = totals[product.id];
-            if (summary == null) return product;
-            return product.copyWith(
-              reviewCount: summary.$1,
-              averageRating: summary.$2 / summary.$1,
-            );
-          })
-          .toList(growable: false);
+      return totals;
     } catch (_) {
       // Reviews are optional decoration; a review read outage must not hide
       // otherwise valid catalogue results.
-      return products;
+      return const {};
     }
   }
+
+  List<ProductModel> _applyReviewTotals(
+    List<ProductModel> products,
+    Map<String, (int count, int sum)> totals,
+  ) => products
+      .map((product) {
+        final summary = totals[product.id];
+        if (summary == null) return product;
+        return product.copyWith(
+          reviewCount: summary.$1,
+          averageRating: summary.$2 / summary.$1,
+        );
+      })
+      .toList(growable: false);
 
   /// The price the server stores is rounded to two decimals
   /// (catalog.resolve_effective_price rounds with round(..., 2)).
@@ -287,15 +401,22 @@ class SupabaseProductRepository
     // catalogue read costs two round trips instead of three.
     //
     // Batch-fetch all product images in a single query to avoid N+1.
-    final imageRowsFuture = _client
-        .from('product_images')
-        .select(_productImageColumns)
-        .inFilter('product_id', productIds)
-        .order('sort_order', ascending: true);
+    final imageRowsFuture = _readIdBatches(
+      productIds,
+      (batch) async => await _client
+          .from('product_images')
+          .select(_productImageColumns)
+          .inFilter('product_id', batch)
+          .order('sort_order', ascending: true),
+    );
 
     // _branchPrices still issues no request when there is no branch, so a
     // catalogue read without a selected branch stays at a single follow-up.
     final pricesFuture = _branchPrices(productIds, branchId);
+
+    // Review totals also need only the ids, so they join the same batch. The
+    // read swallows its own errors, so it cannot fail the whole page.
+    final reviewTotalsFuture = _reviewTotals(productIds);
 
     // eagerError keeps the previous error semantics: the first failure is
     // reported straight away, and the sibling's rejection is absorbed here
@@ -303,9 +424,11 @@ class SupabaseProductRepository
     final results = await Future.wait<Object>(<Future<Object>>[
       imageRowsFuture,
       pricesFuture,
+      reviewTotalsFuture,
     ], eagerError: true);
     final imageRows = results[0] as List<Map<String, dynamic>>;
     final prices = results[1] as Map<String, _BranchPrice>;
+    final reviewTotals = results[2] as Map<String, (int count, int sum)>;
 
     // Map image records to product IDs as ProductImage objects.
     final imageMap = <String, List<ProductImage>>{};
@@ -337,7 +460,7 @@ class SupabaseProductRepository
         .toList()
         .map((product) => _withBranch(product, prices))
         .toList();
-    return _withReviewSummaries(products);
+    return _applyReviewTotals(products, reviewTotals);
   }
 
   @override
@@ -394,62 +517,70 @@ class SupabaseProductRepository
     final productIds = ids.toSet().toList(growable: false);
     if (productIds.isEmpty) return const [];
 
-    final rows = await _client.rpc(
-      'catalog_products_by_ids',
-      params: <String, dynamic>{
-        'p_product_ids': productIds,
-        'p_branch_id': ?branchId,
-      },
-      // The function is STABLE and performs no writes, so GET is safe on a
-      // Supabase read replica endpoint as well as on the primary.
-      get: true,
-    ) as List;
+    final rows = await _readIdBatches(productIds, (batch) async {
+      final result = await _client.rpc(
+        'catalog_products_by_ids',
+        params: <String, dynamic>{
+          'p_product_ids': batch,
+          'p_branch_id': ?branchId,
+        },
+        // This function is STABLE and performs no writes, so GET is safe on a
+        // Supabase read replica endpoint as well as on the primary.
+        get: true,
+      ) as List;
+      return result
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+    });
     if (rows.isEmpty) return const [];
-    return rows
-        .map((rawRow) {
-          final row = Map<String, dynamic>.from(rawRow as Map);
-          final product = ProductModel.fromJson(
-            Map<String, dynamic>.from(row['product'] as Map),
-          );
-          final rawImages = row['images'];
-          final images = rawImages is List
-              ? rawImages
-                    .whereType<Map>()
-                    .map(
-                      (image) => ProductImage.fromJson(
-                        Map<String, dynamic>.from(image),
-                      ),
-                    )
-                    .toList()
-              : const <ProductImage>[];
-          final imageUrls = images.map((image) => image.url).toList();
-          final primary = _determinePrimaryImage(images);
-          final primaryImageUrl =
-              primary?.url ??
-              (product.image.trim().isEmpty ? null : product.image.trim());
-          // The server states the price it applied and the discount that
-          // produced it, so the product knows it is discounted rather than
-          // inferring it from two prices that may be a compare-at pair.
-          final effective = Db.asDouble(
-            row['effective_price'],
-            fallback: product.price,
-          );
-          final regular = Db.asDoubleOrNull(row['regular_price']);
-          final percent = Db.asDoubleOrNull(row['discount_percentage']) ?? 0;
-          final discounted = percent > 0 && regular != null;
-          return product.copyWith(
-            price: effective,
-            oldPrice: discounted ? regular : product.oldPrice,
-            appliedDiscountPercentage: discounted ? percent : null,
-            clearAppliedDiscountPercentage: !discounted,
-            imageUrls: imageUrls,
-            primaryImageUrl: primaryImageUrl,
-            isPrimaryImageAvailable: primaryImageUrl != null,
-            imageFit: primary?.fit ?? product.imageFit,
-            imageAlignment: primary?.alignment ?? product.imageAlignment,
-          );
-        })
-        .toList(growable: false);
+    final productsById = <String, ProductModel>{};
+    for (final row in rows) {
+      final product = ProductModel.fromJson(
+        Map<String, dynamic>.from(row['product'] as Map),
+      );
+      final rawImages = row['images'];
+      final images = rawImages is List
+          ? rawImages
+                .whereType<Map>()
+                .map(
+                  (image) =>
+                      ProductImage.fromJson(Map<String, dynamic>.from(image)),
+                )
+                .toList()
+          : const <ProductImage>[];
+      final imageUrls = images.map((image) => image.url).toList();
+      final primary = _determinePrimaryImage(images);
+      final primaryImageUrl =
+          primary?.url ??
+          (product.image.trim().isEmpty ? null : product.image.trim());
+      // The server states the price it applied and the discount that
+      // produced it, so the product knows it is discounted rather than
+      // inferring it from two prices that may be a compare-at pair.
+      final effective = Db.asDouble(
+        row['effective_price'],
+        fallback: product.price,
+      );
+      final regular = Db.asDoubleOrNull(row['regular_price']);
+      final percent = Db.asDoubleOrNull(row['discount_percentage']) ?? 0;
+      final discounted = percent > 0 && regular != null;
+      productsById[product.id] = product.copyWith(
+        price: effective,
+        oldPrice: discounted ? regular : product.oldPrice,
+        appliedDiscountPercentage: discounted ? percent : null,
+        clearAppliedDiscountPercentage: !discounted,
+        imageUrls: imageUrls,
+        primaryImageUrl: primaryImageUrl,
+        isPrimaryImageAvailable: primaryImageUrl != null,
+        imageFit: primary?.fit ?? product.imageFit,
+        imageAlignment: primary?.alignment ?? product.imageAlignment,
+      );
+    }
+    // The RPC has no ordering contract. Restore caller order after merging
+    // bounded batches, while retaining the prior one-copy-per-ID semantics.
+    return [
+      for (final id in productIds)
+        if (productsById[id] != null) productsById[id]!,
+    ];
   }
 
   @override
@@ -459,11 +590,14 @@ class SupabaseProductRepository
   }) async {
     final uniqueIds = ids.toSet().toList(growable: false);
     if (uniqueIds.isEmpty) return const <String>{};
-    final rows = await _client
-        .from('branch_product_pricing')
-        .select('product_id,is_available')
-        .eq('branch_id', branchId)
-        .inFilter('product_id', uniqueIds);
+    final rows = await _readIdBatches(
+      uniqueIds,
+      (batch) async => await _client
+          .from('branch_product_pricing')
+          .select('product_id,is_available')
+          .eq('branch_id', branchId)
+          .inFilter('product_id', batch),
+    );
     return {
       for (final row in rows)
         if (row['is_available'] == false) row['product_id'].toString(),
@@ -573,20 +707,43 @@ class SupabaseProductRepository
     return _optionsFor(productIds);
   }
 
+  /// Every option binding for the batch, read in pages.
+  ///
+  /// A fixed `limit(2000)` is not a complete read when the server caps a single
+  /// response below 2,000 rows (PostgREST `max-rows`), so the bindings after
+  /// that cap were silently dropped. Pages are ordered by a stable key and read
+  /// until a short page ends them.
+  Future<List<Map<String, dynamic>>> _allOptionLinks(
+    List<String> productIds,
+  ) async {
+    const pageSize = 1000;
+    Future<List<Map<String, dynamic>>> readPages(List<String>? batch) async {
+      final rows = <Map<String, dynamic>>[];
+      for (var offset = 0; ; offset += pageSize) {
+        final base = _client
+            .from('product_option_groups_effective')
+            .select('product_id, group_id, sort_order, is_required');
+        final filtered = batch == null
+            ? base
+            : base.inFilter('product_id', batch);
+        final page = await filtered
+            .order('product_id', ascending: true)
+            .order('group_id', ascending: true)
+            .range(offset, offset + pageSize - 1);
+        rows.addAll(page);
+        if (page.length < pageSize) return rows;
+      }
+    }
+
+    if (productIds.isEmpty) return readPages(null);
+    return _readIdBatches(productIds, (batch) => readPages(batch));
+  }
+
   /// The option reads for the batch, side by side.
   Future<Map<String, List<OptionGroup>>> _optionsFor(
     List<String> productIds,
   ) async {
-    final linksFuture = productIds.isEmpty
-        ? _client
-              .from('product_option_groups_effective')
-              .select('product_id, group_id, sort_order, is_required')
-              .limit(2000)
-        : _client
-              .from('product_option_groups_effective')
-              .select('product_id, group_id, sort_order, is_required')
-              .inFilter('product_id', productIds)
-              .limit(2000);
+    final linksFuture = _allOptionLinks(productIds);
     final groupsFuture = _client
         .from('option_groups')
         .select(_optionGroupColumns)
@@ -716,12 +873,17 @@ class SupabaseProductRepository
   Future<Map<String, Map<String, double>>> _optionValuePricing(
     List<String> productIds,
   ) async {
-    final query = _client
-        .from('product_option_value_pricing')
-        .select('product_id, value_id, price_delta');
     final rows = productIds.isEmpty
-        ? await query
-        : await query.inFilter('product_id', productIds);
+        ? await _client
+              .from('product_option_value_pricing')
+              .select('product_id, value_id, price_delta')
+        : await _readIdBatches(
+            productIds,
+            (batch) async => await _client
+                .from('product_option_value_pricing')
+                .select('product_id, value_id, price_delta')
+                .inFilter('product_id', batch),
+          );
 
     final byProduct = <String, Map<String, double>>{};
     for (final r in rows) {
@@ -1006,11 +1168,14 @@ class SupabaseProductRepository
     if (rows.isEmpty) return [];
 
     final bundleIds = rows.map((r) => r['id'].toString()).toList();
-    final items = await _client
-        .from('bundle_items')
-        .select(_bundleItemColumns)
-        .inFilter('bundle_id', bundleIds)
-        .order('sort_order', ascending: true);
+    final items = await _readIdBatches(
+      bundleIds,
+      (batch) async => await _client
+          .from('bundle_items')
+          .select(_bundleItemColumns)
+          .inFilter('bundle_id', batch)
+          .order('sort_order', ascending: true),
+    );
 
     final byBundle = _componentsByBundle(items);
 
@@ -1146,4 +1311,3 @@ class _BranchPrice {
   final DateTime? discountEndsAt;
   final bool useGeneralDiscount;
 }
-

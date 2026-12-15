@@ -58,6 +58,7 @@ dependencies:
   qr: ^3.0.2
   flutter_svg: ^2.3.0
   moyasar: ^3.0.5
+  sensors_plus: 7.1.1
   webview_flutter: ^4.14.1
   google_sign_in: ^7.2.0
   firebase_core: ^5.0.0
@@ -66,8 +67,16 @@ dependencies:
 
   cupertino_ui: any
   material_ui: any
+  flutter_image_compress: ^2.5.1
+  expandable_animation: ^0.6.1
+  # Centralized, design-driven loading skeletons derived from real production
+  # layouts. See docs/skeletonizer-migration/IMPLEMENTATION_TRACKER.md.
+  skeletonizer: ^3.0.0
+  image: ^4.13.1
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 
   # Both packages are generators run from the command line

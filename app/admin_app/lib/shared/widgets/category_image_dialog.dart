@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/image_compression/image_compression_policy.dart';
 import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/core/services/admin_image_picker.dart';
 import 'package:admin_app/core/theme/app_color.dart';
@@ -25,6 +26,7 @@ class CategoryImageDialog extends StatefulWidget {
     this.maxBodyHeight = AppDimensions.imageDialogMaxBodyHeight,
     this.bodyWidth = AppDimensions.dialogBodyWidthWide,
     this.previewFit = BoxFit.cover,
+    this.compressionPolicy = ImageCompressionPolicies.category,
   });
 
   /// The picture the category has right now, if any.
@@ -51,6 +53,11 @@ class CategoryImageDialog extends StatefulWidget {
   final double maxBodyHeight;
   final double bodyWidth;
   final BoxFit previewFit;
+
+  /// Compression policy for device-picked pictures. Callers whose picture
+  /// is not a category (banner, staff avatar, campaign, …) pass their
+  /// own; the picker fallback applies it.
+  final ImageCompressionPolicy compressionPolicy;
 
   @override
   State<CategoryImageDialog> createState() => _CategoryImageDialogState();
@@ -169,7 +176,7 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
     }
 
     try {
-      final picked = await pickAdminImage();
+      final picked = await pickAdminImage(policy: widget.compressionPolicy);
       if (picked == null) return;
       await _apply(picked);
     } catch (error) {
@@ -220,7 +227,12 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
   Future<void> _apply(ProductImageSource source) async {
     setState(() {
       _busy = true;
-      _phaseText = source.isLink ? S.savingImage : S.uploadingImage;
+      final compression = source.compression;
+      _phaseText = source.isLink
+          ? S.savingImage
+          : (compression != null && !compression.skipped
+                ? S.imageOptimizedSummary(compression.summary)
+                : S.uploadingImage);
     });
 
     try {

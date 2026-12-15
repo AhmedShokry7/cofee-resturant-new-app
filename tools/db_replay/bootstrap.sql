@@ -215,6 +215,14 @@ begin
 end;
 $$;
 
+create or replace function cron.unschedule(p_jobid bigint)
+returns boolean language plpgsql as $$
+begin
+  delete from cron.job where jobid=p_jobid;
+  return found;
+end;
+$$;
+
 create or replace function net.http_post(
   url text,
   body jsonb default '{}'::jsonb,
@@ -225,6 +233,13 @@ language sql
 as $$
   select 1::bigint
 $$;
+
+-- pg_net persists asynchronous HTTP results here in Supabase.  The replay
+-- only needs the request id and response status for worker-health queries.
+create table if not exists net._http_response (
+  id bigint primary key,
+  status_code integer
+);
 
 create table if not exists vault.secrets (
   id uuid primary key default gen_random_uuid(),

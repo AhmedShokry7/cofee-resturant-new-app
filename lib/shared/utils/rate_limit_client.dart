@@ -23,6 +23,24 @@ class RateLimitClient {
   Future<bool> check(String endpoint) async {
     if (!SupabaseService.isReady) return true;
 
+    final result = await checkForDatabaseEnforcedEndpoint(endpoint);
+    // Public catalogue routes intentionally allow guests: they have no
+    // authenticated quota identity for this preflight. Protected mutations
+    // remain safe because their authoritative database RPC checks auth and
+    // applies its own quota.
+    return result == RateLimitCheckResult.allowed ||
+        result == RateLimitCheckResult.unauthenticated;
+  }
+
+  /// Checks an Edge preflight whose authoritative limit is also enforced by
+  /// the database transaction. Only an explicit quota denial should stop the
+  /// operation; an unavailable preflight falls through to the database RPC,
+  /// which applies the trusted limit atomically with the write.
+  Future<RateLimitCheckResult> checkForDatabaseEnforcedEndpoint(
+    String endpoint,
+  ) async {
+    if (!SupabaseService.isReady) return RateLimitCheckResult.unavailable;
+
     final client = SupabaseService.client;
 
     try {
@@ -40,19 +58,18 @@ class RateLimitClient {
       );
 
       final data = _asJsonMap(response.data);
-      if (data == null) return false;
-      return data['allowed'] == true;
+      if (data == null) return RateLimitCheckResult.unavailable;
+      if (data['allowed'] == true) return RateLimitCheckResult.allowed;
+      if (response.status == 429 || data['error'] == 'Too many requests') {
+        return RateLimitCheckResult.denied;
+      }
+      return RateLimitCheckResult.unavailable;
     } on FunctionException catch (error) {
-      // Both quota exhaustion and an unavailable counter fail closed. The
-      // server uses 503 for the latter and never returns provider details.
-      // The catalogue is intentionally public, so a missing signed-in user
-      // (401) skips this per-user preflight rather than blocking guest search.
-      if (error.status == 401) return true;
-      return false;
+      if (error.status == 429) return RateLimitCheckResult.denied;
+      if (error.status == 401) return RateLimitCheckResult.unauthenticated;
+      return RateLimitCheckResult.unavailable;
     } catch (_) {
-      // A transport error or malformed response is not proof that the quota
-      // check succeeded. Callers already render a retryable failure state.
-      return false;
+      return RateLimitCheckResult.unavailable;
     }
   }
 
@@ -85,3 +102,5 @@ class RateLimitClient {
     return null;
   }
 }
+
+enum RateLimitCheckResult { allowed, denied, unauthenticated, unavailable }

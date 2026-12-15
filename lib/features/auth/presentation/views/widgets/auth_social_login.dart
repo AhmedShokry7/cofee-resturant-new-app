@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -40,7 +39,7 @@ class AuthSocialLogin extends StatelessWidget {
           children: [
             Expanded(
               child: _ChoiceTile(
-                icon: AppIcons.google,
+                imageAsset: 'assets/icons/gmail.png',
                 label: S.continueWithGoogle,
                 isLoading: isLoading,
                 onTap: () => context.read<AuthCubit>().signInWithGoogle(),
@@ -49,7 +48,7 @@ class AuthSocialLogin extends StatelessWidget {
             SizedBox(width: AppSpacing.md),
             Expanded(
               child: _ChoiceTile(
-                icon: AppIcons.smartphone,
+                imageAsset: 'assets/icons/phone.png',
                 label: S.continueWithPhone,
                 isLoading: isLoading,
                 onTap: () =>
@@ -67,13 +66,20 @@ class AuthSocialLogin extends StatelessWidget {
 /// neutral grey of the divider text, inside a border-coloured outline.
 class _ChoiceTile extends StatelessWidget {
   const _ChoiceTile({
-    required this.icon,
+    this.icon,
+    this.imageAsset,
     required this.label,
     required this.onTap,
     this.isLoading = false,
-  });
+  }) : assert(
+         (icon == null) != (imageAsset == null),
+         'pass exactly one of icon or imageAsset',
+       );
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// صورة أصلية تُعرض بنفس مقاس الأيقونة تمامًا بدل الغليف.
+  final String? imageAsset;
   final String label;
   final VoidCallback onTap;
   final bool isLoading;
@@ -102,7 +108,17 @@ class _ChoiceTile extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: AppSizes.px26, color: AppColor.greyColor),
+                // الصورة الأصلية بنفس مقاس الأيقونة تمامًا (26×26)،
+                // وبـ contain لتبقى نسبتها الطبيعية بلا تمديد.
+                if (imageAsset != null)
+                  Image.asset(
+                    imageAsset!,
+                    width: AppSizes.px26,
+                    height: AppSizes.px26,
+                    fit: BoxFit.contain,
+                  )
+                else
+                  Icon(icon!, size: AppSizes.px26, color: AppColor.greyColor),
                 SizedBox(width: AppSpacing.xs),
                 Flexible(
                   child: Text(

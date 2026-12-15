@@ -60,6 +60,7 @@ class AssistantFeedbackRow extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: Text(S.assistantFeedbackDialogTitle),
         content: TextField(
+          spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
           controller: controller,
           autofocus: true,
           maxLength: 500,

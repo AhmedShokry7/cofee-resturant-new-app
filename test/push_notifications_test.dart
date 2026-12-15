@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/core/navigation/notification_routes.dart';
+import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_preferences.dart';
 import 'package:new_coffee/features/notifications/data/repositories/notification_repository.dart';
@@ -177,6 +178,35 @@ void main() {
     expect(taken?.entityId, '4db6e1a4-2f31-4b0a-9d2b-7c1f5e6a8b90');
     // The route is taken once: a second tap must not open the screen twice.
     expect(PushService.takePendingRoute(), isNull);
+  });
+
+  group('device token refresh authentication boundary', () {
+    setUp(() => SupabaseService.debugSetSignedIn(false));
+    tearDown(() => SupabaseService.debugSetSignedIn(false));
+
+    test(
+      'a guest keeps the token locally without attempting registration',
+      () async {
+        final push = _FakePushRepository();
+        await PushService.handleTokenRefresh(
+          'guest-refresh-token',
+          repository: push,
+        );
+
+        expect(push.registered, isEmpty);
+      },
+    );
+
+    test('a refreshed token registers once a customer is signed in', () async {
+      final push = _FakePushRepository();
+      SupabaseService.debugSetSignedIn(true);
+      await PushService.handleTokenRefresh(
+        'customer-refresh-token',
+        repository: push,
+      );
+
+      expect(push.registered, ['customer-refresh-token']);
+    });
   });
 
   group('the switch of a device that already allowed notifications', () {

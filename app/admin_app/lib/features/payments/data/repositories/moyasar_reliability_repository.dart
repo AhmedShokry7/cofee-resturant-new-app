@@ -1,4 +1,5 @@
 import 'package:admin_app/core/services/supabase_service.dart';
+import 'package:admin_app/features/payments/data/models/moyasar_control_status.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class MoyasarReliabilityItem {
@@ -40,6 +41,48 @@ class MoyasarReliabilityRepository {
 
   final SupabaseClient _client;
 
+  Future<MoyasarControlStatus> loadControlStatus() async {
+    final response = await _client.functions.invoke('moyasar-admin-status');
+    final value = response.data;
+    if (response.status < 200 || response.status >= 300) {
+      throw StateError('Payment runtime status unavailable');
+    }
+    if (value is! Map) throw StateError('Invalid payment control status');
+    return MoyasarControlStatus.fromJson(Map<String, dynamic>.from(value));
+  }
+
+  Future<void> setSuspension({
+    required bool suspended,
+    required bool expectedSuspended,
+    required String reason,
+  }) async {
+    await _client.rpc(
+      'admin_set_moyasar_suspension',
+      params: {'p_suspended': suspended, 'p_expected_suspended': expectedSuspended, 'p_reason': reason.trim()},
+    );
+  }
+
+  Future<void> setMethod({
+    required String code,
+    required bool enabled,
+    required bool expectedEnabled,
+    required String reason,
+  }) async {
+    await _client.rpc(
+      'admin_set_moyasar_method',
+      params: {'p_code': code, 'p_enabled': enabled, 'p_expected_enabled': expectedEnabled, 'p_reason': reason.trim()},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> loadControlAudit() async {
+    final rows = await _client.rpc('admin_moyasar_control_audit');
+    if (rows is! List) throw StateError('Invalid payment control audit');
+    return [
+      for (final row in rows)
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
+
   Future<List<MoyasarReliabilityItem>> load() async {
     final response = await _client.rpc('admin_moyasar_reliability_queue');
     if (response is! List) throw StateError('Invalid payment recovery queue');
@@ -80,16 +123,21 @@ class MoyasarReliabilityRepository {
     String? branchId,
   }) async {
     final rows = <MoyasarSettlementRow>[];
-    while (true) {
+    // Keep export memory and RPC work bounded. Never return a truncated report.
+    for (var pageNumber = 0; pageNumber <= 100; pageNumber++) {
       final page = await loadSettlements(
         offset: rows.length,
         dateFrom: dateFrom,
         dateToExclusive: dateToExclusive,
         branchId: branchId,
       );
+      if (page.length > 500 || rows.length + page.length > 50000) {
+        throw StateError('Narrow the settlement export date range.');
+      }
       rows.addAll(page);
       if (page.length < 500) return rows;
     }
+    throw StateError('Settlement export did not terminate.');
   }
 
   Future<List<MoyasarUnsettledPayment>> loadUnsettled() async {

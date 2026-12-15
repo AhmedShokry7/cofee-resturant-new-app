@@ -69,7 +69,7 @@ class SupabaseCartRepository implements CartRepository {
       }
       return _snapshotFromRow(Db.asMap(response.first));
     } on PostgrestException catch (error) {
-      if (error.code == '40001' &&
+      if ((error.code == 'PT409' || error.code == '40001') &&
           (error.message.contains('cart_revision_conflict') ||
               error.details?.toString().contains('cart_revision_conflict') ==
                   true)) {
@@ -115,9 +115,13 @@ class SupabaseCartRepository implements CartRepository {
     }
     final rawCartId = Db.text(row['cart_id']);
     final cartId = rawCartId.isEmpty ? null : rawCartId;
+    final revision = int.tryParse(row['revision'].toString());
+    if (revision == null || revision < 0) {
+      throw StateError('Invalid cart snapshot revision.');
+    }
     return CartSnapshot(
       cartId: cartId,
-      revision: Db.asInt(row['revision']),
+      revision: revision,
       lines: List<CartLine>.unmodifiable(lines),
     );
   }

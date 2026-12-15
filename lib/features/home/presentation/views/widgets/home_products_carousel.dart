@@ -19,6 +19,8 @@ class HomeProductsCarousel extends StatelessWidget {
     this.maxItems = 10,
     this.showViewMore = false,
     this.showPrice = true,
+    this.isPlaceholder = false,
+    this.pricePending = false,
     this.titleStyle,
   });
 
@@ -35,6 +37,8 @@ class HomeProductsCarousel extends StatelessWidget {
 
   /// إظهار السعر داخل كل بطاقة. يُمرَّر من مستند التصميم.
   final bool showPrice;
+  final bool isPlaceholder;
+  final bool pricePending;
   final TextStyle? titleStyle;
 
   void _openAll(BuildContext context) {
@@ -62,7 +66,7 @@ class HomeProductsCarousel extends StatelessWidget {
         HomeSectionTitle(
           title: title,
           titleStyle: titleStyle,
-          trailing: showViewMore
+          trailing: showViewMore && !pricePending
               ? HomeSectionLink(
                   label: S.viewMore,
                   onTap: () => _openAll(context),
@@ -87,8 +91,14 @@ class HomeProductsCarousel extends StatelessWidget {
             itemCount: displayed.length,
             separatorBuilder: (context, index) =>
                 SizedBox(width: AppSpacing.md),
-            itemBuilder: (context, index) =>
-                ProductCard(product: displayed[index], showPrice: showPrice),
+            itemBuilder: (context, index) => ProductCard(
+              product: displayed[index],
+              showPrice: showPrice,
+              showFavorite: !isPlaceholder,
+              isPlaceholder: isPlaceholder,
+              pricePending: pricePending,
+              enableExpandableTransition: !isPlaceholder,
+            ),
           ),
         ),
       ],

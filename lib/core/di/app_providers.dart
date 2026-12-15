@@ -253,6 +253,8 @@ class AppProviders extends StatelessWidget {
               paymentMethods: context.read<PaymentMethodRepository>(),
               deliveryZoneRepository: context.read<DeliveryZoneRepository>(),
               orders: context.read<OrdersRepository>(),
+              cartCubit: context.read<CartCubit>(),
+              deferInitialLoad: true,
             ),
           ),
           BlocProvider(

@@ -6,10 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/features/cart/data/model/cart_line.dart';
+import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
+import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
+import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/addresses/data/model/address_model.dart';
 import 'package:new_coffee/features/checkout/data/model/delivery_zone_model.dart';
 import 'package:new_coffee/features/checkout/data/model/payment_method_model.dart';
+import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
 import 'package:new_coffee/features/addresses/data/repositories/address_repository.dart';
 import 'package:new_coffee/features/checkout/data/repositories/delivery_zone_repository.dart';
 import 'package:new_coffee/features/checkout/data/repositories/payment_method_repository.dart';
@@ -18,10 +23,13 @@ import 'package:new_coffee/features/checkout/presentation/views/widgets/shipping
 import 'package:new_coffee/features/coupon/data/model/coupon_model.dart';
 import 'package:new_coffee/features/coupon/data/repositories/coupon_repository.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
+import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
 import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
+
+import 'support/mock_product_repository.dart';
 
 ProductModel _product(String id) =>
     ProductModel(id: id, name: id, price: 25, image: 'assets/images/p.png');
@@ -79,7 +87,7 @@ class _FakeCoupons implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
-    required int expectedCartRevision,
+    required int? expectedCartRevision,
   }) {
     cartValidationCalls++;
     validatedCartLines = lines;
@@ -126,7 +134,7 @@ class _DeferredCoupons implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
-    required int expectedCartRevision,
+    required int? expectedCartRevision,
   }) => validate(code: code, subtotal: subtotal, branchId: branchId);
 }
 
@@ -331,6 +339,9 @@ class _FakeOrders implements OrdersRepository {
 
 class _FailedQuoteOrders extends _FakeOrders
     implements CheckoutQuoteRepository {
+  int quoteCalls = 0;
+  final List<int> expectedRevisions = [];
+
   @override
   Future<CheckoutQuote> quoteCheckout({
     required String branchId,
@@ -340,7 +351,22 @@ class _FailedQuoteOrders extends _FakeOrders
     String? addressId,
     String? couponCode,
     required int expectedCartRevision,
-  }) async => throw StateError('private database quote details');
+  }) async {
+    quoteCalls++;
+    expectedRevisions.add(expectedCartRevision);
+    if (quoteCalls == 1) {
+      throw StateError('private database quote details');
+    }
+    return CheckoutQuote(
+      subtotal: 25,
+      discountTotal: 0,
+      deliveryFee: 0,
+      taxTotal: 0,
+      grandTotal: 25,
+      currencyCode: 'SAR',
+      cartRevision: expectedCartRevision,
+    );
+  }
 
   @override
   Future<PlacedOrder> placeOrderWithQuote({
@@ -404,6 +430,7 @@ CheckoutCubit _cubit(
   CouponRepository? coupons,
   _FakeAddresses? addressesRepository,
   List<PaymentMethodModel> paymentMethods = const [],
+  CartCubit? cartCubit,
 }) {
   return CheckoutCubit(
     coupons: coupons ?? _FakeCoupons(),
@@ -413,6 +440,7 @@ CheckoutCubit _cubit(
     orders: orders,
     currentUserIdProvider: currentUserIdProvider ?? () => 'test-user',
     branchId: branchId,
+    cartCubit: cartCubit,
   );
 }
 
@@ -427,6 +455,49 @@ CartItem _line(
   note: note,
   optionValueIds: options,
 );
+
+class _RevisionCartRepository implements CartRepository {
+  @override
+  Future<CartSnapshot?> fetchSnapshot({required String branchId}) async =>
+      const CartSnapshot(
+        cartId: 'cart-1',
+        revision: 4,
+        lines: [CartLine(productId: '1', quantity: 1, unitPrice: 25)],
+      );
+
+  @override
+  Future<CartSnapshot> replaceSnapshot({
+    required String branchId,
+    required int expectedRevision,
+    required String operationId,
+    required List<CartLine> lines,
+  }) => throw StateError('This test does not mutate the cart.');
+}
+
+class _FailingCartSyncCubit extends CartCubit {
+  _FailingCartSyncCubit()
+    : super(
+        cartRepository: const LocalCartRepository(),
+        catalogRepository: const MockProductRepository(),
+        branchId: 'branch-1',
+        userIdProvider: () => null,
+        serverWritesEnabled: false,
+      );
+
+  int flushCalls = 0;
+
+  @override
+  CartState get state => CartState(items: [_line('1')]);
+
+  @override
+  bool get hasPendingServerChanges => true;
+
+  @override
+  Future<void> flushServerSync() async {
+    flushCalls++;
+    throw StateError('temporary server cart sync failure');
+  }
+}
 
 ValidatedCoupon _validated(
   String code, {
@@ -508,6 +579,37 @@ void main() {
   });
 
   test(
+    'checkout keeps a saved-card-only method out of fresh-card selection',
+    () async {
+      if (!MoyasarCheckoutConfig.isConfigured) return;
+      final savedCardOnly = const PaymentMethodModel(
+        id: 'card',
+        label: 'Card',
+        code: 'card',
+        isOnline: true,
+        requiresSavedCard: true,
+      );
+      final freshCard = const PaymentMethodModel(
+        id: 'mada',
+        label: 'mada',
+        code: 'mada',
+        isOnline: true,
+      );
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        paymentMethods: [savedCardOnly, freshCard],
+      );
+      addTearDown(cubit.close);
+
+      await cubit.stream.firstWhere((state) => !state.isLoading);
+      expect(cubit.state.selectedPaymentMethod?.id, 'mada');
+
+      cubit.selectPaymentMethod(savedCardOnly);
+      expect(cubit.state.selectedPaymentMethod?.id, 'mada');
+    },
+  );
+
+  test(
     'checkout keeps the confirmed method fixed until confirmation ends',
     () async {
       final cash = const PaymentMethodModel(
@@ -556,18 +658,69 @@ void main() {
     expect(cubit.state.addresses.map((address) => address.id), ['addr-1']);
   });
 
-  test('a failed checkout quote stores no backend exception details', () async {
-    final cubit = _cubit(_FailedQuoteOrders(), branchId: 'branch-1');
+  test('a failed checkout quote can retry the same cart safely', () async {
+    final orders = _FailedQuoteOrders();
+    final cartCubit = CartCubit(
+      cartRepository: _RevisionCartRepository(),
+      catalogRepository: const MockProductRepository(),
+      branchId: 'branch-1',
+      userIdProvider: () => 'test-user',
+      serverWritesEnabled: false,
+    );
+    await cartCubit.settled;
+    addTearDown(cartCubit.close);
+    expect(cartCubit.serverRevision, 4);
+    expect(cartCubit.state.items, hasLength(1));
+    final cubit = _cubit(orders, branchId: 'branch-1', cartCubit: cartCubit);
     addTearDown(cubit.close);
 
-    await cubit.refreshCheckoutQuote([_line('p1')]);
+    await cubit.refreshCheckoutQuote(cartCubit.state.items);
 
     expect(cubit.state.quoteError, 'failed');
     expect(
       cubit.state.quoteError,
       isNot(contains('private database quote details')),
     );
+
+    // The checkout stream listener invokes the default path after emissions.
+    // It must not resubmit the same failed revision automatically.
+    await cubit.refreshCheckoutQuote(cartCubit.state.items);
+    expect(orders.quoteCalls, 1);
+
+    await cubit.refreshCheckoutQuote(cartCubit.state.items, forceRetry: true);
+
+    expect(orders.quoteCalls, 2);
+    expect(orders.expectedRevisions, [4, 4]);
+    expect(cubit.state.quoteError, isNull);
+    expect(cubit.state.checkoutQuote?.grandTotal, 25);
   });
+
+  test(
+    'a failed cart sync is not retried on every checkout state emission',
+    () async {
+      final cartCubit = _FailingCartSyncCubit();
+      addTearDown(cartCubit.close);
+      final cubit = _cubit(
+        _FakeOrders(),
+        branchId: 'branch-1',
+        cartCubit: cartCubit,
+      );
+      addTearDown(cubit.close);
+
+      await cubit.refreshCheckoutQuote(cartCubit.state.items);
+      expect(cartCubit.flushCalls, 1);
+      expect(cubit.state.quoteError, 'failed');
+
+      // The checkout/cart listeners can both emit after failure. Their default
+      // refresh path must stop before trying the stale sync again.
+      await cubit.refreshCheckoutQuote(cartCubit.state.items);
+      expect(cartCubit.flushCalls, 1);
+
+      // A shopper's explicit retry still makes exactly one new attempt.
+      await cubit.refreshCheckoutQuote(cartCubit.state.items, forceRetry: true);
+      expect(cartCubit.flushCalls, 2);
+    },
+  );
   // ---------- Per-line discount breakdown ----------
 
   test('applying a coupon fetches the per-line breakdown', () async {
@@ -776,6 +929,24 @@ void main() {
       expect(cubit.state.lastOrder, isNull);
       expect(cubit.state.orderErrorCopy, S.orderFailed);
 
+      await cubit.close();
+    },
+  );
+
+  test(
+    'verified phone rejection is explained without weakening checkout',
+    () async {
+      final orders = _FakeOrders(error: StateError('verified phone required'));
+      final cubit = _cubit(orders, branchId: 'branch-1');
+      await cubit.load();
+
+      final placed = await cubit.placeOrder(
+        items: [CartItem(product: _product('p1'))],
+      );
+
+      expect(placed, isFalse);
+      expect(cubit.state.orderErrorCopy, S.checkoutPhoneUnverified);
+      expect(cubit.state.lastOrder, isNull);
       await cubit.close();
     },
   );

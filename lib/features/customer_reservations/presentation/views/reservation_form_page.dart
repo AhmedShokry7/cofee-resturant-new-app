@@ -569,6 +569,8 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   TextField(
+                    spellCheckConfiguration:
+                        const SpellCheckConfiguration.disabled(),
                     controller: _note,
                     decoration: InputDecoration(labelText: S.reservationNote),
                     maxLines: 3,

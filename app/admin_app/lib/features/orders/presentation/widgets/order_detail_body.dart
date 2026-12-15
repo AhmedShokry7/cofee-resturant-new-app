@@ -1,3 +1,4 @@
+import 'package:admin_app/features/payments/presentation/widgets/refund_review_panel.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_issue_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -102,7 +103,28 @@ class OrderDetailBody extends StatelessWidget {
       ),
       const SizedBox(height: AppSizes.px12),
       payment,
-      if (controller.canManage && order.refundMethod == 'moyasar' &&
+      if (refundReviewEnabled && controller.canManage && order.branchId != null)
+        TextButton(
+          onPressed: () => editRefundPolicy(context, order.branchId!),
+          child: Text(
+            AppLocale.instance.isArabic
+                ? 'سياسة استرداد الفرع'
+                : 'Branch refund policy',
+          ),
+        ),
+      if (refundAllocationUiEnabled &&
+          controller.canManage &&
+          order.branchId != null)
+        TextButton(
+          onPressed: () => editRefundAllocationPolicy(context, order.branchId!),
+          child: Text(
+            AppLocale.instance.isArabic
+                ? 'سياسة توزيع الاسترداد'
+                : 'Refund allocation policy',
+          ),
+        ),
+      if (controller.canManage &&
+          order.refundMethod == 'moyasar' &&
           order.paymentStatus == 'paid')
         Align(
           alignment: AlignmentDirectional.centerStart,

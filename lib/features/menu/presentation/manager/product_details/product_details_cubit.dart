@@ -44,6 +44,9 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
   late final MarketingEventRecorder _marketingEvents;
 
   final String productId;
+  int _loadGeneration = 0;
+  Future<void>? _loadInFlight;
+  String? _loadInFlightScope;
 
   /// Branch whose price and availability apply.
   String? branchId;
@@ -60,13 +63,44 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
     if (state.quantity > 1) emit(state.copyWith(quantity: state.quantity - 1));
   }
 
-  Future<void> load() async {
+  Future<void> load() {
+    if (isClosed) return Future<void>.value();
+    final branch = branchId;
+    final scope = '${branch ?? 'base'}|$productId';
+    final pending = _loadInFlight;
+    if (pending != null && _loadInFlightScope == scope) return pending;
+    final generation = ++_loadGeneration;
+    late final Future<void> request;
+    request = _load(branch: branch, generation: generation)
+        .whenComplete(() {
+          if (identical(_loadInFlight, request)) {
+            _loadInFlight = null;
+            _loadInFlightScope = null;
+          }
+        });
+    _loadInFlight = request;
+    _loadInFlightScope = scope;
+    return request;
+  }
+
+  Future<void> _load({
+    required String? branch,
+    required int generation,
+  }) async {
     // clearError: copyWith(error: null) alone would keep a previous failure
     // sticky and keep the Add button disabled after a successful reload.
-    emit(state.copyWith(isLoading: true, clearError: true));
+    emit(
+      state.copyWith(
+        isLoading: true,
+        clearError: true,
+        clearResolvedPrice: true,
+        clearResolvedRegularPrice: true,
+        clearUnavailableReason: true,
+      ),
+    );
     try {
-      final loaded = await _readProductWithOptions();
-      if (isClosed) return;
+      final loaded = await _readProductWithOptions(branch);
+      if (isClosed || generation != _loadGeneration) return;
       if (loaded == null) {
         emit(
           state.copyWith(
@@ -78,12 +112,12 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
         return;
       }
 
-      final branch = branchId?.trim();
-      if (branch != null && branch.isNotEmpty) {
+      final branchForEvent = branch?.trim();
+      if (branchForEvent != null && branchForEvent.isNotEmpty) {
         unawaited(
           _marketingEvents.record(
             eventType: 'product_viewed',
-            branchId: branch,
+            branchId: branchForEvent,
             properties: {'product_id': productId},
           ),
         );
@@ -101,10 +135,10 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
       // then the carousel, and each arrival moved the content the customer had
       // already started reading.
       final answers = await Future.wait<Object?>(<Future<Object?>>[
-        _serverPrice(selection),
-        _readPairs(loaded.product),
+        _serverPrice(selection, branch: branch),
+        _readPairs(loaded.product, branch),
       ]);
-      if (isClosed) return;
+      if (isClosed || generation != _loadGeneration) return;
 
       final resolved = answers[0] as ResolvedPrice?;
       final pairs = answers[1] as List<ProductModel>;
@@ -127,7 +161,7 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
         ),
       );
     } catch (error, stackTrace) {
-      if (isClosed) return;
+      if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(isLoading: false, error: AppCopy.couldNotLoadProduct),
       );
@@ -151,13 +185,13 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
   /// The price is never taken from here: [_serverPrice] asks the server again
   /// on every open and on every chip tap, so a customer is always shown the
   /// figure the branch is charging now.
-  Future<ProductWithOptions?> _readProductWithOptions() async {
-    final key = 'product_options_${branchId ?? 'base'}_$productId';
+  Future<ProductWithOptions?> _readProductWithOptions(String? branch) async {
+    final key = 'product_options_${branch ?? 'base'}_$productId';
     final cached = CacheManager().get<ProductWithOptions>(key);
     if (cached != null) return cached;
     final fetched = await _repository.getWithOptions(
       productId,
-      branchId: branchId,
+      branchId: branch,
     );
     if (fetched != null) CacheManager().set(key, fetched);
     return fetched;
@@ -182,8 +216,10 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
         null,
       ),
     );
-    final resolved = await _serverPrice(selection);
-    if (isClosed || resolved == null) return;
+    final branch = branchId;
+    final generation = _loadGeneration;
+    final resolved = await _serverPrice(selection, branch: branch);
+    if (isClosed || generation != _loadGeneration || resolved == null) return;
 
     // The selection may have moved on while this was in flight, so only apply
     // the answer if it is still for the combination on screen.
@@ -196,11 +232,14 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
   /// The server's price for one combination, or null when it could not be
   /// confirmed. Never throws: a price the server refused to quote must not block
   /// ordering, and the cart re-prices at checkout anyway.
-  Future<ResolvedPrice?> _serverPrice(OptionSelection selection) async {
+  Future<ResolvedPrice?> _serverPrice(
+    OptionSelection selection, {
+    required String? branch,
+  }) async {
     try {
       return await _repository.resolvePrice(
         productId,
-        branchId: branchId,
+        branchId: branch,
         optionValueIds: selection.valueIds,
       );
     } catch (error, stackTrace) {
@@ -232,8 +271,11 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
   ///
   /// Never throws: this is a decorative section, and a failure must not keep the
   /// page from drawing the product itself.
-  Future<List<ProductModel>> _readPairs(ProductModel product) async {
-    final key = 'product_pairs_${branchId ?? 'base'}_$productId';
+  Future<List<ProductModel>> _readPairs(
+    ProductModel product,
+    String? branch,
+  ) async {
+    final key = 'product_pairs_${branch ?? 'base'}_$productId';
     final cached = CacheManager().get<List<ProductModel>>(key);
     if (cached != null) return cached;
     try {
@@ -245,7 +287,7 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
           .toList();
       final List<ProductModel> rows;
       if (ids.isNotEmpty) {
-        rows = await getProductsByIds(_repository, ids, branchId: branchId);
+        rows = await getProductsByIds(_repository, ids, branchId: branch);
       } else {
         // Legacy rows carry only a display label, so fall back to the name the
         // way the offline catalogue matches it.
@@ -254,7 +296,7 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
             : product.category.trim();
         if (categoryKey.isEmpty) return const [];
         rows = await _repository.getProducts(
-          branchId: branchId,
+          branchId: branch,
           categoryId: categoryKey,
           limit: _pairsLimit + 1,
         );

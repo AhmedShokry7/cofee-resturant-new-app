@@ -9,12 +9,10 @@ import 'package:new_coffee/core/locale/app_locale.dart';
 /// around it lives here.
 class S {
   S._();
-  static String get paymentRecoveryChecking => _ar
-      ? 'جارٍ التحقق من المدفوعات السابقة…'
-      : 'Checking previous payments…';
-  static String get paymentContinueAuthentication => _ar
-      ? 'متابعة التحقق البنكي'
-      : 'Continue bank authentication';
+  static String get paymentRecoveryChecking =>
+      _ar ? 'جارٍ التحقق من المدفوعات السابقة…' : 'Checking previous payments…';
+  static String get paymentContinueAuthentication =>
+      _ar ? 'متابعة التحقق البنكي' : 'Continue bank authentication';
   static String get paymentRecoveryPending => _ar
       ? 'هناك عملية دفع لم تُحسم بعد. لا تبدأ دفعًا جديدًا حتى تظهر نتيجتها.'
       : 'A payment is still unresolved. Wait for its result before starting another charge.';
@@ -382,10 +380,19 @@ class S {
       _ar ? 'ملخص الطلب' : 'Order summary';
   static String get continueToPayment =>
       _ar ? 'المتابعة للدفع' : 'Continue to Payment';
+  static String get checkoutQuoteUnavailable => _ar
+      ? 'تعذّر تحديث الأسعار من الخادم. أعد المحاولة قبل متابعة الدفع.'
+      : 'Could not refresh prices from the server. Retry before continuing.';
   static String get confirmPayment => _ar ? 'تأكيد الدفع' : 'Confirm Payment';
   static String get orderFailed => _ar
       ? 'تعذّر إتمام الطلب. حاول مرة أخرى.'
       : 'Could not place the order. Please try again.';
+  static String get checkoutPhoneUnverified => _ar
+      ? 'يرجى توثيق رقم هاتفك من الملف الشخصي قبل إتمام الطلب.'
+      : 'Verify your phone number in your profile before placing this order.';
+  static String get checkoutCartChanged => _ar
+      ? 'تغيّرت السلة أو الأسعار. حدّث ملخص الطلب ثم حاول مرة أخرى.'
+      : 'Your cart or prices changed. Refresh the order summary and try again.';
   static String get addAddressName =>
       _ar ? 'من فضلك أدخل اسم العنوان' : 'Please enter an address name';
   static String get addAddressLocation =>
@@ -864,6 +871,22 @@ class S {
 
   // ---------- Payment & cards ----------
   static String get payment => _ar ? 'الدفع' : 'Payment';
+  static String get paymentSecureHeading =>
+      _ar ? 'دفع آمن وسهل' : 'A secure, simple checkout';
+  static String get paymentCardSubtitle => _ar
+      ? 'أدخل بيانات البطاقة لإتمام طلبك بأمان'
+      : 'Enter your card details to complete your order securely';
+  static String get addCardSubtitle => _ar
+      ? 'أضف بطاقة لاستخدامها في مشترياتك القادمة'
+      : 'Save a card securely for your next purchase';
+  static String get supportedCardNetworks =>
+      _ar ? 'نقبل فيزا وماستركارد ومدى' : 'Visa, Mastercard and mada accepted';
+  static String get madaCardNetworkOnly =>
+      _ar ? 'بطاقات مدى فقط' : 'mada cards only';
+  static String get shortCvvLabel => _ar ? 'رمز الأمان' : 'CVV';
+  static String get cardSecurityHint => _ar
+      ? 'بيانات البطاقة تُرسل بأمان لمعالج الدفع'
+      : 'Card details are securely sent to the payment processor';
   static String get paymentMethod => _ar ? 'طريقة الدفع' : 'Payment Method';
   static String get onlinePaymentUnavailable => _ar
       ? 'الدفع الإلكتروني غير متاح الآن. ارجع واختر طريقة دفع أخرى.'
@@ -2170,6 +2193,7 @@ class S {
   static String get showPassword => _ar ? 'إظهار كلمة المرور' : 'Show password';
   static String get hidePassword => _ar ? 'إخفاء كلمة المرور' : 'Hide password';
   static String get saudiRiyal => _ar ? 'ريال سعودي' : 'Saudi Riyal';
+  static String get pricePending => _ar ? 'جارٍ تحديث السعر' : 'Price updating';
   static String get bundleLabel => _ar ? 'باقة' : 'Bundle';
   static String get subscriptionLabel => _ar ? 'اشتراك' : 'Subscription';
 

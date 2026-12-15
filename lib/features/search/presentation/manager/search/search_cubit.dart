@@ -66,8 +66,10 @@ class SearchCubit extends Cubit<SearchState> {
   /// same search request.
   List<ProductModel> _queryResults = const [];
   String? _loadedResultKey;
+  DateTime? _queryLoadedAt;
   int _nextOffset = 0;
   bool _hasMoreResults = false;
+  final Map<String, Future<List<ProductModel>>> _firstPageInFlight = {};
 
   /// Monotonic id of the newest search. Only the run holding the latest number
   /// may write state.
@@ -121,6 +123,11 @@ class SearchCubit extends Cubit<SearchState> {
     _cancelPendingQuery();
     if (query.trim().isEmpty) {
       _searchGeneration++;
+      _queryResults = const [];
+      _loadedResultKey = null;
+      _queryLoadedAt = null;
+      _nextOffset = 0;
+      _hasMoreResults = false;
       emit(
         SearchState(
           query: '',
@@ -173,9 +180,15 @@ class SearchCubit extends Cubit<SearchState> {
   /// pause is dropped rather than left to fire later, because it would re-run
   /// the same query a second time.
   Future<void> setBranch(String? branchId) {
+    if (branchId == _effectiveBranch) return Future<void>.value();
     _cancelPendingQuery();
     _branchIdOverride = branchId;
-    return _run(query: _latestQuery);
+    _queryResults = const [];
+    _loadedResultKey = null;
+    _queryLoadedAt = null;
+    _nextOffset = 0;
+    _hasMoreResults = false;
+    return _run(query: _latestQuery, clearCurrentResults: true);
   }
 
   /// Price bounds for the filter sheet, taken from what is actually loaded
@@ -239,6 +252,7 @@ class SearchCubit extends Cubit<SearchState> {
     double? minPrice,
     double? maxPrice,
     List<CategoryModel>? categories,
+    bool clearCurrentResults = false,
   }) async {
     final generation = ++_searchGeneration;
     final effectiveSort = sort ?? state.sort;
@@ -250,7 +264,7 @@ class SearchCubit extends Cubit<SearchState> {
         category: category,
         minPrice: minPrice,
         maxPrice: maxPrice,
-        results: state.results,
+        results: clearCurrentResults ? const [] : state.results,
         isLoading: true,
         hasSearched: true,
       ),
@@ -261,23 +275,22 @@ class SearchCubit extends Cubit<SearchState> {
         _effectiveBranch ?? '',
         query.trim().toLowerCase(),
       ].join('|');
-      if (_loadedResultKey != key) {
-        _queryResults = const [];
-        _nextOffset = 0;
-        _hasMoreResults = false;
-        _queryResults = await _catalog.search(
-          query,
-          branchId: _effectiveBranch,
-          categoryId: category,
-          minPrice: minPrice,
-          maxPrice: maxPrice,
-          sort: _serverSort(effectiveSort),
-          limit: 100,
-          offset: 0,
-        );
-        _nextOffset = _queryResults.length;
-        _hasMoreResults = _queryResults.length == 100;
+      final loadedAt = _queryLoadedAt;
+      final canReuse =
+          _loadedResultKey == key &&
+          loadedAt != null &&
+          DateTime.now().difference(loadedAt) <= const Duration(seconds: 30);
+      if (!canReuse) {
+        // Keep a branch/query-scoped base page, independent of transient filter
+        // and sort choices. Applying another filter can then reuse this page
+        // without incorrectly reusing rows the previous server filter removed.
+        final page = await _firstPage(key, query, _effectiveBranch);
+        if (isClosed || generation != _searchGeneration) return;
+        _queryResults = page;
+        _nextOffset = page.length;
+        _hasMoreResults = page.length == 100;
         _loadedResultKey = key;
+        _queryLoadedAt = DateTime.now();
       }
       if (isClosed) return;
       // A newer search owns the state now. This answer is discarded rather than
@@ -328,6 +341,34 @@ class SearchCubit extends Cubit<SearchState> {
       );
       addError(error, stackTrace);
     }
+  }
+
+  Future<List<ProductModel>> _firstPage(
+    String key,
+    String query,
+    String? branch,
+  ) {
+    final pending = _firstPageInFlight[key];
+    if (pending != null) return pending;
+    late final Future<List<ProductModel>> request;
+    request = _catalog
+        .search(
+          query,
+          branchId: branch,
+          // Filtering/sorting is applied to the bounded loaded pages locally.
+          // Fetching an unfiltered first page avoids poisoning the reusable
+          // query cache when the customer changes a filter or sort order.
+          sort: _serverSort(SearchSort.relevance),
+          limit: 100,
+          offset: 0,
+        )
+        .whenComplete(() {
+          if (identical(_firstPageInFlight[key], request)) {
+            _firstPageInFlight.remove(key);
+          }
+        });
+    _firstPageInFlight[key] = request;
+    return request;
   }
 
   static String _serverSort(SearchSort sort) => switch (sort) {
@@ -390,6 +431,7 @@ class SearchCubit extends Cubit<SearchState> {
     _debounce?.cancel();
     _debounce = null;
     _queryResults = const [];
+    _firstPageInFlight.clear();
     await _branchBinding.close();
     await super.close();
   }

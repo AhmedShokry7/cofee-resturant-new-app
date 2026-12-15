@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'support/memory_catalogue_cache.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
@@ -16,6 +18,7 @@ void main() {
       final cubit = CategoriesCubit(
         repository: repository,
         branchId: 'branch-a',
+        persistentCache: memoryCatalogueCache(),
       );
       addTearDown(cubit.close);
 

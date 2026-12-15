@@ -18,7 +18,7 @@ import 'package:new_coffee/features/menu/data/repositories/batch_product_reposit
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:new_coffee/shared/utils/idempotency_key.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show AuthChangeEvent, AuthState;
+    show AuthChangeEvent, AuthState, PostgrestException;
 
 part 'cart_state.dart';
 part 'cart_line_mapper.dart';
@@ -117,6 +117,7 @@ class CartCubit extends Cubit<CartState> {
   bool applyIdentityTransition(String? identity) {
     if (identity == _identity) return false;
     _identity = identity;
+    _serverSnapshot = null;
     // Invalidate anything already in flight under the previous identity.
     _loadGeneration++;
     // A queued write describes the previous identity's cart. Letting it run
@@ -184,6 +185,7 @@ class CartCubit extends Cubit<CartState> {
 
   /// Tail of the queue that serialises server writes.
   Future<void> _writeChain = Future<void>.value();
+  (String?, int, String?)? _queuedSync;
 
   /// The newest load, so a caller can wait for it.
   Future<void>? _pendingLoad;
@@ -232,6 +234,36 @@ class CartCubit extends Cubit<CartState> {
   /// debounce window to close.
   Future<void> flushServerSync() => _syncToServer();
 
+  // Only an explicit retry can re-read an unchanged cart after a failed quote.
+  Future<void> refreshSnapshotForQuote() async {
+    if (!_canReadFromServer || hasPendingServerChanges || isClosed) return;
+    final generation = _loadGeneration;
+    final identity = _userId;
+    final branch = branchId!.trim();
+    final previous = _serverSnapshot;
+    bool unchanged() =>
+        !isClosed &&
+        generation == _loadGeneration &&
+        identity == _userId &&
+        branchId?.trim() == branch &&
+        identical(previous, _serverSnapshot) &&
+        !hasPendingServerChanges;
+    final fresh = await _cartRepository.fetchSnapshot(branchId: branch);
+    if (fresh == null || !unchanged())
+      throw StateError('Cart snapshot unavailable.');
+    if (fresh.revision == previous?.revision &&
+        fresh.cartId == previous?.cartId)
+      return;
+    final entries = mergeServerLines(
+      fresh.lines,
+      _entriesForItems(state.items),
+    );
+    final items = await _resolveItems(entries, () async => {});
+    if (!unchanged()) throw StateError('Cart changed during quote refresh.');
+    _serverSnapshot = fresh;
+    emit(CartState(items: items));
+  }
+
   /// Restores the cart.
   ///
   /// For a signed-in customer with a branch the server owns the result: the
@@ -242,6 +274,7 @@ class CartCubit extends Cubit<CartState> {
   /// reported, so an old cache is never shown as confirmed server data.
   Future<void> _load({required bool readServer}) async {
     final generation = ++_loadGeneration;
+    if (readServer) _serverSnapshot = null;
     try {
       final raw = await SharedPref.getValue(key: _key);
       if (isClosed) return;
@@ -276,6 +309,7 @@ class CartCubit extends Cubit<CartState> {
           final snapshot = await _cartRepository.fetchSnapshot(
             branchId: branchId!.trim(),
           );
+          if (isClosed || generation != _loadGeneration) return;
           _serverSnapshot = snapshot;
           serverLines = snapshot?.lines;
         } catch (error) {
@@ -298,7 +332,7 @@ class CartCubit extends Cubit<CartState> {
       emit(
         CartState(
           items: items,
-          error: serverError == null ? null : AppCopy.cartSyncFailed,
+          error: serverError == null ? null : AppCopy.couldNotLoadCart,
           isLoading: false,
         ),
       );
@@ -899,7 +933,16 @@ class CartCubit extends Cubit<CartState> {
   /// which would let an older cart overwrite a newer one.
   Future<void> _syncToServer() {
     final identity = _userId;
-    final next = _writeChain.then((_) => _writeNow(identity));
+    final key = (identity, _loadGeneration, _pendingMutations.lastOrNull?.id);
+    if (_queuedSync == key) return _writeChain;
+    _queuedSync = key;
+    final next = _writeChain.then((_) async {
+      try {
+        if (_loadGeneration == key.$2) await _writeNow(identity);
+      } finally {
+        if (_queuedSync == key) _queuedSync = null;
+      }
+    });
     _writeChain = next;
     return next;
   }
@@ -920,7 +963,10 @@ class CartCubit extends Cubit<CartState> {
             _entriesForItems(state.items),
           );
           final products = await _resolveItems(entries, () async => {});
-          if (!isClosed && _userId == identity) {
+          if (!isClosed &&
+              _userId == identity &&
+              _pendingMutations.isEmpty &&
+              identical(snapshot, _serverSnapshot)) {
             emit(CartState(items: products));
           }
         }
@@ -949,6 +995,10 @@ class CartCubit extends Cubit<CartState> {
     while (_pendingMutations.isNotEmpty) {
       if (isClosed || _userId != identity) return;
       var mutation = _pendingMutations.first;
+      bool stillCurrent() =>
+          !isClosed &&
+          _userId == identity &&
+          identical(_pendingMutations.firstOrNull, mutation);
       CartSnapshot? base;
       if (mutation.requestLines == null || mutation.expectedRevision == null) {
         base = mutation.branchId == (branchId?.trim() ?? '')
@@ -957,6 +1007,7 @@ class CartCubit extends Cubit<CartState> {
         base ??= await _cartRepository.fetchSnapshot(
           branchId: mutation.branchId,
         );
+        if (!stillCurrent()) return;
         if (base == null) throw StateError('Cart snapshot is unavailable.');
         final requestLines = applyCartDeltas(base.lines, mutation.changes);
         mutation = CartMutation(
@@ -974,13 +1025,14 @@ class CartCubit extends Cubit<CartState> {
       }
 
       try {
+        if (!stillCurrent()) return;
         final accepted = await _cartRepository.replaceSnapshot(
           branchId: mutation.branchId,
           expectedRevision: mutation.expectedRevision!,
           operationId: mutation.id,
           lines: mutation.requestLines!,
         );
-        if (isClosed || _userId != identity) return;
+        if (!stillCurrent()) return;
         if (mutation.branchId == (branchId?.trim() ?? '')) {
           _serverSnapshot = accepted;
         }
@@ -993,14 +1045,48 @@ class CartCubit extends Cubit<CartState> {
           throw StateError('Cart sync acknowledgement could not be saved.');
         }
         conflicts = 0;
+      } on PostgrestException catch (error) {
+        final bundle = RegExp(r'^bundle ([0-9a-fA-F-]+) has no price$')
+            .firstMatch(error.message)
+            ?.group(1);
+        if (error.code != '23514' ||
+            bundle == null ||
+            !stillCurrent() ||
+            _pendingMutations.length < 2 ||
+            !mutation.isUndoneBundleAddition(_pendingMutations[1], bundle)) {
+          rethrow;
+        }
+        final pair = _pendingMutations.take(2).toList();
+        _pendingMutations.removeRange(0, 2);
+        await _persist();
+        if (isClosed || _userId != identity) return;
+        if (!_lastPersistenceSucceeded) {
+          _pendingMutations.insertAll(0, pair);
+          rethrow;
+        }
+        conflicts = 0;
       } on CartRevisionConflict {
-        if (++conflicts > 3) rethrow;
+        if (!stillCurrent()) return;
+        // A definitive rejection invalidates the pinned request even when
+        // the following snapshot read fails. Keep the same operation ID.
+        mutation = CartMutation(
+          id: mutation.id,
+          branchId: mutation.branchId,
+          changes: mutation.changes,
+        );
+        _pendingMutations[0] = mutation;
+        if (mutation.branchId == (branchId?.trim() ?? ''))
+          _serverSnapshot = null;
+        await _persist();
+        if (!stillCurrent()) return;
+        if (!_lastPersistenceSucceeded || ++conflicts > 1) rethrow;
         // A known rejected CAS did not apply the operation. Rebase only its
         // semantic deltas over a fresh server snapshot and pin the next exact
         // request before sending. Network-unknown outcomes are never rebased.
         final fresh = await _cartRepository.fetchSnapshot(
           branchId: mutation.branchId,
         );
+        if (!stillCurrent()) return;
         if (fresh == null) rethrow;
         final rebased = CartMutation(
           id: mutation.id,

@@ -57,7 +57,7 @@ abstract class CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
-    required int expectedCartRevision,
+    required int? expectedCartRevision,
   }) => validate(code: code, subtotal: subtotal, branchId: branchId);
 }
 
@@ -255,8 +255,11 @@ class CouponRepositoryImpl implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
-    required int expectedCartRevision,
+    required int? expectedCartRevision,
   }) async {
+    if (expectedCartRevision == null || expectedCartRevision < 0) {
+      throw StateError('Coupon validation requires a synchronized cart.');
+    }
     final normalized = code.trim().toUpperCase();
     if (normalized.isEmpty) {
       throw ArgumentError.value(code, 'code', 'must not be empty');

@@ -122,7 +122,7 @@ Future<void> _type(
   await tester.enterText(_field(S.cardHolderName), name);
   await tester.enterText(_field(S.cardNumber), number);
   await tester.enterText(_field(S.expiryFormatHint), expiry);
-  await tester.enterText(_field(S.cvvHint(cvvDigits)), cvv);
+  await tester.enterText(_field(S.shortCvvLabel), cvv);
   await tester.pump();
 }
 
@@ -141,7 +141,10 @@ Future<void> _expireSnackBar(WidgetTester tester) async {
 /// The four fields of this form are told apart by the hint they were built
 /// with, which is also what the customer reads.
 Finder _field(String hint) => find.byWidgetPredicate(
-  (widget) => widget is TextField && widget.decoration?.hintText == hint,
+  (widget) =>
+      widget is TextField &&
+      (widget.decoration?.hintText == hint ||
+          widget.decoration?.labelText == hint),
 );
 
 String _expiryValue(WidgetTester tester) =>

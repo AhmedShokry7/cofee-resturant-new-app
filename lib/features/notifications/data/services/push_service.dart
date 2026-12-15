@@ -208,7 +208,7 @@ class PushService {
       _tokenSubscription = FirebaseMessaging.instance.onTokenRefresh.listen((
         token,
       ) {
-        unawaited(_registerToken(token, pushRepository).then<void>((_) {}));
+        unawaited(handleTokenRefresh(token, repository: pushRepository));
       });
 
       // A message that opened the app from a cold start.
@@ -284,6 +284,20 @@ class PushService {
     // This only checks existing permission and never opens the OS prompt.
     _enabledUserId = userId;
     await _enable(const PushRepositoryImpl());
+  }
+
+  /// Keeps a refreshed device token locally while the app is a guest. Device
+  /// tokens are owned by a customer row on the server, so registration waits
+  /// until authentication is available. The auth-state listener calls
+  /// [_enable] after sign-in and registers this same token then.
+  @visibleForTesting
+  static Future<void> handleTokenRefresh(
+    String token, {
+    PushRepository? repository,
+  }) async {
+    _token = token;
+    if (!SupabaseService.isSignedIn) return;
+    await _registerToken(token, repository ?? const PushRepositoryImpl());
   }
 
   /// Registers an already-authorized device without prompting on sign-in.

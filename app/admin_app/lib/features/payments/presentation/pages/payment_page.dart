@@ -13,6 +13,8 @@ import 'package:admin_app/features/payments/presentation/manager/admin_payment_s
 import 'package:admin_app/features/payments/presentation/widgets/payment_records.dart';
 import 'package:admin_app/features/payments/presentation/widgets/moyasar_reliability_panel.dart';
 import 'package:admin_app/features/payments/presentation/widgets/tax_invoice_panel.dart';
+import 'package:admin_app/features/payments/presentation/widgets/payment_report_page.dart';
+import 'package:admin_app/features/payments/presentation/pages/payment_control_center_page.dart';
 import 'package:admin_app/shared/widgets/admin_excel_button.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
@@ -26,6 +28,7 @@ class PaymentPage extends StatefulWidget {
     required this.searchController,
     this.cubit,
     this.canConfigureTax = false,
+    this.reportPage,
   });
 
   static const String routeName = '/payments';
@@ -33,6 +36,7 @@ class PaymentPage extends StatefulWidget {
   final AdminSearchController searchController;
   final AdminPaymentCubit? cubit;
   final bool canConfigureTax;
+  final Widget? reportPage;
 
   @override
   State<PaymentPage> createState() => _PaymentPageState();
@@ -45,6 +49,7 @@ class _PaymentPageState extends State<PaymentPage> {
   bool _exporting = false;
   bool _financeView = false;
   bool _reliabilityView = false;
+  bool _reportView = false;
 
   @override
   void initState() {
@@ -126,14 +131,20 @@ class _PaymentPageState extends State<PaymentPage> {
                 AdminPageHeader(
                   title: _reliabilityView
                       ? S.moyasarRecoveryTitle
-                      : _financeView ? S.financeInvoices : S.payments,
+                      : _reportView
+                      ? paymentReportTitle
+                      : _financeView
+                      ? S.financeInvoices
+                      : S.payments,
                   subtitle: _reliabilityView
                       ? S.moyasarRecoveryDescription
                       : _financeView
                       ? S.financeDescription
+                      : _reportView
+                      ? 'Transactions, refunds and operational events'
                       : S.paymentsDescription,
                   actions: [
-                    if (!_financeView && !_reliabilityView)
+                    if (!_financeView && !_reliabilityView && !_reportView)
                       AdminExcelButton(
                         action: ExcelAction.export,
                         label: S.paymentsExport,
@@ -142,7 +153,7 @@ class _PaymentPageState extends State<PaymentPage> {
                             ? null
                             : () => _exportPayments(payments),
                       ),
-                    if (!_financeView && !_reliabilityView)
+                    if (!_financeView && !_reliabilityView && !_reportView)
                       AdminToolbarButton(
                         label: S.paymentsPrint,
                         icon: AppIcons.printer,
@@ -159,12 +170,37 @@ class _PaymentPageState extends State<PaymentPage> {
                     child: Wrap(
                       spacing: 8,
                       children: [
+                        TextButton.icon(
+                          icon: const Icon(Icons.tune),
+                          label: Text(S.paymentControlCenterTitle),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => PaymentControlCenterPage(
+                                payments: payments,
+                                onPrint: _printPayment,
+                              ),
+                            ),
+                          ),
+                        ),
                         ChoiceChip(
                           label: Text(S.payments),
-                          selected: !_financeView && !_reliabilityView,
+                          selected:
+                              !_financeView &&
+                              !_reliabilityView &&
+                              !_reportView,
                           onSelected: (_) => setState(() {
                             _financeView = false;
                             _reliabilityView = false;
+                            _reportView = false;
+                          }),
+                        ),
+                        ChoiceChip(
+                          label: Text(paymentReportTitle),
+                          selected: _reportView,
+                          onSelected: (_) => setState(() {
+                            _financeView = false;
+                            _reliabilityView = false;
+                            _reportView = true;
                           }),
                         ),
                         ChoiceChip(
@@ -173,6 +209,7 @@ class _PaymentPageState extends State<PaymentPage> {
                           onSelected: (_) => setState(() {
                             _financeView = true;
                             _reliabilityView = false;
+                            _reportView = false;
                           }),
                         ),
                         ChoiceChip(
@@ -181,13 +218,19 @@ class _PaymentPageState extends State<PaymentPage> {
                           onSelected: (_) => setState(() {
                             _financeView = false;
                             _reliabilityView = true;
+                            _reportView = false;
                           }),
                         ),
                       ],
                     ),
                   ),
                 ),
-                if (_reliabilityView) ...[
+                if (_reportView) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  Expanded(
+                    child: widget.reportPage ?? const PaymentReportPage(),
+                  ),
+                ] else if (_reliabilityView) ...[
                   const SizedBox(height: AppSpacing.lg),
                   const Expanded(child: MoyasarReliabilityPanel()),
                 ] else if (_financeView) ...[

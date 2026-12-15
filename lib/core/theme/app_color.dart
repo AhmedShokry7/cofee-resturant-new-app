@@ -29,6 +29,10 @@ class AppColor {
   /// الذهبي الهادئ لشعار الهيدر الأخضر وأيقونة الولاء فوقه: لون واحد يعرفه
   /// كل سطح داكن يحتاج لمسة العلامة الدافئة بلا لون خام في الشاشات.
   static const Color brandGold = Color(0xFFC7925B);
+  static const Color paymentCardChip = brandGold;
+  static const Color paymentCardCoffee = Color(0xFF594637);
+  static const Color paymentCardChampagne = Color(0xFFF2DDAA);
+  static const Color paymentCardChipTrace = Color(0xFF927747);
 
   /// التدرج الأخضر العميق للجزء العلوي من الرئيسية على ثلاث درجات:
   /// الترويسة من [homeHeaderStart] إلى [homeHeaderMid]، وشريط البحث
@@ -150,6 +154,11 @@ class AppColor {
   static const Color modernTextPrimary = Color(0xFF2E241E);
   static const Color modernTextSecondary = Color(0xFF75675D);
   static const Color modernBorder = Color(0xFFE7DED1);
+  static const Color paymentIvory = Color(0xFFFAF7F1);
+  static const Color paymentField = Color(0xFFFFFEFC);
+  static const Color paymentInk = Color(0xFF30281F);
+  static const Color paymentMutedInk = Color(0xFF7C7167);
+  static const Color paymentGoldEdge = Color(0xFFDAC39A);
 
   /// A glyph on a light surface: pure black reads too harsh next to the text.
   static const Color iconOnLight = Color(0xff242424);
@@ -219,6 +228,17 @@ class AppColor {
       isDarkMode ? darkCard : const Color(0xffE9E9E9);
   static Color get skeletonHighlight =>
       isDarkMode ? darkSurface : const Color(0xffF7F7F7);
+
+  /// Brightness-aware variants for the centralized Skeletonizer configuration.
+  ///
+  /// The static getters above follow the app-wide [isDarkMode] flag; loading
+  /// surfaces need the brightness of their own [BuildContext] so light and
+  /// dark previews and tests cannot disagree with the painted theme.
+  static Color skeletonBaseFor(Brightness brightness) =>
+      brightness == Brightness.dark ? darkCard : const Color(0xffE9E9E9);
+
+  static Color skeletonHighlightFor(Brightness brightness) =>
+      brightness == Brightness.dark ? darkSurface : const Color(0xffF7F7F7);
 
   // Dark mode
   static const darkBackground = Color(0xff111827);

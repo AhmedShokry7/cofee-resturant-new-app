@@ -56,6 +56,10 @@ class AppColor {
   /// Restrained brand green used by the admin tables and controls.
   static const adminAccent = Color(0xFF267660);
 
+  /// Status tones retained from the existing reliability panel palette.
+  static const adminStatusSafe = Color(0xFF2E7D32);
+  static const adminStatusCaution = Color(0xFFEF6C00);
+
   /// Tinted fill behind the active page number and selected rows.
   static const adminAccentSurface = Color(0xFFE6F1EB);
 

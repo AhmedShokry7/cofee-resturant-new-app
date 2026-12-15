@@ -14,7 +14,45 @@ class AdminOrderRepository implements OrderRepository {
 
   SupabaseClient get _supabase => _client ?? SupabaseService.client;
 
-  Future<void> partialMoyasarRefund(String orderId, int amountMinor, String requestId) async {
+  Future<Map<String, dynamic>> previewMoyasarRefundAllocation(
+    String orderId,
+  ) async {
+    final value = await _supabase.rpc(
+      'admin_moyasar_refund_preview',
+      params: {'p_order_id': orderId},
+    );
+    if (value is! Map) throw StateError('refund_preview:invalid_response');
+    return Map<String, dynamic>.from(value);
+  }
+
+  Future<Map<String, dynamic>> requestMoyasarRefundAllocation({
+    required String orderId,
+    required List<Map<String, dynamic>> selections,
+    required bool includeDelivery,
+    required String reason,
+    required String requestKey,
+    required int policyVersion,
+  }) async {
+    final value = await _supabase.rpc(
+      'admin_request_moyasar_refund_allocation',
+      params: {
+        'p_order_id': orderId,
+        'p_selections': selections,
+        'p_include_delivery': includeDelivery,
+        'p_reason': reason,
+        'p_request_key': requestKey,
+        'p_expected_policy_version': policyVersion,
+      },
+    );
+    if (value is! Map) throw StateError('refund_request:invalid_response');
+    return Map<String, dynamic>.from(value);
+  }
+
+  Future<String> partialMoyasarRefund(
+    String orderId,
+    int amountMinor,
+    String requestId,
+  ) async {
     final response = await _supabase.functions.invoke(
       'moyasar-partial-refund',
       body: {
@@ -23,12 +61,44 @@ class AdminOrderRepository implements OrderRepository {
         'request_id': requestId,
       },
     );
-    if (response.status < 200 || response.status >= 300 ||
-        response.data is! Map || response.data['status'] != 'partially_refunded') {
+    if (response.status < 200 ||
+        response.status >= 300 ||
+        response.data is! Map ||
+        response.data['status'] != 'partially_refunded') {
       final errorCode = response.data is Map
-          ? response.data['error']?.toString() : null;
+          ? response.data['error']?.toString()
+          : null;
       throw StateError('order_refund:${errorCode ?? 'request_failed'}');
     }
+    return response.data['refund_id'].toString();
+  }
+
+  Future<String> fullMoyasarRefund(String orderId, String reason) async {
+    final response = await _supabase.functions.invoke(
+      'moyasar-refund-order',
+      body: {'order_id': orderId, 'refund_method': 'moyasar', 'reason': reason},
+    );
+    if (response.status < 200 ||
+        response.status >= 300 ||
+        response.data is! Map ||
+        response.data['status'] != 'cancelled') {
+      final errorCode = response.data is Map
+          ? response.data['error']?.toString()
+          : null;
+      throw StateError('order_refund:${errorCode ?? 'request_failed'}');
+    }
+    return response.data['refund_id'].toString();
+  }
+
+  Future<Map<String, dynamic>> applyMoyasarRefundEffects(
+    String refundId,
+  ) async {
+    final value = await _supabase.rpc(
+      'admin_apply_moyasar_refund_effects',
+      params: {'p_refund_id': refundId},
+    );
+    if (value is! Map) throw StateError('refund_effects:invalid_response');
+    return Map<String, dynamic>.from(value);
   }
 
   @override

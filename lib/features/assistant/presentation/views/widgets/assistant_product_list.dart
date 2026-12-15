@@ -12,7 +12,9 @@ import 'package:new_coffee/features/menu/presentation/views/product_details_page
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_image.dart';
 import 'package:new_coffee/shared/utils/direction_aware_icons.dart';
 import 'package:new_coffee/shared/widgets/animated_add_to_cart_button.dart';
+import 'package:new_coffee/shared/widgets/cart_animation.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
+import 'package:new_coffee/shared/widgets/expandable_transition.dart';
 
 /// The products an answer is about, as cards under it.
 ///
@@ -24,24 +26,43 @@ class AssistantProductList extends StatelessWidget {
 
   final List<ProductModel> products;
 
-  /// The chat stays where it is: the product page opens on top of it, so the
-  /// customer comes back to the same conversation with the same questions.
-  void _open(BuildContext context, ProductModel product) {
-    context.read<AssistantCubit>().recordProductInterest(product);
-    rootNavigatorKey.currentState?.pushNamed(
-      ProductDetailsPage.routeName,
-      arguments: product,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (products.isEmpty) return const SizedBox.shrink();
     return Column(
       children: [
-        for (final product in products)
+        for (final product in products) _AssistantProductRow(product: product),
+      ],
+    );
+  }
+}
+
+class _AssistantProductRow extends StatelessWidget {
+  const _AssistantProductRow({required this.product});
+
+  final ProductModel product;
+
+  @override
+  Widget build(BuildContext context) {
+    final animationAnchor = CartAnimationAnchor();
+    // Interest is recorded on the expandable path's onOpen and on the
+    // fallback's named push — never both for one tap. The Add button below
+    // keeps recording interest itself, as before.
+    return ExpandableProductTransition(
+      product: product,
+      borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+      onOpen: () =>
+          context.read<AssistantCubit>().recordProductInterest(product),
+      fallback: () {
+        context.read<AssistantCubit>().recordProductInterest(product);
+        rootNavigatorKey.currentState?.pushNamed(
+          ProductDetailsPage.routeName,
+          arguments: product,
+        );
+      },
+      childBuilder: (context, open, slotTag, suppressGlobalKeys) =>
           GestureDetector(
-            onTap: () => _open(context, product),
+            onTap: open,
             child: Container(
               margin: EdgeInsets.only(bottom: AppSpacing.xs),
               padding: EdgeInsets.all(AppSpacing.sm),
@@ -57,7 +78,20 @@ class AssistantProductList extends StatelessWidget {
                     child: SizedBox(
                       height: AppSizes.px40,
                       width: AppSizes.px40,
-                      child: ProductImageView(product: product),
+                      // Anchor outside the slot, and dropped while the
+                      // transition runs (its GlobalKey would duplicate in the
+                      // package's collapsed copy); see ExpandableChildBuilder.
+                      child: suppressGlobalKeys
+                          ? AppExpandableSlot(
+                              tag: slotTag,
+                              child: ProductImageView(product: product),
+                            )
+                          : animationAnchor.wrap(
+                              AppExpandableSlot(
+                                tag: slotTag,
+                                child: ProductImageView(product: product),
+                              ),
+                            ),
                     ),
                   ),
                   SizedBox(width: AppSpacing.sm),
@@ -83,6 +117,11 @@ class AssistantProductList extends StatelessWidget {
                   ),
                   AnimatedAddToCartIconButton(
                     size: AppDimensions.addToCartButtonAssistant,
+                    animationAnchor: animationAnchor,
+                    additionSpec: CartAdditionSpec.product(
+                      getCart: () => context.read<CartCubit>(),
+                      product: product,
+                    ),
                     onAdd: () async {
                       context.read<AssistantCubit>().recordProductInterest(
                         product,
@@ -100,7 +139,6 @@ class AssistantProductList extends StatelessWidget {
               ),
             ),
           ),
-      ],
     );
   }
 }

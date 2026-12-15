@@ -1,15 +1,20 @@
-import { env, isRecord, moyasarApiRequest, serviceFetch } from "../_shared/moyasar.ts";
+import { isRecord, moyasarApiRequest, serviceFetch } from "../_shared/moyasar.ts";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const currency = /^[A-Z]{3}$/;
 const lineTypes = new Set(["payment", "refund", "void", "fee", "platform_duties", "other_duties", "chargeback", "chargeback_penalty", "installment"]);
 
-function equal(left: string, right: string): boolean {
-  let diff = left.length ^ right.length;
-  for (let i = 0; i < Math.max(left.length, right.length); i++) {
-    diff |= (left.charCodeAt(i) || 0) ^ (right.charCodeAt(i) || 0);
+async function consumeTicket(req: Request): Promise<boolean> {
+  const ticket = req.headers.get("x-moyasar-ticket");
+  if (!ticket || !/^[0-9a-f]{64}$/.test(ticket)) return false;
+  try {
+    return (await serviceFetch("/rpc/consume_moyasar_ticket", {
+      method: "POST",
+      body: JSON.stringify({ p_worker: "settlement-reconcile", p_ticket: ticket }),
+    })) === true;
+  } catch {
+    return false;
   }
-  return diff === 0;
 }
 
 const integer = (v: unknown): v is number => Number.isSafeInteger(v);
@@ -107,11 +112,40 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   status, headers: { "Content-Type": "application/json" },
 });
 
-export async function handleRequest(req: Request): Promise<Response> {
-  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  const supplied = req.headers.get("x-reconcile-secret") ?? "";
-  if (!supplied || !equal(supplied, env("MOYASAR_RECONCILE_SECRET"))) {
-    return json({ error: "Unauthorized" }, 401);
+async function runSettlementReconciliation(): Promise<Response> {
+  // The shared business database cannot ingest provider test statements.
+  // A single authenticated GET verifies access without advancing any cursor.
+  if (Deno.env.get("MOYASAR_MODE") === "sandbox" &&
+      Deno.env.get("MOYASAR_ISOLATED_SETTLEMENT_FIXTURE") !== "true") {
+    try {
+      const response = await moyasarApiRequest("settlements?page=1", {
+        signal: AbortSignal.timeout(10000),
+      });
+      pageData(response, "settlements", 1);
+      let webhook = "unverified";
+      try {
+        const listing = await moyasarApiRequest("webhooks", {
+          signal: AbortSignal.timeout(8000),
+        });
+        const base = new URL(Deno.env.get("SUPABASE_URL")!).origin;
+        if (isRecord(listing) && Array.isArray(listing.webhooks)) {
+          const hooks = listing.webhooks.filter((h) => isRecord(h) &&
+            h.url === base + "/functions/v1/moyasar-webhook" &&
+            h.http_method === "post");
+          webhook = hooks.length === 0 ? "not_listed" :
+            hooks.length > 1 ? "duplicate" :
+            ["payment_paid", "payment_failed", "payment_refunded"].every(
+              (event) => Array.isArray(hooks[0].events) &&
+                hooks[0].events.includes(event),
+            ) ? "listed" : "missing_events";
+        }
+      } catch {
+        // A missing listing permission cannot establish webhook delivery.
+      }
+      return json({ status: "sandbox_read_only", imported: 0, webhook });
+    } catch {
+      return json({ error: "sandbox_settlements_unavailable" }, 503);
+    }
   }
   const claim = await rpc("claim_moyasar_settlement_scan");
   if (claim === null) return json({ status: "already_running" });
@@ -146,6 +180,21 @@ export async function handleRequest(req: Request): Promise<Response> {
     // Preserve the cursor and financial state. The lease expires for retry.
     return json({ status: "provider_or_storage_unavailable" }, 503);
   }
+}
+
+export async function handleRequest(req: Request): Promise<Response> {
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (!await consumeTicket(req)) return json({ error: "Unauthorized" }, 401);
+  const runId = await rpc("start_moyasar_worker_run", { p_worker: "settlement-reconcile" }).catch(() => null);
+  if (typeof runId !== "string") return json({ error: "Worker evidence unavailable" }, 503);
+  const response = await runSettlementReconciliation().catch(() => json({ error: "Settlement scan failed" }, 503));
+  const failed = response.status >= 500;
+  await rpc("finish_moyasar_worker_run", {
+    p_id: runId,
+    p_outcome: failed ? "failed" : "succeeded",
+    p_failure_class: failed ? "execution_error" : null,
+  }).catch(() => null);
+  return response;
 }
 
 if (import.meta.main) Deno.serve(handleRequest);

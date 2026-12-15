@@ -42,6 +42,7 @@ class _AssistantInputBarState extends State<AssistantInputBar> {
       children: [
         Expanded(
           child: TextField(
+            spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
             controller: _controller,
             onSubmitted: (_) => _send(),
             style: AppFonts.regular14(context)

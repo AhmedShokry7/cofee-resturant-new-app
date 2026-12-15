@@ -86,10 +86,14 @@ Future<void> showProductImagesDialog({
                 onEdit: (image, bytes, fileName) =>
                     cubit.replaceProductImageFrom(
                       image: image,
+                      // The editor names its result for the format the
+                      // compression pipeline actually produced, so the
+                      // type follows the extension instead of assuming
+                      // the editor's old PNG-only output.
                       source: ProductImageSource.file(
                         bytes,
-                        _pngFileName(fileName),
-                        'image/png',
+                        fileName,
+                        _contentTypeOf(fileName),
                       ),
                     ),
                 onApplySettings:
@@ -137,8 +141,9 @@ Future<void> showProductDataDialog({
   );
 }
 
-String _pngFileName(String fileName) {
-  final dot = fileName.lastIndexOf('.');
-  final name = dot > 0 ? fileName.substring(0, dot) : fileName;
-  return '$name.png';
+String _contentTypeOf(String fileName) {
+  final name = fileName.toLowerCase();
+  if (name.endsWith('.png')) return 'image/png';
+  if (name.endsWith('.webp')) return 'image/webp';
+  return 'image/jpeg';
 }

@@ -69,6 +69,8 @@ class FavoritesCubit extends Cubit<FavoritesState> {
   /// Monotonic id of the newest load. Only the load holding the latest number
   /// may write state.
   int _loadGeneration = 0;
+  Future<void>? _loadInFlight;
+  String? _loadInFlightScope;
 
   /// Records that the signed-in customer changed and drops what the previous
   /// one had on screen.
@@ -124,8 +126,25 @@ class FavoritesCubit extends Cubit<FavoritesState> {
     load();
   }
 
-  Future<void> load() async {
+  Future<void> load() {
+    if (isClosed) return Future<void>.value();
+    final scope = '${_identity ?? 'guest'}|${branchId ?? 'base'}';
+    final pending = _loadInFlight;
+    if (pending != null && _loadInFlightScope == scope) return pending;
     final generation = ++_loadGeneration;
+    late final Future<void> request;
+    request = _load(generation).whenComplete(() {
+      if (identical(_loadInFlight, request)) {
+        _loadInFlight = null;
+        _loadInFlightScope = null;
+      }
+    });
+    _loadInFlight = request;
+    _loadInFlightScope = scope;
+    return request;
+  }
+
+  Future<void> _load(int generation) async {
     // Adopt the guest list into a freshly signed-in account before reading,
     // so hearts set while signed out survive sign-in without ever leaking
     // across accounts.
@@ -231,6 +250,7 @@ class FavoritesCubit extends Cubit<FavoritesState> {
   Future<void> setBranch(String? branchId) {
     if (branchId == this.branchId) return Future.value();
     this.branchId = branchId;
+    emit(state.copyWith(products: const {}, isLoading: true, clearError: true));
     return load();
   }
 

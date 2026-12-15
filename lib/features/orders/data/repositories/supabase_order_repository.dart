@@ -3,6 +3,7 @@ import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/services/supabase_read_service.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/config/app_config.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
 import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
@@ -39,9 +40,21 @@ class SupabaseOrdersRepository
 
   Future<dynamic> _rpc(String name, Map<String, dynamic> params) {
     final override = _rpcOverride;
-    return override == null
-        ? _client.rpc(name, params: params)
-        : override(name, params);
+    return (override == null
+            ? _client.rpc(name, params: params)
+            : override(name, params))
+        .catchError((Object error) {
+          if (error is PostgrestException) {
+            SafeDiagnostics.recordBackendRpcFailure(
+              rpcName: name,
+              httpStatus: null,
+              sqlState: error.code,
+              message: error.message,
+              requestId: null,
+            );
+          }
+          throw error;
+        });
   }
 
   /// Returned history comfortably covers years of use without paging the UI.
@@ -315,8 +328,10 @@ class SupabaseOrdersRepository
     final addressIdValue = addressId?.trim() ?? '';
     final coupon = couponCode?.trim() ?? '';
     final orderNote = note?.trim() ?? '';
-    final allowed = await RateLimitClient().check('place_order');
-    if (!allowed) {
+    final rateLimit = await RateLimitClient().checkForDatabaseEnforcedEndpoint(
+      'place_order',
+    );
+    if (rateLimit == RateLimitCheckResult.denied) {
       throw StateError('place_order rate limit exceeded. Try again later.');
     }
     if (scheduledPickupAt != null && expectedTotal == null) {

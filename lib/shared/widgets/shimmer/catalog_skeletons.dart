@@ -1,22 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:new_coffee/features/menu/presentation/views/widgets/product_card.dart';
-import 'package:new_coffee/features/home/presentation/views/widgets/category_circle_item.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/shared/widgets/shimmer/shimmer.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/features/bundles/presentation/views/widgets/bundle_list_tile.dart';
+import 'package:new_coffee/features/home/presentation/views/widgets/banner_dots.dart';
+import 'package:new_coffee/features/home/presentation/views/widgets/banner_image.dart';
+import 'package:new_coffee/features/home/presentation/views/widgets/category_circle_item.dart';
+import 'package:new_coffee/features/home/presentation/views/widgets/home_products_carousel.dart';
+import 'package:new_coffee/features/menu/presentation/views/widgets/product_card.dart';
+import 'package:new_coffee/shared/widgets/loading/app_skeletonizer.dart';
+import 'package:new_coffee/shared/widgets/loading/skeleton_placeholders.dart';
 
-/// Skeleton that mirrors [ProductCard] in its grid/carousel variant.
+/// Loading skeletons in this file are deliberately thin presenters.
 ///
-/// Layout contract (product_card.dart): finite cell width (or fixed strip
-/// width when the horizontal parent is unbounded), shared card height, `md`
-/// padding, [AppRadius.r16] corners, image
-/// Expanded with [AppRadius.r12] plus an [AppSizes.px28] favorite badge, then
-/// title / description lines and a price + [AppSizes.px36] add-button row.
+/// Each one renders the **actual production widget** with presentation-only
+/// placeholder rows inside [AppSkeletonizer]. There is no second hand-drawn
+/// layout to keep in sync: image aspect ratios, corner radii, paddings,
+/// typography, variants, RTL/LTR and responsive columns come from the real
+/// components. The class names are retained so existing call sites and tests
+/// migrate without a flag day.
+
+/// The real [ProductCard] in its grid/carousel variant, skeletonized.
 class ProductCardSkeleton extends StatelessWidget {
   const ProductCardSkeleton({super.key, this.width});
 
-  /// Fixed width for unbounded horizontal parents. Null lets the grid cell
+  /// Fixed width only for unbounded horizontal parents. Null lets a grid cell
   /// dictate the width, exactly like the real card.
   final double? width;
 
@@ -31,51 +40,15 @@ class ProductCardSkeleton extends StatelessWidget {
                 : AppDimensions.productCardWidth);
         return SizedBox(
           width: resolved,
-          height: ProductCard.cardHeight,
-          child: Container(
-            padding: EdgeInsets.all(AppSpacing.md),
-            decoration: skeletonCardDecoration(context, radius: AppRadius.r16),
-            child: Shimmer(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: ShimmerBox(
-                            borderRadius: BorderRadius.circular(
-                              AppDimensions.cardRadius,
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: AppSpacing.xxs,
-                          left: AppSpacing.xs,
-                          child: ShimmerCircle(size: AppSizes.px28),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: AppSpacing.sm),
-                  const ShimmerLine(widthFactor: 0.9, height: AppSizes.px15),
-                  SizedBox(height: AppSpacing.xs),
-                  const ShimmerLine(widthFactor: 0.65, height: AppSizes.px11),
-                  SizedBox(height: AppSizes.px6),
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: ShimmerLine(
-                          widthFactor: 0.8,
-                          height: AppSizes.px13,
-                        ),
-                      ),
-                      SizedBox(width: AppSpacing.xs),
-                      ShimmerCircle(size: AppSizes.px36),
-                    ],
-                  ),
-                ],
-              ),
+          child: AppSkeletonizer(
+            child: ProductCard(
+              product: SkeletonPlaceholders.product(),
+              showFavorite: false,
+              isPlaceholder: true,
+              // Navigation, favorites, cart animation and expandable slots are
+              // structurally disabled in placeholder mode.
+              onTap: () {},
+              enableExpandableTransition: false,
             ),
           ),
         );
@@ -84,9 +57,8 @@ class ProductCardSkeleton extends StatelessWidget {
   }
 }
 
-/// Skeleton grid mirroring [ProductsGridView]: same outer padding, the same
-/// self-counting row, the same spacings and the same fixed card height, so
-/// real cards replace skeleton cards without any layout shift.
+/// Grid of real product cards, using the same self-counting delegate tokens as
+/// [ProductsGridView] so columns follow the responsive breakpoint.
 class ProductsGridSkeleton extends StatelessWidget {
   const ProductsGridSkeleton({super.key, this.itemCount = 6, this.padding});
 
@@ -118,9 +90,8 @@ class ProductsGridSkeleton extends StatelessWidget {
   }
 }
 
-/// Skeleton carousel mirroring [HomeProductsCarousel]: section title row plus
-/// a horizontal list of fixed [AppDimensions.productCardWidth] product cards
-/// whose strip height matches the shared card height.
+/// Real home products section with placeholder rows. The title, subtitle and
+/// card strip are the production ones, not a drawing of them.
 class ProductsCarouselSkeleton extends StatelessWidget {
   const ProductsCarouselSkeleton({
     super.key,
@@ -133,177 +104,42 @@ class ProductsCarouselSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Shimmer(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const ShimmerLine(
-                width: AppDimensions.skeletonLineLong,
-                height: AppDimensions.skeletonLineHeight,
-                radius: AppRadius.r8,
-              ),
-              ShimmerBox(
-                width: AppSizes.px64,
-                height: AppSpacing.md,
-                borderRadius: BorderRadius.circular(AppRadius.r6),
-              ),
-            ],
-          ),
-        ),
-        if (showSubtitle) ...[
-          SizedBox(height: AppSpacing.xs),
-          const Shimmer(
-            child: ShimmerLine(widthFactor: 0.5, height: AppSizes.px11),
-          ),
-        ],
-        SizedBox(height: AppSpacing.md),
-        SizedBox(
-          height: AppDimensions.productCardHeight,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: itemCount,
-            separatorBuilder: (context, index) =>
-                SizedBox(width: AppSpacing.md),
-            itemBuilder: (context, index) =>
-                ProductCardSkeleton(width: AppDimensions.productCardWidth),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Skeleton bundle card mirroring the home bundles carousel card:
-/// [AppDimensions.bundleCardWidth] wide, [AppDimensions.bundleSectionHeight] list height, radius [AppRadius.r16], image radius [AppRadius.r12], title /
-/// subtitle lines and a price row.
-class BundleCardSkeleton extends StatelessWidget {
-  const BundleCardSkeleton({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: AppDimensions.bundleCardWidth,
-      padding: EdgeInsets.all(AppSpacing.md),
-      decoration: skeletonCardDecoration(context, radius: AppRadius.r16),
-      child: Shimmer(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: ShimmerBox(
-                borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-              ),
-            ),
-            SizedBox(height: AppSpacing.sm),
-            const ShimmerLine(widthFactor: 0.9, height: AppSizes.px13),
-            SizedBox(height: AppSpacing.xs),
-            const ShimmerLine(widthFactor: 0.6, height: AppSizes.px11),
-            SizedBox(height: AppSpacing.xs),
-            Row(
-              children: [
-                const ShimmerLine(
-                  width: AppDimensions.skeletonThumbLine,
-                  height: AppDimensions.skeletonCaptionHeight,
-                  radius: AppRadius.r6,
-                ),
-                SizedBox(width: AppSpacing.xs),
-                const Expanded(
-                  child: ShimmerLine(widthFactor: 0.7, height: AppSizes.px11),
-                ),
-              ],
-            ),
-          ],
-        ),
+    return AppSkeletonizer(
+      child: HomeProductsCarousel(
+        title: SkeletonPlaceholders.words(2),
+        subtitle: showSubtitle ? SkeletonPlaceholders.words(3) : null,
+        products: SkeletonPlaceholders.products(itemCount),
+        maxItems: itemCount,
+        isPlaceholder: true,
       ),
     );
   }
 }
 
-/// Skeleton mirroring [HomeBundlesSection]: title plus a [AppDimensions.bundleSectionHeight] horizontal
-/// list of [AppDimensions.bundleCardWidth] bundle cards.
-class BundlesCarouselSkeleton extends StatelessWidget {
-  const BundlesCarouselSkeleton({super.key, this.itemCount = 3});
-
-  final int itemCount;
+/// Real bundle row in vertical lists, skeletonized.
+class BundleCardSkeleton extends StatelessWidget {
+  const BundleCardSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Shimmer(
-          child: ShimmerLine(
-            width: AppDimensions.skeletonLineMedium,
-            height: AppDimensions.skeletonLineHeight,
-            radius: AppRadius.r8,
-          ),
-        ),
-        SizedBox(height: AppSpacing.md),
-        SizedBox(
-          height: AppDimensions.bundleSectionHeight,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: itemCount,
-            separatorBuilder: (context, index) =>
-                SizedBox(width: AppSpacing.md),
-            itemBuilder: (context, index) => const BundleCardSkeleton(),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => const BundleListTileSkeleton();
 }
 
-/// Skeleton row mirroring [BundleListTile]: [AppSizes.px78] thumbnail radius [AppRadius.r12],
-/// title / subtitle / price lines and a trailing arrow slot.
+/// One real [BundleListTile], skeletonized with a placeholder bundle.
 class BundleListTileSkeleton extends StatelessWidget {
   const BundleListTileSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: EdgeInsets.only(bottom: AppSpacing.md),
-      padding: EdgeInsets.all(AppSpacing.md),
-      decoration: skeletonCardDecoration(context, radius: AppRadius.r16),
-      child: Shimmer(
-        child: Row(
-          children: [
-            ShimmerBox(
-              width: AppSizes.px78,
-              height: AppSizes.px78,
-              borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-            ),
-            SizedBox(width: AppSpacing.md),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ShimmerLine(widthFactor: 0.85, height: AppSizes.px15),
-                  SizedBox(height: AppSpacing.xs),
-                  ShimmerLine(widthFactor: 0.6, height: AppSizes.px11),
-                  SizedBox(height: AppSpacing.xs),
-                  ShimmerLine(
-                    width: AppDimensions.skeletonLineShort,
-                    height: AppDimensions.skeletonCaptionHeight,
-                    radius: AppRadius.r6,
-                  ),
-                ],
-              ),
-            ),
-            ShimmerCircle(size: AppSizes.px20),
-          ],
-        ),
+    return AppSkeletonizer(
+      child: BundleListTile(
+        bundle: SkeletonPlaceholders.bundle(),
+        productsById: const {},
       ),
     );
   }
 }
 
-/// Vertical skeleton list mirroring the Bundles tab list padding.
+/// Vertical list of real bundle rows.
 class BundleListSkeleton extends StatelessWidget {
   const BundleListSkeleton({super.key, this.itemCount = 4});
 
@@ -313,15 +149,20 @@ class BundleListSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView.builder(
       physics: const NeverScrollableScrollPhysics(),
-      padding: skeletonListPadding(context),
+      padding: AppLayout.pageBody,
       itemCount: itemCount,
       itemBuilder: (context, index) => const BundleListTileSkeleton(),
     );
   }
 }
 
-/// Skeleton tabs mirroring [CategoryTabs]: a [AppDimensions.tabBarHeight] bar with a bottom border
-/// and horizontally laid out tab pills.
+/// Placeholder pills for the cubit-bound category tab bar.
+///
+/// Justified exception: the real CategoryTabs reads CategoriesCubit in build
+/// and scrolls a selected pill into view, so it cannot be rendered with fake
+/// rows without injecting business state. The bar height comes from the same
+/// token the real tabs use; the placeholder is skeletonized by the official
+/// package rather than by the retired hand-rolled shimmer painter.
 class CategoryTabsSkeleton extends StatelessWidget {
   const CategoryTabsSkeleton({super.key, this.tabCount = 4});
 
@@ -329,12 +170,9 @@ class CategoryTabsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       height: AppDimensions.tabBarHeight,
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColor.borderColor)),
-      ),
-      child: Shimmer(
+      child: AppSkeletonizer(
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           physics: const NeverScrollableScrollPhysics(),
@@ -342,12 +180,15 @@ class CategoryTabsSkeleton extends StatelessWidget {
           itemCount: tabCount,
           separatorBuilder: (context, index) => SizedBox(width: AppSpacing.md),
           itemBuilder: (context, index) => Center(
-            child: ShimmerBox(
+            child: Container(
               width: index == 0
                   ? AppDimensions.skeletonTabWidth
                   : AppDimensions.skeletonTabShortWidth,
               height: AppSpacing.lg,
-              borderRadius: BorderRadius.circular(AppRadius.r8),
+              decoration: BoxDecoration(
+                color: AppColor.skeletonBaseFor(Theme.of(context).brightness),
+                borderRadius: BorderRadius.circular(AppRadius.r8),
+              ),
             ),
           ),
         ),
@@ -356,37 +197,26 @@ class CategoryTabsSkeleton extends StatelessWidget {
   }
 }
 
-/// Single skeleton chip mirroring [CategoryCircleItem]: the same circle, the
-/// same air under it and a one-line name as wide as the chip's own slot.
+/// One real [CategoryCircleItem], skeletonized with a placeholder category.
 class CategoryCircleItemSkeleton extends StatelessWidget {
   const CategoryCircleItemSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Shimmer(
-      child: Column(
-        children: [
-          ShimmerCircle(size: CategoryCircleItem.diameter),
-          SizedBox(height: CategoryCircleItem.gap),
-          ShimmerBox(
-            width: CategoryCircleItem.slot,
-            height: AppSizes.px11,
-            borderRadius: BorderRadius.circular(AppRadius.r6),
-          ),
-        ],
+    return AppSkeletonizer(
+      child: CategoryCircleItem(
+        category: SkeletonPlaceholders.category(),
+        onTap: () {},
       ),
     );
   }
 }
 
-/// Skeleton mirroring [HomeCategoriesSection]: header row plus the single
-/// category row, laid out by the same chip width and the same height.
+/// Real category chips laid out by their own [CategoryCircleItem.slot] and
+/// [CategoryCircleItem.height] measurements.
 class HomeCategoriesSkeleton extends StatelessWidget {
   const HomeCategoriesSkeleton({super.key});
 
-  /// The chips the skeleton draws. It has no way of knowing how many categories
-  /// the shop keeps, so this is enough to fill the narrowest screen the app
-  /// ships to; the height, not the count, is what the loaded page must match.
   static const int chipCount = 6;
 
   @override
@@ -394,19 +224,17 @@ class HomeCategoriesSkeleton extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Shimmer(
+        AppSkeletonizer(
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const ShimmerLine(
-                width: AppDimensions.skeletonLineMedium,
-                height: AppDimensions.skeletonTitleHeight,
-                radius: AppRadius.r8,
+              Text(
+                SkeletonPlaceholders.words(2),
+                style: AppFonts.semiBold18(context),
               ),
-              ShimmerBox(
-                width: AppSizes.px52,
-                height: AppSpacing.md,
-                borderRadius: BorderRadius.circular(AppRadius.r6),
+              Text(
+                SkeletonPlaceholders.words(1),
+                style: AppFonts.regular12(context),
               ),
             ],
           ),
@@ -416,8 +244,6 @@ class HomeCategoriesSkeleton extends StatelessWidget {
           height: CategoryCircleItem.height(context),
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            // The real row walks on its own; a skeleton that moved under a
-            // loading screen would read as content arriving.
             physics: const NeverScrollableScrollPhysics(),
             padding: EdgeInsets.zero,
             itemExtent: CategoryCircleItem.slot,
@@ -430,8 +256,8 @@ class HomeCategoriesSkeleton extends StatelessWidget {
   }
 }
 
-/// Skeleton mirroring the home banner carousel: full-bleed [AppDimensions.homeBannerHeight] image plus
-/// the dots indicator row below it.
+/// Real banner image and dot indicator with a placeholder banner. No page
+/// controller, timer or autoplay animation is created for a loading state.
 class BannerSkeleton extends StatelessWidget {
   const BannerSkeleton({
     super.key,
@@ -446,26 +272,20 @@ class BannerSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Shimmer(
+    return AppSkeletonizer(
       child: Column(
         children: [
-          ShimmerBox(
+          SizedBox(
             width: double.infinity,
             height: height,
-            borderRadius: BorderRadius.circular(borderRadius),
+            child: BannerImage(
+              banner: SkeletonPlaceholders.banner(),
+              borderRadius: borderRadius,
+            ),
           ),
           if (showDots) ...[
             SizedBox(height: AppSpacing.md),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ShimmerCircle(size: AppSizes.px10),
-                SizedBox(width: AppSpacing.xs),
-                ShimmerCircle(size: AppSpacing.sm),
-                SizedBox(width: AppSpacing.xs),
-                ShimmerCircle(size: AppSpacing.sm),
-              ],
-            ),
+            const BannerDots(count: 3, current: 0),
           ],
         ],
       ),

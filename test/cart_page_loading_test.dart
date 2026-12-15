@@ -15,6 +15,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
+import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
+import 'package:new_coffee/features/cart/data/model/cart_line.dart';
+import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/cart/presentation/views/cart_page.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
@@ -41,11 +44,32 @@ class _SlowCatalog extends MockProductRepository {
   }
 }
 
+class _FailingCartRepository implements CartRepository {
+  int reads = 0;
+
+  @override
+  Future<CartSnapshot?> fetchSnapshot({required String branchId}) async {
+    reads++;
+    throw StateError('isolated server snapshot failure');
+  }
+
+  @override
+  Future<CartSnapshot> replaceSnapshot({
+    required String branchId,
+    required int expectedRevision,
+    required String operationId,
+    required List<CartLine> lines,
+  }) => throw UnimplementedError();
+}
+
 void main() {
   Future<CartCubit> pumpCart(
     WidgetTester tester,
     CatalogRepository catalog, {
     DesignCubit? design,
+    CartRepository? cartRepository,
+    String? Function()? userIdProvider,
+    String? branchId,
   }) async {
     tester.view.physicalSize = const Size(360, 690) * 3;
     tester.view.devicePixelRatio = 3;
@@ -53,8 +77,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final cubit = CartCubit(
-      cartRepository: LocalCartRepository(),
+      cartRepository: cartRepository ?? LocalCartRepository(),
       catalogRepository: catalog,
+      userIdProvider: userIdProvider,
+      branchId: branchId,
     );
     addTearDown(cubit.close);
 
@@ -100,6 +126,32 @@ void main() {
 
     expect(find.byType(CartLinesSkeleton), findsNothing);
     expect(find.text(S.cartEmpty), findsOneWidget);
+  });
+
+  testWidgets('a failed server cart read is not shown as an empty cart', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = _FailingCartRepository();
+    final cubit = await pumpCart(
+      tester,
+      const MockProductRepository(),
+      cartRepository: repository,
+      userIdProvider: () => 'customer-fixture',
+      branchId: 'branch-fixture',
+    );
+    await cubit.settled;
+    await tester.pump();
+
+    expect(find.text(S.cartEmpty), findsNothing);
+    expect(find.text(S.couldNotLoadCart), findsWidgets);
+    expect(find.text(S.retry), findsOneWidget);
+
+    await tester.tap(find.text(S.retry));
+    await cubit.settled;
+    await tester.pump();
+    expect(repository.reads, 2);
+    expect(find.text(S.cartEmpty), findsNothing);
   });
 
   testWidgets('Modern cart uses the shared rounded summary surface', (

@@ -23,7 +23,7 @@ for (const line of readFileSync('.env', 'utf8').split(/\r?\n/)) {
   if (m) env[m[1]] = m[2].trim();
 }
 const url = env.SUPABASE_URL;
-const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_PUBLISHABLE_KEY;
+const key = env.SUPABASE_PUBLISHABLE_KEY;
 if (!url || !key) {
   console.error('.env has no SUPABASE_URL / key. Copy .env.example and fill it in.');
   process.exit(2);

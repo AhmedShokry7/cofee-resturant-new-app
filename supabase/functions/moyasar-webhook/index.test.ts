@@ -90,6 +90,13 @@ Deno.test("refund webhook settles a claimed checkout only after provider confirm
   Deno.env.set("MOYASAR_SECRET_KEY", "sk_test_unit-test-secret");
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
+    if (url.pathname === "/rest/v1/rpc/record_moyasar_webhook_receipt") {
+      return Response.json({ id: 1, duplicate: false, already_complete: false,
+        in_progress: false, claim_token: "00000000-0000-4000-8000-000000000001" });
+    }
+    if (url.pathname === "/rest/v1/rpc/finish_moyasar_webhook_receipt_v2") {
+      return Response.json(null);
+    }
     if (url.pathname === "/rest/v1/moyasar_checkout_intents") {
       return Response.json([{
         payment_id: "a6fc1e70-d080-4eb7-9570-9d6e5a267b9e",
@@ -160,6 +167,13 @@ Deno.test("a partial-refund webhook leaves target capture to the refund ledger",
   Deno.env.set("MOYASAR_SECRET_KEY", "sk_test_unit-test-secret");
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
+    if (url.pathname === "/rest/v1/rpc/record_moyasar_webhook_receipt") {
+      return Response.json({ id: 1, duplicate: false, already_complete: false,
+        in_progress: false, claim_token: "00000000-0000-4000-8000-000000000002" });
+    }
+    if (url.pathname === "/rest/v1/rpc/finish_moyasar_webhook_receipt_v2") {
+      return Response.json(null);
+    }
     if (url.pathname === "/rest/v1/moyasar_checkout_intents") return Response.json([]);
     if (url.pathname === "/rest/v1/payment_transactions") {
       return Response.json([{ id: "tx-fixture", order_id: "order-fixture",
@@ -187,6 +201,84 @@ Deno.test("a partial-refund webhook leaves target capture to the refund ledger",
     }));
     if (response.status !== 200 || finalizerCalls !== 0) {
       throw new Error("Refund webhook incorrectly retried target capture");
+    }
+  } finally {
+    globalThis.fetch = oldFetch;
+    for (const [name, value] of oldEnv) {
+      if (value === undefined) Deno.env.delete(name); else Deno.env.set(name, value);
+    }
+  }
+});
+
+Deno.test("completed duplicate webhook is acknowledged without repeating payment work", async () => {
+  const names = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY",
+    "MOYASAR_WEBHOOK_SECRET_TOKEN", "MOYASAR_MODE"];
+  const oldEnv = new Map(names.map((name) => [name, Deno.env.get(name)]));
+  const oldFetch = globalThis.fetch;
+  let paymentReads = 0;
+  Deno.env.set("SUPABASE_URL", "https://project.test");
+  Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-test-key");
+  Deno.env.set("MOYASAR_WEBHOOK_SECRET_TOKEN", "unit-test-token");
+  Deno.env.set("MOYASAR_MODE", "sandbox");
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/rest/v1/rpc/record_moyasar_webhook_receipt") {
+      const body = JSON.parse(String(init?.body));
+      if (body.p_event_id !== "evt-duplicate" || "secret_token" in body) {
+        throw new Error("unsafe webhook receipt metadata");
+      }
+      return Response.json({ id: 55, duplicate: true, already_complete: true });
+    }
+    if (url.hostname === "api.moyasar.com" || url.pathname.includes("checkout_intents")) {
+      paymentReads++;
+    }
+    throw new Error(`duplicate should not reach payment processing: ${url}`);
+  };
+  try {
+    const response = await handleRequest(new Request("https://local.test/webhook", {
+      method: "POST",
+      body: JSON.stringify({ id: "evt-duplicate", type: "payment_paid",
+        secret_token: "unit-test-token", live: false,
+        data: { id: "a6fc1e70-d080-4eb7-9570-9d6e5a267b9e" } }),
+    }));
+    const body = await response.json();
+    if (response.status !== 200 || body.duplicate !== true || paymentReads !== 0) {
+      throw new Error("completed duplicate did not short-circuit idempotently");
+    }
+  } finally {
+    globalThis.fetch = oldFetch;
+    for (const [name, value] of oldEnv) {
+      if (value === undefined) Deno.env.delete(name); else Deno.env.set(name, value);
+    }
+  }
+});
+
+Deno.test("concurrent webhook duplicate asks provider to retry without processing twice", async () => {
+  const oldEnv = new Map(["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "MOYASAR_WEBHOOK_SECRET_TOKEN", "MOYASAR_MODE"]
+    .map((name) => [name, Deno.env.get(name)]));
+  const oldFetch = globalThis.fetch;
+  let paymentReads = 0;
+  Deno.env.set("SUPABASE_URL", "https://project.test");
+  Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-test-key");
+  Deno.env.set("MOYASAR_WEBHOOK_SECRET_TOKEN", "unit-test-token");
+  Deno.env.set("MOYASAR_MODE", "sandbox");
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/rest/v1/rpc/record_moyasar_webhook_receipt") {
+      return Response.json({ id: 56, duplicate: true, already_complete: false,
+        in_progress: true, claim_token: null });
+    }
+    if (url.hostname === "api.moyasar.com" || url.pathname.includes("checkout_intents")) paymentReads++;
+    throw new Error(`in-progress duplicate must not process: ${url}`);
+  };
+  try {
+    const response = await handleRequest(new Request("https://local.test/webhook", {
+      method: "POST", body: JSON.stringify({ id: "evt-in-progress", type: "payment_paid",
+        secret_token: "unit-test-token", live: false,
+        data: { id: "a6fc1e70-d080-4eb7-9570-9d6e5a267b9e" } }),
+    }));
+    if (response.status !== 503 || response.headers.get("Retry-After") !== "15" || paymentReads !== 0) {
+      throw new Error("in-progress duplicate did not preserve provider retry and single processing");
     }
   } finally {
     globalThis.fetch = oldFetch;

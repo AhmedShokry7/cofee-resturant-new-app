@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/features/cart/data/model/cart_line.dart';
+import 'package:new_coffee/features/cart/data/model/cart_mutation.dart';
 import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
 import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
@@ -94,6 +95,34 @@ void main() {
   );
 
   late RecordingCartRepository repo;
+  test('only an exact unsent undo cancels a rejected bundle addition', () {
+    CartMutation change(int delta, {int? revision}) => CartMutation(
+      id: 'op-$delta',
+      branchId: 'branch',
+      expectedRevision: revision,
+      changes: [
+        for (final product in ['a', 'b'])
+          CartLineDelta(
+            line: CartLine(
+              productId: product,
+              quantity: 30,
+              note: '',
+              optionValueIds: const [],
+              bundleId: 'bundle',
+            ),
+            quantityDelta: delta,
+          ),
+      ],
+    );
+    final add = change(30, revision: 4);
+    expect(add.isUndoneBundleAddition(change(-30), 'bundle'), isTrue);
+    expect(add.isUndoneBundleAddition(change(-29), 'bundle'), isFalse);
+    expect(
+      add.isUndoneBundleAddition(change(-30, revision: 4), 'bundle'),
+      isFalse,
+    );
+    expect(add.isUndoneBundleAddition(change(-30), 'other'), isFalse);
+  });
   late String identity;
   late CartCubit cubit;
 
@@ -114,6 +143,22 @@ void main() {
     repo = RecordingCartRepository()..identityOf = () => identity;
     identity = 'user-a';
   });
+
+  test(
+    'duplicate flushes share one rebase and one accepted operation',
+    () async {
+      cubit = build();
+      await cubit.settled;
+      repo._revision = 4;
+      cubit.add(latte);
+      final first = cubit.flushServerSync();
+      expect(identical(first, cubit.flushServerSync()), isTrue);
+      await first;
+      expect(repo.writes, hasLength(1));
+      expect(cubit.serverRevision, 5);
+      expect(cubit.hasPendingServerChanges, isFalse);
+    },
+  );
 
   test('a queued write never outlives an account switch', () async {
     cubit = build();

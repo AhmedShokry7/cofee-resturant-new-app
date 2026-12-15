@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'support/memory_catalogue_cache.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -402,7 +405,12 @@ Widget _harness({
       BlocProvider.value(value: home),
       BlocProvider.value(value: favorites),
       // A category banner opens the category page, which loads its own tabs.
-      BlocProvider(create: (_) => CategoriesCubit(repository: catalog)),
+      BlocProvider(
+        create: (_) => CategoriesCubit(
+          repository: catalog,
+          persistentCache: memoryCatalogueCache(),
+        ),
+      ),
     ],
     child: RepositoryProvider<CatalogRepository>.value(
       value: catalog,

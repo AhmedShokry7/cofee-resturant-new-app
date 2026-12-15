@@ -1,3 +1,5 @@
+import 'order_refund_history.dart';
+
 import 'package:new_coffee/features/orders/presentation/views/widgets/order_issue_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -95,6 +97,12 @@ class _OrderDetailsViewState extends State<OrderDetailsView> {
           ),
           SizedBox(height: AppSpacing.lg),
           _InvoiceCard(lines: lines),
+          if (const bool.fromEnvironment('CUSTOMER_REFUND_HISTORY') &&
+              order.orderId.isNotEmpty)
+            OrderRefundHistory(
+              key: ValueKey('refund-${order.orderId}'),
+              orderId: order.orderId,
+            ),
           if (order.orderId.isNotEmpty)
             OrderIssuePanel(
               key: ValueKey(order.orderId),
@@ -124,7 +132,8 @@ class _OrderDetailsViewState extends State<OrderDetailsView> {
           ] else if (order.scheduledPickupAt != null) ...[
             _DetailRow(
               label: S.pickupSchedule,
-              value: '${MaterialLocalizations.of(context).formatFullDate(order.scheduledPickupAt!)} • '
+              value:
+                  '${MaterialLocalizations.of(context).formatFullDate(order.scheduledPickupAt!)} • '
                   '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(order.scheduledPickupAt!))}',
             ),
             SizedBox(height: AppSpacing.lg),

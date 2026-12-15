@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -7,6 +10,7 @@ import 'package:admin_app/features/staff/data/models/admin_staff.dart';
 import 'package:admin_app/features/staff/domain/entities/staff_edit_outcome.dart';
 import 'package:admin_app/features/staff/presentation/manager/admin_staff_cubit.dart';
 import 'package:admin_app/features/staff/presentation/manager/admin_staff_state.dart';
+import 'package:admin_app/features/staff/presentation/models/staff_filter.dart';
 import 'package:admin_app/features/staff/presentation/widgets/staff_edit_dialog.dart';
 import 'package:admin_app/features/staff/presentation/widgets/staff_invite_dialog.dart';
 import 'package:admin_app/features/staff/presentation/widgets/staff_invitations_dialog.dart';
@@ -44,6 +48,7 @@ class _StaffPageState extends State<StaffPage> {
   late final AdminStaffCubit _cubit;
   late final bool _ownsCubit;
   String _searchQuery = '';
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -66,13 +71,22 @@ class _StaffPageState extends State<StaffPage> {
   @override
   void dispose() {
     widget.searchController.bind(null);
+    _searchDebounce?.cancel();
     if (_ownsCubit) _cubit.close();
     super.dispose();
   }
 
   void _onSearch(String query) {
-    setState(() => _searchQuery = query.trim());
+    final normalized = query.trim();
+    setState(() => _searchQuery = normalized);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) _cubit.load(search: normalized, page: 0);
+    });
   }
+
+  void _onFilterChanged(StaffFilter filter) =>
+      _cubit.load(search: _searchQuery, status: filter.name, page: 0);
 
   /// Opens the profile editor and only speaks when the account changed: the
   /// dialog itself reports every refusal it got from the database.
@@ -182,6 +196,17 @@ class _StaffPageState extends State<StaffPage> {
           }
           return StaffPageBody(
             staff: state.staff,
+            total: state.total,
+            page: state.page,
+            filter: StaffFilter.values.firstWhere(
+              (value) => value.name == state.filter,
+              orElse: () => StaffFilter.all,
+            ),
+            onFilterChanged: _onFilterChanged,
+            onPageChanged: (page) => _cubit.load(page: page),
+            activeCount: state.activeCount,
+            invitedCount: state.invitedCount,
+            suspendedCount: state.suspendedCount,
             search: _searchQuery,
             onSearchChanged: widget.searchController.update,
             canManagePermissions: widget.canManagePermissions,

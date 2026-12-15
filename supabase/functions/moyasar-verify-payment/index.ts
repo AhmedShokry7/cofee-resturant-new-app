@@ -55,9 +55,9 @@ export function paymentMatchesTransaction(
   paymentId: string,
 ): boolean {
   const currency = String(transaction?.currency_code ?? "").toUpperCase();
-  return String(payment?.id ?? "") === paymentId &&
-    Number(payment?.amount) ===
-      amountInMinorUnits(transaction?.amount, currency) &&
+  const expected = amountInMinorUnits(transaction?.amount, currency);
+  return expected > 0 && paymentId.length > 0 && payment?.id === paymentId &&
+    payment.amount === expected &&
     String(payment?.currency ?? "").toUpperCase() === currency;
 }
 
@@ -145,7 +145,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       String(intent.currency_code ?? ""),
     );
     const fullRefundConfirmed = expectedRefundMinor > 0 &&
-      Number(payment?.refunded ?? 0) >= expectedRefundMinor;
+      payment?.refunded === expectedRefundMinor;
     if (fullRefundConfirmed) {
       try {
         await serviceFetch("/rpc/complete_moyasar_checkout_refund", {

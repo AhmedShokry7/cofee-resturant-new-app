@@ -7,6 +7,7 @@ import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/models/dining_enums.dart';
 import 'package:admin_app/core/models/dining_table.dart';
+import 'package:admin_app/core/image_compression/image_compression_policy.dart';
 import 'package:admin_app/core/services/admin_image_picker.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
 import 'package:admin_app/core/theme/app_color.dart';
@@ -141,7 +142,9 @@ class _DiningTableDialogState extends State<_DiningTableDialog> {
       _error = null;
     });
     try {
-      final source = await pickAdminImage();
+      final source = await pickAdminImage(
+        policy: ImageCompressionPolicies.category,
+      );
       if (source == null || source.bytes == null) return;
       final originalName = source.fileName ?? 'space.jpg';
       final extension = originalName.contains('.')

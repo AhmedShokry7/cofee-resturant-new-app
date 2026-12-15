@@ -1,6 +1,5 @@
 import {
   amountInMinorUnits,
-  env,
   isRecord,
   moyasarRequest,
   serviceFetch,
@@ -25,12 +24,17 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   headers: { "Content-Type": "application/json" },
 });
 
-function safeEqual(left: string, right: string): boolean {
-  let difference = left.length ^ right.length;
-  for (let index = 0; index < Math.max(left.length, right.length); index++) {
-    difference |= (left.charCodeAt(index) || 0) ^ (right.charCodeAt(index) || 0);
+async function consumeTicket(req: Request): Promise<boolean> {
+  const ticket = req.headers.get("x-moyasar-ticket");
+  if (!ticket || !/^[0-9a-f]{64}$/.test(ticket)) return false;
+  try {
+    return (await serviceFetch("/rpc/consume_moyasar_ticket", {
+      method: "POST",
+      body: JSON.stringify({ p_worker: "reconcile", p_ticket: ticket }),
+    })) === true;
+  } catch {
+    return false;
   }
-  return difference === 0;
 }
 
 async function issue(paymentId: string, kind: string, details: Record<string, string> = {}) {
@@ -92,12 +96,15 @@ export async function reconcileCandidate(candidate: Candidate): Promise<string> 
   const provider = payment as Record<string, unknown>;
   const status = String(provider.status ?? "");
   if (candidate.kind === "refund") {
-    const expected = amountInMinorUnits(
-      Number(candidate.prior_refunded ?? 0) + Number(candidate.refund_amount ?? 0),
-      candidate.currency_code,
-    );
-    const providerRefunded = Number(provider.refunded ?? 0);
-    if (providerRefunded > expected) {
+    const prior = amountInMinorUnits(candidate.prior_refunded, candidate.currency_code);
+    const requested = amountInMinorUnits(candidate.refund_amount, candidate.currency_code);
+    const expected = prior + requested;
+    const providerRefunded = provider.refunded;
+    if (!requested || !Number.isSafeInteger(expected) ||
+        (prior === 0 && Number(candidate.prior_refunded) !== 0) ||
+        typeof providerRefunded !== "number" || !Number.isSafeInteger(providerRefunded) ||
+        expected > amountInMinorUnits(candidate.amount, candidate.currency_code) ||
+        providerRefunded < prior || providerRefunded > expected) {
       await issue(candidate.payment_id, "unexpected_refund");
       return "discrepancy";
     }
@@ -136,7 +143,7 @@ export async function reconcileCandidate(candidate: Candidate): Promise<string> 
   if (candidate.kind === "checkout") {
     if (candidate.status === "refunding") {
       const fullAmount = amountInMinorUnits(candidate.amount, candidate.currency_code);
-      if (Number(provider.refunded ?? 0) === fullAmount) {
+      if (provider.refunded === fullAmount) {
         await serviceFetch("/rpc/complete_moyasar_checkout_refund", {
           method: "POST", body: JSON.stringify({ p_payment_id: candidate.payment_id }),
         });
@@ -203,29 +210,44 @@ export async function reconcileCandidate(candidate: Candidate): Promise<string> 
 
 export async function handleRequest(req: Request): Promise<Response> {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  const supplied = req.headers.get("x-reconcile-secret") ?? "";
-  const expected = env("MOYASAR_RECONCILE_SECRET");
-  if (!supplied || !safeEqual(supplied, expected)) {
+  if (!await consumeTicket(req)) {
     return json({ error: "Unauthorized" }, 401);
   }
-  const raw = await serviceFetch("/rpc/moyasar_reconciliation_candidates", {
-    method: "POST", body: JSON.stringify({ p_limit: 10 }),
-  });
-  if (!Array.isArray(raw)) return json({ error: "Invalid candidate list" }, 503);
-  const results: Record<string, number> = {};
-  for (const item of raw) {
-    if (!isRecord(item) || !["checkout", "target", "refund", "refund_finalization"].includes(String(item.kind))) continue;
-    const candidate = item as Candidate;
-    try {
-      const result = await reconcileCandidate(candidate);
-      results[result] = (results[result] ?? 0) + 1;
-    } catch {
-      results.error = (results.error ?? 0) + 1;
-    } finally {
-      try { await touch(candidate); } catch { results.error = (results.error ?? 0) + 1; }
+  const runId = await serviceFetch("/rpc/start_moyasar_worker_run", {
+    method: "POST", body: JSON.stringify({ p_worker: "reconcile" }),
+  }).catch(() => null);
+  if (typeof runId !== "string") return json({ error: "Worker evidence unavailable" }, 503);
+  try {
+    const raw = await serviceFetch("/rpc/moyasar_reconciliation_candidates", {
+      method: "POST", body: JSON.stringify({ p_limit: 10 }),
+    });
+    if (!Array.isArray(raw)) throw new Error("Invalid candidate list");
+    const results: Record<string, number> = {};
+    for (const item of raw) {
+      if (!isRecord(item) || !["checkout", "target", "refund", "refund_finalization"].includes(String(item.kind))) continue;
+      const candidate = item as Candidate;
+      try {
+        const result = await reconcileCandidate(candidate);
+        results[result] = (results[result] ?? 0) + 1;
+      } catch {
+        results.error = (results.error ?? 0) + 1;
+      } finally {
+        try { await touch(candidate); } catch { results.error = (results.error ?? 0) + 1; }
+      }
     }
+    await serviceFetch("/rpc/finish_moyasar_worker_run", {
+      method: "POST",
+      body: JSON.stringify({ p_id: runId, p_outcome: results.error ? "failed" : "succeeded",
+        p_item_count: raw.length, p_failure_class: results.error ? "partial_result" : null }),
+    });
+    return json({ processed: raw.length, results });
+  } catch {
+    await serviceFetch("/rpc/finish_moyasar_worker_run", {
+      method: "POST", body: JSON.stringify({ p_id: runId, p_outcome: "failed",
+        p_failure_class: "execution_error" }),
+    }).catch(() => null);
+    return json({ error: "Worker execution unavailable" }, 503);
   }
-  return json({ processed: raw.length, results });
 }
 
 if (import.meta.main) Deno.serve(handleRequest);

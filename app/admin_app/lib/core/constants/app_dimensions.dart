@@ -172,6 +172,9 @@ abstract final class AppDimensions {
   /// حوار انتقاء (اختيار موظف/فرع/تاريخ مع قائمة).
   static const double dialogPickerWidth = 440.0;
 
+  /// حوار تحرير مندوب التوصيل كما هو مصمم في لوحة إدارة التوصيل.
+  static const double dialogStaffEditorWidth = 460.0;
+
   /// لوحة جانبية داخل حوار (معاينة/تفاصيل مقسمة).
   static const double dialogPanelWidth = 560.0;
 
@@ -180,6 +183,9 @@ abstract final class AppDimensions {
 
   /// ورقة عمل داخل حوار (محرّر محتوى أو جدول مضمن).
   static const double dialogSheetWidth = 760.0;
+
+  /// سجل تدقيق تشغيلي يحتاج مساحة لعرض بيانات الحدث كاملة.
+  static const double dialogAuditWidth = 680.0;
 
   // هوامش الصفحة
   /// الهامش الأيسر والأيمن في كل صفحة؛ غيّره لتحريك محتوى كل الصفحات معًا.

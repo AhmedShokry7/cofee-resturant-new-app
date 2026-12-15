@@ -28,6 +28,8 @@ import 'package:new_coffee/shared/utils/idempotency_key.dart';
 
 part 'checkout_state.dart';
 
+const _checkoutRequestTimeout = Duration(seconds: 20);
+
 class _CheckoutLoadValue<T> {
   const _CheckoutLoadValue.success(this.value)
     : error = null,
@@ -51,10 +53,10 @@ Future<_CheckoutLoadValue<T>> _loadCheckoutValue<T>(
 
 PaymentMethodModel? _defaultPaymentMethod(List<PaymentMethodModel> methods) {
   for (final method in methods) {
-    if (method.isOnline && method.isAvailableOnThisDevice) return method;
+    if (method.isOnline && method.canStartNewPayment) return method;
   }
   for (final method in methods) {
-    if (method.isAvailableOnThisDevice) return method;
+    if (method.canStartNewPayment) return method;
   }
   return null;
 }
@@ -71,13 +73,14 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     this._cartCubit,
     this.currentUserIdProvider,
     this.branchId,
+    this.deferInitialLoad = false,
     MarketingEventRecorder? marketingEventRecorder,
   }) : _addresses = addresses,
        _marketingEvents =
            marketingEventRecorder ?? const SupabaseMarketingEventRecorder(),
        _addressBook = AddressBookEditor(repository: addresses),
        super(const CheckoutState()) {
-    load();
+    if (!deferInitialLoad) load();
   }
 
   final CouponRepository _coupons;
@@ -87,6 +90,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   final DeliveryZoneRepository _deliveryZoneRepository;
   final OrdersRepository _orders;
   final CartCubit? _cartCubit;
+  final bool deferInitialLoad;
   final String? Function()? currentUserIdProvider;
   final MarketingEventRecorder _marketingEvents;
 
@@ -96,6 +100,16 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   DateTime? _pickupSlotsDate;
   int _deliveryZonesRequestId = 0;
   int _checkoutLoadGeneration = 0;
+  bool _loadWasStarted = false;
+
+  /// Starts checkout-only reads when the customer actually opens checkout.
+  /// The app-wide branch/cart synchronizer constructs this cubit on home, so
+  /// doing these reads in the constructor competes with the catalogue at boot.
+  Future<void> ensureLoaded() {
+    if (_loadWasStarted) return Future<void>.value();
+    _loadWasStarted = true;
+    return load();
+  }
 
   Future<void> loadPickupSlots(DateTime date) async {
     final branch = branchId?.trim() ?? '';
@@ -205,38 +219,76 @@ class CheckoutCubit extends Cubit<CheckoutState> {
 
   /// Refresh the exact cart/zone/coupon quote from the authoritative checkout
   /// transaction. Repeated widget rebuilds with the same inputs do no work.
-  Future<void> refreshCheckoutQuote(List<CartItem> items) async {
+  Future<void> refreshCheckoutQuote(
+    List<CartItem> items, {
+    bool forceRetry = false,
+  }) async {
     final branch = branchId?.trim() ?? '';
     final delivery = state.fulfillment.isDelivery;
+    var signature = _quoteSignature(items);
+    if (_requestedQuoteSignature == signature &&
+        (state.quoteLoading ||
+            state.checkoutQuote != null ||
+            (state.quoteError != null && !forceRetry))) {
+      return;
+    }
+    // Claim the request before awaiting cart synchronization. Cart and checkout
+    // listeners can both emit while a pending cart mutation is being flushed;
+    // without this guard each emission retries the same stale server revision.
+    _requestedQuoteSignature = signature;
+    final generation = ++_quoteGeneration;
+    emit(
+      state.copyWith(
+        clearCheckoutQuote: true,
+        quoteLoading: true,
+        clearQuoteError: true,
+      ),
+    );
+
     int? cartRevision;
     final cartCubit = _cartCubit;
-    if (cartCubit != null) {
-      try {
+    try {
+      if (cartCubit != null) {
         if (cartCubit.branchId?.trim() != branch) {
           throw StateError('The cart branch does not match checkout.');
         }
-        await cartCubit.flushServerSync();
-        if (isClosed) return;
+        await cartCubit.flushServerSync().timeout(_checkoutRequestTimeout);
+        if (isClosed || generation != _quoteGeneration) return;
+        if (forceRetry && !cartCubit.hasPendingServerChanges) {
+          await cartCubit.refreshSnapshotForQuote().timeout(
+            _checkoutRequestTimeout,
+          );
+          if (isClosed || generation != _quoteGeneration) return;
+        }
         if (cartCubit.hasPendingServerChanges ||
             cartCubit.serverRevision == null) {
           throw StateError('The cart must sync before checkout can be quoted.');
         }
         items = cartCubit.state.items;
         cartRevision = cartCubit.serverRevision;
-      } catch (error, stackTrace) {
-        if (!isClosed) {
-          emit(
-            state.copyWith(
-              clearCheckoutQuote: true,
-              quoteLoading: false,
-              quoteError: _quoteFailureMarker,
-            ),
-          );
-          addError(error, stackTrace);
-        }
-        return;
       }
+      if (_orders is CheckoutQuoteRepository &&
+          cartCubit == null &&
+          SupabaseService.isReady &&
+          SupabaseService.isSignedIn) {
+        throw StateError('A server cart is required before checkout quoting.');
+      }
+    } catch (error, stackTrace) {
+      if (!isClosed && generation == _quoteGeneration) {
+        emit(
+          state.copyWith(
+            clearCheckoutQuote: true,
+            quoteLoading: false,
+            quoteError: _quoteFailureMarker,
+          ),
+        );
+        addError(error, stackTrace);
+      }
+      return;
     }
+
+    signature = _quoteSignature(items);
+    _requestedQuoteSignature = signature;
     if (branch.isEmpty ||
         items.isEmpty ||
         state.isResolvingZone ||
@@ -259,41 +311,42 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       }
       return;
     }
-    final signature =
-        '${_cartSignature(items)}|${state.fulfillment.value}|'
-        '${state.selectedDeliveryZone?.id ?? ''}|${state.selectedAddress?.id ?? ''}|'
-        '${state.appliedCoupon?.coupon.code ?? ''}';
-    if (_requestedQuoteSignature == signature &&
-        (state.quoteLoading ||
-            state.checkoutQuote != null ||
-            state.quoteError != null)) {
-      return;
-    }
-    _requestedQuoteSignature = signature;
-    final generation = ++_quoteGeneration;
-    emit(
-      state.copyWith(
-        clearCheckoutQuote: true,
-        quoteLoading: true,
-        clearQuoteError: true,
-      ),
-    );
     try {
-      final quote = _orders is CheckoutQuoteRepository
-          ? await (_orders as CheckoutQuoteRepository).quoteCheckout(
-              branchId: branch,
-              lines: _lines(items),
-              fulfillmentType: state.fulfillment.value,
-              deliveryZoneId: delivery ? state.selectedDeliveryZone!.id : null,
-              addressId: delivery ? state.selectedAddress!.id : null,
-              couponCode: state.appliedCoupon?.coupon.code,
-              expectedCartRevision: cartRevision ?? 0,
-            )
+      final serverQuoteRepository =
+          _currentOrderUserId != null &&
+              cartCubit != null &&
+              _orders is CheckoutQuoteRepository
+          ? _orders as CheckoutQuoteRepository
+          : null;
+      if (serverQuoteRepository != null && cartRevision == null) {
+        throw StateError('A server cart revision is required for checkout.');
+      }
+      final quote = serverQuoteRepository != null
+          ? await serverQuoteRepository
+                .quoteCheckout(
+                  branchId: branch,
+                  lines: _lines(items),
+                  fulfillmentType: state.fulfillment.value,
+                  deliveryZoneId: delivery
+                      ? state.selectedDeliveryZone!.id
+                      : null,
+                  addressId: delivery ? state.selectedAddress!.id : null,
+                  couponCode: state.appliedCoupon?.coupon.code,
+                  expectedCartRevision: cartRevision!,
+                )
+                .timeout(_checkoutRequestTimeout)
           : _localPreviewQuote(items);
-      if (_orders is CheckoutQuoteRepository && quote.cartRevision == null) {
+      if (serverQuoteRepository != null &&
+          (quote.cartRevision == null ||
+              quote.cartRevision! < cartRevision! ||
+              cartCubit!.serverRevision != cartRevision ||
+              cartCubit.hasPendingServerChanges)) {
         throw StateError('A versioned cart quote is required for checkout.');
       }
       if (isClosed || generation != _quoteGeneration) return;
+      if (serverQuoteRepository != null) {
+        cartCubit!.acceptServerRevision(quote.cartRevision!);
+      }
       emit(
         state.copyWith(
           checkoutQuote: quote,
@@ -353,6 +406,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   }
 
   Future<void> load() async {
+    _loadWasStarted = true;
     final generation = ++_checkoutLoadGeneration;
     emit(state.copyWith(isLoading: true, clearError: true));
     // These reads are independent. A coupons or address schema problem must
@@ -857,7 +911,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   }
 
   void selectPaymentMethod(PaymentMethodModel method) {
-    if (_paymentSelectionLocked || !method.isAvailableOnThisDevice) return;
+    if (_paymentSelectionLocked || !method.canStartNewPayment) return;
     // Tapping a payment option means a new payment through that option.
     // A saved card must be charged only when its own row was selected.
     emit(
@@ -910,7 +964,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         subtotal: subtotal,
         branchId: branch,
         lines: _lines(items),
-        expectedCartRevision: expectedCartRevision ?? 0,
+        expectedCartRevision: expectedCartRevision,
       );
       if (expectedCartRevision != null && validated.cartRevision == null) {
         throw StateError('Coupon validation did not return a cart revision.');
@@ -1026,6 +1080,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// Identity of the cart a coupon approval belongs to: the branch plus every
   /// line's product/note/options and quantity. Any difference means a stored
   /// approval was for a different cart.
+  String _quoteSignature(List<CartItem> items) =>
+      '${branchId?.trim() ?? ''}|${_cartSignature(items)}|${state.fulfillment.value}|'
+      '${state.selectedDeliveryZone?.id ?? ''}|${state.selectedAddress?.id ?? ''}|'
+      '${state.appliedCoupon?.coupon.code ?? ''}';
+
   String _cartSignature(List<CartItem> items) {
     final buffer = StringBuffer(branchId?.trim() ?? '');
     for (final item in items) {
@@ -1084,10 +1143,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       return false;
     }
     final expectedQuote = state.checkoutQuote;
-    final quoteSignature =
-        '${_cartSignature(items)}|${state.fulfillment.value}|'
-        '${state.selectedDeliveryZone?.id ?? ''}|${state.selectedAddress?.id ?? ''}|'
-        '${state.appliedCoupon?.coupon.code ?? ''}';
+    final quoteSignature = _quoteSignature(items);
     if (expectedQuote == null && _orders is CheckoutQuoteRepository ||
         expectedQuote != null && _requestedQuoteSignature != quoteSignature) {
       emit(state.copyWith(orderError: AppCopy.orderFailed));
@@ -1276,7 +1332,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     final paymentMethod = state.selectedPaymentMethod;
     if (paymentMethod == null ||
         !paymentMethod.isOnline ||
-        !paymentMethod.isAvailableOnThisDevice) {
+        !paymentMethod.isAvailableOnThisDevice ||
+        (paymentMethod.requiresSavedCard && state.selectedSavedCard == null)) {
       throw StateError('The selected payment method is unavailable.');
     }
     final branch = branchId?.trim() ?? '';
@@ -1314,10 +1371,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       subscriptionRunId: _subscriptionRunId,
       scheduledPickupAt: state.scheduledPickup,
     );
-    final requestSignature =
-        '${_cartSignature(items)}|${state.fulfillment.value}|'
-        '${state.selectedDeliveryZone?.id ?? ''}|${state.selectedAddress?.id ?? ''}|'
-        '${state.appliedCoupon?.coupon.code ?? ''}';
+    final requestSignature = _quoteSignature(items);
     if (_requestedQuoteSignature != requestSignature) {
       throw StateError('The checkout quote no longer matches this cart.');
     }
@@ -1400,6 +1454,14 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// original error is still reported through [addError] for diagnostics.
   AppCopy _customerFacingOrderError(Object error) {
     final text = error.toString().toLowerCase();
+    if (text.contains('verified phone required') ||
+        text.contains('phone verification required')) {
+      return AppCopy.checkoutPhoneUnverified;
+    }
+    if (text.contains('cart_revision_conflict') ||
+        text.contains('checkout_quote_mismatch')) {
+      return AppCopy.checkoutCartChanged;
+    }
     if (text.contains('not authenticated') ||
         text.contains('jwt') ||
         text.contains('sign in')) {

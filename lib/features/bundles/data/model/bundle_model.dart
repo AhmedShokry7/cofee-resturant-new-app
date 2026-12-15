@@ -21,10 +21,9 @@ class BundleModel {
     this.components = const [],
     this.isActive = true,
     this.sortOrder = 0,
-    this.periodType,
-    this.autoRenew = false,
     this.startsAt,
     this.endsAt,
+    this.presentationOnly = false,
   }) : _legacyTitle = title ?? '',
        _legacySubtitle = subtitle ?? '';
 
@@ -40,16 +39,13 @@ class BundleModel {
   final bool isActive;
   final int sortOrder;
 
-  /// دورية الباقة كما نشرها الموظف: `weekly` أو `monthly` أو
-  /// `yearly`، وnull لباقة بلا دورية معلنة.
-  final String? periodType;
-
-  /// هل تتجدد الباقة تلقائيًا كل دورية؟ يُعرض في الكارت كما نُشر.
-  final bool autoRenew;
-
   /// نافذة صلاحية الباقة المنشورة إن حُددت، وتُعرض في تفاصيلها.
   final DateTime? startsAt;
   final DateTime? endsAt;
+
+  /// True only for a non-purchasable Home card hydrated from presentation
+  /// cache. Its `price` is `NaN` and must never enter bundle pricing/cart APIs.
+  final bool presentationOnly;
 
   /// Component product ids, kept for the existing call sites.
   final List<String> productIds;
@@ -109,10 +105,9 @@ class BundleModel {
         components: components ?? this.components,
         isActive: isActive,
         sortOrder: sortOrder,
-        periodType: periodType,
-        autoRenew: autoRenew,
         startsAt: startsAt,
         endsAt: endsAt,
+        presentationOnly: presentationOnly,
       );
 
   /// Reads `catalog.bundles`. Pass the matching components when they were
@@ -134,8 +129,6 @@ class BundleModel {
       price: Db.asDouble(json['bundle_price'] ?? json['price']),
       isActive: json['is_active'] != false,
       sortOrder: Db.asInt(json['sort_order']),
-      periodType: Db.textOrNull(json['period_type']),
-      autoRenew: json['auto_renew'] == true,
       startsAt: DateTime.tryParse(Db.textOrNull(json['starts_at']) ?? ''),
       endsAt: DateTime.tryParse(Db.textOrNull(json['ends_at']) ?? ''),
       components: components,
@@ -153,8 +146,6 @@ class BundleModel {
     'bundle_price': price,
     'is_active': isActive,
     'sort_order': sortOrder,
-    'period_type': periodType,
-    'auto_renew': autoRenew,
     'starts_at': startsAt?.toIso8601String(),
     'ends_at': endsAt?.toIso8601String(),
   };

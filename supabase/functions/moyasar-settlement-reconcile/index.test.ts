@@ -33,13 +33,13 @@ Deno.test("settlement parser permits only documented non-sensitive fields", () =
 Deno.test("leased scan resumes after outage and never posts to Moyasar", async () => {
   const originalFetch = globalThis.fetch;
   const names = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "MOYASAR_MODE",
-    "MOYASAR_SECRET_KEY", "MOYASAR_RECONCILE_SECRET"];
+    "MOYASAR_SECRET_KEY", "MOYASAR_ISOLATED_SETTLEMENT_FIXTURE"];
   const previous = names.map((name) => [name, Deno.env.get(name)] as const);
   Deno.env.set("SUPABASE_URL", "https://fixture.supabase.co");
   Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "fixture-service-role");
   Deno.env.set("MOYASAR_MODE", "sandbox");
   Deno.env.set("MOYASAR_SECRET_KEY", "sk_test_fixture");
-  Deno.env.set("MOYASAR_RECONCILE_SECRET", "fixture-reconcile-secret");
+  Deno.env.delete("MOYASAR_ISOLATED_SETTLEMENT_FIXTURE");
   let providerUnavailable = true;
   let pageCursor = 1;
   let settlementCursor = 1;
@@ -47,10 +47,28 @@ Deno.test("leased scan resumes after outage and never posts to Moyasar", async (
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     calls.push(`${init?.method ?? "GET"} ${url}`);
+    if (url.endsWith("/rpc/consume_moyasar_ticket")) {
+      const body = JSON.parse(String(init?.body));
+      return Response.json(body.p_worker === "settlement-reconcile" &&
+        body.p_ticket === "a".repeat(64));
+    }
+    if (url.endsWith("/rpc/start_moyasar_worker_run")) {
+      return Response.json("77777777-7777-4777-8777-777777777777");
+    }
+    if (url.endsWith("/rpc/finish_moyasar_worker_run")) {
+      return Response.json(null);
+    }
     if (url.includes("api.moyasar.com")) {
       assert((init?.method ?? "GET") === "GET", "provider mutation attempted");
       if (providerUnavailable) throw new Error("fixture outage");
-      if (url.includes(`/settlements?page=${pageCursor}&`)) {
+      if (url.endsWith("/webhooks")) {
+        return Response.json({ webhooks: [{
+          url: "https://fixture.supabase.co/functions/v1/moyasar-webhook",
+          http_method: "post", events: ["payment_failed","payment_paid","payment_refunded"],
+        }] });
+      }
+      if (url.includes(`/settlements?page=${pageCursor}&`) ||
+          url.endsWith("/settlements?page=1")) {
         return Response.json({ settlements: [settlement], meta: {
           current_page: pageCursor, next_page: null, total_pages: 1,
         }});
@@ -81,8 +99,17 @@ Deno.test("leased scan resumes after outage and never posts to Moyasar", async (
   };
   try {
     const request = () => new Request("https://fixture/functions/v1/reconcile", {
-      method: "POST", headers: { "x-reconcile-secret": "fixture-reconcile-secret" },
+      method: "POST", headers: { "x-moyasar-ticket": "a".repeat(64) },
     });
+    providerUnavailable = false;
+    const probe = await handleRequest(request());
+    const health = await probe.json();
+    assert(probe.status === 200 && health.imported === 0 && health.webhook === "listed",
+      "shared sandbox should be read only");
+    assert(!calls.some((call) => call.includes("/rpc/claim_moyasar_settlement_scan")),
+      "sandbox touched the business settlement cursor");
+    Deno.env.set("MOYASAR_ISOLATED_SETTLEMENT_FIXTURE", "true");
+    providerUnavailable = true;
     const first = await handleRequest(request());
     assert(first.status === 503, "provider outage was treated as success");
     assert(pageCursor === 1, "cursor advanced after outage");

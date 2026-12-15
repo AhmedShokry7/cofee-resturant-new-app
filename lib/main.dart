@@ -54,10 +54,13 @@ class _StartupGateState extends State<StartupGate> {
       _loading = true;
       _initialDesign = null;
     });
+    // One local read serves both the splash colours here and the startup
+    // target, so the design cache is decoded once per launch.
+    final designRead = SupabaseDesignRepository().lastKnown();
     try {
       // مهلة ثانية: قراءة محلية تنتهي في ميلي ثوانٍ عادة، وتعليقها هنا
       // يجب ألا يحبس تحميل التطبيق خلفها أبدًا.
-      final cached = await SupabaseDesignRepository().lastKnown().timeout(
+      final cached = await designRead.timeout(
         const Duration(seconds: 1),
         onTimeout: () => null,
       );
@@ -68,7 +71,8 @@ class _StartupGateState extends State<StartupGate> {
       // قراءة محلية فاشلة تعني علامة افتراضية كما هي، لا عطل إقلاع.
     }
     try {
-      final startup = await (widget.load ?? bootstrapApp)();
+      final startup = await (widget.load ??
+          () => bootstrapApp(lastKnownDesign: designRead))();
       if (!mounted) return;
       setState(() => _startup = startup);
       if (startup.backendReady) unawaited(startBackgroundServices());

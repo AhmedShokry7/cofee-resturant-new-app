@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -6,7 +8,9 @@ import 'package:admin_app/features/customers/presentation/export/customer_excel_
 import 'package:admin_app/features/customers/domain/entities/admin_customer.dart';
 import 'package:admin_app/features/customers/presentation/manager/admin_customer_cubit.dart';
 import 'package:admin_app/features/customers/presentation/manager/admin_customer_state.dart';
+import 'package:admin_app/features/customers/presentation/models/customer_filter.dart';
 import 'package:admin_app/features/customers/presentation/widgets/customer_detail_dialog.dart';
+import 'package:admin_app/features/customers/presentation/widgets/customer_directory.dart';
 import 'package:admin_app/features/customers/presentation/widgets/customer_page_body.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
@@ -38,6 +42,7 @@ class _CustomerPageState extends State<CustomerPage> {
   late final bool _ownsCubit;
   String _searchQuery = '';
   final ValueNotifier<bool> _exporting = ValueNotifier(false);
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -60,13 +65,24 @@ class _CustomerPageState extends State<CustomerPage> {
   @override
   void dispose() {
     widget.searchController.bind(null);
+    _searchDebounce?.cancel();
     _exporting.dispose();
     if (_ownsCubit) _cubit.close();
     super.dispose();
   }
 
   void _onSearch(String query) {
-    setState(() => _searchQuery = query.trim());
+    final normalized = query.trim();
+    setState(() => _searchQuery = normalized);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) _cubit.load(search: normalized, page: 0);
+    });
+  }
+
+  void _onFilterChanged(CustomerFilter filter) {
+    _searchDebounce?.cancel();
+    _cubit.load(search: _searchQuery, filter: filter.name, page: 0);
   }
 
   void _openCustomer(AdminCustomer customer) {
@@ -96,9 +112,17 @@ class _CustomerPageState extends State<CustomerPage> {
           }
           return CustomerPageBody(
             customers: state.customers,
+            total: state.total,
+            page: state.page,
             metrics: state.metrics,
             search: _searchQuery,
+            filter: CustomerFilter.values.firstWhere(
+              (filter) => filter.name == state.filter,
+              orElse: () => CustomerFilter.all,
+            ),
             onSearchChanged: widget.searchController.update,
+            onFilterChanged: _onFilterChanged,
+            onPageChanged: (page) => _cubit.load(page: page),
             onOpen: _openCustomer,
             onExport: _exportCustomers,
             exporting: _exporting,

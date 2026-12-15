@@ -73,7 +73,7 @@ insert into orders.orders (
 )
 select 'c0ffee00-0000-4000-8000-000000000010', 'TEST-CANCEL-1',
        'c0ffee00-0000-4000-8000-000000000001', branch_id, 'pickup', 'pending', 'unpaid',
-       20.00, 0.00, 0.00, 0.00, 20.00, 'SAR', 'test', 0, 'cancel-test-key-1'
+       30.00, 0.00, 0.00, 0.00, 30.00, 'SAR', 'test', 0, 'cancel-test-key-1'
   from probe;
 
 insert into orders.order_items (
@@ -81,7 +81,7 @@ insert into orders.order_items (
   unit_price, quantity, line_total, note
 )
 select 'c0ffee00-0000-4000-8000-000000000010'::uuid, p.id,
-       p.name_ar, p.name_en, p.sku, 10.00, 1, 10.00, ''
+       p.name_ar, p.name_en, p.sku, 10.00, 2, 20.00, ''
   from probe q join catalog.products p on p.id = q.product_id
 union all
 select 'c0ffee00-0000-4000-8000-000000000010'::uuid, p.id,
@@ -94,15 +94,26 @@ insert into inventory.stock_movements (
   reference_type, reference_id
 )
 select branch_id, product_id, '00000000-0000-0000-0000-000000000000'::uuid,
-       -1, 'sale', 'order', 'c0ffee00-0000-4000-8000-000000000010'::uuid
+       -2, 'sale', 'order', 'c0ffee00-0000-4000-8000-000000000010'::uuid
   from probe;
 
 update inventory.branch_stock bs
-   set quantity_on_hand = bs.quantity_on_hand - 1
+   set quantity_on_hand = bs.quantity_on_hand - 2
   from probe p
  where bs.branch_id = p.branch_id
    and bs.product_id = p.product_id
    and bs.variant_key = '00000000-0000-0000-0000-000000000000'::uuid;
+
+-- A previously refunded and returned unit must not be restocked again by a
+-- later full order cancellation.
+insert into inventory.stock_movements(
+  branch_id,product_id,variant_key,quantity_delta,reason,reference_type,reference_id
+)
+select branch_id,product_id,'00000000-0000-0000-0000-000000000000'::uuid,1,'return','order',
+  'c0ffee00-0000-4000-8000-000000000010'::uuid from probe;
+update inventory.branch_stock bs set quantity_on_hand=bs.quantity_on_hand+1
+ from probe p where bs.branch_id=p.branch_id and bs.product_id=p.product_id
+  and bs.variant_key='00000000-0000-0000-0000-000000000000'::uuid;
 
 -- ---------------------------------------------------------------------------
 -- 1. The customer cancels: the stock comes back for the deducted product only

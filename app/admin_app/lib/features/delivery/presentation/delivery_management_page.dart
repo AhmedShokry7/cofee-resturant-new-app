@@ -834,8 +834,16 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
                     );
                   }).toList(),
                 ),
-                const SimpleAttributionWidget(
-                  source: Text('OpenStreetMap contributors'),
+                SafeArea(
+                  child: SimpleAttributionLayer(
+                    builder: (_) => const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('flutter_map | © '),
+                        Text('OpenStreetMap contributors'),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1174,9 +1182,17 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
                                           ),
                                         ],
                                       ),
-                                      const SimpleAttributionWidget(
-                                        source: Text(
-                                          'OpenStreetMap contributors',
+                                      SafeArea(
+                                        child: SimpleAttributionLayer(
+                                          builder: (_) => const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text('flutter_map | © '),
+                                              Text(
+                                                'OpenStreetMap contributors',
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -1748,7 +1764,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
             existing == null ? S.addRepresentative : S.editRepresentative,
           ),
           content: SizedBox(
-            width: 460,
+            width: AppDimensions.dialogStaffEditorWidth,
             child: Form(
               key: formKey,
               child: Column(

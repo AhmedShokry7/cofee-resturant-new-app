@@ -31,7 +31,7 @@ Deno.test('provider 404 retries a saved-card POST with the original given_id', a
   const paymentId = '55555555-5555-4555-8555-555555555555';
   const subscriptionId = '66666666-6666-4666-8666-666666666666';
   const userId = '77777777-7777-4777-8777-777777777777';
-  const names = ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','MOYASAR_MODE','MOYASAR_SECRET_KEY'];
+  const names = ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','MOYASAR_MODE','MOYASAR_SECRET_KEY','MOYASAR_ENABLED_PAYMENT_METHODS','MOYASAR_MERCHANT_VERIFIED_METHODS'];
   const previous = new Map(names.map((name) => [name, Deno.env.get(name)]));
   const originalFetch = globalThis.fetch;
   let posts = 0;
@@ -39,9 +39,13 @@ Deno.test('provider 404 retries a saved-card POST with the original given_id', a
   Deno.env.set('SUPABASE_SERVICE_ROLE_KEY','fixture-service');
   Deno.env.set('MOYASAR_MODE','sandbox');
   Deno.env.set('MOYASAR_SECRET_KEY','sk_test_fixture');
+  Deno.env.delete('MOYASAR_ENABLED_PAYMENT_METHODS');
+  Deno.env.delete('MOYASAR_MERCHANT_VERIFIED_METHODS');
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
     if (url.pathname === '/auth/v1/user') return Response.json({ id: userId });
+    if (url.pathname === '/rest/v1/rpc/moyasar_payment_entry_gate') return Response.json({ suspended: false });
+    if (url.pathname === '/rest/v1/payment_methods') return Response.json([{ is_active: true, is_online: true }]);
     if (url.pathname === '/rest/v1/saved_card_provider') {
       return Response.json([{ id: 'card-fixture', user_id: userId,
         provider: 'moyasar', moyasar_token_id: 'token-fixture', is_active: true }]);
@@ -81,5 +85,38 @@ Deno.test('provider 404 retries a saved-card POST with the original given_id', a
     for (const [name, value] of previous) {
       if (value === undefined) Deno.env.delete(name); else Deno.env.set(name, value);
     }
+  }
+});
+
+Deno.test('saved-card checkout rejects an unverified method before querying payment data', async () => {
+  const names = ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','MOYASAR_MODE','MOYASAR_SECRET_KEY','MOYASAR_ENABLED_PAYMENT_METHODS','MOYASAR_MERCHANT_VERIFIED_METHODS'];
+  const oldEnv = new Map(names.map((name) => [name, Deno.env.get(name)]));
+  const oldFetch = globalThis.fetch;
+  let paymentDataCalls = 0;
+  Deno.env.set('SUPABASE_URL','https://fixture.supabase.co');
+  Deno.env.set('SUPABASE_SERVICE_ROLE_KEY','fixture-service');
+  Deno.env.set('MOYASAR_MODE','sandbox');
+  Deno.env.set('MOYASAR_SECRET_KEY','sk_test_fixture');
+  Deno.env.set('MOYASAR_ENABLED_PAYMENT_METHODS','stc_pay');
+  Deno.env.delete('MOYASAR_MERCHANT_VERIFIED_METHODS');
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: '77777777-7777-4777-8777-777777777777' });
+    if (url.pathname === '/rest/v1/rpc/moyasar_payment_entry_gate') return Response.json({ suspended: false });
+    paymentDataCalls++;
+    throw new Error(`unverified method reached payment data: ${url}`);
+  };
+  try {
+    const response = await handleRequest(new Request('https://fixture.invalid', {
+      method: 'POST', headers: { Authorization: 'Bearer fixture', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode:'sandbox', savedCardId:'card-fixture', checkout:{
+        branch_id:'22222222-2222-4222-8222-222222222222', lines:[{ product_id:'p', quantity:1 }],
+        fulfillment_type:'pickup', payment_method_code:'stc_pay', idempotency_key:'k', cart_revision:1,
+      } }),
+    }));
+    if (response.status !== 409 || paymentDataCalls !== 0) throw new Error('unverified checkout method was not rejected at the server boundary');
+  } finally {
+    globalThis.fetch = oldFetch;
+    for (const [name, value] of oldEnv) { if (value === undefined) Deno.env.delete(name); else Deno.env.set(name, value); }
   }
 });

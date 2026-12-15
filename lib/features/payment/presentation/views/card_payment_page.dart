@@ -13,6 +13,7 @@ import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/config/app_config.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
 import 'package:new_coffee/features/payment/data/payment_redirect_policy.dart';
 import 'package:new_coffee/features/payment/data/repositories/payment_repository.dart';
@@ -22,6 +23,7 @@ import 'package:new_coffee/features/payment/presentation/manager/saved_cards/sav
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_details_page.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/theme/theme_class.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
@@ -29,6 +31,7 @@ import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
 import 'package:new_coffee/features/payment/data/model/card_brand.dart';
 import 'package:new_coffee/features/payment/presentation/formatters/card_input_formatters.dart';
 import 'package:new_coffee/features/payment/presentation/views/widgets/card_preview.dart';
+import 'package:new_coffee/features/payment/presentation/views/widgets/payment_screen_header.dart';
 import 'package:new_coffee/features/payment/presentation/views/widgets/saved_card_payment_notice.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -388,80 +391,70 @@ class _CardPaymentView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<CardPaymentCubit, CardPaymentState>(
-      listener: (context, state) {
-        if (state.status == CardPaymentStatus.paymentSucceeded) {
-          onVerified();
-        }
-        if (state.status == CardPaymentStatus.chargeCreated ||
-            state.status == CardPaymentStatus.paymentPending) {
-          final url = state.transactionUrl;
-          if (url != null && url.isNotEmpty) on3DSLaunch(url);
-        }
-      },
-      builder: (context, state) {
-        return Scaffold(
-          appBar: AppBar(
-            leading: const AppBackButton(),
-            title: Text(S.payment),
-          ),
-          body: Column(
-            children: [
-              if (!chargesSavedCard &&
-                  MoyasarCheckoutConfig.isConfigured &&
-                  (paymentMethod == 'card' || paymentMethod == 'mada'))
-                CheckboxListTile(
-                  value: saveCard,
-                  onChanged: state.isBusy
-                      ? null
-                      : (value) => onSaveCardChanged(value ?? false),
-                  title: Text(S.saveCardForFuture),
-                  controlAffinity: ListTileControlAffinity.trailing,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                  ),
+    return Theme(
+      data: ThemeClass.payment(base: Theme.of(context)),
+      child: BlocConsumer<CardPaymentCubit, CardPaymentState>(
+        listener: (context, state) {
+          if (state.status == CardPaymentStatus.paymentSucceeded) {
+            onVerified();
+          }
+          if (state.status == CardPaymentStatus.chargeCreated ||
+              state.status == CardPaymentStatus.paymentPending) {
+            final url = state.transactionUrl;
+            if (url != null && url.isNotEmpty) on3DSLaunch(url);
+          }
+        },
+        builder: (context, state) {
+          return Scaffold(
+            appBar: AppBar(
+              leading: const AppBackButton(),
+              title: Text(S.payment),
+            ),
+            body: Column(
+              children: [
+                Expanded(
+                  child: chargesSavedCard
+                      ? SavedCardPaymentNotice(
+                          state: state,
+                          redirectLaunchFailed: redirectLaunchFailed,
+                          onRetry3DS: on3DSLaunch,
+                        )
+                      : MoyasarCheckoutConfig.isConfigured
+                      ? _buildMoyasarForm(
+                          context,
+                          state,
+                          onMoyasarResult,
+                          saveCard,
+                          onSaveCardChanged,
+                        )
+                      : Center(child: Text(S.onlinePaymentUnavailable)),
                 ),
-              Expanded(
-                child: chargesSavedCard
-                    ? SavedCardPaymentNotice(
-                        state: state,
-                        redirectLaunchFailed: redirectLaunchFailed,
-                        onRetry3DS: on3DSLaunch,
-                      )
-                    : MoyasarCheckoutConfig.isConfigured
-                    ? _buildMoyasarForm(
-                        context,
-                        state,
-                        onMoyasarResult,
-                        saveCard,
-                      )
-                    : Center(child: Text(S.onlinePaymentUnavailable)),
-              ),
-              if (state.errorMessage != null && paymentMethod != 'stc_pay')
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.sm,
+                if (state.errorMessage != null && paymentMethod != 'stc_pay')
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: Text(
+                      state.errorMessageCopy!,
+                      style: AppFonts.base(context)
+                          .copyWith(color: AppColor.errorColor),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
-                  child: Text(
-                    state.errorMessageCopy!,
-                    style: AppFonts.base(context)
-                        .copyWith(color: AppColor.errorColor),
-                    textAlign: TextAlign.center,
+                if (paymentMethod != 'stc_pay' &&
+                    (state.chargeId ?? '').isNotEmpty &&
+                    (state.status == CardPaymentStatus.paymentPending ||
+                        state.status == CardPaymentStatus.paymentFailed))
+                  CustomTextButton(
+                    onPressed: onRetryVerification,
+                    child: Text(S.retry),
                   ),
-                ),
-              if (paymentMethod != 'stc_pay' &&
-                  (state.chargeId ?? '').isNotEmpty &&
-                  (state.status == CardPaymentStatus.paymentPending ||
-                      state.status == CardPaymentStatus.paymentFailed))
-                CustomTextButton(
-                  onPressed: onRetryVerification,
-                  child: Text(S.retry),
-                ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -470,6 +463,7 @@ class _CardPaymentView extends StatelessWidget {
     CardPaymentState state,
     Function(dynamic) onResult,
     bool saveCard,
+    ValueChanged<bool> onSaveCardChanged,
   ) {
     if (!MoyasarCheckoutConfig.isConfigured) {
       return Center(child: Text(S.onlinePaymentUnavailable));
@@ -545,17 +539,17 @@ class _CardPaymentView extends StatelessWidget {
         onPaymentResult: onResult,
       ),
       'card' || 'mada' => _MoyasarCardEntry(
-        key: ValueKey('moyasar-credit-card-$saveCard'),
         config: config,
         paymentMethod: paymentMethod,
         onPaymentResult: onResult,
         saveCard: saveCard,
+        onSaveCardChanged: onSaveCardChanged,
       ),
       _ => Center(child: Text(S.noPaymentMethods)),
     };
 
     return sdk_material.Material(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      color: AppColor.paymentIvory,
       child: Localizations.override(
         context: context,
         delegates: const [
@@ -563,8 +557,18 @@ class _CardPaymentView extends StatelessWidget {
           sdk_localizations.GlobalMaterialLocalizations.delegate,
         ],
         child: SingleChildScrollView(
-          padding: EdgeInsets.all(AppSpacing.lg),
-          child: paymentForm,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const PaymentScreenHeader(kind: PaymentHeaderKind.payment),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: paymentForm,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -576,17 +580,18 @@ class _CardPaymentView extends StatelessWidget {
 /// the app. 3DS stays inside the payment flow.
 class _MoyasarCardEntry extends StatefulWidget {
   const _MoyasarCardEntry({
-    super.key,
     required this.config,
     required this.paymentMethod,
     required this.onPaymentResult,
     required this.saveCard,
+    required this.onSaveCardChanged,
   });
 
   final PaymentConfig config;
   final String paymentMethod;
   final Function(dynamic) onPaymentResult;
   final bool saveCard;
+  final ValueChanged<bool> onSaveCardChanged;
 
   @override
   State<_MoyasarCardEntry> createState() => _MoyasarCardEntryState();
@@ -598,27 +603,42 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
   final _numberController = TextEditingController();
   final _expiryController = TextEditingController();
   final _cvvController = TextEditingController();
+  final _cvvFocusNode = FocusNode();
   bool _submitting = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _cvvFocusNode.addListener(_handleCvvFocusChange);
+  }
+
+  void _handleCvvFocusChange() {
+    if (mounted) setState(() {});
+  }
 
   String get _digits => _numberController.text.replaceAll(RegExp(r'\D'), '');
   String get _month => _expiryController.text.split('/').first;
   String get _year => _expiryController.text.split('/').last;
   int get _cvvLength =>
       _digits.isNotEmpty && detectCardBrand(_digits) == CardBrand.amex ? 4 : 3;
-  int get _expectedNumberLength =>
-      detectCardBrand(_digits) == CardBrand.amex ? 15 : 16;
-
   bool get _isExpectedNetwork =>
       widget.paymentMethod != 'mada' ||
       detectCardBrand(_digits) == CardBrand.mada;
 
   @override
   void dispose() {
+    _nameController.clear();
+    _numberController.clear();
+    _expiryController.clear();
+    _cvvController.clear();
     _nameController.dispose();
     _numberController.dispose();
     _expiryController.dispose();
     _cvvController.dispose();
+    _cvvFocusNode
+      ..removeListener(_handleCvvFocusChange)
+      ..dispose();
     super.dispose();
   }
 
@@ -639,25 +659,9 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
       _submitting = true;
       _error = null;
     });
-    final card = CardFormModel(
-      name: _nameController.text.trim(),
-      number: _digits,
-      month: _month,
-      year: _year,
-      cvc: _cvvController.text,
-    );
     try {
-      final result = await Moyasar.pay(
-        apiKey: widget.config.publishableApiKey,
-        paymentRequest: PaymentRequest(
-          widget.config,
-          CardPaymentRequestSource(
-            creditCardData: card,
-            tokenizeCard: widget.saveCard,
-            manualPayment: false,
-          ),
-        ),
-      );
+      final result = await _submitCardToMoyasar();
+      if (mounted) _clearCardFields();
       if (!mounted) return;
       if (result is PaymentResponse &&
           result.status == PaymentStatus.initiated &&
@@ -694,11 +698,40 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
     } catch (_) {
       if (mounted) {
         setState(() {
+          _clearCardFields();
           _submitting = false;
           _error = S.paymentRetryLater;
         });
       }
     }
+  }
+
+  Future<dynamic> _submitCardToMoyasar() {
+    final card = CardFormModel(
+      name: _nameController.text.trim(),
+      number: _digits,
+      month: _month,
+      year: _year,
+      cvc: _cvvController.text,
+    );
+    return Moyasar.pay(
+      apiKey: widget.config.publishableApiKey,
+      paymentRequest: PaymentRequest(
+        widget.config,
+        CardPaymentRequestSource(
+          creditCardData: card,
+          tokenizeCard: widget.saveCard,
+          manualPayment: false,
+        ),
+      ),
+    );
+  }
+
+  void _clearCardFields() {
+    _nameController.clear();
+    _numberController.clear();
+    _expiryController.clear();
+    _cvvController.clear();
   }
 
   @override
@@ -708,13 +741,22 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         CardPreview(
-          number: _numberController.text,
+          cardData: CardPreviewData.fromNumber(_numberController.text),
           name: _nameController.text,
           expiry: _expiryController.text,
+          showBackView: _cvvFocusNode.hasFocus,
+          enableFloatingCard: !_submitting,
         ),
-        SizedBox(height: AppSpacing.xl),
+        const SizedBox(height: AppSpacing.paymentCompactSectionGap),
+        PaymentNetworkIndicators(madaOnly: widget.paymentMethod == 'mada'),
+        SizedBox(height: AppSpacing.paymentCompactSectionGap),
         CustomTextFormField(
           controller: _nameController,
+          premiumPaymentStyle: true,
+          visualFieldHeight: AppDimensions.paymentFieldHeight,
+          bottomPadding: AppSpacing.sm,
+          focusTransitionDuration: MotionTokens.paymentFocus,
+          label: S.cardHolderName,
           hint: S.cardHolderName,
           icon: AppIcons.user,
           keyboardType: TextInputType.name,
@@ -726,6 +768,12 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
         ),
         CustomTextFormField(
           controller: _numberController,
+          premiumPaymentStyle: true,
+          visualFieldHeight: AppDimensions.paymentFieldHeight,
+          bottomPadding: AppSpacing.sm,
+          focusTransitionDuration: MotionTokens.paymentFocus,
+          textDirection: TextDirection.ltr,
+          label: S.cardNumber,
           hint: S.cardNumber,
           icon: AppIcons.creditCard,
           keyboardType: TextInputType.number,
@@ -734,7 +782,8 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
           onChanged: (_) => setState(() {}),
           validator: (value) =>
               value == null ||
-                  value.replaceAll(' ', '').length != _expectedNumberLength ||
+                  !hasSupportedCardNumberLength(value) ||
+                  !passesCardNumberChecksum(value) ||
                   !_isExpectedNetwork
               ? (widget.paymentMethod == 'mada'
                     ? S.madaCardRequired
@@ -747,6 +796,12 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
             Expanded(
               child: CustomTextFormField(
                 controller: _expiryController,
+                premiumPaymentStyle: true,
+                visualFieldHeight: AppDimensions.paymentFieldHeight,
+                bottomPadding: AppSpacing.sm,
+                focusTransitionDuration: MotionTokens.paymentFocus,
+                textDirection: TextDirection.ltr,
+                label: S.expires,
                 hint: S.expiryFormatHint,
                 icon: AppIcons.calendar,
                 keyboardType: TextInputType.number,
@@ -768,12 +823,20 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
             Expanded(
               child: CustomTextFormField(
                 controller: _cvvController,
-                hint: S.cvvHint(_cvvLength),
+                premiumPaymentStyle: true,
+                visualFieldHeight: AppDimensions.paymentFieldHeight,
+                bottomPadding: AppSpacing.sm,
+                focusTransitionDuration: MotionTokens.paymentFocus,
+                textDirection: TextDirection.ltr,
+                focusNode: _cvvFocusNode,
+                label: S.shortCvvLabel,
+                hint: S.shortCvvLabel,
+                helper: S.cvvHint(_cvvLength),
                 icon: AppIcons.password,
                 keyboardType: TextInputType.number,
                 obscureText: true,
                 inputFormatters: [
-                  sdk_services.FilteringTextInputFormatter.digitsOnly,
+                  PaymentDigitsOnlyInputFormatter(),
                   sdk_services.LengthLimitingTextInputFormatter(_cvvLength),
                 ],
                 textInputAction: TextInputAction.done,
@@ -785,6 +848,38 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
             ),
           ],
         ),
+        SizedBox(height: AppSpacing.sm),
+        AnimatedContainer(
+          duration: MotionTokens.stateChange,
+          decoration: BoxDecoration(
+            color: widget.saveCard
+                ? AppColor.primaryColor.withValues(alpha: 0.055)
+                : AppColor.cardSurface,
+            borderRadius: BorderRadius.circular(AppRadius.r12),
+            border: Border.all(
+              color: widget.saveCard
+                  ? AppColor.primaryColor.withValues(alpha: 0.42)
+                  : AppColor.borderColor,
+            ),
+          ),
+          child: CheckboxListTile(
+            value: widget.saveCard,
+            onChanged: _submitting
+                ? null
+                : (value) => widget.onSaveCardChanged(value ?? false),
+            title: Text(
+              S.saveCardForFuture,
+              style: AppFonts.medium14(context)
+                  .copyWith(color: AppColor.inputTextColor),
+            ),
+            controlAffinity: ListTileControlAffinity.trailing,
+            contentPadding: EdgeInsetsDirectional.symmetric(
+              horizontal: AppSpacing.sm,
+            ),
+            dense: true,
+            activeColor: AppColor.primaryColor,
+          ),
+        ),
         if (_error != null) ...[
           SizedBox(height: AppSpacing.md),
           Text(
@@ -795,6 +890,7 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
         ],
         SizedBox(height: AppSpacing.lg),
         CustomBtn(
+          width: double.infinity,
           text: S.totalToPay,
           onPressed: _pay,
           isLoading: _submitting,
@@ -1162,6 +1258,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
         const SizedBox(height: AppSpacing.px20),
         if (_awaitingOtp) ...[
           TextField(
+            spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
             controller: _otpController,
             enabled: !_submitting,
             autofocus: true,
@@ -1196,6 +1293,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
           ),
         ] else ...[
           TextField(
+            spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
             controller: _phoneController,
             enabled: !_submitting,
             keyboardType: TextInputType.phone,

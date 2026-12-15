@@ -29,7 +29,11 @@ class _MoyasarRecoveryBannerState extends State<MoyasarRecoveryBanner>
     WidgetsBinding.instance.addObserver(this);
     _repository =
         widget.repository ??
-        (SupabaseService.isReady ? MoyasarRecoveryRepository() : null);
+        (MoyasarCheckoutConfig.isConfigured &&
+                SupabaseService.isReady &&
+                SupabaseService.isSignedIn
+            ? MoyasarRecoveryRepository()
+            : null);
     _reload();
   }
 

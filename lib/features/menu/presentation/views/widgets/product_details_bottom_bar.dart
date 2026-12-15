@@ -8,10 +8,13 @@ import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.da
 import 'package:new_coffee/features/menu/presentation/manager/product_details/product_details_cubit.dart';
 import 'package:new_coffee/shared/widgets/animated_add_to_cart_button.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
+import 'package:new_coffee/shared/widgets/cart_animation.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
 class ProductDetailsBottomBar extends StatelessWidget {
-  const ProductDetailsBottomBar({super.key});
+  const ProductDetailsBottomBar({super.key, required this.animationAnchor});
+
+  final CartAnimationAnchor animationAnchor;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +64,16 @@ class ProductDetailsBottomBar extends StatelessWidget {
                       // admin rule, instead of accepting an order that the
                       // server would reject at checkout.
                       enabled: state.canAddToCart,
+                      animationAnchor: animationAnchor,
+                      additionSpec: state.product == null
+                          ? null
+                          : CartAdditionSpec.product(
+                              getCart: () => context.read<CartCubit>(),
+                              product: state.product!,
+                              quantity: state.quantity,
+                              note: note,
+                              optionValueIds: state.selection.valueIds,
+                            ),
                       onAdd: () async {
                         final product = state.product;
                         if (product == null) return;

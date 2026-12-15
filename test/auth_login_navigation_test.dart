@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
 import 'package:new_coffee/features/auth/presentation/views/sign_up_page.dart';
@@ -152,20 +152,49 @@ void main() {
     ) async {
       await pumpLogin(tester);
 
-      for (final icon in [AppIcons.google, AppIcons.smartphone]) {
-        expect(
-          find.descendant(
-            of: find.byType(AuthSocialLogin),
-            matching: find.byIcon(icon),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.ancestor(of: find.byIcon(icon), matching: find.byType(InkWell)),
-          findsOneWidget,
-          reason: '$icon is tappable, so it presses visibly',
-        );
-      }
+      // جوجل صورة أصلية (assets/icons/gmail.png) بمقاس الأيقونة
+      // تمامًا، والهاتف أيقونة كما كان — وكلاهما داخل زر حقيقي.
+      final googleImage = find.descendant(
+        of: find.byType(AuthSocialLogin),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is AssetImage &&
+              (widget.image as AssetImage).assetName ==
+                  'assets/icons/gmail.png',
+        ),
+      );
+      expect(googleImage, findsOneWidget);
+      expect(
+        tester.getSize(googleImage),
+        const Size(AppSizes.px26, AppSizes.px26),
+      );
+      expect(
+        find.ancestor(of: googleImage, matching: find.byType(InkWell)),
+        findsOneWidget,
+      );
+      // الهاتف صورة أصلية (assets/icons/phone.png) بنفس مقاس
+      // الأيقونة تمامًا، داخل الزر الحقيقي نفسه.
+      final phoneImage = find.descendant(
+        of: find.byType(AuthSocialLogin),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is AssetImage &&
+              (widget.image as AssetImage).assetName ==
+                  'assets/icons/phone.png',
+        ),
+      );
+      expect(phoneImage, findsOneWidget);
+      expect(
+        tester.getSize(phoneImage),
+        const Size(AppSizes.px26, AppSizes.px26),
+      );
+      expect(
+        find.ancestor(of: phoneImage, matching: find.byType(InkWell)),
+        findsOneWidget,
+        reason: 'phone choice is tappable, so it presses visibly',
+      );
     });
   });
 }

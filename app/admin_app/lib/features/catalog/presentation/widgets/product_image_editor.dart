@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/image_compression/flutter_image_compress_adapter.dart';
+import 'package:admin_app/core/image_compression/image_compression_policy.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/typography.dart';
@@ -538,9 +540,23 @@ class _ProductImageEditorState extends State<ProductImageEditor> {
 
     try {
       final bytes = await _process();
+      // The crop above re-encodes to PNG, which undoes picker-time
+      // compression. The editor's save is therefore an upload entry
+      // point of its own: run the same centralized product policy over
+      // the edited bytes (alpha, if the crop produced any, is preserved
+      // by the service's format chain) and name the file for the result.
+      final processed = await defaultImageCompressionService.compress(
+        bytes,
+        ImageCompressionPolicies.product,
+      );
       final onSave = widget.onSave;
       if (onSave != null) {
-        await onSave(ImageEditResult(bytes: bytes, fileName: widget.fileName));
+        await onSave(
+          ImageEditResult(
+            bytes: processed.bytes,
+            fileName: processed.fileNameFor(widget.fileName),
+          ),
+        );
       }
       if (!mounted) return;
       setState(() => _saving = false);

@@ -99,6 +99,8 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
+                spellCheckConfiguration:
+                    const SpellCheckConfiguration.disabled(),
                 autofocus: true,
                 decoration: InputDecoration(
                   labelText: S.search,
@@ -417,12 +419,16 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
                 padding: AppLayout.pageBody,
                 children: [
                   TextField(
+                    spellCheckConfiguration:
+                        const SpellCheckConfiguration.disabled(),
                     controller: _name,
                     textInputAction: TextInputAction.next,
                     decoration: InputDecoration(labelText: S.bundleName),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   TextField(
+                    spellCheckConfiguration:
+                        const SpellCheckConfiguration.disabled(),
                     controller: _desc,
                     decoration: InputDecoration(labelText: S.bundleDescription),
                     maxLines: 2,

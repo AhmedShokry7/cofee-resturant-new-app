@@ -13,22 +13,44 @@ import 'package:admin_app/features/customers/presentation/widgets/customer_direc
 import 'package:admin_app/features/customers/presentation/widgets/customer_table.dart';
 import 'package:admin_app/shared/widgets/admin_pagination.dart';
 
+class CustomerExportRequest {
+  const CustomerExportRequest({
+    required this.search,
+    required this.filter,
+    required this.selectedIds,
+  });
+
+  final String search;
+  final CustomerFilter filter;
+  final Set<String> selectedIds;
+}
+
 class CustomerDirectory extends StatefulWidget {
   const CustomerDirectory({
     super.key,
     required this.customers,
+    required this.total,
+    required this.page,
     required this.search,
+    required this.filter,
     required this.onSearchChanged,
+    required this.onFilterChanged,
+    required this.onPageChanged,
     required this.onOpen,
     required this.onExport,
     required this.exporting,
   });
 
   final List<AdminCustomer> customers;
+  final int total;
+  final int page;
   final String search;
+  final CustomerFilter filter;
   final ValueChanged<String> onSearchChanged;
+  final ValueChanged<CustomerFilter> onFilterChanged;
+  final ValueChanged<int> onPageChanged;
   final ValueChanged<AdminCustomer> onOpen;
-  final ValueChanged<List<AdminCustomer>> onExport;
+  final ValueChanged<CustomerExportRequest> onExport;
   final ValueListenable<bool>? exporting;
 
   @override
@@ -43,19 +65,18 @@ class _CustomerDirectoryState extends State<CustomerDirectory> {
   late final TextEditingController _searchController;
   final Set<String> _selectedIds = <String>{};
   CustomerFilter _filter = CustomerFilter.all;
-  int _page = 0;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController(text: widget.search);
+    _filter = widget.filter;
   }
 
   @override
   void didUpdateWidget(CustomerDirectory oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.search != widget.search) {
-      _page = 0;
       if (_searchController.text.trim() != widget.search) {
         _searchController.value = TextEditingValue(
           text: widget.search,
@@ -63,8 +84,7 @@ class _CustomerDirectoryState extends State<CustomerDirectory> {
         );
       }
     }
-    final knownIds = widget.customers.map((customer) => customer.id).toSet();
-    _selectedIds.removeWhere((id) => !knownIds.contains(id));
+    if (oldWidget.filter != widget.filter) _filter = widget.filter;
   }
 
   @override
@@ -102,36 +122,32 @@ class _CustomerDirectoryState extends State<CustomerDirectory> {
 
   void _setFilter(CustomerFilter filter) {
     if (_filter == filter) return;
-    setState(() {
-      _filter = filter;
-      _page = 0;
-    });
+    setState(() => _filter = filter);
+    widget.onFilterChanged(filter);
   }
 
   void _clearFilter() {
     if (_filter == CustomerFilter.all) return;
-    setState(() {
-      _filter = CustomerFilter.all;
-      _page = 0;
-    });
+    setState(() => _filter = CustomerFilter.all);
+    widget.onFilterChanged(CustomerFilter.all);
   }
 
   void _clearAll() {
     _searchController.clear();
     widget.onSearchChanged('');
-    setState(() {
-      _filter = CustomerFilter.all;
-      _page = 0;
-    });
+    setState(() => _filter = CustomerFilter.all);
+    widget.onFilterChanged(CustomerFilter.all);
   }
 
   void _export() {
-    final filtered = _filtered;
-    final selected = filtered
-        .where((customer) => _selectedIds.contains(customer.id))
-        .toList(growable: false);
-    final rows = selected.isEmpty ? filtered : selected;
-    if (rows.isNotEmpty) widget.onExport(rows);
+    if (widget.total == 0) return;
+    widget.onExport(
+      CustomerExportRequest(
+        search: widget.search,
+        filter: _filter,
+        selectedIds: Set<String>.unmodifiable(_selectedIds),
+      ),
+    );
   }
 
   @override
@@ -139,12 +155,9 @@ class _CustomerDirectoryState extends State<CustomerDirectory> {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final filtered = _filtered;
-    final pages = filtered.isEmpty ? 0 : (filtered.length / _pageSize).ceil();
-    final page = pages == 0 ? 0 : _page.clamp(0, pages - 1);
-    final visible = filtered
-        .skip(page * _pageSize)
-        .take(_pageSize)
-        .toList(growable: false);
+    final pages = widget.total == 0 ? 0 : (widget.total / _pageSize).ceil();
+    final page = pages == 0 ? 0 : widget.page.clamp(0, pages - 1);
+    final visible = filtered;
     final selectedCount = filtered
         .where((customer) => _selectedIds.contains(customer.id))
         .length;
@@ -186,13 +199,13 @@ class _CustomerDirectoryState extends State<CustomerDirectory> {
             onClearFilter: _clearFilter,
             onExport: _export,
             exporting: widget.exporting,
-            exportEnabled: filtered.isNotEmpty,
+            exportEnabled: widget.total > 0,
           ),
           const SizedBox(height: AppSizes.px14),
           Expanded(
             child: filtered.isEmpty
                 ? _EmptyState(
-                    hasCustomers: widget.customers.isNotEmpty,
+                    hasCustomers: widget.total > 0,
                     canClear:
                         _filter != CustomerFilter.all ||
                         widget.search.trim().isNotEmpty,
@@ -221,15 +234,15 @@ class _CustomerDirectoryState extends State<CustomerDirectory> {
                     },
                   ),
           ),
-          if (filtered.isNotEmpty)
+          if (widget.total > 0)
             AdminPagination(
               page: page,
               pages: pages,
-              count: filtered.length,
+              count: widget.total,
               pageSize: _pageSize,
               labelBuilder: (first, last, count) =>
                   S.customersRowsLabel(first, last, count),
-              onChanged: (value) => setState(() => _page = value),
+              onChanged: widget.onPageChanged,
             ),
         ],
       ),

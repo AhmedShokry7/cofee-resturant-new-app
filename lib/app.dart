@@ -26,6 +26,8 @@ import 'package:new_coffee/features/design/presentation/manager/design/design_cu
 import 'package:new_coffee/features/design/presentation/manager/design/design_state.dart';
 import 'package:new_coffee/features/notifications/presentation/manager/foreground_push_banners.dart';
 import 'package:new_coffee/features/splash/presentation/views/splash_view.dart';
+import 'package:new_coffee/shared/widgets/cart_animation.dart';
+import 'package:new_coffee/shared/widgets/loading/app_skeletonizer.dart';
 
 /// The root of the customer app: the providers, the language, the theme and
 /// the routing. Everything that had to happen before this exists is in
@@ -59,8 +61,10 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with TickerProviderStateMixin {
   final _foregroundBanners = ForegroundPushBanners();
+  late final CartAnimationController _cartAnimationController =
+      CartAnimationController(vsync: this);
 
   @override
   void initState() {
@@ -71,6 +75,7 @@ class _MyAppState extends State<MyApp> {
   @override
   void dispose() {
     _foregroundBanners.stop();
+    _cartAnimationController.dispose();
     super.dispose();
   }
 
@@ -154,16 +159,25 @@ class _MyAppState extends State<MyApp> {
                                       );
                               return AnnotatedRegion<SystemUiOverlayStyle>(
                                 value: overlay,
-                                child: DesignMotionScope(
+                                // One inherited Skeletonizer configuration for
+                                // the whole customer app. It follows the active
+                                // theme brightness, not the platform setting.
+                                child: AppSkeletonConfig.install(
+                                  context: context,
+                                  child: DesignMotionScope(
                                   preset: design.theme.motionPreset,
-                                  child: applyDesignTextScale(
-                                    context: context,
-                                    factor: design.textFactor,
-                                    child: Directionality(
-                                      textDirection:
-                                          AppLocale.instance.textDirection,
-                                      child: child ?? const SizedBox.shrink(),
+                                  child: CartAnimationScope(
+                                    controller: _cartAnimationController,
+                                    child: applyDesignTextScale(
+                                      context: context,
+                                      factor: design.textFactor,
+                                      child: Directionality(
+                                        textDirection:
+                                            AppLocale.instance.textDirection,
+                                        child: child ?? const SizedBox.shrink(),
+                                      ),
                                     ),
+                                  ),
                                   ),
                                 ),
                               );

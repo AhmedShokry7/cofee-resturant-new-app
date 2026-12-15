@@ -5,7 +5,10 @@ import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_card.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/category_circle_item.dart';
+import 'package:new_coffee/features/home/presentation/views/widgets/banner_image.dart';
+import 'package:new_coffee/features/home/data/model/banner_model.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
+import 'package:new_coffee/shared/widgets/loading/app_skeletonizer.dart';
 import 'package:new_coffee/shared/widgets/shimmer/catalog_skeletons.dart';
 import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
 import 'package:new_coffee/shared/widgets/shimmer/shimmer.dart';
@@ -69,9 +72,10 @@ void main() {
       final skeletonSize = tester.getSize(find.byType(ProductCardSkeleton));
       expect(skeletonSize.width, 168);
       expect(skeletonSize.height, ProductCard.cardHeight);
-      // Image area, title, description, price row and add button slots.
-      expect(find.byType(ShimmerBox), findsWidgets);
-      expect(find.byType(ShimmerCircle), findsWidgets);
+      // The presenter must use the production card inside the centralized
+      // Skeletonizer wrapper; tests no longer depend on legacy ShimmerBoxes.
+      expect(find.byType(ProductCard), findsOneWidget);
+      expect(find.byType(AppSkeletonizer), findsOneWidget);
     });
 
     testWidgets('ProductsGridSkeleton shows six cards in a phone row', (
@@ -106,11 +110,13 @@ void main() {
       // exactly like the real horizontal carousel.
       final strip = tester.getSize(find.byType(ListView));
       expect(strip.height, closeTo(ProductCard.stripHeight, 1));
-      expect(find.byType(ProductCardSkeleton), findsWidgets);
-      // Scrolling reveals more skeleton cards, proving all four exist.
-      await tester.drag(find.byType(ListView), const Offset(-400, 0));
-      await tester.pump();
-      expect(find.byType(ProductCardSkeleton), findsWidgets);
+      expect(find.byType(ProductCard), findsWidgets);
+      // Placeholder content is deliberately non-interactive; verify the
+      // visible production cards keep their normal fixed height.
+      expect(
+        tester.getSize(find.byType(ProductCard).first).height,
+        ProductCard.cardHeight,
+      );
     });
 
     testWidgets('CategoryTabsSkeleton keeps the AppSizes.px50 bar height', (
@@ -161,11 +167,28 @@ void main() {
         tester,
         const SizedBox(width: 375, height: 260, child: BannerSkeleton()),
       );
-      final box = tester.getSize(find.byType(ShimmerBox).first);
+      final box = tester.getSize(find.byType(BannerImage));
       // The skeleton mirrors the real slide, so it follows the token rather
       // than repeating its number.
       expect(box.height, AppDimensions.homeBannerHeight);
       expect(box.width, 375);
+    });
+
+    testWidgets('banner skeleton tracks production carousel dimensions', (
+      tester,
+    ) async {
+      const configuredHeight = 173.0;
+      const radius = 13.0;
+      await pumpSkeleton(
+        tester,
+        const SizedBox(
+          width: 375,
+          child: BannerSkeleton(height: configuredHeight, borderRadius: radius),
+        ),
+      );
+      final skeletonImage = find.byType(BannerImage);
+      expect(tester.getSize(skeletonImage).height, configuredHeight);
+      expect(tester.widget<BannerImage>(skeletonImage).borderRadius, radius);
     });
 
     testWidgets('BundleListSkeleton mirrors bundle rows', (tester) async {

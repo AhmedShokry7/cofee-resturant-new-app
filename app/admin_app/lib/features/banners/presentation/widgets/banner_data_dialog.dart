@@ -15,6 +15,7 @@ import 'package:admin_app/features/bundles/data/repositories/admin_bundle_reposi
 import 'package:admin_app/features/bundles/domain/entities/admin_bundle.dart';
 import 'package:admin_app/features/banners/presentation/manager/admin_banner_cubit.dart';
 import 'package:admin_app/features/banners/presentation/widgets/banner_format.dart';
+import 'package:admin_app/core/image_compression/image_compression_policy.dart';
 import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/app_dependencies.dart';
 import 'package:admin_app/core/models/admin_product.dart';
@@ -208,6 +209,7 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
     showDialog<void>(
       context: context,
       builder: (context) => CategoryImageDialog(
+        compressionPolicy: ImageCompressionPolicies.marketingBanner,
         currentImageUrl: _imageUrl,
         previewHeight: AppDimensions.bannerImageDialogPreviewHeight,
         maxBodyHeight: AppDimensions.bannerImageDialogMaxBodyHeight,

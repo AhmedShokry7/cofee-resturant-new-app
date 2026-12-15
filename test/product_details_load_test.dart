@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
@@ -154,6 +156,33 @@ void main() {
     );
     await second.close();
   });
+
+  test(
+    'same-scope loads coalesce and old-branch responses are discarded',
+    () async {
+      final repository = _BranchDelayedRepository();
+      final cubit = ProductDetailsCubit(
+        repository: repository,
+        productId: 'scoped-product',
+      );
+      addTearDown(cubit.close);
+      await Future<void>.delayed(Duration.zero);
+      final sameScope = cubit.load();
+      expect(repository.optionReads, 1);
+
+      final newBranch = cubit.setBranch('branch-b');
+      expect(repository.optionReads, 2);
+      repository.branchB.complete(_withProduct('branch-b', 20));
+      await newBranch;
+      expect(cubit.state.product?.name, 'branch-b');
+      expect(cubit.state.resolvedPrice, 20);
+
+      repository.base.complete(_withProduct('base', 10));
+      await sameScope;
+      expect(cubit.state.product?.name, 'branch-b');
+      expect(cubit.state.resolvedPrice, 20);
+    },
+  );
 }
 
 /// Wait until the page has drawn: [ProductDetailsCubit] starts loading in its
@@ -233,4 +262,40 @@ class _TrackingRepository extends MockProductRepository {
     log?.add('pairs:end');
     return rows;
   }
+}
+
+ProductWithOptions _withProduct(String name, double price) =>
+    ProductWithOptions(
+      product: ProductModel(
+        id: 'scoped-product',
+        name: name,
+        category: 'Coffee',
+        categoryId: 'coffee',
+        description: 'Description',
+        price: price,
+        image: '',
+      ),
+    );
+
+class _BranchDelayedRepository extends MockProductRepository {
+  final base = Completer<ProductWithOptions?>();
+  final branchB = Completer<ProductWithOptions?>();
+  int optionReads = 0;
+
+  @override
+  Future<ProductWithOptions?> getWithOptions(String id, {String? branchId}) {
+    optionReads++;
+    return branchId == 'branch-b' ? branchB.future : base.future;
+  }
+
+  @override
+  Future<ResolvedPrice?> resolvePrice(
+    String productId, {
+    String? branchId,
+    List<String> optionValueIds = const [],
+  }) async => ResolvedPrice(
+    unitPrice: branchId == 'branch-b' ? 20 : 10,
+    currencyCode: 'SAR',
+    isAvailable: true,
+  );
 }

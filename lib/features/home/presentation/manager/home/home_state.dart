@@ -5,6 +5,8 @@ class HomeState {
   const HomeState({
     this.banners = const [],
     this.bundles = const [],
+    this.cachedPresentationProducts = const [],
+    this.cachedPresentationBundles = const [],
     this.categories = const [],
     this.popular = const [],
     this.recommendationPool = const [],
@@ -17,6 +19,11 @@ class HomeState {
     this.personalBundlesFailed = false,
     this.hasLoadedOnce = false,
     this.isLoading = true,
+    this.isBannersResolved = false,
+    this.isCategoriesResolved = false,
+    this.isFeaturedResolved = false,
+    this.isBundlesResolved = false,
+    this.isProductsResolved = false,
     this.degradedSections = const [],
   });
 
@@ -34,6 +41,8 @@ class HomeState {
       .toList(growable: false);
 
   final List<BundleModel> bundles;
+  final List<HomeProductPresentation> cachedPresentationProducts;
+  final List<HomeBundlePresentation> cachedPresentationBundles;
   final List<CategoryModel> categories;
 
   /// Featured products: admin-pinned first, then best sellers.
@@ -58,6 +67,11 @@ class HomeState {
   final bool hasLoadedOnce;
 
   final bool isLoading;
+  final bool isBannersResolved;
+  final bool isCategoriesResolved;
+  final bool isFeaturedResolved;
+  final bool isBundlesResolved;
+  final bool isProductsResolved;
 
   /// The sections whose source failed on the load that produced this state.
   /// Machine names, for the logs and for tests. Individual sections keep
@@ -73,15 +87,20 @@ class HomeState {
   bool get hasNoContent =>
       banners.isEmpty &&
       bundles.isEmpty &&
+      cachedPresentationBundles.isEmpty &&
       categories.isEmpty &&
       popular.isEmpty &&
       recommendationPool.isEmpty &&
+      cachedPresentationProducts.isEmpty &&
       personalBundles.isEmpty &&
       eventReminders.isEmpty;
 
   /// True before anything has ever loaded, which is different from loaded and
   /// found nothing.
-  bool get isFirstLoad => isLoading && (!hasLoadedOnce || hasNoContent);
+  // Initial skeletons end as soon as the essential catalog snapshot is
+  // published, even when that confirmed snapshot is empty. Slow optional
+  // banners, featured rows, or bundles must not keep the whole page loading.
+  bool get isFirstLoad => isLoading && !hasLoadedOnce;
 
   /// البانر الترويجي عند فهرس من مستند التصميم، أو null لما لا وجود له.
   /// The index is relative to inline banners only.
@@ -141,6 +160,8 @@ class HomeState {
   HomeState copyWith({
     List<BannerModel>? banners,
     List<BundleModel>? bundles,
+    List<HomeProductPresentation>? cachedPresentationProducts,
+    List<HomeBundlePresentation>? cachedPresentationBundles,
     List<CategoryModel>? categories,
     List<ProductModel>? popular,
     List<ProductModel>? recommendationPool,
@@ -153,10 +174,19 @@ class HomeState {
     bool? personalBundlesFailed,
     bool? hasLoadedOnce,
     bool? isLoading,
+    bool? isBannersResolved,
+    bool? isCategoriesResolved,
+    bool? isFeaturedResolved,
+    bool? isBundlesResolved,
+    bool? isProductsResolved,
     List<String>? degradedSections,
   }) => HomeState(
     banners: banners ?? this.banners,
     bundles: bundles ?? this.bundles,
+    cachedPresentationProducts:
+        cachedPresentationProducts ?? this.cachedPresentationProducts,
+    cachedPresentationBundles:
+        cachedPresentationBundles ?? this.cachedPresentationBundles,
     categories: categories ?? this.categories,
     popular: popular ?? this.popular,
     recommendationPool: recommendationPool ?? this.recommendationPool,
@@ -172,6 +202,11 @@ class HomeState {
     personalBundlesFailed: personalBundlesFailed ?? this.personalBundlesFailed,
     hasLoadedOnce: hasLoadedOnce ?? this.hasLoadedOnce,
     isLoading: isLoading ?? this.isLoading,
+    isBannersResolved: isBannersResolved ?? this.isBannersResolved,
+    isCategoriesResolved: isCategoriesResolved ?? this.isCategoriesResolved,
+    isFeaturedResolved: isFeaturedResolved ?? this.isFeaturedResolved,
+    isBundlesResolved: isBundlesResolved ?? this.isBundlesResolved,
+    isProductsResolved: isProductsResolved ?? this.isProductsResolved,
     degradedSections: degradedSections ?? this.degradedSections,
   );
 }

@@ -21,6 +21,10 @@ class CustomTextFormField extends StatefulWidget {
   final AutovalidateMode? autovalidateMode;
   final bool obscureText;
   final TextInputType? keyboardType;
+  final TextDirection? textDirection;
+  final Duration? focusTransitionDuration;
+  final double? visualFieldHeight;
+  final bool premiumPaymentStyle;
   final TextInputAction? textInputAction;
   final void Function(String)? onChanged;
 
@@ -68,6 +72,10 @@ class CustomTextFormField extends StatefulWidget {
     this.autovalidateMode,
     this.obscureText = false,
     this.keyboardType,
+    this.textDirection,
+    this.focusTransitionDuration,
+    this.premiumPaymentStyle = false,
+    this.visualFieldHeight,
     this.textInputAction = TextInputAction.next,
     this.onChanged,
     this.icon,
@@ -115,14 +123,22 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
   Widget build(BuildContext context) {
     // داخل مربع النص كله موحّد بالرصاصي: حد التركيز وتظليله بلون
     // [AppColor.greyColor] نفسه كلون النص والهينت، بلا أخضر العلامة.
-    final borderColor = _isFocused ? AppColor.greyColor : AppColor.borderColor;
+    final palette = Theme.of(context).colorScheme;
+    final paymentMutedColor = palette.onSurfaceVariant;
+    final borderColor = _isFocused
+        ? (widget.premiumPaymentStyle
+              ? AppColor.primaryColor
+              : AppColor.greyColor)
+        : widget.premiumPaymentStyle
+        ? palette.outline
+        : AppColor.borderColor;
 
     return Padding(
       padding: EdgeInsets.only(bottom: widget.bottomPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (widget.label != null) ...[
+          if (widget.label != null && !widget.premiumPaymentStyle) ...[
             Padding(
               padding: EdgeInsets.only(
                 bottom: AppSpacing.sm,
@@ -137,15 +153,38 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
             ),
           ],
           AnimatedContainer(
-            duration: MotionTokens.stateChange,
+            duration:
+                widget.focusTransitionDuration ?? MotionTokens.stateChange,
+            constraints: widget.visualFieldHeight == null
+                ? null
+                : BoxConstraints(minHeight: widget.visualFieldHeight!),
             curve: MotionTokens.easeOutCurve,
             decoration: BoxDecoration(
               color: !widget.showFocusTint
                   ? AppColor.transparent
                   : _isFocused
-                  ? AppColor.greyColor.withValues(alpha: AppShadows.focusTint)
+                  ? (widget.premiumPaymentStyle
+                        ? AppColor.primaryColor.withValues(
+                            alpha: AppShadows.focusTint,
+                          )
+                        : AppColor.greyColor.withValues(
+                            alpha: AppShadows.focusTint,
+                          ))
+                  : widget.premiumPaymentStyle
+                  ? palette.surface
                   : AppColor.cardSurface,
               borderRadius: BorderRadius.circular(_fieldRadius),
+              border: widget.premiumPaymentStyle
+                  ? Border.all(
+                      color: borderColor,
+                      width: _isFocused
+                          ? AppDimensions.fieldBorderWidthActive
+                          : AppDimensions.fieldBorderWidth,
+                    )
+                  : null,
+              boxShadow: widget.premiumPaymentStyle && _isFocused
+                  ? [...AppShadows.focused(AppColor.primaryColor)]
+                  : null,
             ),
             child: Focus(
               onFocusChange: (focused) {
@@ -154,28 +193,56 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
                 }
               },
               child: TextFormField(
+                spellCheckConfiguration:
+                    const SpellCheckConfiguration.disabled(),
                 controller: widget.controller,
                 focusNode: widget.focusNode,
                 obscureText: _isObscure,
                 readOnly: widget.readOnly,
                 keyboardType: widget.keyboardType,
+                textDirection: widget.textDirection,
                 textInputAction: widget.textInputAction,
                 inputFormatters: widget.inputFormatters,
                 autovalidateMode: widget.autovalidateMode,
                 validator: widget.validator,
                 onSaved: widget.onSaved,
                 onChanged: widget.onChanged,
-                cursorColor: AppColor.greyColor,
-                style: AppFonts.semiBold16(context)
-                    .copyWith(color: AppColor.inputTextColor),
+                cursorColor: widget.premiumPaymentStyle
+                    ? AppColor.primaryColor
+                    : AppColor.greyColor,
+                style: AppFonts.semiBold16(context).copyWith(
+                  color: widget.premiumPaymentStyle
+                      ? Theme.of(context).colorScheme.onSurface
+                      : AppColor.inputTextColor,
+                ),
                 decoration: InputDecoration(
-                  hintText: widget.hint,
+                  labelText: widget.premiumPaymentStyle ? widget.label : null,
+                  floatingLabelBehavior: widget.premiumPaymentStyle
+                      ? FloatingLabelBehavior.auto
+                      : FloatingLabelBehavior.never,
+                  hintText:
+                      widget.premiumPaymentStyle && widget.label == widget.hint
+                      ? null
+                      : widget.hint,
                   helperText: widget.helper,
                   helperMaxLines: _helperMaxLines,
-                  helperStyle: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.inputTextColor),
-                  hintStyle: AppFonts.semiBold14(context)
-                      .copyWith(color: AppColor.inputTextColor),
+                  helperStyle: AppFonts.regular12(context).copyWith(
+                    color: widget.premiumPaymentStyle
+                        ? paymentMutedColor
+                        : AppColor.inputTextColor,
+                  ),
+                  hintStyle: AppFonts.semiBold14(context).copyWith(
+                    color: widget.premiumPaymentStyle
+                        ? paymentMutedColor
+                        : AppColor.inputTextColor,
+                  ),
+                  labelStyle: AppFonts.medium14(context).copyWith(
+                    color: _isFocused
+                        ? AppColor.primaryColor
+                        : widget.premiumPaymentStyle
+                        ? paymentMutedColor
+                        : AppColor.inputTextColor,
+                  ),
                   prefixIcon: _buildPrefixIcon(),
                   prefixIconConstraints: const BoxConstraints(
                     minWidth: AppSpacing.xxxl,
@@ -184,17 +251,25 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
                   suffixIcon: _buildSuffixIcon(),
                   contentPadding: EdgeInsets.symmetric(
                     horizontal: AppSizes.px18,
-                    vertical: widget.padding ?? AppSpacing.lg,
+                    vertical:
+                        widget.padding ??
+                        (widget.visualFieldHeight == null
+                            ? AppSpacing.lg
+                            : AppSpacing.sm),
                   ),
                   filled: true,
                   fillColor: AppColor.transparent,
                   isDense: false,
                   border: _buildBorder(),
-                  enabledBorder: _buildBorder(color: borderColor),
-                  focusedBorder: _buildBorder(
-                    color: AppColor.greyColor,
-                    width: AppDimensions.fieldBorderWidthActive,
-                  ),
+                  enabledBorder: widget.premiumPaymentStyle
+                      ? InputBorder.none
+                      : _buildBorder(color: borderColor),
+                  focusedBorder: widget.premiumPaymentStyle
+                      ? InputBorder.none
+                      : _buildBorder(
+                          color: AppColor.greyColor,
+                          width: AppDimensions.fieldBorderWidthActive,
+                        ),
                   errorBorder: _buildBorder(color: AppColor.errorColor),
                   focusedErrorBorder: _buildBorder(
                     color: AppColor.errorColor,
@@ -218,7 +293,9 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
   Widget? _buildPrefixIcon() {
     // Set the color on both the glyph and its theme so custom prefix widgets
     // respond to focus along with the field border.
-    final iconColor = AppColor.greyColor;
+    final iconColor = widget.premiumPaymentStyle
+        ? Theme.of(context).colorScheme.onSurfaceVariant
+        : AppColor.greyColor;
     final leading = widget.icon == null
         ? widget.prefixIcon
         : Icon(widget.icon, color: iconColor, size: AppIconSize.field);
@@ -245,7 +322,9 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
         icon: Icon(
           _isObscure ? AppIcons.viewOff : AppIcons.view,
           size: AppIconSize.field,
-          color: AppColor.inputTextColor,
+          color: widget.premiumPaymentStyle
+              ? Theme.of(context).colorScheme.onSurfaceVariant
+              : AppColor.inputTextColor,
         ),
       );
     }

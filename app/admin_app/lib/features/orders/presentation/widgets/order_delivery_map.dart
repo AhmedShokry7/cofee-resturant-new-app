@@ -68,13 +68,21 @@ class OrderDeliveryMap extends StatelessWidget {
                       ],
                     ),
                   OrderDeliveryMarkers(branch: branch, delivery: delivery),
-                  SimpleAttributionWidget(
-                    source: const Text(
-                      'OpenStreetMap contributors',
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: AppFontSizes.size10),
+                  SafeArea(
+                    child: SimpleAttributionLayer(
+                      builder: (_) => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('flutter_map | © '),
+                          const Text(
+                            'OpenStreetMap contributors',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: AppFontSizes.size10),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

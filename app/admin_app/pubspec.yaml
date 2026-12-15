@@ -31,6 +31,7 @@ dependencies:
   flutter_quill: ^11.6.0
   file_picker: ^13.1.0
   archive: ^4.0.7
+  crypto: ^3.0.8
   xml: ^7.0.1
   syncfusion_flutter_xlsio: ^35.1.42
   universal_html: ^2.3.0
@@ -46,6 +47,10 @@ dependencies:
   flutter_colorpicker: ^1.1.0
   github: ^9.4.0
   flutter_treeview: ^1.0.7+1
+  flutter_image_compress: ^2.5.1
+  # Centralized, design-driven loading skeletons derived from real production
+  # layouts. See docs/skeletonizer-migration/IMPLEMENTATION_TRACKER.md.
+  skeletonizer: ^3.0.0
 
 dev_dependencies:
   flutter_test:

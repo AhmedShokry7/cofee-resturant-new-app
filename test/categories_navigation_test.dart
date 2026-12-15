@@ -5,6 +5,9 @@
 // catalogue tab was left on a different category by an earlier visit.
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'support/memory_catalogue_cache.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
@@ -222,7 +225,10 @@ Future<CategoriesCubit> _loadedCubit(
   WidgetTester tester,
   _Catalog catalog,
 ) async {
-  final cubit = CategoriesCubit(repository: catalog);
+  final cubit = CategoriesCubit(
+    repository: catalog,
+    persistentCache: memoryCatalogueCache(),
+  );
   addTearDown(cubit.close);
   cubit.ensureLoaded();
   await cubit.stream.firstWhere((state) => !state.isLoading);

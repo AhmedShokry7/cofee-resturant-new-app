@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin_app/core/image_compression/image_compression_policy.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/services/admin_image_picker.dart';
@@ -226,11 +227,19 @@ class _ImageAssetPickerDialogState extends State<_ImageAssetPickerDialog> {
       return;
     }
 
+    final policy = switch (asset.kind) {
+      VisualEditorImageAssetKind.banner =>
+        ImageCompressionPolicies.marketingBanner,
+      VisualEditorImageAssetKind.category =>
+        ImageCompressionPolicies.category,
+      _ => ImageCompressionPolicies.product,
+    };
     await showDialog<void>(
       context: context,
       builder: (context) => CategoryImageDialog(
         currentImageUrl: asset.imageUrl,
-        onPickPicture: pickAdminImage,
+        compressionPolicy: policy,
+        onPickPicture: () => pickAdminImage(policy: policy),
         onApply: (source) async {
           await widget.repository.replaceImage(asset, source);
           _reload();

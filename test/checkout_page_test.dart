@@ -8,6 +8,9 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
 import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
+import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
+import 'package:new_coffee/features/cart/data/model/cart_line.dart';
+import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/addresses/data/model/address_model.dart';
 import 'package:new_coffee/features/checkout/data/model/delivery_zone_model.dart';
@@ -98,7 +101,7 @@ class _FakeCoupons implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
-    required int expectedCartRevision,
+    required int? expectedCartRevision,
   }) => throw UnimplementedError();
 }
 
@@ -124,6 +127,24 @@ class _FakeOrders implements OrdersRepository {
   Future<void> cancelOrder(String orderId, {String? reason}) async {}
   @override
   Future<List<OrderStatusEvent>> orderHistory(String orderId) async => const [];
+}
+
+class _FailingCartRepository implements CartRepository {
+  int reads = 0;
+
+  @override
+  Future<CartSnapshot?> fetchSnapshot({required String branchId}) async {
+    reads++;
+    throw StateError('isolated server snapshot failure');
+  }
+
+  @override
+  Future<CartSnapshot> replaceSnapshot({
+    required String branchId,
+    required int expectedRevision,
+    required String operationId,
+    required List<CartLine> lines,
+  }) => throw UnimplementedError();
 }
 
 void main() {
@@ -208,4 +229,51 @@ void main() {
       expect(find.text('menu destination'), findsOneWidget);
     },
   );
+
+  testWidgets('checkout retries a failed server cart read, not an empty cart', (
+    tester,
+  ) async {
+    final repository = _FailingCartRepository();
+    final cart = CartCubit(
+      cartRepository: repository,
+      catalogRepository: const MockProductRepository(),
+      userIdProvider: () => 'customer-fixture',
+      branchId: 'branch-fixture',
+    );
+    final checkout = CheckoutCubit(
+      coupons: _FakeCoupons(),
+      addresses: _FakeAddresses(),
+      paymentMethods: _FakePaymentMethods(),
+      deliveryZoneRepository: _FakeDeliveryZones(),
+      orders: _FakeOrders(),
+      branchId: 'branch-fixture',
+    );
+    addTearDown(cart.close);
+    addTearDown(checkout.close);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: cart),
+          BlocProvider.value(value: checkout),
+        ],
+        child: MaterialApp(
+          theme: ThemeClass.light(),
+          home: const CheckoutPage(),
+        ),
+      ),
+    );
+    await cart.settled;
+    await tester.pump();
+
+    expect(find.text(S.cartEmpty), findsNothing);
+    expect(find.text(S.couldNotLoadCart), findsOneWidget);
+    expect(find.text(S.retry), findsOneWidget);
+    expect(find.text(S.proceedToCheckout), findsNothing);
+
+    await tester.tap(find.text(S.retry));
+    await cart.settled;
+    await tester.pump();
+    expect(repository.reads, 2);
+  });
 }

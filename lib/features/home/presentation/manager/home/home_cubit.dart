@@ -11,6 +11,7 @@ import 'package:new_coffee/features/bundles/data/bundle_pricing.dart'
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 import 'package:new_coffee/features/home/data/model/banner_model.dart';
+import 'package:new_coffee/features/home/data/model/home_catalogue_snapshot.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:new_coffee/features/menu/data/repositories/batch_product_repository.dart';
@@ -24,6 +25,8 @@ import 'package:new_coffee/features/menu/data/repositories/supabase_product_repo
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
 import 'package:new_coffee/features/orders/data/repositories/supabase_order_repository.dart';
 import 'package:new_coffee/shared/utils/cache_manager.dart';
+import 'package:new_coffee/shared/utils/persistent_catalogue_cache.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
 
 part 'home_state.dart';
 
@@ -44,16 +47,24 @@ class HomeCubit extends Cubit<HomeState> {
     required this._repository,
     this.branchId,
     BranchCubit? branchCubit,
-  }) : super(const HomeState()) {
+    Future<List<CustomerEventRequest>> Function()? eventRemindersLoader,
+    Duration catalogReadTimeout = const Duration(seconds: 12),
+    PersistentCatalogueCache? persistentCache,
+  }) : _eventRemindersLoader = eventRemindersLoader,
+       _catalogReadTimeout = catalogReadTimeout,
+       _persistentCache = persistentCache ?? PersistentCatalogueCache.shared,
+       super(const HomeState()) {
     if (branchCubit != null) _branchBinding.bind(branchCubit, setBranch);
     load();
   }
 
   final CatalogRepository _repository;
+  final Future<List<CustomerEventRequest>> Function()? _eventRemindersLoader;
+  final Duration _catalogReadTimeout;
+  final PersistentCatalogueCache _persistentCache;
+  CustomerReservationRepository? _reservationRepository;
   late final CustomerBundleRepository _customerBundleRepository =
       CustomerBundleRepository();
-  late final CustomerReservationRepository _customerReservationRepository =
-      CustomerReservationRepository();
   late final SupabaseProductRepository _customerBundleProductRepository =
       SupabaseProductRepository();
   final BranchCubitBinding _branchBinding = BranchCubitBinding();
@@ -64,6 +75,8 @@ class HomeCubit extends Cubit<HomeState> {
   /// setBranch reloaded with the old value and silently did nothing.
   String? branchId;
   int _loadGeneration = 0;
+  Future<void>? _loadInFlight;
+  String? _loadInFlightScope;
   int _personalBundleGeneration = 0;
   Future<void>? _personalBundleInFlight;
   String? _loadedPersonalBundleUserId;
@@ -78,21 +91,52 @@ class HomeCubit extends Cubit<HomeState> {
   /// enough that home never pulls the whole menu.
   static const int recommendationPoolSize = 30;
 
-  Future<void> load({bool forceRefresh = false}) async {
-    final generation = ++_loadGeneration;
-    emit(state.copyWith(isLoading: true, degradedSections: const []));
-    // Customer bundles start with the rest of home, instead of waiting for the
-    // personalized section to appear below the initial loading screen.
-    // Keep this section in the same load cycle, but don't make the entire home
-    // page wait for its independent bundle and product queries to finish.
-    unawaited(loadPersonalBundles(forceRefresh: forceRefresh));
-    final remindersFuture = SupabaseService.isSignedIn
-        ? _customerReservationRepository.listMyUpcomingEventReminders()
-        : Future.value(const <CustomerEventRequest>[]);
+  Future<void> load({bool forceRefresh = false}) {
+    final scope = '${AppLocale.instance.language.code}|${branchId ?? 'base'}';
+    final current = _loadInFlight;
+    if (!forceRefresh && current != null && _loadInFlightScope == scope) {
+      return current;
+    }
+    final request = _loadInternal(forceRefresh: forceRefresh);
+    _loadInFlight = request;
+    _loadInFlightScope = scope;
+    void clearInFlight() {
+      if (identical(_loadInFlight, request)) {
+        _loadInFlight = null;
+        _loadInFlightScope = null;
+      }
+    }
 
+    unawaited(
+      request.then<void>(
+        (_) => clearInFlight(),
+        onError: (error, stack) {
+          clearInFlight();
+        },
+      ),
+    );
+    return request;
+  }
+
+  Future<void> _loadInternal({bool forceRefresh = false}) async {
+    final generation = ++_loadGeneration;
+    final scope = '${AppLocale.instance.language.code}|${branchId ?? 'base'}';
+    final cacheEpoch = _persistentCache.epoch;
+    emit(
+      state.copyWith(
+        isLoading: true,
+        isBannersResolved: forceRefresh && state.banners.isNotEmpty,
+        isCategoriesResolved: forceRefresh && state.categories.isNotEmpty,
+        isFeaturedResolved: forceRefresh && state.popular.isNotEmpty,
+        isBundlesResolved: forceRefresh && state.bundles.isNotEmpty,
+        isProductsResolved: forceRefresh && state.recommendationPool.isNotEmpty,
+        degradedSections: const [],
+      ),
+    );
     // Each section loads independently so one failing source does not blank the
     // whole page. A section that fails keeps its previous value and the page
-    // reports which ones are degraded.
+    // reports which ones are degraded. Attach the handler as soon as the
+    // request starts, before other home sections can yield to the event loop.
     final failures = <String>[];
 
     Future<T> guard<T>(
@@ -103,8 +147,28 @@ class HomeCubit extends Cubit<HomeState> {
       try {
         return await run();
       } catch (error, stackTrace) {
-        failures.add(section);
+        if (!failures.contains(section)) failures.add(section);
         addError(error, stackTrace);
+        if (!isClosed && generation == _loadGeneration) {
+          emit(state.copyWith(degradedSections: List.of(failures)));
+        }
+        return fallback;
+      }
+    }
+
+    Future<T> trackOptional<T>(
+      String name,
+      Future<T> future,
+      T fallback,
+    ) async {
+      try {
+        return await future;
+      } catch (error, stackTrace) {
+        if (!failures.contains(name)) failures.add(name);
+        addError(error, stackTrace);
+        if (!isClosed && generation == _loadGeneration) {
+          emit(state.copyWith(degradedSections: List.of(failures)));
+        }
         return fallback;
       }
     }
@@ -129,9 +193,37 @@ class HomeCubit extends Cubit<HomeState> {
       return fetched;
     }, fallback);
 
+    // Restore the public, non-financial catalogue atomically on cold launch.
+    // Live repository reads still refresh all current prices and availability.
+    if (!forceRefresh && !state.hasLoadedOnce) {
+      final snapshot = await _persistentCache.read<HomeCatalogueSnapshot>(
+        name: 'home_public',
+        scope: scope,
+        decode: HomeCatalogueSnapshot.fromJson,
+      );
+      if (snapshot != null && !isClosed && generation == _loadGeneration) {
+        final cached = snapshot.value;
+        emit(
+          state.copyWith(
+            banners: cached.banners,
+            categories: cached.categories,
+            cachedPresentationProducts: cached.products,
+            cachedPresentationBundles: cached.bundles,
+            hasLoadedOnce: true,
+            isLoading: false,
+            isBannersResolved: cached.banners.isNotEmpty,
+            isCategoriesResolved: cached.categories.isNotEmpty,
+            isFeaturedResolved: false,
+            isBundlesResolved: false,
+            isProductsResolved: false,
+          ),
+        );
+      }
+    }
+
     final cacheBranch = branchId ?? 'base';
 
-    final featuredFuture = section(
+    Future<List<FeaturedProduct>> loadFeatured() => section(
       'featured',
       'home_featured_$cacheBranch',
       () => _repository.getFeatured(
@@ -146,14 +238,13 @@ class HomeCubit extends Cubit<HomeState> {
     final productsFuture = section(
       'products',
       'home_products_$cacheBranch',
-      () => _repository.getProducts(
-        branchId: branchId,
-        limit: recommendationPoolSize,
-      ),
+      () => _repository
+          .getProducts(branchId: branchId, limit: recommendationPoolSize)
+          .timeout(_catalogReadTimeout),
       state.recommendationPool,
     );
     // Banners and categories belong to no branch, so their key stays unscoped.
-    final bannersFuture = section(
+    Future<List<BannerModel>> loadBanners() => section(
       'banners',
       'home_banners_v2',
       _repository.getBanners,
@@ -164,10 +255,31 @@ class HomeCubit extends Cubit<HomeState> {
       // Version the key so an older cached name/UUID order cannot override the
       // catalogue's explicit sort_order after an app upgrade.
       'home_categories_sort_order_v1',
-      _repository.getCategories,
+      () => _repository.getCategories().timeout(_catalogReadTimeout),
       state.categories,
     );
-    final bundlesFuture = section(
+    unawaited(
+      productsFuture.then((products) {
+        if (!isClosed && generation == _loadGeneration) {
+          emit(
+            state.copyWith(
+              recommendationPool: products,
+              isProductsResolved: true,
+            ),
+          );
+        }
+      }),
+    );
+    unawaited(
+      categoriesFuture.then((categories) {
+        if (!isClosed && generation == _loadGeneration) {
+          emit(
+            state.copyWith(categories: categories, isCategoriesResolved: true),
+          );
+        }
+      }),
+    );
+    Future<List<BundleModel>> loadBundles() => section(
       'bundles',
       'home_bundles_$cacheBranch',
       () => _repository.getBundles(branchId: branchId),
@@ -176,7 +288,7 @@ class HomeCubit extends Cubit<HomeState> {
     final userId = SupabaseService.isReady && SupabaseService.isSignedIn
         ? SupabaseService.client.auth.currentUser?.id
         : null;
-    final purchaseSignalsFuture = section<Map<String, int>>(
+    Future<Map<String, int>> loadPurchaseSignals() => section<Map<String, int>>(
       'purchase_signals',
       'home_purchase_signals_${userId ?? 'guest'}_$cacheBranch',
       () async {
@@ -221,107 +333,240 @@ class HomeCubit extends Cubit<HomeState> {
       state.purchaseCategoryCounts,
     );
 
-    // Start every section before waiting. Sequential awaits on cache misses
-    // turned independent requests into a network waterfall.
-    final featured = await featuredFuture;
+    // Product and category reads are the catalog's essential home sections.
+    // Bound both waits so PostgREST connection-pool stalls cannot hold the
+    // customer on skeletons forever. Defer other reads until these have been
+    // published so optional home services cannot compete with catalog reads.
+    if (!state.hasLoadedOnce) {
+      final products = await productsFuture;
+      final categories = await categoriesFuture;
+      if (isClosed || generation != _loadGeneration) return;
+      emit(
+        state.copyWith(
+          categories: categories,
+          recommendationPool: products,
+          purchaseCategoryCounts: state.purchaseCategoryCounts,
+          hasLoadedOnce: true,
+          isLoading: false,
+          isPersonalBundlesLoading: products.isEmpty && categories.isEmpty
+              ? false
+              : state.isPersonalBundlesLoading,
+          isProductsResolved: true,
+          degradedSections: List.of(failures),
+        ),
+      );
+      if (products.isEmpty && categories.isEmpty) {
+        final banners = await trackOptional(
+          'banners',
+          loadBanners().timeout(_catalogReadTimeout),
+          state.banners,
+        );
+        if (!isClosed && generation == _loadGeneration) {
+          emit(state.copyWith(banners: banners, isBannersResolved: true));
+        }
+        return;
+      }
+    }
+
     final products = await productsFuture;
-    final banners = await bannersFuture;
     final categories = await categoriesFuture;
     if (isClosed || generation != _loadGeneration) return;
 
-    // Show the core catalog as soon as it is ready; personal bundles and
-    // reminders continue loading alongside the page.
+    // Publish catalog content before starting recommendation and customer-only
+    // reads. Those reads may enrich this page but cannot hold it behind loading.
+    final current = state;
     emit(
       state.copyWith(
-        banners: banners,
         categories: categories,
-        popular: _toProducts(featured),
+        isCategoriesResolved: true,
         recommendationPool: products,
+        isProductsResolved: true,
         // Purchase history is only used to refine recommendations. Keep it out
         // of the critical path so a slow order-history query cannot hold home
         // content behind the loading state.
         purchaseCategoryCounts: state.purchaseCategoryCounts,
         hasLoadedOnce: true,
-        isLoading:
-            banners.isEmpty &&
-            categories.isEmpty &&
-            featured.isEmpty &&
-            products.isEmpty &&
-            state.personalBundles.isEmpty,
+        isLoading: false,
+        // The empty-catalog path skips the personal bundle request entirely.
+        isPersonalBundlesLoading: current.isPersonalBundlesLoading,
         // A copy: the list is still being filled by the bundle reads below, and
         // a state must not change after it was emitted.
         degradedSections: List.of(failures),
       ),
     );
+    // Even if the essential catalogue is unavailable, resolve public banner
+    // metadata independently. Customer-specific and other optional reads add
+    // no useful content to a confirmed empty Home and should not be started.
+    if (products.isEmpty && categories.isEmpty) {
+      final banners = await trackOptional(
+        'banners',
+        loadBanners().timeout(_catalogReadTimeout),
+        state.banners,
+      );
+      if (!isClosed && generation == _loadGeneration) {
+        emit(state.copyWith(banners: banners, isBannersResolved: true));
+        final current = state;
+        unawaited(
+          _persistentCache.write<HomeCatalogueSnapshot>(
+            name: 'home_public',
+            scope: scope,
+            value: HomeCatalogueSnapshot(
+              banners: current.banners,
+              categories: current.categories,
+              products: [
+                for (final product in current.recommendationPool)
+                  HomeProductPresentation.fromProduct(product),
+              ],
+              bundles: [
+                for (final bundle in current.bundles)
+                  HomeBundlePresentation.fromBundle(bundle),
+              ],
+            ),
+            encode: (value) => value.toJson(),
+            epoch: cacheEpoch,
+          ),
+        );
+      }
+      return;
+    }
 
-    final reminders = await guard(
+    final featuredFuture = trackOptional(
+      'featured',
+      loadFeatured().timeout(_catalogReadTimeout),
+      const <FeaturedProduct>[],
+    );
+    final bannersFuture = trackOptional(
+      'banners',
+      loadBanners().timeout(_catalogReadTimeout),
+      const <BannerModel>[],
+    );
+    final bundlesFuture = trackOptional(
+      'bundles',
+      loadBundles().timeout(_catalogReadTimeout),
+      const <BundleModel>[],
+    );
+    unawaited(loadPersonalBundles(forceRefresh: forceRefresh));
+    final remindersFuture = guard<List<CustomerEventRequest>>(
       'event_reminders',
-      () => remindersFuture,
+      () {
+        final loader = _eventRemindersLoader;
+        if (loader != null) return loader();
+        if (!SupabaseService.isSignedIn) {
+          return Future.value(const <CustomerEventRequest>[]);
+        }
+        final repository = _reservationRepository ??=
+            CustomerReservationRepository();
+        return repository.listMyUpcomingEventReminders();
+      },
       state.eventReminders,
     );
+    final purchaseSignalsFuture = loadPurchaseSignals();
+    void publishCacheSnapshot() {
+      if (isClosed || generation != _loadGeneration) return;
+      final current = state;
+      unawaited(
+        _persistentCache.write<HomeCatalogueSnapshot>(
+          name: 'home_public',
+          scope: scope,
+          value: HomeCatalogueSnapshot(
+            banners: current.banners,
+            categories: current.categories,
+            products: [
+              for (final product in current.recommendationPool)
+                HomeProductPresentation.fromProduct(product),
+            ],
+            bundles: [
+              for (final bundle in current.bundles)
+                HomeBundlePresentation.fromBundle(bundle),
+            ],
+          ),
+          encode: (value) => value.toJson(),
+          epoch: cacheEpoch,
+        ),
+      );
+    }
 
-    final bundles = await bundlesFuture;
-    if (isClosed || generation != _loadGeneration) return;
-
-    // Resolve the products a bundle contains in one query, rather than per
-    // card. This also replaces the old bundleProducts() helper, which read
-    // them out of the Dart menu list.
-    final componentIds = <String>{
-      for (final b in bundles)
-        for (final c in b.components) c.productId,
-    }.toList();
-
-    final productsById = <String, ProductModel>{
-      for (final p in products) p.id: p,
-    };
-
-    // Resolve every bundle component, fetching any that the recommendation
-    // pool did not already include so the before/after prices stay accurate
-    // instead of silently dropping bundles with a discount.
-    final missingComponentIds = componentIds
-        .where((id) => !productsById.containsKey(id))
-        .toList(growable: false);
-    if (missingComponentIds.isNotEmpty) {
-      try {
-        final missingProducts = await getProductsByIds(
-          _repository,
-          missingComponentIds,
-          branchId: branchId,
+    unawaited(
+      featuredFuture.then((featured) {
+        if (isClosed || generation != _loadGeneration) return;
+        emit(
+          state.copyWith(
+            popular: failures.contains('featured')
+                ? state.popular
+                : _toProducts(featured),
+            isFeaturedResolved: true,
+          ),
         );
-        productsById.addAll({
-          for (final product in missingProducts) product.id: product,
-        });
-      } catch (error, stackTrace) {
-        failures.add('bundle_products');
-        addError(error, stackTrace);
-      }
-    }
-    final bundleProducts = <String, ProductModel>{};
-    for (final id in componentIds) {
-      final product = productsById[id];
-      if (product != null) bundleProducts[id] = product;
-    }
-
-    // Resolve ranking signals after the page content is already visible. The
-    // result is cached for the session TTL and updates recommendations once it
-    // arrives.
-    final purchaseCategoryCounts = await purchaseSignalsFuture;
-
-    if (isClosed || generation != _loadGeneration) return;
-    emit(
-      state.copyWith(
-        banners: banners,
-        bundles: bundles,
-        categories: categories,
-        popular: _toProducts(featured),
-        recommendationPool: products,
-        purchaseCategoryCounts: purchaseCategoryCounts,
-        bundleProducts: bundleProducts,
-        eventReminders: reminders,
-        isLoading: false,
-        hasLoadedOnce: true,
-        degradedSections: List.of(failures),
-      ),
+        publishCacheSnapshot();
+      }),
+    );
+    unawaited(
+      bannersFuture.then((banners) {
+        if (isClosed || generation != _loadGeneration) return;
+        emit(state.copyWith(banners: banners, isBannersResolved: true));
+        publishCacheSnapshot();
+      }),
+    );
+    unawaited(
+      bundlesFuture.then((bundles) async {
+        if (isClosed || generation != _loadGeneration) return;
+        emit(
+          state.copyWith(
+            bundles: failures.contains('bundles') ? state.bundles : bundles,
+            isBundlesResolved: true,
+          ),
+        );
+        final componentIds = <String>{
+          for (final bundle in bundles)
+            for (final component in bundle.components) component.productId,
+        }.toList(growable: false);
+        final productsById = <String, ProductModel>{
+          for (final product in products) product.id: product,
+        };
+        final missingIds = componentIds
+            .where((id) => !productsById.containsKey(id))
+            .toList(growable: false);
+        if (missingIds.isNotEmpty) {
+          try {
+            final missing = await getProductsByIds(
+              _repository,
+              missingIds,
+              branchId: branchId,
+            ).timeout(_catalogReadTimeout);
+            productsById.addAll({
+              for (final product in missing) product.id: product,
+            });
+          } catch (error, stackTrace) {
+            if (!failures.contains('bundle_products'))
+              failures.add('bundle_products');
+            addError(error, stackTrace);
+          }
+        }
+        if (isClosed || generation != _loadGeneration) return;
+        emit(
+          state.copyWith(
+            bundleProducts: {
+              for (final id in componentIds)
+                if (productsById[id] case final product?) id: product,
+            },
+          ),
+        );
+        publishCacheSnapshot();
+      }),
+    );
+    unawaited(
+      purchaseSignalsFuture.then((counts) {
+        if (!isClosed && generation == _loadGeneration) {
+          emit(state.copyWith(purchaseCategoryCounts: counts));
+        }
+      }),
+    );
+    unawaited(
+      remindersFuture.then((reminders) {
+        if (!isClosed && generation == _loadGeneration) {
+          emit(state.copyWith(eventReminders: reminders));
+        }
+      }),
     );
   }
 

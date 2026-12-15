@@ -1,7 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
+import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/customer_reservations/data/model/customer_reservation.dart';
 import 'package:new_coffee/features/customer_reservations/data/model/customer_event_request.dart';
 
@@ -114,14 +115,24 @@ class CustomerReservationRepository {
   }
 
   Future<List<CustomerEventRequest>> listMyUpcomingEventReminders() async {
-    final result = await _db.rpc('list_my_event_reminders');
-    return (result as List? ?? const [])
-        .whereType<Map>()
-        .map(
-          (row) =>
-              CustomerEventRequest.fromJson(Map<String, dynamic>.from(row)),
-        )
-        .toList(growable: false);
+    try {
+      final result = await _db.rpc('list_my_event_reminders');
+      return (result as List? ?? const [])
+          .whereType<Map>()
+          .map(
+            (row) =>
+                CustomerEventRequest.fromJson(Map<String, dynamic>.from(row)),
+          )
+          .toList(growable: false);
+    } catch (error) {
+      // Event reminders are an optional home section. A missing RPC during a
+      // backend rollout must not escape the home loader and close the app.
+      SafeDiagnostics.recordFailure(
+        operation: 'customer_event_reminders.list',
+        error: error,
+      );
+      return const <CustomerEventRequest>[];
+    }
   }
 
   Future<bool> cancelEventRequest(String id) async =>

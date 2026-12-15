@@ -1,6 +1,8 @@
 import {
   amountInMinorUnits,
+  assertMoyasarEntryAllowed,
   env,
+  eligibleMoyasarMethods,
   firstRecord,
   getUserFromRequest,
   isRecord,
@@ -22,23 +24,8 @@ const json = (body: unknown, status = 200) =>
     headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
   });
 
-const SUPPORTED_METHODS = new Set([
-  "card",
-  "mada",
-  "stc_pay",
-  "apple_pay",
-  "samsung_pay",
-]);
-
 export function serverEnabledPaymentMethods(): Set<string> {
-  const configured = Deno.env.get("MOYASAR_ENABLED_PAYMENT_METHODS");
-  const values = configured === undefined
-    ? ["card", "mada"]
-    : configured.split(",");
-  return new Set(
-    values.map((value) => value.trim().toLowerCase())
-      .filter((value) => SUPPORTED_METHODS.has(value)),
-  );
+  return eligibleMoyasarMethods();
 }
 
 export async function handleRequest(req: Request): Promise<Response> {
@@ -102,7 +89,8 @@ export async function handleRequest(req: Request): Promise<Response> {
     const couponCode = String(checkout.coupon_code ?? "").trim();
     const scheduledPickupAt = String(checkout.scheduled_pickup_at ?? "").trim();
     const subscriptionRunId = String(checkout.subscription_run_id ?? "").trim();
-    const cartRevision = Number(checkout.cart_revision);
+    const cartRevision = typeof checkout.cart_revision === "number"
+      ? checkout.cart_revision : NaN;
     if (
       !/^[0-9a-f-]{36}$/i.test(branchId) || !Array.isArray(lines) ||
       lines.length === 0 || lines.length > 100 || !idempotencyKey ||
@@ -125,6 +113,18 @@ export async function handleRequest(req: Request): Promise<Response> {
     ) {
       return json({ error: "Delivery details are incomplete" }, 400);
     }
+    const methods = await serviceFetch(
+      `/payment_methods?select=id,code,is_online,is_active,requires_saved_card&code=eq.${
+        encodeURIComponent(paymentMethodCode)
+      }&limit=1`,
+    );
+    const method = firstRecord(methods);
+    if (!method?.is_active || !method?.is_online) {
+      return json({ error: "Payment method is unavailable" }, 409);
+    }
+    if (method.requires_saved_card === true) {
+      return json({ error: "Payment method requires a saved card" }, 409);
+    }
     const quoteRows = await userRpc(req, "quote_checkout", {
       p_branch_id: branchId,
       p_lines: lines,
@@ -136,18 +136,15 @@ export async function handleRequest(req: Request): Promise<Response> {
     });
     const quote = firstRecord(quoteRows);
     if (!quote) return json({ error: "Checkout quote unavailable" }, 409);
-    const quotedCartRevision = Number(quote.cart_revision);
-    if (!Number.isSafeInteger(quotedCartRevision) || quotedCartRevision < 0) {
+    const quotedCartRevision = typeof quote.cart_revision === "number"
+      ? quote.cart_revision : NaN;
+    if (!Number.isSafeInteger(quotedCartRevision) || quotedCartRevision < cartRevision) {
       return json({ error: "Checkout cart revision unavailable" }, 409);
     }
-    const methods = await serviceFetch(
-      `/payment_methods?select=id,code,is_online,is_active&code=eq.${
-        encodeURIComponent(paymentMethodCode)
-      }&limit=1`,
-    );
-    const method = firstRecord(methods);
-    if (!method?.is_active || !method?.is_online) {
-      return json({ error: "Payment method is unavailable" }, 409);
+    try { await assertMoyasarEntryAllowed(); } catch (error) {
+      return error instanceof Error && error.name === "MoyasarPaymentsSuspended"
+        ? json({ error: "New electronic payments are temporarily suspended" }, 409)
+        : json({ error: "Payment availability cannot be verified" }, 503);
     }
     amount = quote.grand_total;
     currency = String(quote.currency_code ?? "SAR").toUpperCase();
@@ -263,6 +260,9 @@ export async function handleRequest(req: Request): Promise<Response> {
   const methodRows = await serviceFetch(
     "/payment_methods?select=id,is_active,is_online&code=eq.card&limit=1",
   );
+  if (!enabledPaymentMethods.has("card")) {
+    return json({ error: "Card payment method is not enabled for this environment" }, 409);
+  }
   const cardMethod = firstRecord(methodRows);
   if (!cardMethod?.is_active || !cardMethod?.is_online) {
     return json({ error: "Card payment method is unavailable" }, 409);
@@ -274,6 +274,11 @@ export async function handleRequest(req: Request): Promise<Response> {
 
   // The target row is locked while the durable provider ID is allocated.
   // Repeated requests from any device receive the same unresolved attempt.
+  try { await assertMoyasarEntryAllowed(); } catch (error) {
+    return error instanceof Error && error.name === "MoyasarPaymentsSuspended"
+      ? json({ error: "New electronic payments are temporarily suspended" }, 409)
+      : json({ error: "Payment availability cannot be verified" }, 503);
+  }
   const reserved = await serviceFetch("/rpc/reserve_moyasar_target_attempt", {
     method: "POST",
     body: JSON.stringify({

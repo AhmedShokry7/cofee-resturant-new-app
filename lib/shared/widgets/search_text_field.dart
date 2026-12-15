@@ -42,6 +42,7 @@ class SearchTextField extends StatelessWidget {
       borderSide: BorderSide.none,
     );
     return TextField(
+      spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
       controller: controller,
       onChanged: onChanged,
       readOnly: readOnly,

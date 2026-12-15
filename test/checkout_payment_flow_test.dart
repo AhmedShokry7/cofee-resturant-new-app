@@ -22,6 +22,7 @@ import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 
 import 'support/mock_product_repository.dart';
+import 'cart_sync_race_test.dart' show RecordingCartRepository;
 
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
@@ -291,7 +292,7 @@ class _FakeCoupons implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
-    required int expectedCartRevision,
+    required int? expectedCartRevision,
   }) => throw UnimplementedError();
 }
 
@@ -407,12 +408,14 @@ void main() {
       final moyasar = _FakeMoyasar(verified: verified);
       final orders = _FakeOrdersWithQuote();
       final cart = CartCubit(
-        cartRepository: const LocalCartRepository(),
+        cartRepository: RecordingCartRepository(),
+        serverWritesEnabled: true,
         catalogRepository: MockProductRepository(),
         branchId: 'branch-1',
         userIdProvider: () => 'user-1',
       );
       final checkout = CheckoutCubit(
+        cartCubit: cart,
         coupons: _FakeCoupons(),
         addresses: _FakeAddresses(),
         paymentMethods: _FakePaymentMethods(),
@@ -538,14 +541,14 @@ void main() {
 
       tree.checkout.selectPaymentMethod(
         const PaymentMethodModel(
-          id: 'apple-1',
-          label: 'Apple Pay',
-          code: 'apple_pay',
-          isOnline: true,
+          id: 'cash-1',
+          label: 'Cash',
+          code: 'cash',
         ),
       );
       await tester.pumpAndSettle();
 
+      expect(tree.checkout.state.selectedPaymentMethod?.code, 'cash');
       expect(tree.checkout.state.selectedSavedCard, isNull);
     });
   });

@@ -28,7 +28,17 @@ typedef StartupTarget = ({
 ///
 /// Every step is guarded: none of them may stop the app from starting, because
 /// each answers for a service the customer may not need in this session.
-Future<StartupTarget> bootstrapApp() async {
+///
+/// [lastKnownDesign] lets the caller share the single local design read it
+/// already started, so the cache is not decoded twice during startup.
+Future<StartupTarget> bootstrapApp({
+  Future<PublishedDesign?>? lastKnownDesign,
+}) async {
+  // The reachability probe is a network round trip that only needs the
+  // configured URL, so it runs alongside the local reads below instead of
+  // waiting for them. Supabase.initialize still waits for its answer.
+  final reachable = isSupabaseReachable(AppConfig.supabaseUrl);
+
   installErrorLogging();
 
   // Locale first: everything else renders through it.
@@ -38,7 +48,8 @@ Future<StartupTarget> bootstrapApp() async {
   // الافتتاحية من أول إطار فلا تتبدل إعداداتها عند وصول القراءة.
   PublishedDesign? initialDesign;
   await runGuarded('Design.lastKnown', () async {
-    initialDesign = await SupabaseDesignRepository().lastKnown();
+    initialDesign = await (lastKnownDesign ??
+        SupabaseDesignRepository().lastKnown());
   });
 
   // Supabase.initialize may restore an expired session and wait on token
@@ -49,7 +60,7 @@ Future<StartupTarget> bootstrapApp() async {
     // Supabase.initialize can create a client while its persisted auth session
     // is still failing in the background. Check reachability first so an
     // offline device does not mistake that client for a usable backend.
-    if (!await isSupabaseReachable(AppConfig.supabaseUrl)) return;
+    if (!await reachable) return;
     final client = await SupabaseService.init().timeout(
       const Duration(seconds: 8),
     );

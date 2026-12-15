@@ -11,13 +11,16 @@ import 'package:admin_app/features/auth/presentation/models/invitation_link.dart
 import 'package:admin_app/features/staff/data/models/admin_staff.dart';
 import 'package:admin_app/features/staff/domain/entities/staff_edit_outcome.dart';
 import 'package:admin_app/features/staff/domain/entities/staff_invite_outcome.dart';
+import 'package:admin_app/features/staff/domain/entities/admin_staff_page.dart';
 import 'package:admin_app/features/staff/domain/repositories/staff_repository.dart';
+import 'package:admin_app/features/staff/presentation/models/staff_filter.dart';
 
 /// The staff accounts of the dashboard and the writing done on them.
 class AdminStaffRepository implements StaffRepository {
   AdminStaffRepository([this._client]);
 
   final SupabaseClient? _client;
+  bool? _directoryRpcAvailable;
 
   SupabaseClient get _supabase => _client ?? SupabaseService.client;
 
@@ -40,6 +43,86 @@ class AdminStaffRepository implements StaffRepository {
     }
     return const <AdminStaffMember>[];
   }
+
+  @override
+  Future<AdminStaffPage> loadStaffPage({
+    required String search,
+    required String status,
+    required List<String> roleCodes,
+    required List<String> permissionCodes,
+    required List<String> statusCodes,
+    required int limit,
+    required int offset,
+  }) async {
+    if (_directoryRpcAvailable == false) {
+      return _loadLegacyStaffPage(
+        search: search,
+        status: status,
+        limit: limit,
+        offset: offset,
+      );
+    }
+    try {
+      final response = await AdminAvatarLinks.signTree(
+        await _supabase.rpc(
+          'admin_staff_directory',
+          params: {
+            'p_search': search.trim().isEmpty ? null : search.trim(),
+            'p_status': status,
+            'p_role_codes': roleCodes,
+            'p_permission_codes': permissionCodes,
+            'p_status_codes': statusCodes,
+            'p_limit': limit.clamp(1, 100),
+            'p_offset': offset < 0 ? 0 : offset,
+          },
+        ),
+        client: _supabase,
+      );
+      return response is Map
+          ? AdminStaffPage.fromJson(Map<String, dynamic>.from(response))
+          : const AdminStaffPage();
+    } on PostgrestException catch (error) {
+      if (!_isMissingDirectoryRpc(error)) rethrow;
+      _directoryRpcAvailable = false;
+      return _loadLegacyStaffPage(
+        search: search,
+        status: status,
+        limit: limit,
+        offset: offset,
+      );
+    }
+  }
+
+  Future<AdminStaffPage> _loadLegacyStaffPage({
+    required String search,
+    required String status,
+    required int limit,
+    required int offset,
+  }) async {
+    final allRows = await loadStaff();
+    final rows = filterStaff(
+      allRows,
+      search: search,
+      filter: StaffFilter.values.firstWhere(
+        (value) => value.name == status,
+        orElse: () => StaffFilter.all,
+      ),
+    );
+    return AdminStaffPage(
+      rows: rows.skip(offset).take(limit.clamp(1, 100)).toList(growable: false),
+      total: rows.length,
+      activeCount: allRows.where((m) => m.status == 'active').length,
+      invitedCount: allRows.where((m) => m.status == 'invited').length,
+      suspendedCount: allRows.where((m) => m.status == 'suspended').length,
+    );
+  }
+
+  bool _isMissingDirectoryRpc(PostgrestException error) =>
+      error.code == '42883' ||
+      error.code == 'PGRST202' ||
+      error.code == '40414' ||
+      (error.message.contains('Could not find the function') &&
+          error.message.contains('admin_staff_directory'));
 
   @override
   Future<List<Map<String, dynamic>>> loadPermissions() async {

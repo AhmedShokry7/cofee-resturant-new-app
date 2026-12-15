@@ -8,7 +8,8 @@ param(
   # require the demo catalogue to stay empty. Opt in only for explicit seed
   # behavior checks.
   [bool]$IncludeSeed = $false,
-  [bool]$CapturedHostedStateFixture = $false
+  [bool]$CapturedHostedStateFixture = $false,
+  [string]$BehaviorTestFilter = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -117,7 +118,8 @@ function Invoke-Script([string]$File, [string]$Label, [bool]$SingleTransaction =
   if ($code -ne 0) {
     $script:failures++
     Add-Line "FAIL $Label"
-    $out | Select-Object -First 12 | ForEach-Object { Add-Line "     $_" }
+    $out | Select-Object -First 40 | ForEach-Object { Add-Line "     $_" }
+    if ($out.Count -gt 40) { $out | Select-Object -Last 12 | ForEach-Object { Add-Line "     $_" } }
   } else {
     Add-Line "ok   $Label"
   }
@@ -247,6 +249,9 @@ try {
     }
   }
   $testFiles = @(
+    'admin_moyasar_control_status_test.sql',
+    'admin_moyasar_operational_controls_test.sql',
+    'bank_reconciliation_test.sql',
     'account_deletion_legacy_claim_backfill_test.sql',
     'account_deletion_claim_lease_test.sql',
     'customer_rpc_execute_privileges_test.sql',
@@ -270,10 +275,15 @@ try {
     'customer_websites_admin_read_test.sql',
     'assistant_memory_privacy_runtime_test.sql',
     'trigger_function_grants_test.sql',
+    'moyasar_card_method_eligibility_test.sql',
     'moyasar_checkout_finalization_test.sql',
+    'moyasar_refund_allocation_test.sql',
+    'moyasar_dispatch_contract_test.sql',
+    'moyasar_refund_review_test.sql',
     'moyasar_checkout_refund_claim_test.sql',
     'moyasar_target_finalization_recovery_test.sql',
     'moyasar_partial_refund_authorization_test.sql',
+    'moyasar_worker_tickets_test.sql',
     'moyasar_settlement_reconciliation_test.sql',
     'customer_staff_separation_test.sql',
     'admin_ai_execution_receipt_test.sql',
@@ -283,6 +293,7 @@ try {
     'replay_catchup_test.sql',
     'admin_customer_details_guard_test.sql',
     'admin_customer_details_order_context_test.sql',
+    'admin_directory_pagination_test.sql',
     'admin_provisioning_test.sql',
     'admin_scope_and_write_guards_test.sql',
     'revenue_target_direct_write_policy_test.sql',
@@ -299,6 +310,10 @@ try {
     'customer_bundle_atomic_mutations_test.sql',
     'cancel_order_test.sql'
   )
+  if ($BehaviorTestFilter) {
+    $testFiles = @($testFiles | Where-Object { $_ -match $BehaviorTestFilter })
+    Add-Line "Focused behavior filter: $BehaviorTestFilter ($($testFiles.Count) test(s))"
+  }
   foreach ($testFile in $testFiles) {
     $testPath = Join-Path $repo "supabase\tests\$testFile"
     if (-not (Test-Path -LiteralPath $testPath -PathType Leaf)) {
@@ -433,6 +448,23 @@ try {
     $out | ForEach-Object { Add-Line "     $_" }
   }
 
+  $suspensionConcurrencyFailed = $false
+  try {
+    $out = & (Join-Path $PSScriptRoot 'moyasar_suspension_concurrency_test.ps1') -PgBin $PgBin -WorkDir $WorkDir -Port $Port 2>&1
+    if (-not $?) { $suspensionConcurrencyFailed = $true }
+  } catch {
+    $suspensionConcurrencyFailed = $true
+    $out = @($_.Exception.Message)
+  }
+  if ($suspensionConcurrencyFailed) {
+    $failures++
+    Add-Line "FAIL Moyasar suspension and reservation concurrency behavior"
+    $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
+  } else {
+    Add-Line "ok   Moyasar suspension and reservation concurrency behavior"
+    $out | ForEach-Object { Add-Line "     $_" }
+  }
+
   $accountDeletionConcurrencyFailed = $false
   try {
     $out = & (Join-Path $PSScriptRoot 'account_deletion_claim_concurrency_test.ps1') -PgBin $PgBin -WorkDir $WorkDir -Port $Port 2>&1
@@ -449,6 +481,74 @@ try {
     Add-Line "ok   account deletion claim concurrency behavior"
     $out | ForEach-Object { Add-Line "     $_" }
   }
+
+  $refundAllocationConcurrencyFailed = $false
+  try {
+    $out = & (Join-Path $PSScriptRoot 'refund_allocation_concurrency_test.ps1') -PgBin $PgBin -WorkDir $WorkDir -Port $Port 2>&1
+    if (-not $?) { $refundAllocationConcurrencyFailed = $true }
+  } catch {
+    $refundAllocationConcurrencyFailed = $true
+    $out = @($_.Exception.Message)
+  }
+  if ($refundAllocationConcurrencyFailed) {
+    $failures++
+    Add-Line 'FAIL Moyasar refund allocation concurrency behavior'
+    $out | Select-Object -Last 24 | ForEach-Object { Add-Line "     $_" }
+  } else {
+    Add-Line 'ok   Moyasar refund allocation concurrency behavior'
+    $out | ForEach-Object { Add-Line "     $_" }
+  }
+
+  $controlState = (& $psql -At -v ON_ERROR_STOP=1 -d postgres -c "select (select suspended::text from payments.moyasar_payment_control where singleton)||':'||(select count(*)::text from payments.moyasar_payment_control_audit)||':'||(select count(*)::text from payments.moyasar_webhook_receipts)||':'||(select count(*)::text from payments.moyasar_worker_runs)")
+  Add-Line "rollback-preflight/control-state $($controlState.Trim())"
+
+  $refundAllocationRollbackFailed = $false
+  try {
+    $rollback = Join-Path $repo 'supabase\rollback\20261215013000_moyasar_refund_allocation.sql'
+    if (-not (Invoke-Script $rollback 'rollback/moyasar_refund_allocation' -SingleTransaction $true)) {
+      $refundAllocationRollbackFailed = $true
+    } else {
+      $proof = (& $psql -At -v ON_ERROR_STOP=1 -d postgres -c "select (to_regprocedure('public.admin_moyasar_refund_preview(uuid)') is null and to_regprocedure('public.admin_apply_moyasar_refund_effects(uuid)') is null)::text||':'||(not exists(select from information_schema.tables where table_schema='payments' and table_name in ('moyasar_order_refund_snapshots','refund_allocation_policies','refund_allocation_plans','refund_allocation_units','refund_allocation_audit','refund_financial_adjustments','refund_allocation_inventory_effects','refund_allocation_loyalty_effects','refund_allocation_effects')))::text||':'||(not exists(select from pg_trigger where tgname in ('tr_aa_moyasar_refund_snapshot','tr_capture_moyasar_refund_snapshot','tr_sync_refund_allocation_review','tr_sync_refund_allocation_result')))::text")
+      if ($LASTEXITCODE -ne 0 -or $proof.Trim() -ne 'true:true:true') { throw "refund allocation rollback containment proof failed: $proof" }
+      Add-Line 'ok   Refund allocation rollback removed only local allocation schema and triggers'
+    }
+  } catch {
+    $refundAllocationRollbackFailed = $true
+    Add-Line "FAIL refund allocation rollback: $($_.Exception.Message)"
+  }
+  if ($refundAllocationRollbackFailed) { $failures++ }
+
+  $bankRollbackFailed = $false
+  try {
+    $rollback = Join-Path $repo 'supabase\rollback\20261215001500_payment_bank_reconciliation.sql'
+    if (-not (Invoke-Script $rollback 'rollback/payment_bank_reconciliation' -SingleTransaction $true)) {
+      $bankRollbackFailed = $true
+    } else {
+      $proof = (& $psql -At -v ON_ERROR_STOP=1 -d postgres -c "select (to_regprocedure('public.admin_import_bank_statement(text,text,text,jsonb)') is null)::text||':'||(not exists(select from information_schema.tables where table_schema='payments' and table_name like 'bank_reconciliation_%'))::text||':'||(not exists(select from information_schema.tables where table_schema='payments' and table_name like 'bank_statement_%'))::text")
+      if ($LASTEXITCODE -ne 0 -or $proof.Trim() -ne 'true:true:true') { throw "bank rollback containment proof failed: $proof" }
+      Add-Line 'ok   Bank reconciliation rollback removed only the local feature schema; existing settlement records remain'
+    }
+  } catch {
+    $bankRollbackFailed = $true
+    Add-Line "FAIL bank reconciliation rollback: $($_.Exception.Message)"
+  }
+  if ($bankRollbackFailed) { $failures++ }
+
+  $controlRollbackFailed = $false
+  try {
+    $rollback = Join-Path $repo 'supabase\rollback\20261214201934_admin_moyasar_operational_controls.sql'
+    if (-not (Invoke-Script $rollback 'rollback/admin_moyasar_operational_controls' -SingleTransaction $true)) {
+      $controlRollbackFailed = $true
+    } else {
+      $proof = (& $psql -At -v ON_ERROR_STOP=1 -d postgres -c "select (to_regprocedure('public.admin_moyasar_control_status_v2()') is null)::text||':'||(to_regprocedure('public.admin_moyasar_worker_health()') is null)::text||':'||(to_regprocedure('payments.guard_moyasar_payment_entry()') is null)::text||':'||(not exists(select from information_schema.tables where table_schema='payments' and table_name='moyasar_payment_control'))::text||':'||(not exists(select from cron.job where jobname in ('moyasar-webhook-receipt-retention','moyasar-worker-telemetry-retention')))::text||':'||(to_regprocedure('public.admin_moyasar_control_status()') is not null)::text")
+      if ($LASTEXITCODE -ne 0 -or $proof.Trim() -ne 'true:true:true:true:true:true') { throw "rollback containment proof failed: $proof" }
+      Add-Line 'ok   Control Center rollback removed only its new functions, tables, triggers and cron jobs; baseline payment status remains'
+    }
+  } catch {
+    $controlRollbackFailed = $true
+    Add-Line "FAIL Control Center migration rollback: $($_.Exception.Message)"
+  }
+  if ($controlRollbackFailed) { $failures++ }
 
   Add-Line ""
   Add-Line "Failures: $failures"

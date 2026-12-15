@@ -189,6 +189,24 @@ void main() {
       expect(items.first.relatedProductIds, <String>['p2']);
     });
 
+    test('keeps allergen information through the enrichment copies', () async {
+      // Allergens are safety information. The gallery and branch-price copies
+      // must not drop them, or the detail page would show no allergens for a
+      // product whose row names them.
+      final rows = productRows();
+      rows[0]['allergens'] = <String>['milk', 'nuts'];
+      final catalog = _Catalog(
+        products: rows,
+        images: imageRows(),
+        pricing: pricingRows(),
+      );
+
+      final items = await catalog.repository().getProducts(branchId: branch);
+
+      expect(items.first.allergens, <String>['milk', 'nuts']);
+      expect(items.last.allergens, isEmpty);
+    });
+
     test('binds every image to the product it belongs to', () async {
       final catalog = _Catalog(
         products: productRows(),
@@ -330,7 +348,8 @@ void main() {
       );
       // The failure must be reported once, not twice: an unhandled sibling
       // rejection would surface as a second, stray asynchronous error.
-      expect(catalog.totalRequests, 3);
+      // Four initial reads plus one bounded retry for each failed safe read.
+      expect(catalog.totalRequests, 6);
     });
 
     test('has the image and the branch price request in flight together', () async {
@@ -663,6 +682,142 @@ void main() {
     );
   });
 
+  group('option links paging', () {
+    test('getOptionsByProduct reads every binding past the first page', () async {
+      // 2,500 bindings, one group each: the read must page through all three
+      // pages. The last product sits beyond the first 2,000 rows, which the
+      // old fixed limit dropped.
+      final links = <Map<String, dynamic>>[
+        for (var i = 0; i < 2500; i++)
+          <String, dynamic>{
+            'product_id': 'p$i',
+            'group_id': 'g1',
+            'sort_order': 0,
+            'is_required': true,
+          },
+      ];
+      final catalog = _Catalog(
+        links: links,
+        optionGroups: <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'g1',
+            'code': 'size',
+            'name_ar': 'الحجم',
+            'name_en': 'Size',
+            'selection_type': 'single',
+            'min_select': 1,
+            'max_select': 1,
+            'is_required': true,
+            'sort_order': 0,
+            'is_active': true,
+          },
+        ],
+      );
+
+      // Empty means the repository needs the entire small option binding
+      // relation, which deliberately exercises the unfiltered pagination path.
+      final byProduct = await catalog.repository().getOptionsByProduct(
+        const [],
+      );
+
+      expect(
+        catalog.linkRequests,
+        3,
+        reason: 'pages of 1,000 until a short one',
+      );
+      expect(byProduct.length, 2500);
+      expect(byProduct['p2499']!.single.id, 'g1');
+    });
+
+    test('bounds product ID filters sent to PostgREST', () async {
+      final catalog = _Catalog();
+      await catalog.repository().getOptionsByProduct([
+        for (var i = 0; i < 250; i++) 'p$i',
+      ]);
+
+      expect(catalog.linkRequests, 7);
+      for (final request in catalog.requests.where(
+        (uri) => uri.path.endsWith('/product_option_groups_effective'),
+      )) {
+        final filter = request.queryParameters['product_id']!;
+        final ids = filter
+            .substring('in.('.length, filter.length - 1)
+            .split(',');
+        expect(ids.length, lessThanOrEqualTo(40));
+      }
+    });
+  });
+
+  group('bounded catalogue ID reads', () {
+    test('getByIds splits GET RPC query arrays into bounded batches', () async {
+      final catalog = _Catalog();
+      final result = await catalog.repository().getByIds([
+        for (var i = 0; i < 89; i++) 'p$i',
+      ], branchId: branch);
+
+      final requests = catalog.requests
+          .where((uri) => uri.path.endsWith('/rpc/catalog_products_by_ids'))
+          .toList();
+      expect(result, isEmpty);
+      expect(requests, hasLength(3));
+      final batchLengths = requests.map((uri) {
+        final encoded = uri.queryParameters['p_product_ids']!;
+        return encoded.substring(1, encoded.length - 1).split(',').length;
+      }).toList();
+      expect(batchLengths, <int>[40, 40, 9]);
+    });
+
+    test('caps concurrent filtered catalogue reads across helpers', () async {
+      var inFlight = 0;
+      var maximumInFlight = 0;
+      Future<void> occupySlot() async {
+        inFlight++;
+        if (inFlight > maximumInFlight) maximumInFlight = inFlight;
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+        inFlight--;
+      }
+
+      final catalog = _Catalog(
+        hooks: {
+          'product_option_groups_effective': occupySlot,
+          'product_option_value_pricing': occupySlot,
+        },
+      );
+      await catalog.repository().getOptionsByProduct([
+        for (var i = 0; i < 250; i++) 'p$i',
+      ]);
+
+      expect(maximumInFlight, 3);
+    });
+
+    test(
+      'global ID read slots cover simultaneous repository instances',
+      () async {
+        var inFlight = 0;
+        var maximumInFlight = 0;
+        Future<void> occupySlot() async {
+          inFlight++;
+          if (inFlight > maximumInFlight) maximumInFlight = inFlight;
+          await Future<void>.delayed(const Duration(milliseconds: 3));
+          inFlight--;
+        }
+
+        final hooks = <String, Future<void> Function()>{
+          'product_option_groups_effective': occupySlot,
+          'product_option_value_pricing': occupySlot,
+        };
+        final first = _Catalog(hooks: hooks).repository();
+        final second = _Catalog(hooks: hooks).repository();
+        await Future.wait([
+          first.getOptionsByProduct([for (var i = 0; i < 250; i++) 'a$i']),
+          second.getOptionsByProduct([for (var i = 0; i < 250; i++) 'b$i']),
+        ]);
+
+        expect(maximumInFlight, lessThanOrEqualTo(3));
+      },
+    );
+  });
+
   group('option value pricing override (229)', () {
     final sizeGroup = <Map<String, dynamic>>[
       <String, dynamic>{
@@ -705,11 +860,7 @@ void main() {
       },
     ];
     final singleLink = <Map<String, dynamic>>[
-      <String, dynamic>{
-        'group_id': 'g1',
-        'sort_order': 0,
-        'is_required': true,
-      },
+      <String, dynamic>{'group_id': 'g1', 'sort_order': 0, 'is_required': true},
     ];
 
     test('getWithOptions resolves the value to the override it carries', () async {
@@ -757,29 +908,34 @@ void main() {
       );
     });
 
-    test('getWithOptions keeps the group default when no override exists', () async {
-      final catalog = _Catalog(
-        products: productRows(),
-        images: imageRows(),
-        links: singleLink,
-        optionGroups: sizeGroup,
-        optionValues: sizeValues,
-      );
+    test(
+      'getWithOptions keeps the group default when no override exists',
+      () async {
+        final catalog = _Catalog(
+          products: productRows(),
+          images: imageRows(),
+          links: singleLink,
+          optionGroups: sizeGroup,
+          optionValues: sizeValues,
+        );
 
-      final loaded = await catalog.repository().getWithOptions('p1');
-      final large = loaded!.groups.single.values.firstWhere((v) => v.id == 'v2');
+        final loaded = await catalog.repository().getWithOptions('p1');
+        final large = loaded!.groups.single.values.firstWhere(
+          (v) => v.id == 'v2',
+        );
 
-      expect(
-        large.priceDelta,
-        4,
-        reason: 'an absent override leaves the value default untouched',
-      );
-      expect(
-        catalog.optionPricingRequests,
-        1,
-        reason: 'the product is still read, it just comes back empty',
-      );
-    });
+        expect(
+          large.priceDelta,
+          4,
+          reason: 'an absent override leaves the value default untouched',
+        );
+        expect(
+          catalog.optionPricingRequests,
+          1,
+          reason: 'the product is still read, it just comes back empty',
+        );
+      },
+    );
 
     test(
       'getOptionsByProduct resolves each product from one pricing query',
@@ -917,9 +1073,9 @@ class _Catalog {
       requests.where((u) => u.path.endsWith('/option_groups')).length;
   int get optionValueRequests =>
       requests.where((u) => u.path.endsWith('/option_values')).length;
-  int get optionPricingRequests =>
-      requests.where((u) => u.path.endsWith('/product_option_value_pricing'))
-          .length;
+  int get optionPricingRequests => requests
+      .where((u) => u.path.endsWith('/product_option_value_pricing'))
+      .length;
   int get totalRequests => requests.length;
 
   Uri? requestEndingWith(String suffix) {
@@ -966,7 +1122,12 @@ class _Catalog {
       return _response(request, jsonEncode(products), 200);
     }
     if (url.path.endsWith('/product_option_groups_effective')) {
-      return _response(request, jsonEncode(links), 200);
+      // PostgREST answers one page at a time: honour offset and limit the way
+      // the server does, so a read that stops early is visibly incomplete.
+      final offset = int.parse(url.queryParameters['offset'] ?? '0');
+      final limit = int.parse(url.queryParameters['limit'] ?? '1000');
+      final page = links.skip(offset).take(limit).toList();
+      return _response(request, jsonEncode(page), 200);
     }
     if (url.path.endsWith('/option_groups')) {
       return _response(request, jsonEncode(optionGroups), 200);

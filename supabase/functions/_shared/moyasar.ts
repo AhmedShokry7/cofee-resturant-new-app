@@ -30,6 +30,52 @@ export function moyasarSecretKey(): string {
   return key;
 }
 
+const SUPPORTED_MOYASAR_METHODS = new Set([
+  "card",
+  "mada",
+  "stc_pay",
+  "apple_pay",
+  "samsung_pay",
+]);
+
+export function serverEnabledMoyasarMethods(): Set<string> {
+  const configured = Deno.env.get("MOYASAR_ENABLED_PAYMENT_METHODS");
+  const values = configured === undefined ? ["card", "mada"] : configured.split(",");
+  return new Set(values.map((value) => value.trim().toLowerCase()).filter((value) => SUPPORTED_MOYASAR_METHODS.has(value)));
+}
+
+export function merchantVerifiedMoyasarMethods(): Set<string> {
+  const configured = Deno.env.get("MOYASAR_MERCHANT_VERIFIED_METHODS") ?? "";
+  return new Set(configured.split(",").map((value) => value.trim().toLowerCase())
+    .filter((value) => SUPPORTED_MOYASAR_METHODS.has(value)));
+}
+
+export function eligibleMoyasarMethods(): Set<string> {
+  const configured = serverEnabledMoyasarMethods();
+  const verified = merchantVerifiedMoyasarMethods();
+  return new Set([...configured].filter((method) =>
+    ["card", "mada"].includes(method) || verified.has(method)
+  ));
+}
+
+/// Fails closed if the persisted emergency payment state cannot be verified.
+/// Called only by new payment-entry handlers; verification and recovery paths
+/// must continue to operate while new attempts are suspended.
+export async function assertMoyasarEntryAllowed(): Promise<void> {
+  const state = await serviceFetch("/rpc/moyasar_payment_entry_gate", {
+    method: "POST",
+    body: "{}",
+  });
+  if (!isRecord(state) || typeof state.suspended !== "boolean") {
+    throw new Error("Payment entry state unavailable");
+  }
+  if (state.suspended) {
+    const error = new Error("New electronic payment attempts are suspended");
+    error.name = "MoyasarPaymentsSuspended";
+    throw error;
+  }
+}
+
 export function moyasarPaymentUrl(paymentId: string): string {
   return `https://api.moyasar.com/v1/payments/${encodeURIComponent(paymentId)}`;
 }
@@ -47,6 +93,7 @@ export async function moyasarApiRequest(
   const credentials = btoa(`${moyasarSecretKey()}:`);
   const response = await fetch(`https://api.moyasar.com/v1/${path}`, {
     ...init,
+    signal: init.signal ?? AbortSignal.timeout(12000),
     headers: {
       "Authorization": `Basic ${credentials}`,
       "Content-Type": "application/json",
@@ -174,7 +221,6 @@ export async function userRpc(
 }
 
 export function amountInMinorUnits(amount: unknown, currency: string): number {
-  const value = Number(amount);
   const code = currency.toUpperCase();
   const decimals =
     ["BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"].includes(code) ? 3 : [
@@ -197,6 +243,12 @@ export function amountInMinorUnits(amount: unknown, currency: string): number {
       ].includes(code)
       ? 0
       : 2;
-  if (!Number.isFinite(value) || value <= 0) return 0;
-  return Math.round(value * (10 ** decimals));
+  if (!/^[A-Z]{3}$/.test(code) ||
+      (typeof amount !== "string" && typeof amount !== "number")) return 0;
+  const parts = /^(\d+)(?:\.(\d+))?$/.exec(String(amount));
+  if (!parts) return 0;
+  const fraction = parts[2] ?? "";
+  if (/[1-9]/.test(fraction.slice(decimals))) return 0;
+  const minor = Number(parts[1] + fraction.slice(0, decimals).padEnd(decimals, "0"));
+  return Number.isSafeInteger(minor) ? minor : 0;
 }

@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/image_compression/flutter_image_compress_adapter.dart';
+import 'package:new_coffee/core/image_compression/image_compression_policy.dart';
+import 'package:new_coffee/core/image_compression/image_compression_service.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_issue_repository.dart';
 import 'package:image_picker/image_picker.dart';
@@ -77,14 +80,24 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
                 CustomTextButton(
                   onPressed: () async {
                     try {
+                      // No picker size hints: the centralized pipeline owns
+                      // dimensions/quality and verifies its output. The
+                      // target is clamped to the server column limit —
+                      // `photo` accepts at most 400,000 base64 characters,
+                      // i.e. 300,000 decoded bytes (20261126083610
+                      // migration) — below the generic complaint target.
                       final file = await ImagePicker().pickImage(
                         source: ImageSource.gallery,
-                        maxWidth: 960,
-                        maxHeight: 960,
-                        imageQuality: 65,
                       );
                       if (file == null || !dialog.mounted) return;
-                      if (await file.length() > 300000) {
+                      final processed = await defaultImageCompressionService
+                          .compress(
+                            await file.readAsBytes(),
+                            ImageCompressionPolicies.complaint.copyWith(
+                              targetBytes: 300000,
+                            ),
+                          );
+                      if (processed.bytes.length > 300000) {
                         if (dialog.mounted) {
                           ScaffoldMessenger.of(dialog).showSnackBar(
                             SnackBar(content: Text(S.issuePhotoLarge)),
@@ -92,8 +105,14 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
                         }
                         return;
                       }
-                      final encoded = base64Encode(await file.readAsBytes());
+                      final encoded = base64Encode(processed.bytes);
                       if (dialog.mounted) update(() => photo = encoded);
+                    } on ImageCompressionException {
+                      if (dialog.mounted) {
+                        ScaffoldMessenger.of(dialog).showSnackBar(
+                          SnackBar(content: Text(S.issuePhotoLarge)),
+                        );
+                      }
                     } catch (_) {
                       if (dialog.mounted) {
                         ScaffoldMessenger.of(
@@ -105,6 +124,8 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
                   child: Text(photo == null ? S.issuePhoto : S.issuePhotoReady),
                 ),
                 TextField(
+                  spellCheckConfiguration:
+                      const SpellCheckConfiguration.disabled(),
                   maxLength: 1000,
                   maxLines: 3,
                   decoration: InputDecoration(labelText: S.issueNotes),
@@ -166,8 +187,7 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
                           Image.memory(
                             base64Decode(i['photo'] as String),
                             height: 100,
-                            errorBuilder: (_, _, _) =>
-                                const SizedBox.shrink(),
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
                           ),
                         Text(
                           i['reply'] == null

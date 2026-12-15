@@ -1,0 +1,486 @@
+﻿diff --git a/lib/core/theme/motion_tokens.dart b/lib/core/theme/motion_tokens.dart
+index b3a5d9a6..55099624 100644
+--- a/lib/core/theme/motion_tokens.dart
++++ b/lib/core/theme/motion_tokens.dart
+@@ -39,6 +39,14 @@ class MotionTokens {
+   static const Duration addToCartPendingHold = Duration(milliseconds: 600);
+   static const Duration addToCartSuccessHold = Duration(milliseconds: 1600);
+   static const Duration addToCartErrorHold = Duration(milliseconds: 1000);
++  static const Duration cartPress = Duration(milliseconds: 100);
++  static const Duration cartLift = Duration(milliseconds: 120);
++  static const Duration cartFlight = Duration(milliseconds: 500);
++  static const Duration cartFlightTotal = Duration(milliseconds: 620);
++  static const Duration cartBounce = Duration(milliseconds: 240);
++  static const Duration cartBadge = Duration(milliseconds: 180);
++  static const Curve cartLiftCurve = Curves.easeOutCubic;
++  static const Curve cartFlightCurve = Curves.easeInOutCubic;
+ 
+   /// How long a page indicator's dots take to change shape. It is shorter than
+   /// [entrance] on purpose: the row has to be settled before the page it
+diff --git a/lib/features/assistant/presentation/views/widgets/assistant_product_list.dart b/lib/features/assistant/presentation/views/widgets/assistant_product_list.dart
+index 94c88509..980cb608 100644
+--- a/lib/features/assistant/presentation/views/widgets/assistant_product_list.dart
++++ b/lib/features/assistant/presentation/views/widgets/assistant_product_list.dart
+@@ -12,6 +12,7 @@ import 'package:new_coffee/features/menu/presentation/views/product_details_page
+ import 'package:new_coffee/features/menu/presentation/views/widgets/product_image.dart';
+ import 'package:new_coffee/shared/utils/direction_aware_icons.dart';
+ import 'package:new_coffee/shared/widgets/animated_add_to_cart_button.dart';
++import 'package:new_coffee/shared/widgets/cart_animation.dart';
+ import 'package:new_coffee/shared/widgets/price_label.dart';
+ 
+ /// The products an answer is about, as cards under it.
+@@ -24,83 +25,93 @@ class AssistantProductList extends StatelessWidget {
+ 
+   final List<ProductModel> products;
+ 
+-  /// The chat stays where it is: the product page opens on top of it, so the
+-  /// customer comes back to the same conversation with the same questions.
+-  void _open(BuildContext context, ProductModel product) {
+-    context.read<AssistantCubit>().recordProductInterest(product);
+-    rootNavigatorKey.currentState?.pushNamed(
+-      ProductDetailsPage.routeName,
+-      arguments: product,
+-    );
+-  }
+-
+   @override
+   Widget build(BuildContext context) {
+     if (products.isEmpty) return const SizedBox.shrink();
+     return Column(
+       children: [
+-        for (final product in products)
+-          GestureDetector(
+-            onTap: () => _open(context, product),
+-            child: Container(
+-              margin: EdgeInsets.only(bottom: AppSpacing.xs),
+-              padding: EdgeInsets.all(AppSpacing.sm),
+-              decoration: BoxDecoration(
+-                color: AppColor.cardSurface,
+-                borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+-                border: Border.all(color: AppColor.borderColor),
++        for (final product in products) _AssistantProductRow(product: product),
++      ],
++    );
++  }
++}
++
++class _AssistantProductRow extends StatelessWidget {
++  const _AssistantProductRow({required this.product});
++
++  final ProductModel product;
++
++  @override
++  Widget build(BuildContext context) {
++    final animationAnchor = CartAnimationAnchor();
++    return GestureDetector(
++      onTap: () {
++        context.read<AssistantCubit>().recordProductInterest(product);
++        rootNavigatorKey.currentState?.pushNamed(
++          ProductDetailsPage.routeName,
++          arguments: product,
++        );
++      },
++      child: Container(
++        margin: EdgeInsets.only(bottom: AppSpacing.xs),
++        padding: EdgeInsets.all(AppSpacing.sm),
++        decoration: BoxDecoration(
++          color: AppColor.cardSurface,
++          borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
++          border: Border.all(color: AppColor.borderColor),
++        ),
++        child: Row(
++          children: [
++            ClipRRect(
++              borderRadius: BorderRadius.circular(AppRadius.r8),
++              child: SizedBox(
++                height: AppSizes.px40,
++                width: AppSizes.px40,
++                child: animationAnchor.wrap(ProductImageView(product: product)),
+               ),
+-              child: Row(
++            ),
++            SizedBox(width: AppSpacing.sm),
++            Expanded(
++              child: Column(
++                crossAxisAlignment: CrossAxisAlignment.start,
+                 children: [
+-                  ClipRRect(
+-                    borderRadius: BorderRadius.circular(AppRadius.r8),
+-                    child: SizedBox(
+-                      height: AppSizes.px40,
+-                      width: AppSizes.px40,
+-                      child: ProductImageView(product: product),
+-                    ),
+-                  ),
+-                  SizedBox(width: AppSpacing.sm),
+-                  Expanded(
+-                    child: Column(
+-                      crossAxisAlignment: CrossAxisAlignment.start,
+-                      children: [
+-                        Text(
+-                          product.name,
+-                          style: AppFonts.semiBold16(context),
+-                          maxLines: 1,
+-                          overflow: TextOverflow.ellipsis,
+-                        ),
+-                        PriceLabel(
+-                          amount: product.price,
+-                          style: AppFonts.regular12(context)
+-                              .copyWith(color: AppColor.primaryColor),
+-                          iconSize: 12,
+-                          iconColor: AppColor.primaryColor,
+-                        ),
+-                      ],
+-                    ),
+-                  ),
+-                  AnimatedAddToCartIconButton(
+-                    size: AppDimensions.addToCartButtonAssistant,
+-                    onAdd: () async {
+-                      context.read<AssistantCubit>().recordProductInterest(
+-                        product,
+-                      );
+-                      context.read<CartCubit>().add(product);
+-                    },
++                  Text(
++                    product.name,
++                    style: AppFonts.semiBold16(context),
++                    maxLines: 1,
++                    overflow: TextOverflow.ellipsis,
+                   ),
+-                  SizedBox(width: AppSpacing.xs),
+-                  Icon(
+-                    DirectionAwareIcons.forward(context),
+-                    size: AppSizes.px18,
+-                    color: AppColor.greyColor,
++                  PriceLabel(
++                    amount: product.price,
++                    style: AppFonts.regular12(context)
++                        .copyWith(color: AppColor.primaryColor),
++                    iconSize: 12,
++                    iconColor: AppColor.primaryColor,
+                   ),
+                 ],
+               ),
+             ),
+-          ),
+-      ],
++            AnimatedAddToCartIconButton(
++              size: AppDimensions.addToCartButtonAssistant,
++              animationAnchor: animationAnchor,
++              additionSpec: CartAdditionSpec.product(
++                getCart: () => context.read<CartCubit>(),
++                product: product,
++              ),
++              onAdd: () async {
++                context.read<AssistantCubit>().recordProductInterest(product);
++                context.read<CartCubit>().add(product);
++              },
++            ),
++            SizedBox(width: AppSpacing.xs),
++            Icon(
++              DirectionAwareIcons.forward(context),
++              size: AppSizes.px18,
++              color: AppColor.greyColor,
++            ),
++          ],
++        ),
++      ),
+     );
+   }
+ }
+diff --git a/lib/features/bundles/presentation/views/widgets/bundle_list_tile.dart b/lib/features/bundles/presentation/views/widgets/bundle_list_tile.dart
+index 09c3131a..0245d3e6 100644
+--- a/lib/features/bundles/presentation/views/widgets/bundle_list_tile.dart
++++ b/lib/features/bundles/presentation/views/widgets/bundle_list_tile.dart
+@@ -1,5 +1,4 @@
+ import 'package:material_ui/material_ui.dart';
+-import 'package:new_coffee/core/locale/app_strings.dart';
+ import 'package:new_coffee/core/theme/app_color.dart';
+ import 'package:new_coffee/core/theme/typography.dart';
+ import 'package:new_coffee/features/bundles/data/bundle_pricing.dart'
+@@ -26,13 +25,6 @@ class BundleListTile extends StatelessWidget {
+   Widget build(BuildContext context) {
+     final byId = productsById ?? const <String, ProductModel>{};
+     final bundleImage = bundle.image.trim();
+-    final periodLabel = switch (bundle.periodType) {
+-      'monthly' => S.monthlyBundle,
+-      'weekly' => S.weeklyBundle,
+-      'daily' => S.dailyBundle,
+-      'yearly' => S.yearlyBundle,
+-      _ => null,
+-    };
+     // Without the loaded catalogue there is nothing to compare the bundle
+     // price against, so the tile shows its own price as the pre-discount one.
+     final original = productsById == null
+@@ -85,16 +77,6 @@ class BundleListTile extends StatelessWidget {
+                     maxLines: 1,
+                     overflow: TextOverflow.ellipsis,
+                   ),
+-                  if (periodLabel != null) ...[
+-                    SizedBox(height: AppSpacing.xs),
+-                    Text(
+-                      periodLabel,
+-                      style: AppFonts.regular12(context)
+-                          .copyWith(color: AppColor.greyColor),
+-                      maxLines: 1,
+-                      overflow: TextOverflow.ellipsis,
+-                    ),
+-                  ],
+                   SizedBox(height: AppSpacing.xs),
+                   Row(
+                     children: [
+diff --git a/lib/features/home/presentation/views/widgets/home_bundles_section.dart b/lib/features/home/presentation/views/widgets/home_bundles_section.dart
+index 6145616a..45785d61 100644
+--- a/lib/features/home/presentation/views/widgets/home_bundles_section.dart
++++ b/lib/features/home/presentation/views/widgets/home_bundles_section.dart
+@@ -14,6 +14,7 @@ import 'package:new_coffee/features/bundles/presentation/views/bundle_details_pa
+ import 'package:new_coffee/features/home/presentation/views/widgets/home_section_title.dart';
+ import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
+ import 'package:new_coffee/shared/widgets/animated_add_to_cart_button.dart';
++import 'package:new_coffee/shared/widgets/cart_animation.dart';
+ import 'package:new_coffee/shared/widgets/db_image.dart';
+ import 'package:new_coffee/shared/widgets/price_label.dart';
+ import 'package:new_coffee/core/theme/tokens.dart';
+@@ -72,6 +73,7 @@ class _BundleCard extends StatelessWidget {
+ 
+   @override
+   Widget build(BuildContext context) {
++    final animationAnchor = CartAnimationAnchor();
+     final cubit = context.read<HomeCubit>();
+     final bundleImage = bundle.image.trim();
+     final original = cubit.originalTotalFor(bundle);
+@@ -154,13 +156,6 @@ class _BundleCard extends StatelessWidget {
+     final productsLabel = itemsCount == 0
+         ? null
+         : Formatters.productsCountLabel(itemsCount);
+-    final periodLabel = switch (bundle.periodType) {
+-      'monthly' => S.monthly,
+-      'weekly' => S.weekly,
+-      'daily' => S.daily,
+-      'yearly' => S.yearly,
+-      _ => null,
+-    };
+     // ┘à┘à┘è╪▓╪د╪ز ╪د┘╪ذ╪د┘é╪ر ┘┘è ┘é╪د╪خ┘à╪ر ┘ê╪د╪ص╪»╪ر ╪ز┘╪▒╪│┘à ╪ز╪ص╪ز ╪ذ╪╣╪╢┘ç╪د ╪╣┘à┘ê╪»┘è┘ï╪د╪î ┘╪د ╪┤╪▒╪د╪خ╪ص
+     // ┘à╪ز╪ش╪د┘ê╪▒╪ر ╪ذ╪د┘╪╣╪▒╪╢.
+     final featureChips = <Widget>[
+@@ -171,20 +166,6 @@ class _BundleCard extends StatelessWidget {
+           background: badgeBgColor,
+           foreground: badgeIconColor,
+         ),
+-      if (periodLabel != null)
+-        _BundleMetaChip(
+-          icon: AppIcons.calendar,
+-          label: periodLabel,
+-          background: badgeBgColor,
+-          foreground: badgeIconColor,
+-        ),
+-      if (bundle.autoRenew)
+-        _BundleMetaChip(
+-          icon: AppIcons.refresh,
+-          label: S.autoRenew,
+-          background: badgeBgColor,
+-          foreground: badgeIconColor,
+-        ),
+     ];
+     return Semantics(
+       link: true,
+@@ -248,6 +229,11 @@ class _BundleCard extends StatelessWidget {
+                             enabled: hasAllProducts,
+                             size: AppDimensions.addToCartButtonCard,
+                             tapTargetSize: AppDimensions.tapTargetPreferred,
++                            animationAnchor: animationAnchor,
++                            additionSpec: CartAdditionSpec.bundle(
++                              getCart: () => context.read<CartCubit>(),
++                              bundleId: bundle.id,
++                            ),
+                             onAdd: () async => _addBundle(context, cubit),
+                           ),
+                         ],
+@@ -265,9 +251,7 @@ class _BundleCard extends StatelessWidget {
+                         bundle.subtitle,
+                         style: AppFonts.regular12(context)
+                             .copyWith(color: subColor),
+-                        // ┘à╪╣ ╪د┘┘à┘à┘è╪▓╪د╪ز ╪د┘┘à┘â╪»╪│╪ر ┘è╪ث╪«╪░ ╪د┘┘ê╪╡┘ ╪│╪╖╪▒┘ï╪د ┘ê╪د╪ص╪»┘ï╪د╪î
+-                        // ┘ê╪ح┘╪د ┘╪د╪╢╪ز ┘à╪ص╪ز┘ê┘è╪د╪ز ╪د┘┘â╪د╪▒╪ز ╪د┘╪س╪د╪ذ╪ز ╪د┘╪د╪▒╪ز┘╪د╪╣.
+-                        maxLines: featureChips.isEmpty ? 2 : 1,
++                        maxLines: 2,
+                         overflow: TextOverflow.ellipsis,
+                       ),
+                       if (featureChips.isNotEmpty) ...[
+@@ -322,7 +306,9 @@ class _BundleCard extends StatelessWidget {
+                       child: SizedBox(
+                         width: AppSizes.px100,
+                         height: AppSizes.px130,
+-                        child: DbImage(image: bundleImage),
++                        child: animationAnchor.wrap(
++                          DbImage(image: bundleImage),
++                        ),
+                       ),
+                     ),
+                   ),
+diff --git a/lib/features/menu/presentation/views/product_details_page.dart b/lib/features/menu/presentation/views/product_details_page.dart
+index f8c0a998..33c4e49d 100644
+--- a/lib/features/menu/presentation/views/product_details_page.dart
++++ b/lib/features/menu/presentation/views/product_details_page.dart
+@@ -16,6 +16,7 @@ import 'package:new_coffee/features/menu/presentation/views/widgets/product_deta
+ import 'package:new_coffee/shared/utils/direction_aware_icons.dart';
+ import 'package:new_coffee/core/theme/tokens.dart';
+ import 'package:new_coffee/shared/widgets/custom_btn.dart';
++import 'package:new_coffee/shared/widgets/cart_animation.dart';
+ 
+ class ProductDetailsPage extends StatefulWidget {
+   const ProductDetailsPage({super.key, required this.product, this.heroTag});
+@@ -37,6 +38,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
+   /// product name appears exactly when the hero starts sliding under it.
+   final ScrollController _scrollController = ScrollController();
+   final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
++  final CartAnimationAnchor _animationAnchor = CartAnimationAnchor();
+ 
+   @override
+   void initState() {
+@@ -133,8 +135,11 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
+             body: ProductDetailsBody(
+               controller: _scrollController,
+               heroTag: widget.heroTag,
++              animationAnchor: _animationAnchor,
++            ),
++            bottomNavigationBar: ProductDetailsBottomBar(
++              animationAnchor: _animationAnchor,
+             ),
+-            bottomNavigationBar: const ProductDetailsBottomBar(),
+           ),
+         ),
+       ),
+diff --git a/lib/features/menu/presentation/views/widgets/product_card.dart b/lib/features/menu/presentation/views/widgets/product_card.dart
+index a6b0f8ee..ca2fe408 100644
+--- a/lib/features/menu/presentation/views/widgets/product_card.dart
++++ b/lib/features/menu/presentation/views/widgets/product_card.dart
+@@ -15,6 +15,7 @@ import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.da
+ import 'package:new_coffee/features/menu/data/model/product_model.dart';
+ import 'package:new_coffee/shared/utils/formatters.dart';
+ import 'package:new_coffee/shared/widgets/animated_add_to_cart_button.dart';
++import 'package:new_coffee/shared/widgets/cart_animation.dart';
+ import 'package:new_coffee/shared/widgets/price_label.dart';
+ import 'package:new_coffee/core/theme/tokens.dart';
+ import 'package:new_coffee/features/design/data/model/published_design.dart';
+@@ -105,6 +106,7 @@ class ProductCard extends StatelessWidget {
+     final editorial = variant == ProductCardVariant.editorial;
+     final compact = variant == ProductCardVariant.compact;
+     final heroTag = Object();
++    final animationAnchor = CartAnimationAnchor();
+ 
+     // Grid cards receive a finite cell width, while carousel children are
+     // unbounded horizontally. Both use the same fixed logical height.
+@@ -136,6 +138,7 @@ class ProductCard extends StatelessWidget {
+                         _buildProductImage(
+                           context,
+                           heroTag,
++                          animationAnchor,
+                           editorial: editorial,
+                         ),
+                         if (showFavorite)
+@@ -259,6 +262,11 @@ class ProductCard extends StatelessWidget {
+                             AnimatedAddToCartIconButton(
+                               size: AppDimensions.addToCartButtonCard,
+                               tapTargetSize: AppDimensions.tapTargetPreferred,
++                              animationAnchor: animationAnchor,
++                              additionSpec: CartAdditionSpec.product(
++                                getCart: () => context.read<CartCubit>(),
++                                product: product,
++                              ),
+                               onAdd: () async =>
+                                   context.read<CartCubit>().add(product),
+                             ),
+@@ -292,10 +300,11 @@ class ProductCard extends StatelessWidget {
+ 
+   Widget _buildProductImage(
+     BuildContext context,
+-    Object heroTag, {
++    Object heroTag,
++    CartAnimationAnchor animationAnchor, {
+     required bool editorial,
+   }) {
+-    final image = ProductImageView(product: product);
++    final image = animationAnchor.wrap(ProductImageView(product: product));
+     if (!editorial || DesignMotionScope.isReduced(context)) return image;
+     return HeroMode(
+       enabled: true,
+diff --git a/lib/features/menu/presentation/views/widgets/product_details_body.dart b/lib/features/menu/presentation/views/widgets/product_details_body.dart
+index a925d6ba..9082d110 100644
+--- a/lib/features/menu/presentation/views/widgets/product_details_body.dart
++++ b/lib/features/menu/presentation/views/widgets/product_details_body.dart
+@@ -17,6 +17,7 @@ import 'package:new_coffee/features/home/presentation/views/widgets/home_product
+ import 'package:new_coffee/features/menu/presentation/views/widgets/quantity_stepper.dart';
+ import 'package:new_coffee/shared/utils/formatters.dart';
+ import 'package:new_coffee/shared/widgets/price_label.dart';
++import 'package:new_coffee/shared/widgets/cart_animation.dart';
+ import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
+ import 'package:new_coffee/core/theme/tokens.dart';
+ import 'package:new_coffee/core/theme/design_motion_scope.dart';
+@@ -30,12 +31,18 @@ import 'package:new_coffee/shared/utils/optional_provider.dart';
+ /// rounded card that scrolls up and progressively covers the picture. The
+ /// header controls live in the transparent [AppBar] that overlays the hero.
+ class ProductDetailsBody extends StatelessWidget {
+-  const ProductDetailsBody({super.key, required this.controller, this.heroTag});
++  const ProductDetailsBody({
++    super.key,
++    required this.controller,
++    required this.animationAnchor,
++    this.heroTag,
++  });
+ 
+   /// Owned by the page so the app bar can react to the same scroll position
+   /// (it fades the product name in as the hero is covered).
+   final ScrollController controller;
+   final Object? heroTag;
++  final CartAnimationAnchor animationAnchor;
+ 
+   /// How far the details sheet climbs over the hero when the page is at rest.
+   static const double _overlap = 28.0;
+@@ -79,6 +86,7 @@ class ProductDetailsBody extends StatelessWidget {
+                 height: heroHeight,
+                 controller: controller,
+                 heroTag: heroTag,
++                animationAnchor: animationAnchor,
+               ),
+             ),
+             Positioned.fill(
+@@ -116,6 +124,7 @@ class _CollapsingHero extends StatelessWidget {
+     required this.product,
+     required this.height,
+     required this.controller,
++    required this.animationAnchor,
+     this.heroTag,
+   });
+ 
+@@ -123,6 +132,7 @@ class _CollapsingHero extends StatelessWidget {
+   final double height;
+   final ScrollController controller;
+   final Object? heroTag;
++  final CartAnimationAnchor animationAnchor;
+ 
+   /// Fraction of the scroll distance the picture drifts by. Kept low so the
+   /// movement reads as subtle depth, not a sliding panel.
+@@ -157,7 +167,9 @@ class _CollapsingHero extends StatelessWidget {
+   }
+ 
+   Widget _image(BuildContext context) {
+-    final child = ProductImageView(product: product, fit: BoxFit.fill);
++    final child = animationAnchor.wrap(
++      ProductImageView(product: product, fit: BoxFit.fill),
++    );
+     final modern =
+         context.maybeRead<DesignCubit>()?.state.theme.presetForScreen(
+           'product_details',
+diff --git a/pubspec.yaml b/pubspec.yaml
+index 2beec751..3e49bfc3 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -66,6 +66,7 @@ dependencies:
+ 
+   cupertino_ui: any
+   material_ui: any
++  flutter_image_compress: ^2.5.1
+ dev_dependencies:
+   flutter_test:
+     sdk: flutter

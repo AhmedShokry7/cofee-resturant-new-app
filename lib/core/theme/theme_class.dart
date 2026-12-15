@@ -18,6 +18,71 @@ class ThemeClass {
 
   static double _scaledRadius(double base, double factor) => base * factor;
 
+  /// Local payment palette: ivory/champagne surfaces and the live brand green.
+  /// It is scoped to the payment routes, so the application theme is unchanged.
+  static ThemeData payment({required ThemeData base}) {
+    final colors = base.colorScheme.copyWith(
+      brightness: Brightness.light,
+      primary: AppColor.primaryColor,
+      onPrimary: AppColor.whiteColor,
+      surface: AppColor.paymentField,
+      onSurface: AppColor.paymentInk,
+      surfaceContainerHighest: AppColor.paymentIvory,
+      onSurfaceVariant: AppColor.paymentMutedInk,
+      outline: AppColor.modernBorder,
+      outlineVariant: AppColor.modernBorder,
+    );
+    final text = base.textTheme.apply(
+      bodyColor: AppColor.paymentInk,
+      displayColor: AppColor.paymentInk,
+    );
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.r14),
+      borderSide: const BorderSide(color: AppColor.modernBorder),
+    );
+
+    return base.copyWith(
+      brightness: Brightness.light,
+      colorScheme: colors,
+      textTheme: text,
+      scaffoldBackgroundColor: AppColor.paymentIvory,
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: AppColor.paymentIvory,
+        foregroundColor: AppColor.paymentInk,
+        titleTextStyle: base.textTheme.titleLarge?.copyWith(
+          color: AppColor.paymentInk,
+        ),
+        iconTheme: const IconThemeData(color: AppColor.paymentInk),
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: AppColor.paymentIvory,
+          statusBarIconBrightness: Brightness.dark,
+          systemNavigationBarColor: AppColor.paymentIvory,
+          systemNavigationBarIconBrightness: Brightness.dark,
+        ),
+      ),
+      iconTheme: const IconThemeData(color: AppColor.paymentMutedInk),
+      inputDecorationTheme: base.inputDecorationTheme.copyWith(
+        filled: true,
+        fillColor: AppColor.paymentField,
+        border: border,
+        enabledBorder: border,
+        focusedBorder: border.copyWith(
+          borderSide: BorderSide(
+            color: AppColor.primaryColor,
+            width: AppDimensions.paymentFocusBorderWidth,
+          ),
+        ),
+        hintStyle: text.bodyMedium?.copyWith(color: AppColor.paymentMutedInk),
+        labelStyle: text.bodyMedium?.copyWith(color: AppColor.paymentMutedInk),
+      ),
+      cardTheme: base.cardTheme.copyWith(
+        color: AppColor.paymentField,
+        surfaceTintColor: AppColor.transparent,
+      ),
+      dividerTheme: base.dividerTheme.copyWith(color: AppColor.modernBorder),
+    );
+  }
+
   static ThemeData light({
     DesignRadiusScale radiusScale = DesignRadiusScale.defaultScale,
     DesignSpacingScale spacingScale = DesignSpacingScale.balanced,

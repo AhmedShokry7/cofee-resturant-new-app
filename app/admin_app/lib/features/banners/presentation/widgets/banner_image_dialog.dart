@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/image_compression/image_compression_policy.dart';
 import 'package:admin_app/features/banners/domain/entities/admin_banner.dart';
 import 'package:admin_app/features/banners/presentation/manager/admin_banner_cubit.dart';
 import 'package:admin_app/shared/widgets/category_image_dialog.dart';
@@ -32,6 +33,7 @@ class BannerImageDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CategoryImageDialog(
+      compressionPolicy: ImageCompressionPolicies.marketingBanner,
       currentImageUrl: banner.imageUrl,
       previewHeight: AppDimensions.bannerImageDialogPreviewHeight,
       maxBodyHeight: AppDimensions.bannerImageDialogMaxBodyHeight,

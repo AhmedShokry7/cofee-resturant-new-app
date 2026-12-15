@@ -29,6 +29,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _checkout ??= context.read<CheckoutCubit>();
+    _checkout!.ensureLoaded();
   }
 
   @override

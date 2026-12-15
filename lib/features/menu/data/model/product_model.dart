@@ -44,6 +44,7 @@ class ProductModel {
     this.averageRating = 0,
     this.reviewCount = 0,
     this.allergens = const [],
+    this.presentationOnly = false,
   }) : _legacyName = name ?? '',
        _legacyCategory = category ?? '',
        _legacyDescription = description ?? '';
@@ -146,6 +147,10 @@ class ProductModel {
   final double averageRating;
   final int reviewCount;
   final List<String> allergens;
+
+  /// Presentation-only Home cache row. It carries no authoritative price or
+  /// availability and must never enter commerce actions.
+  final bool presentationOnly;
 
   /// First usable product image, with legacy and secondary-image fallbacks.
   String? get displayImageUrl {
@@ -280,6 +285,123 @@ class ProductModel {
     );
   }
 
+  /// Version of the on-device snapshot written by [toSnapshot]. Bump it when a
+  /// field changes meaning; [fromSnapshot] rejects any other version so an
+  /// old cache entry is dropped instead of being read with the wrong shape.
+  static const int snapshotSchemaVersion = 1;
+
+  /// Lossless map of every field, for the on-device product cache.
+  ///
+  /// Unlike [toJson] (which mirrors the database columns and omits ratings,
+  /// allergens and related ids), this carries the complete state, so
+  /// `fromSnapshot(p.toSnapshot())` rebuilds an equal product. [toJson] is
+  /// deliberately left unchanged in case any caller depends on its shape.
+  Map<String, dynamic> toSnapshot() => {
+    'schema': snapshotSchemaVersion,
+    'id': id,
+    'name_ar': nameAr,
+    'name_en': nameEn,
+    'legacy_name': _legacyName,
+    'legacy_category': _legacyCategory,
+    'legacy_description': _legacyDescription,
+    'name_copy': nameCopy?.name,
+    'category_ar': categoryAr,
+    'category_en': categoryEn,
+    'category_id': categoryId,
+    'category_slug': categorySlug,
+    'slug': slug,
+    'sku': sku,
+    'description_ar': descriptionAr,
+    'description_en': descriptionEn,
+    'price': price,
+    'old_price': oldPrice,
+    'image': image,
+    'is_featured': isFeatured,
+    'prep_minutes': prepMinutes,
+    'calories': calories,
+    'discount_percentage': discountPercentage,
+    'discount_starts_at': discountStartsAt?.toIso8601String(),
+    'discount_ends_at': discountEndsAt?.toIso8601String(),
+    'applied_discount_percentage': appliedDiscountPercentage,
+    'image_urls': imageUrls,
+    'is_primary_image_available': isPrimaryImageAvailable,
+    'primary_image_url': primaryImageUrl,
+    'image_fit': imageFit,
+    'image_alignment': imageAlignment,
+    'related_product_ids': relatedProductIds,
+    'average_rating': averageRating,
+    'review_count': reviewCount,
+    'allergens': allergens,
+    'presentation_only': presentationOnly,
+  };
+
+  /// Rebuilds a product from [toSnapshot] output.
+  ///
+  /// Throws [FormatException] for a different schema version, a missing id, or
+  /// a price that is not a number, so the caller can drop the entry and fetch
+  /// again. Optional fields fall back to their defaults, which keeps an absent
+  /// value absent rather than inventing one.
+  factory ProductModel.fromSnapshot(Map<String, dynamic> json) {
+    final schema = json['schema'];
+    if (schema != snapshotSchemaVersion) {
+      throw FormatException('Unsupported product snapshot schema: $schema');
+    }
+    final id = json['id'];
+    if (id is! String || id.isEmpty) {
+      throw const FormatException('Product snapshot has no id');
+    }
+    final price = json['price'];
+    if (price is! num) {
+      throw const FormatException('Product snapshot price is not a number');
+    }
+    final copyName = json['name_copy'];
+    return ProductModel(
+      id: id,
+      name: json['legacy_name'] as String?,
+      category: json['legacy_category'] as String?,
+      description: json['legacy_description'] as String?,
+      nameAr: json['name_ar'] as String?,
+      nameEn: json['name_en'] as String?,
+      nameCopy: copyName is String
+          ? AppCopy.values.asNameMap()[copyName]
+          : null,
+      categoryAr: json['category_ar'] as String?,
+      categoryEn: json['category_en'] as String?,
+      categoryId: json['category_id'] as String?,
+      categorySlug: json['category_slug'] as String? ?? '',
+      slug: json['slug'] as String?,
+      sku: json['sku'] as String?,
+      descriptionAr: json['description_ar'] as String?,
+      descriptionEn: json['description_en'] as String?,
+      price: price.toDouble(),
+      oldPrice: (json['old_price'] as num?)?.toDouble(),
+      image: json['image'] as String? ?? '',
+      isFeatured: json['is_featured'] as bool? ?? false,
+      prepMinutes: (json['prep_minutes'] as num?)?.toInt(),
+      calories: (json['calories'] as num?)?.toInt(),
+      discountPercentage: (json['discount_percentage'] as num?)?.toDouble(),
+      discountStartsAt: DateTime.tryParse(
+        json['discount_starts_at'] as String? ?? '',
+      ),
+      discountEndsAt: DateTime.tryParse(
+        json['discount_ends_at'] as String? ?? '',
+      ),
+      appliedDiscountPercentage: (json['applied_discount_percentage'] as num?)
+          ?.toDouble(),
+      imageUrls: Db.asStringList(json['image_urls']),
+      isPrimaryImageAvailable:
+          json['is_primary_image_available'] as bool? ?? false,
+      primaryImageUrl: json['primary_image_url'] as String?,
+      imageFit: json['image_fit'] as String? ?? 'cover',
+      imageAlignment: json['image_alignment'] as String? ?? 'center',
+      relatedProductIds: Db.asStringList(json['related_product_ids']),
+      averageRating: (json['average_rating'] as num?)?.toDouble() ?? 0,
+      reviewCount: (json['review_count'] as num?)?.toInt() ?? 0,
+      allergens: Db.asStringList(json['allergens']),
+      presentationOnly: json['presentation_only'] as bool? ?? false,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'slug': slug,
@@ -340,11 +462,15 @@ class ProductModel {
     List<String>? relatedProductIds,
     double? averageRating,
     int? reviewCount,
+    List<String>? allergens,
+    AppCopy? nameCopy,
+    bool? presentationOnly,
   }) => ProductModel(
     id: id ?? this.id,
     name: name ?? this.name,
     nameAr: nameAr ?? this.nameAr,
     nameEn: nameEn ?? this.nameEn,
+    nameCopy: nameCopy ?? this.nameCopy,
     slug: slug ?? this.slug,
     sku: sku ?? this.sku,
     categoryAr: categoryAr ?? this.categoryAr,
@@ -376,6 +502,8 @@ class ProductModel {
     relatedProductIds: relatedProductIds ?? this.relatedProductIds,
     averageRating: averageRating ?? this.averageRating,
     reviewCount: reviewCount ?? this.reviewCount,
+    allergens: allergens ?? this.allergens,
+    presentationOnly: presentationOnly ?? this.presentationOnly,
   );
 
   @override

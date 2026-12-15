@@ -99,18 +99,22 @@ Deno.serve(async (req) => {
     } catch {
       return json({ error: "refund_confirmation_pending" }, 409);
     }
-    const totalMinor = Number(providerBefore?.amount ?? 0);
-    const alreadyRefundedMinor = Number(providerBefore?.refunded ?? 0);
+    const totalMinor = providerBefore?.amount;
+    const alreadyRefundedMinor = providerBefore?.refunded;
     if (String(providerBefore?.id ?? "") !== String(payment.provider_reference) ||
         String(providerBefore?.currency ?? "").toUpperCase() !== currency ||
         !Number.isSafeInteger(totalMinor) || totalMinor < requestedMinor ||
-        !Number.isSafeInteger(alreadyRefundedMinor)) {
+        !["paid", "captured", "refunded"].includes(providerBefore?.status) ||
+        !Number.isSafeInteger(alreadyRefundedMinor) || alreadyRefundedMinor < 0) {
       return json({ error: "refund_confirmation_pending" }, 409);
     }
     // This endpoint cancels the entire remaining paid order. The provider's
     // refunded field is cumulative, so compare it with the original payment
     // amount. A duplicate invocation after a lost response only confirms.
     if (alreadyRefundedMinor === totalMinor) {
+      if (refund.reused !== true || await serviceFetch("/rpc/moyasar_refund_was_dispatched", {
+        method: "POST", body: JSON.stringify({ p_refund_id: refund.refund_id }),
+      }) !== true) return json({ error: "refund_confirmation_pending" }, 409);
       await serviceFetch("/rpc/complete_payment_refund", {
         method: "POST",
         body: JSON.stringify({ p_refund_id: refund.refund_id, p_status: "succeeded",
@@ -146,17 +150,19 @@ Deno.serve(async (req) => {
       stage = "provider_refund_record";
       await serviceFetch("/rpc/complete_payment_refund", {
         method: "POST",
-        body: JSON.stringify({ p_refund_id: refund.refund_id, p_status: "unknown", p_confirmed_amount: null, p_provider_refund_id: null, p_provider_metadata: { source: "moyasar_timeout_or_error" } }),
+        body: JSON.stringify({ p_refund_id: refund.refund_id, p_status: "unknown", p_confirmed_amount: null, p_provider_refund_id: null, p_provider_metadata: { source: "moyasar_timeout_or_error", request_started: true } }),
       });
       return json({ error: "refund_confirmation_pending" }, 409);
     }
-    const confirmedMinor = Number(providerResult?.refunded ?? 0);
+    const confirmedMinor = providerResult?.refunded;
     if (String(providerResult?.id ?? "") !== String(payment.provider_reference) ||
+        providerResult?.currency !== currency || providerResult?.amount !== totalMinor ||
+        !["paid", "captured", "refunded"].includes(providerResult?.status) ||
         confirmedMinor !== totalMinor) {
       stage = "provider_refund_record";
       await serviceFetch("/rpc/complete_payment_refund", {
         method: "POST",
-        body: JSON.stringify({ p_refund_id: refund.refund_id, p_status: "unknown", p_confirmed_amount: null, p_provider_refund_id: null, p_provider_metadata: { status: providerResult?.status ?? null } }),
+        body: JSON.stringify({ p_refund_id: refund.refund_id, p_status: "unknown", p_confirmed_amount: null, p_provider_refund_id: null, p_provider_metadata: { status: providerResult?.status ?? null, request_started: true } }),
       });
       return json({ error: "refund_confirmation_pending" }, 409);
     }

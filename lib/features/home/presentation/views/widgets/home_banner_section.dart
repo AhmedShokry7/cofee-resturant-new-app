@@ -11,6 +11,8 @@ import 'package:new_coffee/features/home/presentation/views/widgets/banner_image
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/loading/app_skeletonizer.dart';
+import 'package:new_coffee/shared/widgets/loading/skeleton_placeholders.dart';
 
 class HomeBannerSection extends StatelessWidget {
   const HomeBannerSection({
@@ -47,7 +49,30 @@ class HomeBannerSection extends StatelessWidget {
           BannerPlacement.inline => homeState.inlineBanners,
         };
     final banners = liveBanners;
-    if (banners.isEmpty) return const SizedBox.shrink();
+    if (banners.isEmpty) {
+      if (previewBanners != null) return const SizedBox.shrink();
+      final home = context.read<HomeCubit>().state;
+      final unresolved = !home.isBannersResolved;
+      if (!unresolved) return const SizedBox.shrink();
+      return AppSkeletonizer(
+        child: Column(
+          children: [
+            SizedBox(
+              height: height ?? AppDimensions.homeBannerHeight,
+              width: double.infinity,
+              child: BannerImage(
+                banner: SkeletonPlaceholders.banner(),
+                borderRadius: radius,
+              ),
+            ),
+            if (showDots) ...[
+              SizedBox(height: AppSpacing.md),
+              const BannerDots(count: 3, current: 0),
+            ],
+          ],
+        ),
+      );
+    }
     return BlocProvider(
       create: (context) =>
           BannerCubit(length: banners.length, autoplay: autoplay),

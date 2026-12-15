@@ -35,6 +35,9 @@ abstract final class AppSpacing {
   static const double px20 = 20;
   static const double paymentPanelInset = 22;
   static const double paymentSectionGap = 28;
+  static const double paymentCompactSectionGap = 16;
+  static const double paymentCardInset = 18;
+  static const double paymentHeaderGap = 6;
   static const double iconLabelGap = 9;
   AppSpacing._();
 
@@ -222,6 +225,8 @@ abstract final class AppDimensions {
 
   /// The corner of a text field.
   static const double fieldRadius = AppSizes.px18;
+  static const double paymentFieldHeight = 62;
+  static const double paymentFocusBorderWidth = 1.5;
 
   /// The hairline around a resting text field.
   static const double fieldBorderWidth = AppSizes.px1;
@@ -449,6 +454,17 @@ abstract final class AppShadows {
       color: AppColor.stcPayShadow,
       blurRadius: AppSizes.px22,
       offset: const Offset(0, AppSizes.px10),
+    ),
+  ];
+
+  /// The soft drop under the green home block (header + search): a deep
+  /// green tint, wide and low, so the block lifts off the page evenly.
+  static final List<BoxShadow> homeGreenBlock = [
+    BoxShadow(
+      color: AppColor.primaryColorDeep.withValues(alpha: 0.28),
+      blurRadius: 20,
+      spreadRadius: -2,
+      offset: const Offset(0, 8),
     ),
   ];
 

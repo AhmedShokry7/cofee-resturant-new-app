@@ -17,12 +17,14 @@ import 'package:new_coffee/features/home/presentation/views/widgets/home_product
 import 'package:new_coffee/features/menu/presentation/views/widgets/quantity_stepper.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
+import 'package:new_coffee/shared/widgets/cart_animation.dart';
 import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/design_motion_scope.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/shared/utils/optional_provider.dart';
+import 'package:new_coffee/shared/widgets/expandable_transition.dart';
 
 /// Premium collapsing product page.
 ///
@@ -30,12 +32,22 @@ import 'package:new_coffee/shared/utils/optional_provider.dart';
 /// rounded card that scrolls up and progressively covers the picture. The
 /// header controls live in the transparent [AppBar] that overlays the hero.
 class ProductDetailsBody extends StatelessWidget {
-  const ProductDetailsBody({super.key, required this.controller, this.heroTag});
+  const ProductDetailsBody({
+    super.key,
+    required this.controller,
+    required this.animationAnchor,
+    this.heroTag,
+    this.expandableSlotTag,
+  });
 
   /// Owned by the page so the app bar can react to the same scroll position
   /// (it fades the product name in as the hero is covered).
   final ScrollController controller;
   final Object? heroTag;
+
+  /// See [ProductDetailsPage.expandableSlotTag].
+  final Object? expandableSlotTag;
+  final CartAnimationAnchor animationAnchor;
 
   /// How far the details sheet climbs over the hero when the page is at rest.
   static const double _overlap = 28.0;
@@ -49,6 +61,39 @@ class ProductDetailsBody extends StatelessWidget {
         // products are all in hand, so nothing pops in and shifts what the
         // customer is already reading.
         if (state.isLoading) {
+          final initial = state.product;
+          // Expandable open: the card handed us the product (and its image) we
+          // already know. Keep that picture in the hero while the cubit
+          // revalidates price, options and pairs, so the shared-element flight
+          // has a real destination and never lands on a shimmer. Only the
+          // image is reused — every figure and option below stays skeleton
+          // until the authoritative read completes.
+          if (expandableSlotTag != null && initial != null) {
+            final heroHeight = AppDimensions.productHeroHeight;
+            return Stack(
+              children: [
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: _CollapsingHero(
+                    product: initial,
+                    height: heroHeight,
+                    controller: controller,
+                    heroTag: heroTag,
+                    expandableSlotTag: expandableSlotTag,
+                    animationAnchor: animationAnchor,
+                  ),
+                ),
+                const Positioned.fill(
+                  child: ProductDetailsSkeleton(
+                    includeHero: false,
+                    quietWhileExpanding: true,
+                  ),
+                ),
+              ],
+            );
+          }
           return const ProductDetailsSkeleton();
         }
         final product = state.product;
@@ -79,6 +124,8 @@ class ProductDetailsBody extends StatelessWidget {
                 height: heroHeight,
                 controller: controller,
                 heroTag: heroTag,
+                expandableSlotTag: expandableSlotTag,
+                animationAnchor: animationAnchor,
               ),
             ),
             Positioned.fill(
@@ -92,7 +139,7 @@ class ProductDetailsBody extends StatelessWidget {
                     child: SizedBox(height: heroHeight - _overlap),
                   ),
                   SliverToBoxAdapter(
-                    child: _DetailsSheet(
+                    child: ProductDetailsSheet(
                       product: product,
                       state: state,
                       groups: state.groups,
@@ -116,13 +163,17 @@ class _CollapsingHero extends StatelessWidget {
     required this.product,
     required this.height,
     required this.controller,
+    required this.animationAnchor,
     this.heroTag,
+    this.expandableSlotTag,
   });
 
   final ProductModel product;
   final double height;
   final ScrollController controller;
   final Object? heroTag;
+  final Object? expandableSlotTag;
+  final CartAnimationAnchor animationAnchor;
 
   /// Fraction of the scroll distance the picture drifts by. Kept low so the
   /// movement reads as subtle depth, not a sliding panel.
@@ -157,7 +208,22 @@ class _CollapsingHero extends StatelessWidget {
   }
 
   Widget _image(BuildContext context) {
-    final child = ProductImageView(product: product, fit: BoxFit.fill);
+    final slotTag = expandableSlotTag;
+    if (slotTag != null) {
+      // The fly-to-cart anchor stays outside the slot: the package draws a
+      // flying copy of the slot child, and the anchor's GlobalKey must not
+      // be duplicated by that copy. After the flight the slot is visible
+      // again inside the anchor, so capture keeps working.
+      return animationAnchor.wrap(
+        AppExpandableSlot(
+          tag: slotTag,
+          child: ProductImageView(product: product, fit: BoxFit.fill),
+        ),
+      );
+    }
+    final child = animationAnchor.wrap(
+      ProductImageView(product: product, fit: BoxFit.fill),
+    );
     final modern =
         context.maybeRead<DesignCubit>()?.state.theme.presetForScreen(
           'product_details',
@@ -174,12 +240,16 @@ class _CollapsingHero extends StatelessWidget {
 /// The rounded info card that overlaps the hero and holds everything the user
 /// configures: category, title, price, quantity, description, options and the
 /// companion products carousel.
-class _DetailsSheet extends StatelessWidget {
-  const _DetailsSheet({
+/// The real details sheet, usable both for loaded content and (with
+/// [placeholder] set) as the single source of truth for its loading skeleton.
+class ProductDetailsSheet extends StatelessWidget {
+  const ProductDetailsSheet({
+    super.key,
     required this.product,
     required this.state,
     required this.groups,
     required this.surface,
+    this.placeholder = false,
   });
 
   final ProductModel product;
@@ -187,9 +257,18 @@ class _DetailsSheet extends StatelessWidget {
   final List<OptionGroup> groups;
   final Color surface;
 
+  /// Presentation-only loading mode: no cubit is read, no reviews or companion
+  /// products are requested, and every control is inert.
+  final bool placeholder;
+
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<ProductDetailsCubit>();
+    // A placeholder never reads live state: the cubit may not even exist in an
+    // isolated preview, and a fake price must never be derived from it.
+    final cubit = placeholder ? null : context.read<ProductDetailsCubit>();
+    final unitPrice = placeholder ? state.estimatedUnitPrice : cubit!.unitPrice;
+    final hasDiscount = placeholder ? false : cubit!.hasDiscount;
+    final regularPrice = placeholder ? null : cubit!.regularPrice;
     final modern =
         context.maybeRead<DesignCubit>()?.state.theme.presetForScreen(
           'product_details',
@@ -225,8 +304,8 @@ class _DetailsSheet extends StatelessWidget {
             _ModernProductHeading(
               category: product.category,
               name: product.name,
-              price: cubit.unitPrice,
-              regularPrice: cubit.hasDiscount ? cubit.regularPrice : null,
+              price: unitPrice,
+              regularPrice: hasDiscount ? regularPrice : null,
               averageRating: product.averageRating,
               reviewCount: product.reviewCount,
             )
@@ -264,16 +343,16 @@ class _DetailsSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     PriceLabel(
-                      amount: cubit.unitPrice,
+                      amount: unitPrice,
                       style: AppFonts.semiBold18(context)
                           .copyWith(color: AppColor.primaryColor),
                       iconSize: AppSizes.px18,
                       iconColor: AppColor.primaryColor,
                     ),
-                    if (cubit.hasDiscount) ...[
+                    if (hasDiscount) ...[
                       SizedBox(height: AppSpacing.xxs),
                       Text(
-                        Formatters.amount(cubit.regularPrice!),
+                        Formatters.amount(regularPrice!),
                         style: AppFonts.regular12(context).copyWith(
                           color: AppColor.greyColor,
                           decoration: TextDecoration.lineThrough,
@@ -298,10 +377,10 @@ class _DetailsSheet extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadius.r18),
                 border: Border.all(color: AppColor.borderColor),
               ),
-              child: _quantityRow(context, state),
+              child: _quantityRow(context, state, placeholder),
             )
           else
-            _quantityRow(context, state),
+            _quantityRow(context, state, placeholder),
           SizedBox(height: AppSpacing.lg),
           Text(S.productDetails, style: AppFonts.semiBold16(context)),
           SizedBox(height: AppSpacing.sm),
@@ -370,10 +449,15 @@ class _DetailsSheet extends StatelessWidget {
               ),
           ],
 
-          SizedBox(height: AppSpacing.xl),
-          ProductReviewsSection(productId: product.id),
+          // Reviews and companion products are real network-backed sections.
+          // They are omitted for a placeholder so no request is ever made with
+          // presentation-only ids; their absence is also the real empty state.
+          if (!placeholder) ...[
+            SizedBox(height: AppSpacing.xl),
+            ProductReviewsSection(productId: product.id),
+          ],
 
-          if (state.pairs.isNotEmpty) ...[
+          if (!placeholder && state.pairs.isNotEmpty) ...[
             SizedBox(height: AppSpacing.xl),
             HomeProductsCarousel(
               title: S.goesWellWith,
@@ -386,7 +470,11 @@ class _DetailsSheet extends StatelessWidget {
     );
   }
 
-  Widget _quantityRow(BuildContext context, ProductDetailsState state) => Row(
+  Widget _quantityRow(
+    BuildContext context,
+    ProductDetailsState state,
+    bool placeholder,
+  ) => Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
       Flexible(
@@ -399,10 +487,12 @@ class _DetailsSheet extends StatelessWidget {
       ),
       QuantityStepper(
         quantity: state.quantity,
-        onIncrement: () =>
-            context.read<ProductDetailsCubit>().incrementQuantity(),
-        onDecrement: () =>
-            context.read<ProductDetailsCubit>().decrementQuantity(),
+        onIncrement: placeholder
+            ? () {}
+            : () => context.read<ProductDetailsCubit>().incrementQuantity(),
+        onDecrement: placeholder
+            ? () {}
+            : () => context.read<ProductDetailsCubit>().decrementQuantity(),
       ),
     ],
   );

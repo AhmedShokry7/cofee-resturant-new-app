@@ -200,6 +200,9 @@ delete from orders.delivery_assignments where order_id in (select id from orders
 delete from orders.invoices where order_id in (select id from orders.orders where user_id='$user' and idempotency_key='$key');
 alter table orders.invoice_adjustments enable trigger tr_invoice_adjustments_immutable;
 alter table orders.invoices enable trigger tr_invoices_immutable;
+alter table payments.moyasar_order_refund_snapshots disable trigger tr_refund_snapshot_immutable;
+delete from payments.moyasar_order_refund_snapshots where order_id in (select id from orders.orders where user_id='$user' and idempotency_key='$key');
+alter table payments.moyasar_order_refund_snapshots enable trigger tr_refund_snapshot_immutable;
 delete from orders.order_items where order_id in (select id from orders.orders where user_id='$user' and idempotency_key='$key');
 delete from orders.customer_issues where order_id in (select id from orders.orders where user_id='$user' and idempotency_key='$key');
 delete from inventory.stock_movements where reference_id in (select id from orders.orders where user_id='$user' and idempotency_key='$key');

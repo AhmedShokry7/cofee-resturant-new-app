@@ -118,6 +118,8 @@ class _LeaveReviewViewState extends State<LeaveReviewView> {
                 vertical: AppSpacing.sm,
               ),
               child: TextField(
+                spellCheckConfiguration:
+                    const SpellCheckConfiguration.disabled(),
                 controller: _reviewController,
                 minLines: 4,
                 maxLines: 6,

@@ -4,15 +4,17 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/di/branch_cubit_binding.dart';
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
+import 'package:new_coffee/features/categories/data/model/categories_snapshot.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:new_coffee/features/marketing/data/marketing_event_recorder.dart';
-import 'package:new_coffee/shared/utils/cache_manager.dart';
+import 'package:new_coffee/shared/utils/persistent_catalogue_cache.dart';
 
 part 'categories_state.dart';
 
@@ -23,15 +25,19 @@ part 'categories_state.dart';
 /// matched products to categories by display name, which breaks the moment a
 /// category is renamed or translated.
 ///
-/// بيانات التصنيفات والمنتجات تُخزّن مؤقتاً في [CacheManager] لمدة 5 دقائق
-/// لتقليل الجولات المتكررة إلى Supabase عند فتح شاشة التصنيفات.
+/// Categories, products and bundles are one [CategoriesSnapshot] stored per
+/// locale and branch. A stored snapshot is shown first and the network refresh
+/// replaces it. A failed refresh keeps what is on screen. Only one load runs
+/// per scope at a time, and a response from a superseded request is dropped.
 class CategoriesCubit extends Cubit<CategoriesState> {
   CategoriesCubit({
     required this._repository,
     this.branchId,
     BranchCubit? branchCubit,
     MarketingEventRecorder? marketingEventRecorder,
-  }) : super(const CategoriesState()) {
+    PersistentCatalogueCache? persistentCache,
+  }) : _persistentCache = persistentCache ?? PersistentCatalogueCache.shared,
+       super(const CategoriesState()) {
     _marketingEvents =
         marketingEventRecorder ?? const SupabaseMarketingEventRecorder();
     if (branchCubit != null) _branchBinding.bind(branchCubit, setBranch);
@@ -39,7 +45,12 @@ class CategoriesCubit extends Cubit<CategoriesState> {
 
   bool _loadStarted = false;
   int _loadGeneration = 0;
+  Future<void>? _pendingLoad;
+  String? _pendingScope;
+  final PersistentCatalogueCache _persistentCache;
   final BranchCubitBinding _branchBinding = BranchCubitBinding();
+
+  static const String _cacheName = 'categories';
 
   void ensureLoaded() {
     if (_loadStarted) return;
@@ -60,18 +71,43 @@ class CategoriesCubit extends Cubit<CategoriesState> {
   /// was written in. Not UI strings: the rule must not follow the app language.
   static const Set<String> bundlesNames = {bundlesSlug, 'الباقات'};
 
-  Future<void> load() async {
-    if (isClosed) return;
+  /// Loads the categories, serving the stored snapshot first when one exists.
+  ///
+  /// Calls for the same scope while a load is running share that load.
+  Future<void> load() {
+    if (isClosed) return Future.value();
+    final scope = _scopeFor(branchId);
+    final pending = _pendingLoad;
+    if (pending != null && _pendingScope == scope) return pending;
+    late final Future<void> future;
+    future = _load(branchId, scope).whenComplete(() {
+      if (identical(_pendingLoad, future)) {
+        _pendingLoad = null;
+        _pendingScope = null;
+      }
+    });
+    _pendingLoad = future;
+    _pendingScope = scope;
+    return future;
+  }
+
+  Future<void> _load(String? requestedBranchId, String scope) async {
     final generation = ++_loadGeneration;
-    final requestedBranchId = branchId;
-    emit(state.copyWith(isLoading: true, error: null));
+    // Captured before any await so a sign-out clear during this load stops the
+    // response from being written back to the store.
+    final epoch = _persistentCache.epoch;
+    final cached = await _readCache(scope);
+    if (isClosed || generation != _loadGeneration) return;
+    if (cached != null) {
+      _publish(cached, isLoading: false);
+    } else {
+      emit(state.copyWith(isLoading: true, error: null));
+    }
     try {
       // All three queries resolve before isLoading drops. Emitting the
       // categories on their own marked the load finished while products and
       // bundles were still in flight, so the page briefly rendered "no
       // products" for a category it had simply not fetched yet.
-      final cacheBranch = requestedBranchId ?? 'base';
-
       final results = await Future.wait([
         _repository.getCategories(),
         _repository.getProducts(branchId: requestedBranchId, limit: 60),
@@ -83,46 +119,80 @@ class CategoriesCubit extends Cubit<CategoriesState> {
           if (byOrder != 0) return byOrder;
           return (a.id ?? '').compareTo(b.id ?? '');
         });
-      final products = results[1] as List<ProductModel>;
-      final bundles = results[2] as List<BundleModel>;
+      final snapshot = CategoriesSnapshot(
+        categories: categories,
+        products: results[1] as List<ProductModel>,
+        bundles: results[2] as List<BundleModel>,
+      );
 
       if (isClosed || generation != _loadGeneration) return;
-
-      // Store in cache for subsequent page opens. Only the current request may
-      // publish the shared category snapshot; branch scoped entries use the
-      // branch captured when that request started.
-      CacheManager().set('categories_list', categories);
-      CacheManager().set('categories_products_$cacheBranch', products);
-      CacheManager().set('categories_bundles_$cacheBranch', bundles);
-
-      if (isClosed || generation != _loadGeneration) return;
-
-      // Keep the selected tab valid. The old code did
-      // `index.clamp(0, categories.length - 1)`, which throws when the list is
-      // empty, and kept rendering a stale tab if the backend returned fewer
-      // categories than the hard-coded list had.
-      final maxIndex = categories.isEmpty ? 0 : categories.length - 1;
-
-      emit(
-        state.copyWith(
-          categories: categories,
-          products: products,
-          bundles: bundles,
-          index: state.index.clamp(0, maxIndex),
-          isLoading: false,
+      _publish(snapshot, isLoading: false);
+      unawaited(
+        _persistentCache.write(
+          name: _cacheName,
+          scope: scope,
+          value: snapshot,
+          encode: (value) => value.toJson(),
+          epoch: epoch,
         ),
       );
     } catch (error, stackTrace) {
       if (isClosed || generation != _loadGeneration) return;
+      // The views show the error only when nothing is on screen, so a failed
+      // refresh keeps a stored snapshot instead of replacing it with an error.
       emit(state.copyWith(isLoading: false, error: S.couldNotLoadCategories));
       addError(error, stackTrace);
     }
+  }
+
+  /// Locale and branch both change which rows the customer sees, so each pair
+  /// gets its own stored snapshot. Sign-out clears them all.
+  String _scopeFor(String? branch) =>
+      '${AppLocale.instance.language.code}|${branch ?? 'base'}';
+
+  Future<CategoriesSnapshot?> _readCache(String scope) async {
+    final hit = await _persistentCache.read<CategoriesSnapshot>(
+      name: _cacheName,
+      scope: scope,
+      decode: CategoriesSnapshot.fromJson,
+    );
+    return hit?.value;
+  }
+
+  void _publish(CategoriesSnapshot snapshot, {required bool isLoading}) {
+    // Keep the selected tab valid. The old code did
+    // `index.clamp(0, categories.length - 1)`, which throws when the list is
+    // empty, and kept rendering a stale tab if the backend returned fewer
+    // categories than the hard-coded list had.
+    final categories = snapshot.categories;
+    final maxIndex = categories.isEmpty ? 0 : categories.length - 1;
+    emit(
+      state.copyWith(
+        categories: categories,
+        products: snapshot.products,
+        bundles: snapshot.bundles,
+        index: state.index.clamp(0, maxIndex),
+        isLoading: isLoading,
+        clearError: true,
+      ),
+    );
   }
 
   /// Reloads after the customer picks a different branch.
   Future<void> setBranch(String? branchId) {
     if (branchId == this.branchId) return Future.value();
     this.branchId = branchId;
+    // Category labels are global, but the product and bundle rows contain
+    // branch pricing. Clear those rows before starting the new scope so a
+    // branch transition never briefly presents the previous branch's price.
+    emit(
+      state.copyWith(
+        products: const [],
+        bundles: const [],
+        isLoading: true,
+        clearError: true,
+      ),
+    );
     return load();
   }
 

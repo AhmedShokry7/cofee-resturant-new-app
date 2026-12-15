@@ -92,6 +92,16 @@ function assertEquals(actual: unknown, expected: unknown): void {
   }
 }
 
+Deno.test("missing, over-precise and unsafe totals cannot verify", () => {
+  for (const amount of [null, false, "", "0.001", "1.005", 1e18, -1]) {
+    const tx = { amount, currency_code: "SAR" };
+    for (const minor of [0, 1, 100, 101, 1e20]) {
+      assertEquals(paymentMatchesTransaction(
+        { id: "p", amount: minor, currency: "SAR" }, tx, "p"), false);
+    }
+  }
+});
+
 Deno.test("Moyasar payment must match server price, currency, and ID", () => {
   const id = "a6fc1e70-d080-4eb7-9570-9d6e5a267b9e";
   const tx = { amount: 12.5, currency_code: "SAR" };

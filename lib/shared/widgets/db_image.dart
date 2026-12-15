@@ -114,64 +114,74 @@ class DbImage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final url = image?.trim() ?? '';
-    final displayFit = fit;
-    Widget content;
-    if (url.isEmpty) {
-      content = _UnavailableDbImage(iconSize: iconSize);
-    } else if (_isNetwork) {
-      // The platform decides how the bytes are fetched: the device caches
-      // them on disk; the web build composites an `<img>` element for hosts
-      // that send no CORS headers (the browser renderer refuses their bytes
-      // otherwise). Our own storage sends `*`, so it keeps the richer cached
-      // path - which also survives masks and continuous scrollers like the
-      // home marquee, where platform views on the web cannot be trusted.
-      content = _isCorsFriendly(url)
-          ? DbCachedNetworkImage(
-              url: url,
-              fit: displayFit,
-              alignment: alignment,
-              width: width,
-              height: height,
-              memCacheWidth: memCacheWidth,
-              memCacheHeight: memCacheHeight,
-              iconSize: iconSize,
-            )
-          : DbNetworkImageImpl(
-              url: url,
-              fit: displayFit,
-              alignment: alignment,
-              width: width,
-              height: height,
-              memCacheWidth: memCacheWidth,
-              memCacheHeight: memCacheHeight,
-              iconSize: iconSize,
-            );
-    } else {
-      content = Image.asset(
-        url,
-        fit: displayFit,
-        width: width,
-        height: height,
-        cacheWidth:
-            memCacheWidth ??
-            (width != null && width!.isFinite && width! > 0
-                ? width!.toInt()
-                : null),
-        cacheHeight:
-            memCacheHeight ??
-            (height != null && height!.isFinite && height! > 0
-                ? height!.toInt()
-                : null),
-        errorBuilder: (context, error, stackTrace) =>
-            _UnavailableDbImage(iconSize: iconSize),
-      );
-    }
-    final radius = borderRadius;
-    if (radius == null) return content;
-    return ClipRRect(borderRadius: radius, child: content);
-  }
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final ratio = MediaQuery.devicePixelRatioOf(context);
+      int? decodePixels(double logicalPixels) {
+        if (!logicalPixels.isFinite || logicalPixels <= 0) return null;
+        // Cap unusual desktop/window constraints so one oversized widget
+        // cannot create a huge decoded bitmap or cache entry.
+        return (logicalPixels * ratio).ceil().clamp(1, 4096).toInt();
+      }
+
+      final targetWidth = width != null && width!.isFinite
+          ? width!
+          : constraints.maxWidth;
+      final targetHeight = height != null && height!.isFinite
+          ? height!
+          : constraints.maxHeight;
+      final decodeWidth = memCacheWidth ?? decodePixels(targetWidth);
+      final decodeHeight = memCacheHeight ?? decodePixels(targetHeight);
+      final url = image?.trim() ?? '';
+      final displayFit = fit;
+      Widget content;
+      if (url.isEmpty) {
+        content = _UnavailableDbImage(iconSize: iconSize);
+      } else if (_isNetwork) {
+        // The platform decides how the bytes are fetched: the device caches
+        // them on disk; the web build composites an `<img>` element for hosts
+        // that send no CORS headers (the browser renderer refuses their bytes
+        // otherwise). Our own storage sends `*`, so it keeps the richer cached
+        // path - which also survives masks and continuous scrollers like the
+        // home marquee, where platform views on the web cannot be trusted.
+        content = _isCorsFriendly(url)
+            ? DbCachedNetworkImage(
+                url: url,
+                fit: displayFit,
+                alignment: alignment,
+                width: width,
+                height: height,
+                memCacheWidth: decodeWidth,
+                memCacheHeight: decodeHeight,
+                iconSize: iconSize,
+              )
+            : DbNetworkImageImpl(
+                url: url,
+                fit: displayFit,
+                alignment: alignment,
+                width: width,
+                height: height,
+                memCacheWidth: decodeWidth,
+                memCacheHeight: decodeHeight,
+                iconSize: iconSize,
+              );
+      } else {
+        content = Image.asset(
+          url,
+          fit: displayFit,
+          width: width,
+          height: height,
+          cacheWidth: decodeWidth,
+          cacheHeight: decodeHeight,
+          errorBuilder: (context, error, stackTrace) =>
+              _UnavailableDbImage(iconSize: iconSize),
+        );
+      }
+      final radius = borderRadius;
+      if (radius == null) return content;
+      return ClipRRect(borderRadius: radius, child: content);
+    },
+  );
 }
 
 class _UnavailableDbImage extends StatelessWidget {

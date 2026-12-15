@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/design_motion_scope.dart';
 import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/shared/widgets/cart_animation.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
@@ -32,6 +34,8 @@ mixin _AddToCartInteraction<T extends StatefulWidget> on State<T> {
   bool get addEnabled;
   VoidCallback? get onAddSuccess;
   void Function(Object error)? get onAddError;
+  CartAnimationAnchor? get animationAnchor;
+  CartAdditionSpec? get additionSpec;
 
   _AddToCartStatus _status = _AddToCartStatus.idle;
 
@@ -63,12 +67,41 @@ mixin _AddToCartInteraction<T extends StatefulWidget> on State<T> {
   Future<void> handleAddToCartTap() async {
     if (_status != _AddToCartStatus.idle || !addEnabled) return;
 
+    final addition = additionSpec;
+    final attempt = addition?.capture();
+    final animationController = CartAnimationScope.maybeOf(context);
+    final source = animationAnchor;
+    final preparedCapture =
+        animationController != null &&
+            source != null &&
+            !DesignMotionScope.isReduced(context)
+        ? source.capture(context)
+        : null;
     setState(() => _status = _AddToCartStatus.adding);
     final stopwatch = Stopwatch()..start();
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     try {
       await onAdd();
+
+      if (!mounted) {
+        animationController?.discardCapture(preparedCapture);
+        return;
+      }
+      if (addition != null && !attempt!.wasAccepted(addition.getCart().state)) {
+        animationController?.discardCapture(preparedCapture);
+        setState(() => _status = _AddToCartStatus.idle);
+        return;
+      }
+      if (animationController != null) {
+        unawaited(
+          animationController.flyToCart(
+            context: context,
+            source: source,
+            preparedCapture: preparedCapture,
+          ),
+        );
+      }
 
       final remaining = _addingHold - stopwatch.elapsed;
       if (!reduceMotion && remaining > Duration.zero) {
@@ -84,6 +117,7 @@ mixin _AddToCartInteraction<T extends StatefulWidget> on State<T> {
         setState(() => _status = _AddToCartStatus.idle);
       }
     } catch (error) {
+      animationController?.discardCapture(preparedCapture);
       if (!mounted) return;
       setState(() => _status = _AddToCartStatus.error);
 
@@ -116,6 +150,8 @@ class AnimatedAddToCartButton extends StatefulWidget {
     this.enabled = true,
     this.onSuccess,
     this.onError,
+    this.animationAnchor,
+    this.additionSpec,
   });
 
   final Future<void> Function() onAdd;
@@ -123,6 +159,8 @@ class AnimatedAddToCartButton extends StatefulWidget {
   final bool enabled;
   final VoidCallback? onSuccess;
   final void Function(Object error)? onError;
+  final CartAnimationAnchor? animationAnchor;
+  final CartAdditionSpec? additionSpec;
 
   @override
   State<AnimatedAddToCartButton> createState() =>
@@ -142,6 +180,12 @@ class _AnimatedAddToCartButtonState extends State<AnimatedAddToCartButton>
 
   @override
   void Function(Object error)? get onAddError => widget.onError;
+
+  @override
+  CartAnimationAnchor? get animationAnchor => widget.animationAnchor;
+
+  @override
+  CartAdditionSpec? get additionSpec => widget.additionSpec;
 
   @override
   Widget build(BuildContext context) => _AddToCartButtonVisual(
@@ -164,6 +208,8 @@ class AnimatedAddToCartIconButton extends StatefulWidget {
     this.enabled = true,
     this.onSuccess,
     this.onError,
+    this.animationAnchor,
+    this.additionSpec,
   });
 
   final Future<void> Function() onAdd;
@@ -172,6 +218,8 @@ class AnimatedAddToCartIconButton extends StatefulWidget {
   final bool enabled;
   final VoidCallback? onSuccess;
   final void Function(Object error)? onError;
+  final CartAnimationAnchor? animationAnchor;
+  final CartAdditionSpec? additionSpec;
 
   @override
   State<AnimatedAddToCartIconButton> createState() =>
@@ -192,6 +240,12 @@ class _AnimatedAddToCartIconButtonState
 
   @override
   void Function(Object error)? get onAddError => widget.onError;
+
+  @override
+  CartAnimationAnchor? get animationAnchor => widget.animationAnchor;
+
+  @override
+  CartAdditionSpec? get additionSpec => widget.additionSpec;
 
   @override
   Widget build(BuildContext context) => _AddToCartButtonVisual(

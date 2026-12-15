@@ -1,3 +1,4 @@
+import 'package:expandable_animation/expandable_animation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -11,10 +12,38 @@ import 'package:new_coffee/core/theme/tokens.dart';
 /// with chip rows. Same paddings, gaps and radii as the loaded page, so real
 /// content replaces it without any layout shift.
 class ProductDetailsSkeleton extends StatelessWidget {
-  const ProductDetailsSkeleton({super.key});
+  const ProductDetailsSkeleton({
+    super.key,
+    this.includeHero = true,
+    this.quietWhileExpanding = false,
+  });
+
+  /// The expandable page keeps the already-loaded product image in place
+  /// while options, price and pairs are revalidated, so the skeleton only
+  /// draws its sheet in that state. Named-route opens keep the full shimmer.
+  final bool includeHero;
+
+  /// Shimmer draws a ShaderMask with a freshly built gradient on every tick.
+  /// While the card is morphing into this page those ticks compete with the
+  /// container flight for raster time, so the skeleton is rendered statically
+  /// for that short window. Read once at build (the controller notifies on
+  /// every progress frame; listening would rebuild the skeleton each frame).
+  final bool quietWhileExpanding;
 
   @override
   Widget build(BuildContext context) {
+    final quiet =
+        quietWhileExpanding &&
+        (ExpandableAnimation.maybeOf(context)?.isAnimating ?? false);
+    final skeleton = _buildSkeleton(context);
+    if (!quiet) return skeleton;
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      child: skeleton,
+    );
+  }
+
+  Widget _buildSkeleton(BuildContext context) {
     final surface = Theme.of(context).brightness == Brightness.dark
         ? AppColor.darkSurface
         : AppColor.whiteColor;
@@ -22,13 +51,17 @@ class ProductDetailsSkeleton extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       children: [
-        // Full-bleed hero, unchanged.
-        Shimmer(
-          child: ShimmerBox(
-            width: double.infinity,
-            height: AppDimensions.productHeroHeight,
-          ),
-        ),
+        // Full-bleed hero. The expandable path renders the real image above
+        // this list instead, so only the reserved space is drawn here.
+        if (includeHero)
+          Shimmer(
+            child: ShimmerBox(
+              width: double.infinity,
+              height: AppDimensions.productHeroHeight,
+            ),
+          )
+        else
+          const SizedBox(height: AppDimensions.productHeroHeight),
         // Rounded sheet that overlaps the hero, mirroring the loaded page so
         // real content drops in without a layout shift.
         Transform.translate(

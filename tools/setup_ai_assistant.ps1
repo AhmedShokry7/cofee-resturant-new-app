@@ -168,6 +168,10 @@ catch {
 }
 
 if ($SkipTest) { exit 0 }
+$serviceRole = $env:SUPABASE_SERVICE_ROLE_KEY
+if ([string]::IsNullOrWhiteSpace($serviceRole)) {
+  throw 'Inject SUPABASE_SERVICE_ROLE_KEY in the server maintenance process for probe cleanup or use -SkipTest.'
+}
 
 # ---------------------------------------------------------------------------
 # Test: a call must come back with an answer from one of the providers.
@@ -223,7 +227,6 @@ catch {
 }
 finally {
   # The probe account is only a test account; it leaves no trace behind.
-  $serviceRole = (Select-String -Path $envFile -Pattern '^SUPABASE_SERVICE_ROLE_KEY=(.+)$').Matches[0].Groups[1].Value.Trim()
   Invoke-RestMethod -Uri "$supabaseUrl/auth/v1/admin/users/$($session.user.id)" -Method Delete `
     -Headers @{ apikey = $serviceRole; Authorization = "Bearer $serviceRole" } | Out-Null
 }

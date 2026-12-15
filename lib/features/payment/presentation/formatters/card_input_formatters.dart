@@ -6,8 +6,8 @@ class CardNumberInputFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    var digits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    if (digits.length > 16) digits = digits.substring(0, 16);
+    var digits = normalizePaymentDigits(newValue.text);
+    if (digits.length > 19) digits = digits.substring(0, 19);
 
     final buffer = StringBuffer();
     for (var i = 0; i < digits.length; i++) {
@@ -28,7 +28,7 @@ class ExpiryDateInputFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    var digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    var digits = normalizePaymentDigits(newValue.text);
     if (digits.length > 4) digits = digits.substring(0, 4);
 
     final buffer = StringBuffer();
@@ -40,6 +40,33 @@ class ExpiryDateInputFormatter extends TextInputFormatter {
     return TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+}
+
+/// Converts Arabic and Persian numerals before payment fields validate or
+/// forward values to Moyasar. Other characters are discarded.
+String normalizePaymentDigits(String value) => value.runes.map((rune) {
+  if (rune >= 0x0660 && rune <= 0x0669) {
+    return String.fromCharCode(0x30 + rune - 0x0660);
+  }
+  if (rune >= 0x06F0 && rune <= 0x06F9) {
+    return String.fromCharCode(0x30 + rune - 0x06F0);
+  }
+  if (rune >= 0x30 && rune <= 0x39) return String.fromCharCode(rune);
+  return '';
+}).join();
+
+class PaymentDigitsOnlyInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = normalizePaymentDigits(newValue.text);
+    return TextEditingValue(
+      text: digits,
+      selection: TextSelection.collapsed(offset: digits.length),
     );
   }
 }

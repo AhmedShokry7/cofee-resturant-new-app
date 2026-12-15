@@ -15,11 +15,13 @@ import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.da
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/animated_add_to_cart_button.dart';
+import 'package:new_coffee/shared/widgets/cart_animation.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/shared/utils/optional_provider.dart';
+import 'package:new_coffee/shared/widgets/expandable_transition.dart';
 
 /// Shared reusable product card used across the entire application.
 ///
@@ -57,6 +59,9 @@ class ProductCard extends StatelessWidget {
     this.onTap,
     this.showPrice = true,
     this.designScreenKey = 'home',
+    this.enableExpandableTransition = true,
+    this.isPlaceholder = false,
+    this.pricePending = false,
   });
 
   final ProductModel product;
@@ -76,7 +81,23 @@ class ProductCard extends StatelessWidget {
   /// Page contract key used when resolving an optional screen preset.
   final String designScreenKey;
 
+  /// Morph this card into the product details page on tap. A card with a
+  /// caller [onTap], a cart-row card, or a caller that turns this off keeps
+  /// the original named-route navigation (and its Hero flight) untouched.
+  final bool enableExpandableTransition;
+
+  /// Presentation-only mode used by the loading skeleton. The very same
+  /// layout renders, but no cubit is watched or read, no shared-element slot
+  /// or cart anchor is registered, and every action is structurally disabled.
+  /// The surrounding [AppSkeletonizer] also blocks pointer/focus semantics.
+  final bool isPlaceholder;
+
+  /// Home presentation-cache card while its branch commercial record is being
+  /// refreshed. The cached model carries `NaN`, never a displayed zero price.
+  final bool pricePending;
+
   bool get _isCart => quantity != null;
+  bool get _priceUnverified => pricePending || product.presentationOnly;
 
   /// The price of one piece before the discount, when one applies.
   ///
@@ -93,7 +114,18 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (_isCart) return _buildCartCard(context);
+    if (_isCart) {
+      if (enableExpandableTransition && onTap == null && !isPlaceholder) {
+        return ExpandableProductTransition(
+          product: product,
+          borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+          fallback: () => _openDetails(context),
+          childBuilder: (context, open, slotTag, suppressGlobalKeys) =>
+              _buildCartCard(context, onOpenDetails: open, slotTag: slotTag),
+        );
+      }
+      return _buildCartCard(context);
+    }
     final variant =
         context
             .maybeRead<DesignCubit>()
@@ -105,7 +137,60 @@ class ProductCard extends StatelessWidget {
     final editorial = variant == ProductCardVariant.editorial;
     final compact = variant == ProductCardVariant.compact;
     final heroTag = Object();
+    final animationAnchor = CartAnimationAnchor();
+    // Cards inside an already-expanded page (related products) morph on
+    // tap but fly no slot of their own; see ExpandableTransitionScope.
+    final insideExpanded = ExpandableTransitionScope.isInsideExpanded(context);
 
+    // The expandable morph replaces the named-route push for this tap only;
+    // a caller-supplied onTap keeps owning navigation. The card's own
+    // InkWell still fires the open, so the inner Add/Favorite buttons keep
+    // winning their gestures and never expand the page.
+    if (enableExpandableTransition &&
+        onTap == null &&
+        !isPlaceholder &&
+        !_priceUnverified) {
+      return ExpandableProductTransition(
+        product: product,
+        borderRadius: BorderRadius.circular(
+          editorial ? AppRadius.r24 : AppRadius.r18,
+        ),
+        fallback: () => _openDetails(context, heroTag: heroTag),
+        childBuilder: (context, open, slotTag, suppressGlobalKeys) =>
+            _buildCatalogCard(
+              context,
+              editorial: editorial,
+              compact: compact,
+              heroTag: heroTag,
+              animationAnchor: animationAnchor,
+              slotTag: insideExpanded ? null : slotTag,
+              suppressGlobalKeys: suppressGlobalKeys,
+              onOpenDetails: open,
+            ),
+      );
+    }
+    return _buildCatalogCard(
+      context,
+      editorial: editorial,
+      compact: compact,
+      heroTag: heroTag,
+      animationAnchor: animationAnchor,
+      slotTag: null,
+      suppressGlobalKeys: false,
+      onOpenDetails: () => _openDetails(context, heroTag: heroTag),
+    );
+  }
+
+  Widget _buildCatalogCard(
+    BuildContext context, {
+    required bool editorial,
+    required bool compact,
+    required Object heroTag,
+    required CartAnimationAnchor animationAnchor,
+    required Object? slotTag,
+    required bool suppressGlobalKeys,
+    required VoidCallback onOpenDetails,
+  }) {
     // Grid cards receive a finite cell width, while carousel children are
     // unbounded horizontally. Both use the same fixed logical height.
     return LayoutBuilder(
@@ -125,7 +210,7 @@ class ProductCard extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: () => _openDetails(context, heroTag: heroTag),
+              onTap: isPlaceholder || _priceUnverified ? null : onOpenDetails,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -136,15 +221,19 @@ class ProductCard extends StatelessWidget {
                         _buildProductImage(
                           context,
                           heroTag,
+                          animationAnchor,
                           editorial: editorial,
+                          slotTag: slotTag,
+                          suppressGlobalKeys: suppressGlobalKeys,
                         ),
-                        if (showFavorite)
+                        if (showFavorite && !_priceUnverified)
                           Positioned(
                             top: AppSpacing.xs,
                             left: AppSpacing.xs,
                             child: ProductFavoriteButton(
                               product: product,
                               size: AppDimensions.addToCartButtonCard,
+                              placeholder: isPlaceholder,
                             ),
                           ),
                       ],
@@ -245,7 +334,17 @@ class ProductCard extends StatelessWidget {
                         SizedBox(height: AppSpacing.xs),
                         Row(
                           children: [
-                            if (showPrice)
+                            if (showPrice && _priceUnverified)
+                              Expanded(
+                                child: Text(
+                                  S.pricePending,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppFonts.regular12(context)
+                                      .copyWith(color: AppColor.textSecondary),
+                                ),
+                              )
+                            else if (showPrice)
                               Expanded(
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
@@ -256,12 +355,31 @@ class ProductCard extends StatelessWidget {
                             else
                               const SizedBox.shrink(),
                             SizedBox(width: AppSpacing.xs),
-                            AnimatedAddToCartIconButton(
-                              size: AppDimensions.addToCartButtonCard,
-                              tapTargetSize: AppDimensions.tapTargetPreferred,
-                              onAdd: () async =>
-                                  context.read<CartCubit>().add(product),
-                            ),
+                            if (isPlaceholder || _priceUnverified)
+                              // Same footprint as the real button, but no
+                              // GlobalKey, no cart read and no fly-to-cart
+                              // animation can be started from a skeleton.
+                              SizedBox.square(
+                                dimension: AppDimensions.addToCartButtonCard,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: AppColor.lightGreyColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              )
+                            else
+                              AnimatedAddToCartIconButton(
+                                size: AppDimensions.addToCartButtonCard,
+                                tapTargetSize: AppDimensions.tapTargetPreferred,
+                                animationAnchor: animationAnchor,
+                                additionSpec: CartAdditionSpec.product(
+                                  getCart: () => context.read<CartCubit>(),
+                                  product: product,
+                                ),
+                                onAdd: () async =>
+                                    context.read<CartCubit>().add(product),
+                              ),
                           ],
                         ),
                       ],
@@ -292,10 +410,44 @@ class ProductCard extends StatelessWidget {
 
   Widget _buildProductImage(
     BuildContext context,
-    Object heroTag, {
+    Object heroTag,
+    CartAnimationAnchor animationAnchor, {
     required bool editorial,
+    Object? slotTag,
+    bool suppressGlobalKeys = false,
   }) {
-    final image = ProductImageView(product: product);
+    if (isPlaceholder || _priceUnverified) {
+      // No Hero, no shared-element slot and no fly-to-cart GlobalKey may be
+      // registered for a placeholder. The real image container still lays
+      // out at its production size so Skeletonizer can shape it.
+      return ProductImageView(product: product);
+    }
+    if (slotTag != null) {
+      // Expandable path: the image flies as a shared-element slot instead
+      // of a Hero, so the container morph and the image flight are one
+      // motion. The fly-to-cart anchor stays outside the slot (its
+      // GlobalKey would be duplicated by the slot's flying copy), and is
+      // dropped entirely while the transition runs (see
+      // [ExpandableChildBuilder]): the package mounts a copy of this card
+      // while the card stays mounted, so a GlobalKey here would exist
+      // twice. The card's Add button is covered while expanded; the anchor
+      // returns on collapse.
+      final slot = AppExpandableSlot(
+        tag: slotTag,
+        child: ProductImageView(product: product),
+      );
+      final anchored = suppressGlobalKeys ? slot : animationAnchor.wrap(slot);
+      // The editorial Hero stays in the resting tree (hosts that read it and
+      // the fallback route expect it), but is disabled while the morph runs:
+      // the expanded page has no matching Hero, so an enabled one would only
+      // add inert overlay bookkeeping to every frame of the flight.
+      if (!editorial || DesignMotionScope.isReduced(context)) return anchored;
+      return HeroMode(
+        enabled: !suppressGlobalKeys,
+        child: Hero(tag: heroTag, child: anchored),
+      );
+    }
+    final image = animationAnchor.wrap(ProductImageView(product: product));
     if (!editorial || DesignMotionScope.isReduced(context)) return image;
     return HeroMode(
       enabled: true,
@@ -303,7 +455,11 @@ class ProductCard extends StatelessWidget {
     );
   }
 
-  Widget _buildCartCard(BuildContext context) {
+  Widget _buildCartCard(
+    BuildContext context, {
+    VoidCallback? onOpenDetails,
+    Object? slotTag,
+  }) {
     // Cart rows are custom containers rather than Material Cards, so they
     // must read the same published radius and density scales themselves.
     // Classic's defaults remain exactly 1x and preserve its existing shape.
@@ -312,7 +468,7 @@ class ProductCard extends StatelessWidget {
     final spacingFactor = theme?.spacingScale.factor ?? 1;
     final cardRadius = AppDimensions.cardRadius * radiusFactor;
     return GestureDetector(
-      onTap: () => _openDetails(context),
+      onTap: onOpenDetails ?? () => _openDetails(context),
       child: Container(
         margin: EdgeInsets.only(bottom: AppSpacing.md * spacingFactor),
         padding: EdgeInsets.all(AppSpacing.md * spacingFactor),
@@ -328,7 +484,12 @@ class ProductCard extends StatelessWidget {
               height: AppSizes.px76,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(cardRadius),
-                child: ProductImageView(product: product),
+                child: slotTag == null
+                    ? ProductImageView(product: product)
+                    : AppExpandableSlot(
+                        tag: slotTag,
+                        child: ProductImageView(product: product),
+                      ),
               ),
             ),
             SizedBox(width: AppSpacing.md * spacingFactor),

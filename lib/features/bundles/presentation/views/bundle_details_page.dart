@@ -12,6 +12,7 @@ import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_image.dart';
 import 'package:new_coffee/shared/widgets/animated_add_to_cart_button.dart';
+import 'package:new_coffee/shared/widgets/cart_animation.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
 import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
@@ -27,6 +28,7 @@ class BundleDetailsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final animationAnchor = CartAnimationAnchor();
     return BlocProvider(
       create: (context) => BundleDetailsCubit(
         repository: context.read<CatalogRepository>(),
@@ -44,7 +46,7 @@ class BundleDetailsPage extends StatelessWidget {
               leading: const AppBackButton(),
               title: Text(bundle.title),
             ),
-            body: const _BundleDetailsBody(),
+            body: _BundleDetailsBody(animationAnchor: animationAnchor),
             bottomNavigationBar: Container(
               padding: EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
@@ -55,6 +57,11 @@ class BundleDetailsPage extends StatelessWidget {
                 builder: (context, state) => AnimatedAddToCartButton(
                   label: S.addBundleToCart,
                   enabled: state.products.isNotEmpty,
+                  animationAnchor: animationAnchor,
+                  additionSpec: CartAdditionSpec.bundle(
+                    getCart: () => context.read<CartCubit>(),
+                    bundleId: bundle.id,
+                  ),
                   onAdd: () async => _addBundle(context),
                 ),
               ),
@@ -108,7 +115,9 @@ class BundleDetailsPage extends StatelessWidget {
 }
 
 class _BundleDetailsBody extends StatelessWidget {
-  const _BundleDetailsBody();
+  const _BundleDetailsBody({required this.animationAnchor});
+
+  final CartAnimationAnchor animationAnchor;
 
   @override
   Widget build(BuildContext context) {
@@ -138,7 +147,7 @@ class _BundleDetailsBody extends StatelessWidget {
             SizedBox(height: AppSpacing.lg),
             Text(S.whatsInside, style: AppFonts.semiBold16(context)),
             SizedBox(height: AppSpacing.sm),
-            for (final product in state.products)
+            for (final (index, product) in state.products.indexed)
               Container(
                 margin: EdgeInsets.only(bottom: AppSpacing.sm),
                 padding: EdgeInsets.all(AppSpacing.sm),
@@ -154,7 +163,11 @@ class _BundleDetailsBody extends StatelessWidget {
                       child: SizedBox(
                         height: AppSpacing.xxxl,
                         width: AppSpacing.xxxl,
-                        child: ProductImageView(product: product),
+                        child: index == 0
+                            ? animationAnchor.wrap(
+                                ProductImageView(product: product),
+                              )
+                            : ProductImageView(product: product),
                       ),
                     ),
                     SizedBox(width: AppSpacing.sm),
@@ -213,9 +226,7 @@ class _BundleDetailsBody extends StatelessWidget {
 }
 
 /// بطاقة بيانات الباقة الكاملة في أعلى التفاصيل مكان صورة الغلاف:
-/// العنوان والوصف، ثم صفوف البيانات المنشورة — عدد المنتجات
-/// بعدد المنتجات المختلفة، والدورية، والتجديد التلقائي، ونافذة
-/// الصلاحية — ويظهر كل صف فقط إن وُجدت بياناته في المستند.
+/// العنوان والوصف، وعدد المنتجات المختلفة ونافذة الصلاحية عند توفرها.
 class _BundleDataCard extends StatelessWidget {
   const _BundleDataCard({required this.bundle});
 
@@ -224,13 +235,6 @@ class _BundleDataCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final itemsCount = bundle.components.length;
-    final periodLabel = switch (bundle.periodType) {
-      'monthly' => S.monthlyBundle,
-      'weekly' => S.weeklyBundle,
-      'daily' => S.dailyBundle,
-      'yearly' => S.yearlyBundle,
-      _ => null,
-    };
     return Container(
       padding: EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -255,26 +259,6 @@ class _BundleDataCard extends StatelessWidget {
             _DataRow(
               label: S.productsCount,
               value: Formatters.productsCountLabel(itemsCount),
-              highlighted: true,
-            ),
-          ],
-          // الدورية والتجديد في سطر واحد صريح: «شهرية — تجديد
-          // تلقائي»، حتى يقرأ العميل طبيعة الباقة مرة واحدة بلا
-          // التباس نعم/لا في صف منفصل.
-          if (periodLabel != null) ...[
-            SizedBox(height: AppSpacing.xs),
-            _DataRow(
-              label: S.periodLabel,
-              value: bundle.autoRenew
-                  ? '$periodLabel — ${S.autoRenewAvailable}'
-                  : periodLabel,
-              highlighted: true,
-            ),
-          ] else if (bundle.autoRenew) ...[
-            SizedBox(height: AppSpacing.xs),
-            _DataRow(
-              label: S.autoRenewAvailable,
-              value: S.yes,
               highlighted: true,
             ),
           ],

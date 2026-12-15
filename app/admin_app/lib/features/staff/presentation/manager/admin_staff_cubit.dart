@@ -16,19 +16,19 @@ import 'package:admin_app/features/staff/domain/usecases/invite_staff.dart';
 import 'package:admin_app/features/staff/domain/usecases/load_invitations.dart';
 import 'package:admin_app/features/staff/domain/usecases/load_invite_options.dart';
 import 'package:admin_app/features/staff/domain/usecases/load_permissions.dart';
-import 'package:admin_app/features/staff/domain/usecases/load_staff.dart';
 import 'package:admin_app/features/staff/domain/usecases/set_staff_image.dart';
 import 'package:admin_app/features/staff/domain/usecases/set_staff_permission.dart';
 import 'package:admin_app/features/staff/domain/usecases/update_staff.dart';
 import 'package:admin_app/features/staff/domain/usecases/upload_staff_image.dart';
 import 'package:admin_app/features/staff/presentation/manager/admin_staff_state.dart';
+import 'package:admin_app/features/staff/presentation/models/staff_filter.dart';
 
 class AdminStaffCubit extends Cubit<AdminStaffState> {
   AdminStaffCubit({StaffRepository? repository})
     : this._withUseCases(repository ?? StaffDependencies.repository);
 
   AdminStaffCubit._withUseCases(StaffRepository repository)
-    : _loadStaff = LoadStaffUseCase(repository),
+    : _repository = repository,
       _loadPermissions = LoadPermissionsUseCase(repository),
       _setStaffPermission = SetStaffPermissionUseCase(repository),
       _updateStaff = UpdateStaffUseCase(repository),
@@ -42,7 +42,7 @@ class AdminStaffCubit extends Cubit<AdminStaffState> {
       _deleteInvitation = DeleteInvitationUseCase(repository),
       super(const AdminStaffState());
 
-  final LoadStaffUseCase _loadStaff;
+  final StaffRepository _repository;
   final LoadPermissionsUseCase _loadPermissions;
   final SetStaffPermissionUseCase _setStaffPermission;
   final UpdateStaffUseCase _updateStaff;
@@ -56,18 +56,75 @@ class AdminStaffCubit extends Cubit<AdminStaffState> {
   final DeleteInvitationUseCase _deleteInvitation;
   int _staffLoadGeneration = 0;
   int _invitationLoadGeneration = 0;
+  static const int pageSize = 8;
+  final Map<String, Future<void>> _staffRequests = {};
 
-  Future<void> load() async {
-    if (isClosed) return;
+  Future<void> load({String? search, String? status, int? page}) {
+    if (isClosed) return Future<void>.value();
+    final requestedSearch = (search ?? state.search).trim();
+    final requestedStatus = status ?? state.filter;
+    final requestedPage = (page ?? state.page).clamp(0, 1 << 30).toInt();
+    final offset = requestedPage * pageSize;
+    final key = '$requestedSearch|$requestedStatus|$offset';
+    final pending = _staffRequests[key];
+    if (pending != null) return pending;
     final generation = ++_staffLoadGeneration;
-    emit(state.copyWith(status: AdminStaffStatus.loading, clearError: true));
+    emit(
+      state.copyWith(
+        status: AdminStaffStatus.loading,
+        search: requestedSearch,
+        filter: requestedStatus,
+        page: requestedPage,
+        clearError: true,
+      ),
+    );
+    late final Future<void> request;
+    request =
+        _performStaffLoad(
+          generation: generation,
+          search: requestedSearch,
+          status: requestedStatus,
+          page: requestedPage,
+          offset: offset,
+        ).whenComplete(() {
+          if (identical(_staffRequests[key], request)) {
+            _staffRequests.remove(key);
+          }
+        });
+    _staffRequests[key] = request;
+    return request;
+  }
+
+  Future<void> _performStaffLoad({
+    required int generation,
+    required String search,
+    required String status,
+    required int page,
+    required int offset,
+  }) async {
     try {
-      final staff = await _loadStaff();
+      final aliases = staffSearchAliases(search);
+      final result = await _repository.loadStaffPage(
+        search: search,
+        status: status,
+        roleCodes: aliases.roleCodes,
+        permissionCodes: aliases.permissionCodes,
+        statusCodes: aliases.statusCodes,
+        limit: pageSize,
+        offset: offset,
+      );
       if (isClosed || generation != _staffLoadGeneration) return;
       emit(
         state.copyWith(
           status: AdminStaffStatus.ready,
-          staff: staff,
+          staff: result.rows,
+          total: result.total,
+          page: page,
+          search: search,
+          filter: status,
+          activeCount: result.activeCount,
+          invitedCount: result.invitedCount,
+          suspendedCount: result.suspendedCount,
           clearError: true,
         ),
       );

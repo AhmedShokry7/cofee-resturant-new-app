@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
+import 'package:new_coffee/features/customer_reservations/data/model/customer_event_request.dart';
 import 'package:new_coffee/features/home/data/model/banner_model.dart';
 import 'package:new_coffee/features/home/presentation/manager/home/home_cubit.dart';
 import 'package:new_coffee/features/home/presentation/views/banner_opener.dart';
@@ -22,10 +24,14 @@ import 'package:new_coffee/shared/utils/cache_manager.dart';
 /// failing section must degrade with a named error instead of blanking the
 /// whole page.
 void main() {
-  setUp(() => CacheManager().clear());
+  setUp(() {
+    CacheManager().clear();
+    SharedPreferences.setMockInitialValues({});
+  });
 
-  Future<HomeState> loadFinished(HomeCubit cubit) =>
-      cubit.stream.firstWhere((s) => !s.isLoading);
+  Future<HomeState> loadFinished(HomeCubit cubit) => cubit.stream.firstWhere(
+    (s) => !s.isLoading && (s.bundles.isNotEmpty || s.isBundlesResolved),
+  );
 
   test('loads catalogue sections from the repository', () async {
     final cubit = HomeCubit(repository: MockProductRepository());
@@ -41,6 +47,7 @@ void main() {
     );
     expect(state.recommendationPool, isNotEmpty);
     expect(state.categories, isNotEmpty);
+    expect(state.isCategoriesResolved, isTrue);
     expect(state.bundles, isNotEmpty);
     expect(state.error, isNull);
     await cubit.close();
@@ -93,7 +100,10 @@ void main() {
 
   test('a failing banners source degrades instead of blanking home', () async {
     final cubit = HomeCubit(repository: _FailingBannersCatalog());
-    final state = await loadFinished(cubit);
+    final state = await cubit.stream.firstWhere(
+      (state) =>
+          state.hasLoadedOnce && state.degradedSections.contains('banners'),
+    );
 
     expect(state.banners, isEmpty);
     expect(
@@ -112,14 +122,91 @@ void main() {
   });
 
   test(
+    'an event reminder failure is handled while other home sections load',
+    () async {
+      final cubit = HomeCubit(
+        repository: MockProductRepository(),
+        eventRemindersLoader: () async =>
+            throw StateError('optional reminder endpoint is unavailable'),
+      );
+      addTearDown(cubit.close);
+
+      final state = await cubit.stream.firstWhere(
+        (state) =>
+            state.hasLoadedOnce &&
+            state.degradedSections.contains('event_reminders'),
+      );
+
+      expect(state.eventReminders, isEmpty);
+      expect(state.degradedSections, contains('event_reminders'));
+    },
+  );
+
+  test(
+    'optional home reads start only after catalog data is emitted',
+    () async {
+      final catalog = _DelayedProductsCatalog();
+      final remindersStarted = Completer<void>();
+      final cubit = HomeCubit(
+        repository: catalog,
+        eventRemindersLoader: () {
+          if (!remindersStarted.isCompleted) remindersStarted.complete();
+          return Future.value(const []);
+        },
+      );
+      addTearDown(cubit.close);
+
+      await Future<void>.delayed(Duration.zero);
+      expect(remindersStarted.isCompleted, isFalse);
+
+      catalog.products.complete(const <ProductModel>[]);
+      await cubit.stream.firstWhere((state) => state.hasLoadedOnce);
+      await remindersStarted.future;
+      expect(remindersStarted.isCompleted, isTrue);
+    },
+  );
+
+  test('a stalled empty catalog exits loading without starting customer-only requests', () async {
+    final catalog = _StalledCoreCatalog();
+    var optionalReadStarted = false;
+    final cubit = HomeCubit(
+      repository: catalog,
+      catalogReadTimeout: const Duration(milliseconds: 20),
+      eventRemindersLoader: () {
+        optionalReadStarted = true;
+        return Completer<List<CustomerEventRequest>>().future;
+      },
+    );
+    addTearDown(cubit.close);
+
+    final state = await cubit.stream.firstWhere(
+      (state) => !state.isLoading && state.hasNoContent,
+    );
+
+    expect(state.degradedSections, contains('products'));
+    expect(state.degradedSections, contains('categories'));
+    expect(state.isPersonalBundlesLoading, isFalse);
+    expect(state.error, isNotNull);
+    expect(optionalReadStarted, isFalse);
+    expect(
+      catalog.optionalReadStarted,
+      isTrue,
+      reason: 'public banner metadata is loaded independently',
+    );
+  });
+
+  test(
     'pull-to-refresh reads past the cache, a plain reload does not',
     () async {
       final catalog = _CountingBannersCatalog();
       final cubit = HomeCubit(repository: catalog);
-      await loadFinished(cubit);
+      await cubit.load();
+      await cubit.stream.firstWhere((state) => state.isBannersResolved);
       expect(catalog.bannerReads, 1, reason: 'the cold start fills the cache');
 
-      await cubit.load();
+      final cachedReload = cubit.load();
+      await cachedReload;
+      await cubit.stream.firstWhere((state) => state.isBannersResolved);
       expect(
         catalog.bannerReads,
         1,
@@ -251,6 +338,63 @@ void main() {
       await cubit.close();
     },
   );
+}
+
+class _DelayedProductsCatalog extends MockProductRepository {
+  final Completer<List<ProductModel>> products =
+      Completer<List<ProductModel>>();
+
+  @override
+  Future<List<ProductModel>> getProducts({
+    String? branchId,
+    String? categoryId,
+    int limit = CatalogLimits.products,
+    int offset = 0,
+  }) => products.future;
+}
+
+class _StalledCoreCatalog extends _ForwardingCatalog {
+  final Completer<List<ProductModel>> _products =
+      Completer<List<ProductModel>>();
+  final Completer<List<CategoryModel>> _categories =
+      Completer<List<CategoryModel>>();
+  bool optionalReadStarted = false;
+
+  @override
+  Future<List<ProductModel>> getProducts({
+    String? branchId,
+    String? categoryId,
+    int limit = CatalogLimits.products,
+    int offset = 0,
+  }) => _products.future;
+
+  @override
+  Future<List<CategoryModel>> getCategories({bool includeInactive = false}) =>
+      _categories.future;
+
+  @override
+  Future<List<BannerModel>> getBanners({int limit = CatalogLimits.banners}) {
+    optionalReadStarted = true;
+    return Completer<List<BannerModel>>().future;
+  }
+
+  @override
+  Future<List<BundleModel>> getBundles({
+    String? branchId,
+    int limit = CatalogLimits.bundles,
+  }) {
+    optionalReadStarted = true;
+    return Completer<List<BundleModel>>().future;
+  }
+
+  @override
+  Future<List<FeaturedProduct>> getFeatured({
+    String? branchId,
+    int limit = CatalogLimits.featured,
+  }) {
+    optionalReadStarted = true;
+    return Completer<List<FeaturedProduct>>().future;
+  }
 }
 
 /// The mock catalogue, counting how often the banner query ran.

@@ -11,6 +11,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'support/memory_catalogue_cache.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -244,7 +247,10 @@ void main() {
         categoriesResult: const [_coffee],
         productsResult: const [_latte],
       );
-      final cubit = CategoriesCubit(repository: catalog);
+      final cubit = CategoriesCubit(
+        repository: catalog,
+        persistentCache: memoryCatalogueCache(),
+      );
       addTearDown(cubit.close);
 
       await _pumpPage(tester, cubit, catalog);
@@ -287,7 +293,10 @@ void main() {
     tester,
   ) async {
     final catalog = _ControlledCatalog();
-    final cubit = CategoriesCubit(repository: catalog);
+    final cubit = CategoriesCubit(
+      repository: catalog,
+      persistentCache: memoryCatalogueCache(),
+    );
     addTearDown(cubit.close);
 
     await _pumpPage(tester, cubit, catalog);
@@ -313,7 +322,10 @@ void main() {
         categoriesResult: const [_coffee],
         productsResult: const [],
       );
-      final cubit = CategoriesCubit(repository: catalog);
+      final cubit = CategoriesCubit(
+        repository: catalog,
+        persistentCache: memoryCatalogueCache(),
+      );
       addTearDown(cubit.close);
 
       await _pumpPage(tester, cubit, catalog);
@@ -338,7 +350,10 @@ void main() {
       categoriesResult: const [_coffee],
       productsResult: const [_latte],
     );
-    final cubit = CategoriesCubit(repository: catalog);
+    final cubit = CategoriesCubit(
+      repository: catalog,
+      persistentCache: memoryCatalogueCache(),
+    );
     addTearDown(cubit.close);
 
     await _pumpPage(tester, cubit, catalog);
@@ -359,7 +374,10 @@ void main() {
     tester,
   ) async {
     final catalog = _ControlledCatalog(failWith: StateError('network down'));
-    final cubit = CategoriesCubit(repository: catalog);
+    final cubit = CategoriesCubit(
+      repository: catalog,
+      persistentCache: memoryCatalogueCache(),
+    );
     addTearDown(cubit.close);
 
     await _pumpPage(tester, cubit, catalog);
@@ -378,7 +396,10 @@ void main() {
       categoriesResult: const [_coffee],
       productsResult: const [_latte],
     );
-    final cubit = CategoriesCubit(repository: catalog);
+    final cubit = CategoriesCubit(
+      repository: catalog,
+      persistentCache: memoryCatalogueCache(),
+    );
     addTearDown(cubit.close);
 
     await _pumpPage(tester, cubit, catalog);
@@ -417,7 +438,10 @@ void main() {
       categoriesResult: const [_coffee, _cold],
       productsResult: const [_latte, _frappe],
     );
-    final cubit = CategoriesCubit(repository: catalog);
+    final cubit = CategoriesCubit(
+      repository: catalog,
+      persistentCache: memoryCatalogueCache(),
+    );
     addTearDown(cubit.close);
 
     catalog
@@ -452,7 +476,10 @@ void main() {
       categoriesResult: const [_coffee, _cold],
       productsResult: const [_latte, _frappe],
     );
-    final cubit = CategoriesCubit(repository: catalog);
+    final cubit = CategoriesCubit(
+      repository: catalog,
+      persistentCache: memoryCatalogueCache(),
+    );
     addTearDown(cubit.close);
 
     await _pumpPage(tester, cubit, catalog, initialCategoryId: 'cat-cold');
@@ -478,7 +505,10 @@ void main() {
       categoriesResult: const [_coffee, _cold],
       productsResult: const [_latte, _frappe],
     );
-    final cubit = CategoriesCubit(repository: catalog);
+    final cubit = CategoriesCubit(
+      repository: catalog,
+      persistentCache: memoryCatalogueCache(),
+    );
     addTearDown(cubit.close);
 
     catalog
@@ -509,7 +539,10 @@ void main() {
         categoriesResult: const [_coffee, _cold],
         productsResult: const [_latte, _frappe],
       );
-      final cubit = CategoriesCubit(repository: catalog);
+      final cubit = CategoriesCubit(
+        repository: catalog,
+        persistentCache: memoryCatalogueCache(),
+      );
       addTearDown(cubit.close);
 
       catalog
@@ -538,7 +571,10 @@ void main() {
       categoriesResult: const [_coffee, _cold],
       productsResult: const [_latte, _frappe],
     );
-    final cubit = CategoriesCubit(repository: catalog);
+    final cubit = CategoriesCubit(
+      repository: catalog,
+      persistentCache: memoryCatalogueCache(),
+    );
     addTearDown(cubit.close);
 
     catalog

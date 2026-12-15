@@ -8,6 +8,7 @@ import 'package:admin_app/features/payments/presentation/manager/admin_payment_c
 import 'package:admin_app/features/payments/presentation/manager/admin_payment_state.dart';
 import 'package:admin_app/features/payments/presentation/pages/payment_page.dart';
 import 'package:admin_app/features/payments/presentation/widgets/payment_records.dart';
+import 'package:admin_app/features/payments/presentation/widgets/payment_report_page.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/shared/widgets/admin_toolbar.dart';
 
@@ -60,11 +61,16 @@ Future<void> _pumpPage(
   WidgetTester tester, {
   required AdminPaymentCubit cubit,
   required AdminSearchController search,
+  Widget? reportPage,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: PaymentPage(searchController: search, cubit: cubit),
+        body: PaymentPage(
+          searchController: search,
+          cubit: cubit,
+          reportPage: reportPage,
+        ),
       ),
     ),
   );
@@ -99,6 +105,31 @@ void main() {
         .toList();
     expect(actions, hasLength(2));
     expect(actions.every((action) => action.onPressed != null), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('report view can return to transaction management', (
+    tester,
+  ) async {
+    _setViewport(tester, 1280);
+    final cubit = _FakePaymentCubit(_payments);
+    await cubit.load();
+    await _pumpPage(
+      tester,
+      cubit: cubit,
+      search: AdminSearchController(),
+      reportPage: const Center(child: Text('report fixture')),
+    );
+
+    await tester.tap(find.widgetWithText(ChoiceChip, paymentReportTitle));
+    await tester.pumpAndSettle();
+    expect(find.text('report fixture'), findsOneWidget);
+    expect(find.byType(AdminToolbarButton), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, S.payments));
+    await tester.pumpAndSettle();
+    expect(find.text('report fixture'), findsNothing);
+    expect(find.text('ORD-1001'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

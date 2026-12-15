@@ -11,6 +11,7 @@ const execute = process.argv.includes('--execute');
 const env = Object.fromEntries(readFileSync(resolve('.env'), 'utf8').split(/\r?\n/)
   .filter(line => /^[A-Za-z_][A-Za-z_0-9]*=/.test(line))
   .map(line => { const cut = line.indexOf('='); return [line.slice(0, cut), line.slice(cut + 1).trim().replace(/^['"]|['"]$/g, '')]; }));
+env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (env.SUPABASE_URL?.replace(/\/$/, '') !== `https://${project}.supabase.co` || !env.SUPABASE_SERVICE_ROLE_KEY || !env.PASSWORD) {
   throw Error('Expected project URL or required local credentials unavailable');
 }

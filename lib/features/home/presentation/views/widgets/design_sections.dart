@@ -16,6 +16,8 @@ import 'package:new_coffee/features/menu/presentation/views/widgets/product_card
 import 'package:new_coffee/features/search/presentation/views/search_page.dart';
 import 'package:new_coffee/features/weather/presentation/manager/weather/weather_cubit.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
+import 'package:new_coffee/shared/widgets/loading/app_skeletonizer.dart';
+import 'package:new_coffee/shared/widgets/loading/skeleton_placeholders.dart';
 
 /// محرّك رسم أقسام المحتوى الحر في المستند المنشور: نص وعنوان وزر وصورة
 /// وفاصل ومسافة وشبكة منتجات وعمود.
@@ -395,8 +397,31 @@ class _DesignProductGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final dataSource = section.dataSource;
     if (dataSource == DesignDataSources.featured) {
-      final products = context.watch<HomeCubit>().state.popular;
-      return _grid(context, products);
+      final home = context.watch<HomeCubit>().state;
+      final pending =
+          home.popular.isEmpty &&
+          (!home.isFeaturedResolved ||
+              home.degradedSections.contains('featured')) &&
+          home.cachedPresentationProducts.isNotEmpty;
+      final products = pending
+          ? [
+              for (final item in home.cachedPresentationProducts)
+                item.toCardModel(),
+            ]
+          : home.popular;
+      final loading = home.popular.isEmpty && !home.isFeaturedResolved;
+      final rows = loading && products.isEmpty
+          ? SkeletonPlaceholders.products(_placeholderCount())
+          : products;
+      return AppSkeletonizer(
+        enabled: loading,
+        child: _grid(
+          context,
+          rows,
+          pricePending: pending,
+          isPlaceholder: loading && !pending,
+        ),
+      );
     }
     if (dataSource == DesignDataSources.recommendations) {
       return BlocBuilder<WeatherCubit, WeatherState>(
@@ -408,9 +433,33 @@ class _DesignProductGrid extends StatelessWidget {
           final weather = weatherState is WeatherLoaded
               ? weatherState.weather
               : null;
-          return _grid(
-            context,
-            home.recommendations(weather: weather, favoriteIds: favoriteIds),
+          final pending =
+              home.recommendationPool.isEmpty &&
+              (!home.isProductsResolved ||
+                  home.degradedSections.contains('products')) &&
+              home.cachedPresentationProducts.isNotEmpty;
+          final products = pending
+              ? [
+                  for (final item in home.cachedPresentationProducts)
+                    item.toCardModel(),
+                ]
+              : home.recommendations(
+                  weather: weather,
+                  favoriteIds: favoriteIds,
+                );
+          final loading =
+              home.recommendationPool.isEmpty && !home.isProductsResolved;
+          final rows = loading && products.isEmpty
+              ? SkeletonPlaceholders.products(_placeholderCount())
+              : products;
+          return AppSkeletonizer(
+            enabled: loading,
+            child: _grid(
+              context,
+              rows,
+              pricePending: pending,
+              isPlaceholder: loading && !pending,
+            ),
           );
         },
       );
@@ -420,7 +469,15 @@ class _DesignProductGrid extends StatelessWidget {
     return const SizedBox.shrink();
   }
 
-  Widget _grid(BuildContext context, List<ProductModel> products) {
+  int _placeholderCount() =>
+      (section.numberProperty('maxItems')?.round() ?? 6).clamp(1, 6);
+
+  Widget _grid(
+    BuildContext context,
+    List<ProductModel> products, {
+    bool pricePending = false,
+    bool isPlaceholder = false,
+  }) {
     final maxItems = section.numberProperty('maxItems')?.round() ?? 20;
     final columns = (section.numberProperty('columns')?.round() ?? 2).clamp(
       1,
@@ -450,8 +507,14 @@ class _DesignProductGrid extends StatelessWidget {
             mainAxisExtent: ProductCard.cardHeight,
           ),
           itemCount: shown.length,
-          itemBuilder: (context, index) =>
-              ProductCard(product: shown[index], showPrice: showPrice),
+          itemBuilder: (context, index) => ProductCard(
+            product: shown[index],
+            showPrice: showPrice,
+            pricePending: pricePending,
+            isPlaceholder: isPlaceholder,
+            showFavorite: !isPlaceholder && !pricePending,
+            enableExpandableTransition: !isPlaceholder && !pricePending,
+          ),
         ),
       ],
     );

@@ -36,6 +36,15 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
   StreamSubscription<CartState>? _cartSubscription;
   StreamSubscription<CheckoutState>? _checkoutSubscription;
   bool _quoteScheduled = false;
+  String? _lastCheckoutQuoteInputs;
+
+  bool get _isCurrentRoute => ModalRoute.of(context)?.isCurrent ?? true;
+
+  String _quoteInputs(CheckoutState state) =>
+      '${state.fulfillment.value}|'
+      '${state.selectedDeliveryZone?.id ?? ''}|'
+      '${state.selectedAddress?.id ?? ''}|'
+      '${state.appliedCoupon?.coupon.code ?? ''}';
 
   @override
   void didChangeDependencies() {
@@ -43,17 +52,26 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
     if (_cartSubscription != null) return;
     final cart = context.read<CartCubit>();
     final checkout = context.read<CheckoutCubit>();
+    _lastCheckoutQuoteInputs = _quoteInputs(checkout.state);
     _cartSubscription = cart.stream.listen((state) => _scheduleQuote());
-    _checkoutSubscription = checkout.stream.listen((state) => _scheduleQuote());
+    // Watch only quote inputs. Listening to the cubit's full state also
+    // observed quoteLoading/quoteResult, feeding each quote response back into
+    // another quote attempt while the cart was synchronizing.
+    _checkoutSubscription = checkout.stream.listen((state) {
+      final inputs = _quoteInputs(state);
+      if (inputs == _lastCheckoutQuoteInputs) return;
+      _lastCheckoutQuoteInputs = inputs;
+      _scheduleQuote();
+    });
     _scheduleQuote();
   }
 
   void _scheduleQuote() {
-    if (_quoteScheduled || !mounted) return;
+    if (_quoteScheduled || !mounted || !_isCurrentRoute) return;
     _quoteScheduled = true;
     scheduleMicrotask(() {
       _quoteScheduled = false;
-      if (!mounted) return;
+      if (!mounted || !_isCurrentRoute) return;
       context.read<CheckoutCubit>().refreshCheckoutQuote(
         context.read<CartCubit>().state.items,
       );
@@ -80,6 +98,14 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
           if (cart.isLoading) {
             return const Center(child: CircularProgressIndicator());
           }
+          if (cart.error != null) {
+            return EmptyState(
+              icon: AppIcons.cart,
+              title: cart.errorCopy!,
+              actionLabel: S.retry,
+              onAction: () => context.read<CartCubit>().load(),
+            );
+          }
           return EmptyState(
             icon: AppIcons.cart,
             title: S.cartEmpty,
@@ -96,11 +122,19 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
         return ListView(
           padding: AppLayout.pageBody,
           children: [
-            Text(S.pickupBranch, style: AppFonts.semiBold16(context)),
-            SizedBox(height: AppSpacing.md),
-            const Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: BranchSelector(),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    S.pickupBranch,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.semiBold16(context),
+                  ),
+                ),
+                const BranchSelector(),
+              ],
             ),
             const SizedBox(height: AppSpacing.md),
             const _PickupSchedulePicker(),
@@ -324,7 +358,12 @@ class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
                     spacing: AppSpacing.sm,
                     children: [
                       ChoiceChip(
-                        label: Text(S.pickupImmediate),
+                        label: Text(
+                          S.pickupImmediate,
+                          style: TextStyle(
+                            color: !showSlots ? AppColor.whiteColor : null,
+                          ),
+                        ),
                         selected: !showSlots,
                         onSelected: (_) {
                           setState(() => showSlots = false);
@@ -461,7 +500,8 @@ class _OrderSummary extends StatelessWidget {
                 );
               }
               return CustomTextButton.icon(
-                onPressed: () => cubit.refreshCheckoutQuote(cart.items),
+                onPressed: () =>
+                    cubit.refreshCheckoutQuote(cart.items, forceRetry: true),
                 icon: const Icon(AppIcons.refresh),
                 label: Text(S.retry),
               );

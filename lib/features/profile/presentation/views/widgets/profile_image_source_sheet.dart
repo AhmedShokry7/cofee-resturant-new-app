@@ -9,6 +9,7 @@ import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/core/image_compression/image_compression_service.dart';
 import 'package:new_coffee/shared/utils/profile_image_picker.dart';
 import 'package:new_coffee/features/profile/presentation/manager/profile/profile_cubit.dart';
 import 'package:new_coffee/shared/widgets/sheet_handle.dart';
@@ -32,6 +33,13 @@ Future<void> showProfileImagePicker(BuildContext context) async {
     // the picked bytes on screen meanwhile, so the avatar never blanks.
     unawaited(context.read<ProfileCubit>().upload(bytes));
   } on PlatformException {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(S.imagePickerFailed)));
+  } on ImageCompressionException {
+    // The picked file could not be made safe/sized for upload (corrupt,
+    // oversized, or an unsupported container). The generic picker message
+    // is the customer-facing answer; the reason stays in the exception.
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(S.imagePickerFailed)));

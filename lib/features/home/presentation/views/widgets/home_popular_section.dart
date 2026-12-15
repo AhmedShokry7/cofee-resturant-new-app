@@ -27,7 +27,18 @@ class HomePopularSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final products = context.watch<HomeCubit>().state.popular;
+    final state = context.watch<HomeCubit>().state;
+    final pending =
+        state.popular.isEmpty &&
+        (!state.isFeaturedResolved ||
+            state.degradedSections.contains('featured')) &&
+        state.cachedPresentationProducts.isNotEmpty;
+    final products = pending
+        ? [
+            for (final product in state.cachedPresentationProducts)
+              product.toCardModel(),
+          ]
+        : state.popular;
     if (products.isEmpty) {
       // Ranked sections are legitimately empty until there are sales; hide the
       // header rather than showing an empty carousel.
@@ -36,6 +47,7 @@ class HomePopularSection extends StatelessWidget {
     return HomeProductsCarousel(
       title: title?.trim().isNotEmpty == true ? title!.trim() : S.popular,
       products: products,
+      pricePending: pending,
       maxItems: maxItems,
       showPrice: showPrice,
       showViewMore: showViewMore,

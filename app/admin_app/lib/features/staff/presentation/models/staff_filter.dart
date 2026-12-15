@@ -51,3 +51,38 @@ List<AdminStaffMember> filterStaff(
       })
       .toList(growable: false);
 }
+
+class StaffSearchAliases {
+  const StaffSearchAliases({
+    this.roleCodes = const [],
+    this.permissionCodes = const [],
+    this.statusCodes = const [],
+  });
+
+  final List<String> roleCodes;
+  final List<String> permissionCodes;
+  final List<String> statusCodes;
+}
+
+StaffSearchAliases staffSearchAliases(String query) {
+  final term = query.trim().toLowerCase();
+  if (term.isEmpty) return const StaffSearchAliases();
+  const roleCodes = ['owner', 'manager', 'branch_manager', 'staff', 'cashier'];
+  final isArabic = AppLocale.instance.isArabic;
+  final permissionCodes = (isArabic ? kPermissionNameAr : kPermissionNameEn)
+      .entries
+      .where((entry) => entry.value.toLowerCase().contains(term))
+      .map((entry) => entry.key)
+      .toList(growable: false);
+  return StaffSearchAliases(
+    roleCodes: roleCodes
+        .where((code) => roleName(code).toLowerCase().contains(term))
+        .toList(growable: false),
+    permissionCodes: permissionCodes,
+    statusCodes: const ['active', 'invited', 'suspended']
+        .where(
+          (code) => StaffStatusView.of(code).label.toLowerCase().contains(term),
+        )
+        .toList(growable: false),
+  );
+}
