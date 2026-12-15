@@ -93,12 +93,10 @@ class CustomerReservationsCubit extends Cubit<CustomerReservationsState> {
         emit(
           state.copyWith(
             error: switch (reason) {
-              'quote_expired' =>
-                'انتهت صلاحية عرض السعر. اطلب عرضاً جديداً من الفرع.',
-              'space_busy' || 'space_unavailable' => 'لم يعد المكان متاحاً في هذا الوقت. تواصل مع الفرع لتعديل العرض.',
-              'space_capacity_changed' =>
-                'تغيرت سعة المكان، تواصل مع الفرع لتعديل العرض.',
-              _ => 'تعذر تنفيذ ردك على العرض حالياً.',
+              'quote_expired' => S.quoteExpiredContactBranch,
+              'space_busy' || 'space_unavailable' => S.spaceNoLongerAvailable,
+              'space_capacity_changed' => S.spaceCapacityChangedMsg,
+              _ => S.quoteResponseFailed,
             },
           ),
         );

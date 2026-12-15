@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/config/app_config.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -53,6 +54,12 @@ class _PhoneAuthPageBodyState extends State<PhoneAuthPageBody> {
 
   @override
   Widget build(BuildContext context) {
+    if (!AppConfig.phoneOtpEnabled) {
+      return Scaffold(
+        appBar: AppBar(title: Text(S.signInWithPhone)),
+        body: Center(child: Text(S.authProviderNotEnabled)),
+      );
+    }
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),

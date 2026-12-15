@@ -1,15 +1,20 @@
 import 'package:material_ui/material_ui.dart';
+
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/presentation/manager/email_auth/email_auth_cubit.dart';
 import 'package:new_coffee/features/auth/presentation/manager/email_auth/email_auth_state.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_spacings.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_switch_prompt.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/otp_code_input.dart';
+import 'package:new_coffee/features/auth/presentation/views/widgets/progressive_profile_prompt.dart';
 import 'package:new_coffee/features/main/presentation/views/main_page.dart';
 import 'package:new_coffee/shared/widgets/auth_message_dialog.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
@@ -75,6 +80,17 @@ class _EmailOtpPageBodyState extends State<EmailOtpPageBody> {
         .pushNamedAndRemoveUntil(MainPage.routeName, (route) => false);
   }
 
+  Future<void> _completeThenNavigate(AuthUser user) async {
+    try {
+      await ProgressiveProfilePrompt.maybeShow(context, user);
+    } catch (_) {
+      // Completion is optional; a preferences/dialog failure must not block
+      // the authenticated route transition.
+    } finally {
+      if (mounted) _onAuthenticated();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -95,7 +111,7 @@ class _EmailOtpPageBodyState extends State<EmailOtpPageBody> {
                 message: S.codeSent,
               );
             } else if (state is EmailAuthSuccess) {
-              _onAuthenticated();
+              unawaited(_completeThenNavigate(state.user));
             }
           },
           builder: (context, state) {

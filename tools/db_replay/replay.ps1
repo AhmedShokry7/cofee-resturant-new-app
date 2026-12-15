@@ -175,6 +175,47 @@ try {
         break
       }
     }
+    if ($file.Name -eq '20261215120000_customer_contact_phone_signup.sql') {
+      # Signup profile behavior is validated only against this disposable DB.
+      # Run the post-migration contract after the trigger definition is applied.
+      if (-not (Invoke-Script $file.FullName $file.Name -SingleTransaction $true)) {
+        $chainFailed = $true
+        break
+      }
+      $version = $file.Name -replace '^([0-9]+)_.*$', '$1'
+      & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
+      if (-not (Invoke-Script (Join-Path $repo 'supabase\tests\customer_signup_contact_phone_test.sql') 'tests/customer_signup_contact_phone_test.sql')) {
+        $chainFailed = $true
+        break
+      }
+      continue
+    }
+    if ($file.Name -eq '20261215130000_customer_verification_policy.sql') {
+      if (-not (Invoke-Script $file.FullName $file.Name -SingleTransaction $true)) {
+        $chainFailed = $true
+        break
+      }
+      $version = $file.Name -replace '^([0-9]+)_.*$', '$1'
+      & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
+      if (-not (Invoke-Script (Join-Path $repo 'supabase\tests\customer_verification_policy_test.sql') 'tests/customer_verification_policy_test.sql')) {
+        $chainFailed = $true
+        break
+      }
+      continue
+    }
+    if ($file.Name -eq '20261215140000_sms_hook_delivery_deduplication.sql') {
+      if (-not (Invoke-Script $file.FullName $file.Name -SingleTransaction $true)) {
+        $chainFailed = $true
+        break
+      }
+      $version = $file.Name -replace '^([0-9]+)_.*$', '$1'
+      & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
+      if (-not (Invoke-Script (Join-Path $repo 'supabase\tests\sms_hook_delivery_claims_test.sql') 'tests/sms_hook_delivery_claims_test.sql')) {
+        $chainFailed = $true
+        break
+      }
+      continue
+    }
     if ($CapturedHostedStateFixture -and $file.Name -eq '20261208115335_notification_error_redaction_forward.sql') {
       if (-not (Invoke-Script (Join-Path $PSScriptRoot 'notification_acl_captured_fixture.sql') 'fixture/captured_notification_acl')) {
         $chainFailed = $true
@@ -286,6 +327,7 @@ try {
     'moyasar_worker_tickets_test.sql',
     'moyasar_settlement_reconciliation_test.sql',
     'customer_staff_separation_test.sql',
+    'sms_hook_delivery_claims_test.sql',
     'admin_ai_execution_receipt_test.sql',
     'admin_assistant_scoped_reads_test.sql',
     'update_order_status_authorization_test.sql',

@@ -1,17 +1,15 @@
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
-import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_page_body.dart';
 import 'package:new_coffee/features/main/presentation/manager/main/main_cubit.dart';
 import 'package:new_coffee/features/main/presentation/views/widgets/main_bottom_bar.dart';
 import 'package:new_coffee/features/main/presentation/views/widgets/main_tabs.dart';
+import 'package:new_coffee/features/main/presentation/views/widgets/exit_confirmation_dialog.dart';
 import 'package:new_coffee/features/notifications/data/services/push_service.dart';
-import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// The five tabs and the bar between them.
 ///
@@ -33,26 +31,10 @@ class _MainScaffoldState extends State<MainScaffold> {
     final isArabic = AppLocale.instance.isArabic;
     final shouldExit = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(AppIcons.logout),
-        title: Text(isArabic ? 'الخروج من التطبيق' : 'Exit the app?'),
-        content: Text(
-          isArabic
-              ? 'هل تريد إغلاق التطبيق الآن؟'
-              : 'Would you like to close the app now?',
-        ),
-        actions: [
-          CustomTextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(isArabic ? 'البقاء' : 'Stay'),
-          ),
-          CustomBtn(
-            width: AppSizes.px96,
-            height: AppSizes.px40,
-            text: isArabic ? 'خروج' : 'Exit',
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-          ),
-        ],
+      builder: (dialogContext) => ExitConfirmationDialog(
+        isArabic: isArabic,
+        onStay: () => Navigator.of(dialogContext).pop(false),
+        onExit: () => Navigator.of(dialogContext).pop(true),
       ),
     );
     _exitDialogOpen = false;

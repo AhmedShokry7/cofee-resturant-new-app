@@ -38,6 +38,7 @@ class _FakeAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? phone,
   }) async => const AuthUser(id: 'u-1', name: 'Ahmed', email: 'a@b.com');
 
   @override

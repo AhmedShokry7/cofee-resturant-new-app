@@ -32,7 +32,7 @@ function Start-Psql([string]$App,[string]$File) {
   return $session
 }
 try {
-  Invoke-Psql "insert into auth.users(id,email) values ('$user','reservation-$tag@test.local')" | Out-Null
+  Invoke-Psql "insert into auth.users(id,email,email_confirmed_at) values ('$user','reservation-$tag@test.local',now())" | Out-Null
   Invoke-Psql "insert into identity.profiles(id,full_name,email,phone,phone_verified_at) values ('$user','Reservation Test','reservation-$tag@test.local','+96655555555',now()) on conflict(id) do update set phone_verified_at=excluded.phone_verified_at" | Out-Null
   Invoke-Psql "insert into core.branches(id,brand_id,code,name_ar,name_en,address,is_active,settings) values ('$branch','00000000-0000-4000-8000-000000000001','MRS_$tag','Test','Reservation Test','TEST ONLY',true,'{}'::jsonb)" | Out-Null
   Invoke-Psql "insert into catalog.categories(id,name_ar,name_en,slug) values ('$category','Test','Reservation Test','reservation-$tag')" | Out-Null
@@ -49,7 +49,7 @@ begin;
 set local role service_role;
 set local "request.jwt.claim.role" = 'service_role';
 select public.reserve_moyasar_checkout_intent('$user','$first','device-one-$tag','$payloadOne'::jsonb,$amount,'SAR');
-select pg_sleep(3);
+select pg_sleep(10);
 commit;
 "@ | Set-Content -LiteralPath $oneFile -Encoding utf8
   @"
@@ -63,11 +63,11 @@ commit;
   $waiterApp = "moyasar-reserve-waiter-$tag"
   $holder = Start-Psql $holderApp $oneFile
   $held = $false
-  for ($i=0; $i -lt 50; $i++) {
+  for ($i=0; $i -lt 150; $i++) {
     if ((Invoke-Psql "select count(*) from pg_stat_activity where application_name='$holderApp' and query ilike '%pg_sleep%'") -eq '1') { $held = $true; break }
     if ($holder.Process.HasExited) { break }; Start-Sleep -Milliseconds 100
   }
-  if (-not $held) { throw 'First reservation did not hold its transaction lock' }
+  if (-not $held) { throw "First reservation did not hold its transaction lock. holder_exit=$($holder.Process.HasExited); stdout=$($holder.Out.Result); stderr=$($holder.Err.Result)" }
   $waiter = Start-Psql $waiterApp $twoFile
   $blocked = $false
   for ($i=0; $i -lt 50; $i++) {

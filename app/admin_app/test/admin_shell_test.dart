@@ -12,6 +12,7 @@ import 'package:admin_app/features/admin_assistant/presentation/widgets/assistan
 import 'package:admin_app/features/admin_assistant/presentation/widgets/admin_assistant_panel.dart';
 import 'package:admin_app/features/catalog/presentation/pages/product_page.dart';
 import 'package:admin_app/features/branches/presentation/pages/delivery_zones_page.dart';
+import 'package:admin_app/features/identity/presentation/customer_identity_page.dart';
 import 'package:admin_app/features/shell/presentation/views/admin_shell.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_app_bar.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_desktop_layout.dart';
@@ -290,6 +291,33 @@ void main() {
     await tester.tap(find.text(S.deliveryZones).last);
     await tester.pumpAndSettle();
     expect(find.byType(DeliveryZonesPage), findsOneWidget);
+  });
+
+  testWidgets('Authentication & Identity is settings permission gated', (
+    tester,
+  ) async {
+    _setViewport(tester, 1280);
+    AppLocale.instance.debugSet(AppLanguage.english);
+    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+
+    await tester.pumpWidget(
+      MaterialApp(home: AdminShell(session: _sessionWithSettings())),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(AdminSidebarItem, S.more));
+    await tester.pumpAndSettle();
+    final identityCard = find.text('Authentication & Identity').last;
+    await tester.ensureVisible(identityCard);
+    await tester.tap(identityCard);
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomerIdentityPage), findsOneWidget);
+    expect(find.textContaining('Published policy unavailable'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(home: AdminShell(session: _sessionWithoutAccess())),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Authentication & Identity'), findsNothing);
   });
 
   testWidgets('sidebar selection switches between dashboard and More', (

@@ -7,6 +7,7 @@ abstract class AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? phone,
   });
 
   Future<AuthUser> signInWithGoogle();
@@ -66,5 +67,14 @@ abstract interface class PhoneIdentityRepository {
   Future<AuthUser> verifyPhoneChangeCode({
     required String phone,
     required String code,
+  });
+}
+
+/// Optional progressive-profile write, deliberately separate from the
+/// verified Auth phone update flow.
+abstract interface class ProgressiveProfileRepository {
+  Future<AuthUser> saveProgressiveProfile({
+    String? fullName,
+    String? contactPhone,
   });
 }

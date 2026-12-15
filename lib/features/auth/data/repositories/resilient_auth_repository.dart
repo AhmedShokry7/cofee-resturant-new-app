@@ -22,7 +22,8 @@ class ResilientAuthRepository
         AuthRepository,
         SignupEmailOtpRepository,
         SignupPhoneRepository,
-        PhoneIdentityRepository {
+        PhoneIdentityRepository,
+        ProgressiveProfileRepository {
   ResilientAuthRepository({SupabaseAuthRepository? delegate})
     : _delegate = delegate ?? SupabaseAuthRepository();
 
@@ -65,6 +66,7 @@ class ResilientAuthRepository
   Future<AuthUser> signIn({
     required String email,
     required String password,
+    String? phone,
   }) async {
     final repository = await _ready();
     return repository.signIn(email: email, password: password);
@@ -75,9 +77,15 @@ class ResilientAuthRepository
     required String name,
     required String email,
     required String password,
+    String? phone,
   }) async {
     final repository = await _ready();
-    return repository.signUp(name: name, email: email, password: password);
+    return repository.signUp(
+      name: name,
+      email: email,
+      password: password,
+      phone: phone,
+    );
   }
 
   @override
@@ -191,6 +199,18 @@ class ResilientAuthRepository
   }) async {
     final repository = await _ready();
     return repository.updateProfile(fullName: fullName, phone: phone);
+  }
+
+  @override
+  Future<AuthUser> saveProgressiveProfile({
+    String? fullName,
+    String? contactPhone,
+  }) async {
+    final repository = await _ready();
+    return repository.saveProgressiveProfile(
+      fullName: fullName,
+      contactPhone: contactPhone,
+    );
   }
 
   @override

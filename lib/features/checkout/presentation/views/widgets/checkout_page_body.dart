@@ -360,9 +360,11 @@ class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
                       ChoiceChip(
                         label: Text(
                           S.pickupImmediate,
-                          style: TextStyle(
-                            color: !showSlots ? AppColor.whiteColor : null,
-                          ),
+                          style: !showSlots
+                              ? AppFonts.semiBold14(
+                                  context,
+                                ).copyWith(color: AppColor.whiteColor)
+                              : null,
                         ),
                         selected: !showSlots,
                         onSelected: (_) {

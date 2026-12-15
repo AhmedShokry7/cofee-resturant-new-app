@@ -56,6 +56,13 @@ class AppConfig {
     'PASSWORD_RECOVERY_REDIRECT',
   );
 
+  /// Enables customer phone OTP only in builds whose SMS provider is already
+  /// configured and operational. The default remains disabled locally.
+  static const bool phoneOtpEnabled = bool.fromEnvironment(
+    'CUSTOMER_PHONE_OTP_ENABLED',
+    defaultValue: false,
+  );
+
   /// Web OAuth client ID used as the Google Sign-In server client ID on
   /// Android. Supplied via `--dart-define=GOOGLE_SERVER_CLIENT_ID=<web-client-id>`.
   /// Defaults to the project's confirmed Web OAuth client so the value is never

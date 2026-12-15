@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -141,7 +142,7 @@ class NotificationTile extends StatelessWidget {
                                 const Spacer(),
                                 if (!isRead)
                                   Text(
-                                    'جديد',
+                                    S.newBadge,
                                     style: AppFonts.semiBold12(context)
                                         .copyWith(color: AppColor.primaryColor),
                                   ),

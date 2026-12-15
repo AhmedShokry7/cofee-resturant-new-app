@@ -58,7 +58,10 @@ async function withMocks(
   Deno.env.delete("MOYASAR_ENABLED_PAYMENT_METHODS");
   Deno.env.delete("MOYASAR_MERCHANT_VERIFIED_METHODS");
   globalThis.fetch = async (input, init) => {
-    if (new URL(String(input)).pathname === "/rest/v1/rpc/moyasar_payment_entry_gate") {
+    if (
+      new URL(String(input)).pathname ===
+        "/rest/v1/rpc/moyasar_payment_entry_gate"
+    ) {
       return Response.json(entryState);
     }
     return await fetchMock(input, init);
@@ -75,7 +78,12 @@ async function withMocks(
 }
 
 Deno.test("suspension and unverifiable gate stop new reservations", async () => {
-  for (const [gateState, expected] of [[{ suspended: true }, 409], [{}, 503]] as const) {
+  for (
+    const [gateState, expected] of [[{ suspended: true }, 409], [
+      {},
+      503,
+    ]] as const
+  ) {
     let reservations = 0;
     await withMocks(async (input) => {
       const url = new URL(String(input));
@@ -83,25 +91,54 @@ Deno.test("suspension and unverifiable gate stop new reservations", async () => 
       if (url.pathname === "/rest/v1/payment_methods") {
         return Response.json([{ is_active: true, is_online: true }]);
       }
-      if (url.pathname === "/rest/v1/rpc/quote_checkout") {
-        return Response.json([{ grand_total: 15, currency_code: "SAR", cart_revision: 1 }]);
+      if (url.pathname === "/rest/v1/rpc/require_customer_verification") {
+        return Response.json({ ok: true, policy_version: 1 });
       }
-      if (url.pathname === "/rest/v1/rpc/reserve_moyasar_checkout_intent") reservations++;
-      throw new Error(`unexpected request reached payment state: ${url.pathname}`);
+      if (url.pathname === "/rest/v1/rpc/moyasar_payment_entry_gate") {
+        return Response.json(gateState);
+      }
+      if (url.pathname === "/rest/v1/rpc/quote_checkout") {
+        throw new Error("payment entry gate must stop before quote");
+      }
+      if (url.pathname === "/rest/v1/rpc/reserve_moyasar_checkout_intent") {
+        reservations++;
+      }
+      throw new Error(
+        `unexpected request reached payment state: ${url.pathname}`,
+      );
     }, async () => {
       const response = await handleRequest(request(checkout()));
-      assert(response.status === expected, "payment entry gate did not fail closed");
-      assert(reservations === 0, "reservation occurred while suspended or unverifiable");
+      assert(
+        response.status === expected,
+        "payment entry gate did not fail closed",
+      );
+      assert(
+        reservations === 0,
+        "reservation occurred while suspended or unverifiable",
+      );
     }, gateState);
   }
 });
 
 Deno.test("non-numeric revisions cannot become an initial cart revision", async () => {
   await withMocks(async (input) => {
-    if (new URL(String(input)).pathname === "/auth/v1/user") return Response.json(user);
+    if (new URL(String(input)).pathname === "/auth/v1/user") {
+      return Response.json(user);
+    }
     throw new Error("unexpected quote or reservation");
   }, async () => {
-    for (const value of [null, false, "", "0", [], -1, 0.1, Number.MAX_SAFE_INTEGER + 1]) {
+    for (
+      const value of [
+        null,
+        false,
+        "",
+        "0",
+        [],
+        -1,
+        0.1,
+        Number.MAX_SAFE_INTEGER + 1,
+      ]
+    ) {
       const response = await handleRequest(request({
         checkout: { ...checkout().checkout, cart_revision: value },
       }));
@@ -127,6 +164,9 @@ Deno.test("prepare payment quotes server-side and preserves idempotent reuse", a
     const url = new URL(String(input));
     const method = String(init?.method ?? "GET").toUpperCase();
     if (url.pathname === "/auth/v1/user") return Response.json(user);
+    if (url.pathname === "/rest/v1/rpc/require_customer_verification") {
+      return Response.json({ ok: true, policy_version: 1 });
+    }
     if (url.pathname === "/rest/v1/rpc/quote_checkout") {
       assert(
         init?.headers &&
@@ -215,6 +255,65 @@ Deno.test("prepare payment quotes server-side and preserves idempotent reuse", a
   });
 });
 
+Deno.test("email-first delivery uses the server quote and immutable payment reservation", async () => {
+  let quoteBody: Record<string, unknown> | null = null;
+  let reservationBody: Record<string, unknown> | null = null;
+  await withMocks(async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/auth/v1/user") return Response.json(user);
+    if (url.pathname === "/rest/v1/payment_methods") {
+      return Response.json([{
+        is_active: true,
+        is_online: true,
+        requires_saved_card: false,
+      }]);
+    }
+    if (url.pathname === "/rest/v1/rpc/require_customer_verification") {
+      return Response.json({ ok: true, policy_version: 1 });
+    }
+    if (url.pathname === "/rest/v1/rpc/moyasar_payment_entry_gate") {
+      return Response.json({ suspended: false });
+    }
+    if (url.pathname === "/rest/v1/rpc/quote_checkout") {
+      quoteBody = JSON.parse(String(init?.body));
+      return Response.json([{
+        grand_total: 15,
+        currency_code: "SAR",
+        cart_revision: 1,
+      }]);
+    }
+    if (url.pathname === "/rest/v1/rpc/reserve_moyasar_checkout_intent") {
+      reservationBody = JSON.parse(String(init?.body));
+      return Response.json({
+        payment_id: "33333333-3333-4333-8333-333333333333",
+        amount: 15,
+        currency_code: "SAR",
+        status: "pending",
+        same_checkout: true,
+        reused: false,
+      });
+    }
+    throw new Error(`unexpected mocked request: ${url}`);
+  }, async () => {
+    const response = await handleRequest(
+      request({
+        checkout: {
+          ...checkout().checkout,
+          fulfillment_type: "delivery",
+          delivery_zone_id: "44444444-4444-4444-8444-444444444444",
+          address_id: "55555555-5555-4555-8555-555555555555",
+        },
+      }),
+    );
+    assert(
+      response.status === 200,
+      "email-first prepaid delivery must remain eligible after server quote and policy verification",
+    );
+    assert(quoteBody?.p_fulfillment_type === "delivery", "server quote must bind delivery fulfillment");
+    assert(reservationBody?.p_checkout_payload && (reservationBody.p_checkout_payload as Record<string, unknown>).fulfillment_type === "delivery", "immutable payment reservation must bind delivery fulfillment");
+  });
+});
+
 Deno.test("prepare payment rejects unauthenticated requests before backend access", async () => {
   let backendCalls = 0;
   await withMocks(async () => {
@@ -230,6 +329,43 @@ Deno.test("prepare payment rejects unauthenticated requests before backend acces
     );
     assert(response.status === 401, "missing user should be unauthorized");
     assert(backendCalls === 0, "unauthorized request must not call backend");
+  });
+});
+
+Deno.test("prepare payment fails closed when the customer policy is unavailable", async () => {
+  let quoteCalls = 0;
+  let reservations = 0;
+  await withMocks(async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/auth/v1/user") return Response.json(user);
+    if (url.pathname === "/rest/v1/payment_methods") {
+      return Response.json([{
+        is_active: true,
+        is_online: true,
+        requires_saved_card: false,
+      }]);
+    }
+    if (url.pathname === "/rest/v1/rpc/require_customer_verification") {
+      return new Response("policy unavailable", { status: 503 });
+    }
+    if (url.pathname === "/rest/v1/rpc/moyasar_payment_entry_gate") {
+      return Response.json({ suspended: false });
+    }
+    if (url.pathname === "/rest/v1/rpc/quote_checkout") quoteCalls++;
+    if (url.pathname === "/rest/v1/rpc/reserve_moyasar_checkout_intent") {
+      reservations++;
+    }
+    throw new Error(`unexpected request: ${url.pathname}`);
+  }, async () => {
+    const response = await handleRequest(request(checkout()));
+    assert(
+      response.status === 503,
+      "missing verification policy must fail closed",
+    );
+    assert(
+      quoteCalls === 0 && reservations === 0,
+      "policy failure reached quote/reservation",
+    );
   });
 });
 
@@ -271,9 +407,11 @@ Deno.test("server payment allowlist defaults to cards and only enables explicit 
       "stc_pay,apple_pay,unknown",
     );
     const configuredWithoutMerchantVerification = serverEnabledPaymentMethods();
-    assert(!configuredWithoutMerchantVerification.has("stc_pay") &&
-      !configuredWithoutMerchantVerification.has("apple_pay"),
-      "wallets cannot become eligible from an environment allowlist alone");
+    assert(
+      !configuredWithoutMerchantVerification.has("stc_pay") &&
+        !configuredWithoutMerchantVerification.has("apple_pay"),
+      "wallets cannot become eligible from an environment allowlist alone",
+    );
     Deno.env.set("MOYASAR_MERCHANT_VERIFIED_METHODS", "stc_pay,unknown");
     const configured = serverEnabledPaymentMethods();
     assert(
@@ -347,7 +485,10 @@ Deno.test("prepare payment does not bypass a saved-card-only merchant method", a
       response.status === 409,
       "a saved-card-only method must reject a fresh card form",
     );
-    assert(quoteCalls === 0, "rejected method must not request a checkout quote");
+    assert(
+      quoteCalls === 0,
+      "rejected method must not request a checkout quote",
+    );
     assert(
       reservations === 0,
       "rejected method must not reserve a payment attempt",

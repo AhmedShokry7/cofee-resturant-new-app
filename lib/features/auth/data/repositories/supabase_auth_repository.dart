@@ -8,6 +8,7 @@ import 'package:new_coffee/core/services/shared_pref.dart';
 
 import 'package:new_coffee/core/config/app_config.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/services/pending_card_token_store.dart';
 import 'package:new_coffee/features/auth/data/model/auth_exception.dart';
@@ -39,7 +40,8 @@ class SupabaseAuthRepository
         AuthRepository,
         SignupEmailOtpRepository,
         SignupPhoneRepository,
-        PhoneIdentityRepository {
+        PhoneIdentityRepository,
+        ProgressiveProfileRepository {
   /// [recoverySessionWait] is how long the reset screen waits for the emailed
   /// link; it is a parameter only so a test can prove the wait runs out
   /// without spending twenty seconds doing it.
@@ -133,8 +135,10 @@ class SupabaseAuthRepository
 
   AuthUser _toDomain(User user) {
     final metadata = user.userMetadata;
-    final localPart = user.email?.split('@').first;
-    final name = metadata?['full_name'] ?? metadata?['name'] ?? localPart;
+    final name =
+        _nonEmpty(metadata?['full_name']) ??
+        _nonEmpty(metadata?['name']) ??
+        _nonEmpty(metadata?['given_name']);
     return AuthUser(
       id: user.id,
       name: name,
@@ -143,8 +147,123 @@ class SupabaseAuthRepository
       // Signup metadata is customer supplied text and must never masquerade as
       // a verified phone identity.
       phone: user.phoneConfirmedAt != null ? user.phone : null,
+      contactPhone: AuthFormRules.e164Of(
+        metadata?['contact_phone']?.toString() ??
+            metadata?['phone']?.toString(),
+      ),
+      avatarUrl:
+          _nonEmpty(metadata?['avatar_url']) ?? _nonEmpty(metadata?['picture']),
+      emailVerified: user.emailConfirmedAt != null,
       phoneVerified: user.phoneConfirmedAt != null,
     );
+  }
+
+  static String? _nonEmpty(Object? value) {
+    if (value is! String) return null;
+    final result = value.trim();
+    return result.isEmpty ? null : result;
+  }
+
+  /// Resolves every sign-in to its canonical customer profile. Provider data
+  /// only fills empty fields; it never replaces customer-entered values with
+  /// null, empty text, or stale provider metadata.
+  Future<AuthUser> _resolveCustomerProfile(User user) async {
+    await _requireCustomerAccount(user.id);
+    final authUser = _toDomain(user);
+    final row = await _client
+        .from('profiles')
+        .select('full_name,contact_phone,avatar_url')
+        .eq('id', user.id)
+        .maybeSingle();
+    if (row == null || _client.auth.currentUser?.id != user.id) {
+      throw const AuthException('Customer profile unavailable.');
+    }
+    final savedName = _nonEmpty(row['full_name']);
+    final savedPhone = AuthFormRules.e164Of(row['contact_phone']?.toString());
+    final savedAvatar = _nonEmpty(row['avatar_url']);
+    final providerName = _nonEmpty(authUser.name);
+    final providerPhone = authUser.contactPhone;
+    final patch = <String, dynamic>{};
+    if (savedName == null && providerName != null) {
+      patch['full_name'] = providerName;
+    }
+    if (savedPhone == null && providerPhone != null) {
+      patch['contact_phone'] = providerPhone;
+    }
+    if (patch.isNotEmpty) {
+      patch['updated_at'] = DateTime.now().toIso8601String();
+      await _client.from('profiles').update(patch).eq('id', user.id);
+    }
+    final result = AuthUser(
+      id: user.id,
+      name: savedName ?? providerName,
+      email: user.email,
+      phone: authUser.phone,
+      contactPhone: savedPhone ?? providerPhone,
+      phoneVerified: authUser.phoneVerified,
+      avatarUrl: savedAvatar,
+      emailVerified: authUser.emailVerified,
+    );
+    await _cacheProfile(result);
+    return result;
+  }
+
+  @override
+  Future<AuthUser> saveProgressiveProfile({
+    String? fullName,
+    String? contactPhone,
+  }) async {
+    _guard;
+    final user = _client.auth.currentUser;
+    if (user == null) throw const AuthException('Not signed in.');
+    await _requireCustomerAccount(user.id);
+    final name = _nonEmpty(fullName);
+    final phone = contactPhone == null || contactPhone.trim().isEmpty
+        ? null
+        : AuthFormRules.e164Of(contactPhone);
+    if (contactPhone != null &&
+        contactPhone.trim().isNotEmpty &&
+        phone == null) {
+      throw const AuthException('invalid phone number');
+    }
+    if (name == null && phone == null) {
+      return _resolveCustomerProfile(user);
+    }
+    final current = await _client
+        .from('profiles')
+        .select('full_name,contact_phone,avatar_url')
+        .eq('id', user.id)
+        .maybeSingle();
+    if (current == null) {
+      throw const AuthException('Customer profile unavailable.');
+    }
+    final mergedName = _nonEmpty(current['full_name']) ?? name;
+    final mergedPhone =
+        AuthFormRules.e164Of(current['contact_phone']?.toString()) ?? phone;
+    await _client
+        .from('profiles')
+        .update(<String, dynamic>{
+          if (_nonEmpty(current['full_name']) == null && name != null)
+            'full_name': name,
+          if (AuthFormRules.e164Of(current['contact_phone']?.toString()) ==
+                  null &&
+              phone != null)
+            'contact_phone': phone,
+          'updated_at': DateTime.now().toIso8601String(),
+        })
+        .eq('id', user.id);
+    final result = AuthUser(
+      id: user.id,
+      name: mergedName,
+      email: user.email,
+      phone: user.phoneConfirmedAt != null ? user.phone : null,
+      contactPhone: mergedPhone,
+      phoneVerified: user.phoneConfirmedAt != null,
+      avatarUrl: _nonEmpty(current['avatar_url']),
+      emailVerified: user.emailConfirmedAt != null,
+    );
+    await _cacheProfile(result);
+    return result;
   }
 
   @override
@@ -162,10 +281,7 @@ class SupabaseAuthRepository
       if (user == null) {
         throw const AuthException('Sign in failed: no user returned.');
       }
-      await _requireCustomerAccount(user.id);
-      final domain = _toDomain(user);
-      await _cacheProfile(domain);
-      return domain;
+      return await _resolveCustomerProfile(user);
     } catch (error) {
       if (error is AuthException) rethrow;
       throw AuthException(_mapAuthError(error));
@@ -212,8 +328,9 @@ class SupabaseAuthRepository
     required String name,
     required String email,
     required String password,
+    String? phone,
   }) async {
-    return _signUp(name: name, email: email, password: password);
+    return _signUp(name: name, email: email, password: password, phone: phone);
   }
 
   @override
@@ -247,8 +364,17 @@ class SupabaseAuthRepository
     if (emailError != null) {
       throw _emailValidationException(emailError);
     }
-    final metadata = <String, dynamic>{'full_name': name.trim()};
-    if (phone != null) metadata['phone'] = phone;
+    final metadata = <String, dynamic>{
+      'full_name': name.trim(),
+      'locale': AppLocale.instance.language.code,
+    };
+    if (phone != null) {
+      final normalizedPhone = AuthFormRules.e164Of(phone);
+      if (normalizedPhone == null) {
+        throw const AuthException('invalid phone number');
+      }
+      metadata['contact_phone'] = normalizedPhone;
+    }
     try {
       final response = await _client.auth.signUp(
         email: email.trim().toLowerCase(),
@@ -480,15 +606,7 @@ class SupabaseAuthRepository
     if (refreshed == null || refreshed.id != user.id) {
       throw const AuthException('session changed');
     }
-    final result = AuthUser(
-      id: refreshed.id,
-      name: fullName.trim(),
-      email: refreshed.email,
-      phone: phone?.trim() ?? refreshed.phone,
-      phoneVerified: refreshed.phoneConfirmedAt != null,
-    );
-    await _cacheProfile(result);
-    return result;
+    return _resolveCustomerProfile(refreshed);
   }
 
   @override
@@ -536,7 +654,10 @@ class SupabaseAuthRepository
         name: cached.name,
         email: user.email,
         phone: user.phoneConfirmedAt != null ? user.phone : null,
+        contactPhone: cached.contactPhone,
         phoneVerified: user.phoneConfirmedAt != null,
+        avatarUrl: cached.avatarUrl,
+        emailVerified: user.emailConfirmedAt != null,
       );
     }
     if (cached != null) await _clearCachedProfile();
@@ -545,7 +666,7 @@ class SupabaseAuthRepository
     try {
       row = await _client
           .from('profiles')
-          .select('full_name')
+          .select('full_name,contact_phone')
           .eq('id', user.id)
           .maybeSingle();
     } catch (_) {
@@ -575,7 +696,10 @@ class SupabaseAuthRepository
       name: row['full_name']?.toString() ?? domain.name,
       email: domain.email,
       phone: domain.phone,
+      contactPhone: AuthFormRules.e164Of(row['contact_phone']?.toString()),
       phoneVerified: domain.phoneVerified,
+      avatarUrl: _nonEmpty(row['avatar_url']),
+      emailVerified: domain.emailVerified,
     );
     await _cacheProfile(result);
     return result;
@@ -602,7 +726,10 @@ class SupabaseAuthRepository
         'name': user.name,
         'email': user.email,
         'phone': user.phone,
+        'contact_phone': user.contactPhone,
         'phone_verified': user.phoneVerified,
+        'avatar_url': user.avatarUrl,
+        'email_verified': user.emailVerified,
       }),
     );
   }
@@ -617,7 +744,10 @@ class SupabaseAuthRepository
         name: json['name']?.toString(),
         email: json['email']?.toString(),
         phone: json['phone']?.toString(),
+        contactPhone: json['contact_phone']?.toString(),
         phoneVerified: json['phone_verified'] == true,
+        avatarUrl: json['avatar_url']?.toString(),
+        emailVerified: json['email_verified'] == true,
       );
     } catch (_) {
       return null;
@@ -628,7 +758,7 @@ class SupabaseAuthRepository
     try {
       final row = await _client
           .from('profiles')
-          .select('full_name')
+          .select('full_name,contact_phone')
           .eq('id', user.id)
           .maybeSingle();
       if (row == null) {
@@ -649,7 +779,10 @@ class SupabaseAuthRepository
           name: (name != null && name.isNotEmpty) ? name : domain.name,
           email: domain.email,
           phone: domain.phone,
+          contactPhone: AuthFormRules.e164Of(row['contact_phone']?.toString()),
           phoneVerified: domain.phoneVerified,
+          avatarUrl: _nonEmpty(row['avatar_url']),
+          emailVerified: domain.emailVerified,
         ),
       );
     } catch (_) {}
@@ -759,10 +892,7 @@ class SupabaseAuthRepository
       // The same refusal the email password path applies: a Google account that
       // belongs to staff has no customer row, and letting it in produces a
       // broken store instead of a clear answer.
-      await _requireCustomerAccount(user.id);
-      final domain = _toDomain(user);
-      await _cacheProfile(domain);
-      return domain;
+      return await _resolveCustomerProfile(user);
     } on AuthException {
       // Already an app token, including the staff refusal above.
       rethrow;
@@ -898,10 +1028,7 @@ class SupabaseAuthRepository
           user.phoneConfirmedAt == null) {
         throw const AuthException('phone verification failed');
       }
-      await _requireCustomerAccount(user.id);
-      final domain = _toDomain(user);
-      await _cacheProfile(domain);
-      return domain;
+      return await _resolveCustomerProfile(user);
     } on AuthException {
       rethrow;
     } catch (error) {
@@ -930,10 +1057,7 @@ class SupabaseAuthRepository
       // The same refusal the email and Google paths apply: a number that
       // belongs to staff has no customer row, and letting it in produces a
       // broken store instead of a clear answer.
-      await _requireCustomerAccount(user.id);
-      final domain = _toDomain(user);
-      await _cacheProfile(domain);
-      return domain;
+      return await _resolveCustomerProfile(user);
     } on AuthException {
       rethrow;
     } catch (error) {
@@ -1015,10 +1139,7 @@ class SupabaseAuthRepository
       }
       // The same refusal the phone and Google paths apply: an address that
       // belongs to staff has no customer row.
-      await _requireCustomerAccount(user.id);
-      final domain = _toDomain(user);
-      await _cacheProfile(domain);
-      return domain;
+      return await _resolveCustomerProfile(user);
     } on AuthException {
       rethrow;
     } catch (error) {

@@ -31,6 +31,7 @@ export async function sendSms(
   try {
     response = await fetchImpl(SEND_URL, {
       method: "POST",
+      signal: AbortSignal.timeout(8_000),
       headers: {
         Authorization: `Basic ${basic}`,
         "Content-Type": "application/json",

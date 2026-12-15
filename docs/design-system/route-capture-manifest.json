@@ -83,8 +83,8 @@
       ],
       "errors": [
         "ar/phone golden: Golden \"screenshots/customer-routes/welcomeview-ar.png\": Pixel test failed, 6.29%, 20706px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/welcomeview-en.png\": Pixel test failed, 62.86%, 206910px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/welcomeview-ar-wide.png\": Pixel test failed, 63.84%, 653709px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/welcomeview-en.png\": Pixel test failed, 62.87%, 206931px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/welcomeview-ar-wide.png\": Pixel test failed, 63.84%, 653704px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
         "en/wide golden: Golden \"screenshots/customer-routes/welcomeview-en-wide.png\": Pixel test failed, 64.09%, 656325px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"

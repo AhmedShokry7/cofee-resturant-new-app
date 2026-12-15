@@ -69,9 +69,9 @@ try {
   @"
 \set ON_ERROR_STOP on
 begin;
-insert into auth.users(id,email,phone,phone_confirmed_at) values
- ('$customer','refund-allocation-customer-$lowerTag@test.local','$phone',now()),
- ('$staffUser','refund-allocation-staff-$lowerTag@test.local',null,null);
+insert into auth.users(id,email,email_confirmed_at,phone,phone_confirmed_at) values
+ ('$customer','refund-allocation-customer-$lowerTag@test.local',now(),'$phone',now()),
+ ('$staffUser','refund-allocation-staff-$lowerTag@test.local',null,null,null);
 insert into identity.profiles(id,full_name,email,phone,phone_verified_at) values
  ('$customer','Refund Allocation Customer','refund-allocation-customer-$lowerTag@test.local','$phone',now()),
  ('$staffUser','Refund Allocation Staff','refund-allocation-staff-$lowerTag@test.local',null,null)

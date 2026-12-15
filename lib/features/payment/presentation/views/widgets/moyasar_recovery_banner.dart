@@ -111,7 +111,7 @@ class _MoyasarRecoveryBannerState extends State<MoyasarRecoveryBanner>
                     } catch (_) {
                       // Keep the unresolved attempt visible and retryable.
                     }
-                    if (!opened && mounted) {
+                    if (!opened && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text(S.paymentRetryLater)),
                       );

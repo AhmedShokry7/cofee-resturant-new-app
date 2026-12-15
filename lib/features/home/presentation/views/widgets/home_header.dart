@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -69,9 +70,6 @@ class HomeHeader extends StatelessWidget {
     final topInset = MediaQuery.paddingOf(context).top;
     return DecoratedBox(
       decoration: BoxDecoration(
-        // نصف التدرج الأول: من الدرجة الأغمق في الأعلى إلى الدرجة
-        // الوسطى عند أسفل الترويسة، حيث يكمل شريط البحث النصف الثاني
-        // بالدرجات نفسها فيبدو تدرجًا واحدًا عبر الكتلة كلها.
         gradient: LinearGradient(
           colors: [AppColor.homeHeaderStart, AppColor.homeHeaderMid],
           begin: Alignment.topCenter,
@@ -82,29 +80,10 @@ class HomeHeader extends StatelessWidget {
       // البحث: المسافة فوق المربع وتحته واحدة ومن توكن واحد.
       child: Stack(
         children: [
-          // Fine botanical accents stay near the edges so the header content
-          // remains the visual focus.
-          PositionedDirectional(
-            top: AppSpacing.md,
-            end: AppSpacing.sm,
-            child: Transform.rotate(
-              angle: -0.35,
-              child: const _HeaderBean(size: 72, opacity: 0.13),
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: ExcludeSemantics(child: _HeaderFlowPattern()),
             ),
-          ),
-          PositionedDirectional(
-            bottom: AppSpacing.sm,
-            start: AppSpacing.md,
-            child: Transform.rotate(
-              angle: 0.38,
-              child: const _HeaderBean(size: 48, opacity: 0.11),
-            ),
-          ),
-          const Positioned(
-            bottom: AppSpacing.xs,
-            left: 0,
-            right: 0,
-            child: Center(child: _HeaderCoffeeMark()),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(
@@ -142,7 +121,7 @@ class HomeHeader extends StatelessWidget {
                                         greeting ??
                                         (first == null
                                             ? getGreeting(now)
-                                            : '${getGreeting(now)}، $first');
+                                            : '${getGreeting(now)}${AppLocale.instance.isArabic ? '،' : ','} $first');
                                     // شمس النهار أو قمر المساء جنب التحية
                                     // بحسب التوقيت كما كان الهيدر الأصلي.
                                     // بلا أي مرونة هنا: الصف داخل حاوية
@@ -159,7 +138,7 @@ class HomeHeader extends StatelessWidget {
                                           softWrap: false,
                                           // اللون الثانوي الذهبي: يميّز سطر
                                           // التحية عن السؤال الأبيض تحته.
-                                          style: AppFonts.regular14(
+                                          style: AppFonts.medium16(
                                             context,
                                           ).copyWith(color: AppColor.brandGold),
                                         ),
@@ -271,11 +250,11 @@ class _HeaderAvatar extends StatelessWidget {
     final cubit = context.maybeRead<ProfileCubit>();
     final Widget avatar = cubit == null
         ? CircleAvatar(
-            radius: AppSizes.px24,
+            radius: AppSizes.px30,
             backgroundColor: AppColor.lightGreyColor,
             child: Icon(
               AppIcons.user,
-              size: AppSizes.px24,
+              size: AppSizes.px30,
               color: AppColor.greyColor,
             ),
           )
@@ -283,7 +262,7 @@ class _HeaderAvatar extends StatelessWidget {
             value: cubit,
             child: BlocBuilder<ProfileCubit, ProfileState>(
               builder: (context, state) =>
-                  ProfileAvatar(state: state, radius: AppSizes.px24),
+                  ProfileAvatar(state: state, radius: AppSizes.px30),
             ),
           );
     return Semantics(
@@ -302,8 +281,8 @@ class _HeaderAvatar extends StatelessWidget {
               context.maybeRead<MainCubit>()?.changeTab(MainTab.settings.index),
           customBorder: const CircleBorder(),
           child: SizedBox(
-            height: AppSizes.px48,
-            width: AppSizes.px48,
+            height: AppSizes.px56,
+            width: AppSizes.px56,
             child: avatar,
           ),
         ),
@@ -410,158 +389,171 @@ class _NotificationBell extends StatelessWidget {
   }
 }
 
-/// A small, fine-lined leaf sprig.
-class _HeaderBean extends StatelessWidget {
-  const _HeaderBean({required this.size, required this.opacity});
-
-  final double size;
-  final double opacity;
+/// Static, low-contrast curves inspired by coffee steam and soft organic
+/// movement. Kept to the header's outer edges, away from content and controls.
+class _HeaderFlowPattern extends StatelessWidget {
+  const _HeaderFlowPattern();
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: CustomPaint(
-      size: Size(size, size * 0.76),
-      painter: _HeaderBeanPainter(
-        color: AppColor.whiteColor.withValues(alpha: opacity),
-      ),
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _HeaderFlowPainter(
+      light: AppColor.whiteColor.withValues(alpha: 0.07),
+      warm: AppColor.brandGold.withValues(alpha: 0.065),
     ),
   );
 }
 
-class _HeaderBeanPainter extends CustomPainter {
-  const _HeaderBeanPainter({required this.color});
+class _HeaderFlowPainter extends CustomPainter {
+  const _HeaderFlowPainter({required this.light, required this.warm});
 
-  final Color color;
+  final Color light;
+  final Color warm;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final outline = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    final branch = Path()
-      ..moveTo(size.width * 0.08, size.height * 0.90)
+    // A soft, wide ribbon gives the lower edge a recognizable organic shape
+    // while leaving the greeting and action row in a quiet field of green.
+    final ribbon = Path()
+      ..moveTo(0, size.height * 0.72)
       ..cubicTo(
-        size.width * 0.36,
-        size.height * 0.68,
-        size.width * 0.63,
-        size.height * 0.38,
-        size.width * 0.94,
-        size.height * 0.08,
-      );
-    final leafPaths = <Path>[
-      Path()
-        ..moveTo(size.width * 0.30, size.height * 0.72)
-        ..cubicTo(
-          size.width * 0.09,
-          size.height * 0.68,
-          size.width * 0.08,
-          size.height * 0.55,
-          size.width * 0.38,
-          size.height * 0.58,
-        )
-        ..cubicTo(
-          size.width * 0.37,
-          size.height * 0.65,
-          size.width * 0.34,
-          size.height * 0.69,
-          size.width * 0.30,
-          size.height * 0.72,
-        )
-        ..close(),
-      Path()
-        ..moveTo(size.width * 0.56, size.height * 0.47)
-        ..cubicTo(
-          size.width * 0.53,
-          size.height * 0.27,
-          size.width * 0.67,
-          size.height * 0.18,
-          size.width * 0.82,
-          size.height * 0.23,
-        )
-        ..cubicTo(
-          size.width * 0.77,
-          size.height * 0.36,
-          size.width * 0.68,
-          size.height * 0.44,
-          size.width * 0.56,
-          size.height * 0.47,
-        )
-        ..close(),
-      Path()
-        ..moveTo(size.width * 0.72, size.height * 0.30)
-        ..cubicTo(
-          size.width * 0.72,
-          size.height * 0.12,
-          size.width * 0.85,
-          size.height * 0.04,
-          size.width * 0.98,
-          size.height * 0.07,
-        )
-        ..cubicTo(
-          size.width * 0.93,
-          size.height * 0.19,
-          size.width * 0.84,
-          size.height * 0.27,
-          size.width * 0.72,
-          size.height * 0.30,
-        )
-        ..close(),
-    ];
-    canvas.drawPath(branch, outline);
-    for (final leaf in leafPaths) {
-      canvas.drawPath(leaf, outline);
-    }
-  }
+        size.width * 0.18,
+        size.height * 0.62,
+        size.width * 0.31,
+        size.height * 0.91,
+        size.width * 0.52,
+        size.height * 0.88,
+      )
+      ..cubicTo(
+        size.width * 0.72,
+        size.height * 0.85,
+        size.width * 0.83,
+        size.height * 0.63,
+        size.width,
+        size.height * 0.70,
+      )
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(ribbon, Paint()..color = light.withValues(alpha: 0.045));
 
-  @override
-  bool shouldRepaint(covariant _HeaderBeanPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-/// Tiny center mark: three coffee beans kept deliberately understated.
-class _HeaderCoffeeMark extends StatelessWidget {
-  const _HeaderCoffeeMark();
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: AppSpacing.paymentSectionGap,
-    height: AppSpacing.iconLabelGap,
-    child: CustomPaint(
-      painter: _CoffeeMarkPainter(
-        color: AppColor.whiteColor.withValues(alpha: 0.10),
-      ),
-    ),
-  );
-}
-
-class _CoffeeMarkPainter extends CustomPainter {
-  const _CoffeeMarkPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
+    final stroke = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    for (var i = 0; i < 3; i++) {
-      final rect = Rect.fromCenter(
-        center: Offset(size.width * (0.22 + i * 0.28), size.height / 2),
-        width: 5,
-        height: 8,
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = AppSizes.px2;
+
+    // Three layered sweeps rise and fall along the lower edge like slow coffee
+    // steam. Their bounds stay below the greeting and interactive controls.
+    stroke.color = warm;
+    final firstSweep = Path()
+      ..moveTo(0, size.height * 0.76)
+      ..cubicTo(
+        size.width * 0.20,
+        size.height * 0.62,
+        size.width * 0.32,
+        size.height * 0.96,
+        size.width * 0.54,
+        size.height * 0.91,
       );
-      canvas.drawOval(rect, paint);
+    canvas.drawPath(firstSweep, stroke);
+
+    stroke.color = light;
+    final secondSweep = Path()
+      ..moveTo(size.width * 0.10, size.height * 0.89)
+      ..cubicTo(
+        size.width * 0.28,
+        size.height * 0.73,
+        size.width * 0.39,
+        size.height,
+        size.width * 0.61,
+        size.height * 0.94,
+      );
+    canvas.drawPath(secondSweep, stroke);
+
+    stroke.color = warm;
+    final thirdSweep = Path()
+      ..moveTo(size.width * 0.50, size.height * 0.96)
+      ..cubicTo(
+        size.width * 0.71,
+        size.height * 0.98,
+        size.width * 0.82,
+        size.height * 0.67,
+        size.width,
+        size.height * 0.73,
+      );
+    canvas.drawPath(thirdSweep, stroke);
+
+    // Small ring-and-dot constellations finish the side edges. They sit in the
+    // lower decorative band and stay clear of the text and action row.
+    final rings = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppSizes.px1_5;
+    rings.color = light;
+    canvas.drawCircle(
+      Offset(size.width * 0.055, size.height * 0.72),
+      AppSizes.px4,
+      rings,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.13, size.height * 0.89),
+      AppSizes.px3,
+      rings,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.945, size.height * 0.74),
+      AppSizes.px4,
+      rings,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.87, size.height * 0.88),
+      AppSizes.px3,
+      rings,
+    );
+
+    // Subtle bean silhouettes strengthen the premium coffee detail without
+    // entering the greeting or action-button bands.
+    rings.color = warm;
+    for (var index = 0; index < 5; index++) {
+      final x = size.width * (0.28 + index * 0.105);
+      final y = size.height * (0.79 + (index.isEven ? 0.025 : 0.07));
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(x, y),
+          width: AppSizes.px6,
+          height: AppSizes.px11,
+        ),
+        rings,
+      );
       canvas.drawLine(
-        Offset(rect.center.dx - 1, rect.top + 1.5),
-        Offset(rect.center.dx + 1, rect.bottom - 1.5),
-        paint,
+        Offset(x - AppSizes.px1_5, y + AppSizes.px3),
+        Offset(x + AppSizes.px1_5, y - AppSizes.px3),
+        rings,
       );
     }
+
+    final dots = Paint()..color = warm;
+    canvas.drawCircle(
+      Offset(size.width * 0.105, size.height * 0.79),
+      AppSizes.px1_5,
+      dots,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.19, size.height * 0.72),
+      AppSizes.px2,
+      dots,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.895, size.height * 0.80),
+      AppSizes.px1_5,
+      dots,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.81, size.height * 0.73),
+      AppSizes.px2,
+      dots,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _CoffeeMarkPainter oldDelegate) =>
-      oldDelegate.color != color;
+  bool shouldRepaint(covariant _HeaderFlowPainter oldDelegate) =>
+      oldDelegate.light != light || oldDelegate.warm != warm;
 }

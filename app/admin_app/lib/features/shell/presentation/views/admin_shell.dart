@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:admin_app/core/auth/admin_session.dart';
+import 'package:admin_app/core/services/supabase_service.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -44,6 +45,7 @@ import 'package:admin_app/features/hr/offboarding/presentation/hr_offboarding_pa
 import 'package:admin_app/features/hr/finance/presentation/pages/hr_finance_page.dart';
 import 'package:admin_app/features/hr/compensation/presentation/hr_compensation_page.dart';
 import 'package:admin_app/features/hr/settings/hr_settings_page.dart';
+import 'package:admin_app/features/identity/presentation/customer_identity_page.dart';
 import 'package:admin_app/features/kitchen/presentation/pages/kitchen_page.dart';
 import 'package:admin_app/features/loyalty/presentation/pages/loyalty_page.dart';
 import 'package:admin_app/features/notifications/presentation/pages/notifications_page.dart';
@@ -306,6 +308,11 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           destinations: _destinations,
           selectedId: destination.id,
           onSelect: _select,
+        );
+      case 'customerIdentity':
+        return CustomerIdentityPage(
+          canManage: widget.session.hasPermission('settings.write'),
+          client: SupabaseService.isReady ? SupabaseService.client : null,
         );
       case 'visualEditor':
         return VisualEditorPage(

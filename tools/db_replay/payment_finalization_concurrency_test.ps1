@@ -66,8 +66,8 @@ try {
   @"
 \set ON_ERROR_STOP on
 begin;
-insert into auth.users (id, email, phone, phone_confirmed_at)
-values ('$user', 'payment-finalize-$tag@test.local', '$phone', now());
+insert into auth.users (id, email, email_confirmed_at, phone, phone_confirmed_at)
+values ('$user', 'payment-finalize-$tag@test.local', now(), '$phone', now());
 insert into identity.profiles (id, full_name, email, phone, phone_verified_at)
 values ('$user', 'Payment Finalize Test', 'payment-finalize-$tag@test.local', '$phone', now())
 on conflict (id) do update set phone=excluded.phone, phone_verified_at=excluded.phone_verified_at;

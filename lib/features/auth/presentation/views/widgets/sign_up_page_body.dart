@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -6,11 +9,13 @@ import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
+import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
 import 'package:new_coffee/features/auth/presentation/views/email_otp_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/auth_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_design.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_social_login.dart';
+import 'package:new_coffee/features/auth/presentation/views/widgets/progressive_profile_prompt.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_spacings.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_switch_prompt.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
@@ -76,6 +81,17 @@ class _SignUpPageBodyState extends State<SignUpPageBody> {
 
   void _onSkipped() => _goToStore();
 
+  Future<void> _completeThenNavigate(AuthUser user) async {
+    try {
+      await ProgressiveProfilePrompt.maybeShow(context, user);
+    } catch (_) {
+      // Completion is optional; a preferences/dialog failure must not block
+      // the authenticated route transition.
+    } finally {
+      if (mounted) _onAuthenticated();
+    }
+  }
+
   void _goToStore() {
     Navigator.of(context).pushReplacementNamed(MainPage.routeName);
   }
@@ -104,7 +120,7 @@ class _SignUpPageBodyState extends State<SignUpPageBody> {
                     ),
                   );
                 } else if (state is AuthSuccess) {
-                  _onAuthenticated();
+                  unawaited(_completeThenNavigate(state.user));
                 } else if (state is AuthSkipped) {
                   _onSkipped();
                 }

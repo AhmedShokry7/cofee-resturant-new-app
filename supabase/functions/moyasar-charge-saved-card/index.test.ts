@@ -44,6 +44,7 @@ Deno.test('provider 404 retries a saved-card POST with the original given_id', a
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
     if (url.pathname === '/auth/v1/user') return Response.json({ id: userId });
+    if (url.pathname === '/rest/v1/rpc/require_customer_verification') return Response.json({ ok: true, policy_version: 1 });
     if (url.pathname === '/rest/v1/rpc/moyasar_payment_entry_gate') return Response.json({ suspended: false });
     if (url.pathname === '/rest/v1/payment_methods') return Response.json([{ is_active: true, is_online: true }]);
     if (url.pathname === '/rest/v1/saved_card_provider') {
@@ -102,6 +103,7 @@ Deno.test('saved-card checkout rejects an unverified method before querying paym
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     if (url.pathname === '/auth/v1/user') return Response.json({ id: '77777777-7777-4777-8777-777777777777' });
+    if (url.pathname === '/rest/v1/rpc/require_customer_verification') return Response.json({ ok: true, policy_version: 1 });
     if (url.pathname === '/rest/v1/rpc/moyasar_payment_entry_gate') return Response.json({ suspended: false });
     paymentDataCalls++;
     throw new Error(`unverified method reached payment data: ${url}`);

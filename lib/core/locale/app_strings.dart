@@ -9,6 +9,21 @@ import 'package:new_coffee/core/locale/app_locale.dart';
 /// around it lives here.
 class S {
   S._();
+  static String get completeProfileTitle =>
+      _ar ? 'أكمل ملفك الشخصي' : 'Complete your profile';
+  static String get completeProfileSubtitle => _ar
+      ? 'يمكنك إضافة هذه المعلومات الآن أو لاحقًا.'
+      : 'Add these details now or whenever you need them.';
+  static String get profileCompletionSkip => _ar ? 'لاحقًا' : 'Skip for now';
+  static String get profileCompletionSave =>
+      _ar ? 'حفظ ومتابعة' : 'Save and continue';
+  static String get profileContactUnverified => _ar
+      ? 'رقم التواصل غير موثّق ولا يُستخدم لتسجيل الدخول.'
+      : 'Contact number is unverified and is not used to sign in.';
+  static String get emailVerifiedLabel =>
+      _ar ? 'البريد الإلكتروني موثّق' : 'Email verified';
+  static String get emailUnverifiedLabel =>
+      _ar ? 'بانتظار تأكيد البريد الإلكتروني' : 'Email confirmation pending';
   static String get paymentRecoveryChecking =>
       _ar ? 'جارٍ التحقق من المدفوعات السابقة…' : 'Checking previous payments…';
   static String get paymentContinueAuthentication =>
@@ -903,6 +918,9 @@ class S {
   static String get noPaymentMethods => _ar
       ? 'لا توجد طريقة دفع متاحة الآن. حدّث القائمة أو تواصل مع الدعم.'
       : 'No payment methods are available right now. Refresh the list or contact support.';
+  static String get onlinePaymentsBuildDisabled => _ar
+      ? 'الدفع الإلكتروني غير متاح في هذه النسخة. يُرجى تحديث التطبيق أو التواصل مع الدعم.'
+      : 'Online payments are unavailable in this version. Please update the app or contact support.';
   static String get noSavedCards =>
       _ar ? 'لا توجد بطاقات محفوظة بعد' : 'No saved cards yet';
   static String get couldNotLoadSavedCards => _ar
@@ -1283,6 +1301,7 @@ class S {
 
   // ---------- Notifications ----------
   static String get notifications => _ar ? 'الإشعارات' : 'Notifications';
+  static String get newBadge => _ar ? 'جديد' : 'New';
   static String get signInForNotifications =>
       _ar ? 'سجل الدخول لرؤية الإشعارات' : 'Sign in to see notifications';
   static String get orderUpdatesAccount => _ar
@@ -1884,6 +1903,89 @@ class S {
   static String get branch => _ar ? 'الفرع' : 'Branch';
   static String get date => _ar ? 'التاريخ' : 'Date';
   static String get time => _ar ? 'الوقت' : 'Time';
+  static String get eventRequests => _ar ? 'طلبات المناسبات' : 'Event requests';
+  static String get noEventRequestsYet =>
+      _ar ? 'لا توجد طلبات مناسبات' : 'No event requests yet';
+  static String get noEventRequestsHint => _ar
+      ? 'أي طلب مناسبة ترسله سيظهر هنا بشكل منفصل.'
+      : 'Any event request you send will appear here separately.';
+  static String get requestEventAction =>
+      _ar ? 'طلب مناسبة' : 'Request an event';
+  static String get privateEvent => _ar ? 'مناسبة خاصة' : 'Private event';
+  static String get eventAwaitingBranchReview =>
+      _ar ? 'بانتظار مراجعة الفرع' : 'Awaiting branch review';
+  static String get eventQuoteAwaitingReply =>
+      _ar ? 'عرض سعر بانتظار ردك' : 'Quote awaiting your reply';
+  static String get eventOfferDeclinedByCustomer =>
+      _ar ? 'رفضت العرض' : 'You declined the offer';
+  static String get eventRequestNotAccepted =>
+      _ar ? 'تعذر قبول الطلب' : 'Could not accept the request';
+  static String get eventConfirmedLabel =>
+      _ar ? 'تم تأكيد المناسبة' : 'Event confirmed';
+  static String get reservationOfferExpired =>
+      _ar ? 'انتهت صلاحية العرض' : 'Offer expired';
+  static String get reservationExpired => _ar ? 'منتهي' : 'Expired';
+  static String get reservationCheckedIn =>
+      _ar ? 'تم تسجيل الوصول' : 'Checked in';
+  static String get reservationInProgress =>
+      _ar ? 'جاري التنفيذ' : 'In progress';
+  static String get reservationUnderReview =>
+      _ar ? 'قيد المراجعة' : 'Under review';
+  static String get reservationStatusLabel => _ar ? 'الحالة' : 'Status';
+  static String get reservationPlace => _ar ? 'المكان' : 'Place';
+  static String get reservationDateTime => _ar ? 'الموعد' : 'Date & time';
+  static String get yourNotes => _ar ? 'ملاحظاتك' : 'Your notes';
+  static String get branchNote => _ar ? 'ملاحظة الفرع' : 'Branch note';
+  static String get cancellationReason =>
+      _ar ? 'سبب الإلغاء' : 'Cancellation reason';
+  static String get requestDate => _ar ? 'تاريخ الطلب' : 'Request date';
+  static String get reservationNumber =>
+      _ar ? 'رقم الحجز' : 'Reservation number';
+  static String reservationDetailsTitle(String name) =>
+      _ar ? 'تفاصيل $name' : '$name details';
+  static String get chooseSuitableSpace =>
+      _ar ? 'اختر المكان المناسب لك' : 'Choose a suitable place';
+  static String reservationServicesText(String services) =>
+      _ar ? 'الخدمات: $services' : 'Services: $services';
+  static String get branchOfferLabel => _ar ? 'عرض الفرع' : 'Branch offer';
+  static String offerValidUntil(String value) =>
+      _ar ? 'صالح حتى $value' : 'Valid until $value';
+  static String get reservationsEmptyTitle =>
+      _ar ? 'لا توجد حجوزات بعد' : 'No reservations yet';
+  static String get reservationsEmptyHint => _ar
+      ? 'احجز طاولة أو غرفة لتظهر تفاصيل الحجز هنا.'
+      : 'Book a table or room and the booking details will appear here.';
+  static String get viewDetails => _ar ? 'عرض التفاصيل' : 'View details';
+  static String get allReservationsInOnePlace =>
+      _ar ? 'كل حجوزاتك في مكان واحد' : 'All your reservations in one place';
+  static String get trackBookingsHint => _ar
+      ? 'تابع مواعيدك وعروض المناسبات بسهولة'
+      : 'Track your appointments and event offers easily';
+  static String get reservationsWord => _ar ? 'حجوزات' : 'Reservations';
+  static String get spaceNameFallback => _ar ? 'مكان' : 'Space';
+  static String capacityShort(String capacity) =>
+      _ar ? 'سعة $capacity' : 'Capacity: $capacity';
+  static String get quoteExpiredContactBranch => _ar
+      ? 'انتهت صلاحية عرض السعر. اطلب عرضاً جديداً من الفرع.'
+      : 'The quote has expired. Ask the branch for a new quote.';
+  static String get spaceNoLongerAvailable => _ar
+      ? 'لم يعد المكان متاحاً في هذا الوقت. تواصل مع الفرع لتعديل العرض.'
+      : 'This place is no longer available at this time. Contact the branch to adjust the offer.';
+  static String get spaceCapacityChangedMsg => _ar
+      ? 'تغيرت سعة المكان، تواصل مع الفرع لتعديل العرض.'
+      : 'The place capacity has changed. Contact the branch to adjust the offer.';
+  static String get quoteResponseFailed => _ar
+      ? 'تعذر تنفيذ ردك على العرض حالياً.'
+      : 'Could not send your response to the offer right now.';
+  static String get noSpacesForPartySize => _ar
+      ? 'لا توجد أماكن متاحة لهذا العدد حاليًا.'
+      : 'No places are available for this party size right now.';
+  static String viewAllSpaces(int count) =>
+      _ar ? 'عرض كل الأماكن ($count)' : 'View all places ($count)';
+  static String eventReminderWithName(String name) =>
+      _ar ? 'تذكير: $name' : 'Reminder: $name';
+  static String get eventReminderUpcoming =>
+      _ar ? 'تذكير بمناسبتك القادمة' : 'Reminder about your upcoming event';
 
   // ---------- Product subscriptions ----------
   static String get newProductSubscription =>

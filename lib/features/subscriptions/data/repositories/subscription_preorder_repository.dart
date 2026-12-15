@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/data/db_values.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/branch/data/model/branch_model.dart';
@@ -38,7 +39,8 @@ class SubscriptionPreorderRecord {
   const SubscriptionPreorderRecord({
     required this.orderId,
     required this.orderNumber,
-    required this.branchName,
+    this.branchNameAr,
+    this.branchNameEn,
     required this.scheduledPickupAt,
     required this.orderStatus,
     required this.consumptionStatus,
@@ -46,7 +48,15 @@ class SubscriptionPreorderRecord {
 
   final String orderId;
   final String orderNumber;
-  final String branchName;
+  final String? branchNameAr;
+  final String? branchNameEn;
+
+  /// Branch name in the current app language, falling back to the other
+  /// language (or the single `branch_name` the RPC may still send).
+  String get branchName => pickText((
+    ar: branchNameAr ?? '',
+    en: branchNameEn ?? '',
+  ), isArabic: AppLocale.instance.isArabic);
   final DateTime scheduledPickupAt;
   final OrderStatus orderStatus;
   final String consumptionStatus;
@@ -68,7 +78,12 @@ class SubscriptionPreorderRecord {
     return SubscriptionPreorderRecord(
       orderId: Db.text(map['order_id']),
       orderNumber: Db.text(map['order_number']),
-      branchName: Db.text(map['branch_name']),
+      branchNameAr:
+          Db.textOrNull(map['branch_name_ar']) ??
+          Db.textOrNull(map['branch_name']),
+      branchNameEn:
+          Db.textOrNull(map['branch_name_en']) ??
+          Db.textOrNull(map['branch_name']),
       scheduledPickupAt: scheduledAt,
       orderStatus: OrderStatus.fromDatabase(Db.text(map['order_status'])),
       consumptionStatus: Db.text(map['consumption_status']),

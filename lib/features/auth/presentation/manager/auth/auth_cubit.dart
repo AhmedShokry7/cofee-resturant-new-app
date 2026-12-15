@@ -46,7 +46,12 @@ class AuthCubit extends Cubit<AuthState> {
             phone: normalizedPhone,
           );
         }
-        return _repository.signUp(name: name, email: email, password: password);
+        return _repository.signUp(
+          name: name,
+          email: email,
+          password: password,
+          phone: normalizedPhone,
+        );
       },
       // The provider hands back a customer who still has to confirm the
       // address, and an unconfirmed address is not a session worth recording.

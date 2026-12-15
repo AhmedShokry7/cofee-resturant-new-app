@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/data/db_values.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
 
 class CustomerEventRequest {
   const CustomerEventRequest({
@@ -11,7 +12,8 @@ class CustomerEventRequest {
     required this.guestCount,
     required this.requestedSpaceType,
     required this.status,
-    required this.branchName,
+    this.branchNameAr,
+    this.branchNameEn,
     this.requestedServices,
     this.customerNote,
     this.quoteAmount,
@@ -39,7 +41,15 @@ class CustomerEventRequest {
   final int guestCount;
   final String requestedSpaceType;
   final String status;
-  final String branchName;
+  final String? branchNameAr;
+  final String? branchNameEn;
+
+  /// Branch name in the current app language, falling back to the other
+  /// language when the current one is missing.
+  String get branchName => pickText((
+    ar: branchNameAr ?? '',
+    en: branchNameEn ?? '',
+  ), isArabic: AppLocale.instance.isArabic);
   final String? requestedServices;
   final String? customerNote;
   final double? quoteAmount;
@@ -68,14 +78,20 @@ class CustomerEventRequest {
         guestCount: Db.asInt(json['guest_count']),
         requestedSpaceType: Db.text(json['requested_space_type'], 'any'),
         status: Db.text(json['status'], 'pending'),
-        branchName: Db.text(json['branch_name_ar'] ?? json['branch_name_en']),
+        branchNameAr:
+            Db.textOrNull(json['branch_name_ar']) ??
+            Db.textOrNull(json['branch_name']),
+        branchNameEn:
+            Db.textOrNull(json['branch_name_en']) ??
+            Db.textOrNull(json['branch_name']),
         requestedServices: Db.textOrNull(json['requested_services']),
         customerNote: Db.textOrNull(json['customer_note']),
         quoteAmount: json['quote_amount'] == null
             ? null
             : (json['quote_amount'] as num).toDouble(),
         quoteNote: Db.textOrNull(json['quote_note']),
-        rejectionReason: Db.textOrNull(json['rejection_reason']) ??
+        rejectionReason:
+            Db.textOrNull(json['rejection_reason']) ??
             (json['status'] == 'rejected'
                 ? Db.textOrNull(json['quote_note'])
                 : null),

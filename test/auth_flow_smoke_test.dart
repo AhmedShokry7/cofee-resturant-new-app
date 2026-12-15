@@ -26,6 +26,7 @@ class _FakeAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? phone,
   }) async => throw UnimplementedError();
   @override
   Future<AuthUser> signInWithGoogle() => throw UnimplementedError();

@@ -99,6 +99,7 @@ export async function sendSms(
   try {
     response = await fetchImpl(`https://${host}${MESSAGES_PATH}`, {
       method: "POST",
+      signal: AbortSignal.timeout(8_000),
       headers: {
         // Infobip authenticates with the `App` scheme, not `Bearer`.
         Authorization: `App ${apiKey}`,

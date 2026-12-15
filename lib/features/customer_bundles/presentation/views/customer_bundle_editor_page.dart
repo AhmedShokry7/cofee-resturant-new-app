@@ -1,6 +1,7 @@
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -149,8 +150,10 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
                               product['image_url'] as String?,
                             ),
                             title: Text(
-                              (product['name_ar'] ?? product['name_en'] ?? '')
-                                  .toString(),
+                              pickText((
+                                ar: '${product['name_ar'] ?? ''}',
+                                en: '${product['name_en'] ?? ''}',
+                              ), isArabic: AppLocale.instance.isArabic),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -180,8 +183,10 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
                         product['image_url'] as String?,
                       ),
                       title: Text(
-                        (product['name_ar'] ?? product['name_en'] ?? '')
-                            .toString(),
+                        pickText((
+                          ar: '${product['name_ar'] ?? ''}',
+                          en: '${product['name_en'] ?? ''}',
+                        ), isArabic: AppLocale.instance.isArabic),
                       ),
                       subtitle: PriceLabel(
                         amount:

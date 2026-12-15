@@ -1,12 +1,14 @@
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/features/customer_reservations/data/repositories/customer_reservation_repository.dart';
+import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/features/customer_reservations/presentation/views/reservation_space_selection_page.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
@@ -24,6 +26,8 @@ class ReservationFormPage extends StatefulWidget {
 
 class _ReservationFormPageState extends State<ReservationFormPage> {
   final _note = TextEditingController();
+  final _contactPhone = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
   DateTime _date = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _start = const TimeOfDay(hour: 18, minute: 0);
   TimeOfDay _end = const TimeOfDay(hour: 20, minute: 0);
@@ -108,14 +112,19 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
   @override
   void dispose() {
     _note.dispose();
+    _contactPhone.dispose();
     super.dispose();
   }
 
   DateTime _combine(DateTime d, TimeOfDay t) =>
       DateTime(d.year, d.month, d.day, t.hour, t.minute);
 
+  String _branchName(Map<String, dynamic> branch) =>
+      '${branch[AppLocale.instance.isArabic ? 'name_ar' : 'name_en'] ?? branch['name_ar'] ?? branch['name_en'] ?? ''}';
+
   Future<void> _submit() async {
     if (_branchId == null) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
     final reservedFor = _combine(_date, _start);
     var requestedEndAt = _combine(_date, _end);
     if (!requestedEndAt.isAfter(reservedFor)) {
@@ -148,12 +157,17 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
     }
     setState(() => _saving = true);
     try {
+      final contactPhone = AuthFormRules.e164Of(_contactPhone.text);
+      if (contactPhone == null) {
+        throw ArgumentError('A valid contact phone is required.');
+      }
       await CustomerReservationRepository().create(
         branchId: _branchId!,
         reservedFor: reservedFor,
         requestedEndAt: requestedEndAt,
         partySize: _party,
         note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+        contactPhone: contactPhone,
         tableId: _spaceId,
         reservationType: _reservationType,
       );
@@ -316,7 +330,7 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                     ),
                     const SizedBox(height: AppSizes.px3),
                     Text(
-                      'سعة ${space['capacity'] ?? '-'} أشخاص',
+                      S.reservationSpaceCapacity('${space['capacity'] ?? '-'}'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall,
@@ -369,220 +383,232 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                   },
                 ),
               )
-            : ListView(
-                padding: AppLayout.pageBody,
-                children: [
-                  if (_branches.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                      child: DesignText(
-                        S.noBranchesAvailable,
-                        page: 'reservation_form',
-                        label: 'noBranchesAvailable',
-                      ),
-                    ),
-                  DropdownButtonFormField<String>(
-                    initialValue: _branchId,
-                    decoration: InputDecoration(labelText: S.branch),
-                    isExpanded: true,
-                    items: _branches
-                        .map(
-                          (b) => DropdownMenuItem<String>(
-                            value: b['id'] as String,
-                            child: Text(
-                              (b['name_ar'] ?? b['name_en'] ?? '').toString(),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) {
-                      setState(() {
-                        _branchId = v;
-                        _spaceId = null;
-                      });
-                      _loadSpaces();
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  DropdownButtonFormField<String>(
-                    initialValue: _reservationType,
-                    decoration: InputDecoration(labelText: S.reservationType),
-                    items: [
-                      DropdownMenuItem(
-                        value: 'table',
+            : Form(
+                key: _formKey,
+                child: ListView(
+                  padding: AppLayout.pageBody,
+                  children: [
+                    if (_branches.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
                         child: DesignText(
-                          S.tableReservation,
+                          S.noBranchesAvailable,
                           page: 'reservation_form',
-                          label: 'tableReservation',
+                          label: 'noBranchesAvailable',
                         ),
                       ),
-                      DropdownMenuItem(
-                        value: 'room',
-                        child: DesignText(
-                          S.roomReservation,
-                          page: 'reservation_form',
-                          label: 'roomReservation',
-                        ),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      setState(() {
-                        _reservationType = value ?? 'table';
-                        _spaceId = null;
-                      });
-                      _loadSpaces();
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            S.reservationSpace,
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: AppFontWeights.bold),
-                          ),
-                        ),
-                        ChoiceChip(
-                          label: DesignText(
-                            S.noPreference,
-                            page: 'reservation_form',
-                            label: 'noPreference',
-                          ),
-                          selected: _spaceId == null,
-                          labelStyle: Theme.of(context).textTheme.labelLarge
-                              ?.copyWith(
-                                color: _spaceId == null
-                                    ? Theme.of(context).colorScheme.onPrimary
-                                    : Theme.of(context).colorScheme.onSurface,
+                    DropdownButtonFormField<String>(
+                      initialValue: _branchId,
+                      decoration: InputDecoration(labelText: S.branch),
+                      isExpanded: true,
+                      items: _branches
+                          .map(
+                            (b) => DropdownMenuItem<String>(
+                              value: b['id'] as String,
+                              child: Text(
+                                _branchName(b),
+                                overflow: TextOverflow.ellipsis,
                               ),
-                          onSelected: _loadingSpaces
-                              ? null
-                              : (_) => setState(() => _spaceId = null),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        setState(() {
+                          _branchId = v;
+                          _spaceId = null;
+                        });
+                        _loadSpaces();
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      controller: _contactPhone,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(labelText: S.phoneHint),
+                      validator: AuthFormRules.phone,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    DropdownButtonFormField<String>(
+                      initialValue: _reservationType,
+                      decoration: InputDecoration(labelText: S.reservationType),
+                      items: [
+                        DropdownMenuItem(
+                          value: 'table',
+                          child: DesignText(
+                            S.tableReservation,
+                            page: 'reservation_form',
+                            label: 'tableReservation',
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'room',
+                          child: DesignText(
+                            S.roomReservation,
+                            page: 'reservation_form',
+                            label: 'roomReservation',
+                          ),
                         ),
                       ],
+                      onChanged: (value) {
+                        setState(() {
+                          _reservationType = value ?? 'table';
+                          _spaceId = null;
+                        });
+                        _loadSpaces();
+                      },
                     ),
-                  ),
-                  if (_loadingSpaces)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (_spaces.isEmpty)
+                    const SizedBox(height: AppSpacing.sm),
                     Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                      child: Text(
-                        'لا توجد أماكن متاحة لهذا العدد حاليًا.',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    )
-                  else ...[
-                    SizedBox(
-                      height: AppSizes.px236,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _spaces.length > 10 ? 10 : _spaces.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(width: AppSpacing.sm),
-                        itemBuilder: (context, index) =>
-                            _spaceCard(_spaces[index]),
-                      ),
-                    ),
-                    if (_spaces.length > 10) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      CustomBtn(
-                        text: 'عرض كل الأماكن (${_spaces.length})',
-                        variant: BtnVariant.outlined,
-                        onPressed: _openAllSpaces,
-                      ),
-                    ],
-                  ],
-                  const SizedBox(height: AppSpacing.md),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: DesignText(
-                      S.date,
-                      page: 'reservation_form',
-                      label: 'date',
-                    ),
-                    subtitle: Text(
-                      '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
-                    ),
-                    trailing: const Icon(AppIcons.calendar),
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: _date,
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime.now().add(const Duration(days: 365)),
-                      );
-                      if (picked != null) setState(() => _date = picked);
-                    },
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: DesignText(
-                      S.time,
-                      page: 'reservation_form',
-                      label: 'time',
-                    ),
-                    subtitle: Text(
-                      '${_start.format(context)} - ${_end.format(context)}',
-                    ),
-                    trailing: const Icon(AppIcons.clock),
-                    onTap: () async {
-                      final s = await showTimePicker(
-                        context: context,
-                        initialTime: _start,
-                      );
-                      if (s == null || !context.mounted) return;
-                      final e = await showTimePicker(
-                        context: context,
-                        initialTime: _end,
-                      );
-                      if (e == null || !context.mounted) return;
-                      setState(() {
-                        _start = s;
-                        _end = e;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  DropdownButtonFormField<int>(
-                    initialValue: _party,
-                    decoration: InputDecoration(labelText: S.partySize),
-                    items: List.generate(40, (i) => i + 1)
-                        .map(
-                          (n) => DropdownMenuItem<int>(
-                            value: n,
-                            child: Text('$n'),
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              S.reservationSpace,
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: AppFontWeights.bold),
+                            ),
                           ),
-                        )
-                        .toList(),
-                    onChanged: (v) {
-                      setState(() => _party = v ?? 2);
-                      _loadSpaces();
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextField(
-                    spellCheckConfiguration:
-                        const SpellCheckConfiguration.disabled(),
-                    controller: _note,
-                    decoration: InputDecoration(labelText: S.reservationNote),
-                    maxLines: 3,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  CustomBtn(
-                    text: S.submitReservation,
-                    onPressed: _saving || _branchId == null ? null : _submit,
-                    isLoading: _saving,
-                    enabled: _branchId != null,
-                  ),
-                ],
+                          ChoiceChip(
+                            label: DesignText(
+                              S.noPreference,
+                              page: 'reservation_form',
+                              label: 'noPreference',
+                            ),
+                            selected: _spaceId == null,
+                            labelStyle: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(
+                                  color: _spaceId == null
+                                      ? Theme.of(context).colorScheme.onPrimary
+                                      : Theme.of(context).colorScheme.onSurface,
+                                ),
+                            onSelected: _loadingSpaces
+                                ? null
+                                : (_) => setState(() => _spaceId = null),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_loadingSpaces)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_spaces.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: Text(
+                          S.noSpacesForPartySize,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      )
+                    else ...[
+                      SizedBox(
+                        height: AppSizes.px236,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _spaces.length > 10 ? 10 : _spaces.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(width: AppSpacing.sm),
+                          itemBuilder: (context, index) =>
+                              _spaceCard(_spaces[index]),
+                        ),
+                      ),
+                      if (_spaces.length > 10) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        CustomBtn(
+                          text: S.viewAllSpaces(_spaces.length),
+                          variant: BtnVariant.outlined,
+                          onPressed: _openAllSpaces,
+                        ),
+                      ],
+                    ],
+                    const SizedBox(height: AppSpacing.md),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: DesignText(
+                        S.date,
+                        page: 'reservation_form',
+                        label: 'date',
+                      ),
+                      subtitle: Text(
+                        '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
+                      ),
+                      trailing: const Icon(AppIcons.calendar),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _date,
+                          firstDate: DateTime.now(),
+                          lastDate: DateTime.now().add(
+                            const Duration(days: 365),
+                          ),
+                        );
+                        if (picked != null) setState(() => _date = picked);
+                      },
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: DesignText(
+                        S.time,
+                        page: 'reservation_form',
+                        label: 'time',
+                      ),
+                      subtitle: Text(
+                        '${_start.format(context)} - ${_end.format(context)}',
+                      ),
+                      trailing: const Icon(AppIcons.clock),
+                      onTap: () async {
+                        final s = await showTimePicker(
+                          context: context,
+                          initialTime: _start,
+                        );
+                        if (s == null || !context.mounted) return;
+                        final e = await showTimePicker(
+                          context: context,
+                          initialTime: _end,
+                        );
+                        if (e == null || !context.mounted) return;
+                        setState(() {
+                          _start = s;
+                          _end = e;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    DropdownButtonFormField<int>(
+                      initialValue: _party,
+                      decoration: InputDecoration(labelText: S.partySize),
+                      items: List.generate(40, (i) => i + 1)
+                          .map(
+                            (n) => DropdownMenuItem<int>(
+                              value: n,
+                              child: Text('$n'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        setState(() => _party = v ?? 2);
+                        _loadSpaces();
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextField(
+                      spellCheckConfiguration:
+                          const SpellCheckConfiguration.disabled(),
+                      controller: _note,
+                      decoration: InputDecoration(labelText: S.reservationNote),
+                      maxLines: 3,
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    CustomBtn(
+                      text: S.submitReservation,
+                      onPressed: _saving || _branchId == null ? null : _submit,
+                      isLoading: _saving,
+                      enabled: _branchId != null,
+                    ),
+                  ],
+                ),
               ),
       ),
     );

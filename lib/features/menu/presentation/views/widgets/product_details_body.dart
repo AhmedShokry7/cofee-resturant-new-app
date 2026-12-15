@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -297,7 +298,9 @@ class ProductDetailsSheet extends StatelessWidget {
           if (product.allergens.isNotEmpty) ...[
             Text(S.productAllergens, style: AppFonts.semiBold14(context)),
             SizedBox(height: AppSpacing.xs),
-            Text(product.allergens.join('، ')),
+            Text(
+              product.allergens.join(AppLocale.instance.isArabic ? '، ' : ', '),
+            ),
             SizedBox(height: AppSpacing.sm),
           ],
           if (modern)

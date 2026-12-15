@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/payment_method_page.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
@@ -49,7 +50,12 @@ class CheckoutBottomBar extends StatelessWidget {
           children: [
             if (state.quoteError != null) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.paymentCompactSectionGap,
+                  AppSpacing.sm,
+                  AppSpacing.paymentCompactSectionGap,
+                  0,
+                ),
                 child: Text(
                   S.checkoutQuoteUnavailable,
                   textAlign: TextAlign.center,

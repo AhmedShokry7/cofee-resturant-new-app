@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/features/customer_reservations/data/repositories/customer_reservation_repository.dart';
@@ -114,23 +113,22 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
   }
 
   String _eventType(String type) => switch (type) {
-    'birthday' => 'عيد ميلاد',
-    'graduation' => 'حفل تخرج',
-    'family_gathering' => 'تجمع عائلي',
-    _ => 'مناسبة خاصة',
+    'birthday' => S.eventFormBirthday,
+    'graduation' => S.eventFormGraduation,
+    'family_gathering' => S.eventFormFamily,
+    _ => S.privateEvent,
   };
 
   String _eventStatus(String status) => switch (status) {
-    'pending' => 'بانتظار مراجعة الفرع',
-    'quoted' => 'عرض سعر بانتظار ردك',
-    'quote_declined' => 'رفضت العرض',
-    'rejected' => 'تعذر قبول الطلب',
-    'confirmed' => 'تم تأكيد المناسبة',
-    'cancelled' => 'ملغي',
-    'quote_expired' =>
-      AppLocale.instance.isArabic ? 'انتهت صلاحية العرض' : 'Offer expired',
-    'expired' => AppLocale.instance.isArabic ? 'منتهي' : 'Expired',
-    _ => AppLocale.instance.isArabic ? 'قيد المراجعة' : _readableStatus(status),
+    'pending' => S.eventAwaitingBranchReview,
+    'quoted' => S.eventQuoteAwaitingReply,
+    'quote_declined' => S.eventOfferDeclinedByCustomer,
+    'rejected' => S.eventRequestNotAccepted,
+    'confirmed' => S.eventConfirmedLabel,
+    'cancelled' => S.cancelledStatus,
+    'quote_expired' => S.reservationOfferExpired,
+    'expired' => S.reservationExpired,
+    _ => S.reservationUnderReview,
   };
 
   Future<void> _confirmCancel(BuildContext context, String id) async {
@@ -186,30 +184,19 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
       case 'completed':
         return S.completed;
       case 'expired':
-        return AppLocale.instance.isArabic ? 'منتهي' : 'Expired';
+        return S.reservationExpired;
       case 'quote_declined':
         return S.reservationOfferDeclined;
       case 'quote_expired':
-        return AppLocale.instance.isArabic
-            ? 'انتهت صلاحية العرض'
-            : 'Offer expired';
+        return S.reservationOfferExpired;
       case 'checked_in':
-        return AppLocale.instance.isArabic ? 'تم تسجيل الوصول' : 'Checked in';
+        return S.reservationCheckedIn;
       case 'in_progress':
-        return AppLocale.instance.isArabic ? 'جاري التنفيذ' : 'In progress';
+        return S.reservationInProgress;
       default:
-        return AppLocale.instance.isArabic
-            ? 'قيد المراجعة'
-            : _readableStatus(status);
+        return S.reservationUnderReview;
     }
   }
-
-  String _readableStatus(String value) => value
-      .replaceAll('_', ' ')
-      .split(' ')
-      .where((part) => part.isNotEmpty)
-      .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
-      .join(' ');
 
   Future<void> _showReservationDetails(
     BuildContext context,
@@ -225,23 +212,23 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
         ? S.roomReservation
         : S.tableReservation;
     final fields = <(String, String)>[
-      ('الحالة', _statusLabel(reservation.status)),
-      ('الفرع', reservation.branchName ?? '—'),
-      ('المكان', reservation.spaceName ?? kind),
+      (S.reservationStatusLabel, _statusLabel(reservation.status)),
+      (S.branch, reservation.branchName ?? '—'),
+      (S.reservationPlace, reservation.spaceName ?? kind),
       (
-        'الموعد',
+        S.reservationDateTime,
         '${format(reservation.reservedFor)}${end == null ? '' : ' - ${format(end)}'}',
       ),
-      ('عدد الضيوف', '${reservation.partySize ?? '—'}'),
+      (S.eventFormGuests, '${reservation.partySize ?? '—'}'),
       if (reservation.customerNote?.trim().isNotEmpty == true)
-        ('ملاحظاتك', reservation.customerNote!.trim()),
+        (S.yourNotes, reservation.customerNote!.trim()),
       if (reservation.adminNote?.trim().isNotEmpty == true)
-        ('ملاحظة الفرع', reservation.adminNote!.trim()),
+        (S.branchNote, reservation.adminNote!.trim()),
       if (reservation.cancellationReason?.trim().isNotEmpty == true)
-        ('سبب الإلغاء', reservation.cancellationReason!.trim()),
+        (S.cancellationReason, reservation.cancellationReason!.trim()),
       if (reservation.createdAt != null)
-        ('تاريخ الطلب', format(reservation.createdAt!)),
-      ('رقم الحجز', reservation.id),
+        (S.requestDate, format(reservation.createdAt!)),
+      (S.reservationNumber, reservation.id),
     ];
 
     await showDialog<void>(
@@ -254,7 +241,11 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: AppSizes.px10),
-            Expanded(child: Text('تفاصيل ${reservation.occasionName ?? kind}')),
+            Expanded(
+              child: Text(
+                S.reservationDetailsTitle(reservation.occasionName ?? kind),
+              ),
+            ),
           ],
         ),
         content: SizedBox(
@@ -309,16 +300,16 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
               AppSpacing.px10,
             ),
             child: SegmentedButton<int>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: 0,
-                  icon: Icon(AppIcons.calendar),
-                  label: Text('حجوزاتي'),
+                  icon: const Icon(AppIcons.calendar),
+                  label: Text(S.myReservations),
                 ),
                 ButtonSegment(
                   value: 1,
-                  icon: Icon(AppIcons.gift),
-                  label: Text('طلبات المناسبات'),
+                  icon: const Icon(AppIcons.gift),
+                  label: Text(S.eventRequests),
                 ),
               ],
               selected: {_selectedTab},
@@ -364,9 +355,9 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                 if (_selectedTab == 1 && eventRequests.isEmpty)
                   EmptyState(
                     icon: AppIcons.gift,
-                    title: 'لا توجد طلبات مناسبات',
-                    subtitle: 'أي طلب مناسبة ترسله سيظهر هنا بشكل منفصل.',
-                    actionLabel: 'طلب مناسبة',
+                    title: S.noEventRequestsYet,
+                    subtitle: S.noEventRequestsHint,
+                    actionLabel: S.requestEventAction,
                     onAction: () => _openRouteAndReload(
                       context,
                       EventRequestFormPage.routeName,
@@ -374,7 +365,7 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                   ),
                 if (_selectedTab == 1 && eventRequests.isNotEmpty) ...[
                   _ReservationsSectionTitle(
-                    title: 'طلبات المناسبات',
+                    title: S.eventRequests,
                     count: eventRequests.length,
                     icon: AppIcons.gift,
                   ),
@@ -449,7 +440,7 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                             const SizedBox(height: AppSizes.px8),
                             _ReservationFact(
                               icon: AppIcons.profile,
-                              text: '${event.guestCount} ضيف',
+                              text: S.eventFormGuestCount(event.guestCount),
                             ),
                             if (event.quotedSpaceName != null &&
                                 options.isEmpty) ...[
@@ -464,7 +455,7 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                               Align(
                                 alignment: AlignmentDirectional.centerStart,
                                 child: Text(
-                                  'اختر المكان المناسب لك',
+                                  S.chooseSuitableSpace,
                                   style: Theme.of(context).textTheme.titleSmall
                                       ?.copyWith(
                                         fontWeight: AppFontWeights.bold,
@@ -571,7 +562,9 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                                 ),
                                 child: _ReservationFact(
                                   icon: AppIcons.sparkles,
-                                  text: 'الخدمات: ${event.requestedServices}',
+                                  text: S.reservationServicesText(
+                                    event.requestedServices!,
+                                  ),
                                 ),
                               ),
                             if (event.quoteAmount != null) ...[
@@ -601,7 +594,7 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                                         const SizedBox(width: AppSizes.px8),
                                         Expanded(
                                           child: Text(
-                                            'عرض الفرع',
+                                            S.branchOfferLabel,
                                             style: AppFonts.base(context)
                                                 .copyWith(
                                                   fontWeight:
@@ -631,7 +624,9 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                                     if (event.quoteExpiresAt != null) ...[
                                       const SizedBox(height: AppSizes.px8),
                                       Text(
-                                        'صالح حتى ${fmt(event.quoteExpiresAt!)}',
+                                        S.offerValidUntil(
+                                          fmt(event.quoteExpiresAt!),
+                                        ),
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodySmall,
@@ -690,8 +685,8 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                 if (_selectedTab == 0 && state.items.isEmpty)
                   EmptyState(
                     icon: AppIcons.calendar,
-                    title: 'لا توجد حجوزات بعد',
-                    subtitle: 'احجز طاولة أو غرفة لتظهر تفاصيل الحجز هنا.',
+                    title: S.reservationsEmptyTitle,
+                    subtitle: S.reservationsEmptyHint,
                     actionLabel: S.newReservation,
                     onAction: () => _openRouteAndReload(
                       context,
@@ -792,7 +787,7 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      'عرض التفاصيل',
+                                      S.viewDetails,
                                       style: Theme.of(context)
                                           .textTheme
                                           .labelMedium
@@ -876,7 +871,7 @@ class _ReservationsOverview extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'كل حجوزاتك في مكان واحد',
+            S.allReservationsInOnePlace,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               color: colors.onPrimary,
               fontWeight: AppFontWeights.bold,
@@ -884,7 +879,7 @@ class _ReservationsOverview extends StatelessWidget {
           ),
           const SizedBox(height: AppSizes.px6),
           Text(
-            'تابع مواعيدك وعروض المناسبات بسهولة',
+            S.trackBookingsHint,
             style: Theme.of(context).textTheme.bodyMedium
                 ?.copyWith(color: colors.onPrimary.withValues(alpha: .84)),
           ),
@@ -893,7 +888,10 @@ class _ReservationsOverview extends StatelessWidget {
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
             children: [
-              _OverviewCount(label: 'حجوزات', count: reservationCount),
+              _OverviewCount(
+                label: S.reservationsWord,
+                count: reservationCount,
+              ),
             ],
           ),
         ],
@@ -1066,12 +1064,12 @@ class _EventSpaceOptionCard extends StatelessWidget {
                     const SizedBox(width: AppSizes.px8),
                     Expanded(
                       child: Text(
-                        '${option['name'] ?? 'مكان'}',
+                        '${option['name'] ?? S.spaceNameFallback}',
                         style: Theme.of(context).textTheme.titleSmall
                             ?.copyWith(fontWeight: AppFontWeights.bold),
                       ),
                     ),
-                    Text('سعة ${option['capacity'] ?? '—'}'),
+                    Text(S.capacityShort('${option['capacity'] ?? '—'}')),
                   ],
                 ),
               ),

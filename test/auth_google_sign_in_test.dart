@@ -53,6 +53,7 @@ class _FakeAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? phone,
   }) async => AuthUser(id: email, name: name, email: email);
 
   @override

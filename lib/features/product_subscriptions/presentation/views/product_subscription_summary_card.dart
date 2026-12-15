@@ -29,7 +29,7 @@ class ProductSubscriptionSummaryCard extends StatelessWidget {
           (p) =>
               '${(ar ? p.productNameAr : p.productNameEn) ?? p.productNameAr ?? p.productNameEn ?? S.product} × ${p.quantity}',
         )
-        .join('، ');
+        .join(ar ? '، ' : ', ');
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(

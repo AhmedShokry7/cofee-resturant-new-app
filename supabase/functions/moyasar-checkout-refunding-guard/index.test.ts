@@ -31,6 +31,9 @@ async function runGuard(kind: "prepare" | "saved_card") {
     if (url.pathname === "/auth/v1/user") {
       return Response.json({ id: userId });
     }
+    if (url.pathname === "/rest/v1/rpc/require_customer_verification") {
+      return Response.json({ ok: true, policy_version: 1 });
+    }
     if (url.pathname === "/rest/v1/saved_card_provider") {
       return Response.json([{
         id: savedCardId,

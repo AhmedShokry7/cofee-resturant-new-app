@@ -211,6 +211,9 @@ class _MyBundlesView extends StatelessWidget {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _openEditor(context),
+        shape: const CircleBorder(),
+        backgroundColor: AppColor.primaryColor,
+        foregroundColor: AppColor.whiteColor,
         child: const Icon(AppIcons.add),
       ),
     );

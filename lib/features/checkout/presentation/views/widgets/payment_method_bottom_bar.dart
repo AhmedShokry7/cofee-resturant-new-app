@@ -73,11 +73,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
         selectedMethod.isCardMethod &&
         !MoyasarCheckoutConfig.isConfigured) {
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'الدفع الإلكتروني غير مفعّل في هذه النسخة. أعد تشغيل التطبيق عبر tools/run_flutter.ps1 أو ابنِه عبر tools/build_apk.ps1.',
-          ),
-        ),
+        SnackBar(content: Text(S.onlinePaymentsBuildDisabled)),
       );
       return;
     }

@@ -68,6 +68,17 @@ export async function handleRequest(req: Request): Promise<Response> {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const user = await getUserFromRequest(req);
   if (!user) return json({ error: "Unauthorized" }, 401);
+  let verification: unknown;
+  try {
+    verification = await userRpc(req, "require_customer_verification", {
+      p_service: "online_payment",
+    });
+  } catch {
+    return json({ error: "Customer verification policy unavailable" }, 503);
+  }
+  if (!isRecord(verification) || verification.ok !== true) {
+    return json({ error: "Customer verification policy unavailable" }, 503);
+  }
   try {
     await assertMoyasarEntryAllowed();
   } catch (error) {

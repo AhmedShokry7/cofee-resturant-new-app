@@ -127,6 +127,7 @@ class _FakeAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? phone,
   }) => throw UnimplementedError();
 
   @override

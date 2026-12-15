@@ -50,6 +50,7 @@ class _HangingRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? phone,
   }) => _wait().then((_) => _ahmed);
 
   @override

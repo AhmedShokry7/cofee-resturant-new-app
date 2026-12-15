@@ -6,7 +6,6 @@ import 'package:new_coffee/features/menu/presentation/views/widgets/product_card
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/category_circle_item.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/banner_image.dart';
-import 'package:new_coffee/features/home/data/model/banner_model.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/shared/widgets/loading/app_skeletonizer.dart';
 import 'package:new_coffee/shared/widgets/shimmer/catalog_skeletons.dart';

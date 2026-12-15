@@ -21,6 +21,7 @@ import {
   type SmsMessage,
 } from "../_shared/infobip.ts";
 import { sendSms as sendFourJawalySms } from "../_shared/fourjawaly.ts";
+import { sendSms as sendTaqnyatSms } from "../_shared/taqnyat.ts";
 
 /// A 32-byte secret in the base64 form the dashboard generates.
 const SECRET = "JclN8JPCT/A4c21ISz18aNo/PJTvjD36/6F6hGnMTKs=";
@@ -99,6 +100,9 @@ function makeDeps(
       keys.push(`${apiKey}@${apiSecret}`);
       sent.push(message);
       return options.result ?? { ok: true, messageId: "777" };
+    },
+    async claimDelivery() {
+      return true;
     },
   };
 }
@@ -199,6 +203,30 @@ Deno.test("only a POST is a hook call", async () => {
   assertEquals(response.status, 405);
 });
 
+Deno.test("duplicate signed webhook IDs are claimed once before provider delivery", async () => {
+  const deps = makeDeps();
+  const claims = new Set<string>();
+  deps.claimDelivery = async (id) => {
+    if (claims.has(id)) return false;
+    claims.add(id);
+    return true;
+  };
+  const body = hookBody();
+  const headers = await signedHeaders(body, SECRET, { id: "hook_claim_0001" });
+  const first = await handleSmsRequest(
+    new Request(HOOK_URL, { method: "POST", body, headers }),
+    deps,
+  );
+  const second = await handleSmsRequest(
+    new Request(HOOK_URL, { method: "POST", body, headers }),
+    deps,
+  );
+  assertEquals(first.status, 200);
+  assertEquals(second.status, 200);
+  assertEquals(deps.sent.length, 1);
+  assertEquals((await second.json()).duplicate, true);
+});
+
 Deno.test("the secret is read from every form the dashboard shows it in", () => {
   assertEquals(webhookKeyOf(SECRET), SECRET);
   assertEquals(webhookKeyOf(`whsec_${SECRET}`), SECRET);
@@ -238,7 +266,22 @@ Deno.test("the code and the number are taken from the hook body", () => {
   assertEquals(parseSmsRequest({ user: { phone: PHONE }, sms: { otp: OTP } }), {
     to: "966501234567",
     otp: OTP,
+    language: "ar",
   });
+});
+
+Deno.test("only a whitelisted saved locale selects the English template", () => {
+  const parsed = parseSmsRequest({
+    user: { phone: PHONE, user_metadata: { locale: "en-SA" } },
+    sms: { otp: OTP },
+  });
+  assertEquals(parsed?.language, "en");
+  assertEquals(
+    smsTextOf(OTP, parsed!.language),
+    "Ghem & Sohob verification code: 123456. Do not share it.",
+  );
+  assertEquals(smsTextOf(OTP, "ar").length <= 70, true);
+  assertEquals(smsTextOf(OTP, "en").length <= 160, true);
 });
 
 Deno.test("an empty or foreign destination is refused", () => {
@@ -299,11 +342,14 @@ Deno.test("the message is Arabic, carries the code, and fits one segment", () =>
 
 // --- the delivery ------------------------------------------------------------
 
-const request: SmsRequest = { to: "966501234567", otp: OTP };
+const request: SmsRequest = { to: "966501234567", otp: OTP, language: "ar" };
 
 Deno.test("a number the hook cannot route is refused before the provider", async () => {
   const deps = makeDeps();
-  const outcome = await deliverSms({ to: null, otp: OTP }, deps);
+  const outcome = await deliverSms(
+    { to: null, otp: OTP, language: "ar" },
+    deps,
+  );
   assertEquals(outcome.status, 400);
   assertEquals(outcome.body.error, "invalid_phone_number");
   assertEquals(deps.sent.length, 0);
@@ -642,4 +688,70 @@ Deno.test("4Jawaly refuses missing credentials and provider errors", async () =>
   assertEquals(rejected.ok, false);
   assertEquals(rejected.error, "4jawaly refused: provider_error");
   assertEquals(rejected.error?.includes("secret"), false);
+});
+
+Deno.test("Taqnyat receives OTP transport at its fixed endpoint", async () => {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const result = await sendTaqnyatSms(
+    "taqnyat-token",
+    { to: "966501234567", sender: "GhemSohob", text: "code 123456" },
+    (input, init) => {
+      calls.push({ url: String(input), init: init ?? {} });
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            statusCode: 201,
+            messageId: 987,
+            accepted: "[966501234567]",
+            rejected: "[]",
+            cost: 0.1,
+            currency: "SAR",
+          }),
+          { status: 201 },
+        ),
+      );
+    },
+  );
+  assertEquals(result, { ok: true, messageId: "987" });
+  assertEquals(calls[0].url, "https://api.taqnyat.sa/v1/messages");
+  const headers = calls[0].init.headers as Record<string, string>;
+  assertEquals(headers.Authorization, "Bearer taqnyat-token");
+  assertEquals(JSON.parse(String(calls[0].init.body)), {
+    recipients: ["966501234567"],
+    body: "code 123456",
+    sender: "GhemSohob",
+  });
+});
+
+Deno.test("Taqnyat fails closed on missing sender and recipient rejection", async () => {
+  let calls = 0;
+  const missingSender = await sendTaqnyatSms(
+    "token",
+    { to: "966501234567", sender: null, text: "x" },
+    () => {
+      calls++;
+      return Promise.resolve(new Response("{}", { status: 201 }));
+    },
+  );
+  assertEquals(missingSender, { ok: false, error: "taqnyat_sender_missing" });
+  assertEquals(calls, 0);
+  const rejected = await sendTaqnyatSms(
+    "token",
+    { to: "966501234567", sender: "GhemSohob", text: "x" },
+    () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            statusCode: 201,
+            messageId: 1,
+            rejected: "[966501234567]",
+          }),
+          { status: 201 },
+        ),
+      ),
+  );
+  assertEquals(rejected, {
+    ok: false,
+    error: "taqnyat_destination_rejected",
+  });
 });

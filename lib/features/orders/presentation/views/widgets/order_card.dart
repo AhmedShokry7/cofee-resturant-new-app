@@ -166,8 +166,9 @@ class OrderCard extends StatelessWidget {
     final invalidOptions = <OrderItemModel>[];
     for (final line in validLines) {
       final product = byId[line.product.id];
-      if (product == null || branchUnavailable.contains(line.product.id))
+      if (product == null || branchUnavailable.contains(line.product.id)) {
         continue;
+      }
       final groups = optionGroups[line.product.id] ?? const <OptionGroup>[];
       final saved = line.optionValueIds.toSet();
       final validIds = <String>[];

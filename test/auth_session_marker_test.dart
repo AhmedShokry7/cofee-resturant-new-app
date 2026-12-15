@@ -45,6 +45,7 @@ class _ScriptedAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? phone,
   }) => _answer();
 
   @override

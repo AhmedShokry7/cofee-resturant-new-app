@@ -2,12 +2,11 @@
 
 The Flutter app uses Supabase Auth `signInWithOtp` and `verifyOTP`; OTP
 generation and verification remain owned by Supabase. The `send-sms` Edge
-Function only transports the signed hook's code to the selected provider.
+Function only transports the signed hook's code to the selected provider. A durable webhook-ID claim migration prevents duplicate delivery on hook retry.
 
 ## 4Jawaly setup (prepared, not activated)
 
-The Edge Function supports the documented 4Jawaly JSON API. Provider selection
-is opt-in; existing deployments without `SMS_PROVIDER` keep using Infobip.
+The Edge Function supports Infobip by default and explicit 4Jawaly or Taqnyat adapters. Provider selection is server-only; existing deployments without `SMS_PROVIDER` keep using Infobip. Taqnyat is locally implemented and mocked, but is not activated or live-delivery tested.
 No credentials belong in Flutter, `.env.flutter.json`, migrations, or source
 control.
 
@@ -45,3 +44,18 @@ format. The sender must be approved in 4Jawaly for Saudi network delivery.
    delivery log. This is the step that sends/bills the first SMS.
 
 Unit tests use a mocked HTTP client and do not send messages.
+
+## Taqnyat setup (prepared, not activated)
+
+Taqnyat transports the Supabase-generated OTP as custom message text. It does not generate or verify OTPs. Configure these names only after an owner-approved provider account and sender are operational:
+
+```text
+SMS_PROVIDER=taqnyat
+TAQNYAT_API_TOKEN=<API token>
+TAQNYAT_SENDER=<approved sender>
+SEND_SMS_HOOK_SECRET=<existing Supabase Send SMS hook secret>
+```
+
+No provider values are stored in source control or the client. Local mocked tests cover the fixed API endpoint, bearer authorization, sender/body payload, invalid destinations, rejection responses, bounded timeouts, and duplicate signed-hook suppression. They do not send SMS.
+
+The durable claim requires local migration `20261215140000_sms_hook_delivery_deduplication.sql`, service-role-only RPC execution, and `SUPABASE_URL` plus `SUPABASE_SERVICE_ROLE_KEY` in the Edge runtime. A claim is made before provider delivery, so uncertain delivery is not automatically retried; the customer must request a fresh code. Apply and deploy the migration/function together in an authorized environment. No hosted migration, hook change, secret change, or provider switch has been made.

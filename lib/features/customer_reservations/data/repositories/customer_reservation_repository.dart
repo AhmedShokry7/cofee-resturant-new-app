@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/features/customer_reservations/data/model/customer_reservation.dart';
 import 'package:new_coffee/features/customer_reservations/data/model/customer_event_request.dart';
 
@@ -31,6 +32,7 @@ class CustomerReservationRepository {
     DateTime? requestedEndAt,
     int? partySize,
     String? note,
+    required String contactPhone,
     String? tableId,
     String reservationType = 'table',
   }) async {
@@ -41,6 +43,14 @@ class CustomerReservationRepository {
         'Reservation duration must be between 30 and 480 minutes.',
       );
     }
+    final normalizedPhone = AuthFormRules.e164Of(contactPhone);
+    if (normalizedPhone == null) {
+      throw ArgumentError.value(
+        contactPhone,
+        'contactPhone',
+        'invalid phone number',
+      );
+    }
     await _db.rpc(
       'create_customer_reservation',
       params: {
@@ -49,6 +59,7 @@ class CustomerReservationRepository {
           'reserved_for': reservedFor.toUtc().toIso8601String(),
           'duration_minutes': ?durationMinutes,
           'party_size': partySize,
+          'contact_phone': normalizedPhone,
           'note': note,
           'table_id': tableId,
           'reservation_type': reservationType,
@@ -89,13 +100,23 @@ class CustomerReservationRepository {
     String? services,
     String? note,
     double? estimatedBudget,
+    required String contactPhone,
     int reminderMinutes = 1440,
   }) async {
+    final normalizedPhone = AuthFormRules.e164Of(contactPhone);
+    if (normalizedPhone == null) {
+      throw ArgumentError.value(
+        contactPhone,
+        'contactPhone',
+        'invalid phone number',
+      );
+    }
     await _db.rpc(
       'create_my_customer_event_request',
       params: {
         'p_payload': {
           'branch_id': branchId,
+          'contact_phone': normalizedPhone,
           'occasion_type': occasionType,
           if (occasionName != null && occasionName.trim().isNotEmpty)
             'occasion_name': occasionName.trim(),

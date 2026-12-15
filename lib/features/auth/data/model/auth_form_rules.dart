@@ -84,27 +84,56 @@ abstract final class AuthFormRules {
   static String? e164Of(String? raw) {
     final text = (raw ?? '').trim();
     if (text.isEmpty) return null;
-    final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+    final asciiText = text.replaceAllMapped(RegExp('[٠-٩۰-۹]'), (match) {
+      final code = match.group(0)!.codeUnitAt(0);
+      final base = code >= 0x06f0 && code <= 0x06f9 ? 0x06f0 : 0x0660;
+      return String.fromCharCode(0x30 + code - base);
+    });
+    final digits = asciiText.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.isEmpty) return null;
     // `00966…` is the international prefix written as plain digits.
-    final national = digits.startsWith('00') ? digits.substring(2) : digits;
-    if (text.startsWith('+') || digits.startsWith('00')) {
-      return _isLengthOk(national) ? '+$national' : null;
+    final international = digits.startsWith('00');
+    final national = international ? digits.substring(2) : digits;
+    if (asciiText.startsWith('+') || international) {
+      return _isLengthOk(national) &&
+              !national.startsWith('0') &&
+              !_hasOnlyZeroSaudiSubscriber(national) &&
+              !_isAllSameDigit(national)
+          ? '+$national'
+          : null;
     }
     // A Saudi mobile typed the way it is read out: `05XXXXXXXX`, or the same
     // number without the trunk `0`. Any other shape is left alone rather than
     // given this country code — guessing a country from ten digits would turn a
     // foreign number into a message sent to somebody else.
     final local = national.startsWith('0') ? national.substring(1) : national;
-    if (local.startsWith('5')) {
+    if (local.startsWith('5') &&
+        local.length == 9 &&
+        RegExp(r'^[0-9]{9}$').hasMatch(local)) {
       final full = '$_countryCode$local';
       return _isLengthOk(full) ? '+$full' : null;
     }
-    return _isLengthOk(national) ? '+$national' : null;
+    return _isLengthOk(national) &&
+            !_hasOnlyZeroSaudiSubscriber(national) &&
+            !_isAllSameDigit(national)
+        ? '+$national'
+        : null;
   }
 
   static bool _isLengthOk(String digits) =>
-      RegExp(r'^[0-9]{8,15}$').hasMatch(digits);
+      RegExp(r'^[1-9][0-9]{7,14}$').hasMatch(digits);
+
+  static bool _isAllSameDigit(String digits) =>
+      digits.isNotEmpty &&
+      digits.split('').every((digit) => digit == digits[0]);
+
+  static bool _hasOnlyZeroSaudiSubscriber(String digits) =>
+      digits.startsWith(_countryCode) &&
+      digits.length == 12 &&
+      digits
+          .substring(_countryCode.length)
+          .split('')
+          .every((digit) => digit == '0');
 
   /// The phone field: filled in, and in a shape a message can be sent to.
   static String? phone(String? value) {

@@ -34,6 +34,7 @@ import {
   type SmsResult,
 } from "../_shared/infobip.ts";
 import { sendSms as sendFourJawalySms } from "../_shared/fourjawaly.ts";
+import { sendSms as sendTaqnyatSms } from "../_shared/taqnyat.ts";
 
 /// The body GoTrue hands the hook.
 export type SmsRequest = {
@@ -42,6 +43,7 @@ export type SmsRequest = {
   to: string | null;
   /// The code, already validated to be digits.
   otp: string;
+  language: "ar" | "en";
 };
 
 /// Everything the handler needs from the outside world.
@@ -62,6 +64,8 @@ export type SmsDeps = {
     apiSecret: string,
     message: SmsMessage,
   ) => Promise<SmsResult>;
+  sendTaqnyat?: (apiToken: string, message: SmsMessage) => Promise<SmsResult>;
+  claimDelivery?: (webhookId: string) => Promise<boolean>;
 };
 
 export type SmsOutcome = {
@@ -104,7 +108,21 @@ export function parseSmsRequest(payload: unknown): SmsRequest | null {
   const phone = body?.user?.phone;
   const otp = String(body?.sms?.otp ?? "");
   if (!/^[0-9]{4,10}$/.test(otp)) return null;
-  return { to: destinationOf(typeof phone === "string" ? phone : ""), otp };
+  const metadata = body?.user?.user_metadata ?? body?.user?.raw_user_meta_data;
+  const languageValue = [
+    metadata?.locale,
+    metadata?.language,
+    metadata?.app_locale,
+  ]
+    .find((value) => typeof value === "string")?.toLowerCase();
+  return {
+    to: destinationOf(typeof phone === "string" ? phone : ""),
+    otp,
+    language: languageValue === "en" || languageValue?.startsWith("en-") ||
+        languageValue?.startsWith("en_")
+      ? "en"
+      : "ar",
+  };
 }
 
 /// The text of the message.
@@ -112,7 +130,10 @@ export function parseSmsRequest(payload: unknown): SmsRequest | null {
 /// Arabic first, because that is the language the app is written in, and short:
 /// Arabic is not in the GSM-7 alphabet, so every message leaves as UCS-2 and
 /// anything past 70 characters is billed and delivered as a second part.
-export function smsTextOf(otp: string): string {
+export function smsTextOf(otp: string, language: "ar" | "en" = "ar"): string {
+  if (language === "en") {
+    return `Ghem & Sohob verification code: ${otp}. Do not share it.`;
+  }
   return String.fromCharCode(
     1585,
     1605,
@@ -212,7 +233,8 @@ export async function deliverSms(
 
   const provider = (deps.env("SMS_PROVIDER") ?? "infobip").trim().toLowerCase();
   const isFourJawaly = provider === "4jawaly";
-  if (provider !== "infobip" && !isFourJawaly) {
+  const isTaqnyat = provider === "taqnyat";
+  if (provider !== "infobip" && !isFourJawaly && !isTaqnyat) {
     return {
       status: 503,
       body: { error: "sms_provider_not_supported" },
@@ -220,12 +242,22 @@ export async function deliverSms(
     };
   }
 
-  const apiKey =
-    deps.env(isFourJawaly ? "FOURJAWALY_API_KEY" : "INFOBIP_API_KEY") ?? "";
-  const credentialTwo = deps.env(
-    isFourJawaly ? "FOURJAWALY_API_SECRET" : "INFOBIP_BASE_URL",
-  ) ?? "";
-  if (!apiKey || !credentialTwo) {
+  const apiKey = isTaqnyat
+    ? deps.env("TAQNYAT_API_TOKEN") ?? ""
+    : deps.env(isFourJawaly ? "FOURJAWALY_API_KEY" : "INFOBIP_API_KEY") ?? "";
+  const credentialTwo = isFourJawaly
+    ? deps.env("FOURJAWALY_API_SECRET") ?? ""
+    : deps.env("INFOBIP_BASE_URL") ?? "";
+  const sender = deps.env(
+    isTaqnyat
+      ? "TAQNYAT_SENDER"
+      : isFourJawaly
+      ? "FOURJAWALY_SENDER"
+      : "INFOBIP_SENDER",
+  ) ?? null;
+  if (
+    !apiKey || (!isTaqnyat && !credentialTwo) || (isTaqnyat && !sender?.trim())
+  ) {
     // Configured later is not broken now: the answer says the provider is
     // missing, and GoTrue turns that into a failure the app can report.
     return {
@@ -237,12 +269,21 @@ export async function deliverSms(
 
   const message: SmsMessage = {
     to: request.to,
-    sender: deps.env(isFourJawaly ? "FOURJAWALY_SENDER" : "INFOBIP_SENDER") ??
-      null,
-    text: smsTextOf(request.otp),
+    sender,
+    text: smsTextOf(request.otp, request.language),
   };
 
-  const result = isFourJawaly
+  const result = isTaqnyat
+    ? await (deps.sendTaqnyat ??
+      (() =>
+        Promise.resolve({
+          ok: false,
+          error: "taqnyat_sender_not_configured",
+        })))(
+        apiKey,
+        message,
+      )
+    : isFourJawaly
     ? await (deps.sendFourJawaly ?? (() =>
       Promise.resolve({
         ok: false,
@@ -314,6 +355,11 @@ export async function handleSmsRequest(
     return jsonResponse({ error: "invalid_payload" }, 400);
   }
 
+  const webhookId = headerRecord(req)["webhook-id"]?.trim() ?? "";
+  if (!/^[A-Za-z0-9._-]{8,128}$/.test(webhookId)) {
+    return jsonResponse({ error: "invalid_webhook_id" }, 400);
+  }
+
   const resolved: SmsDeps = {
     env,
     fetch: deps?.fetch ?? fetch,
@@ -324,9 +370,19 @@ export async function handleSmsRequest(
     sendFourJawaly: deps?.sendFourJawaly ??
       ((apiKey, apiSecret, message) =>
         sendFourJawalySms(apiKey, apiSecret, message, deps?.fetch ?? fetch)),
+    sendTaqnyat: deps?.sendTaqnyat ??
+      ((apiToken, message) =>
+        sendTaqnyatSms(apiToken, message, deps?.fetch ?? fetch)),
+    claimDelivery: deps?.claimDelivery ??
+      ((id) => claimSmsDelivery(id, env, deps?.fetch ?? fetch)),
   };
 
   try {
+    const claimed = await resolved.claimDelivery!(webhookId);
+    if (!claimed) {
+      console.log("sms duplicate=1");
+      return jsonResponse({ sent: true, duplicate: true }, 200);
+    }
     const outcome = await deliverSms(request, resolved);
     console.log(
       `sms sent=${outcome.status < 300 ? 1 : 0} reason=${outcome.reason ?? ""}`,
@@ -342,4 +398,43 @@ export async function handleSmsRequest(
       502,
     );
   }
+}
+
+async function claimSmsDelivery(
+  webhookId: string,
+  env: (name: string) => string | undefined,
+  fetchImpl: typeof fetch,
+): Promise<boolean> {
+  const rawUrl = env("SUPABASE_URL") ?? "";
+  const serviceKey = env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    throw new Error("sms_claim_storage_unavailable");
+  }
+  const allowedHost = url.protocol === "https:" &&
+    /^[a-z0-9-]+\.supabase\.co$/i.test(url.hostname);
+  const localHost = url.protocol === "http:" &&
+    (url.hostname === "127.0.0.1" || url.hostname === "localhost");
+  if ((!allowedHost && !localHost) || !serviceKey) {
+    throw new Error("sms_claim_storage_unavailable");
+  }
+  const endpoint = `${url.origin}/rest/v1/rpc/claim_auth_sms_hook_delivery`;
+  const response = await fetchImpl(endpoint, {
+    method: "POST",
+    signal: AbortSignal.timeout(4_000),
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ p_webhook_id: webhookId }),
+  });
+  if (!response.ok) throw new Error("sms_claim_storage_unavailable");
+  const claimed = await response.json();
+  if (typeof claimed !== "boolean") {
+    throw new Error("sms_claim_storage_unavailable");
+  }
+  return claimed;
 }

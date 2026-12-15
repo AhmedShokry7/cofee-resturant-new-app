@@ -12,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/customer_reservations/data/repositories/customer_reservation_repository.dart';
+import 'package:new_coffee/features/auth/presentation/manager/current_user/current_user_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
 
@@ -200,6 +202,8 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
         spaceType: _space,
         services: _services.text,
         note: _note.text,
+        contactPhone: context.maybeRead<CurrentUserCubit>()?.state.user?.contactPhone ??
+            context.maybeRead<CurrentUserCubit>()?.state.user?.phone ?? '',
         reminderMinutes: _reminderMinutes,
       );
       _submitted = true;

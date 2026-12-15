@@ -4,6 +4,7 @@ import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/features/customer_reservations/data/model/customer_event_request.dart';
 import 'package:new_coffee/features/customer_reservations/presentation/views/my_reservations_page.dart';
@@ -102,8 +103,8 @@ class _ReminderState extends State<EventReminderHomeSection> {
                   children: [
                     Text(
                       event.occasionName?.trim().isNotEmpty == true
-                          ? 'تذكير: ${event.occasionName}'
-                          : 'تذكير بمناسبتك القادمة',
+                          ? S.eventReminderWithName(event.occasionName!.trim())
+                          : S.eventReminderUpcoming,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleSmall

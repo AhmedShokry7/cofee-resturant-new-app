@@ -204,7 +204,7 @@ void main() {
           phone: '0501234567',
         );
 
-        expect(signupData?['phone'], '+966501234567');
+        expect(signupData?['contact_phone'], '+966501234567');
         expect(seen.any((path) => path.contains('/otp')), isFalse);
       },
     );

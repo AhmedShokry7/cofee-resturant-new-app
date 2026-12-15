@@ -1,4 +1,5 @@
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/navigation/admin_destination.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/features/shell/presentation/models/destinations/content_destinations.dart';
@@ -20,6 +21,19 @@ List<AdminDestination> get adminDestinations => <AdminDestination>[
   ...peopleDestinations,
   ...contentDestinations,
   ...growthDestinations,
+  AdminDestination(
+    id: 'customerIdentity',
+    label: AppLocale.instance.isArabic
+        ? 'المصادقة والهوية'
+        : 'Authentication & Identity',
+    icon: AppIcons.securityCheck,
+    searchHint: AppLocale.instance.isArabic
+        ? 'إعدادات المصادقة والهوية'
+        : 'Authentication and verification policy',
+    permission: 'settings.write',
+    section: AppLocale.instance.isArabic ? 'الإعدادات' : 'Settings',
+    tables: <String>['core.customer_verification_policy', 'identity.audit_log'],
+  ),
   // بوابة «المزيد»: آخر عنصر في الشريط الجانبي بلا قسم — كل الصفحات
   // التي لا تلج من الشريط تُقرأ من صفحتها المفصّلة بأقسام وكروت.
   AdminDestination(

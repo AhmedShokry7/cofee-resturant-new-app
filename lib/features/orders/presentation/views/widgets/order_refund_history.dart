@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 class OrderRefundHistory extends StatefulWidget {
   const OrderRefundHistory({super.key, required this.orderId, this.load});
@@ -46,8 +47,9 @@ class _OrderRefundHistoryState extends State<OrderRefundHistory> {
       'customer_refund_history',
       params: {'p_order_id': widget.orderId, 'p_offset': offset},
     );
-    if (client.auth.currentUser?.id != owner)
+    if (client.auth.currentUser?.id != owner) {
       throw StateError('Account changed');
+    }
     return List<Map<String, dynamic>>.from(result as List);
   }
 
@@ -58,7 +60,7 @@ class _OrderRefundHistoryState extends State<OrderRefundHistory> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextButton.icon(
+        CustomTextButton.icon(
           onPressed: _busy ? null : () => _read(0),
           icon: const Icon(Icons.receipt_long),
           label: Text(ar ? 'سجل الاسترداد' : 'Refund history'),
@@ -78,12 +80,12 @@ class _OrderRefundHistoryState extends State<OrderRefundHistory> {
           Wrap(
             children: [
               if (_offset > 0)
-                TextButton(
+                CustomTextButton(
                   onPressed: () => _read(_offset - 20),
                   child: Text(ar ? 'السابق' : 'Previous'),
                 ),
               if (rows.length > 20)
-                TextButton(
+                CustomTextButton(
                   onPressed: () => _read(_offset + 20),
                   child: Text(ar ? 'التالي' : 'Next'),
                 ),

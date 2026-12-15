@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/data/db_values.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
 
 class CustomerReservation {
   const CustomerReservation({
@@ -6,7 +7,8 @@ class CustomerReservation {
     required this.branchId,
     this.tableId,
     this.spaceName,
-    this.branchName,
+    this.branchNameAr,
+    this.branchNameEn,
     this.occasionName,
     this.occasionType,
     required this.status,
@@ -27,7 +29,20 @@ class CustomerReservation {
   final String branchId;
   final String? tableId;
   final String? spaceName;
-  final String? branchName;
+  final String? branchNameAr;
+  final String? branchNameEn;
+
+  /// Branch name in the current app language; falls back to the other
+  /// language when the current one is missing, so a branch never shows
+  /// the wrong-language name while a translation exists.
+  String? get branchName {
+    final localized = pickText((
+      ar: branchNameAr ?? '',
+      en: branchNameEn ?? '',
+    ), isArabic: AppLocale.instance.isArabic);
+    return localized.isEmpty ? null : localized;
+  }
+
   final String? occasionName;
   final String? occasionType;
   final String status;
@@ -49,9 +64,12 @@ class CustomerReservation {
       branchId: Db.text(json['branch_id']),
       tableId: Db.textOrNull(json['table_id']),
       spaceName: Db.textOrNull(json['table_name']),
-      branchName: Db.textOrNull(
-        json['branch_name_ar'] ?? json['branch_name_en'],
-      ),
+      branchNameAr:
+          Db.textOrNull(json['branch_name_ar']) ??
+          Db.textOrNull(json['branch_name']),
+      branchNameEn:
+          Db.textOrNull(json['branch_name_en']) ??
+          Db.textOrNull(json['branch_name']),
       occasionName: Db.textOrNull(json['occasion_name']),
       occasionType: Db.textOrNull(json['occasion_type']),
       status: Db.text(json['status'], 'pending'),
