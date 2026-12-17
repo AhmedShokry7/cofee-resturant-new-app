@@ -215,9 +215,23 @@ export async function userRpc(
     json = null;
   }
   if (!response.ok) {
-    throw new Error(`Supabase RPC ${functionName} returned ${response.status}`);
+    throw new UserRpcError(
+      functionName,
+      response.status,
+      typeof json?.code === "string" ? json.code : null,
+    );
   }
   return json;
+}
+
+export class UserRpcError extends Error {
+  constructor(
+    readonly functionName: string,
+    readonly status: number,
+    readonly code: string | null,
+  ) {
+    super(`Supabase RPC ${functionName} returned ${status}`);
+  }
 }
 
 export function amountInMinorUnits(amount: unknown, currency: string): number {

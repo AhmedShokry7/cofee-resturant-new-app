@@ -197,10 +197,6 @@ try {
       }
       $version = $file.Name -replace '^([0-9]+)_.*$', '$1'
       & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
-      if (-not (Invoke-Script (Join-Path $repo 'supabase\tests\customer_verification_policy_test.sql') 'tests/customer_verification_policy_test.sql')) {
-        $chainFailed = $true
-        break
-      }
       continue
     }
     if ($file.Name -eq '20261215140000_sms_hook_delivery_deduplication.sql') {
@@ -214,6 +210,28 @@ try {
         $chainFailed = $true
         break
       }
+      continue
+    }
+    if ($file.Name -eq '20261216100000_sms_operational_controls.sql') {
+      if (-not (Invoke-Script $file.FullName $file.Name -SingleTransaction $true)) {
+        $chainFailed = $true
+        break
+      }
+      $version = $file.Name -replace '^([0-9]+)_.*$', '$1'
+      & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
+      if (-not (Invoke-Script (Join-Path $repo 'supabase\tests\sms_operational_controls_test.sql') 'tests/sms_operational_controls_test.sql')) {
+        $chainFailed = $true
+        break
+      }
+      continue
+    }
+    if ($file.Name -eq '20261216181504_route_legacy_orders_through_customer_verification_policy.sql') {
+      if (-not (Invoke-Script $file.FullName $file.Name -SingleTransaction $true)) {
+        $chainFailed = $true
+        break
+      }
+      $version = $file.Name -replace '^([0-9]+)_.*$', '$1'
+      & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
       continue
     }
     if ($CapturedHostedStateFixture -and $file.Name -eq '20261208115335_notification_error_redaction_forward.sql') {
@@ -295,6 +313,7 @@ try {
     'bank_reconciliation_test.sql',
     'account_deletion_legacy_claim_backfill_test.sql',
     'account_deletion_claim_lease_test.sql',
+    'customer_sensitive_reauthentication_test.sql',
     'customer_rpc_execute_privileges_test.sql',
     'public_bundle_view_security_test.sql',
     'app_settings_rpc_only_access_test.sql',
@@ -328,6 +347,8 @@ try {
     'moyasar_settlement_reconciliation_test.sql',
     'customer_staff_separation_test.sql',
     'sms_hook_delivery_claims_test.sql',
+    'sms_operational_controls_test.sql',
+    'customer_verification_policy_test.sql',
     'admin_ai_execution_receipt_test.sql',
     'admin_assistant_scoped_reads_test.sql',
     'update_order_status_authorization_test.sql',
@@ -521,6 +542,40 @@ try {
     $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
   } else {
     Add-Line "ok   account deletion claim concurrency behavior"
+    $out | ForEach-Object { Add-Line "     $_" }
+  }
+
+  $smsReservationConcurrencyFailed = $false
+  try {
+    $out = & (Join-Path $PSScriptRoot 'sms_reservation_concurrency_test.ps1') -PgBin $PgBin -WorkDir $WorkDir -Port $Port 2>&1
+    if (-not $?) { $smsReservationConcurrencyFailed = $true }
+  } catch {
+    $smsReservationConcurrencyFailed = $true
+    $out = @($_.Exception.Message)
+  }
+  if ($smsReservationConcurrencyFailed) {
+    $failures++
+    Add-Line 'FAIL SMS reservation concurrency behavior'
+    $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
+  } else {
+    Add-Line 'ok   SMS reservation concurrency behavior'
+    $out | ForEach-Object { Add-Line "     $_" }
+  }
+
+  $smsRollbackFailed = $false
+  try {
+    $out = & (Join-Path $PSScriptRoot 'sms_rollback_containment_test.ps1') -PgBin $PgBin -Repo $repo -Port $Port 2>&1
+    if (-not $?) { $smsRollbackFailed = $true }
+  } catch {
+    $smsRollbackFailed = $true
+    $out = @($_.Exception.Message)
+  }
+  if ($smsRollbackFailed) {
+    $failures++
+    Add-Line 'FAIL SMS rollback containment behavior'
+    $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
+  } else {
+    Add-Line 'ok   SMS rollback containment behavior'
     $out | ForEach-Object { Add-Line "     $_" }
   }
 

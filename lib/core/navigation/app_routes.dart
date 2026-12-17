@@ -27,6 +27,7 @@ import 'package:new_coffee/features/on_boarding/presentation/views/on_boarding_v
 import 'package:new_coffee/features/orders/presentation/views/orders_page.dart';
 import 'package:new_coffee/features/payment/presentation/views/saved_cards_page.dart';
 import 'package:new_coffee/features/profile/presentation/views/edit_profile_page.dart';
+import 'package:new_coffee/features/profile/presentation/views/identity_methods_page.dart';
 import 'package:new_coffee/features/content/presentation/views/help_page.dart';
 import 'package:new_coffee/features/content/presentation/views/privacy_policy_page.dart';
 import 'package:new_coffee/features/search/presentation/views/search_page.dart';
@@ -98,6 +99,8 @@ class AppRoutes {
         _designable('orders', const OrdersPage()),
     EditProfilePage.routeName: (context) =>
         _designable('edit_profile', const EditProfilePage()),
+    IdentityMethodsPage.routeName: (context) =>
+        _designable('identity_methods', const IdentityMethodsPage()),
     SavedCardsPage.routeName: (context) =>
         _designable('saved_cards', const SavedCardsPage()),
     HelpPage.routeName: (context) => _designable('help', const HelpPage()),

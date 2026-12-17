@@ -219,6 +219,7 @@ class PreviewAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? phone,
   }) async => throw _blocked;
   @override
   Future<AuthUser> signInWithGoogle() async => throw _blocked;

@@ -4,6 +4,7 @@ import {
   moyasarApiRequest,
   moyasarRequest,
   serviceFetch,
+  UserRpcError,
   userRpc,
 } from "../_shared/moyasar.ts";
 
@@ -30,7 +31,27 @@ Deno.serve(async (req) => {
 
     // This authenticated RPC checks staff permission, branch access, current
     // order state, and returns only the captured Moyasar charge to refund.
-    const payment = await userRpc(req, "admin_prepare_order_refund", { p_order_id: orderId });
+    let payment: any;
+    try {
+      payment = await userRpc(req, "admin_prepare_order_refund", {
+        p_order_id: orderId,
+      });
+    } catch (error) {
+      if (error instanceof UserRpcError &&
+          error.functionName === "admin_prepare_order_refund" &&
+          error.code === "23514") {
+        return json({ error: "refund_not_eligible" }, 409);
+      }
+      throw error;
+    }
+    if (payment?.already_refunded === true) {
+      return json({
+        ok: true,
+        status: "cancelled",
+        refund_id: payment.refund_id,
+        already_refunded: true,
+      });
+    }
     const expectedMethod = payment.provider === "pos_counter" ? "counter"
       : payment.provider === "moyasar" ? "moyasar"
       : null;

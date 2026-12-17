@@ -1,7 +1,12 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
@@ -33,6 +38,7 @@ import 'package:new_coffee/features/payment/data/repositories/payment_repository
 import 'package:new_coffee/features/payment/data/repositories/moyasar_payment_repository.dart';
 import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_cubit.dart';
 import 'package:new_coffee/features/payment/data/model/card_brand.dart';
+import 'package:new_coffee/features/auth/data/repositories/demo_mode_repository.dart';
 
 /// The uuid the server stores the order under.
 const String serverOrderId = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
@@ -92,6 +98,10 @@ class _FakeOrders implements OrdersRepository {
 
 class _FakeOrdersWithQuote extends _FakeOrders
     implements CheckoutQuoteRepository {
+  final List<int> quoteCartRevisions = <int>[];
+  final List<int> placedCartRevisions = <int>[];
+  final List<String> placedPaymentMethodCodes = <String>[];
+
   @override
   Future<CheckoutQuote> quoteCheckout({
     required String branchId,
@@ -101,15 +111,18 @@ class _FakeOrdersWithQuote extends _FakeOrders
     String? addressId,
     String? couponCode,
     required int expectedCartRevision,
-  }) async => CheckoutQuote(
-    subtotal: 35,
-    discountTotal: 0,
-    deliveryFee: 0,
-    taxTotal: 0,
-    grandTotal: 35,
-    currencyCode: 'SAR',
-    cartRevision: expectedCartRevision,
-  );
+  }) async {
+    quoteCartRevisions.add(expectedCartRevision);
+    return CheckoutQuote(
+      subtotal: 35,
+      discountTotal: 0,
+      deliveryFee: 0,
+      taxTotal: 0,
+      grandTotal: 35,
+      currencyCode: 'SAR',
+      cartRevision: expectedCartRevision,
+    );
+  }
 
   @override
   Future<PlacedOrder> placeOrderWithQuote({
@@ -125,16 +138,21 @@ class _FakeOrdersWithQuote extends _FakeOrders
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
     required int expectedCartRevision,
-  }) => placeOrder(
-    branchId: branchId,
-    lines: lines,
-    idempotencyKey: idempotencyKey,
-    fulfillmentType: fulfillmentType,
-    deliveryZoneId: deliveryZoneId,
-    addressId: addressId,
-    couponCode: couponCode,
-    note: note,
-  );
+    required String paymentMethodCode,
+  }) {
+    placedCartRevisions.add(expectedCartRevision);
+    placedPaymentMethodCodes.add(paymentMethodCode);
+    return placeOrder(
+      branchId: branchId,
+      lines: lines,
+      idempotencyKey: idempotencyKey,
+      fulfillmentType: fulfillmentType,
+      deliveryZoneId: deliveryZoneId,
+      addressId: addressId,
+      couponCode: couponCode,
+      note: note,
+    );
+  }
 }
 
 class _FakeMoyasar implements PaymentRepository, MoyasarPaymentOperations {
@@ -397,7 +415,8 @@ void main() {
         CheckoutCubit checkout,
         CardPaymentCubit charge,
         _FakeMoyasar moyasar,
-        _FakeOrders orders,
+        _FakeOrdersWithQuote orders,
+        RecordingCartRepository cartRepository,
       })
     >
     buildPaymentTree(
@@ -407,8 +426,9 @@ void main() {
     }) async {
       final moyasar = _FakeMoyasar(verified: verified);
       final orders = _FakeOrdersWithQuote();
+      final cartRepository = RecordingCartRepository();
       final cart = CartCubit(
-        cartRepository: RecordingCartRepository(),
+        cartRepository: cartRepository,
         serverWritesEnabled: true,
         catalogRepository: MockProductRepository(),
         branchId: 'branch-1',
@@ -484,6 +504,7 @@ void main() {
         charge: charge,
         moyasar: moyasar,
         orders: orders,
+        cartRepository: cartRepository,
       );
     }
 
@@ -505,6 +526,50 @@ void main() {
       expect(tree.moyasar.verifyCalls, 1);
       expect(tree.cart.state.items, isNotEmpty);
     });
+
+    testWidgets(
+      'new payment drafts refresh a server cart revision reset after checkout',
+      (tester) async {
+        final tree = await buildPaymentTree(tester);
+        expect(tree.checkout.state.demoModeAuthorized, isFalse);
+        expect(tree.cart.serverRevision, 1);
+        final serverReads = tree.cartRepository.fetches;
+        tree.cartRepository.setServerRevisionForTesting(7);
+
+        final draft = await tree.checkout.createMoyasarCheckoutDraft(
+          tree.cart.state.items,
+        );
+
+        expect(tree.cartRepository.fetches, greaterThan(serverReads));
+        expect(tree.cart.serverRevision, 7);
+        expect(draft['cart_revision'], 7);
+        expect(tree.orders.placeCalls, 0);
+        expect(tree.cart.state.items, hasLength(1));
+      },
+    );
+
+    testWidgets(
+      'COD refreshes the server cart revision before placing the order',
+      (tester) async {
+        final tree = await buildPaymentTree(tester);
+        tree.checkout.selectPaymentMethod(
+          const PaymentMethodModel(id: 'cash-1', label: 'Cash', code: 'cash'),
+        );
+        tree.cartRepository.setServerRevisionForTesting(7);
+
+        await tester.tap(find.text('Confirm Payment'));
+        await _advance(tester);
+
+        // The cart is cleared and revisioned once more after the successful
+        // order; the quote and placement must have used the fresh revision.
+        expect(tree.cart.serverRevision, 8);
+        expect(tree.orders.quoteCartRevisions.last, 7);
+        expect(tree.orders.placedCartRevisions, [7]);
+        expect(tree.orders.placedPaymentMethodCodes, ['cash']);
+        expect(tree.orders.placeCalls, 1);
+        expect(find.text('payment-success'), findsOneWidget);
+      },
+    );
 
     testWidgets('a verified charge empties the cart and confirms the order', (
       tester,
@@ -540,16 +605,107 @@ void main() {
       final tree = await buildPaymentTree(tester);
 
       tree.checkout.selectPaymentMethod(
-        const PaymentMethodModel(
-          id: 'cash-1',
-          label: 'Cash',
-          code: 'cash',
-        ),
+        const PaymentMethodModel(id: 'cash-1', label: 'Cash', code: 'cash'),
       );
       await tester.pumpAndSettle();
 
       expect(tree.checkout.state.selectedPaymentMethod?.code, 'cash');
       expect(tree.checkout.state.selectedSavedCard, isNull);
+    });
+
+    test('authorized demo checkout creates no live order or payment', () async {
+      final calls = <String>[];
+      final client = SupabaseClient(
+        'https://demo-checkout.test.supabase.co',
+        'test-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: MockClient((request) async {
+          final rpc = request.url.pathSegments.last;
+          calls.add(rpc);
+          if (rpc == 'customer_verification_policy') {
+            return http.Response(
+              jsonEncode({
+                'mode': 'email_first',
+                'version': 2,
+                'demo': {'enabled': true, 'authorized': true},
+              }),
+              200,
+              request: request,
+            );
+          }
+          if (rpc == 'create_demo_customer_workflow') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            expect(body['p_workflow_type'], 'checkout');
+            expect(
+              (body['p_payload'] as Map)['payment_method'],
+              'sandbox_online',
+            );
+            return http.Response(
+              jsonEncode({
+                'demo': true,
+                'workflow_id': '00000000-0000-4000-8000-000000000010',
+                'reference': 'DEMO-CHECKOUT',
+                'status': 'simulated',
+              }),
+              200,
+              request: request,
+            );
+          }
+          return http.Response('unexpected RPC $rpc', 404, request: request);
+        }),
+      );
+      final orders = _FakeOrdersWithQuote();
+      final cart = CartCubit(
+        cartRepository: RecordingCartRepository(),
+        serverWritesEnabled: true,
+        catalogRepository: MockProductRepository(),
+        branchId: 'branch-1',
+        userIdProvider: () => 'demo-user',
+      );
+      final checkout = CheckoutCubit(
+        coupons: _FakeCoupons(),
+        addresses: _FakeAddresses(),
+        paymentMethods: _FakePaymentMethods(),
+        deliveryZoneRepository: _FakeDeliveryZones(),
+        orders: orders,
+        cartCubit: cart,
+        branchId: 'branch-1',
+        currentUserIdProvider: () => 'demo-user',
+        demoModeRepository: DemoModeRepository(client: client),
+        deferInitialLoad: true,
+      );
+      try {
+        await cart.settled;
+        await checkout.load();
+        expect(checkout.state.demoModeAuthorized, isTrue);
+        expect(checkout.state.paymentMethods.map((method) => method.code), [
+          'demo_cash',
+          'demo_sandbox',
+        ]);
+        cart.add(latte, quantity: 1);
+        await cart.flushServerSync();
+        await cart.settled;
+        await checkout.refreshCheckoutQuote(cart.state.items);
+        checkout.selectPaymentMethod(
+          checkout.state.paymentMethods.singleWhere(
+            (method) => method.code == 'demo_sandbox',
+          ),
+        );
+
+        final result = await checkout.completeDemoCheckout(
+          items: cart.state.items,
+          paymentMethodCode: 'demo_sandbox',
+        );
+
+        expect(result?['status'], 'simulated');
+        expect(orders.placeCalls, 0);
+        expect(calls.last, 'create_demo_customer_workflow');
+        expect(calls, isNot(contains('create_moyasar_checkout_draft')));
+      } finally {
+        await checkout.close();
+        await cart.close();
+        await client.dispose();
+      }
     });
   });
 }

@@ -7,6 +7,9 @@ import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart'
     show AuthRepository, ProgressiveProfileRepository;
+import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// Reusable, optional profile completion for any provider. It asks only for a
 /// missing name at sign-in; fulfillment contact remains optional until the
@@ -95,7 +98,12 @@ class _ProgressiveProfileSheetState extends State<_ProgressiveProfileSheet> {
   Widget build(BuildContext context) {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottom),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        AppSpacing.xl,
+        AppSpacing.xl,
+        AppSpacing.xl + bottom,
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -105,9 +113,9 @@ class _ProgressiveProfileSheetState extends State<_ProgressiveProfileSheet> {
               S.completeProfileTitle,
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: AppSpacing.sm),
             Text(S.completeProfileSubtitle),
-            const SizedBox(height: 16),
+            SizedBox(height: AppSpacing.lg),
             if (widget.user.email?.isNotEmpty == true)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -124,36 +132,39 @@ class _ProgressiveProfileSheetState extends State<_ProgressiveProfileSheet> {
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(labelText: S.fullNameHint),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: AppSpacing.md),
             TextField(
               controller: _phone,
               keyboardType: TextInputType.phone,
               decoration: InputDecoration(labelText: S.phoneHint),
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: AppSpacing.px6),
             Text(
               S.profileContactUnverified,
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (_error != null) ...[
-              const SizedBox(height: 8),
+              SizedBox(height: AppSpacing.sm),
               Text(
                 _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                style: AppFonts.regular14(context)
+                    .copyWith(color: Theme.of(context).colorScheme.error),
               ),
             ],
-            const SizedBox(height: 16),
-            FilledButton(
+            SizedBox(height: AppSpacing.lg),
+            CustomFilledButton(
               onPressed: _saving ? null : _save,
               child: _saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                  ? SizedBox(
+                      width: AppSizes.px18,
+                      height: AppSizes.px18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: AppSizes.px2,
+                      ),
                     )
                   : Text(S.profileCompletionSave),
             ),
-            TextButton(
+            CustomTextButton(
               onPressed: _saving
                   ? null
                   : () => Navigator.of(context).pop(false),

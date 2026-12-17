@@ -116,7 +116,10 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
           paymentCurrency: intent.currency,
         ),
       );
-      if (intent.reused) await verifyCharge();
+      // A reserved intent is not proof that the provider ever received a
+      // payment request. Reopen the provider form with the same server-minted
+      // givenID so Moyasar's idempotency protects retries after a cancelled or
+      // interrupted attempt. Verification still runs after provider submission.
     } catch (_) {
       if (isClosed || attempt != _attempt) return;
       emit(
@@ -252,10 +255,12 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
         );
         return PaymentOutcome.succeeded;
       } else if (result.orderPaymentStatus == 'pending') {
-        emit(state.copyWith(
-          status: CardPaymentStatus.paymentPending,
-          transactionUrl: result.transactionUrl,
-        ));
+        emit(
+          state.copyWith(
+            status: CardPaymentStatus.paymentPending,
+            transactionUrl: result.transactionUrl,
+          ),
+        );
         return PaymentOutcome.pending;
       } else {
         emit(

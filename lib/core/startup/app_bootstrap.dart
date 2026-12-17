@@ -1,10 +1,12 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/config/app_config.dart';
 import 'package:new_coffee/core/services/session_repository.dart';
+import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/startup/backend_health_check.dart';
 import 'package:new_coffee/core/startup/preview_theme.dart';
@@ -13,6 +15,7 @@ import 'package:new_coffee/features/design/data/repositories/design_repository.d
 import 'package:new_coffee/core/startup/startup_logging.dart';
 import 'package:new_coffee/features/notifications/data/services/push_service.dart';
 import 'package:new_coffee/features/notifications/data/services/push_tap_opener.dart';
+import 'package:new_coffee/features/location/data/services/location_permission_service.dart';
 import 'package:new_coffee/firebase_options.dart';
 
 /// Where the app resumes: the route the customer left, and whether the
@@ -23,6 +26,11 @@ typedef StartupTarget = ({
   bool backendReady,
   PublishedDesign? initialDesign,
 });
+
+Future<void>? _firebaseInitialization;
+
+Future<void> _ensureFirebaseInitialized() =>
+    _firebaseInitialization ??= _initFirebase();
 
 /// Loads only the local state and backend client needed to compose the app.
 ///
@@ -48,8 +56,8 @@ Future<StartupTarget> bootstrapApp({
   // الافتتاحية من أول إطار فلا تتبدل إعداداتها عند وصول القراءة.
   PublishedDesign? initialDesign;
   await runGuarded('Design.lastKnown', () async {
-    initialDesign = await (lastKnownDesign ??
-        SupabaseDesignRepository().lastKnown());
+    initialDesign =
+        await (lastKnownDesign ?? SupabaseDesignRepository().lastKnown());
   });
 
   // Supabase.initialize may restore an expired session and wait on token
@@ -82,7 +90,7 @@ Future<StartupTarget> bootstrapApp({
 /// DesignCubit loads the published design itself; this method only prepares
 /// Firebase and push delivery, which are optional for rendering the catalogue.
 Future<void> startBackgroundServices() async {
-  await _initFirebase();
+  await _ensureFirebaseInitialized();
   await runGuarded('Crashlytics.configure', () async {
     if (kIsWeb || Firebase.apps.isEmpty) return;
     await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
@@ -92,6 +100,36 @@ Future<void> startBackgroundServices() async {
   await runGuarded(
     'Push.start',
     () => PushService.start(onOpened: openPushRoute),
+  );
+}
+
+/// Restores the first-run permission prompts before a new customer reaches
+/// Welcome. The OS owns the final decision; this flag only prevents asking on
+/// every subsequent launch after the customer has answered once.
+Future<void> requestFirstLaunchPermissions() async {
+  if (kIsWeb ||
+      await SharedPref.getValue(key: 'first_launch_permissions_requested') ==
+          'true') {
+    return;
+  }
+
+  // Save before opening system UI, so an app pause/restart while a prompt is
+  // visible cannot cause the next launch to stack the same prompt again.
+  await SharedPref.setValue(
+    key: 'first_launch_permissions_requested',
+    value: 'true',
+  );
+
+  await runGuarded(
+    'Location.first_launch_permission',
+    () async => LocationPermissionService.requestForUserIntent(),
+  );
+
+  await _ensureFirebaseInitialized();
+  if (Firebase.apps.isEmpty) return;
+  await runGuarded(
+    'Push.first_launch_permission',
+    () async => FirebaseMessaging.instance.requestPermission(),
   );
 }
 

@@ -32,6 +32,12 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="com.newcoffee.customer" android:host="auth-callback"/>
+            </intent-filter>
         </activity>
         <!-- The channel the push notifications are shown in. It is created by
              MainActivity, because Android needs a channel before a

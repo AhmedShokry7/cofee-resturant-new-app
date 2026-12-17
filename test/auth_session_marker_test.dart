@@ -24,12 +24,17 @@ const _user = AuthUser(id: 'u-1', name: 'Ahmed', email: 'a@b.com');
 
 /// A backend that answers whatever the test is asking about, and nothing else.
 class _ScriptedAuthRepository implements AuthRepository {
-  _ScriptedAuthRepository({this.failure, this.verificationPending = false});
+  _ScriptedAuthRepository({
+    this.failure,
+    this.verificationPending = false,
+    this.restoredUser = _user,
+  });
 
   /// Thrown by every call, so a test can watch what a failed provider leaves
   /// behind and then clear it to prove a retry is still possible.
   Object? failure;
   final bool verificationPending;
+  final AuthUser? restoredUser;
 
   int signOutCalls = 0;
 
@@ -89,7 +94,7 @@ class _ScriptedAuthRepository implements AuthRepository {
   @override
   Future<void> resetPassword({required String newPassword}) async {}
   @override
-  Future<AuthUser?> currentUser() async => _user;
+  Future<AuthUser?> currentUser() async => restoredUser;
   @override
   Future<AuthUser> updateProfile({required String fullName, String? phone}) =>
       _answer();
@@ -118,6 +123,32 @@ void main() {
   });
 
   group('who writes the session marker', () {
+    test('restored OAuth session resolves as the existing customer', () async {
+      final repository = _ScriptedAuthRepository();
+      final cubit = AuthCubit(repository);
+
+      await cubit.restoreCurrentSession();
+
+      expect(cubit.state, isA<AuthSuccess>());
+      expect((cubit.state as AuthSuccess).user.id, _user.id);
+      expect(
+        await const SessionRepository().currentRoute(),
+        AppConstant.homeRoute,
+      );
+      await cubit.close();
+    });
+
+    test('missing or unclassified session stays on the auth screen', () async {
+      final repository = _ScriptedAuthRepository(restoredUser: null);
+      final cubit = AuthCubit(repository);
+
+      await cubit.restoreCurrentSession();
+
+      expect(cubit.state, isA<AuthInitial>());
+      expect(await const SessionRepository().currentRoute(), isNull);
+      await cubit.close();
+    });
+
     test('a sign-in writes it before the screen is told', () async {
       final cubit = AuthCubit(_ScriptedAuthRepository());
       addTearDown(cubit.close);

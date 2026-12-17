@@ -13,6 +13,7 @@ String orderRefundErrorMessage(Object error) {
   }
   return switch (code) {
     'refund_setup_failed' => S.orderRefundSetupFailed,
+    'refund_not_eligible' => S.orderRefundNotEligible,
     'counter_refund_record_failed' => S.orderCounterRefundFailed,
     'refund_reservation_failed' => S.orderRefundReservationFailed,
     'provider_refund_record_failed' => S.orderProviderRefundRecordFailed,

@@ -1,9 +1,11 @@
 import {
   handleRequest,
+  isExpiredUnsubmittedCheckoutIntent,
   intentStatusUpdatePath,
   monotonicPaymentStatus,
   normalizedStatus,
   paymentMatchesTransaction,
+  UNATTEMPTED_CHECKOUT_GRACE_MS,
 } from "./index.ts";
 
 const checkoutPaymentId = "a6fc1e70-d080-4eb7-9570-9d6e5a267b9e";
@@ -77,6 +79,80 @@ async function verifyRefundingCheckout(refunded: number) {
       refundCalls,
       finalizerCalls,
     };
+  } finally {
+    globalThis.fetch = oldFetch;
+    for (const [name, value] of oldEnv) {
+      if (value === undefined) Deno.env.delete(name);
+      else Deno.env.set(name, value);
+    }
+  }
+}
+
+async function verifyMissingCheckout(options: {
+  createdAt: string;
+  providerStatus: number;
+  transactions?: unknown[];
+}) {
+  const envNames = [
+    "SUPABASE_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "MOYASAR_MODE",
+    "MOYASAR_SECRET_KEY",
+  ];
+  const oldEnv = new Map(envNames.map((name) => [name, Deno.env.get(name)]));
+  const oldFetch = globalThis.fetch;
+  const writes: string[] = [];
+  Deno.env.set("SUPABASE_URL", "https://project.test");
+  Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-test-key");
+  Deno.env.set("MOYASAR_MODE", "sandbox");
+  Deno.env.set("MOYASAR_SECRET_KEY", "sk_test_unit-test-secret");
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/auth/v1/user") {
+      return Response.json({ id: checkoutUserId });
+    }
+    if (url.pathname === "/rest/v1/moyasar_checkout_intents") {
+      if (init?.method === "PATCH") {
+        writes.push("intent_failed");
+        return Response.json([{
+          payment_id: checkoutPaymentId,
+          status: "failed",
+          order_id: null,
+        }]);
+      }
+      return Response.json([{
+        payment_id: checkoutPaymentId,
+        user_id: checkoutUserId,
+        amount: 10,
+        currency_code: "SAR",
+        status: "pending",
+        order_id: null,
+        created_at: options.createdAt,
+      }]);
+    }
+    if (url.pathname === "/rest/v1/payment_transactions") {
+      return Response.json(options.transactions ?? []);
+    }
+    if (url.pathname === "/rest/v1/moyasar_reconciliation_issues") {
+      if (init?.method === "PATCH") writes.push("issue_resolved");
+      return new Response(null, { status: 204 });
+    }
+    if (url.hostname === "api.moyasar.com") {
+      return new Response(JSON.stringify({ error: "not found" }), {
+        status: options.providerStatus,
+      });
+    }
+    throw new Error(`Unexpected mocked request: ${url}`);
+  };
+  try {
+    const response = await handleRequest(
+      new Request("https://local.test/verify", {
+        method: "POST",
+        headers: { Authorization: "Bearer test-user-token" },
+        body: JSON.stringify({ paymentId: checkoutPaymentId }),
+      }),
+    );
+    return { response, writes };
   } finally {
     globalThis.fetch = oldFetch;
     for (const [name, value] of oldEnv) {
@@ -174,6 +250,67 @@ Deno.test("Failed and captured updates may advance only pending or failed intent
   assertEquals(capturedPath.endsWith(allowed), true);
   assertEquals(failedPath.includes("captured"), false);
   assertEquals(capturedPath.includes("finalized"), false);
+});
+
+Deno.test("only an old pending checkout without an order is eligible for expiry", () => {
+  const now = Date.now();
+  const old = new Date(now - UNATTEMPTED_CHECKOUT_GRACE_MS - 1).toISOString();
+  const recent = new Date(now - 1000).toISOString();
+  assertEquals(isExpiredUnsubmittedCheckoutIntent({
+    status: "pending", created_at: old, order_id: null,
+  }, now), true);
+  assertEquals(isExpiredUnsubmittedCheckoutIntent({
+    status: "pending", created_at: recent, order_id: null,
+  }, now), false);
+  assertEquals(isExpiredUnsubmittedCheckoutIntent({
+    status: "captured", created_at: old, order_id: null,
+  }, now), false);
+  assertEquals(isExpiredUnsubmittedCheckoutIntent({
+    status: "pending", created_at: old, order_id: "order-1",
+  }, now), false);
+});
+
+Deno.test("a stale provider 404 retires only the unused checkout reservation", async () => {
+  const result = await verifyMissingCheckout({
+    createdAt: new Date(Date.now() - UNATTEMPTED_CHECKOUT_GRACE_MS - 1000)
+      .toISOString(),
+    providerStatus: 404,
+  });
+  assertEquals(result.response.status, 200);
+  assertEquals(result.writes.includes("intent_failed"), true);
+  assertEquals(result.writes.includes("issue_resolved"), true);
+  const body = await result.response.json();
+  assertEquals(body.status, "failed");
+  assertEquals(body.verified, false);
+  assertEquals(body.reason, "provider_payment_not_found");
+});
+
+Deno.test("a fresh provider 404 remains pending so the same given ID can be retried", async () => {
+  const result = await verifyMissingCheckout({
+    createdAt: new Date(Date.now() - 1000).toISOString(),
+    providerStatus: 404,
+  });
+  assertEquals(result.response.status, 503);
+  assertEquals(result.writes.length, 0);
+});
+
+Deno.test("provider timeouts and existing payment rows never release an intent", async () => {
+  const old = new Date(Date.now() - UNATTEMPTED_CHECKOUT_GRACE_MS - 1000)
+    .toISOString();
+  const timeout = await verifyMissingCheckout({
+    createdAt: old,
+    providerStatus: 503,
+  });
+  assertEquals(timeout.response.status, 502);
+  assertEquals(timeout.writes.length, 0);
+
+  const transaction = await verifyMissingCheckout({
+    createdAt: old,
+    providerStatus: 404,
+    transactions: [{ id: "existing-transaction" }],
+  });
+  assertEquals(transaction.response.status, 503);
+  assertEquals(transaction.writes.length, 0);
 });
 
 Deno.test("An unresolved checkout refund cannot race into order finalization", async () => {

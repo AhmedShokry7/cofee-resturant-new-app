@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/preview/preview_bridge.dart';
+import 'package:new_coffee/core/startup/app_bootstrap.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/features/design/data/model/native_section.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_state.dart';
 import 'package:new_coffee/features/splash/presentation/views/widgets/splash_brand_mark.dart';
+import 'package:new_coffee/features/welcome/presentation/views/welcome_view.dart';
 import 'package:new_coffee/shared/widgets/design_page_sections.dart';
 
 /// شاشة الافتتاحية: تعرض إعداداتها المنشورة ثم تسلّم للمسار الذي اختاره
@@ -66,9 +68,13 @@ class _SplashViewState extends State<SplashView> {
     );
   }
 
-  void _openTargetRoute() {
+  Future<void> _openTargetRoute() async {
     if (_hasNavigated || !mounted) return;
     _hasNavigated = true;
+    if (widget.targetRoute == WelcomePage.routeName) {
+      await requestFirstLaunchPermissions();
+      if (!mounted) return;
+    }
     Navigator.of(context).pushReplacementNamed(widget.targetRoute);
   }
 

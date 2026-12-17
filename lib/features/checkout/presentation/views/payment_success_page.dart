@@ -23,7 +23,12 @@ class PaymentSuccessPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final paymentConfirmed = ModalRoute.of(context)?.settings.arguments == true;
+    final arguments = ModalRoute.of(context)?.settings.arguments;
+    final isDemo = arguments is Map && arguments['demo'] == true;
+    final demoReference = isDemo
+        ? arguments['reference']?.toString() ?? ''
+        : '';
+    final paymentConfirmed = arguments == true;
     return Scaffold(
       appBar: AppBar(
         leading: const AppBackButton(),
@@ -36,10 +41,12 @@ class PaymentSuccessPage extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _PaymentSuccessMark(animated: paymentConfirmed),
+                  _PaymentSuccessMark(animated: paymentConfirmed && !isDemo),
                   SizedBox(height: AppSpacing.xl),
                   Text(
-                    paymentConfirmed
+                    isDemo
+                        ? S.demoCompletionTitle
+                        : paymentConfirmed
                         ? S.paymentSuccess
                         : S.orderReceivedAwaitingPayment,
                     textAlign: TextAlign.center,
@@ -48,14 +55,16 @@ class PaymentSuccessPage extends StatelessWidget {
                   ),
                   SizedBox(height: AppSpacing.sm),
                   Text(
-                    S.thankYouPurchase,
+                    isDemo
+                        ? '${S.demoCompletionReference(demoReference)}\n${S.demoCompletionIsolation}'
+                        : S.thankYouPurchase,
                     textAlign: TextAlign.center,
                     style: AppFonts.regular14(context)
                         .copyWith(color: AppColor.greyColor),
                   ),
                   BlocBuilder<LoyaltyCubit, LoyaltyState>(
                     builder: (context, state) {
-                      if (state.lastEarned <= 0) {
+                      if (isDemo || state.lastEarned <= 0) {
                         return const SizedBox.shrink();
                       }
                       return Padding(
@@ -89,16 +98,18 @@ class PaymentSuccessPage extends StatelessWidget {
                         (route) => false,
                       ),
                 ),
-                SizedBox(height: AppSpacing.md),
-                GestureDetector(
-                  onTap: () =>
-                      Navigator.of(context).pushNamed(EReceiptPage.routeName),
-                  child: Text(
-                    S.viewEReceipt,
-                    style: AppFonts.medium16(context)
-                        .copyWith(color: AppColor.primaryColor),
+                if (!isDemo) ...[
+                  SizedBox(height: AppSpacing.md),
+                  GestureDetector(
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(EReceiptPage.routeName),
+                    child: Text(
+                      S.viewEReceipt,
+                      style: AppFonts.medium16(context)
+                          .copyWith(color: AppColor.primaryColor),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

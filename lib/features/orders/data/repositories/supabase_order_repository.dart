@@ -279,6 +279,7 @@ class SupabaseOrdersRepository
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
     required int expectedCartRevision,
+    required String paymentMethodCode,
   }) => _submitOrder(
     branchId: branchId,
     lines: lines,
@@ -292,6 +293,7 @@ class SupabaseOrdersRepository
     subscriptionRunId: subscriptionRunId,
     scheduledPickupAt: scheduledPickupAt,
     expectedCartRevision: expectedCartRevision,
+    paymentMethodCode: paymentMethodCode,
   );
 
   Future<PlacedOrder> _submitOrder({
@@ -307,6 +309,7 @@ class SupabaseOrdersRepository
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
     required int expectedCartRevision,
+    required String paymentMethodCode,
   }) async {
     _requireUserId();
     final branch = branchId.trim();
@@ -355,6 +358,7 @@ class SupabaseOrdersRepository
         if (scheduledPickupAt != null)
           'p_scheduled_pickup_at': scheduledPickupAt.toUtc().toIso8601String(),
         'p_expected_cart_revision': expectedCartRevision,
+        'p_payment_method_code': paymentMethodCode.trim().toLowerCase(),
       },
     );
 

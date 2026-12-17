@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart'
+    show AppleLogoPainter;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,7 +10,9 @@ import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
 import 'package:new_coffee/features/auth/presentation/views/sign_up_page.dart';
+import 'package:new_coffee/features/auth/presentation/views/phone_auth_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_social_login.dart';
+import 'package:new_coffee/features/auth/presentation/views/widgets/phone_auth_page_body.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/login_page_body.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 
@@ -61,6 +65,8 @@ void main() {
               _received = ModalRoute.of(context)?.settings.arguments;
               return const Scaffold(body: Center(child: Text('sign up here')));
             },
+            PhoneAuthPage.routeName: (context) =>
+                const Scaffold(body: PhoneAuthPageBody(enabled: false)),
           },
           home: Builder(
             builder: (context) {
@@ -130,21 +136,25 @@ void main() {
   });
 
   group('the sign-in choices', () {
-    testWidgets('Google and phone are the two choices, on one line', (
+    testWidgets('Google, Apple, and phone authentication remain visible', (
       tester,
     ) async {
       await pumpLogin(tester);
 
       expect(
         semanticsLabels(tester),
-        containsAll(<String>[S.continueWithGoogle, S.continueWithPhone]),
+        containsAll(<String>[
+          S.continueWithGoogle,
+          S.continueWithApple,
+          S.continueWithPhone,
+        ]),
       );
       expect(semanticsLabels(tester), isNot(contains(S.continueWithFacebook)));
-      expect(semanticsLabels(tester), isNot(contains(S.continueWithApple)));
+      expect(find.text(S.authPhoneOtpUnavailable), findsOneWidget);
 
       final google = tester.getRect(find.text(S.continueWithGoogle));
-      final phone = tester.getRect(find.text(S.continueWithPhone));
-      expect(google.center.dy, closeTo(phone.center.dy, 1));
+      final apple = tester.getRect(find.text(S.continueWithApple));
+      expect(google.center.dy, closeTo(apple.center.dy, 1));
     });
 
     testWidgets('each one is a real button, with ink and a shape', (
@@ -152,8 +162,7 @@ void main() {
     ) async {
       await pumpLogin(tester);
 
-      // جوجل صورة أصلية (assets/icons/gmail.png) بمقاس الأيقونة
-      // تمامًا، والهاتف أيقونة كما كان — وكلاهما داخل زر حقيقي.
+      // جوجل صورة أصلية بمقاس الأيقونة، وأبل غليف نظامي؛ كلاهما زر حقيقي.
       final googleImage = find.descendant(
         of: find.byType(AuthSocialLogin),
         matching: find.byWidgetPredicate(
@@ -173,28 +182,30 @@ void main() {
         find.ancestor(of: googleImage, matching: find.byType(InkWell)),
         findsOneWidget,
       );
-      // الهاتف صورة أصلية (assets/icons/phone.png) بنفس مقاس
-      // الأيقونة تمامًا، داخل الزر الحقيقي نفسه.
-      final phoneImage = find.descendant(
+      final appleIcon = find.descendant(
         of: find.byType(AuthSocialLogin),
         matching: find.byWidgetPredicate(
           (widget) =>
-              widget is Image &&
-              widget.image is AssetImage &&
-              (widget.image as AssetImage).assetName ==
-                  'assets/icons/phone.png',
+              widget is CustomPaint && widget.painter is AppleLogoPainter,
         ),
       );
-      expect(phoneImage, findsOneWidget);
+      expect(appleIcon, findsOneWidget);
       expect(
-        tester.getSize(phoneImage),
-        const Size(AppSizes.px26, AppSizes.px26),
-      );
-      expect(
-        find.ancestor(of: phoneImage, matching: find.byType(InkWell)),
+        find.ancestor(of: appleIcon, matching: find.byType(InkWell)),
         findsOneWidget,
-        reason: 'phone choice is tappable, so it presses visibly',
+        reason: 'Apple choice is tappable, so it presses visibly',
       );
+    });
+
+    testWidgets('phone sign-in opens its provider-unavailable state', (
+      tester,
+    ) async {
+      await pumpLogin(tester);
+
+      await tester.tap(find.text(S.continueWithPhone));
+      await tester.pumpAndSettle();
+
+      expect(find.text(S.authPhoneOtpUnavailable), findsOneWidget);
     });
   });
 }

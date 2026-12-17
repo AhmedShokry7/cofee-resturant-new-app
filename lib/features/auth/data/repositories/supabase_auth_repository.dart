@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import 'package:new_coffee/core/services/shared_pref.dart';
 
@@ -18,6 +20,8 @@ import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/auth/data/repositories/signup_email_otp_repository.dart';
 import 'package:new_coffee/features/auth/data/repositories/signup_phone_repository.dart';
+import 'package:new_coffee/features/auth/data/repositories/apple_sign_in_credential.dart';
+import 'package:new_coffee/features/auth/data/repositories/identity_linking_repository.dart';
 import 'package:new_coffee/features/notifications/data/services/push_service.dart';
 import 'package:new_coffee/shared/utils/cache_manager.dart';
 import 'package:new_coffee/shared/utils/persistent_catalogue_cache.dart';
@@ -27,6 +31,20 @@ import 'package:google_sign_in/google_sign_in.dart';
 // reference unambiguous.
 import 'package:supabase_flutter/supabase_flutter.dart'
     hide AuthUser, AuthException;
+
+typedef AppleCredentialReader = Future<AppleSignInCredential> Function(
+  String hashedNonce,
+);
+typedef IdentityOAuthStarter = Future<bool> Function(
+  SupabaseClient client,
+  OAuthProvider provider,
+  String redirectTo,
+);
+typedef IdentityLinkCallbackWaiter = Future<void> Function(
+  SupabaseClient client,
+  String userId,
+  Duration timeout,
+);
 
 /// The real authentication layer.
 ///
@@ -41,14 +59,33 @@ class SupabaseAuthRepository
         SignupEmailOtpRepository,
         SignupPhoneRepository,
         PhoneIdentityRepository,
-        ProgressiveProfileRepository {
+        ProgressiveProfileRepository,
+        IdentityLinkingRepository {
   /// [recoverySessionWait] is how long the reset screen waits for the emailed
   /// link; it is a parameter only so a test can prove the wait runs out
   /// without spending twenty seconds doing it.
-  SupabaseAuthRepository({Duration? recoverySessionWait})
-    : _recoverySessionWait = recoverySessionWait ?? const Duration(seconds: 20);
+  SupabaseAuthRepository({
+    Duration? recoverySessionWait,
+    this._appleCredentialReader,
+    this._forceNativeAppleSignIn,
+    this._appleOAuthCallbackWait = const Duration(minutes: 2),
+    this._identityOAuthStarter,
+    this._identityLinkCallbackWaiter,
+    this._phoneOtpEnabledOverride,
+  }) : _recoverySessionWait =
+           recoverySessionWait ?? const Duration(seconds: 20);
 
   final Duration _recoverySessionWait;
+  final AppleCredentialReader? _appleCredentialReader;
+  final bool? _forceNativeAppleSignIn;
+  final Duration _appleOAuthCallbackWait;
+  final IdentityOAuthStarter? _identityOAuthStarter;
+  final IdentityLinkCallbackWaiter? _identityLinkCallbackWaiter;
+  final bool? _phoneOtpEnabledOverride;
+  String? _identityProofUserId;
+  DateTime? _identityProofExpiresAt;
+  String? _identityProofRefreshToken;
+  _PendingIdentityReauthentication? _pendingIdentityReauthentication;
 
   AuthException _emailValidationException(String message) => AuthException(
     message == S.authEmailMustBeDeliverable
@@ -202,6 +239,57 @@ class SupabaseAuthRepository
       contactPhone: savedPhone ?? providerPhone,
       phoneVerified: authUser.phoneVerified,
       avatarUrl: savedAvatar,
+      emailVerified: authUser.emailVerified,
+    );
+    await _cacheProfile(result);
+    return result;
+  }
+
+  Future<AuthUser> _resolveAppleCustomerProfile(
+    User user, {
+    String? firstAuthorizationName,
+  }) async {
+    await _requireCustomerAccount(user.id);
+    final authUser = _toDomain(user);
+    final row = await _client
+        .from('profiles')
+        .select('full_name,contact_phone,avatar_url')
+        .eq('id', user.id)
+        .maybeSingle();
+    if (row == null || _client.auth.currentUser?.id != user.id) {
+      throw const AuthException('Customer profile unavailable.');
+    }
+    final savedName = _nonEmpty(row['full_name']);
+    final providerName =
+        _nonEmpty(authUser.name) ?? _nonEmpty(firstAuthorizationName);
+    final savedPhone = AuthFormRules.e164Of(row['contact_phone']?.toString());
+    final providerPhone = authUser.contactPhone;
+    final savedAvatar = _nonEmpty(row['avatar_url']);
+    final providerAvatar = authUser.avatarUrl;
+    final patch = <String, dynamic>{};
+    if (savedName == null && providerName != null) {
+      patch['full_name'] = providerName;
+    }
+    if (savedPhone == null && providerPhone != null) {
+      patch['contact_phone'] = providerPhone;
+    }
+    if (savedAvatar == null && providerAvatar != null) {
+      patch['avatar_url'] = providerAvatar;
+    }
+    if (patch.isNotEmpty) {
+      patch['updated_at'] = DateTime.now().toIso8601String();
+      await _client.from('profiles').update(patch).eq('id', user.id);
+    }
+    final result = AuthUser(
+      id: user.id,
+      name: savedName ?? providerName,
+      // Use Supabase Auth's identity email. Apple relay addresses are valid and
+      // are deliberately not replaced with a nullable first-authorization field.
+      email: user.email,
+      phone: authUser.phone,
+      contactPhone: savedPhone ?? providerPhone,
+      phoneVerified: authUser.phoneVerified,
+      avatarUrl: savedAvatar ?? providerAvatar,
       emailVerified: authUser.emailVerified,
     );
     await _cacheProfile(result);
@@ -1186,11 +1274,418 @@ class SupabaseAuthRepository
       Future.error(AuthException(_socialMessage('Facebook')));
 
   @override
-  Future<AuthUser> signInWithApple() =>
-      Future.error(AuthException(_socialMessage('Apple')));
+  Future<AuthUser> signInWithApple() async {
+    _guard;
+    final nativeApple =
+        _forceNativeAppleSignIn ??
+        (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS);
+    if (!nativeApple) return _signInWithAppleOAuth();
+
+    final rawNonce = _client.auth.generateRawNonce();
+    final hashedNonce = sha256.convert(utf8.encode(rawNonce)).toString();
+    final AppleSignInCredential credential;
+    try {
+      credential = await (_appleCredentialReader ?? _readNativeAppleCredential)(
+        hashedNonce,
+      );
+    } on SignInWithAppleAuthorizationException catch (error) {
+      if (error.code == AuthorizationErrorCode.canceled) {
+        throw const AuthException('apple_sign_in_canceled');
+      }
+      throw const AuthException('apple_sign_in_unavailable');
+    } on SignInWithAppleException {
+      throw const AuthException('apple_sign_in_unavailable');
+    } on PlatformException {
+      throw const AuthException('apple_sign_in_unavailable');
+    }
+
+    final idToken = _nonEmpty(credential.identityToken);
+    if (idToken == null) {
+      throw const AuthException('apple_sign_in_missing_token');
+    }
+    try {
+      final response = await _client.auth.signInWithIdToken(
+        provider: OAuthProvider.apple,
+        idToken: idToken,
+        nonce: rawNonce,
+      );
+      final user = response.user;
+      if (user == null) {
+        throw const AuthException('apple_sign_in_missing_token');
+      }
+      return await _resolveAppleCustomerProfile(
+        user,
+        firstAuthorizationName: credential.fullName,
+      );
+    } on AuthException {
+      rethrow;
+    } catch (error) {
+      throw AuthException(_mapAuthError(error));
+    }
+  }
+
+  Future<AppleSignInCredential> _readNativeAppleCredential(
+    String hashedNonce,
+  ) async {
+    final credential = await SignInWithApple.getAppleIDCredential(
+      scopes: const [
+        AppleIDAuthorizationScopes.email,
+        AppleIDAuthorizationScopes.fullName,
+      ],
+      nonce: hashedNonce,
+    );
+    return AppleSignInCredential(
+      identityToken: credential.identityToken,
+      email: credential.email,
+      givenName: credential.givenName,
+      familyName: credential.familyName,
+    );
+  }
+
+  @override
+  Future<List<AuthIdentityMethod>> linkedIdentityMethods() async {
+    _guard;
+    final user = _client.auth.currentUser;
+    if (user == null) throw const AuthException('identity_sign_in_required');
+    await _requireCustomerAccount(user.id);
+    final identities = await _client.auth.getUserIdentities();
+    if (_client.auth.currentUser?.id != user.id) {
+      throw const AuthException('identity_account_changed');
+    }
+    return identities
+        .map(
+          (identity) => AuthIdentityMethod(
+            identityId: identity.identityId,
+            userId: identity.userId,
+            provider: identity.provider,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  @override
+  Future<IdentityReauthenticationChannel>
+  requestIdentityReauthentication() async {
+    _guard;
+    final user = _client.auth.currentUser;
+    final session = _client.auth.currentSession;
+    if (user == null || session == null) {
+      throw const AuthException('identity_sign_in_required');
+    }
+    final refreshToken = _nonEmpty(session.refreshToken);
+    if (refreshToken == null) {
+      throw const AuthException('identity_session_recovery_unavailable');
+    }
+    await _requireCustomerAccount(user.id);
+    _identityProofUserId = null;
+    _identityProofExpiresAt = null;
+    _identityProofRefreshToken = null;
+    _pendingIdentityReauthentication = null;
+
+    final email = _nonEmpty(user.email);
+    if (email != null && user.emailConfirmedAt != null) {
+      await _client.auth.signInWithOtp(email: email, shouldCreateUser: false);
+      _pendingIdentityReauthentication = _PendingIdentityReauthentication(
+        userId: user.id,
+        email: email,
+        refreshToken: refreshToken,
+      );
+      return IdentityReauthenticationChannel.email;
+    }
+
+    final phone = user.phoneConfirmedAt != null ? _nonEmpty(user.phone) : null;
+    if (phone != null &&
+        (_phoneOtpEnabledOverride ?? AppConfig.phoneOtpEnabled)) {
+      await _client.auth.signInWithOtp(phone: phone, shouldCreateUser: false);
+      _pendingIdentityReauthentication = _PendingIdentityReauthentication(
+        userId: user.id,
+        phone: phone,
+        refreshToken: refreshToken,
+      );
+      return IdentityReauthenticationChannel.verifiedPhone;
+    }
+    throw const AuthException('identity_reauthentication_unavailable');
+  }
+
+  @override
+  Future<void> verifyIdentityReauthentication({required String code}) async {
+    _guard;
+    final pending = _pendingIdentityReauthentication;
+    final current = _client.auth.currentUser;
+    if (pending == null || current?.id != pending.userId) {
+      throw const AuthException('identity_reauthentication_expired');
+    }
+    if (!RegExp(r'^\d{4,10}$').hasMatch(code.trim())) {
+      throw const AuthException('invalid otp');
+    }
+    final response = await _client.auth.verifyOTP(
+      email: pending.email,
+      phone: pending.phone,
+      token: code.trim(),
+      type: pending.email != null ? OtpType.email : OtpType.sms,
+    );
+    if (response.user?.id != pending.userId ||
+        _client.auth.currentUser?.id != pending.userId) {
+      _pendingIdentityReauthentication = null;
+      await _restoreIdentitySession(pending.refreshToken);
+      throw const AuthException('identity_account_changed');
+    }
+    await _requireCustomerAccount(pending.userId);
+    _identityProofUserId = pending.userId;
+    _identityProofExpiresAt = DateTime.now().add(const Duration(minutes: 5));
+    _identityProofRefreshToken =
+        _nonEmpty(_client.auth.currentSession?.refreshToken) ??
+        pending.refreshToken;
+    _pendingIdentityReauthentication = null;
+  }
+
+  @override
+  Future<void> linkIdentity({
+    required String provider,
+    required bool consentGiven,
+  }) async {
+    _guard;
+    if (!consentGiven) throw const AuthException('identity_consent_required');
+    final oauthProvider = _oauthProvider(provider);
+    final uid = await _consumeRecentIdentityProof();
+    final refreshToken = _nonEmpty(_client.auth.currentSession?.refreshToken);
+    if (_client.auth.currentUser?.id != uid || refreshToken == null) {
+      throw const AuthException('identity_account_changed');
+    }
+    try {
+      final client = _client;
+      final before = await client.auth.getUserIdentities();
+      if (client.auth.currentUser?.id != uid) {
+        throw const AuthException('identity_account_changed');
+      }
+      if (before.any((identity) => identity.provider == provider)) {
+        throw const AuthException('identity_already_linked');
+      }
+      final launched = await (_identityOAuthStarter ?? _startIdentityOAuthLink)(
+        client,
+        oauthProvider,
+        AppConfig.appleOAuthRedirectUrl,
+      );
+      if (!launched) throw const AuthException('identity_link_unavailable');
+      await (_identityLinkCallbackWaiter ?? _waitForIdentityCallback)(
+        client,
+        uid,
+        _appleOAuthCallbackWait,
+      );
+      if (_client.auth.currentUser?.id != uid) {
+        throw const AuthException('identity_account_changed');
+      }
+      final after = await _client.auth.getUserIdentities();
+      if (!after.any(
+        (identity) => identity.provider == provider && identity.userId == uid,
+      )) {
+        throw const AuthException('identity_link_incomplete');
+      }
+    } catch (error) {
+      if (error is AuthException &&
+          error.message == 'identity_account_changed') {
+        await _restoreIdentitySession(refreshToken);
+      }
+      if (error is AuthException) rethrow;
+      throw AuthException(_mapIdentityError(error));
+    }
+  }
+
+  @override
+  Future<void> unlinkIdentity({required String identityId}) async {
+    _guard;
+    final uid = await _consumeRecentIdentityProof();
+    final refreshToken = _nonEmpty(_client.auth.currentSession?.refreshToken);
+    if (_client.auth.currentUser?.id != uid || refreshToken == null) {
+      throw const AuthException('identity_account_changed');
+    }
+    try {
+      final client = _client;
+      final identities = await client.auth.getUserIdentities();
+      if (client.auth.currentUser?.id != uid) {
+        throw const AuthException('identity_account_changed');
+      }
+      if (identities.length < 2) {
+        throw const AuthException('identity_last_method');
+      }
+      final identity = identities.where(
+        (candidate) =>
+            candidate.identityId == identityId && candidate.userId == uid,
+      );
+      if (identity.length != 1) {
+        throw const AuthException('identity_not_owned');
+      }
+      await client.auth.unlinkIdentity(identity.single);
+      final remaining = await client.auth.getUserIdentities();
+      if (client.auth.currentUser?.id != uid) {
+        throw const AuthException('identity_account_changed');
+      }
+      if (remaining.isEmpty ||
+          remaining.any((candidate) => candidate.identityId == identityId)) {
+        throw const AuthException('identity_unlink_incomplete');
+      }
+    } catch (error) {
+      if (error is AuthException &&
+          error.message == 'identity_account_changed') {
+        await _restoreIdentitySession(refreshToken);
+      }
+      if (error is AuthException) rethrow;
+      throw AuthException(_mapIdentityError(error));
+    }
+  }
+
+  OAuthProvider _oauthProvider(String name) => switch (name) {
+    'apple' => OAuthProvider.apple,
+    'google' => OAuthProvider.google,
+    _ => throw const AuthException('identity_provider_unsupported'),
+  };
+
+  Future<String> _consumeRecentIdentityProof() async {
+    final userId = _identityProofUserId;
+    final expiresAt = _identityProofExpiresAt;
+    final refreshToken = _identityProofRefreshToken;
+    _identityProofUserId = null;
+    _identityProofExpiresAt = null;
+    _identityProofRefreshToken = null;
+    if (userId == null ||
+        expiresAt == null ||
+        refreshToken == null ||
+        DateTime.now().isAfter(expiresAt)) {
+      throw const AuthException('identity_reauthentication_required');
+    }
+    final user = _client.auth.currentUser;
+    if (user == null || user.id != userId) {
+      await _restoreIdentitySession(refreshToken);
+      throw const AuthException('identity_account_changed');
+    }
+    await _requireCustomerAccount(userId);
+    return userId;
+  }
+
+  Future<void> _restoreIdentitySession(String refreshToken) async {
+    try {
+      await _client.auth.setSession(refreshToken);
+    } catch (_) {
+      // Do not continue an identity operation after failed ownership recovery.
+      throw const AuthException('identity_session_recovery_required');
+    }
+  }
+
+  Future<bool> _startIdentityOAuthLink(
+    SupabaseClient client,
+    OAuthProvider provider,
+    String redirectTo,
+  ) => client.auth.linkIdentity(
+    provider,
+    redirectTo: redirectTo,
+    authScreenLaunchMode: kIsWeb
+        ? LaunchMode.platformDefault
+        : LaunchMode.externalApplication,
+  );
+
+  Future<void> _waitForIdentityCallback(
+    SupabaseClient client,
+    String userId,
+    Duration timeout,
+  ) async {
+    final completer = Completer<void>();
+    late final StreamSubscription<AuthState> subscription;
+    subscription = client.auth.onAuthStateChange.listen(
+      (state) {
+        if (state.event != AuthChangeEvent.signedIn &&
+            state.event != AuthChangeEvent.userUpdated) {
+          return;
+        }
+        final callbackUserId = state.session?.user.id;
+        if (callbackUserId != null && callbackUserId != userId) {
+          if (!completer.isCompleted) {
+            completer.completeError(
+              const AuthException('identity_account_changed'),
+            );
+          }
+        } else if (callbackUserId == userId && !completer.isCompleted) {
+          completer.complete();
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!completer.isCompleted) {
+          completer.completeError(const AuthException('identity_link_failed'));
+        }
+      },
+    );
+    try {
+      await completer.future.timeout(timeout);
+    } on TimeoutException {
+      throw const AuthException('identity_link_incomplete');
+    } finally {
+      await subscription.cancel();
+    }
+  }
+
+  static String _mapIdentityError(Object error) {
+    final text = error.toString().toLowerCase();
+    if (text.contains('identity_already_exists') ||
+        text.contains('identity already exists') ||
+        text.contains('already linked')) {
+      return 'identity_conflict';
+    }
+    if (text.contains('provider_not_enabled') ||
+        text.contains('provider disabled') ||
+        text.contains('manual linking')) {
+      return 'identity_provider_unavailable';
+    }
+    if (text.contains('reauthentication')) {
+      return 'identity_reauthentication_required';
+    }
+    return 'identity_link_failed';
+  }
+
+  Future<AuthUser> _signInWithAppleOAuth() async {
+    final client = _client;
+    final callback = Completer<User>();
+    final subscription = client.auth.onAuthStateChange.listen((state) {
+      if (state.event != AuthChangeEvent.signedIn) return;
+      final user = state.session?.user;
+      if (user != null && !callback.isCompleted) callback.complete(user);
+    });
+    try {
+      final launched = await client.auth.signInWithOAuth(
+        OAuthProvider.apple,
+        redirectTo: AppConfig.appleOAuthRedirectUrl,
+        authScreenLaunchMode: kIsWeb
+            ? LaunchMode.platformDefault
+            : LaunchMode.externalApplication,
+      );
+      if (!launched) throw const AuthException('apple_sign_in_unavailable');
+      final user = await callback.future.timeout(_appleOAuthCallbackWait);
+      return await _resolveAppleCustomerProfile(user);
+    } on TimeoutException {
+      throw const AuthException('apple_sign_in_incomplete');
+    } on AuthException {
+      rethrow;
+    } catch (error) {
+      throw AuthException(_mapAuthError(error));
+    } finally {
+      await subscription.cancel();
+    }
+  }
 
   String _socialMessage(String provider) =>
       '$provider sign-in is not configured yet. Add the provider in the '
       'Supabase dashboard and the matching Flutter SDK before enabling the '
       'button.';
+}
+
+class _PendingIdentityReauthentication {
+  const _PendingIdentityReauthentication({
+    required this.userId,
+    required this.refreshToken,
+    this.email,
+    this.phone,
+  });
+
+  final String userId;
+  final String refreshToken;
+  final String? email;
+  final String? phone;
 }

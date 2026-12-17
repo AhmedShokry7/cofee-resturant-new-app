@@ -19,7 +19,11 @@ import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 
 class PhoneAuthPageBody extends StatefulWidget {
-  const PhoneAuthPageBody({super.key});
+  const PhoneAuthPageBody({super.key, this.enabled});
+
+  /// Test seam for an isolated provider-enabled acceptance path. Production
+  /// callers leave this unset and obey the build-time provider gate.
+  final bool? enabled;
 
   @override
   State<PhoneAuthPageBody> createState() => _PhoneAuthPageBodyState();
@@ -54,10 +58,12 @@ class _PhoneAuthPageBodyState extends State<PhoneAuthPageBody> {
 
   @override
   Widget build(BuildContext context) {
-    if (!AppConfig.phoneOtpEnabled) {
-      return Scaffold(
-        appBar: AppBar(title: Text(S.signInWithPhone)),
-        body: Center(child: Text(S.authProviderNotEnabled)),
+    if (!(widget.enabled ?? AppConfig.phoneOtpEnabled)) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(S.authPhoneOtpUnavailable, textAlign: TextAlign.center),
+        ),
       );
     }
     return SafeArea(

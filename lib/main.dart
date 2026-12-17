@@ -71,8 +71,9 @@ class _StartupGateState extends State<StartupGate> {
       // قراءة محلية فاشلة تعني علامة افتراضية كما هي، لا عطل إقلاع.
     }
     try {
-      final startup = await (widget.load ??
-          () => bootstrapApp(lastKnownDesign: designRead))();
+      final startup =
+          await (widget.load ??
+              () => bootstrapApp(lastKnownDesign: designRead))();
       if (!mounted) return;
       setState(() => _startup = startup);
       if (startup.backendReady) unawaited(startBackgroundServices());

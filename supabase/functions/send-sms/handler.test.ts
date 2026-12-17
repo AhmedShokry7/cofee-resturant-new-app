@@ -31,7 +31,11 @@ const OTP = "123456";
 
 function hookBody(overrides: Record<string, unknown> = {}): string {
   return JSON.stringify({
-    user: { id: "u1", phone: PHONE, ...overrides },
+    user: {
+      id: "00000000-0000-4000-8000-000000000001",
+      phone: PHONE,
+      ...overrides,
+    },
     sms: { otp: OTP },
   });
 }
@@ -73,7 +77,12 @@ type FakeDeps = SmsDeps & { sent: SmsMessage[]; keys: string[] };
 function makeDeps(
   options: {
     env?: Record<string, string | undefined>;
-    result?: { ok: boolean; messageId?: string; error?: string };
+    result?: {
+      ok: boolean;
+      messageId?: string;
+      error?: string;
+      outcome?: "failed" | "rejected" | "uncertain";
+    };
   } = {},
 ): FakeDeps {
   const envValues: Record<string, string | undefined> = {
@@ -81,6 +90,7 @@ function makeDeps(
     INFOBIP_API_KEY: "infobip-key",
     INFOBIP_BASE_URL: "acme.infobip.com",
     INFOBIP_SENDER: "GhaimSohob",
+    SMS_BUDGET_HASH_SECRET: "local-test-secret-with-at-least-32-characters",
     ...options.env,
   };
   const sent: SmsMessage[] = [];
@@ -101,9 +111,13 @@ function makeDeps(
       sent.push(message);
       return options.result ?? { ok: true, messageId: "777" };
     },
-    async claimDelivery() {
-      return true;
+    async reserveDelivery() {
+      return "reserved";
     },
+    async authorizeDelivery() {
+      return "authorized";
+    },
+    async finishDelivery() {},
   };
 }
 
@@ -124,6 +138,67 @@ Deno.test("a request signed by this project is accepted and delivers", async () 
   assertEquals(deps.sent.length, 1);
   assertEquals(deps.sent[0].to, "966501234567");
   assertEquals(deps.sent[0].text.includes(OTP), true);
+});
+
+Deno.test("the signed hook reserves hashed budgets and provider state before calling RPC-backed delivery", async () => {
+  const deps = makeDeps({
+    env: {
+      SUPABASE_URL: "https://project.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "local-service-role-test-key",
+    },
+  });
+  const rpcRequests: Array<
+    { url: string; body: Record<string, unknown>; key: string | null }
+  > = [];
+  deps.reserveDelivery = undefined;
+  deps.authorizeDelivery = undefined;
+  deps.finishDelivery = undefined;
+  deps.fetch = async (input, init) => {
+    const url = String(input);
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    rpcRequests.push({
+      url,
+      body,
+      key: new Headers(init?.headers).get("apikey"),
+    });
+    if (url.endsWith("/reserve_auth_sms_delivery")) {
+      return new Response('"reserved"', { status: 200 });
+    }
+    if (url.endsWith("/begin_auth_sms_delivery")) {
+      return new Response('"authorized"', { status: 200 });
+    }
+    return new Response(null, { status: 204 });
+  };
+  const body = hookBody();
+  const response = await handleSmsRequest(
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
+    deps,
+  );
+  assertEquals(response.status, 200);
+  assertEquals(rpcRequests.length, 3);
+  assertEquals(
+    rpcRequests[0].url.endsWith("/rpc/reserve_auth_sms_delivery"),
+    true,
+  );
+  assertEquals(rpcRequests[0].key, "local-service-role-test-key");
+  assertEquals(rpcRequests[0].body.p_provider_name, "infobip");
+  assertEquals(rpcRequests[0].body.p_provider_configured, true);
+  assertEquals(rpcRequests[0].body.p_ip_hash, null);
+  assertEquals((rpcRequests[0].body.p_phone_hash as string).length, 64);
+  assertEquals((rpcRequests[0].body.p_account_hash as string).length, 64);
+  assertEquals(
+    rpcRequests[1].url.endsWith("/rpc/begin_auth_sms_delivery"),
+    true,
+  );
+  assertEquals(
+    rpcRequests[2].url.endsWith("/rpc/finish_auth_sms_delivery"),
+    true,
+  );
+  assertEquals(rpcRequests[2].body.p_state, "submitted");
 });
 
 Deno.test("a request signed with another secret is refused before the provider", async () => {
@@ -206,10 +281,10 @@ Deno.test("only a POST is a hook call", async () => {
 Deno.test("duplicate signed webhook IDs are claimed once before provider delivery", async () => {
   const deps = makeDeps();
   const claims = new Set<string>();
-  deps.claimDelivery = async (id) => {
-    if (claims.has(id)) return false;
+  deps.reserveDelivery = async ({ webhookId: id }) => {
+    if (claims.has(id)) return "duplicate_uncertain";
     claims.add(id);
-    return true;
+    return "reserved";
   };
   const body = hookBody();
   const headers = await signedHeaders(body, SECRET, { id: "hook_claim_0001" });
@@ -222,9 +297,207 @@ Deno.test("duplicate signed webhook IDs are claimed once before provider deliver
     deps,
   );
   assertEquals(first.status, 200);
-  assertEquals(second.status, 200);
+  assertEquals(second.status, 503);
   assertEquals(deps.sent.length, 1);
-  assertEquals((await second.json()).duplicate, true);
+  assertEquals((await second.json()).error, "sms_temporarily_unavailable");
+});
+
+Deno.test("a previously submitted webhook is acknowledged without resending", async () => {
+  const deps = makeDeps();
+  deps.reserveDelivery = async () => "duplicate_submitted";
+  const body = hookBody();
+  const response = await handleSmsRequest(
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
+    deps,
+  );
+  assertEquals(response.status, 200);
+  assertEquals(await response.json(), {
+    submitted: true,
+    duplicate: true,
+    delivery: "pending",
+  });
+  assertEquals(deps.sent.length, 0);
+});
+
+Deno.test("exhausted request budget is rejected before provider submission", async () => {
+  const deps = makeDeps();
+  deps.reserveDelivery = async () => "limited";
+  const body = hookBody();
+  const response = await handleSmsRequest(
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
+    deps,
+  );
+  assertEquals(response.status, 429);
+  assertEquals(deps.sent.length, 0);
+});
+
+Deno.test("emergency suspension rejects before provider submission", async () => {
+  const deps = makeDeps();
+  deps.reserveDelivery = async () => "suspended";
+  const body = hookBody();
+  const response = await handleSmsRequest(
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
+    deps,
+  );
+  assertEquals(response.status, 503);
+  assertEquals(deps.sent.length, 0);
+  assertEquals((await response.json()).error, "sms_temporarily_unavailable");
+});
+
+Deno.test("suspension after reservation blocks the final submission authorization", async () => {
+  const deps = makeDeps();
+  const states: string[] = [];
+  deps.authorizeDelivery = async () => "suspended";
+  deps.finishDelivery = async (_id, state) => {
+    states.push(state);
+  };
+  const body = hookBody();
+  const response = await handleSmsRequest(
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
+    deps,
+  );
+  assertEquals(response.status, 503);
+  assertEquals(deps.sent.length, 0);
+  assertEquals(states, ["rejected"]);
+});
+
+Deno.test("submission authorization database failure blocks provider submission", async () => {
+  const deps = makeDeps();
+  const states: string[] = [];
+  deps.authorizeDelivery = async () => {
+    throw new Error("database unavailable");
+  };
+  deps.finishDelivery = async (_id, state) => {
+    states.push(state);
+  };
+  const body = hookBody();
+  const response = await handleSmsRequest(
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
+    deps,
+  );
+  assertEquals(response.status, 502);
+  assertEquals(deps.sent.length, 0);
+  assertEquals(states, ["failed"]);
+});
+
+Deno.test("database reservation failure fails closed before provider submission", async () => {
+  const deps = makeDeps();
+  deps.reserveDelivery = async () => {
+    throw new Error("database unavailable");
+  };
+  const body = hookBody();
+  const response = await handleSmsRequest(
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
+    deps,
+  );
+  assertEquals(response.status, 502);
+  assertEquals(deps.sent.length, 0);
+});
+
+Deno.test("provider timeout is recorded as uncertain and is never retried", async () => {
+  const deps = makeDeps();
+  const finished: string[] = [];
+  let calls = 0;
+  deps.send = async () => {
+    calls += 1;
+    throw new DOMException("timeout", "TimeoutError");
+  };
+  deps.finishDelivery = async (_id, state) => {
+    finished.push(state);
+  };
+  const body = hookBody();
+  const response = await handleSmsRequest(
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
+    deps,
+  );
+  assertEquals(response.status, 502);
+  assertEquals(calls, 1);
+  assertEquals(finished, ["uncertain"]);
+});
+
+Deno.test("accounting failure after provider submission keeps the request fail-closed", async () => {
+  const deps = makeDeps();
+  let sends = 0;
+  const finishes: string[] = [];
+  deps.send = async () => {
+    sends += 1;
+    return { ok: true, messageId: "provider-message-1" };
+  };
+  deps.finishDelivery = async (_id, state) => {
+    finishes.push(state);
+    throw new Error("database unavailable");
+  };
+  const body = hookBody();
+  const headers = await signedHeaders(body, SECRET, {
+    id: "sms_db_finish_0001",
+  });
+  const response = await handleSmsRequest(
+    new Request(HOOK_URL, { method: "POST", body, headers }),
+    deps,
+  );
+  assertEquals(response.status, 502);
+  assertEquals(sends, 1);
+  assertEquals(finishes, ["submitted", "uncertain"]);
+});
+
+Deno.test("a repeated webhook preserves a prior rejection", async () => {
+  const deps = makeDeps();
+  deps.reserveDelivery = async () => "duplicate_rejected";
+  const body = hookBody();
+  const response = await handleSmsRequest(
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
+    deps,
+  );
+  assertEquals(response.status, 429);
+  assertEquals(deps.sent.length, 0);
+});
+
+Deno.test("an uncertain duplicate is never acknowledged as submitted", async () => {
+  const deps = makeDeps();
+  deps.reserveDelivery = async () => "duplicate_uncertain";
+  const body = hookBody();
+  const response = await handleSmsRequest(
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
+    deps,
+  );
+  assertEquals(response.status, 503);
+  assertEquals(deps.sent.length, 0);
 });
 
 Deno.test("the secret is read from every form the dashboard shows it in", () => {
@@ -263,16 +536,27 @@ Deno.test("verification names a replay apart from a wrong key", async () => {
 // --- the payload -------------------------------------------------------------
 
 Deno.test("the code and the number are taken from the hook body", () => {
-  assertEquals(parseSmsRequest({ user: { phone: PHONE }, sms: { otp: OTP } }), {
-    to: "966501234567",
-    otp: OTP,
-    language: "ar",
-  });
+  assertEquals(
+    parseSmsRequest({
+      user: { id: "00000000-0000-4000-8000-000000000001", phone: PHONE },
+      sms: { otp: OTP },
+    }),
+    {
+      to: "966501234567",
+      otp: OTP,
+      language: "ar",
+      accountId: "00000000-0000-4000-8000-000000000001",
+    },
+  );
 });
 
 Deno.test("only a whitelisted saved locale selects the English template", () => {
   const parsed = parseSmsRequest({
-    user: { phone: PHONE, user_metadata: { locale: "en-SA" } },
+    user: {
+      id: "00000000-0000-4000-8000-000000000001",
+      phone: PHONE,
+      user_metadata: { locale: "en-SA" },
+    },
     sms: { otp: OTP },
   });
   assertEquals(parsed?.language, "en");
@@ -285,9 +569,18 @@ Deno.test("only a whitelisted saved locale selects the English template", () => 
 });
 
 Deno.test("an empty or foreign destination is refused", () => {
-  assertEquals(parseSmsRequest({ user: {}, sms: { otp: OTP } })?.to, null);
   assertEquals(
-    parseSmsRequest({ user: { phone: "call me" }, sms: { otp: OTP } })?.to,
+    parseSmsRequest({
+      user: { id: "00000000-0000-4000-8000-000000000001" },
+      sms: { otp: OTP },
+    })?.to,
+    null,
+  );
+  assertEquals(
+    parseSmsRequest({
+      user: { id: "00000000-0000-4000-8000-000000000001", phone: "call me" },
+      sms: { otp: OTP },
+    })?.to,
     null,
   );
 });
@@ -296,7 +589,10 @@ Deno.test("a code that is not digits is refused outright", () => {
   // The text goes out under a registered sender ID, so nothing that is not a
   // code may be composed into it.
   assertEquals(
-    parseSmsRequest({ user: { phone: PHONE }, sms: { otp: "" } }),
+    parseSmsRequest({
+      user: { id: "00000000-0000-4000-8000-000000000001", phone: PHONE },
+      sms: { otp: "" },
+    }),
     null,
   );
   assertEquals(
@@ -307,11 +603,17 @@ Deno.test("a code that is not digits is refused outright", () => {
     null,
   );
   assertEquals(
-    parseSmsRequest({ user: { phone: PHONE }, sms: { otp: "12" } }),
+    parseSmsRequest({
+      user: { id: "00000000-0000-4000-8000-000000000001", phone: PHONE },
+      sms: { otp: "12" },
+    }),
     null,
   );
   assertEquals(
-    parseSmsRequest({ user: { phone: PHONE }, sms: { otp: "1234" } })?.otp,
+    parseSmsRequest({
+      user: { id: "00000000-0000-4000-8000-000000000001", phone: PHONE },
+      sms: { otp: "1234" },
+    })?.otp,
     "1234",
   );
 });
@@ -342,12 +644,17 @@ Deno.test("the message is Arabic, carries the code, and fits one segment", () =>
 
 // --- the delivery ------------------------------------------------------------
 
-const request: SmsRequest = { to: "966501234567", otp: OTP, language: "ar" };
+const request: SmsRequest = {
+  to: "966501234567",
+  otp: OTP,
+  language: "ar",
+  accountId: "00000000-0000-4000-8000-000000000001",
+};
 
 Deno.test("a number the hook cannot route is refused before the provider", async () => {
   const deps = makeDeps();
   const outcome = await deliverSms(
-    { to: null, otp: OTP, language: "ar" },
+    { to: null, otp: OTP, language: "ar", accountId: request.accountId },
     deps,
   );
   assertEquals(outcome.status, 400);
@@ -392,6 +699,55 @@ Deno.test("4Jawaly is selected only when explicitly configured", async () => {
   assertEquals(deps.sent[0].to, "966501234567");
 });
 
+Deno.test("4Jawaly fails closed without an active sender", async () => {
+  const deps = makeDeps({
+    env: {
+      SMS_PROVIDER: "4jawaly",
+      FOURJAWALY_API_KEY: "jawaly-key",
+      FOURJAWALY_API_SECRET: "jawaly-secret",
+      FOURJAWALY_SENDER: undefined,
+    },
+  });
+  const outcome = await deliverSms(request, deps);
+  assertEquals(outcome.status, 503);
+  assertEquals(outcome.body.error, "sms_not_configured");
+  assertEquals(deps.sent.length, 0);
+});
+
+Deno.test("4Jawaly sender readiness is enforced before SMS reservation", async () => {
+  const deps = makeDeps({
+    env: {
+      SMS_PROVIDER: "4jawaly",
+      FOURJAWALY_API_KEY: "jawaly-key",
+      FOURJAWALY_API_SECRET: "jawaly-secret",
+      FOURJAWALY_SENDER: undefined,
+    },
+  });
+  let providerConfigured: boolean | null = null;
+  let authorized = false;
+  deps.reserveDelivery = async (input) => {
+    providerConfigured = input.providerConfigured;
+    return "unavailable";
+  };
+  deps.authorizeDelivery = async () => {
+    authorized = true;
+    return "authorized";
+  };
+  const body = hookBody();
+  const response = await handleSmsRequest(
+    new Request(HOOK_URL, {
+      method: "POST",
+      body,
+      headers: await signedHeaders(body),
+    }),
+    deps,
+  );
+  assertEquals(response.status, 503);
+  assertEquals(providerConfigured, false);
+  assertEquals(authorized, false);
+  assertEquals(deps.sent.length, 0);
+});
+
 Deno.test("unknown SMS provider fails closed instead of choosing a gateway", async () => {
   const deps = makeDeps({ env: { SMS_PROVIDER: "unknown" } });
   const outcome = await deliverSms(request, deps);
@@ -409,6 +765,19 @@ Deno.test("a provider refusal is answered as a failure", async () => {
   assertEquals(outcome.body.error, "sms_provider_rejected");
   assertEquals(outcome.body.detail, "sms_provider_rejected");
   assertEquals(outcome.reason, "sms_provider_rejected");
+});
+
+Deno.test("provider uncertainty is recorded as uncertain, not rejected", async () => {
+  const deps = makeDeps({
+    result: {
+      ok: false,
+      error: "provider_transport_failure",
+      outcome: "uncertain",
+    },
+  });
+  const outcome = await deliverSms(request, deps);
+  assertEquals(outcome.state, "uncertain");
+  assertEquals(outcome.body.error, "sms_delivery_not_confirmed");
 });
 
 Deno.test("the answer never exposes provider details or credentials", async () => {
@@ -527,7 +896,11 @@ Deno.test("a host that is not Infobip stops the call before the key", async () =
     },
   );
   assertEquals(called, 0);
-  assertEquals(result, { ok: false, error: "infobip_base_url_invalid" });
+  assertEquals(result, {
+    ok: false,
+    error: "infobip_base_url_invalid",
+    outcome: "failed",
+  });
 });
 
 Deno.test("a 200 whose destination was rejected is not reported as sent", async () => {
@@ -594,6 +967,24 @@ Deno.test("a provider error keeps a short description and no key", async () => {
     "infobip 400: the free trial only sends to the verified number",
   );
   assertEquals(result.error!.includes("infobip-key"), false);
+});
+
+Deno.test("an upstream 5xx is uncertain while an explicit client rejection is rejected", async () => {
+  const input = { to: "966501234567", sender: null, text: "x" };
+  const uncertain = await sendSms(
+    "infobip-key",
+    "acme.infobip.com",
+    input,
+    () => Promise.resolve(new Response("{}", { status: 503 })),
+  );
+  const rejected = await sendSms(
+    "infobip-key",
+    "acme.infobip.com",
+    input,
+    () => Promise.resolve(new Response("{}", { status: 400 })),
+  );
+  assertEquals(uncertain.outcome, "uncertain");
+  assertEquals(rejected.outcome, "rejected");
 });
 
 Deno.test("a non-json provider answer still gives a bounded reason", async () => {
@@ -668,7 +1059,11 @@ Deno.test("4Jawaly refuses missing credentials and provider errors", async () =>
       return Promise.resolve(new Response("{}"));
     },
   );
-  assertEquals(missing, { ok: false, error: "4jawaly_credentials_missing" });
+  assertEquals(missing, {
+    ok: false,
+    error: "4jawaly_credentials_missing",
+    outcome: "failed",
+  });
   assertEquals(called, 0);
 
   const rejected = await sendFourJawalySms(
@@ -687,6 +1082,7 @@ Deno.test("4Jawaly refuses missing credentials and provider errors", async () =>
   );
   assertEquals(rejected.ok, false);
   assertEquals(rejected.error, "4jawaly refused: provider_error");
+  assertEquals(rejected.outcome, "rejected");
   assertEquals(rejected.error?.includes("secret"), false);
 });
 
@@ -733,7 +1129,11 @@ Deno.test("Taqnyat fails closed on missing sender and recipient rejection", asyn
       return Promise.resolve(new Response("{}", { status: 201 }));
     },
   );
-  assertEquals(missingSender, { ok: false, error: "taqnyat_sender_missing" });
+  assertEquals(missingSender, {
+    ok: false,
+    error: "taqnyat_sender_missing",
+    outcome: "failed",
+  });
   assertEquals(calls, 0);
   const rejected = await sendTaqnyatSms(
     "token",
@@ -753,5 +1153,6 @@ Deno.test("Taqnyat fails closed on missing sender and recipient rejection", asyn
   assertEquals(rejected, {
     ok: false,
     error: "taqnyat_destination_rejected",
+    outcome: "rejected",
   });
 });

@@ -13,6 +13,7 @@ import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/customer_reservations/data/repositories/customer_reservation_repository.dart';
 import 'package:new_coffee/features/auth/presentation/manager/current_user/current_user_cubit.dart';
+import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/shared/utils/optional_provider.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
@@ -29,6 +30,7 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
   final _note = TextEditingController();
   final _services = TextEditingController();
   final _occasionName = TextEditingController();
+  final _contactPhone = TextEditingController();
   DateTime _date = DateTime.now().add(const Duration(days: 7));
   TimeOfDay _start = const TimeOfDay(hour: 18, minute: 0);
   TimeOfDay _end = const TimeOfDay(hour: 21, minute: 0);
@@ -134,6 +136,8 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
   @override
   void initState() {
     super.initState();
+    _contactPhone.text =
+        context.maybeRead<CurrentUserCubit>()?.state.user?.contactPhone ?? '';
     _initialize();
     for (final controller in [_note, _services, _occasionName]) {
       controller.addListener(_changed);
@@ -175,6 +179,19 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
   Future<void> _submit() async {
     final branch = _branchId;
     if (branch == null) return;
+    final contactPhone = AuthFormRules.e164Of(_contactPhone.text);
+    if (contactPhone == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _contactPhone.text.trim().isEmpty
+                ? S.phoneRequired
+                : S.validPhoneNumber,
+          ),
+        ),
+      );
+      return;
+    }
     if (_occasion == 'other' && _occasionName.text.trim().isEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(S.eventFormNameRequired)));
@@ -192,26 +209,31 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
     }
     setState(() => _saving = true);
     try {
-      await CustomerReservationRepository().createEventRequest(
-        branchId: branch,
-        occasionType: _occasion,
-        occasionName: _occasion == 'other' ? _occasionName.text : null,
-        startAt: startAt,
-        endAt: endAt,
-        guestCount: _guests,
-        spaceType: _space,
-        services: _services.text,
-        note: _note.text,
-        contactPhone: context.maybeRead<CurrentUserCubit>()?.state.user?.contactPhone ??
-            context.maybeRead<CurrentUserCubit>()?.state.user?.phone ?? '',
-        reminderMinutes: _reminderMinutes,
-      );
+      final demoCompleted = await CustomerReservationRepository()
+          .createEventRequest(
+            branchId: branch,
+            occasionType: _occasion,
+            occasionName: _occasion == 'other' ? _occasionName.text : null,
+            startAt: startAt,
+            endAt: endAt,
+            guestCount: _guests,
+            spaceType: _space,
+            services: _services.text,
+            note: _note.text,
+            contactPhone: contactPhone,
+            reminderMinutes: _reminderMinutes,
+          );
       _submitted = true;
       _debounce?.cancel();
       if (_draftKey != null) unawaited(_prefs?.remove(_draftKey!));
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.eventFormSubmitted)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            demoCompleted ? S.demoCompletionIsolation : S.eventFormSubmitted,
+          ),
+        ),
+      );
       Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) {
@@ -230,6 +252,7 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
     _note.dispose();
     _services.dispose();
     _occasionName.dispose();
+    _contactPhone.dispose();
     super.dispose();
   }
 
@@ -299,6 +322,14 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
                     _branchId = v;
                     _changed();
                   }),
+                ),
+                const SizedBox(height: AppSizes.px12),
+                TextField(
+                  controller: _contactPhone,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  maxLength: 20,
+                  decoration: InputDecoration(labelText: S.phoneHint),
                 ),
                 const SizedBox(height: AppSizes.px12),
                 DropdownButtonFormField<String>(

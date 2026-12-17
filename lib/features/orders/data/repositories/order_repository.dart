@@ -313,6 +313,7 @@ abstract interface class CheckoutQuoteRepository {
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
     required int expectedCartRevision,
+    required String paymentMethodCode,
   });
 }
 

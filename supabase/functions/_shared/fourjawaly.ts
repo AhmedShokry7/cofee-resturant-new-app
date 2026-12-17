@@ -12,7 +12,11 @@ export async function sendSms(
   fetchImpl: typeof fetch = fetch,
 ): Promise<SmsResult> {
   if (!apiKey.trim() || !apiSecret.trim()) {
-    return { ok: false, error: "4jawaly_credentials_missing" };
+    return {
+      ok: false,
+      error: "4jawaly_credentials_missing",
+      outcome: "failed",
+    };
   }
 
   const credentials = new TextEncoder().encode(`${apiKey}:${apiSecret}`);
@@ -43,6 +47,7 @@ export async function sendSms(
     return {
       ok: false,
       error: error instanceof Error ? error.message : String(error),
+      outcome: "uncertain",
     };
   }
 
@@ -52,11 +57,20 @@ export async function sendSms(
     return {
       ok: false,
       error: `4jawaly ${response.status}: ${safeDescription(parsed, raw)}`,
+      outcome: response.status >= 500 || response.status === 408
+        ? "uncertain"
+        : "rejected",
     };
   }
 
   const refusal = refusalOf(parsed);
-  if (refusal) return { ok: false, error: `4jawaly refused: ${refusal}` };
+  if (refusal) {
+    return {
+      ok: false,
+      error: `4jawaly refused: ${refusal}`,
+      outcome: "rejected",
+    };
+  }
 
   const messageId = firstString(
     parsed?.data?.job_ids?.[0],

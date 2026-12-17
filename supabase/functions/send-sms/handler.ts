@@ -44,6 +44,7 @@ export type SmsRequest = {
   /// The code, already validated to be digits.
   otp: string;
   language: "ar" | "en";
+  accountId: string;
 };
 
 /// Everything the handler needs from the outside world.
@@ -65,13 +66,24 @@ export type SmsDeps = {
     message: SmsMessage,
   ) => Promise<SmsResult>;
   sendTaqnyat?: (apiToken: string, message: SmsMessage) => Promise<SmsResult>;
-  claimDelivery?: (webhookId: string) => Promise<boolean>;
+  reserveDelivery?: (
+    input: {
+      webhookId: string;
+      phoneHash: string;
+      accountHash: string;
+      providerName: string;
+      providerConfigured: boolean;
+    },
+  ) => Promise<string>;
+  authorizeDelivery?: (webhookId: string) => Promise<string>;
+  finishDelivery?: (webhookId: string, state: string) => Promise<void>;
 };
 
 export type SmsOutcome = {
   status: number;
   body: Record<string, unknown>;
   reason?: string;
+  state: "submitted" | "failed" | "rejected" | "uncertain";
 };
 
 /// The base64 key `standardwebhooks` wants, from whatever the dashboard
@@ -106,6 +118,10 @@ export function parseSmsRequest(payload: unknown): SmsRequest | null {
   if (!payload || typeof payload !== "object") return null;
   const body = payload as any;
   const phone = body?.user?.phone;
+  const accountId = body?.user?.id;
+  if (typeof accountId !== "string" || !/^[0-9a-f-]{36}$/i.test(accountId)) {
+    return null;
+  }
   const otp = String(body?.sms?.otp ?? "");
   if (!/^[0-9]{4,10}$/.test(otp)) return null;
   const metadata = body?.user?.user_metadata ?? body?.user?.raw_user_meta_data;
@@ -122,6 +138,7 @@ export function parseSmsRequest(payload: unknown): SmsRequest | null {
         languageValue?.startsWith("en_")
       ? "en"
       : "ar",
+    accountId,
   };
 }
 
@@ -228,6 +245,7 @@ export async function deliverSms(
       status: 400,
       body: { error: "invalid_phone_number" },
       reason: "invalid_phone_number",
+      state: "failed",
     };
   }
 
@@ -239,6 +257,7 @@ export async function deliverSms(
       status: 503,
       body: { error: "sms_provider_not_supported" },
       reason: "sms_provider_not_supported",
+      state: "failed",
     };
   }
 
@@ -256,7 +275,8 @@ export async function deliverSms(
       : "INFOBIP_SENDER",
   ) ?? null;
   if (
-    !apiKey || (!isTaqnyat && !credentialTwo) || (isTaqnyat && !sender?.trim())
+    !apiKey || (!isTaqnyat && !credentialTwo) ||
+    ((isTaqnyat || isFourJawaly) && !sender?.trim())
   ) {
     // Configured later is not broken now: the answer says the provider is
     // missing, and GoTrue turns that into a failure the app can report.
@@ -264,6 +284,7 @@ export async function deliverSms(
       status: 503,
       body: { error: "sms_not_configured" },
       reason: "sms_not_configured",
+      state: "failed",
     };
   }
 
@@ -279,6 +300,7 @@ export async function deliverSms(
         Promise.resolve({
           ok: false,
           error: "taqnyat_sender_not_configured",
+          outcome: "failed" as const,
         })))(
         apiKey,
         message,
@@ -288,21 +310,33 @@ export async function deliverSms(
       Promise.resolve({
         ok: false,
         error: "4jawaly_sender_not_configured",
+        outcome: "failed" as const,
       })))(apiKey, credentialTwo, message)
     : await deps.send(apiKey, credentialTwo, message);
   if (result.ok) {
     return {
       status: 200,
       body: { sent: true, messageId: result.messageId ?? null },
+      state: "submitted",
     };
   }
+  const state = result.outcome ?? "rejected";
   return {
     status: 502,
     body: {
-      error: "sms_provider_rejected",
-      detail: "sms_provider_rejected",
+      error: state === "rejected"
+        ? "sms_provider_rejected"
+        : "sms_delivery_not_confirmed",
+      detail: state === "rejected"
+        ? "sms_provider_rejected"
+        : "sms_delivery_not_confirmed",
     },
-    reason: "sms_provider_rejected",
+    reason: state === "rejected"
+      ? "sms_provider_rejected"
+      : state === "uncertain"
+      ? "provider_transport_uncertain"
+      : "provider_not_ready",
+    state,
   };
 }
 
@@ -373,23 +407,79 @@ export async function handleSmsRequest(
     sendTaqnyat: deps?.sendTaqnyat ??
       ((apiToken, message) =>
         sendTaqnyatSms(apiToken, message, deps?.fetch ?? fetch)),
-    claimDelivery: deps?.claimDelivery ??
-      ((id) => claimSmsDelivery(id, env, deps?.fetch ?? fetch)),
+    reserveDelivery: deps?.reserveDelivery ??
+      ((input) => reserveSmsDelivery(input, env, deps?.fetch ?? fetch)),
+    authorizeDelivery: deps?.authorizeDelivery ??
+      ((id) => authorizeSmsDelivery(id, env, deps?.fetch ?? fetch)),
+    finishDelivery: deps?.finishDelivery ??
+      ((id, state) => finishSmsDelivery(id, state, env, deps?.fetch ?? fetch)),
   };
 
+  let reservationCompleted = false;
+  let providerAttempted = false;
   try {
-    const claimed = await resolved.claimDelivery!(webhookId);
-    if (!claimed) {
+    const reservation = await resolved.reserveDelivery!({
+      webhookId,
+      phoneHash: await keyedHash(request.to!, env),
+      accountHash: await keyedHash(request.accountId, env),
+      ...providerReadiness(env),
+    });
+    if (reservation === "duplicate_submitted") {
       console.log("sms duplicate=1");
-      return jsonResponse({ sent: true, duplicate: true }, 200);
+      return jsonResponse({
+        submitted: true,
+        duplicate: true,
+        delivery: "pending",
+      }, 200);
     }
+    if (reservation === "duplicate_rejected") {
+      return jsonResponse({ error: "sms_rate_limited" }, 429);
+    }
+    if (reservation !== "reserved") {
+      return jsonResponse({
+        error: reservation === "limited"
+          ? "sms_rate_limited"
+          : "sms_temporarily_unavailable",
+      }, reservation === "limited" ? 429 : 503);
+    }
+    reservationCompleted = true;
+    const authorization = await resolved.authorizeDelivery!(webhookId);
+    if (authorization === "suspended") {
+      await resolved.finishDelivery!(webhookId, "rejected");
+      reservationCompleted = false;
+      console.log("sms refused: suspended_before_submission");
+      return jsonResponse({ error: "sms_temporarily_unavailable" }, 503);
+    }
+    if (authorization !== "authorized") {
+      throw new Error("sms_submission_not_authorized");
+    }
+    providerAttempted = true;
     const outcome = await deliverSms(request, resolved);
+    const state = outcome.state;
+    await resolved.finishDelivery!(webhookId, state);
     console.log(
-      `sms sent=${outcome.status < 300 ? 1 : 0} reason=${outcome.reason ?? ""}`,
+      `sms state=${state} reason=${outcome.reason ?? ""}`,
     );
-    return jsonResponse(outcome.body, outcome.status);
+    return jsonResponse(
+      state === "submitted"
+        ? { submitted: true, delivery: "pending" }
+        : outcome.body,
+      state === "submitted" ? 200 : outcome.status,
+    );
   } catch (error) {
-    console.error("sms delivery failed: provider_transport_failure");
+    console.error(
+      `sms delivery failed: ${
+        providerAttempted ? "delivery_uncertain" : "control_plane_failure"
+      }`,
+    );
+    if (reservationCompleted) {
+      try {
+        await resolved.finishDelivery!(
+          webhookId,
+          providerAttempted ? "uncertain" : "failed",
+        );
+      } catch { /* retain the reservation; never retry it */ }
+    }
     return jsonResponse(
       {
         error: "sms_delivery_failed",
@@ -400,41 +490,159 @@ export async function handleSmsRequest(
   }
 }
 
-async function claimSmsDelivery(
+async function keyedHash(
+  value: string,
+  env: (name: string) => string | undefined,
+): Promise<string> {
+  const key = (env("SMS_BUDGET_HASH_SECRET") ?? "").trim();
+  if (key.length < 32) throw new Error("sms_budget_hash_secret_missing");
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(key),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const bytes = await crypto.subtle.sign(
+    "HMAC",
+    cryptoKey,
+    new TextEncoder().encode(value),
+  );
+  return Array.from(
+    new Uint8Array(bytes),
+    (v) => v.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+async function reserveSmsDelivery(
+  input: {
+    webhookId: string;
+    phoneHash: string;
+    accountHash: string;
+    providerName: string;
+    providerConfigured: boolean;
+  },
+  env: (name: string) => string | undefined,
+  fetchImpl: typeof fetch,
+): Promise<string> {
+  const result = await smsRpc(
+    "reserve_auth_sms_delivery",
+    {
+      p_webhook_id: input.webhookId,
+      p_phone_hash: input.phoneHash,
+      p_account_hash: input.accountHash,
+      p_ip_hash: null,
+      p_provider_name: input.providerName,
+      p_provider_configured: input.providerConfigured,
+    },
+    env,
+    fetchImpl,
+  );
+  if (typeof result !== "string") {
+    throw new Error("sms_reservation_unavailable");
+  }
+  return result;
+}
+
+async function authorizeSmsDelivery(
   webhookId: string,
   env: (name: string) => string | undefined,
   fetchImpl: typeof fetch,
-): Promise<boolean> {
-  const rawUrl = env("SUPABASE_URL") ?? "";
-  const serviceKey = env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+): Promise<string> {
+  const result = await smsRpc(
+    "begin_auth_sms_delivery",
+    { p_webhook_id: webhookId },
+    env,
+    fetchImpl,
+  );
+  if (typeof result !== "string") {
+    throw new Error("sms_submission_control_unavailable");
+  }
+  return result;
+}
+
+function providerReadiness(
+  env: (name: string) => string | undefined,
+): { providerName: string; providerConfigured: boolean } {
+  const providerName = (env("SMS_PROVIDER") ?? "infobip").trim().toLowerCase();
+  const apiKey = providerName === "4jawaly"
+    ? env("FOURJAWALY_API_KEY")
+    : providerName === "taqnyat"
+    ? env("TAQNYAT_API_TOKEN")
+    : providerName === "infobip"
+    ? env("INFOBIP_API_KEY")
+    : undefined;
+  const secondCredential = providerName === "4jawaly"
+    ? env("FOURJAWALY_API_SECRET")
+    : providerName === "infobip"
+    ? env("INFOBIP_BASE_URL")
+    : undefined;
+  const senderReady = providerName === "taqnyat"
+    ? Boolean(env("TAQNYAT_SENDER")?.trim())
+    : providerName === "4jawaly"
+    ? Boolean(env("FOURJAWALY_SENDER")?.trim())
+    : true;
+  const known = ["infobip", "taqnyat", "4jawaly"].includes(providerName);
+  return {
+    providerName: known ? providerName : "unknown",
+    providerConfigured: Boolean(
+      known && apiKey?.trim() && senderReady &&
+        (providerName === "taqnyat" || secondCredential?.trim()),
+    ),
+  };
+}
+
+async function finishSmsDelivery(
+  id: string,
+  state: string,
+  env: (name: string) => string | undefined,
+  fetchImpl: typeof fetch,
+): Promise<void> {
+  await smsRpc(
+    "finish_auth_sms_delivery",
+    { p_webhook_id: id, p_state: state },
+    env,
+    fetchImpl,
+  );
+}
+
+async function smsRpc(
+  name: string,
+  body: unknown,
+  env: (name: string) => string | undefined,
+  fetchImpl: typeof fetch,
+): Promise<unknown> {
+  const rawUrl = env("SUPABASE_URL") ?? "",
+    serviceKey = env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   let url: URL;
   try {
     url = new URL(rawUrl);
   } catch {
-    throw new Error("sms_claim_storage_unavailable");
+    throw new Error("sms_control_unavailable");
   }
-  const allowedHost = url.protocol === "https:" &&
+  const allowed = url.protocol === "https:" &&
     /^[a-z0-9-]+\.supabase\.co$/i.test(url.hostname);
-  const localHost = url.protocol === "http:" &&
+  const local = url.protocol === "http:" &&
     (url.hostname === "127.0.0.1" || url.hostname === "localhost");
-  if ((!allowedHost && !localHost) || !serviceKey) {
-    throw new Error("sms_claim_storage_unavailable");
+  if ((!allowed && !local) || !serviceKey) {
+    throw new Error("sms_control_unavailable");
   }
-  const endpoint = `${url.origin}/rest/v1/rpc/claim_auth_sms_hook_delivery`;
-  const response = await fetchImpl(endpoint, {
+  const response = await fetchImpl(`${url.origin}/rest/v1/rpc/${name}`, {
     method: "POST",
-    signal: AbortSignal.timeout(4_000),
+    signal: AbortSignal.timeout(4000),
     headers: {
       apikey: serviceKey,
       Authorization: `Bearer ${serviceKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ p_webhook_id: webhookId }),
+    body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error("sms_claim_storage_unavailable");
-  const claimed = await response.json();
-  if (typeof claimed !== "boolean") {
-    throw new Error("sms_claim_storage_unavailable");
+  if (!response.ok) throw new Error("sms_control_unavailable");
+  const raw = await response.text();
+  if (!raw.trim()) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error("sms_control_invalid_response");
   }
-  return claimed;
 }

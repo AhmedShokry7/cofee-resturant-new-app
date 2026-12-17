@@ -5,7 +5,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
-& (Join-Path $PSScriptRoot 'prepare_flutter_config.ps1') -ProjectRoot $projectRoot
+foreach ($argument in $FlutterArgs) {
+  if ($argument -match '^--dart-define(?:-from-file)?(?:=|$)') {
+    throw 'Do not override Flutter compile-time environment values. Edit the local .env and use tools/prepare_flutter_config.ps1.'
+  }
+}
+& (Join-Path $PSScriptRoot 'prepare_flutter_config.ps1') -ProjectRoot $projectRoot -Environment development
 Push-Location $projectRoot
 try {
   & flutter run --dart-define-from-file=.env.flutter.json @FlutterArgs

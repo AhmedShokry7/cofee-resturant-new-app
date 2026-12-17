@@ -12,7 +12,6 @@ import 'package:new_coffee/features/payment/data/model/saved_card_model.dart';
 import 'package:new_coffee/features/payment/presentation/views/widgets/add_card_tile.dart';
 import 'package:new_coffee/features/payment/presentation/manager/saved_cards/saved_cards_cubit.dart';
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
-import 'package:new_coffee/features/payment/presentation/views/widgets/moyasar_recovery_banner.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/payment_option_tile.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
@@ -46,7 +45,17 @@ class PaymentMethodPageBody extends StatelessWidget {
           return ListView(
             padding: AppLayout.pageBody,
             children: [
-              const MoyasarRecoveryBanner(),
+              if (state.demoModeAuthorized)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Text(
+                      S.demoModeNotice,
+                      style: AppFonts.medium14(context)
+                          .copyWith(color: AppColor.primaryColor),
+                    ),
+                  ),
+                ),
               if (state.paymentMethods.isEmpty) ...[
                 Padding(
                   padding: EdgeInsets.only(bottom: AppSpacing.md),
@@ -80,67 +89,74 @@ class PaymentMethodPageBody extends StatelessWidget {
                   ),
                 ),
               const _PayableTotal(),
-              SizedBox(height: AppSpacing.lg),
-              Text(S.creditDebitCard, style: AppFonts.semiBold16(context)),
-              SizedBox(height: AppSpacing.md),
-              if (MoyasarCheckoutConfig.isConfigured)
-                AddCardTile(
-                  onTap: () =>
-                      Navigator.of(context).pushNamed(AddCardPage.routeName),
-                ),
-              // Saved cards first, so a customer who already saved one sees it
-              // before anything else. Selecting one makes the checkout charge it
-              // directly instead of asking for the number again.
-              BlocBuilder<SavedCardsCubit, SavedCardsState>(
-                builder: (context, saved) {
-                  final cards = saved.cards
-                      .where(
-                        (card) =>
-                            !MoyasarCheckoutConfig.isConfigured ||
-                            card.provider == 'moyasar',
-                      )
-                      .toList();
-                  if (cards.isEmpty) {
-                    // A signed-in customer whose cards could not be read must
-                    // not be left choosing between "add a new card" and a card
-                    // the server already holds.
-                    final error = saved.loadErrorCopy;
-                    if (error == null) return const SizedBox.shrink();
-                    return Padding(
-                      padding: EdgeInsets.only(top: AppSpacing.sm),
-                      child: Text(
-                        error,
-                        style: AppFonts.medium14(context)
-                            .copyWith(color: AppColor.errorColor),
-                      ),
-                    );
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(height: AppSpacing.sm),
-                      Text(
-                        S.payWithSavedCard,
-                        style: AppFonts.medium14(context),
-                      ),
-                      SizedBox(height: AppSpacing.sm),
-                      for (final card in cards)
-                        _SavedCardRow(
-                          card: card,
-                          selected: state.selectedSavedCard?.id == card.id,
-                          onTap: () =>
-                              context.read<CheckoutCubit>().selectSavedCard(
-                                state.selectedSavedCard?.id == card.id
-                                    ? null
-                                    : card,
-                              ),
+              if (!state.demoModeAuthorized) ...[
+                SizedBox(height: AppSpacing.lg),
+                Text(S.creditDebitCard, style: AppFonts.semiBold16(context)),
+                SizedBox(height: AppSpacing.md),
+                if (MoyasarCheckoutConfig.isConfigured)
+                  AddCardTile(
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(AddCardPage.routeName),
+                  ),
+                // Saved cards first, so a customer who already saved one sees it
+                // before anything else. Selecting one makes the checkout charge it
+                // directly instead of asking for the number again.
+                BlocBuilder<SavedCardsCubit, SavedCardsState>(
+                  builder: (context, saved) {
+                    final cards = saved.cards
+                        .where(
+                          (card) =>
+                              !MoyasarCheckoutConfig.isConfigured ||
+                              card.provider == 'moyasar',
+                        )
+                        .toList();
+                    if (cards.isEmpty) {
+                      // A signed-in customer whose cards could not be read must
+                      // not be left choosing between "add a new card" and a card
+                      // the server already holds.
+                      final error = saved.loadErrorCopy;
+                      if (error == null) return const SizedBox.shrink();
+                      return Padding(
+                        padding: EdgeInsets.only(top: AppSpacing.sm),
+                        child: Text(
+                          error,
+                          style: AppFonts.medium14(context)
+                              .copyWith(color: AppColor.errorColor),
                         ),
-                    ],
-                  );
-                },
-              ),
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(height: AppSpacing.sm),
+                        Text(
+                          S.payWithSavedCard,
+                          style: AppFonts.medium14(context),
+                        ),
+                        SizedBox(height: AppSpacing.sm),
+                        for (final card in cards)
+                          _SavedCardRow(
+                            card: card,
+                            selected: state.selectedSavedCard?.id == card.id,
+                            onTap: () =>
+                                context.read<CheckoutCubit>().selectSavedCard(
+                                  state.selectedSavedCard?.id == card.id
+                                      ? null
+                                      : card,
+                                ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
               SizedBox(height: AppSpacing.xl),
-              Text(S.morePaymentOptions, style: AppFonts.semiBold16(context)),
+              Text(
+                state.demoModeAuthorized
+                    ? S.demoPaymentOptions
+                    : S.morePaymentOptions,
+                style: AppFonts.semiBold16(context),
+              ),
               SizedBox(height: AppSpacing.md),
               ...state.paymentMethods.map(
                 (method) => PaymentOptionTile(

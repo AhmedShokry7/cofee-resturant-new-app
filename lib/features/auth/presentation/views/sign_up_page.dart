@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
@@ -16,7 +18,11 @@ class SignUpPage extends StatelessWidget {
       body: DesignPageSectionsAbove(
         pageId: 'sign_up',
         child: BlocProvider(
-          create: (context) => AuthCubit(context.read<AuthRepository>()),
+          create: (context) {
+            final cubit = AuthCubit(context.read<AuthRepository>());
+            unawaited(cubit.restoreCurrentSession());
+            return cubit;
+          },
           child: const SignUpPageBody(),
         ),
       ),

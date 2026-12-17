@@ -4,6 +4,7 @@ import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/auth/data/repositories/signup_email_otp_repository.dart';
 import 'package:new_coffee/features/auth/data/repositories/signup_phone_repository.dart';
+import 'package:new_coffee/features/auth/data/repositories/identity_linking_repository.dart';
 import 'package:new_coffee/features/auth/data/repositories/supabase_auth_repository.dart';
 
 /// Authentication that reconnects instead of giving up.
@@ -23,11 +24,38 @@ class ResilientAuthRepository
         SignupEmailOtpRepository,
         SignupPhoneRepository,
         PhoneIdentityRepository,
-        ProgressiveProfileRepository {
+        ProgressiveProfileRepository,
+        IdentityLinkingRepository {
   ResilientAuthRepository({SupabaseAuthRepository? delegate})
     : _delegate = delegate ?? SupabaseAuthRepository();
 
   final SupabaseAuthRepository _delegate;
+
+  @override
+  Future<List<AuthIdentityMethod>> linkedIdentityMethods() async =>
+      (await _ready()).linkedIdentityMethods();
+
+  @override
+  Future<IdentityReauthenticationChannel>
+  requestIdentityReauthentication() async =>
+      (await _ready()).requestIdentityReauthentication();
+
+  @override
+  Future<void> verifyIdentityReauthentication({required String code}) async =>
+      (await _ready()).verifyIdentityReauthentication(code: code);
+
+  @override
+  Future<void> linkIdentity({
+    required String provider,
+    required bool consentGiven,
+  }) async => (await _ready()).linkIdentity(
+    provider: provider,
+    consentGiven: consentGiven,
+  );
+
+  @override
+  Future<void> unlinkIdentity({required String identityId}) async =>
+      (await _ready()).unlinkIdentity(identityId: identityId);
 
   @override
   Future<void> sendPhoneChangeCode({required String phone}) async =>

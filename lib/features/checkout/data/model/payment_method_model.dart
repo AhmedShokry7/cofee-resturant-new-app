@@ -82,6 +82,9 @@ class PaymentMethodModel {
   bool get isAvailableOnThisDevice {
     final methodCode = code?.trim().toLowerCase() ?? '';
     switch (code) {
+      case 'demo_cash':
+      case 'demo_sandbox':
+        return true;
       case 'pos':
         return false;
       case 'apple_pay':

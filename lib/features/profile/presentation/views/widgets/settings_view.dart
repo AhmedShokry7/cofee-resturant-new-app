@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/config/app_config.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/theme_mode_cubit.dart';
@@ -19,6 +20,7 @@ import 'package:new_coffee/features/orders/presentation/views/orders_page.dart';
 import 'package:new_coffee/features/payment/presentation/views/saved_cards_page.dart';
 import 'package:new_coffee/features/profile/presentation/manager/profile/profile_cubit.dart';
 import 'package:new_coffee/features/profile/presentation/views/edit_profile_page.dart';
+import 'package:new_coffee/features/profile/presentation/views/identity_methods_page.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/logout_bottom_sheet.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/profile_menu_tile.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/settings_header.dart';
@@ -104,6 +106,13 @@ class _SettingsEntries extends StatelessWidget {
           label: S.yourProfile,
           onTap: () => _openProfile(context),
         ),
+        if (signedIn && AppConfig.customerIdentityLinkingEnabled)
+          ProfileMenuTile(
+            icon: AppIcons.shield,
+            label: S.identityMethodsTitle,
+            onTap: () =>
+                Navigator.of(context).pushNamed(IdentityMethodsPage.routeName),
+          ),
         ProfileMenuTile(
           icon: AppIcons.location,
           label: S.myAddresses,
@@ -212,4 +221,3 @@ class _SettingsEntries extends StatelessWidget {
     );
   }
 }
-

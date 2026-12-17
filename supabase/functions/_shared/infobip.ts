@@ -37,6 +37,9 @@ export type SmsResult = {
   /// The message id the provider gives back; support matches a report to it.
   messageId?: string;
   error?: string;
+  /// `uncertain` means the provider may have accepted the message. Never retry
+  /// an attempt in this state; only explicit provider refusals are `rejected`.
+  outcome?: "failed" | "rejected" | "uncertain";
 };
 
 /// The one endpoint this client knows.
@@ -83,7 +86,9 @@ export async function sendSms(
   fetchImpl: typeof fetch = fetch,
 ): Promise<SmsResult> {
   const host = infobipHostOf(baseUrl);
-  if (!host) return { ok: false, error: "infobip_base_url_invalid" };
+  if (!host) {
+    return { ok: false, error: "infobip_base_url_invalid", outcome: "failed" };
+  }
 
   const body: Record<string, unknown> = {
     messages: [
@@ -112,6 +117,7 @@ export async function sendSms(
     return {
       ok: false,
       error: error instanceof Error ? error.message : String(error),
+      outcome: "uncertain",
     };
   }
 
@@ -120,6 +126,9 @@ export async function sendSms(
     return {
       ok: false,
       error: `infobip ${response.status}: ${describe(text)}`,
+      outcome: response.status >= 500 || response.status === 408
+        ? "uncertain"
+        : "rejected",
     };
   }
 
@@ -134,14 +143,22 @@ export async function sendSms(
   }
   const refusal = refusalOf(parsed);
   if (refusal) {
-    return { ok: false, error: `infobip refused: ${refusal}`.slice(0, 220) };
+    return {
+      ok: false,
+      error: `infobip refused: ${refusal}`.slice(0, 220),
+      outcome: "rejected",
+    };
   }
   const messages = Array.isArray(parsed?.messages) ? parsed.messages : [];
   const firstMessage = messages[0];
   const firstStatus = firstMessage?.status ??
     parsed?.messageStatus?.[0]?.status ?? parsed?.messageStatus?.[0];
   if (!firstStatus) {
-    return { ok: false, error: "infobip_response_missing_message_status" };
+    return {
+      ok: false,
+      error: "infobip_response_missing_message_status",
+      outcome: "uncertain",
+    };
   }
   const messageId = firstMessage?.messageId ?? parsed?.messageId ??
     parsed?.groupId;

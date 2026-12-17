@@ -44,36 +44,37 @@ select count(*) from catalog.categories;
 
 ---
 
-## 3. التشغيل
+## 3. التشغيل والبناء
 
-التشغيل العادي من زر Debug أو من CLI يستخدم إعدادات Supabase العامة للمشروع تلقائيًا، فلا يحتاج تمرير أي قيم.
-على Windows، يمكنك اختياريًا مزامنة الإعدادات من `.env` قبل التشغيل:
+The root `.env` is the local development source. When it has a valid Moyasar
+Sandbox publishable key, `MOYASAR_MODE=sandbox`, `USE_MOYASAR=true`, and both
+`card,mada`, the generator emits those client-safe values to the ignored
+`.env.flutter.json`; server keys are never copied. Missing or invalid payment
+settings do not block app startup: Cash on Delivery remains available and
+online methods stay disabled until a valid Sandbox configuration is supplied.
+Development preparation never passes live Moyasar keys to Flutter.
 
 ```powershell
+# Customer or Admin development run. The script regenerates the safe config.
 .\tools\run_flutter.ps1
+.\tools\run_admin_flutter.ps1 -d chrome
+
+# Optional debug APK; this is the only APK script path that consumes .env.
+.\tools\build_apk.ps1 -DebugBuild
 ```
 
-ولإنشاء APK:
+The default VS Code F5 launch regenerates the file before launch. The Android
+Studio Customer run configuration and development scripts pass the same file.
+Standard `flutter run` and installed APKs still open if the file or payment
+settings are absent; in that case COD works and online methods remain disabled.
 
-```powershell
-.\tools\build_apk.ps1
-```
-
-يمكن أيضًا اختيار إعداد التشغيل **new_cofee (Supabase)** من VS Code؛ يُحدَّث ملف الإعداد المحلي تلقائيًا قبل كل تشغيل.
-الأدوات تقرأ من `.env` فقط `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY`، وتضعهما في `.env.flutter.json` المتجاهل بواسطة Git. لا تمرر `SUPABASE_SERVICE_ROLE_KEY` أو `SUPABASE_ACCESS_TOKEN` إلى Flutter.
-
-إذا غُيّر `.env`، تُحدَّث القيم تلقائيًا في التشغيل أو البناء التالي.
-
-التشغيل المباشر بأوامر Flutter لا يقرأ `.env` وحده، لكنه يستخدم إعدادات المشروع العامة الافتراضية المعرّفة في التطبيق.
-
-```bash
-# المسار المباشر، عند الحاجة فقط:
-flutter run --dart-define-from-file=.env.flutter.json
-```
-
-**أو بدون مفاتيح:** التطبيق يعمل كالمعتاد على البيانات الثابتة المحلية. لا ينهار.
-
-> **لا تمرّر `SUPABASE_SERVICE_ROLE_KEY` أبدًا.** يتجاوز كل RLS.
+Production releases use a separate ignored `.env.production` source and emit
+`.env.production.flutter.json`. `tools/build_apk.ps1` (release default) and
+`tools/build_admin_web.ps1` require that production file and reject Dart define
+overrides; they strictly require production mode, a `pk_live_` key, Card, and
+Mada, and never reuse development settings. Do not pass server
+secrets such as service-role keys, access tokens, database passwords, or
+Moyasar secret keys to Flutter.
 
 ---
 

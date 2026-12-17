@@ -1,6 +1,7 @@
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/services.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -26,6 +27,16 @@ class SearchPage extends StatelessWidget {
       appBar: AppBar(
         leading: const AppBackButton(),
         title: DesignText(S.search, page: 'search', label: 'search'),
+        // Search can be pushed from the home tab, whose header uses a
+        // transparent status bar. Give this route its own page surface so the
+        // previous route's dark window background cannot show above the bar.
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Theme.of(context).scaffoldBackgroundColor,
+          statusBarIconBrightness:
+              Theme.of(context).brightness == Brightness.dark
+              ? Brightness.light
+              : Brightness.dark,
+        ),
       ),
       body: const _SearchView(),
     );

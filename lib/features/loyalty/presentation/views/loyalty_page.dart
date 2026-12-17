@@ -9,6 +9,7 @@ import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/loyalty/data/model/reward_model.dart';
+import 'package:new_coffee/features/loyalty/data/model/loyalty_tier_threshold.dart';
 import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty_cubit.dart';
 import 'package:new_coffee/features/loyalty/presentation/views/loyalty_history_page.dart';
 import 'package:new_coffee/features/loyalty/presentation/views/loyalty_rewards_page.dart';
@@ -40,7 +41,6 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
             LoyaltyRewardsPage(onRedeem: (reward) => _redeem(context, reward)),
       ),
     );
-    context.read<LoyaltyCubit>().load();
   }
 
   Future<void> _redeem(BuildContext context, RewardModel reward) async {
@@ -162,6 +162,9 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
                   accountText: state.isGuest
                       ? S.guestWalletDevice
                       : S.lifetimePoints(state.tierLabel, state.lifetimePoints),
+                  tierCode: state.tier,
+                  lifetimePoints: state.lifetimePoints,
+                  tiers: state.tiers,
                 ),
                 SizedBox(height: AppSpacing.xl),
                 _SectionHeading(
@@ -184,31 +187,13 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
                 ),
                 SizedBox(height: AppSpacing.md),
                 if (unlocked.isEmpty && state.rewards.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          S.loyaltyNoRewards,
-                          style: AppFonts.regular14(context),
+                  _LoyaltyEmptyState(
+                    onExplore: () => Navigator.of(context)
+                        .pushNamedAndRemoveUntil(
+                          MainPage.routeName,
+                          (_) => false,
+                          arguments: 'categories',
                         ),
-                        SizedBox(height: AppSpacing.sm),
-                        CustomTextButton(
-                          onPressed: () => Navigator.of(context)
-                              .pushNamedAndRemoveUntil(
-                                MainPage.routeName,
-                                (_) => false,
-                                arguments: 'categories',
-                              ),
-                          child: DesignText(
-                            S.loyaltyBrowseMenu,
-                            page: 'loyalty',
-                            label: 'loyaltyBrowseMenu',
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                 for (final reward in visibleUnlocked)
                   RewardCard(
@@ -263,6 +248,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
                     _HistoryTile(
                       title: transaction.title,
                       points: transaction.points,
+                      date: transaction.date,
                     ),
                 ],
               ],
@@ -318,11 +304,17 @@ class _BalanceCard extends StatelessWidget {
     required this.balance,
     required this.earnText,
     required this.accountText,
+    required this.tierCode,
+    required this.lifetimePoints,
+    required this.tiers,
   });
 
   final int balance;
   final String earnText;
   final String accountText;
+  final String tierCode;
+  final int lifetimePoints;
+  final List<LoyaltyTierThreshold> tiers;
 
   @override
   Widget build(BuildContext context) {
@@ -362,24 +354,20 @@ class _BalanceCard extends StatelessWidget {
           // الحشو على المحتوى وحده لا على الكارت كله: الزخارف تصل
           // إلى حواف الكارد وزواياه فلا يبدو بينها وبين الحافة فراغ.
           Padding(
-            padding: EdgeInsets.all(AppSpacing.xl * spacingFactor),
+            padding: EdgeInsets.all(AppSpacing.lg * spacingFactor),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(
-                      child: Text(
-                        S.yourBalance,
-                        style: AppFonts.regular14(context)
-                            .copyWith(color: muted),
-                      ),
+                    Text(
+                      S.yourBalance,
+                      style: AppFonts.regular14(context).copyWith(color: muted),
                     ),
-                    // شارة هدية دائرية كزرّي الولاء والجرس في الهيدر:
-                    // سطح أبيض مخفف وحدّ حلقي وأيقونة بيضاء.
                     Container(
-                      width: AppSizes.px44,
-                      height: AppSizes.px44,
+                      width: AppSizes.px36,
+                      height: AppSizes.px36,
                       decoration: BoxDecoration(
                         color: AppColor.onPrimarySurface,
                         shape: BoxShape.circle,
@@ -390,13 +378,12 @@ class _BalanceCard extends StatelessWidget {
                       ),
                       child: Icon(
                         AppIcons.gift,
-                        size: AppSizes.px22,
+                        size: AppSizes.px18,
                         color: AppColor.whiteColor,
                       ),
                     ),
                   ],
                 ),
-                SizedBox(height: AppSpacing.xs * spacingFactor),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -429,6 +416,12 @@ class _BalanceCard extends StatelessWidget {
                   icon: AppIcons.wallet,
                   text: accountText,
                   color: muted,
+                ),
+                SizedBox(height: AppSpacing.md * spacingFactor),
+                _TierProgress(
+                  tier: tierCode,
+                  lifetimePoints: lifetimePoints,
+                  tiers: tiers,
                 ),
               ],
             ),
@@ -496,10 +489,15 @@ class _BalanceDecorCircle extends StatelessWidget {
 }
 
 class _HistoryTile extends StatelessWidget {
-  const _HistoryTile({required this.title, required this.points});
+  const _HistoryTile({
+    required this.title,
+    required this.points,
+    required this.date,
+  });
 
   final String title;
   final int points;
+  final DateTime date;
 
   @override
   Widget build(BuildContext context) {
@@ -522,15 +520,327 @@ class _HistoryTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: Text(title, style: AppFonts.medium14(context))),
-          Text(
-            '${earned ? '+' : ''}$points',
-            style: AppFonts.semiBold14(context).copyWith(
-              color: earned ? AppColor.greenColor : AppColor.primaryColor,
+          Container(
+            width: AppSizes.px44,
+            height: AppSizes.px44,
+            decoration: BoxDecoration(
+              color: AppColor.primaryColor.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(AppRadius.r14),
+            ),
+            child: Icon(
+              earned ? AppIcons.receipt : AppIcons.gift,
+              color: AppColor.primaryColor,
+              size: AppSizes.px20,
+            ),
+          ),
+          SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppFonts.medium14(context),
+                ),
+                SizedBox(height: AppSpacing.xxs),
+                Text(
+                  _formatLoyaltyDate(date),
+                  style: AppFonts.regular12(context)
+                      .copyWith(color: AppColor.greyColor),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: (earned ? AppColor.greenColor : AppColor.primaryColor)
+                  .withValues(alpha: 0.09),
+              borderRadius: BorderRadius.circular(AppRadius.r30),
+            ),
+            child: Text(
+              '${earned ? '+' : ''}$points ${S.pointsWord}',
+              style: AppFonts.semiBold14(context).copyWith(
+                color: earned ? AppColor.greenColor : AppColor.primaryColor,
+              ),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// The backend owns tier thresholds and the customer's current lifetime total;
+/// both drive the progress rail and remaining points label.
+class _TierProgress extends StatelessWidget {
+  const _TierProgress({
+    required this.tier,
+    required this.lifetimePoints,
+    required this.tiers,
+  });
+
+  final String tier;
+  final int lifetimePoints;
+  final List<LoyaltyTierThreshold> tiers;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppColor.whiteColor.withValues(alpha: 0.85);
+    final orderedTiers = [...tiers]
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    final activeIndex = orderedTiers.indexWhere(
+      (item) => item.tier == tier.toLowerCase(),
+    );
+    final currentMinimum = activeIndex >= 0
+        ? orderedTiers[activeIndex].minimumLifetimePoints ?? 0
+        : 0;
+    final nextTier = activeIndex >= 0 && activeIndex + 1 < orderedTiers.length
+        ? orderedTiers[activeIndex + 1]
+        : null;
+    final nextMinimum = nextTier?.minimumLifetimePoints;
+    final segmentProgress = nextMinimum == null || nextMinimum <= currentMinimum
+        ? 0.0
+        : ((lifetimePoints - currentMinimum) / (nextMinimum - currentMinimum))
+              .clamp(0.0, 1.0);
+    final progress = activeIndex < 0 || orderedTiers.length < 2
+        ? 0.0
+        : activeIndex == orderedTiers.length - 1
+        ? 1.0
+        : (activeIndex + segmentProgress) / (orderedTiers.length - 1);
+    final reducedMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+
+    return Column(
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final railInset = AppSizes.px22;
+            final railWidth = (constraints.maxWidth - railInset * 2).clamp(
+              0.0,
+              double.infinity,
+            );
+            return SizedBox(
+              height: AppSizes.px40,
+              child: Stack(
+                alignment: AlignmentDirectional.centerStart,
+                children: [
+                  PositionedDirectional(
+                    start: railInset,
+                    end: railInset,
+                    child: Container(
+                      height: AppSizes.px4,
+                      decoration: BoxDecoration(
+                        color: AppColor.whiteColor.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(AppRadius.r4),
+                      ),
+                    ),
+                  ),
+                  PositionedDirectional(
+                    start: railInset,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: progress),
+                      duration: reducedMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 650),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, value, child) => Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: SizedBox(
+                          width: railWidth * value,
+                          child: Container(
+                            height: AppSizes.px4,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  AppColor.brandGold,
+                                  AppColor.paymentCardChampagne,
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(AppRadius.r4),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      for (var index = 0; index < orderedTiers.length; index++)
+                        Expanded(
+                          child: Center(
+                            child: _TierMarker(
+                              tier: orderedTiers[index].tier,
+                              configured:
+                                  orderedTiers[index].minimumLifetimePoints !=
+                                  null,
+                              reached: activeIndex >= index,
+                              current: activeIndex == index,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            for (var index = 0; index < orderedTiers.length; index++)
+              Expanded(
+                child: Text(
+                  orderedTiers[index].label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppFonts.medium12(context).copyWith(
+                    color: activeIndex == index
+                        ? AppColor.paymentCardChampagne
+                        : AppColor.whiteColor.withValues(
+                            alpha: activeIndex > index ? 0.92 : 0.62,
+                          ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (nextTier != null &&
+            nextMinimum != null &&
+            lifetimePoints < nextMinimum) ...[
+          SizedBox(height: AppSpacing.sm),
+          Text(
+            S.loyaltyPointsUntilTier(
+              nextMinimum - lifetimePoints,
+              nextTier.label,
+            ),
+            textAlign: TextAlign.center,
+            style: AppFonts.regular12(context).copyWith(color: muted),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _TierMarker extends StatelessWidget {
+  const _TierMarker({
+    required this.tier,
+    required this.reached,
+    required this.current,
+    required this.configured,
+  });
+
+  final String tier;
+  final bool reached;
+  final bool current;
+  final bool configured;
+
+  Color get _tierColor => switch (tier) {
+    'bronze' => AppColor.brandGold,
+    'silver' => AppColor.whiteMuted,
+    'gold' || 'platinum' => AppColor.paymentCardChampagne,
+    _ => AppColor.whiteColor,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _tierColor;
+    return AnimatedContainer(
+      duration: MediaQuery.maybeOf(context)?.disableAnimations == true
+          ? Duration.zero
+          : const Duration(milliseconds: 250),
+      width: current ? AppSizes.px40 : AppSizes.px36,
+      height: current ? AppSizes.px40 : AppSizes.px36,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: reached ? color : AppColor.primaryColorEnd,
+        border: Border.all(
+          color: reached && configured
+              ? color
+              : AppColor.whiteColor.withValues(alpha: 0.5),
+          width: current ? AppSizes.px2 : AppSizes.px1_5,
+        ),
+      ),
+      child: Icon(
+        AppIcons.star,
+        size: AppSizes.px18,
+        color: reached && configured
+            ? AppColor.primaryColorEnd
+            : AppColor.whiteColor,
+      ),
+    );
+  }
+}
+
+class _LoyaltyEmptyState extends StatelessWidget {
+  const _LoyaltyEmptyState({required this.onExplore});
+  final VoidCallback onExplore;
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: EdgeInsets.only(bottom: AppSpacing.lg),
+    padding: EdgeInsets.all(AppSpacing.lg),
+    decoration: BoxDecoration(
+      color: AppColor.paymentIvory,
+      borderRadius: BorderRadius.circular(AppRadius.r22),
+      border: Border.all(color: AppColor.paymentGoldEdge),
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: AppSizes.px64,
+          height: AppSizes.px64,
+          decoration: BoxDecoration(
+            color: AppColor.paymentCardChampagne.withValues(alpha: 0.55),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            AppIcons.gift,
+            color: AppColor.primaryColor,
+            size: AppSizes.px32,
+          ),
+        ),
+        SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(S.loyaltyNoRewards, style: AppFonts.semiBold14(context)),
+              SizedBox(height: AppSpacing.xs),
+              CustomTextButton(
+                onPressed: onExplore,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: DesignText(
+                        S.loyaltyBrowseMenu,
+                        page: 'loyalty',
+                        label: 'loyaltyBrowseMenu',
+                      ),
+                    ),
+                    SizedBox(width: AppSpacing.xs),
+                    Icon(AppIcons.forward, size: AppSizes.px16),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+String _formatLoyaltyDate(DateTime date) {
+  final local = date.toLocal();
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${local.year}/${two(local.month)}/${two(local.day)}';
 }

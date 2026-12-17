@@ -9,6 +9,7 @@ import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_reward_
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_rule_draft.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_target_option.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_transaction.dart';
+import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_tier_threshold.dart';
 import 'package:admin_app/features/loyalty/domain/repositories/loyalty_repository.dart';
 import 'package:admin_app/features/loyalty/presentation/manager/admin_loyalty_cubit.dart';
 
@@ -43,6 +44,17 @@ class _DeferredLoyaltyRepository implements LoyaltyRepository {
     readCalls++;
     return AdminLoyaltyTransactionFeed.empty;
   }
+
+  @override
+  Future<List<AdminLoyaltyTierThreshold>> loadTierThresholds() async {
+    readCalls++;
+    return const [];
+  }
+
+  @override
+  Future<LoyaltyTierSaveOutcome> saveTierThresholds(
+    List<AdminLoyaltyTierThreshold> tiers,
+  ) async => LoyaltyTierSaveOutcome.saved;
 
   @override
   Future<List<AdminLoyaltyTargetOption>> loadTargetOptions() async {

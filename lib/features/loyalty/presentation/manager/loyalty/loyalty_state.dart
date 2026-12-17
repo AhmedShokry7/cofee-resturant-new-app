@@ -10,6 +10,7 @@ class LoyaltyState {
     this.lastEarned = 0,
     this.rules = const [],
     this.rewards = const [],
+    this.tiers = const [],
     this.currencyCode = AppConstant.defaultCurrencyCode,
     this.lifetimePoints = 0,
     this.tier = 'guest',
@@ -30,6 +31,7 @@ class LoyaltyState {
 
   final List<LoyaltyRule> rules;
   final List<RewardModel> rewards;
+  final List<LoyaltyTierThreshold> tiers;
   final String currencyCode;
   final int lifetimePoints;
 
@@ -71,6 +73,7 @@ class LoyaltyState {
     int? lastEarned,
     List<LoyaltyRule>? rules,
     List<RewardModel>? rewards,
+    List<LoyaltyTierThreshold>? tiers,
     String? currencyCode,
     int? lifetimePoints,
     String? tier,
@@ -90,6 +93,7 @@ class LoyaltyState {
     lastEarned: lastEarned ?? this.lastEarned,
     rules: rules ?? this.rules,
     rewards: rewards ?? this.rewards,
+    tiers: tiers ?? this.tiers,
     currencyCode: currencyCode ?? this.currencyCode,
     lifetimePoints: lifetimePoints ?? this.lifetimePoints,
     tier: tier ?? this.tier,

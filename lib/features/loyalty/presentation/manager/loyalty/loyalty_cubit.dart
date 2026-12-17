@@ -9,6 +9,7 @@ import 'package:new_coffee/core/constant/app_constant.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/loyalty/data/model/loyalty_transaction.dart';
+import 'package:new_coffee/features/loyalty/data/model/loyalty_tier_threshold.dart';
 import 'package:new_coffee/features/loyalty/data/model/reward_model.dart';
 import 'package:new_coffee/features/loyalty/data/repositories/loyalty_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -82,6 +83,7 @@ class LoyaltyCubit extends Cubit<LoyaltyState> {
   /// this a slow earlier load could land after a faster later one and put a
   /// stale balance and a stale ledger back on screen.
   int _loadGeneration = 0;
+  int _walletRefreshGeneration = 0;
 
   /// Identity whose ledger is currently in state. Null means guest.
   String? _identity;
@@ -112,6 +114,7 @@ class LoyaltyCubit extends Cubit<LoyaltyState> {
         transactions: const [],
         rules: state.rules,
         rewards: state.rewards,
+        tiers: state.tiers,
         currencyCode: state.currencyCode,
         isGuest: true,
         isLoading: true,
@@ -146,6 +149,7 @@ class LoyaltyCubit extends Cubit<LoyaltyState> {
 
   Future<void> load() async {
     final generation = ++_loadGeneration;
+    final walletGeneration = _walletRefreshGeneration;
     emit(state.copyWith(isLoading: true, clearError: true));
     try {
       final results = await Future.wait([
@@ -158,6 +162,7 @@ class LoyaltyCubit extends Cubit<LoyaltyState> {
       if (generation != _loadGeneration) return;
       final catalog = results[0] as LoyaltyCatalog;
       final wallet = results[1] as LoyaltyWallet?;
+      final walletStillCurrent = walletGeneration == _walletRefreshGeneration;
       final guest =
           results[2] as ({int balance, List<LoyaltyTransaction> transactions});
 
@@ -165,13 +170,22 @@ class LoyaltyCubit extends Cubit<LoyaltyState> {
         state.copyWith(
           rules: catalog.rules,
           rewards: catalog.rewards,
+          tiers: catalog.tiers,
           currencyCode: catalog.currencyCode,
-          balance: wallet?.balance ?? guest.balance,
-          transactions: wallet?.transactions ?? guest.transactions,
-          hasMoreTransactions: wallet?.hasMoreTransactions ?? false,
-          lifetimePoints: wallet?.lifetimePoints ?? 0,
-          tier: wallet?.tier ?? 'guest',
-          isGuest: wallet == null,
+          balance: walletStillCurrent
+              ? wallet?.balance ?? guest.balance
+              : state.balance,
+          transactions: walletStillCurrent
+              ? wallet?.transactions ?? guest.transactions
+              : state.transactions,
+          hasMoreTransactions: walletStillCurrent
+              ? wallet?.hasMoreTransactions ?? false
+              : state.hasMoreTransactions,
+          lifetimePoints: walletStillCurrent
+              ? wallet?.lifetimePoints ?? 0
+              : state.lifetimePoints,
+          tier: walletStillCurrent ? wallet?.tier ?? 'guest' : state.tier,
+          isGuest: walletStillCurrent ? wallet == null : state.isGuest,
           isLoading: false,
         ),
       );
@@ -244,15 +258,19 @@ class LoyaltyCubit extends Cubit<LoyaltyState> {
     String? title,
   }) async {
     final rule = state.activeRule;
-    final points = serverPointsEarned ?? rule?.pointsFor(pointsBase) ?? 0;
+    final hasServerAward = serverPointsEarned != null;
+    final serverBackedOrder = hasServerAward || !state.isGuest;
+    final points = serverBackedOrder
+        ? serverPointsEarned ?? 0
+        : rule?.pointsFor(pointsBase) ?? 0;
     if (isClosed) return 0;
 
-    if (!state.isGuest) {
+    if (serverBackedOrder) {
       emit(state.copyWith(lastEarned: points));
-      // The order RPC is the only writer of an account wallet. Refresh that
-      // wallet after success so both its balance and its ledger show the
-      // credit that the success screen just announced.
-      await load();
+      // The order RPC is the only writer of an account wallet. Refresh only
+      // the wallet in the background; reloading the public rewards catalogue
+      // here delayed checkout success and refetched unrelated product data.
+      unawaited(_refreshServerWalletAfterOrder());
       return points;
     }
     if (points <= 0) {
@@ -285,6 +303,37 @@ class LoyaltyCubit extends Cubit<LoyaltyState> {
       transactions: state.transactions,
     );
     return points;
+  }
+
+  Future<void> _refreshServerWalletAfterOrder() async {
+    if (!SupabaseService.isReady) return;
+    final client = SupabaseService.client;
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return;
+    final generation = ++_walletRefreshGeneration;
+    try {
+      final wallet = await _repository.loadWallet();
+      if (isClosed ||
+          generation != _walletRefreshGeneration ||
+          client.auth.currentUser?.id != userId ||
+          wallet == null) {
+        return;
+      }
+      emit(
+        state.copyWith(
+          balance: wallet.balance,
+          transactions: wallet.transactions,
+          hasMoreTransactions: wallet.hasMoreTransactions,
+          lifetimePoints: wallet.lifetimePoints,
+          tier: wallet.tier,
+          isGuest: false,
+        ),
+      );
+    } catch (error, stackTrace) {
+      if (!isClosed && generation == _walletRefreshGeneration) {
+        addError(error, stackTrace);
+      }
+    }
   }
 
   /// Spends points on a reward and says why it did not.

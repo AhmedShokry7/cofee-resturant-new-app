@@ -9,6 +9,8 @@ import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/features/customer_reservations/data/repositories/customer_reservation_repository.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
+import 'package:new_coffee/features/auth/presentation/manager/current_user/current_user_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 import 'package:new_coffee/features/customer_reservations/presentation/views/reservation_space_selection_page.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
@@ -45,6 +47,8 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
   @override
   void initState() {
     super.initState();
+    _contactPhone.text =
+        context.maybeRead<CurrentUserCubit>()?.state.user?.contactPhone ?? '';
     _loadBranches();
   }
 
@@ -161,7 +165,7 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
       if (contactPhone == null) {
         throw ArgumentError('A valid contact phone is required.');
       }
-      await CustomerReservationRepository().create(
+      final demoCompleted = await CustomerReservationRepository().create(
         branchId: _branchId!,
         reservedFor: reservedFor,
         requestedEndAt: requestedEndAt,
@@ -175,7 +179,7 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: DesignText(
-            S.reservationSubmitted,
+            demoCompleted ? S.demoCompletionIsolation : S.reservationSubmitted,
             page: 'reservation_form',
             label: 'reservationSubmitted',
           ),

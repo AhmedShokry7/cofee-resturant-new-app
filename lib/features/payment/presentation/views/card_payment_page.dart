@@ -50,6 +50,7 @@ class CardPaymentPage extends StatefulWidget {
     this.amount = 0,
     this.currency = 'SAR',
     this.paymentMethod = 'card',
+    this.onRetryPrepare,
   });
 
   /// The server id of the order being paid (a uuid), never the order number.
@@ -105,6 +106,7 @@ class CardPaymentPage extends StatefulWidget {
   final double amount;
   final String currency;
   final String paymentMethod;
+  final Future<void> Function()? onRetryPrepare;
 
   @override
   State<CardPaymentPage> createState() => _CardPaymentPageState();
@@ -328,6 +330,7 @@ class _CardPaymentPageState extends State<CardPaymentPage>
         onMoyasarResult: _handleMoyasarResult,
         onRetryVerification: _verifySavedCardAfterCreate,
         onVerified: _finish,
+        onRetryPrepare: widget.onRetryPrepare,
       ),
     );
   }
@@ -374,11 +377,13 @@ class _CardPaymentView extends StatelessWidget {
     required this.paymentMethod,
     required this.onRetryVerification,
     required this.onVerified,
+    this.onRetryPrepare,
   });
 
   final String paymentMethod;
   final VoidCallback onRetryVerification;
   final VoidCallback onVerified;
+  final Future<void> Function()? onRetryPrepare;
   final Function(String) on3DSLaunch;
   final bool redirectLaunchFailed;
   final Function(dynamic) onMoyasarResult;
@@ -475,8 +480,14 @@ class _CardPaymentView extends StatelessWidget {
       if (state.status == CardPaymentStatus.paymentFailed) {
         return Center(
           child: CustomTextButton(
-            onPressed: () =>
-                context.read<CardPaymentCubit>().prepareMoyasarPayment(),
+            onPressed: () async {
+              final retry = onRetryPrepare;
+              if (retry != null) {
+                await retry();
+              } else {
+                await context.read<CardPaymentCubit>().prepareMoyasarPayment();
+              }
+            },
             child: Text(S.retry),
           ),
         );

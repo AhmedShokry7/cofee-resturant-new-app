@@ -22,6 +22,7 @@ class CategoryModel {
     this.iconKey,
     this.parentId,
     this.sortOrder = 0,
+    this.createdAt,
   }) : _legacyLabel = label ?? '';
 
   /// Stable id from `catalog.categories.id`. Null for legacy mock data.
@@ -42,6 +43,7 @@ class CategoryModel {
   final String? iconKey;
 
   final int sortOrder;
+  final DateTime? createdAt;
 
   /// Kept as a field so the existing call sites are unchanged.
   final IconData icon;
@@ -79,6 +81,7 @@ class CategoryModel {
       imageUrl: Db.textOrNull(json['image_url']),
       iconKey: Db.textOrNull(json['icon_key']),
       sortOrder: Db.asInt(json['sort_order']),
+      createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'),
       // IconData cannot come from the database. The UI resolves iconKey to an
       // asset; until a category declares one, fall back to a neutral glyph so
       // the grid never renders a broken icon.
@@ -97,6 +100,7 @@ class CategoryModel {
     'image_url': imageUrl,
     'icon_key': iconKey,
     'sort_order': sortOrder,
+    'created_at': createdAt?.toIso8601String(),
   };
 
   CategoryModel copyWith({
@@ -107,6 +111,7 @@ class CategoryModel {
     String? nameAr,
     String? nameEn,
     String? iconKey,
+    DateTime? createdAt,
   }) => CategoryModel(
     id: id ?? this.id,
     slug: slug ?? this.slug,
@@ -114,6 +119,8 @@ class CategoryModel {
     nameEn: nameEn ?? this.nameEn,
     iconKey: iconKey ?? this.iconKey,
     icon: icon ?? this.icon,
+    sortOrder: sortOrder,
+    createdAt: createdAt ?? this.createdAt,
   );
 
   @override
@@ -126,6 +133,32 @@ class CategoryModel {
 
   @override
   String toString() => 'CategoryModel($slug, $label)';
+}
+
+/// Categories are displayed in creation order. Missing timestamps sort after
+/// persisted rows; ID provides a deterministic fallback for legacy fixtures.
+int compareCategoriesByCreatedAt(CategoryModel a, CategoryModel b) {
+  final aCreatedAt = a.createdAt;
+  final bCreatedAt = b.createdAt;
+  if (aCreatedAt != null && bCreatedAt != null) {
+    final byCreatedAt = aCreatedAt.compareTo(bCreatedAt);
+    if (byCreatedAt != 0) return byCreatedAt;
+  } else if (aCreatedAt != null) {
+    return -1;
+  } else if (bCreatedAt != null) {
+    return 1;
+  }
+
+  final left = a.id;
+  final right = b.id;
+  final leftNumber = left == null ? null : int.tryParse(left);
+  final rightNumber = right == null ? null : int.tryParse(right);
+  if (leftNumber != null && rightNumber != null) {
+    return leftNumber.compareTo(rightNumber);
+  }
+  if (leftNumber != null) return -1;
+  if (rightNumber != null) return 1;
+  return (left ?? '').compareTo(right ?? '');
 }
 
 /// Maps a persisted `icon_key` to an icon.

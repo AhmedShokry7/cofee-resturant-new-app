@@ -11,6 +11,13 @@ class _Payments implements PaymentRepository, MoyasarPaymentOperations {
   int savedCardCalls = 0;
   int verifyCalls = 0;
   String? savedCardId;
+  MoyasarPaymentIntent preparedIntent = const MoyasarPaymentIntent(
+    paymentId: 'pay_123',
+    amount: 1045,
+    currency: 'SAR',
+    description: 'Order',
+  );
+  final List<String?> preparedMethods = [];
   PaymentVerificationResult verification = const PaymentVerificationResult(
     chargeId: 'pay_123',
     status: 'paid',
@@ -26,12 +33,8 @@ class _Payments implements PaymentRepository, MoyasarPaymentOperations {
     Map<String, dynamic>? checkoutDraft,
   }) async {
     prepareCalls++;
-    return const MoyasarPaymentIntent(
-      paymentId: 'pay_123',
-      amount: 1045,
-      currency: 'SAR',
-      description: 'Order',
-    );
+    preparedMethods.add(checkoutDraft?['payment_method_code']?.toString());
+    return preparedIntent;
   }
 
   @override
@@ -68,6 +71,62 @@ void main() {
     expect(cubit.state.status, CardPaymentStatus.chargeCreated);
     expect(cubit.state.chargeId, 'pay_123');
     expect(cubit.state.paymentAmountMinor, 1045);
+  });
+
+  test(
+    'a reused pending intent reopens the provider form with the same ID',
+    () async {
+      final payments = _Payments()
+        ..preparedIntent = const MoyasarPaymentIntent(
+          paymentId: 'same-provider-id',
+          amount: 1500,
+          currency: 'SAR',
+          description: 'Checkout',
+          reused: true,
+        );
+      final cubit = CardPaymentCubit(repository: payments)
+        ..start(
+          checkoutDraft: {
+            'idempotency_key': 'checkout-1',
+            'payment_method_code': 'mada',
+          },
+        );
+      addTearDown(cubit.close);
+
+      await cubit.prepareMoyasarPayment();
+
+      expect(cubit.state.status, CardPaymentStatus.chargeCreated);
+      expect(cubit.state.chargeId, 'same-provider-id');
+      expect(payments.verifyCalls, 0);
+      expect(payments.preparedMethods, ['mada']);
+    },
+  );
+
+  test('Card, Mada, and STC Pay all retain the server id on retry', () async {
+    for (final method in const ['card', 'mada', 'stc_pay']) {
+      final payments = _Payments()
+        ..preparedIntent = const MoyasarPaymentIntent(
+          paymentId: 'reused-provider-id',
+          amount: 1500,
+          currency: 'SAR',
+          description: 'Checkout',
+          reused: true,
+        );
+      final cubit = CardPaymentCubit(repository: payments)
+        ..start(
+          checkoutDraft: {
+            'idempotency_key': 'checkout-$method',
+            'payment_method_code': method,
+          },
+        );
+      await cubit.prepareMoyasarPayment();
+
+      expect(cubit.state.status, CardPaymentStatus.chargeCreated);
+      expect(cubit.state.chargeId, 'reused-provider-id');
+      expect(payments.verifyCalls, 0);
+      expect(payments.preparedMethods, [method]);
+      await cubit.close();
+    }
   });
 
   test('only a server verified paid charge reports success', () async {

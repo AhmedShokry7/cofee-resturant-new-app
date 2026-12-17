@@ -56,10 +56,34 @@ class AppConfig {
     'PASSWORD_RECOVERY_REDIRECT',
   );
 
+  /// Deep link target for Apple OAuth on Android and web. Register this exact
+  /// value in Supabase Auth's redirect allowlist before provider activation.
+  static const String _appleOAuthRedirectUrlOverride = String.fromEnvironment(
+    'APPLE_OAUTH_REDIRECT_URL',
+  );
+
+  static String get appleOAuthRedirectUrl {
+    if (_appleOAuthRedirectUrlOverride.isNotEmpty) {
+      return _appleOAuthRedirectUrlOverride;
+    }
+    // Web must return to a hosted HTTPS origin; mobile platforms use the
+    // configured custom scheme registered in their native manifests.
+    if (kIsWeb) return Uri.base.origin;
+    return 'com.newcoffee.customer://auth-callback';
+  }
+
   /// Enables customer phone OTP only in builds whose SMS provider is already
   /// configured and operational. The default remains disabled locally.
   static const bool phoneOtpEnabled = bool.fromEnvironment(
     'CUSTOMER_PHONE_OTP_ENABLED',
+    defaultValue: false,
+  );
+
+  /// Supabase Auth manual identity linking is a separate project-level beta
+  /// setting. Keep customer controls unavailable until it has been enabled and
+  /// the account-linking acceptance suite has been run in that environment.
+  static const bool customerIdentityLinkingEnabled = bool.fromEnvironment(
+    'CUSTOMER_IDENTITY_LINKING_ENABLED',
     defaultValue: false,
   );
 

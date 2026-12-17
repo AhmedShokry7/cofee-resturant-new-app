@@ -63,6 +63,7 @@ SupabaseClient _client({
   required List<String> seen,
   bool profileLookupFails = false,
 }) {
+  var profileName = 'Test';
   return SupabaseClient(
     'https://login.test',
     'publishable-test-key',
@@ -84,12 +85,16 @@ SupabaseClient _client({
           return _json({'message': 'offline'}, 503, request);
         }
         if (request.method == 'PATCH') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          if (body['full_name'] is String) {
+            profileName = body['full_name'] as String;
+          }
           return _json(hasCustomerRow ? {'id': uid} : [], 200, request);
         }
         return _json(
           hasCustomerRow
               ? [
-                  {'id': uid},
+                  {'id': uid, 'full_name': profileName},
                 ]
               : [],
           200,

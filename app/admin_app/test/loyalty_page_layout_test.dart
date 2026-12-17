@@ -11,6 +11,7 @@ import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_reward.
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_reward_type.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_rule.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_transaction.dart';
+import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_tier_threshold.dart';
 import 'package:admin_app/features/loyalty/presentation/models/loyalty_filters.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_directory.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_page_body.dart';
@@ -120,6 +121,29 @@ Future<void> _pumpPage(
           canManage: canManage,
           onAdd: () {},
           onEditRule: onEditRule ?? () {},
+          tierThresholds: const [
+            AdminLoyaltyTierThreshold(
+              tier: 'bronze',
+              sortOrder: 0,
+              minimumLifetimePoints: 0,
+            ),
+            AdminLoyaltyTierThreshold(
+              tier: 'silver',
+              sortOrder: 1,
+              minimumLifetimePoints: null,
+            ),
+            AdminLoyaltyTierThreshold(
+              tier: 'gold',
+              sortOrder: 2,
+              minimumLifetimePoints: null,
+            ),
+            AdminLoyaltyTierThreshold(
+              tier: 'platinum',
+              sortOrder: 3,
+              minimumLifetimePoints: null,
+            ),
+          ],
+          onEditTiers: () {},
           directory: LoyaltyDirectory(
             rewards: rewards,
             members: members,
@@ -189,6 +213,8 @@ void main() {
       transactions: [_transaction(1, reason: 'earn_order')],
     );
 
+    await tester.ensureVisible(find.text(S.loyaltyTabMembers));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(S.loyaltyTabMembers));
     await tester.pumpAndSettle();
     expect(find.text('Member 1'), findsOneWidget);

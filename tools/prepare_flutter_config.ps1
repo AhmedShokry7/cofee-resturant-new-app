@@ -1,16 +1,25 @@
 param(
-  [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot)
+  [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot),
+  [ValidateSet('development', 'production')]
+  [string]$Environment = 'development'
 )
 
 $ErrorActionPreference = 'Stop'
-$envPath = Join-Path $ProjectRoot '.env'
+$isDevelopment = $Environment -eq 'development'
+$envFileName = if ($isDevelopment) { '.env' } else { '.env.production' }
+$configFileName = if ($isDevelopment) {
+  '.env.flutter.json'
+} else {
+  '.env.production.flutter.json'
+}
+$envPath = Join-Path $ProjectRoot $envFileName
 $configPaths = @(
-  (Join-Path $ProjectRoot '.env.flutter.json'),
-  (Join-Path $ProjectRoot 'app/admin_app/.env.flutter.json')
+  (Join-Path $ProjectRoot $configFileName),
+  (Join-Path $ProjectRoot "app/admin_app/$configFileName")
 )
 
-if (-not (Test-Path -LiteralPath $envPath -PathType Leaf)) {
-  throw "Missing $envPath. Create it from .env.example and fill in the Supabase URL and publishable key."
+if (-not (Test-Path -LiteralPath $envPath -PathType Leaf) -and -not $isDevelopment) {
+  throw "Missing $envPath. Production builds require their own .env.production file; development settings are never reused."
 }
 
 $publicKeys = @(
@@ -22,34 +31,75 @@ $publicKeys = @(
   'MOYASAR_MERCHANT_NAME', 'MOYASAR_MODE', 'USE_MOYASAR'
 )
 $values = @{}
+if (Test-Path -LiteralPath $envPath -PathType Leaf) {
 foreach ($line in Get-Content -LiteralPath $envPath) {
   if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') {
     $name = $matches[1]
     if ($name -in $publicKeys) {
-      if ($values.ContainsKey($name)) { throw "Duplicate public setting '$name' in .env." }
+      if ($values.ContainsKey($name)) { throw "Duplicate public setting '$name' in $envFileName." }
       $values[$name] = $matches[2].Trim().Trim('"').Trim("'")
     }
   }
 }
+}
 
 $url = $values['SUPABASE_URL']
 $key = $values['SUPABASE_PUBLISHABLE_KEY']
-if ($url -notmatch '^https://[a-z0-9-]+\.supabase\.co$') {
-  throw 'SUPABASE_URL in .env is missing or invalid.'
-}
-if ($key -notmatch '^sb_publishable_[A-Za-z0-9_-]+$') {
-  throw 'SUPABASE_PUBLISHABLE_KEY in .env is missing or is not a publishable key. Refusing to pass a secret key to Flutter.'
+$includeSupabase = $false
+if ($url -or $key -or -not $isDevelopment) {
+  if ($url -notmatch '^https://[a-z0-9-]+\.supabase\.co$') {
+    throw "SUPABASE_URL in $envFileName is missing or invalid."
+  }
+  if ($key -notmatch '^sb_publishable_[A-Za-z0-9_-]+$') {
+    throw "SUPABASE_PUBLISHABLE_KEY in $envFileName is missing or is not a publishable key. Refusing to pass a secret key to Flutter."
+  }
+  $includeSupabase = $true
 }
 if ($values['SUPABASE_READ_URL'] -and $values['SUPABASE_READ_URL'] -notmatch '^https://[a-z0-9-]+\.supabase\.co$') {
-  throw 'SUPABASE_READ_URL in .env is invalid.'
+  throw "SUPABASE_READ_URL in $envFileName is invalid."
 }
 if ($values['PASSWORD_RECOVERY_REDIRECT']) {
-  try { $null = [uri]$values['PASSWORD_RECOVERY_REDIRECT'] } catch { throw 'PASSWORD_RECOVERY_REDIRECT in .env is invalid.' }
+  try { $null = [uri]$values['PASSWORD_RECOVERY_REDIRECT'] } catch { throw "PASSWORD_RECOVERY_REDIRECT in $envFileName is invalid." }
+}
+
+$expectedMode = if ($isDevelopment) { 'sandbox' } else { 'production' }
+$expectedPrefix = if ($isDevelopment) { 'pk_test_' } else { 'pk_live_' }
+$moyasarPublicKey = $values['MOYASAR_PUBLISHABLE_KEY']
+$enabledMethodValue = $values['MOYASAR_ENABLED_PAYMENT_METHODS']
+if (-not $enabledMethodValue) { $enabledMethodValue = 'card,mada' }
+$enabledMethods = @(
+  $enabledMethodValue -split ',' |
+    ForEach-Object { $_.Trim().ToLowerInvariant() }
+)
+if ($values['MOYASAR_STC_PAY_ENABLED'] -eq 'true' -and
+    $enabledMethods -notcontains 'stc_pay') {
+  $enabledMethods += 'stc_pay'
+}
+$hasCardAndMada = ($enabledMethods -contains 'card') -and ($enabledMethods -contains 'mada')
+$validMoyasarKey =
+  $moyasarPublicKey -match "^$([regex]::Escape($expectedPrefix))[A-Za-z0-9_-]+$" -and
+  $moyasarPublicKey -notmatch '(?i)(replace|placeholder|your[_-])'
+$moyasarReady =
+  $values['USE_MOYASAR'] -eq 'true' -and
+  $values['MOYASAR_MODE'] -eq $expectedMode -and
+  $validMoyasarKey -and
+  $hasCardAndMada
+if (-not $isDevelopment -and -not $moyasarReady) {
+  throw '.env.production must explicitly configure production mode, USE_MOYASAR=true, a pk_live_ key, and both card and mada.'
 }
 
 $jsonValues = [ordered]@{
-  SUPABASE_URL = $url
-  SUPABASE_PUBLISHABLE_KEY = $key
+  FLUTTER_BUILD_ENV = $Environment
+  MOYASAR_ENABLED_PAYMENT_METHODS = ($enabledMethods -join ',')
+  USE_MOYASAR = if ($moyasarReady) { 'true' } else { 'false' }
+}
+if ($includeSupabase) {
+  $jsonValues['SUPABASE_URL'] = $url
+  $jsonValues['SUPABASE_PUBLISHABLE_KEY'] = $key
+}
+if ($moyasarReady) {
+  $jsonValues['MOYASAR_PUBLISHABLE_KEY'] = $moyasarPublicKey
+  $jsonValues['MOYASAR_MODE'] = $expectedMode
 }
 foreach ($setting in @('SUPABASE_READ_URL', 'PASSWORD_RECOVERY_REDIRECT')) {
   if ($values[$setting]) { $jsonValues[$setting] = $values[$setting] }
@@ -58,52 +108,45 @@ $googleClientId = $values['GOOGLE_SERVER_CLIENT_ID']
 if ($googleClientId) {
   $jsonValues['GOOGLE_SERVER_CLIENT_ID'] = $googleClientId
 }
-$moyasarPublicKey = $values['MOYASAR_PUBLISHABLE_KEY']
-$useMoyasar = $values['USE_MOYASAR']
-if ($useMoyasar -eq 'true') {
-  $moyasarMode = $values['MOYASAR_MODE']
-  if ($moyasarMode -notin @('sandbox', 'production')) {
-    throw 'USE_MOYASAR=true requires MOYASAR_MODE=sandbox or production.'
-  }
-  $expectedPrefix = if ($moyasarMode -eq 'production') { 'pk_live_' } else { 'pk_test_' }
-  if ($moyasarPublicKey -notmatch "^$([regex]::Escape($expectedPrefix))[A-Za-z0-9_-]+$") {
-    throw "MOYASAR_MODE=$moyasarMode requires a matching Moyasar publishable key."
-  }
-  $jsonValues['MOYASAR_PUBLISHABLE_KEY'] = $moyasarPublicKey
-  $jsonValues['MOYASAR_MODE'] = $moyasarMode
-  $jsonValues['USE_MOYASAR'] = 'true'
-} elseif ($useMoyasar -and $useMoyasar -ne 'false') {
-  throw 'USE_MOYASAR must be true or false.'
-}
-foreach ($publicSetting in @('MOYASAR_STC_PAY_ENABLED','MOYASAR_ENABLED_PAYMENT_METHODS','MOYASAR_APPLE_PAY_MERCHANT_ID','MOYASAR_SAMSUNG_PAY_SERVICE_ID','MOYASAR_MERCHANT_NAME')) {
+foreach ($publicSetting in @('MOYASAR_STC_PAY_ENABLED','MOYASAR_APPLE_PAY_MERCHANT_ID','MOYASAR_SAMSUNG_PAY_SERVICE_ID','MOYASAR_MERCHANT_NAME')) {
   if ($values[$publicSetting]) { $jsonValues[$publicSetting] = $values[$publicSetting] }
 }
 $appleMerchantId = $values['MOYASAR_APPLE_PAY_MERCHANT_ID']
 if ($appleMerchantId -and $appleMerchantId -notmatch '^merchant\.[A-Za-z0-9.-]+$') {
-  throw 'MOYASAR_APPLE_PAY_MERCHANT_ID must be a registered Apple Merchant ID.'
+  if (-not $isDevelopment) {
+    throw 'MOYASAR_APPLE_PAY_MERCHANT_ID must be a registered Apple Merchant ID.'
+  }
+  Write-Warning 'Invalid optional Apple Pay settings are omitted from this development build.'
+  $jsonValues.Remove('MOYASAR_APPLE_PAY_MERCHANT_ID')
+  $appleMerchantId = ''
 }
-$paymentConfigPath = Join-Path $ProjectRoot 'ios/Flutter/Payment.xcconfig'
+$paymentXcconfigPath = Join-Path $ProjectRoot 'ios/Flutter/Payment.xcconfig'
 $entitlementsFile = if ($appleMerchantId) { 'Runner/Runner.entitlements' } else { '' }
 $paymentXcconfig = @(
   "MOYASAR_APPLE_PAY_MERCHANT_ID = $appleMerchantId",
   "MOYASAR_CODE_SIGN_ENTITLEMENTS = $entitlementsFile"
 ) -join "`n"
 [System.IO.File]::WriteAllText(
-  $paymentConfigPath,
+  $paymentXcconfigPath,
   $paymentXcconfig,
   [System.Text.UTF8Encoding]::new($false)
 )
 $json = $jsonValues | ConvertTo-Json
 foreach ($configPath in $configPaths) {
+  $parentPath = Split-Path -Parent $configPath
+  if (-not (Test-Path -LiteralPath $parentPath -PathType Container)) {
+    throw "Flutter config output directory is missing: $parentPath"
+  }
   [System.IO.File]::WriteAllText(
     $configPath,
     $json,
     [System.Text.UTF8Encoding]::new($false)
   )
 }
-Write-Output 'Generated client-safe config for customer and admin Flutter apps (public allowlist only).'
-if ($googleClientId) {
-  Write-Output 'Flutter config is ready (Supabase + Google server client ID).'
+$safeModeLabel = if ($isDevelopment) { 'development config' } else { 'production config from separate .env.production' }
+Write-Output "Generated client-safe $safeModeLabel for customer and admin Flutter apps."
+if ($moyasarReady) {
+  Write-Output 'Sandbox Card and Mada configuration is ready.'
 } else {
-  Write-Output 'Flutter Supabase config is ready (URL and publishable key only).'
+  Write-Output 'Online payment configuration is unavailable; the app can launch and Cash on Delivery remains available.'
 }

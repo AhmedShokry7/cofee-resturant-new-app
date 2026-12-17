@@ -534,6 +534,9 @@ class S {
   static String get orderRefundSetupFailed => _ar
       ? 'تعذر قراءة معاملة الدفع. تأكد من طريقة الدفع وحالة الطلب.'
       : 'Could not read the payment transaction. Check the payment method and order status.';
+  static String get orderRefundNotEligible => _ar
+      ? 'حالة الطلب أو سجل الدفع الحالي لا يسمح بالاسترداد. حدّث الطلب وراجع حالته.'
+      : 'The current order or payment state does not allow a refund. Refresh the order and check its status.';
   static String get orderCounterRefundFailed => _ar
       ? 'تعذر تسجيل رد المبلغ عند الكاشير، ولم يكتمل إلغاء الطلب. راجع سجل الاسترداد.'
       : 'Could not record the counter refund, so the order was not cancelled. Check the refund record.';
@@ -2836,6 +2839,32 @@ class S {
   static String get loyaltyTierSilver => _ar ? 'فضي' : 'Silver';
   static String get loyaltyTierGold => _ar ? 'ذهبي' : 'Gold';
   static String get loyaltyTierPlatinum => _ar ? 'بلاتيني' : 'Platinum';
+  static String get loyaltyTierSettingsTitle =>
+      _ar ? 'مستويات العضوية' : 'Membership tiers';
+  static String get loyaltyTierSettingsDescription => _ar
+      ? 'حدد الحد الأدنى من النقاط التراكمية للوصول إلى كل مستوى. تُحدّث مستويات الأعضاء تلقائيًا.'
+      : 'Set the lifetime points required for each tier. Member tiers update automatically.';
+  static String get loyaltyTierSettingsEdit =>
+      _ar ? 'تعديل المستويات' : 'Edit tiers';
+  static String get loyaltyTierMinimumPoints =>
+      _ar ? 'النقاط التراكمية المطلوبة' : 'Lifetime points required';
+  static String get loyaltyTierMinimumPointsHint =>
+      _ar ? 'مثال: ٥٠٠' : 'For example 500';
+  static String get loyaltyTierBronzeStartsAtZero =>
+      _ar ? 'يبدأ من صفر نقطة' : 'Starts at 0 points';
+  static String get loyaltyTierNotConfigured => _ar ? 'غير محدد' : 'Not set';
+  static String get loyaltyTierSave => _ar ? 'حفظ المستويات' : 'Save tiers';
+  static String get loyaltyTierSaved =>
+      _ar ? 'تم حفظ مستويات العضوية' : 'Membership tiers saved';
+  static String get loyaltyTierSaveFailed => _ar
+      ? 'تعذر حفظ مستويات العضوية. حاول مرة أخرى.'
+      : 'Could not save membership tiers. Please try again.';
+  static String get loyaltyTierInvalidThresholds => _ar
+      ? 'أدخل حدودًا صحيحة ومتزايدة لكل مستوى.'
+      : 'Enter valid, increasing thresholds for every tier.';
+  static String get loyaltyTierThresholdValidation => _ar
+      ? 'يجب أن يكون حد كل مستوى أكبر من المستوى السابق.'
+      : 'Each tier threshold must be higher than the previous tier.';
   static String loyaltyOrderReference(String number) =>
       _ar ? 'طلب #$number' : 'Order #$number';
   static String loyaltyRewardReference(String name) =>

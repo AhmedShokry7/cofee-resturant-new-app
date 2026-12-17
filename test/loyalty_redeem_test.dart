@@ -26,6 +26,7 @@ import 'package:new_coffee/features/design/presentation/manager/design/design_cu
 import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/loyalty/data/model/reward_model.dart';
+import 'package:new_coffee/features/loyalty/data/model/loyalty_tier_threshold.dart';
 import 'package:new_coffee/features/loyalty/data/repositories/loyalty_repository.dart';
 import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty_cubit.dart';
 import 'package:new_coffee/features/loyalty/presentation/views/loyalty_page.dart';
@@ -36,11 +37,13 @@ import 'support/mock_product_repository.dart';
 class _FakeLoyaltyRepository implements LoyaltyRepository {
   _FakeLoyaltyRepository({
     this.rewards = const [],
+    this.tiers = const [],
     this.walletBalance = 100,
     this.asGuest = false,
   });
 
   final List<RewardModel> rewards;
+  final List<LoyaltyTierThreshold> tiers;
   int walletBalance;
 
   /// Set when the spend must stay unanswered until the test lets it go.
@@ -63,7 +66,7 @@ class _FakeLoyaltyRepository implements LoyaltyRepository {
 
   @override
   Future<LoyaltyCatalog> loadCatalog() async =>
-      LoyaltyCatalog(rewards: rewards);
+      LoyaltyCatalog(rewards: rewards, tiers: tiers);
 
   @override
   Future<LoyaltyWallet?> loadWallet() async {
@@ -603,6 +606,48 @@ void main() {
       findsNothing,
       reason: 'the database word for the tier never reaches an Arabic screen',
     );
+  });
+
+  testWidgets('membership progress uses the configured lifetime thresholds', (
+    tester,
+  ) async {
+    AppLocale.instance.debugSet(AppLanguage.english);
+    final repository = _FakeLoyaltyRepository(
+      tiers: const [
+        LoyaltyTierThreshold(
+          tier: 'bronze',
+          sortOrder: 0,
+          minimumLifetimePoints: 0,
+        ),
+        LoyaltyTierThreshold(
+          tier: 'silver',
+          sortOrder: 1,
+          minimumLifetimePoints: 300,
+        ),
+        LoyaltyTierThreshold(
+          tier: 'gold',
+          sortOrder: 2,
+          minimumLifetimePoints: 700,
+        ),
+        LoyaltyTierThreshold(
+          tier: 'platinum',
+          sortOrder: 3,
+          minimumLifetimePoints: 1500,
+        ),
+      ],
+    );
+
+    await _pumpPage(tester, repository);
+
+    expect(find.text('Bronze'), findsWidgets);
+    expect(find.text('Silver'), findsWidgets);
+    expect(find.text('Gold'), findsWidgets);
+    expect(find.text('Platinum'), findsWidgets);
+    expect(
+      find.text(S.loyaltyPointsUntilTier(700, S.tierLabel('platinum'))),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a reward that is not affordable has no way to spend it', (

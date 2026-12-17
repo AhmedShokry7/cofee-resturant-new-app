@@ -2,6 +2,7 @@
 BEGIN;
 DO $test$
 DECLARE v_policy jsonb;
+  v_expected_version integer;
   v_phone_required boolean;
   v_finalizer text;
   v_rejected boolean;
@@ -9,21 +10,28 @@ DECLARE v_policy jsonb;
   v_sms_policy jsonb;
 BEGIN
   v_policy := identity.customer_verification_policy();
+  SELECT version INTO v_expected_version
+    FROM core.customer_verification_policy WHERE singleton;
   IF v_policy->>'mode' IS DISTINCT FROM NULL THEN
     NULL;
   END IF;
   IF v_policy->>'mode' IS DISTINCT FROM 'email_first'
-     OR v_policy->>'version' IS DISTINCT FROM '1' THEN
+     OR v_policy->>'version' IS DISTINCT FROM v_expected_version::text THEN
     RAISE EXCEPTION 'policy mode/version is not exposed authoritatively';
+  END IF;
+  IF v_policy#>>'{customer_phone_verification,required_for_customer_workflows}' IS DISTINCT FROM 'false' THEN
+    RAISE EXCEPTION 'customer workflow phone verification should be independently disabled';
   END IF;
   IF coalesce((v_policy#>>'{services,online_payment,requires_verified_phone}')::boolean, true) THEN
     RAISE EXCEPTION 'email-first online payment must not require verified phone';
   END IF;
-  IF NOT coalesce((v_policy#>>'{services,cash_on_delivery,requires_verified_phone}')::boolean, false) THEN
-    RAISE EXCEPTION 'COD must retain verified-phone default';
+  IF coalesce((v_policy#>>'{services,cash_on_delivery,requires_verified_phone}')::boolean, true) THEN
+    RAISE EXCEPTION 'COD phone requirement should follow the central customer setting';
   END IF;
-  IF coalesce((v_policy#>>'{services,reservation,requires_valid_contact_phone}')::boolean, false) IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'reservation must require valid contact phone';
+  IF coalesce((v_policy#>>'{services,reservation,requires_valid_contact_phone}')::boolean, false) IS DISTINCT FROM true
+     OR coalesce((v_policy#>>'{services,online_payment,requires_valid_contact_phone}')::boolean, false) IS DISTINCT FROM true
+     OR coalesce((v_policy#>>'{services,cash_on_delivery,requires_valid_contact_phone}')::boolean, false) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'checkout and reservation must require valid contact phone';
   END IF;
   BEGIN
     PERFORM identity.customer_verification_policy('unknown_service');
@@ -59,7 +67,7 @@ BEGIN
     FROM core.customer_verification_policy p,
          jsonb_each(p.policy->'services') AS item(key,value)
    WHERE key='cash_on_delivery';
-  IF v_phone_required IS DISTINCT FROM true THEN RAISE EXCEPTION 'COD policy changed'; END IF;
+  IF v_phone_required IS DISTINCT FROM false THEN RAISE EXCEPTION 'COD phone policy is not driven by the central setting'; END IF;
   IF position('identity.require_customer_verification' in pg_get_functiondef(
       'public.place_order_with_quote(uuid,jsonb,text,text,numeric,uuid,text,text,uuid,uuid,bigint)'::regprocedure
     )) = 0 OR position('identity.require_customer_verification' in pg_get_functiondef(
@@ -68,6 +76,20 @@ BEGIN
       'public.quote_checkout(uuid,jsonb,text,uuid,text,uuid)'::regprocedure
     )) = 0 THEN
     RAISE EXCEPTION 'current or legacy quote-aware checkout path bypasses policy';
+  END IF;
+  IF position('identity.require_customer_verification(' in pg_get_functiondef(
+      'orders.place_order(uuid,text,text,uuid,text,text,uuid)'::regprocedure
+    )) = 0 OR position('identity.current_customer_phone_verified()' in pg_get_functiondef(
+      'orders.place_order(uuid,text,text,uuid,text,text,uuid)'::regprocedure
+    )) > 0 THEN
+    RAISE EXCEPTION 'legacy cart checkout still has independent verified-phone enforcement';
+  END IF;
+  IF position('identity.require_customer_verification(' in pg_get_functiondef(
+      'orders.place_order_with_lines(uuid,jsonb,text,text,uuid,text,text,uuid)'::regprocedure
+    )) = 0 OR position('identity.current_customer_phone_verified()' in pg_get_functiondef(
+      'orders.place_order_with_lines(uuid,jsonb,text,text,uuid,text,text,uuid)'::regprocedure
+    )) > 0 THEN
+    RAISE EXCEPTION 'legacy line checkout is not governed by the central phone policy';
   END IF;
   v_finalizer := pg_get_functiondef('public.finalize_moyasar_checkout(uuid,uuid)'::regprocedure);
   IF position('identity.require_customer_verification_for_customer(' in v_finalizer) = 0
@@ -85,16 +107,31 @@ BEGIN
     RAISE EXCEPTION 'reservation or event request path bypasses policy';
   END IF;
 
-  -- Exercise the alternate mode locally without changing hosted state. A
-  -- confirmed-email customer without confirmed Auth phone must be denied.
-  v_sms_policy := v_policy;
-  v_sms_policy := jsonb_set(v_sms_policy,'{services,online_payment,requires_verified_phone}','true'::jsonb);
-  v_sms_policy := jsonb_set(v_sms_policy,'{services,reservation,requires_verified_phone}','true'::jsonb);
-  UPDATE core.customer_verification_policy SET mode='sms_enabled',policy=v_sms_policy WHERE singleton;
+  -- With the central phone requirement off, a verified email plus valid
+  -- unverified contact is enough for ordinary authenticated workflows.
   INSERT INTO auth.users(id,email,email_confirmed_at,raw_user_meta_data)
-    VALUES(v_customer,'policy-sms-test@example.invalid',now(),'{"contact_phone":"0501234567"}'::jsonb);
+    VALUES(v_customer,'policy-customer-test@example.invalid',now(),'{"contact_phone":"0501234567"}'::jsonb);
   PERFORM set_config('request.jwt.claim.sub',v_customer::text,true);
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM identity.require_customer_verification('online_payment');
+  PERFORM identity.require_customer_verification('cash_on_delivery');
+  PERFORM identity.require_customer_verification_for_customer('reservation',v_customer,'0501234567');
+  UPDATE identity.profiles SET contact_phone=NULL WHERE id=v_customer;
+  v_rejected := false;
+  BEGIN
+    PERFORM identity.require_customer_verification('cash_on_delivery');
+  EXCEPTION WHEN SQLSTATE '42501' THEN v_rejected := true;
+  END;
+  IF NOT v_rejected THEN RAISE EXCEPTION 'checkout allowed missing fulfillment contact'; END IF;
+  UPDATE identity.profiles SET contact_phone='+966501234567' WHERE id=v_customer;
+
+  -- Turning the central requirement on restores the Auth-verified phone gate.
+  v_sms_policy := v_policy - 'mode' - 'version';
+  v_sms_policy := jsonb_set(v_sms_policy,'{customer_phone_verification,required_for_customer_workflows}','true'::jsonb);
+  v_sms_policy := jsonb_set(v_sms_policy,'{services,online_payment,requires_verified_phone}','true'::jsonb);
+  v_sms_policy := jsonb_set(v_sms_policy,'{services,reservation,requires_verified_phone}','true'::jsonb);
+  v_sms_policy := jsonb_set(v_sms_policy,'{services,cash_on_delivery,requires_verified_phone}','true'::jsonb);
+  UPDATE core.customer_verification_policy SET mode='sms_enabled',policy=v_sms_policy WHERE singleton;
   v_rejected := false;
   BEGIN
     PERFORM identity.require_customer_verification('online_payment');

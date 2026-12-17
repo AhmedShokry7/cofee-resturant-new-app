@@ -15,6 +15,7 @@ import 'package:new_coffee/features/addresses/data/model/address_model.dart';
 import 'package:new_coffee/features/checkout/data/model/delivery_zone_model.dart';
 import 'package:new_coffee/features/checkout/data/model/order_model.dart';
 import 'package:new_coffee/features/checkout/data/model/payment_method_model.dart';
+import 'package:new_coffee/features/auth/data/repositories/demo_mode_repository.dart';
 import 'package:new_coffee/features/payment/data/model/saved_card_model.dart';
 import 'package:new_coffee/features/payment/data/model/card_brand.dart';
 import 'package:new_coffee/features/addresses/data/repositories/address_repository.dart';
@@ -71,11 +72,13 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     required this._deliveryZoneRepository,
     required this._orders,
     this._cartCubit,
+    DemoModeRepository? demoModeRepository,
     this.currentUserIdProvider,
     this.branchId,
     this.deferInitialLoad = false,
     MarketingEventRecorder? marketingEventRecorder,
   }) : _addresses = addresses,
+       _demoMode = demoModeRepository ?? DemoModeRepository(),
        _marketingEvents =
            marketingEventRecorder ?? const SupabaseMarketingEventRecorder(),
        _addressBook = AddressBookEditor(repository: addresses),
@@ -87,6 +90,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   final AddressRepository _addresses;
   final AddressBookEditor _addressBook;
   final PaymentMethodRepository _paymentMethods;
+  final DemoModeRepository _demoMode;
   final DeliveryZoneRepository _deliveryZoneRepository;
   final OrdersRepository _orders;
   final CartCubit? _cartCubit;
@@ -213,6 +217,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   String? _loadedAttemptUserId;
   bool _orderSubmissionInProgress = false;
   bool _paymentSelectionLocked = false;
+  String? _pendingDemoSignature;
+  String? _pendingDemoIdempotencyKey;
   String? _subscriptionRunId;
   int _quoteGeneration = 0;
   String? _requestedQuoteSignature;
@@ -226,10 +232,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     final branch = branchId?.trim() ?? '';
     final delivery = state.fulfillment.isDelivery;
     var signature = _quoteSignature(items);
-    if (_requestedQuoteSignature == signature &&
+    if (!forceRetry &&
+        _requestedQuoteSignature == signature &&
         (state.quoteLoading ||
             state.checkoutQuote != null ||
-            (state.quoteError != null && !forceRetry))) {
+            state.quoteError != null)) {
       return;
     }
     // Claim the request before awaiting cart synchronization. Cart and checkout
@@ -267,7 +274,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         items = cartCubit.state.items;
         cartRevision = cartCubit.serverRevision;
       }
-      if (_orders is CheckoutQuoteRepository &&
+      if (!state.demoModeAuthorized &&
+          _orders is CheckoutQuoteRepository &&
           cartCubit == null &&
           SupabaseService.isReady &&
           SupabaseService.isSignedIn) {
@@ -313,7 +321,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     }
     try {
       final serverQuoteRepository =
-          _currentOrderUserId != null &&
+          !state.demoModeAuthorized &&
+              _currentOrderUserId != null &&
               cartCubit != null &&
               _orders is CheckoutQuoteRepository
           ? _orders as CheckoutQuoteRepository
@@ -367,6 +376,27 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     }
   }
 
+  /// Reuse a quote only while it still describes the visible and synchronized
+  /// server cart. Re-fetching an already-current quote at payment time cleared
+  /// the price UI and repeated cart synchronization unnecessarily.
+  bool _hasCurrentCheckoutQuote(List<CartItem> items) {
+    final quote = state.checkoutQuote;
+    if (quote == null ||
+        state.quoteLoading ||
+        state.quoteError != null ||
+        _requestedQuoteSignature != _quoteSignature(items)) {
+      return false;
+    }
+    if (state.demoModeAuthorized || _orders is! CheckoutQuoteRepository) {
+      return true;
+    }
+    final cart = _cartCubit;
+    return cart != null &&
+        !cart.hasPendingServerChanges &&
+        quote.cartRevision != null &&
+        quote.cartRevision == cart.serverRevision;
+  }
+
   CheckoutQuote _localPreviewQuote(List<CartItem> items) {
     final subtotal = items.fold<double>(0, (sum, item) => sum + item.total);
     final discount = discountFor(subtotal);
@@ -409,6 +439,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     _loadWasStarted = true;
     final generation = ++_checkoutLoadGeneration;
     emit(state.copyWith(isLoading: true, clearError: true));
+    final demoAuthorization = _isCurrentDemoCustomerAuthorized();
     // These reads are independent. A coupons or address schema problem must
     // never erase the payment methods returned successfully by Supabase.
     final results = await Future.wait([
@@ -416,18 +447,39 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       _loadCheckoutValue(_paymentMethods.activeMethods),
       _loadCheckoutValue(_coupons.activeCoupons),
     ]);
+    final demoModeAuthorized = await demoAuthorization;
     if (isClosed || generation != _checkoutLoadGeneration) return;
     final addressResult = results[0] as _CheckoutLoadValue<List<AddressModel>>;
     final methodResult =
         results[1] as _CheckoutLoadValue<List<PaymentMethodModel>>;
     final couponResult = results[2] as _CheckoutLoadValue<List<CouponModel>>;
     final addresses = addressResult.value ?? const <AddressModel>[];
-    final paymentMethods = methodResult.value ?? const <PaymentMethodModel>[];
-    final defaultPaymentMethod = _defaultPaymentMethod(paymentMethods);
+    final paymentMethods = demoModeAuthorized
+        ? <PaymentMethodModel>[
+            PaymentMethodModel(
+              id: 'demo-cash',
+              label: 'Simulated cash on delivery',
+              labelAr: 'محاكاة الدفع عند الاستلام',
+              labelEn: 'Simulated cash on delivery',
+              code: 'demo_cash',
+            ),
+            PaymentMethodModel(
+              id: 'demo-sandbox',
+              label: 'Sandbox payment simulation',
+              labelAr: 'محاكاة دفع Sandbox',
+              labelEn: 'Sandbox payment simulation',
+              code: 'demo_sandbox',
+              isOnline: true,
+            ),
+          ]
+        : methodResult.value ?? const <PaymentMethodModel>[];
+    final defaultPaymentMethod = demoModeAuthorized
+        ? (paymentMethods.isEmpty ? null : paymentMethods.first)
+        : _defaultPaymentMethod(paymentMethods);
     final coupons = couponResult.value ?? const <CouponModel>[];
     final failures = [
       addressResult,
-      methodResult,
+      if (!demoModeAuthorized) methodResult,
       couponResult,
     ].where((result) => result.error != null).toList();
 
@@ -435,6 +487,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       state.copyWith(
         addresses: addresses,
         paymentMethods: paymentMethods,
+        demoModeAuthorized: demoModeAuthorized,
         availableCoupons: coupons,
         selectedAddress: addresses.isEmpty
             ? null
@@ -444,6 +497,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
               ),
         selectedPaymentMethod: defaultPaymentMethod,
         clearSelectedPaymentMethod: defaultPaymentMethod == null,
+        clearSelectedSavedCard: demoModeAuthorized,
         isLoading: false,
         error: failures.isEmpty ? null : AppCopy.couldNotLoadCheckout,
         clearError: failures.isEmpty,
@@ -732,7 +786,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// before. Setting a card means the checkout charges it directly, so a
   /// customer who saved a card is never asked to type it again.
   void selectSavedCard(SavedCardModel? card) {
-    if (_paymentSelectionLocked) return;
+    if (_paymentSelectionLocked || state.demoModeAuthorized) return;
     if (card == null) {
       emit(state.copyWith(clearSelectedSavedCard: true));
       return;
@@ -1142,6 +1196,22 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       emit(state.copyWith(orderError: AppCopy.signIn));
       return false;
     }
+    // Reuse the displayed quote when it still matches the synchronized cart.
+    // Refresh only after a cart change or a stale quote; the order RPC checks
+    // the revision again when it commits.
+    if (!state.demoModeAuthorized &&
+        _cartCubit != null &&
+        _orders is CheckoutQuoteRepository &&
+        !_hasCurrentCheckoutQuote(items)) {
+      _orderSubmissionInProgress = true;
+      try {
+        await refreshCheckoutQuote(items, forceRetry: true);
+        if (isClosed) return false;
+        items = _cartCubit.state.items;
+      } finally {
+        _orderSubmissionInProgress = false;
+      }
+    }
     final expectedQuote = state.checkoutQuote;
     final quoteSignature = _quoteSignature(items);
     if (expectedQuote == null && _orders is CheckoutQuoteRepository ||
@@ -1199,6 +1269,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       deliveryZoneId: isDelivery ? selectedZone!.id : null,
       addressId: isDelivery ? state.selectedAddress!.id : null,
       savedCardId: state.selectedSavedCard?.id,
+      paymentMethodCode:
+          state.selectedPaymentMethod?.code?.trim().toLowerCase() ?? 'cash',
       couponCode: state.appliedCoupon?.coupon.code,
       scheduledPickupAt: state.scheduledPickup,
       subscriptionRunId: _subscriptionRunId,
@@ -1237,6 +1309,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         fulfillmentType: state.fulfillment.value,
         deliveryZoneId: isDelivery ? selectedZone!.id : null,
         addressId: isDelivery ? state.selectedAddress!.id : null,
+        paymentMethodCode:
+            state.selectedPaymentMethod?.code?.trim().toLowerCase() ?? 'cash',
         couponCode: state.appliedCoupon?.coupon.code,
       );
       final placed = quoteAware is CheckoutQuoteRepository
@@ -1252,6 +1326,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
               scheduledPickupAt: state.scheduledPickup,
               subscriptionRunId: _subscriptionRunId,
               expectedCartRevision: expectedQuote.cartRevision!,
+              paymentMethodCode: orderArgs.paymentMethodCode,
             )
           : await _orders.placeOrder(
               branchId: orderArgs.branchId,
@@ -1322,6 +1397,136 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     }
   }
 
+  /// Creates a demo-only record through the existing server verification
+  /// policy. The returned reference is not an order or payment identifier.
+  Future<Map<String, dynamic>?> completeDemoCheckout({
+    required List<CartItem> items,
+    required String paymentMethodCode,
+  }) async {
+    if (state.isPlacingOrder || _orderSubmissionInProgress) return null;
+    if (!state.demoModeAuthorized ||
+        !const {'demo_cash', 'demo_sandbox'}.contains(paymentMethodCode) ||
+        state.selectedPaymentMethod?.code != paymentMethodCode) {
+      emit(state.copyWith(orderError: AppCopy.orderFailed));
+      return null;
+    }
+    final branch = branchId?.trim() ?? '';
+    final quote = state.checkoutQuote;
+    if (branch.isEmpty || items.isEmpty || _currentOrderUserId == null) {
+      emit(
+        state.copyWith(
+          orderError: branch.isEmpty
+              ? AppCopy.selectBranchBeforePaying
+              : AppCopy.signIn,
+        ),
+      );
+      return null;
+    }
+    if (quote == null || _requestedQuoteSignature != _quoteSignature(items)) {
+      emit(state.copyWith(orderError: AppCopy.checkoutCartChanged));
+      return null;
+    }
+    if (state.deliveryBlocked || state.addressOutOfZone) {
+      emit(
+        state.copyWith(
+          orderError: state.addressOutOfZone
+              ? AppCopy.deliveryOutOfZone
+              : AppCopy.deliveryChoosePickup,
+        ),
+      );
+      return null;
+    }
+    if (state.fulfillment.isDelivery &&
+        (state.selectedDeliveryZone == null || state.selectedAddress == null)) {
+      emit(
+        state.copyWith(
+          orderError: state.selectedAddress == null
+              ? AppCopy.deliveryAddressRequired
+              : AppCopy.deliveryZoneRequired,
+        ),
+      );
+      return null;
+    }
+
+    final requestSignature = jsonEncode([
+      _orderRequestSignature(
+        branchId: branch,
+        items: items,
+        fulfillmentType: state.fulfillment.value,
+        deliveryZoneId: state.fulfillment.isDelivery
+            ? state.selectedDeliveryZone!.id
+            : null,
+        addressId: state.fulfillment.isDelivery
+            ? state.selectedAddress!.id
+            : null,
+        savedCardId: null,
+        paymentMethodCode:
+            state.selectedPaymentMethod?.code?.trim().toLowerCase() ?? 'card',
+        couponCode: null,
+        subscriptionRunId: null,
+        scheduledPickupAt: null,
+      ),
+      paymentMethodCode,
+    ]);
+    if (_pendingDemoSignature != requestSignature ||
+        _pendingDemoIdempotencyKey == null) {
+      _pendingDemoSignature = requestSignature;
+      _pendingDemoIdempotencyKey = IdempotencyKey.create();
+    }
+    _orderSubmissionInProgress = true;
+    emit(
+      state.copyWith(
+        isPlacingOrder: true,
+        clearOrderError: true,
+        clearOrderWarning: true,
+      ),
+    );
+    try {
+      if (!await _isCurrentDemoCustomerAuthorized()) {
+        throw StateError('Demo Mode authorization is unavailable.');
+      }
+      final response = await _demoMode.createWorkflow(
+        workflowType: 'checkout',
+        idempotencyKey: _pendingDemoIdempotencyKey!,
+        payload: {
+          'branch_id': branch,
+          'fulfillment_type': state.fulfillment.value,
+          'payment_method': paymentMethodCode == 'demo_cash'
+              ? 'cash_on_delivery'
+              : 'sandbox_online',
+          'items': [
+            for (final line in _lines(items))
+              {'product_id': line.productId, 'quantity': line.quantity},
+          ],
+          'display_total': quote.grandTotal,
+          if (state.fulfillment.isDelivery)
+            'address_id': state.selectedAddress!.id,
+          if (state.fulfillment.isDelivery)
+            'delivery_zone_id': state.selectedDeliveryZone!.id,
+        },
+      );
+      if (!isClosed) {
+        emit(state.copyWith(isPlacingOrder: false, clearOrderError: true));
+      }
+      _pendingDemoSignature = null;
+      _pendingDemoIdempotencyKey = null;
+      return response;
+    } catch (error, stackTrace) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            isPlacingOrder: false,
+            orderError: _customerFacingOrderError(error),
+          ),
+        );
+        addError(error, stackTrace);
+      }
+      return null;
+    } finally {
+      _orderSubmissionInProgress = false;
+    }
+  }
+
   /// Builds the server-validated data needed to start a card payment without
   /// placing an order. Moyasar returns a captured payment first; the server
   /// then commits this draft as an order in the same transaction that records
@@ -1329,6 +1534,15 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   Future<Map<String, dynamic>> createMoyasarCheckoutDraft(
     List<CartItem> items,
   ) async {
+    // Reuse the checkout page's quote while it matches the synchronized cart.
+    // Refetching it on every tap caused a price spinner and duplicate cart
+    // synchronization before payment preparation.
+    if (_cartCubit != null && _orders is CheckoutQuoteRepository) {
+      if (!_hasCurrentCheckoutQuote(items)) {
+        await refreshCheckoutQuote(items, forceRetry: true);
+      }
+      items = _cartCubit.state.items;
+    }
     final paymentMethod = state.selectedPaymentMethod;
     if (paymentMethod == null ||
         !paymentMethod.isOnline ||
@@ -1367,6 +1581,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
           ? state.selectedAddress!.id
           : null,
       savedCardId: null,
+      paymentMethodCode:
+          state.selectedPaymentMethod?.code?.trim().toLowerCase() ?? 'card',
       couponCode: state.appliedCoupon?.coupon.code,
       subscriptionRunId: _subscriptionRunId,
       scheduledPickupAt: state.scheduledPickup,
@@ -1454,6 +1670,10 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// original error is still reported through [addError] for diagnostics.
   AppCopy _customerFacingOrderError(Object error) {
     final text = error.toString().toLowerCase();
+    if (text.contains('valid contact phone required') ||
+        text.contains('contact phone required')) {
+      return AppCopy.demoContactPhoneRequired;
+    }
     if (text.contains('verified phone required') ||
         text.contains('phone verification required')) {
       return AppCopy.checkoutPhoneUnverified;
@@ -1478,6 +1698,16 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       (SupabaseService.isReady
           ? SupabaseService.client.auth.currentUser?.id
           : null);
+
+  Future<bool> _isCurrentDemoCustomerAuthorized() async {
+    final customerId = _currentOrderUserId;
+    if (customerId == null || SupabaseService.isPreviewMode) return false;
+    if (SupabaseService.isReady &&
+        SupabaseService.client.auth.currentUser?.id != customerId) {
+      return false;
+    }
+    return _demoMode.isCurrentCustomerAuthorized();
+  }
 
   /// Ends the current checkout attempt so the next purchase is keyed anew.
   ///
@@ -1555,6 +1785,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     required String? deliveryZoneId,
     required String? addressId,
     required String? savedCardId,
+    String? paymentMethodCode,
     required String? couponCode,
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
@@ -1565,6 +1796,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       deliveryZoneId,
       addressId,
       savedCardId,
+      paymentMethodCode?.trim().toLowerCase(),
       couponCode?.trim().toUpperCase(),
       subscriptionRunId,
       scheduledPickupAt?.toUtc().toIso8601String(),

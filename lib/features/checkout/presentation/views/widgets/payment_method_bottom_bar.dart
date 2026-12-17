@@ -56,6 +56,37 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
       messenger.showSnackBar(SnackBar(content: Text(S.noPaymentMethods)));
       return;
     }
+    if (checkout.state.demoModeAuthorized) {
+      final code = selectedMethod.code;
+      if (code != 'demo_cash' && code != 'demo_sandbox') {
+        messenger.showSnackBar(SnackBar(content: Text(S.noPaymentMethods)));
+        return;
+      }
+      final result = await checkout.completeDemoCheckout(
+        items: cart.state.items,
+        paymentMethodCode: code!,
+      );
+      if (!context.mounted) return;
+      if (result == null) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(checkout.state.orderErrorCopy ?? S.orderFailed),
+          ),
+        );
+        return;
+      }
+      navigator.pushNamedAndRemoveUntil(
+        PaymentSuccessPage.routeName,
+        (route) => route.isFirst,
+        arguments: {
+          'demo': true,
+          'reference': result['reference']?.toString() ?? '',
+        },
+      );
+      cart.clear();
+      await cart.flushServerSync();
+      return;
+    }
     final unavailableReason = selectedMethod.unavailableReason;
     if (unavailableReason != null) {
       messenger.showSnackBar(SnackBar(content: Text(unavailableReason)));
@@ -157,6 +188,20 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
             checkoutDraft: checkoutDraft,
             amount: checkout.finalTotal(cart.state.total),
             savedCardId: savedCard?.id,
+            onRetryPrepare: () async {
+              try {
+                final freshDraft = await checkout.createMoyasarCheckoutDraft(
+                  cart.state.items,
+                );
+                if (!context.mounted) return;
+                chargeCubit.start(checkoutDraft: freshDraft);
+                await chargeCubit.prepareMoyasarPayment();
+              } catch (_) {
+                // Keep the existing retry state visible if the server quote is
+                // still unavailable; the customer can retry without losing the
+                // cart or starting an unverified payment.
+              }
+            },
           ),
         ),
       );

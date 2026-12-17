@@ -206,7 +206,8 @@ class HomeCubit extends Cubit<HomeState> {
         emit(
           state.copyWith(
             banners: cached.banners,
-            categories: cached.categories,
+            categories: cached.categories.toList()
+              ..sort(compareCategoriesByCreatedAt),
             cachedPresentationProducts: cached.products,
             cachedPresentationBundles: cached.bundles,
             hasLoadedOnce: true,
@@ -252,11 +253,13 @@ class HomeCubit extends Cubit<HomeState> {
     );
     final categoriesFuture = section(
       'categories',
-      // Version the key so an older cached name/UUID order cannot override the
-      // catalogue's explicit sort_order after an app upgrade.
-      'home_categories_sort_order_v1',
-      () => _repository.getCategories().timeout(_catalogReadTimeout),
-      state.categories,
+      // Version the key so legacy cached order is normalized by the current
+      // category display order.
+      'home_categories_created_at_v4',
+      () async =>
+          (await _repository.getCategories().timeout(_catalogReadTimeout))
+            ..sort(compareCategoriesByCreatedAt),
+      state.categories.toList()..sort(compareCategoriesByCreatedAt),
     );
     unawaited(
       productsFuture.then((products) {

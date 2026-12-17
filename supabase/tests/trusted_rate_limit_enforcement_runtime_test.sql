@@ -4,10 +4,11 @@
 
 begin;
 
-insert into auth.users (id, email, phone, phone_confirmed_at)
+insert into auth.users (id, email, email_confirmed_at, phone, phone_confirmed_at)
 values (
   'd6100000-0000-4000-8000-000000000001',
   'trusted-rate-limit-runtime@example.invalid',
+  now(),
   '+966500000099',now()
 );
 

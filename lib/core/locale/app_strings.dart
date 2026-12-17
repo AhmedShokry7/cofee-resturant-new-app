@@ -461,6 +461,25 @@ class S {
   static String get orderReceivedAwaitingPayment => _ar
       ? 'تم استلام طلبك — الدفع عند الاستلام'
       : 'Order received — payment on delivery';
+  static String get demoContactPhoneRequired => _ar
+      ? 'أضف رقم جوال صالحًا إلى ملفك الشخصي كبيانات تواصل لإكمال العرض.'
+      : 'Add a valid contact phone to your profile to continue this demo.';
+  static String get demoModeNotice => _ar
+      ? 'وضع عرض: لن يُنشأ طلب أو حجز حقيقي ولن تُجرى أي عملية دفع.'
+      : 'Demo Mode: no real order, reservation, or payment will be created.';
+  static String get demoPaymentCash =>
+      _ar ? 'محاكاة الدفع عند الاستلام' : 'Simulated cash on delivery';
+  static String get demoPaymentSandbox =>
+      _ar ? 'محاكاة دفع Sandbox' : 'Sandbox payment simulation';
+  static String get demoPaymentOptions =>
+      _ar ? 'خيارات الدفع التجريبية' : 'Demo payment options';
+  static String get demoCompletionTitle =>
+      _ar ? 'اكتمل العرض التجريبي' : 'Demo completed';
+  static String demoCompletionReference(String reference) =>
+      _ar ? 'مرجع العرض: $reference' : 'Demo reference: $reference';
+  static String get demoCompletionIsolation => _ar
+      ? 'تم حفظه كسجل تجريبي معزول. لم يُنشأ طلب أو حجز أو إيصال حقيقي ولم يتم تحصيل أي مبلغ.'
+      : 'Saved as an isolated demo record. No live order, booking, receipt, or charge was created.';
   static String get paymentSuccess =>
       _ar ? 'تم الدفع بنجاح!' : 'Payment Successful!';
   static String get thankYouPurchase =>
@@ -844,6 +863,8 @@ class S {
       : 'Earn $formatted points for each $currencyCode on every order';
   static String get earnRateUnavailable =>
       _ar ? 'معدل الكسب غير متوفر' : 'Earn rate unavailable';
+  static String loyaltyPointsUntilTier(int points, String tier) =>
+      _ar ? 'تبقى $points نقطة للوصول إلى $tier' : '$points points to $tier';
 
   static String get authEmailNotConfirmed => _ar
       ? 'يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول.'
@@ -1104,6 +1125,77 @@ class S {
   static String get continueWithGoogle => _ar ? 'جوجل' : 'Google';
   static String get continueWithFacebook => _ar ? 'فيسبوك' : 'Facebook';
   static String get continueWithApple => _ar ? 'أبل' : 'Apple';
+
+  static String get identityMethodsTitle =>
+      _ar ? 'طرق تسجيل الدخول' : 'Sign-in methods';
+  static String get identityMethodsSubtitle => _ar
+      ? 'اربط طريقة أخرى للوصول إلى الحساب نفسه دون نقل بياناته.'
+      : 'Add another way to access this same account without moving its data.';
+  static String get identityMethodsUnavailable => _ar
+      ? 'إدارة طرق تسجيل الدخول غير مفعّلة لهذا الإصدار بعد.'
+      : 'Sign-in method management is not enabled for this app version yet.';
+  static String get identityMethodsConsent => _ar
+      ? 'أوافق على ربط مزوّد تسجيل الدخول بالحساب الحالي.'
+      : 'I agree to link this sign-in provider to my current account.';
+  static String get identityMethodsConsentRequired => _ar
+      ? 'وافق على ربط مزود تسجيل الدخول أولاً.'
+      : 'Agree to link the sign-in provider first.';
+  static String get identityMethodsProofNote => _ar
+      ? 'أكّد ملكيتك لطريقة تسجيل دخول موثّقة. رقم التواصل لا يثبت ملكية الحساب.'
+      : 'Prove access to a verified sign-in method. A contact number does not prove account ownership.';
+  static String get identityMethodsSendCode =>
+      _ar ? 'إرسال رمز التأكيد' : 'Send verification code';
+  static String get identityMethodsEnterCode =>
+      _ar ? 'رمز التأكيد' : 'Verification code';
+  static String get identityMethodsContinue =>
+      _ar ? 'تأكيد ومتابعة' : 'Verify and continue';
+  static String get identityMethodsLinked =>
+      _ar ? 'مرتبط بالحساب' : 'Linked to this account';
+  static String get identityMethodsUpdated =>
+      _ar ? 'تم تحديث طرق تسجيل الدخول.' : 'Sign-in methods updated.';
+  static String get identityMethodsSessionRecovery => _ar
+      ? 'تعذر استعادة جلسة تسجيل الدخول. سجّل الدخول مجددًا قبل تغيير الطرق.'
+      : 'The sign-in session could not be recovered. Sign in again before changing methods.';
+  static String get identityMethodEmailPassword =>
+      _ar ? 'البريد الإلكتروني وكلمة المرور' : 'Email and password';
+  static String get identityMethodsCodeSent => _ar
+      ? 'أرسلنا رمزًا إلى طريقة تسجيل الدخول الموثّقة.'
+      : 'We sent a code to your verified sign-in method.';
+  static String get identityMethodsLink => _ar ? 'ربط' : 'Link';
+  static String get identityMethodsUnlink => _ar ? 'إزالة' : 'Remove';
+  static String get identityMethodsConfirmUnlink => _ar
+      ? 'سيؤدي هذا إلى إزالة طريقة تسجيل الدخول من الحساب. هل تريد المتابعة؟'
+      : 'This removes the sign-in method from this account. Continue?';
+  static String get identityMethodsKeep => _ar ? 'إبقاء' : 'Keep';
+  static String get identityMethodsUnlinkAction =>
+      _ar ? 'إزالة الطريقة' : 'Remove method';
+  static String get identityMethodsLoadFailed => _ar
+      ? 'تعذر تحميل طرق تسجيل الدخول. حاول مجددًا.'
+      : 'Could not load sign-in methods. Try again.';
+  static String get identityMethodsProofUnavailable => _ar
+      ? 'لا توجد طريقة تسجيل دخول موثّقة متاحة لإعادة التأكيد. أضف أو أكّد البريد الإلكتروني أولاً.'
+      : 'No verified sign-in method is available for reauthentication. Add or verify email first.';
+  static String get identityMethodsReauthRequired => _ar
+      ? 'أكّد هويتك مجددًا قبل تغيير طرق تسجيل الدخول.'
+      : 'Verify your identity again before changing sign-in methods.';
+  static String get identityMethodsConflict => _ar
+      ? 'طريقة تسجيل الدخول مرتبطة بحساب آخر. سجّل الدخول إلى ذلك الحساب لإدارته.'
+      : 'That sign-in method belongs to another account. Sign into that account to manage it.';
+  static String get identityMethodsProviderUnavailable => _ar
+      ? 'مزود تسجيل الدخول غير مفعّل حاليًا.'
+      : 'This identity provider is not enabled right now.';
+  static String get identityMethodsWrongAccount => _ar
+      ? 'تم إيقاف العملية لأن الحساب الحالي تغيّر. سجّل الدخول مجددًا.'
+      : 'The operation stopped because the signed-in account changed. Sign in again.';
+  static String get identityMethodsLastMethod => _ar
+      ? 'لا يمكن إزالة آخر طريقة لتسجيل الدخول.'
+      : 'You cannot remove the last sign-in method.';
+  static String get identityMethodsOperationFailed => _ar
+      ? 'تعذر تحديث طرق تسجيل الدخول. تحقق من الاتصال وحاول مجددًا.'
+      : 'Could not update sign-in methods. Check your connection and try again.';
+  static String get identityMethodsCodeInvalid => _ar
+      ? 'رمز التأكيد غير صحيح أو انتهت صلاحيته.'
+      : 'The verification code is invalid or expired.';
 
   static String get forgotPasswordQ =>
       _ar ? 'نسيت كلمة المرور؟' : 'Forget your password?';
@@ -1580,11 +1672,19 @@ class S {
       ? 'تعذّر تسجيل الدخول بحساب جوجل. برجاء المحاولة مرة أخرى.'
       : 'Google sign-in could not be completed. Please try again.';
 
+  static String get authAppleUnavailable => _ar
+      ? 'تسجيل الدخول عبر أبل غير متاح حاليًا. استخدم البريد الإلكتروني أو حاول لاحقًا.'
+      : 'Apple sign-in is unavailable right now. Use email or try again later.';
+
   /// Shown when the service itself has no such sign-in method switched on, so
   /// the customer knows to use the door that is open rather than retrying.
   static String get authProviderNotEnabled => _ar
       ? 'هذه الطريقة لتسجيل الدخول غير مفعّلة حالياً. استخدم البريد الإلكتروني وكلمة المرور.'
       : 'This sign-in method is not available yet. Use your email and password instead.';
+
+  static String get authPhoneOtpUnavailable => _ar
+      ? 'تسجيل الهاتف غير متاح حتى تفعيل Taqnyat.'
+      : 'Phone sign-in is unavailable until Taqnyat is active.';
 
   /// Shown when Google on the device refused the account — a certificate or
   /// client Google does not accept, or the account is signed out of the

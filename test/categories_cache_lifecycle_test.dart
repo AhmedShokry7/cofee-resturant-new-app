@@ -16,12 +16,19 @@ import 'package:new_coffee/shared/utils/persistent_catalogue_cache.dart';
 
 import 'support/mock_product_repository.dart';
 
-CategoryModel _cat(String id, String name) => CategoryModel(
+CategoryModel _cat(
+  String id,
+  String name, {
+  int sortOrder = 0,
+  DateTime? createdAt,
+}) => CategoryModel(
   id: id,
   nameAr: name,
   nameEn: name,
   slug: id,
   icon: AppIcons.coffeeHot,
+  sortOrder: sortOrder,
+  createdAt: createdAt,
 );
 
 /// Repository whose responses each test controls. Records every call so tests
@@ -33,7 +40,9 @@ class _Catalog extends MockProductRepository {
   final List<String?> productBranches = [];
 
   @override
-  Future<List<CategoryModel>> getCategories({bool includeInactive = false}) async {
+  Future<List<CategoryModel>> getCategories({
+    bool includeInactive = false,
+  }) async {
     if (gate != null) await gate!.future;
     if (failWith != null) throw failWith!;
     return categories;
@@ -75,19 +84,80 @@ void main() {
   });
 
   group('network failure recovery', () {
-    test('failed load with no cache shows an error, not an empty catalogue',
-        () async {
-      final repo = _Catalog()..failWith = StateError('offline');
-      final cache = await _realCache(DateTime.now);
-      final cubit = CategoriesCubit(repository: repo, persistentCache: cache);
-      addTearDown(cubit.close);
+    test(
+      'shuffled numeric IDs are sorted numerically, including cache hits',
+      () async {
+        final cache = await _realCache(DateTime.now);
+        final shuffled = _Catalog()
+          ..categories = [
+            '10',
+            '2',
+            '5',
+            '1',
+            '3',
+          ].map((id) => _cat(id, 'Category $id')).toList();
+        final first = CategoriesCubit(
+          repository: shuffled,
+          persistentCache: cache,
+        );
+        await first.load();
+        expect(first.state.categories.map((c) => c.id), [
+          '1',
+          '2',
+          '3',
+          '5',
+          '10',
+        ]);
+        await first.close();
 
-      await cubit.load();
+        final offline = _Catalog()..failWith = StateError('offline');
+        final restored = CategoriesCubit(
+          repository: offline,
+          persistentCache: cache,
+        );
+        addTearDown(restored.close);
+        await restored.load();
+        expect(restored.state.categories.map((c) => c.id), [
+          '1',
+          '2',
+          '3',
+          '5',
+          '10',
+        ]);
+      },
+    );
 
-      expect(cubit.state.error, isNotNull);
-      expect(cubit.state.categories, isEmpty);
-      expect(cubit.state.isLoading, isFalse);
-    });
+    test(
+      'categories use creation time order, independent of labels and UUID',
+      () async {
+        final cache = await _realCache(DateTime.now);
+        final repo = _Catalog()
+          ..categories = [
+            _cat('a0000000', 'Second', createdAt: DateTime.utc(2026, 1, 2)),
+            _cat('b0000000', 'First', createdAt: DateTime.utc(2026, 1, 1)),
+          ];
+        final cubit = CategoriesCubit(repository: repo, persistentCache: cache);
+        addTearDown(cubit.close);
+        await cubit.load();
+        expect(cubit.state.categories.map((c) => c.label), ['First', 'Second']);
+      },
+    );
+
+    test(
+      'failed load with no cache shows an error, not an empty catalogue',
+      () async {
+        final repo = _Catalog()..failWith = StateError('offline');
+        final cache = await _realCache(DateTime.now);
+        final cubit = CategoriesCubit(repository: repo, persistentCache: cache);
+        addTearDown(cubit.close);
+
+        await cubit.load();
+
+        expect(cubit.state.error, isNotNull);
+        expect(cubit.state.categories, isEmpty);
+        expect(cubit.state.isLoading, isFalse);
+      },
+    );
 
     test('a failed refresh keeps the stored snapshot on screen', () async {
       final cache = await _realCache(DateTime.now);
@@ -97,7 +167,10 @@ void main() {
       await first.close();
 
       final offline = _Catalog()..failWith = StateError('offline');
-      final second = CategoriesCubit(repository: offline, persistentCache: cache);
+      final second = CategoriesCubit(
+        repository: offline,
+        persistentCache: cache,
+      );
       addTearDown(second.close);
       await second.load();
 
@@ -107,19 +180,21 @@ void main() {
   });
 
   group('branch and locale isolation', () {
-    test('switching branch loads that branch and never shows the other one',
-        () async {
-      final cache = await _realCache(DateTime.now);
-      final repo = _Catalog()..categories = [_cat('c1', 'Coffee')];
-      final cubit = CategoriesCubit(repository: repo, persistentCache: cache);
-      addTearDown(cubit.close);
+    test(
+      'switching branch loads that branch and never shows the other one',
+      () async {
+        final cache = await _realCache(DateTime.now);
+        final repo = _Catalog()..categories = [_cat('c1', 'Coffee')];
+        final cubit = CategoriesCubit(repository: repo, persistentCache: cache);
+        addTearDown(cubit.close);
 
-      await cubit.setBranch('branch-a');
-      await cubit.setBranch('branch-b');
+        await cubit.setBranch('branch-a');
+        await cubit.setBranch('branch-b');
 
-      expect(repo.productBranches, ['branch-a', 'branch-b']);
-      expect(cubit.branchId, 'branch-b');
-    });
+        expect(repo.productBranches, ['branch-a', 'branch-b']);
+        expect(cubit.branchId, 'branch-b');
+      },
+    );
 
     test('a snapshot stored for one branch is not read for another', () async {
       final cache = await _realCache(DateTime.now);
@@ -155,7 +230,7 @@ void main() {
       final scopeEn = '${AppLocale.instance.language.code}|base';
       final other = scopeEn == 'en|base' ? 'ar|base' : 'en|base';
       final hit = await cache.read<CategoriesSnapshot>(
-        name: 'categories',
+        name: 'categories_created_at_v2',
         scope: other,
         decode: CategoriesSnapshot.fromJson,
       );
@@ -180,7 +255,7 @@ void main() {
       await inFlight;
 
       final hit = await cache.read<CategoriesSnapshot>(
-        name: 'categories',
+        name: 'categories_created_at_v2',
         scope: '${AppLocale.instance.language.code}|base',
         decode: CategoriesSnapshot.fromJson,
       );
@@ -198,7 +273,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       final hit = await cache.read<CategoriesSnapshot>(
-        name: 'categories',
+        name: 'categories_created_at_v2',
         scope: '${AppLocale.instance.language.code}|base',
         decode: CategoriesSnapshot.fromJson,
       );

@@ -119,6 +119,54 @@ Deno.test("provider outage keeps a payment unknown and never starts another char
   });
 });
 
+Deno.test("a stale checkout missing from Moyasar is failed without finalizing an order", async () => {
+  let intentPatches = 0;
+  let issuePatches = 0;
+  let finalizerCalls = 0;
+  await withFixture(async (input, init) => {
+    const url = new URL(String(input));
+    if (url.hostname === "api.moyasar.com") {
+      return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
+    }
+    if (url.pathname === "/rest/v1/moyasar_checkout_intents") {
+      if (init?.method === "PATCH") {
+        intentPatches++;
+        return Response.json([{ payment_id: paymentId, status: "failed" }]);
+      }
+      return Response.json([{
+        payment_id: paymentId,
+        status: "pending",
+        order_id: null,
+        created_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+      }]);
+    }
+    if (url.pathname === "/rest/v1/payment_transactions") {
+      return Response.json([]);
+    }
+    if (url.pathname === "/rest/v1/moyasar_reconciliation_issues") {
+      if (init?.method === "PATCH") issuePatches++;
+      return new Response(null, { status: 204 });
+    }
+    if (url.pathname === "/rest/v1/rpc/finalize_moyasar_checkout") {
+      finalizerCalls++;
+      return Response.json({ order_id: "unexpected" });
+    }
+    throw new Error(`Unexpected fixture request: ${url}`);
+  }, async () => {
+    const result = await reconcileCandidate({
+      ...checkoutCandidate(),
+      status: "pending",
+    });
+    if (result !== "failed_unsubmitted" || intentPatches !== 1 ||
+        issuePatches !== 1 || finalizerCalls !== 0) {
+      throw new Error(
+        `Stale checkout result=${result}, intent=${intentPatches}, ` +
+          `issues=${issuePatches}, finalizers=${finalizerCalls}`,
+      );
+    }
+  });
+});
+
 Deno.test("an unmarked external refund is a discrepancy, not a confirmed claim", async () => {
   let completions = 0;
   await withFixture(async (input) => {

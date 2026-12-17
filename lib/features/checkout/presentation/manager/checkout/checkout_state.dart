@@ -53,6 +53,7 @@ class CheckoutState {
     this.couponRejection,
     this.isLoading = true,
     this.isPlacingOrder = false,
+    this.demoModeAuthorized = false,
     this.orderError,
     this.orderWarning,
     this.addressOutOfZone = false,
@@ -109,6 +110,10 @@ class CheckoutState {
   /// True while a `place_order` call is in flight, so the confirm button can
   /// show progress and cannot be double-submitted.
   final bool isPlacingOrder;
+
+  /// Server-derived authorization for the isolated demo workflows only.
+  /// Every demo write validates policy and ownership again on the server.
+  final bool demoModeAuthorized;
 
   /// Last placement failure. Never null together with a fresh [lastOrder]:
   /// success clears it before setting [lastOrder].
@@ -209,6 +214,7 @@ class CheckoutState {
     bool clearCouponError = false,
     bool? isLoading,
     bool? isPlacingOrder,
+    bool? demoModeAuthorized,
     AppCopy? orderError,
     bool clearOrderError = false,
     AppCopy? orderWarning,
@@ -256,6 +262,7 @@ class CheckoutState {
           : (couponRejection ?? this.couponRejection),
       isLoading: isLoading ?? this.isLoading,
       isPlacingOrder: isPlacingOrder ?? this.isPlacingOrder,
+      demoModeAuthorized: demoModeAuthorized ?? this.demoModeAuthorized,
       orderError: clearOrderError ? null : (orderError ?? this.orderError),
       orderWarning: clearOrderWarning
           ? null

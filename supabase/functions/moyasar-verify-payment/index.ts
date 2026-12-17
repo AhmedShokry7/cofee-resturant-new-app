@@ -2,6 +2,7 @@ import {
   amountInMinorUnits,
   getUserFromRequest,
   moyasarApiRequest,
+  MoyasarApiError,
   moyasarRequest,
   serviceFetch,
   userRpc,
@@ -61,6 +62,67 @@ export function paymentMatchesTransaction(
     String(payment?.currency ?? "").toUpperCase() === currency;
 }
 
+export const UNATTEMPTED_CHECKOUT_GRACE_MS = 5 * 60 * 1000;
+
+export function isExpiredUnsubmittedCheckoutIntent(
+  intent: unknown,
+  nowMs = Date.now(),
+): boolean {
+  if (!intent || typeof intent !== "object" || Array.isArray(intent)) return false;
+  const value = intent as Record<string, unknown>;
+  if (value.status !== "pending" || value.order_id != null) return false;
+  const createdAt = typeof value.created_at === "string"
+    ? Date.parse(value.created_at)
+    : Number.NaN;
+  return Number.isFinite(createdAt) && createdAt <= nowMs &&
+    nowMs - createdAt >= UNATTEMPTED_CHECKOUT_GRACE_MS;
+}
+
+/// Retires only an old, still-pending checkout reservation that the provider
+/// explicitly reports as missing. A timeout or any other provider error keeps
+/// the attempt unresolved. Existing transactions and linked orders also keep
+/// the attempt untouched.
+export async function expireUnsubmittedCheckoutIntent(
+  paymentId: string,
+  now = new Date(),
+): Promise<boolean> {
+  const encodedId = encodeURIComponent(paymentId);
+  const rows = await serviceFetch(
+    `/moyasar_checkout_intents?select=payment_id,status,created_at,order_id&payment_id=eq.${encodedId}&limit=1`,
+  );
+  const intent = Array.isArray(rows) ? rows[0] : null;
+  if (!isExpiredUnsubmittedCheckoutIntent(intent, now.getTime())) return false;
+
+  const transactions = await serviceFetch(
+    `/payment_transactions?select=id&provider=eq.moyasar&provider_reference=eq.${encodedId}&limit=1`,
+  );
+  if (!Array.isArray(transactions) || transactions.length !== 0) return false;
+
+  const timestamp = now.toISOString();
+  const updated = await serviceFetch(
+    `/moyasar_checkout_intents?payment_id=eq.${encodedId}&status=eq.pending&order_id=is.null`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        status: "failed",
+        updated_at: timestamp,
+        last_reconciled_at: timestamp,
+      }),
+    },
+  );
+  if (!Array.isArray(updated) || updated.length === 0) return false;
+
+  await serviceFetch(
+    `/moyasar_reconciliation_issues?payment_id=eq.${encodedId}&kind=eq.provider_unavailable&resolved_at=is.null`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ resolved_at: timestamp }),
+    },
+  );
+  return true;
+}
+
 export async function handleRequest(req: Request): Promise<Response> {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const user = await getUserFromRequest(req);
@@ -81,7 +143,7 @@ export async function handleRequest(req: Request): Promise<Response> {
   // prefer the intent, including after that transaction exists, so callers
   // receive the finalized order and can finish the UI flow.
   const intents = await serviceFetch(
-    `/moyasar_checkout_intents?select=payment_id,user_id,amount,currency_code,status,order_id&payment_id=eq.${
+    `/moyasar_checkout_intents?select=payment_id,user_id,amount,currency_code,status,order_id,created_at&payment_id=eq.${
       encodeURIComponent(paymentId)
     }&limit=1`,
   );
@@ -126,7 +188,25 @@ export async function handleRequest(req: Request): Promise<Response> {
   let payment: any;
   try {
     payment = await moyasarRequest(paymentId);
-  } catch {
+  } catch (error) {
+    if (error instanceof MoyasarApiError && error.status === 404 && intent) {
+      try {
+        if (await expireUnsubmittedCheckoutIntent(paymentId)) {
+          return json({
+            paymentId,
+            status: "failed",
+            verified: false,
+            orderPaymentStatus: "failed",
+            finalizedOrder: null,
+            savedCardStatus: "not_requested",
+            reason: "provider_payment_not_found",
+          });
+        }
+      } catch {
+        return json({ error: "Payment recovery unavailable" }, 503);
+      }
+      return json({ error: "Payment is not available yet" }, 503);
+    }
     return json({ error: "Payment verification unavailable" }, 502);
   }
   if (!paymentMatchesTransaction(payment, intent ?? tx, paymentId)) {

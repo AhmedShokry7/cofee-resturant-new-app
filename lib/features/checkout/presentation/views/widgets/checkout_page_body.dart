@@ -44,7 +44,8 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
       '${state.fulfillment.value}|'
       '${state.selectedDeliveryZone?.id ?? ''}|'
       '${state.selectedAddress?.id ?? ''}|'
-      '${state.appliedCoupon?.coupon.code ?? ''}';
+      '${state.appliedCoupon?.coupon.code ?? ''}|'
+      '${state.demoModeAuthorized}';
 
   @override
   void didChangeDependencies() {
@@ -119,76 +120,94 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
           );
         }
 
-        return ListView(
-          padding: AppLayout.pageBody,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    S.pickupBranch,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppFonts.semiBold16(context),
-                  ),
-                ),
-                const BranchSelector(),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            const _PickupSchedulePicker(),
-            SizedBox(height: AppSpacing.lg),
-            const Divider(),
-            SizedBox(height: AppSpacing.lg),
-            const DeliveryFulfillmentSection(),
-            const _DeliveryAddressSection(),
-            SizedBox(height: AppSpacing.lg),
-            Text(S.orderList, style: AppFonts.semiBold16(context)),
-            SizedBox(height: AppSpacing.md),
-            Column(
-              children: cart.items
-                  .map(
-                    (item) => OrderItemCard(
-                      product: item.product,
-                      quantity: item.quantity,
-                      note: item.note,
-                      unitPrice: item.unitPrice,
+        return BlocBuilder<CheckoutCubit, CheckoutState>(
+          buildWhen: (previous, current) =>
+              previous.demoModeAuthorized != current.demoModeAuthorized,
+          builder: (context, checkout) => ListView(
+            padding: AppLayout.pageBody,
+            children: [
+              if (checkout.demoModeAuthorized)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Text(
+                      S.demoModeNotice,
+                      style: AppFonts.medium14(context)
+                          .copyWith(color: AppColor.primaryColor),
                     ),
-                  )
-                  .toList(),
-            ),
-            SizedBox(height: AppSpacing.md),
-            const _CouponSection(),
-            SizedBox(height: AppSpacing.md),
-            if (modern)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(AppIcons.receipt, color: AppColor.primaryColor),
-                          SizedBox(width: AppSpacing.sm),
-                          Text(
-                            S.checkoutOrderSummary,
-                            style: AppFonts.semiBold16(context),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: AppSpacing.md),
-                      const Divider(),
-                      SizedBox(height: AppSpacing.sm),
-                      const _OrderSummary(),
-                    ],
                   ),
                 ),
-              )
-            else
-              const _OrderSummary(),
-          ],
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      S.pickupBranch,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.semiBold16(context),
+                    ),
+                  ),
+                  const BranchSelector(),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const _PickupSchedulePicker(),
+              SizedBox(height: AppSpacing.lg),
+              const Divider(),
+              SizedBox(height: AppSpacing.lg),
+              const DeliveryFulfillmentSection(),
+              const _DeliveryAddressSection(),
+              SizedBox(height: AppSpacing.lg),
+              Text(S.orderList, style: AppFonts.semiBold16(context)),
+              SizedBox(height: AppSpacing.md),
+              Column(
+                children: cart.items
+                    .map(
+                      (item) => OrderItemCard(
+                        product: item.product,
+                        quantity: item.quantity,
+                        note: item.note,
+                        unitPrice: item.unitPrice,
+                      ),
+                    )
+                    .toList(),
+              ),
+              SizedBox(height: AppSpacing.md),
+              const _CouponSection(),
+              SizedBox(height: AppSpacing.md),
+              if (modern)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              AppIcons.receipt,
+                              color: AppColor.primaryColor,
+                            ),
+                            SizedBox(width: AppSpacing.sm),
+                            Text(
+                              S.checkoutOrderSummary,
+                              style: AppFonts.semiBold16(context),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: AppSpacing.md),
+                        const Divider(),
+                        SizedBox(height: AppSpacing.sm),
+                        const _OrderSummary(),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                const _OrderSummary(),
+            ],
+          ),
         );
       },
     );
@@ -361,9 +380,8 @@ class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
                         label: Text(
                           S.pickupImmediate,
                           style: !showSlots
-                              ? AppFonts.semiBold14(
-                                  context,
-                                ).copyWith(color: AppColor.whiteColor)
+                              ? AppFonts.semiBold14(context)
+                                    .copyWith(color: AppColor.whiteColor)
                               : null,
                         ),
                         selected: !showSlots,

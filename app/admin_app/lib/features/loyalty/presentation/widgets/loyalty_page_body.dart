@@ -5,9 +5,11 @@ import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_overview.dart';
+import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_tier_threshold.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_directory.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_metrics_cards.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_program_card.dart';
+import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_tier_settings_card.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_directory_page_layout.dart';
@@ -23,6 +25,8 @@ class LoyaltyPageBody extends StatelessWidget {
     required this.canManage,
     required this.onAdd,
     required this.onEditRule,
+    required this.tierThresholds,
+    required this.onEditTiers,
     this.errorMessage,
     this.onRefresh,
   });
@@ -32,6 +36,8 @@ class LoyaltyPageBody extends StatelessWidget {
   final bool canManage;
   final VoidCallback onAdd;
   final VoidCallback onEditRule;
+  final List<AdminLoyaltyTierThreshold> tierThresholds;
+  final VoidCallback onEditTiers;
   final String? errorMessage;
   final VoidCallback? onRefresh;
 
@@ -68,6 +74,12 @@ class LoyaltyPageBody extends StatelessWidget {
               rule: overview.rule,
               canManage: canManage,
               onEdit: onEditRule,
+            ),
+            const SizedBox(height: AppSizes.px12),
+            LoyaltyTierSettingsCard(
+              tiers: tierThresholds,
+              canManage: canManage,
+              onEdit: onEditTiers,
             ),
             const SizedBox(height: AppSizes.px16),
           ];

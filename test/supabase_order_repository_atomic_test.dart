@@ -109,10 +109,12 @@ void main() {
         idempotencyKey: 'attempt-1',
         expectedTotal: 20,
         expectedCartRevision: 8,
+        paymentMethodCode: 'cash',
       );
 
       expect(method, 'place_order_with_quote');
       expect(params['p_expected_cart_revision'], 8);
+      expect(params['p_payment_method_code'], 'cash');
       expect(params.containsKey('p_scheduled_pickup_at'), isFalse);
     },
   );
@@ -168,6 +170,7 @@ void main() {
         idempotencyKey: 'attempt-edge-outage',
         expectedTotal: 20,
         expectedCartRevision: 8,
+        paymentMethodCode: 'cash',
       );
 
       expect(rpcCalls, 1);
@@ -211,6 +214,7 @@ void main() {
         idempotencyKey: 'attempt-rate-limited',
         expectedTotal: 20,
         expectedCartRevision: 8,
+        paymentMethodCode: 'cash',
       ),
       throwsStateError,
     );
@@ -249,11 +253,13 @@ void main() {
       idempotencyKey: 'attempt-2',
       expectedTotal: 20,
       expectedCartRevision: 8,
+      paymentMethodCode: 'cash',
       scheduledPickupAt: DateTime.utc(2027, 1, 2, 12),
     );
 
     expect(method, 'place_order_with_pickup_schedule');
     expect(params['p_expected_cart_revision'], 8);
+    expect(params['p_payment_method_code'], 'cash');
     expect(params['p_scheduled_pickup_at'], '2027-01-02T12:00:00.000Z');
   });
 }

@@ -1,5 +1,5 @@
--- Versioned application verification policy. This is a local candidate only;
--- hosted migration application remains separately unauthorized.
+-- Versioned application verification policy. Demo Mode is an audited,
+-- account-scoped exception that writes only isolated demo workflows.
 BEGIN;
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '30s';
@@ -22,10 +22,11 @@ VALUES (
     "services": {
       "online_payment": {"requires_authenticated_customer": true, "requires_verified_phone": false},
       "reservation": {"requires_authenticated_customer": true, "requires_valid_contact_phone": true, "requires_verified_phone": false},
-      "cash_on_delivery": {"requires_verified_phone": true, "abuse_controls": ["server_rate_limit", "order_value_limit", "address_velocity_limit", "account_age_check"]}
+      "cash_on_delivery": {"requires_authenticated_customer": true, "requires_verified_phone": true, "abuse_controls": ["server_rate_limit", "order_value_limit", "address_velocity_limit", "account_age_check"]}
     },
     "sensitive_operations": {"require_recent_reauthentication": true},
-    "phone_otp": {"available_only_when_provider_operational": true}
+    "phone_otp": {"available_only_when_provider_operational": true},
+    "demo": {"enabled": false, "authorized_customer_ids": []}
   }'::jsonb
 )
 ON CONFLICT (singleton) DO NOTHING;
@@ -43,15 +44,32 @@ AS $fn$
 DECLARE v_policy jsonb;
   v_mode text;
   v_version integer;
+  v_demo_enabled boolean;
+  v_demo_customer boolean := false;
 BEGIN
-  SELECT policy, mode, version INTO v_policy, v_mode, v_version FROM core.customer_verification_policy WHERE singleton;
+  SELECT policy, mode, version,
+         coalesce((policy#>>'{demo,enabled}')::boolean, false)
+    INTO v_policy, v_mode, v_version, v_demo_enabled
+    FROM core.customer_verification_policy WHERE singleton;
   IF v_policy IS NULL
      OR jsonb_typeof(v_policy) <> 'object'
      OR NOT (v_policy ? 'authentication' AND v_policy ? 'contact' AND v_policy ? 'services') THEN
     RAISE EXCEPTION 'customer verification policy unavailable' USING ERRCODE = '55000';
   END IF;
   IF p_service IS NULL THEN
-    RETURN jsonb_set(jsonb_set(v_policy, '{mode}', to_jsonb(v_mode), true), '{version}', to_jsonb(v_version), true);
+    IF auth.uid() IS NOT NULL THEN
+      v_demo_customer := identity.is_authorized_demo_customer(auth.uid());
+    END IF;
+    v_policy := jsonb_set(
+      jsonb_set(jsonb_set(v_policy, '{mode}', to_jsonb(v_mode), true),
+        '{version}', to_jsonb(v_version), true),
+      '{demo,authorized}', to_jsonb(v_demo_customer), true);
+    -- Never expose the allow-list to ordinary customer sessions.
+    IF NOT coalesce(identity.has_permission('settings.write'), false) THEN
+      v_policy := jsonb_set(v_policy, '{demo}',
+        (v_policy->'demo') - 'authorized_customer_ids', true);
+    END IF;
+    RETURN v_policy;
   END IF;
   IF NOT (v_policy->'services' ? p_service)
      OR jsonb_typeof(v_policy->'services'->p_service) <> 'object' THEN
@@ -63,6 +81,45 @@ $fn$;
 
 REVOKE ALL ON FUNCTION identity.customer_verification_policy(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION identity.customer_verification_policy(text) TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION identity.demo_mode_enabled()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT coalesce((policy#>>'{demo,enabled}')::boolean, false)
+    FROM core.customer_verification_policy
+   WHERE singleton
+$fn$;
+
+CREATE OR REPLACE FUNCTION identity.is_authorized_demo_customer(p_customer_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT p_customer_id IS NOT NULL
+     AND identity.demo_mode_enabled()
+     AND EXISTS (
+       SELECT 1 FROM identity.profiles p
+        WHERE p.id = p_customer_id
+          AND NOT EXISTS (
+            SELECT 1 FROM identity.staff_members s WHERE s.user_id = p_customer_id
+          )
+     )
+     AND EXISTS (
+       SELECT 1 FROM core.customer_verification_policy v
+        WHERE v.singleton
+          AND coalesce(v.policy#>'{demo,authorized_customer_ids}', '[]'::jsonb)
+              ? p_customer_id::text
+     )
+$fn$;
+
+REVOKE ALL ON FUNCTION identity.demo_mode_enabled() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION identity.is_authorized_demo_customer(uuid) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION identity.require_customer_verification_for_customer(p_service text, p_customer_id uuid, p_contact_phone text)
 RETURNS jsonb
@@ -197,6 +254,8 @@ SECURITY DEFINER
 SET search_path = ''
 AS $fn$
 DECLARE v_new_version integer;
+  v_demo_ids jsonb;
+  v_demo_id uuid;
 BEGIN
   IF auth.uid() IS NULL OR NOT identity.has_permission('settings.write') THEN
     RAISE EXCEPTION 'settings.write permission required' USING ERRCODE = '42501';
@@ -204,6 +263,10 @@ BEGIN
   IF p_mode NOT IN ('email_first','sms_enabled') OR jsonb_typeof(p_policy) <> 'object'
      OR nullif(btrim(p_reason),'') IS NULL OR length(p_reason) > 500 THEN
     RAISE EXCEPTION 'invalid verification policy update' USING ERRCODE = '22023';
+  END IF;
+  IF NOT (p_policy ? 'demo') THEN
+    p_policy := jsonb_set(p_policy, '{demo}',
+      '{"enabled":false,"authorized_customer_ids":[]}'::jsonb, true);
   END IF;
   IF NOT (p_policy ? 'authentication' AND p_policy ? 'contact' AND p_policy ? 'services')
      OR NOT (p_policy->'services' ? 'online_payment'
@@ -237,6 +300,29 @@ BEGIN
   IF p_policy#>'{services,cash_on_delivery,requires_verified_phone}' IS DISTINCT FROM 'true'::jsonb THEN
     RAISE EXCEPTION 'COD verified-phone protection cannot be disabled' USING ERRCODE='22023';
   END IF;
+  IF jsonb_typeof(p_policy->'demo') <> 'object'
+     OR p_policy#>'{demo,enabled}' IS NULL
+     OR p_policy#>'{demo,enabled}' NOT IN ('true'::jsonb, 'false'::jsonb) THEN
+    RAISE EXCEPTION 'invalid demo mode policy' USING ERRCODE='22023';
+  END IF;
+  IF jsonb_typeof(p_policy#>'{demo,authorized_customer_ids}') <> 'array' THEN
+    RAISE EXCEPTION 'invalid demo customer allow-list' USING ERRCODE='22023';
+  END IF;
+  IF jsonb_array_length(p_policy#>'{demo,authorized_customer_ids}') > 25 THEN
+    RAISE EXCEPTION 'invalid demo mode policy' USING ERRCODE='22023';
+  END IF;
+  v_demo_ids := p_policy#>'{demo,authorized_customer_ids}';
+  IF (p_policy#>>'{demo,enabled}')::boolean AND jsonb_array_length(v_demo_ids) = 0 THEN
+    RAISE EXCEPTION 'demo mode requires at least one authorized customer' USING ERRCODE='22023';
+  END IF;
+  FOR v_demo_id IN
+    SELECT value::uuid FROM jsonb_array_elements_text(v_demo_ids) AS ids(value)
+  LOOP
+    IF NOT EXISTS (SELECT 1 FROM identity.profiles p WHERE p.id = v_demo_id)
+       OR EXISTS (SELECT 1 FROM identity.staff_members s WHERE s.user_id = v_demo_id) THEN
+      RAISE EXCEPTION 'demo mode account must be an existing customer' USING ERRCODE='22023';
+    END IF;
+  END LOOP;
   UPDATE core.customer_verification_policy
      SET version = version + 1, mode = p_mode, policy = p_policy,
          updated_at = now(), updated_by = auth.uid()
@@ -246,8 +332,11 @@ BEGIN
     RAISE EXCEPTION 'verification policy version conflict' USING ERRCODE = '40001';
   END IF;
   PERFORM identity.audit('settings.customer_verification_policy.update',
-    'customer_verification_policy', NULL,
-    jsonb_build_object('version', v_new_version, 'mode', p_mode, 'reason', btrim(p_reason)));
+    'customer_verification_policy', NULL, NULL,
+    jsonb_build_object('version', v_new_version, 'mode', p_mode,
+      'demo_enabled', (p_policy#>>'{demo,enabled}')::boolean,
+      'demo_customer_count', jsonb_array_length(v_demo_ids),
+      'reason', btrim(p_reason)), NULL);
   RETURN v_new_version;
 END;
 $fn$;

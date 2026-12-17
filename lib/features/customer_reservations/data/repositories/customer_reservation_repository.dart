@@ -6,6 +6,8 @@ import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/features/customer_reservations/data/model/customer_reservation.dart';
 import 'package:new_coffee/features/customer_reservations/data/model/customer_event_request.dart';
+import 'package:new_coffee/features/auth/data/repositories/demo_mode_repository.dart';
+import 'package:new_coffee/shared/utils/idempotency_key.dart';
 
 class CustomerReservationRepository {
   CustomerReservationRepository({SupabaseClient? client})
@@ -26,7 +28,7 @@ class CustomerReservationRepository {
         .toList();
   }
 
-  Future<void> create({
+  Future<bool> create({
     required String branchId,
     required DateTime reservedFor,
     DateTime? requestedEndAt,
@@ -51,6 +53,23 @@ class CustomerReservationRepository {
         'invalid phone number',
       );
     }
+    final demoMode = DemoModeRepository(client: _client);
+    if (await demoMode.isCurrentCustomerAuthorized()) {
+      await demoMode.createWorkflow(
+        workflowType: 'reservation',
+        idempotencyKey: IdempotencyKey.create(),
+        payload: {
+          'branch_id': branchId,
+          'reserved_for': reservedFor.toUtc().toIso8601String(),
+          'duration_minutes': ?durationMinutes,
+          'party_size': partySize,
+          'contact_phone': normalizedPhone,
+          'reservation_type': reservationType,
+          'table_id': tableId,
+        },
+      );
+      return true;
+    }
     await _db.rpc(
       'create_customer_reservation',
       params: {
@@ -66,6 +85,7 @@ class CustomerReservationRepository {
         },
       },
     );
+    return false;
   }
 
   Future<void> cancel(String id) async {
@@ -89,7 +109,7 @@ class CustomerReservationRepository {
         .toList();
   }
 
-  Future<void> createEventRequest({
+  Future<bool> createEventRequest({
     required String branchId,
     required String occasionType,
     String? occasionName,
@@ -110,6 +130,31 @@ class CustomerReservationRepository {
         'contactPhone',
         'invalid phone number',
       );
+    }
+    final demoMode = DemoModeRepository(client: _client);
+    if (await demoMode.isCurrentCustomerAuthorized()) {
+      await demoMode.createWorkflow(
+        workflowType: 'event',
+        idempotencyKey: IdempotencyKey.create(),
+        payload: {
+          'branch_id': branchId,
+          'contact_phone': normalizedPhone,
+          'occasion_type': occasionType,
+          if (occasionName != null && occasionName.trim().isNotEmpty)
+            'occasion_name': occasionName.trim(),
+          'preferred_start_at': startAt.toUtc().toIso8601String(),
+          'preferred_end_at': endAt.toUtc().toIso8601String(),
+          'guest_count': guestCount,
+          'requested_space_type': spaceType,
+          'reminder_minutes': reminderMinutes,
+          if (services != null && services.trim().isNotEmpty)
+            'requested_services': services.trim(),
+          if (note != null && note.trim().isNotEmpty)
+            'customer_note': note.trim(),
+          'estimated_budget': ?estimatedBudget,
+        },
+      );
+      return true;
     }
     await _db.rpc(
       'create_my_customer_event_request',
@@ -133,6 +178,7 @@ class CustomerReservationRepository {
         },
       },
     );
+    return false;
   }
 
   Future<List<CustomerEventRequest>> listMyUpcomingEventReminders() async {

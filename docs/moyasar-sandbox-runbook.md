@@ -26,14 +26,26 @@ USE_MOYASAR=true
 MOYASAR_PUBLISHABLE_KEY=pk_test_...
 ```
 
-The local Flutter config generator only passes a `pk_test_` key to the app
-when `USE_MOYASAR=true`. Keep the existing Supabase URL and publishable key in
-the same `.env` file. The regular Tap integration remains selected when
-`USE_MOYASAR=false` or the variable is unset.
+The VS Code F5 task and `tools/run_flutter.ps1` read these values from `.env`.
+Plain `flutter run` and `flutter build` commands do not read `.env` or the
+generated dart-define file, so the app now defaults those builds to the bundled
+public Moyasar **Sandbox** key with Card and Mada enabled. Explicit build
+defines override those safe defaults. No bare development build can fall back
+to a live key; production releases must use `tools/build_apk.ps1` with a
+separate `.env.production`, which validates the live configuration.
+
+Plain Flutter development builds include STC Pay with the Sandbox Card and
+Mada defaults, matching the local `.env` configuration. The Supabase Edge
+Function still enforces its server allowlist and merchant-eligibility setting;
+client availability alone cannot bypass those controls. The function's
+`MOYASAR_MODE` and test secret must match the client Sandbox environment for
+checkout to proceed. Cash on Delivery does not depend on Moyasar. The regular
+Tap integration remains selected when an explicit build config sets
+`USE_MOYASAR=false`.
 
 ## Try a payment
 
-Run the app with its usual **new_cofee (Supabase)** launch profile, create a
+Run the app with the default **new_cofee (Customer)** launch profile, create a
 normal development order, choose an online card method, and use one of the
 current Moyasar sandbox cards from the [official test-card guide](https://docs.moyasar.com/guides/card-payments/test-cards).
 The SDK handles the card form and 3-D Secure step. The app accepts success only

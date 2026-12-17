@@ -2,18 +2,33 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Permissions are requested after the customer chooses the related feature,
-/// never merely by opening Welcome or sign-in.
+/// A new installation is asked once, before its first Welcome screen.
 void main() {
-  test('Welcome and sign-in do not show OS permission prompts on entry', () {
-    for (final path in [
-      'lib/features/welcome/presentation/views/welcome_view.dart',
-      'lib/features/auth/presentation/views/auth_page.dart',
-    ]) {
-      final source = File(path).readAsStringSync();
-      expect(source, isNot(contains('requestOnFirstLaunch')));
-      expect(source, isNot(contains('requestPermissionOnFirstLaunch')));
-    }
+  test('first-run prompts are awaited before navigating to Welcome', () {
+    final splash = File(
+      'lib/features/splash/presentation/views/splash_view.dart',
+    ).readAsStringSync();
+    final permissionCall = splash.indexOf(
+      'await requestFirstLaunchPermissions()',
+    );
+    final navigation = splash.indexOf(
+      'Navigator.of(context).pushReplacementNamed(widget.targetRoute)',
+    );
+    expect(permissionCall, greaterThanOrEqualTo(0));
+    expect(navigation, greaterThan(permissionCall));
+    expect(splash, contains('widget.targetRoute == WelcomePage.routeName'));
+
+    final bootstrap = File('lib/core/startup/app_bootstrap.dart')
+        .readAsStringSync();
+    expect(bootstrap, contains("'first_launch_permissions_requested'"));
+    expect(
+      bootstrap,
+      contains('LocationPermissionService.requestForUserIntent()'),
+    );
+    expect(
+      bootstrap,
+      contains('FirebaseMessaging.instance.requestPermission()'),
+    );
   });
 
   test(
@@ -48,11 +63,10 @@ void main() {
     },
   );
 
-  test('push permission remains on the in-app settings action', () {
+  test('in-app push settings keep their explicit permission request', () {
     final source = File(
       'lib/features/notifications/data/services/push_service.dart',
     ).readAsStringSync();
-    expect(source, isNot(contains('requestPermissionOnFirstLaunch')));
     final actionStart = source.indexOf('static Future<bool> setEnabled(');
     expect(actionStart, greaterThanOrEqualTo(0));
     expect(

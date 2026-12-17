@@ -31,6 +31,9 @@ class RecordingCartRepository implements CartRepository {
 
   String Function()? identityOf;
 
+  /// Simulates the server replacing/resetting an active cart after checkout.
+  void setServerRevisionForTesting(int revision) => _revision = revision;
+
   void release() {
     for (final gate in _gates) {
       if (!gate.isCompleted) gate.complete();

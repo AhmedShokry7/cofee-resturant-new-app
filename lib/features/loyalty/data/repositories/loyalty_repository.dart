@@ -5,6 +5,7 @@ import 'package:new_coffee/core/data/db_values.dart';
 import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/loyalty/data/model/loyalty_transaction.dart';
+import 'package:new_coffee/features/loyalty/data/model/loyalty_tier_threshold.dart';
 import 'package:new_coffee/features/loyalty/data/model/reward_model.dart';
 import 'package:new_coffee/features/menu/data/repositories/batch_product_repository.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
@@ -27,11 +28,13 @@ class LoyaltyCatalog {
   const LoyaltyCatalog({
     this.rules = const [],
     this.rewards = const [],
+    this.tiers = const [],
     this.currencyCode = AppConstant.defaultCurrencyCode,
   });
 
   final List<LoyaltyRule> rules;
   final List<RewardModel> rewards;
+  final List<LoyaltyTierThreshold> tiers;
   final String currencyCode;
 
   /// Active rule with the latest validity wins, matching `place_order()`.
@@ -112,10 +115,12 @@ class LoyaltyRepositoryImpl
           .eq('is_active', true)
           .order('points_cost', ascending: true),
       client.from('brand').select('currency_code').limit(1),
+      client.from('loyalty_tier_thresholds').select().order('sort_order'),
     ]);
     final ruleRows = (results[0] as List).cast<Map<String, dynamic>>();
     final rewardRows = (results[1] as List).cast<Map<String, dynamic>>();
     final brandRows = (results[2] as List).cast<Map<String, dynamic>>();
+    final tierRows = (results[3] as List).cast<Map<String, dynamic>>();
 
     final productIds = rewardRows
         .where(
@@ -145,6 +150,9 @@ class LoyaltyRepositoryImpl
     return LoyaltyCatalog(
       rules: _earnRulesFrom(ruleRows),
       rewards: rewards,
+      tiers: [
+        for (final row in tierRows) LoyaltyTierThreshold.fromDatabase(row),
+      ],
       currencyCode: brandRows.isEmpty
           ? AppConstant.defaultCurrencyCode
           : Db.text(

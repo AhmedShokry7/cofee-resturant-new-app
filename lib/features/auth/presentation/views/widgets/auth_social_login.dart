@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart'
+    show AppleLogoPainter;
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/config/app_config.dart';
@@ -9,8 +11,7 @@ import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.da
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/auth/presentation/views/phone_auth_page.dart';
 
-/// The divided "or sign in with" block: Google and phone side by side. Used by
-/// both the sign-in and the sign-up pages so they stay identical.
+/// The sign-in provider choices shared by sign-in and sign-up.
 class AuthSocialLogin extends StatelessWidget {
   const AuthSocialLogin({super.key, this.label, this.isLoading = false});
 
@@ -46,20 +47,43 @@ class AuthSocialLogin extends StatelessWidget {
                 onTap: () => context.read<AuthCubit>().signInWithGoogle(),
               ),
             ),
-            if (AppConfig.phoneOtpEnabled) ...[
-              SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: _ChoiceTile(
-                  imageAsset: 'assets/icons/phone.png',
-                  label: S.continueWithPhone,
-                  isLoading: isLoading,
-                  onTap: () =>
-                      Navigator.of(context).pushNamed(PhoneAuthPage.routeName),
+            SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: _ChoiceTile(
+                leading: CustomPaint(
+                  size: Size(AppSizes.px26, AppSizes.px26),
+                  painter: AppleLogoPainter(color: AppColor.greyColor),
                 ),
+                label: S.continueWithApple,
+                isLoading: isLoading,
+                onTap: () => context.read<AuthCubit>().signInWithApple(),
               ),
-            ],
+            ),
           ],
         ),
+        SizedBox(height: AppSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: _ChoiceTile(
+                imageAsset: 'assets/icons/phone.png',
+                label: S.continueWithPhone,
+                isLoading: isLoading,
+                onTap: () =>
+                    Navigator.of(context).pushNamed(PhoneAuthPage.routeName),
+              ),
+            ),
+          ],
+        ),
+        if (!AppConfig.phoneOtpEnabled) ...[
+          SizedBox(height: AppSpacing.xs / 2),
+          Text(
+            S.authPhoneOtpUnavailable,
+            textAlign: TextAlign.center,
+            style: AppFonts.regular14(context)
+                .copyWith(color: AppColor.greyColor, fontSize: 12),
+          ),
+        ],
       ],
     );
   }
@@ -71,18 +95,22 @@ class _ChoiceTile extends StatelessWidget {
   const _ChoiceTile({
     this.icon,
     this.imageAsset,
+    this.leading,
     required this.label,
     required this.onTap,
     this.isLoading = false,
   }) : assert(
-         (icon == null) != (imageAsset == null),
-         'pass exactly one of icon or imageAsset',
+         (icon != null && imageAsset == null && leading == null) ||
+             (icon == null && imageAsset != null && leading == null) ||
+             (icon == null && imageAsset == null && leading != null),
+         'pass exactly one of icon, imageAsset, or leading',
        );
 
   final IconData? icon;
 
   /// صورة أصلية تُعرض بنفس مقاس الأيقونة تمامًا بدل الغليف.
   final String? imageAsset;
+  final Widget? leading;
   final String label;
   final VoidCallback onTap;
   final bool isLoading;
@@ -113,7 +141,9 @@ class _ChoiceTile extends StatelessWidget {
               children: [
                 // الصورة الأصلية بنفس مقاس الأيقونة تمامًا (26×26)،
                 // وبـ contain لتبقى نسبتها الطبيعية بلا تمديد.
-                if (imageAsset != null)
+                if (leading != null)
+                  leading!
+                else if (imageAsset != null)
                   Image.asset(
                     imageAsset!,
                     width: AppSizes.px26,

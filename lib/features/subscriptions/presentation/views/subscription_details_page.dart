@@ -7,6 +7,7 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
+import 'package:new_coffee/features/branch/data/model/branch_model.dart';
 import 'package:new_coffee/features/payment/presentation/views/card_payment_page.dart';
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_usage.dart';
@@ -75,6 +76,19 @@ class _SubscriptionDetailsView extends StatefulWidget {
 
 class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView> {
   late bool _showDetails = widget.initiallyShowingDetails;
+  final _preorderRepository = const SubscriptionPreorderRepository();
+  String? _eligibleBranchesForSubscriptionId;
+  Future<List<Branch>>? _eligibleBranches;
+
+  Future<List<Branch>> _loadEligibleBranches(String subscriptionId) {
+    if (_eligibleBranchesForSubscriptionId != subscriptionId) {
+      _eligibleBranchesForSubscriptionId = subscriptionId;
+      _eligibleBranches = _preorderRepository.eligibleBranches(subscriptionId);
+    }
+    return _eligibleBranches ??= _preorderRepository.eligibleBranches(
+      subscriptionId,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -159,6 +173,7 @@ class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView> {
             subscription: subscription,
             state: state,
             cubit: context.read<SubscriptionCubit>(),
+            eligibleBranches: _loadEligibleBranches(subscription.id),
           );
         },
       ),
@@ -276,11 +291,13 @@ class _SubscriptionBody extends StatelessWidget {
     required this.subscription,
     required this.state,
     required this.cubit,
+    required this.eligibleBranches,
   });
 
   final CustomerSubscription subscription;
   final SubscriptionState state;
   final SubscriptionCubit cubit;
+  final Future<List<Branch>> eligibleBranches;
 
   @override
   Widget build(BuildContext context) {
@@ -301,9 +318,7 @@ class _SubscriptionBody extends StatelessWidget {
             child: Text(S.redeemAtBranch),
           ),
           FutureBuilder(
-            future: const SubscriptionPreorderRepository().eligibleBranches(
-              subscription.id,
-            ),
+            future: eligibleBranches,
             builder: (context, snapshot) =>
                 snapshot.hasData && snapshot.data!.isNotEmpty
                 ? Column(

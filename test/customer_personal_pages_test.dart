@@ -129,14 +129,19 @@ void main() {
 
       await tester.pumpWidget(const MaterialApp(home: EventRequestFormPage()));
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(ListView), const Offset(0, -900));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('إرسال طلب المناسبة'));
+      await tester.enterText(find.byType(TextField).at(0), '0501234567');
+      await tester.scrollUntilVisible(
+        find.text(S.eventFormSendRequest),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text(S.eventFormSendRequest));
       await tester.pumpAndSettle();
 
       expect(payload, isNotNull);
       final request = payload!['p_payload'] as Map<String, dynamic>;
       expect(request['branch_id'], 'branch-1');
+      expect(request['contact_phone'], '+966501234567');
       expect(request['occasion_type'], 'birthday');
       expect(request['requested_space_type'], 'any');
       expect(request['guest_count'], 10);
@@ -193,6 +198,7 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: ReservationFormPage()));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '0501234567');
 
     final dropdowns = tester
         .widgetList<DropdownButtonFormField<String>>(
@@ -221,5 +227,6 @@ void main() {
     final payload = bodies.single['p_payload'] as Map<String, dynamic>;
     expect(payload['reservation_type'], 'room');
     expect(payload['table_id'], 'room-1');
+    expect(payload['contact_phone'], '+966501234567');
   });
 }

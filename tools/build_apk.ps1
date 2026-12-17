@@ -11,7 +11,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
-& (Join-Path $PSScriptRoot 'prepare_flutter_config.ps1') -ProjectRoot $projectRoot
+$environment = if ($DebugBuild) { 'development' } else { 'production' }
+$configFileName = if ($DebugBuild) { '.env.flutter.json' } else { '.env.production.flutter.json' }
+foreach ($argument in $FlutterArgs) {
+  if ($argument -match '^--dart-define(?:-from-file)?(?:=|$)') {
+    throw 'Do not override Flutter compile-time environment values. Use the matching environment file selected by this build script.'
+  }
+}
+& (Join-Path $PSScriptRoot 'prepare_flutter_config.ps1') -ProjectRoot $projectRoot -Environment $environment
 Push-Location $projectRoot
 try {
   $buildType = if ($DebugBuild) { '--debug' } else { '--release' }
@@ -22,7 +29,7 @@ try {
   $previous = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
   $typeArgs = @($buildType)
-  & flutter build apk $typeArgs --dart-define-from-file=.env.flutter.json @FlutterArgs
+  & flutter build apk $typeArgs "--dart-define-from-file=$configFileName" @FlutterArgs
   $buildExitCode = $LASTEXITCODE
   $ErrorActionPreference = $previous
   exit $buildExitCode

@@ -50,7 +50,8 @@ class CategoriesCubit extends Cubit<CategoriesState> {
   final PersistentCatalogueCache _persistentCache;
   final BranchCubitBinding _branchBinding = BranchCubitBinding();
 
-  static const String _cacheName = 'categories';
+  // Versioned because older snapshots did not persist creation timestamps.
+  static const String _cacheName = 'categories_created_at_v2';
 
   void ensureLoaded() {
     if (_loadStarted) return;
@@ -114,11 +115,7 @@ class CategoriesCubit extends Cubit<CategoriesState> {
         _repository.getBundles(branchId: requestedBranchId),
       ]);
       final categories = (results[0] as List<CategoryModel>).toList()
-        ..sort((a, b) {
-          final byOrder = a.sortOrder.compareTo(b.sortOrder);
-          if (byOrder != 0) return byOrder;
-          return (a.id ?? '').compareTo(b.id ?? '');
-        });
+        ..sort(compareCategoriesByCreatedAt);
       final snapshot = CategoriesSnapshot(
         categories: categories,
         products: results[1] as List<ProductModel>,
@@ -164,7 +161,8 @@ class CategoriesCubit extends Cubit<CategoriesState> {
     // `index.clamp(0, categories.length - 1)`, which throws when the list is
     // empty, and kept rendering a stale tab if the backend returned fewer
     // categories than the hard-coded list had.
-    final categories = snapshot.categories;
+    final categories = snapshot.categories.toList()
+      ..sort(compareCategoriesByCreatedAt);
     final maxIndex = categories.isEmpty ? 0 : categories.length - 1;
     emit(
       state.copyWith(

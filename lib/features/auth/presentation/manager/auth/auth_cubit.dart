@@ -21,6 +21,29 @@ class AuthCubit extends Cubit<AuthState> {
   /// The markers that decide where the next launch starts.
   final SessionRepository session;
 
+  /// Resolves a Supabase session restored after an external OAuth callback.
+  ///
+  /// On web the provider returns by reloading the application, so the future
+  /// that launched OAuth no longer exists. The persisted Auth session is the
+  /// proof; the repository still classifies the canonical UUID as a customer
+  /// before this cubit emits success. A failed or unknown profile stays on the
+  /// auth screen rather than granting customer navigation.
+  Future<void> restoreCurrentSession() async {
+    if (state is! AuthInitial) return;
+    try {
+      final user = await _repository.currentUser();
+      if (user == null || isClosed || state is! AuthInitial) return;
+      await _recordAuthenticatedSession();
+      if (isClosed || state is! AuthInitial) return;
+      emit(AuthSuccess(user));
+    } catch (error) {
+      AuthDiagnostics.recordFailure(
+        operation: 'auth_session_restore',
+        error: error,
+      );
+    }
+  }
+
   Future<void> signIn({required String email, required String password}) async {
     if (state is AuthLoading) return;
     await _authenticate(
@@ -71,7 +94,10 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> signInWithFacebook() =>
       _authenticate(_repository.signInWithFacebook);
 
-  Future<void> signInWithApple() => _authenticate(_repository.signInWithApple);
+  Future<void> signInWithApple() => _authenticate(
+    _repository.signInWithApple,
+    cancelToken: 'apple_sign_in_canceled',
+  );
 
   /// The customer chose to browse without an account.
   ///
@@ -294,6 +320,11 @@ class AuthCubit extends Cubit<AuthState> {
     }
     if (lower.contains('google_no_account_on_device')) {
       return AppCopy.authGoogleNoAccount;
+    }
+    if (lower.contains('apple_sign_in_unavailable') ||
+        lower.contains('apple_sign_in_missing_token') ||
+        lower.contains('apple_sign_in_incomplete')) {
+      return AppCopy.authAppleUnavailable;
     }
     // The Supabase dashboard has the provider switched off, or the token was
     // minted by a Google client the project does not know. Either way the

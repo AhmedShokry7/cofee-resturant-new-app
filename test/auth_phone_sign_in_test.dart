@@ -558,7 +558,7 @@ void main() {
             home: Scaffold(
               body: BlocProvider(
                 create: (context) => PhoneAuthCubit(repository),
-                child: const PhoneAuthPageBody(),
+                child: const PhoneAuthPageBody(enabled: true),
               ),
             ),
           ),

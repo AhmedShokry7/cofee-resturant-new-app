@@ -6,27 +6,24 @@
 \set ON_ERROR_STOP on
 begin;
 
-insert into auth.users (id, email, phone, phone_confirmed_at)
+insert into auth.users (id, email, email_confirmed_at)
 values (
   '8f900000-0000-4000-8000-000000000001',
   'moyasar-finalize@test.local',
-  '+966500000901',
   now()
 );
 
-insert into identity.profiles (id, full_name, email, phone, phone_verified_at)
+insert into identity.profiles (id, full_name, email, contact_phone)
 values (
   '8f900000-0000-4000-8000-000000000001',
   'Moyasar Finalize Test',
   'moyasar-finalize@test.local',
-  '+966500000901',
-  now()
+  '+966500000901'
 )
 on conflict (id) do update
 set full_name = excluded.full_name,
     email = excluded.email,
-    phone = excluded.phone,
-    phone_verified_at = excluded.phone_verified_at;
+    contact_phone = excluded.contact_phone;
 
 insert into core.branches (
   id, brand_id, code, name_ar, name_en, address, is_active, settings
@@ -77,7 +74,17 @@ declare
   v_retry jsonb;
   v_checkout_payload jsonb;
   v_reservation jsonb;
+  v_new_reservation jsonb;
   v_order_id uuid;
+  v_previous_cart_id uuid;
+  v_new_cart_id uuid;
+  v_cash_method_id uuid;
+  v_cod_order record;
+  v_notification_count integer;
+  v_points_balance integer;
+  v_lifetime_points integer;
+  v_ledger_balance integer;
+  v_ledger_lifetime integer;
   v_payment_id uuid := '8f900000-0000-4000-8000-000000000005';
   v_revision bigint;
 begin
@@ -179,6 +186,29 @@ begin
   end if;
   v_order_id := (v_first->>'order_id')::uuid;
 
+  -- The first award must not be counted once during account creation and a
+  -- second time during the normal balance update.
+  select o.loyalty_points_earned into strict v_ledger_balance
+    from orders.orders o where o.id = v_order_id;
+  select points_balance, lifetime_points
+    into strict v_points_balance, v_lifetime_points
+    from loyalty.loyalty_accounts
+   where user_id = '8f900000-0000-4000-8000-000000000001';
+  if v_points_balance <> v_ledger_balance or v_lifetime_points <> v_ledger_balance then
+    raise exception 'FAIL: first loyalty award was doubled or diverged from the order';
+  end if;
+  if not exists (
+    select 1 from loyalty.loyalty_transactions lt
+     where lt.user_id = '8f900000-0000-4000-8000-000000000001'
+       and lt.reason = 'earn_order'
+       and lt.reference_type = 'order'
+       and lt.reference_id = v_order_id
+       and lt.points = v_ledger_balance
+       and lt.balance_after = v_ledger_balance
+  ) then
+    raise exception 'FAIL: first award ledger does not match the account balance';
+  end if;
+
   if (select count(*) from orders.orders
        where user_id = '8f900000-0000-4000-8000-000000000001'
          and idempotency_key = 'moyasar-finalize-contract-1') <> 1 then
@@ -200,12 +230,14 @@ begin
     raise exception 'FAIL: payment intent is not finalized against the returned order';
   end if;
   if not exists (
-    select 1 from orders.orders
-     where id = v_order_id and payment_status = 'paid'
-       and grand_total = v_quote.grand_total
+    select 1 from orders.orders o
+      join public.payment_methods pm on pm.id=o.payment_method_id
+     where o.id = v_order_id and o.payment_status = 'paid'
+       and o.grand_total = v_quote.grand_total and pm.code='card'
   ) then
-    raise exception 'FAIL: finalized order is not paid at the quoted total';
+    raise exception 'FAIL: finalized card order lost its selected method or paid total';
   end if;
+
   if not exists (
     select 1 from payments.moyasar_order_refund_snapshots s
       join payments.payment_transactions t on t.id=s.transaction_id
@@ -232,29 +264,168 @@ begin
     raise exception 'FAIL: finalization lost the snapshot or the customer''s newer cart';
   end if;
 
+  -- A new cart can restart at a revision that was already finalized on an
+  -- earlier cart. Revisions only deduplicate retries within the same cart.
+  select (checkout_snapshot->>'cart_id')::uuid into strict v_previous_cart_id
+    from public.moyasar_checkout_intents where payment_id = v_payment_id;
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  select id into strict v_new_cart_id from orders.carts
+   where user_id='8f900000-0000-4000-8000-000000000001'
+     and branch_id='8f900000-0000-4000-8000-000000000002'
+     and status='active';
+  update orders.carts set status='converted'
+   where id=v_new_cart_id and status='active';
+  if not found then
+    raise exception 'FAIL: expected the mutable post-checkout cart to remain active';
+  end if;
+  v_new_cart_id := orders.replace_customer_cart(
+    '8f900000-0000-4000-8000-000000000002',v_lines
+  );
+  update orders.carts set revision=v_revision where id=v_new_cart_id;
+  if not exists (select 1 from orders.carts
+    where id=v_new_cart_id and status='active' and revision=v_revision) then
+    raise exception 'FAIL: replacement cart did not reuse the intended revision';
+  end if;
+  perform set_config('request.jwt.claim.role','service_role',true);
   execute 'set local role service_role';
-  insert into public.moyasar_checkout_intents (
-    payment_id,user_id,checkout_payload,checkout_key,amount,currency_code,status
-  ) values (
-    '8f900000-0000-4000-8000-000000000006',
+  v_checkout_payload := jsonb_build_object(
+    'branch_id', '8f900000-0000-4000-8000-000000000002',
+    'lines', v_lines,
+    'cart_revision',v_revision,
+    'idempotency_key', 'moyasar-finalize-contract-2',
+    'fulfillment_type', 'pickup',
+    'payment_method_code', 'card'
+  );
+  v_new_reservation := public.reserve_moyasar_checkout_intent(
     '8f900000-0000-4000-8000-000000000001',
-    jsonb_build_object('branch_id','8f900000-0000-4000-8000-000000000002'),
-    'moyasar-legacy-no-snapshot',v_quote.grand_total,v_quote.currency_code,'captured'
+    '8f900000-0000-4000-8000-000000000007',
+    'moyasar-finalize-contract-2',v_checkout_payload,
+    v_quote.grand_total,v_quote.currency_code
   );
   execute 'reset role';
-  begin
-    perform public.finalize_moyasar_checkout(
-      '8f900000-0000-4000-8000-000000000006', null
-    );
-    raise exception 'FAIL: legacy attempt without a snapshot was finalized';
-  exception when check_violation then
-    if sqlerrm not like '%manual review required%' then raise; end if;
-  end;
-  if not exists (select 1 from public.moyasar_checkout_intents
-    where payment_id='8f900000-0000-4000-8000-000000000006'
-      and status='captured' and checkout_snapshot is null) then
-    raise exception 'FAIL: unresolved historical payment was not preserved';
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  if v_new_reservation->>'same_checkout' <> 'true'
+     or v_new_reservation->>'reused' <> 'false'
+     or v_new_reservation->>'payment_id' <>
+        '8f900000-0000-4000-8000-000000000007'
+     or not exists (select 1 from public.moyasar_checkout_intents
+       where payment_id='8f900000-0000-4000-8000-000000000007'
+         and checkout_snapshot->>'cart_id'=v_new_cart_id::text) then
+    raise exception 'FAIL: a fresh cart was mistaken for a duplicate revision';
   end if;
+
+  -- Reservation validation may refresh the fixture cart. Use its exact live
+  -- revision when exercising the separate COD order mutation below.
+  select revision into strict v_revision from orders.carts
+   where id=v_new_cart_id and status='active';
+
+  -- The current app's COD RPC must persist the selected payment method while
+  -- keeping the order unpaid. This contract runs inside the surrounding
+  -- rollback-only test transaction.
+  select id into strict v_cash_method_id from public.payment_methods
+   where code='cash' and is_active and not is_online;
+  execute 'set local role authenticated';
+  select * into v_cod_order from public.place_order_with_quote(
+    '8f900000-0000-4000-8000-000000000002',
+    v_lines,
+    'cod-method-contract-1',
+    'pickup',
+    v_quote.grand_total,
+    null,
+    null,
+    null,
+    null,
+    null,
+    v_revision,
+    'cash'
+  );
+  if v_cod_order.order_id is null or not exists (
+    select 1 from orders.orders o
+     where o.id=v_cod_order.order_id
+       and o.user_id='8f900000-0000-4000-8000-000000000001'
+       and o.payment_method_id=v_cash_method_id
+       and o.payment_status='unpaid'
+       and o.loyalty_points_earned=v_cod_order.points_earned
+  ) then
+    raise exception 'FAIL: COD order did not persist its payment method as unpaid';
+  end if;
+  if v_cod_order.points_earned <= 0 or not exists (
+    select 1 from loyalty.loyalty_transactions lt
+     where lt.user_id='8f900000-0000-4000-8000-000000000001'
+       and lt.reason='earn_order'
+       and lt.reference_type='order'
+       and lt.reference_id=v_cod_order.order_id
+       and lt.points=v_cod_order.points_earned
+  ) then
+    raise exception 'FAIL: placed order points were not recorded in the loyalty ledger';
+  end if;
+  select points_balance, lifetime_points
+    into strict v_points_balance, v_lifetime_points
+    from loyalty.loyalty_accounts
+   where user_id = '8f900000-0000-4000-8000-000000000001';
+  select coalesce(sum(lt.points), 0), coalesce(sum(greatest(lt.points, 0)), 0)
+    into v_ledger_balance, v_ledger_lifetime
+    from loyalty.loyalty_transactions lt
+   where lt.user_id = '8f900000-0000-4000-8000-000000000001';
+  if v_points_balance <> v_ledger_balance or v_lifetime_points <> v_ledger_lifetime then
+    raise exception 'FAIL: loyalty account balance or lifetime points diverged from its ledger';
+  end if;
+  select count(*) into v_notification_count from engagement.notifications n
+   where n.user_id='8f900000-0000-4000-8000-000000000001'
+     and n.type='order_status'
+     and n.related_entity_id=v_cod_order.order_id
+     and n.dedupe_key='order:'||v_cod_order.order_id::text||':pending';
+  if v_notification_count <> 1 then
+    raise exception 'FAIL: placing an order did not create one in-app notification';
+  end if;
+  perform set_config('request.jwt.claim.role','service_role',true);
+  execute 'set local role service_role';
+  update orders.orders set status=status where id=v_cod_order.order_id;
+  execute 'reset role';
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  select count(*) into v_notification_count from engagement.notifications n
+   where n.user_id='8f900000-0000-4000-8000-000000000001'
+     and n.type='order_status'
+     and n.related_entity_id=v_cod_order.order_id
+     and n.dedupe_key='order:'||v_cod_order.order_id::text||':pending';
+  if v_notification_count <> 1 then
+    raise exception 'FAIL: retrying the same status duplicated the in-app notification';
+  end if;
+  begin
+    perform * from public.place_order_with_quote(
+      '8f900000-0000-4000-8000-000000000002',
+      v_lines,
+      'cod-method-contract-invalid',
+      'pickup',
+      v_quote.grand_total,
+      null,
+      null,
+      null,
+      null,
+      null,
+      v_revision,
+      'card'
+    );
+    raise exception 'FAIL: online card method reached the COD order RPC';
+  exception when invalid_parameter_value then null;
+  end;
+  execute 'reset role';
+  raise notice 'PASS: COD order persists cash method and remains unpaid';
+
+  execute 'set local role service_role';
+  begin
+    insert into public.moyasar_checkout_intents (
+      payment_id,user_id,checkout_payload,checkout_key,amount,currency_code,status
+    ) values (
+      '8f900000-0000-4000-8000-000000000006',
+      '8f900000-0000-4000-8000-000000000001',
+      jsonb_build_object('branch_id','8f900000-0000-4000-8000-000000000002'),
+      'moyasar-legacy-no-snapshot',v_quote.grand_total,v_quote.currency_code,'captured'
+    );
+    raise exception 'FAIL: reservation without a snapshot was accepted';
+  exception when check_violation then null;
+  end;
+  execute 'reset role';
 
   execute 'set local role authenticated';
   begin

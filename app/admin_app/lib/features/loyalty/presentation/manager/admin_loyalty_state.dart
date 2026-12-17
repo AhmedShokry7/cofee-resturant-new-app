@@ -3,6 +3,7 @@ import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_overvie
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_reward.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_target_option.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_transaction.dart';
+import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_tier_threshold.dart';
 
 enum AdminLoyaltyStatus { initial, loading, ready, failure }
 
@@ -14,6 +15,7 @@ class AdminLoyaltyState {
     this.members = const <AdminLoyaltyMember>[],
     this.transactions = const <AdminLoyaltyTransaction>[],
     this.transactionsTotal = 0,
+    this.tierThresholds = const <AdminLoyaltyTierThreshold>[],
     this.targets = const <AdminLoyaltyTargetOption>[],
     this.targetsLoading = false,
     this.targetsError,
@@ -26,6 +28,7 @@ class AdminLoyaltyState {
   final List<AdminLoyaltyMember> members;
   final List<AdminLoyaltyTransaction> transactions;
   final int transactionsTotal;
+  final List<AdminLoyaltyTierThreshold> tierThresholds;
   final List<AdminLoyaltyTargetOption> targets;
   final bool targetsLoading;
   final String? targetsError;
@@ -36,6 +39,7 @@ class AdminLoyaltyState {
 
   bool get hasData =>
       overview.hasRule ||
+      tierThresholds.isNotEmpty ||
       rewards.isNotEmpty ||
       members.isNotEmpty ||
       transactions.isNotEmpty;
@@ -47,6 +51,7 @@ class AdminLoyaltyState {
     List<AdminLoyaltyMember>? members,
     List<AdminLoyaltyTransaction>? transactions,
     int? transactionsTotal,
+    List<AdminLoyaltyTierThreshold>? tierThresholds,
     List<AdminLoyaltyTargetOption>? targets,
     bool? targetsLoading,
     String? targetsError,
@@ -61,6 +66,7 @@ class AdminLoyaltyState {
       members: members ?? this.members,
       transactions: transactions ?? this.transactions,
       transactionsTotal: transactionsTotal ?? this.transactionsTotal,
+      tierThresholds: tierThresholds ?? this.tierThresholds,
       targets: targets ?? this.targets,
       targetsLoading: targetsLoading ?? this.targetsLoading,
       targetsError: clearTargetsError

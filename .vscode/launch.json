@@ -2,13 +2,13 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "new_cofee (Customer Sandbox)",
+      "name": "new_cofee (Customer)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
       "cwd": "${workspaceFolder}",
       "flutterMode": "debug",
-      "preLaunchTask": "Prepare Flutter Supabase config",
+      "preLaunchTask": "Prepare Customer Flutter config",
       "toolArgs": [
         "--dart-define-from-file=.env.flutter.json"
       ]

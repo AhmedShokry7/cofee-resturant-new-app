@@ -18,6 +18,9 @@ migration:
     - platform: windows
       create_revision: 8c85eb0017f1b07bd47289d3cde6b573c833ea01
       base_revision: 8c85eb0017f1b07bd47289d3cde6b573c833ea01
+    - platform: android
+      create_revision: 8c85eb0017f1b07bd47289d3cde6b573c833ea01
+      base_revision: 8c85eb0017f1b07bd47289d3cde6b573c833ea01
 
   # User provided section
 

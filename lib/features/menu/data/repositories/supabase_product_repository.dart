@@ -155,7 +155,7 @@ class SupabaseProductRepository
 
   static const _categoryColumns =
       'id, slug, parent_id, name_ar, name_en, description_ar, description_en, '
-      'image_url, icon_key, sort_order, is_active';
+      'image_url, icon_key, sort_order, is_active, created_at';
 
   /// Branch pricing is fetched separately and merged in Dart.
   ///
@@ -1249,15 +1249,16 @@ class SupabaseProductRepository
         ? _client
               .from('categories')
               .select(_categoryColumns)
-              .order('sort_order', ascending: true)
+              .order('created_at', ascending: true)
               .order('id', ascending: true)
         : _client
               .from('categories')
               .select(_categoryColumns)
               .eq('is_active', true)
-              .order('sort_order', ascending: true)
+              .order('created_at', ascending: true)
               .order('id', ascending: true));
-    return rows.map(CategoryModel.fromJson).toList();
+    return rows.map(CategoryModel.fromJson).toList()
+      ..sort(compareCategoriesByCreatedAt);
   }
 
   @override
@@ -1286,9 +1287,10 @@ class SupabaseProductRepository
         .from('categories')
         .select(_categoryColumns)
         .eq('parent_id', parentId)
-        .order('sort_order', ascending: true)
+        .order('created_at', ascending: true)
         .order('id', ascending: true);
-    return rows.map(CategoryModel.fromJson).toList();
+    return rows.map(CategoryModel.fromJson).toList()
+      ..sort(compareCategoriesByCreatedAt);
   }
 }
 

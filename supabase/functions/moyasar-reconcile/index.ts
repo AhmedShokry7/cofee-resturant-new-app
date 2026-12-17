@@ -1,10 +1,14 @@
 import {
   amountInMinorUnits,
   isRecord,
+  MoyasarApiError,
   moyasarRequest,
   serviceFetch,
 } from "../_shared/moyasar.ts";
-import { paymentMatchesTransaction } from "../moyasar-verify-payment/index.ts";
+import {
+  expireUnsubmittedCheckoutIntent,
+  paymentMatchesTransaction,
+} from "../moyasar-verify-payment/index.ts";
 
 type Candidate = {
   kind: "checkout" | "target" | "refund" | "refund_finalization";
@@ -82,8 +86,20 @@ export async function reconcileCandidate(candidate: Candidate): Promise<string> 
   let payment: unknown;
   try {
     payment = await moyasarRequest(candidate.payment_id, AbortSignal.timeout(5000));
-  } catch {
-    // A missing or unavailable provider response is financially unknown.
+  } catch (error) {
+    if (
+      candidate.kind === "checkout" && error instanceof MoyasarApiError &&
+      error.status === 404
+    ) {
+      try {
+        if (await expireUnsubmittedCheckoutIntent(candidate.payment_id)) {
+          return "failed_unsubmitted";
+        }
+      } catch {
+        // A database error keeps the attempt unknown; it is never released.
+      }
+    }
+    // Outages and recent/unproven missing responses remain financially unknown.
     await issue(candidate.payment_id, "provider_unavailable");
     return "unknown";
   }

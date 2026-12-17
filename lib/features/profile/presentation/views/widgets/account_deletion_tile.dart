@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
+import 'package:new_coffee/features/auth/data/repositories/identity_linking_repository.dart';
 import 'package:new_coffee/features/profile/data/repositories/account_deletion_repository.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/profile_menu_tile.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
@@ -11,9 +15,11 @@ class AccountDeletionTile extends StatefulWidget {
   const AccountDeletionTile({
     super.key,
     this.repository = const AccountDeletionRepository(),
+    this.identityRepository,
   });
 
   final AccountDeletionRepository repository;
+  final IdentityLinkingRepository? identityRepository;
 
   @override
   State<AccountDeletionTile> createState() => _AccountDeletionTileState();
@@ -76,18 +82,80 @@ class _AccountDeletionTileState extends State<AccountDeletionTile>
     if (accepted != true || !mounted || _loading) return;
     setState(() => _loading = true);
     try {
+      final identity = widget.identityRepository ?? _identityRepository();
+      await identity.requestIdentityReauthentication();
+      if (!mounted) return;
+      final code = await _requestReauthenticationCode();
+      if (code == null || code.trim().isEmpty) return;
+      await identity.verifyIdentityReauthentication(code: code.trim());
       await widget.repository.requestDeletion();
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(S.deleteAccountRequested)));
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
+      final errorText = error.toString().toLowerCase();
+      final message = errorText.contains('reauthentication_unavailable')
+          ? S.identityMethodsProofUnavailable
+          : errorText.contains('invalid otp') ||
+                errorText.contains('otp_expired')
+          ? S.identityMethodsCodeInvalid
+          : S.deleteAccountRequestFailed;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.deleteAccountRequestFailed)));
+          .showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  IdentityLinkingRepository _identityRepository() {
+    final auth = context.read<AuthRepository>();
+    if (auth is IdentityLinkingRepository) {
+      return auth as IdentityLinkingRepository;
+    }
+    throw StateError('recent_customer_reauthentication_unavailable');
+  }
+
+  Future<String?> _requestReauthenticationCode() {
+    var code = '';
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(S.deleteAccountTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(S.identityMethodsProofNote),
+              SizedBox(height: AppSpacing.md),
+              TextField(
+                keyboardType: TextInputType.number,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                onChanged: (value) => setDialogState(() => code = value),
+                decoration: InputDecoration(
+                  labelText: S.identityMethodsEnterCode,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            CustomTextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(S.cancel),
+            ),
+            CustomFilledButton(
+              onPressed: code.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(dialogContext, code),
+              child: Text(S.identityMethodsContinue),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override

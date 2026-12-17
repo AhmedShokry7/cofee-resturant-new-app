@@ -381,6 +381,7 @@ class _FailedQuoteOrders extends _FakeOrders
     String? subscriptionRunId,
     DateTime? scheduledPickupAt,
     required int expectedCartRevision,
+    required String paymentMethodCode,
   }) => placeOrder(
     branchId: branchId,
     lines: lines,
