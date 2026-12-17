@@ -21,18 +21,104 @@ class SettingsHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: AppLayout.pageBody,
-      child: Column(
-        children: [
-          _ProfilePhotoButton(),
-          SizedBox(height: AppSpacing.md),
-          BlocBuilder<CurrentUserCubit, CurrentUserState>(
-            builder: (context, state) {
-              final name = state.name;
-              if (name.isEmpty) return const SizedBox.shrink();
-              return Text(name, style: AppFonts.semiBold24(context));
-            },
+      child: Align(
+        alignment: AlignmentDirectional.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppBreakpoints.readingColumnMaxWidth,
           ),
-        ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.r24),
+            child: ColoredBox(
+              color: AppColor.primaryColor,
+              child: Stack(
+                children: [
+                  PositionedDirectional(
+                    end: -AppSpacing.xl,
+                    top: -AppSpacing.xl,
+                    child: Container(
+                      width: AppSizes.px96,
+                      height: AppSizes.px96,
+                      decoration: BoxDecoration(
+                        color: AppColor.whiteColor.withValues(alpha: 0.06),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                  PositionedDirectional(
+                    end: AppSizes.px72,
+                    bottom: -AppSizes.px52,
+                    child: Container(
+                      width: AppSizes.px96,
+                      height: AppSizes.px96,
+                      decoration: BoxDecoration(
+                        color: AppColor.whiteColor.withValues(alpha: 0.04),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.all(AppSpacing.lg),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child:
+                              BlocBuilder<CurrentUserCubit, CurrentUserState>(
+                                builder: (context, state) {
+                                  final name = state.name;
+                                  final email = state.user?.email?.trim() ?? '';
+                                  return Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      if (name.isNotEmpty) ...[
+                                        Text(
+                                          S.yourProfile,
+                                          style: AppFonts.medium12(context)
+                                              .copyWith(
+                                                color: AppColor.whiteColor
+                                                    .withValues(alpha: 0.76),
+                                              ),
+                                        ),
+                                        SizedBox(height: AppSpacing.xs),
+                                      ],
+                                      Text(
+                                        name.isEmpty ? S.yourProfile : name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppFonts.semiBold20(
+                                          context,
+                                        ).copyWith(color: AppColor.whiteColor),
+                                      ),
+                                      if (email.isNotEmpty) ...[
+                                        SizedBox(height: AppSpacing.xxs),
+                                        Text(
+                                          email,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppFonts.regular14(context)
+                                              .copyWith(
+                                                color: AppColor.whiteColor
+                                                    .withValues(alpha: 0.84),
+                                              ),
+                                        ),
+                                      ],
+                                    ],
+                                  );
+                                },
+                              ),
+                        ),
+                        SizedBox(width: AppSpacing.md),
+                        _ProfilePhotoButton(),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -60,27 +146,27 @@ class _ProfilePhotoButton extends StatelessWidget {
               customBorder: const CircleBorder(),
               child: Stack(
                 children: [
-                  ProfileAvatar(state: state, radius: AppSizes.px52),
+                  ProfileAvatar(state: state, radius: AppSizes.px40),
                   // Reading direction, not the right edge: in Arabic the badge
                   // sits where the eye leaves the circle.
                   PositionedDirectional(
                     bottom: AppSizes.px2,
                     end: AppSizes.px2,
                     child: Container(
-                      height: AppSizes.px36,
-                      width: AppSizes.px36,
+                      height: AppSizes.px28,
+                      width: AppSizes.px28,
                       decoration: BoxDecoration(
-                        color: AppColor.primaryColor,
+                        color: AppColor.whiteColor,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: AppColor.whiteColor,
-                          width: AppSizes.px3,
+                          color: AppColor.primaryColor,
+                          width: AppSizes.px2,
                         ),
                       ),
                       child: AppIcon(
                         AppIcons.camera,
-                        size: AppSizes.px18,
-                        color: AppColor.whiteColor,
+                        size: AppSizes.px14,
+                        color: AppColor.primaryColor,
                       ),
                     ),
                   ),
