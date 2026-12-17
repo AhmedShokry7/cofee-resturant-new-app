@@ -26,6 +26,28 @@ class AppColor {
   /// mutable pair, so the ring has to repaint with the runtime theme.
   static Color get primaryRing => primaryColor.withAlpha(75);
 
+  /// الذهبي الهادئ لشعار الهيدر الأخضر وأيقونة الولاء فوقه: لون واحد يعرفه
+  /// كل سطح داكن يحتاج لمسة العلامة الدافئة بلا لون خام في الشاشات.
+  static const Color brandGold = Color(0xFFC7925B);
+
+  /// التدرج الأخضر العميق للجزء العلوي من الرئيسية على ثلاث درجات:
+  /// الترويسة من [homeHeaderStart] إلى [homeHeaderMid]، وشريط البحث
+  /// من [homeHeaderMid] إلى [homeHeaderEnd]، فتبدو الكتلة كلها تدرجًا
+  /// واحدًا متواصلًا من أغمق درجة في الأعلى إلى طرف الزر الأساسي في
+  /// الأسفل، وتبقى على هوية التطبيق الحالية وتتحدث حين تتحدث.
+  static Color get homeHeaderStart =>
+      Color.lerp(primaryColor, blackDefault, 0.5)!;
+  static Color get homeHeaderMid =>
+      Color.lerp(primaryColor, blackDefault, 0.32)!;
+  static Color get homeHeaderEnd => primaryColorDeep;
+
+  /// سطح شفاف فوق الأخضر العميق (كبسولة الولاء وزر الجرس): أبيض مخفف
+  /// بلا كتابة ألفا في الشاشات.
+  static Color get onPrimarySurface => whiteColor.withAlpha(31);
+
+  /// حلقة فوق الأخضر العميق حول زر الجرس وكبسولة الولاء.
+  static Color get onPrimaryRing => whiteColor.withAlpha(64);
+
   static Color secondryColor = secondryDefault;
 
   // Neutrals
@@ -84,7 +106,7 @@ class AppColor {
   /// Built-in Modern preset colours. Kept in the shared semantic token file so
   /// the runtime theme applier selects roles instead of defining raw swatches.
   static const Color modernPrimary = Color(0xFF075E4B);
-  static const Color modernSecondary = Color(0xFFC7925B);
+  static const Color modernSecondary = brandGold;
   static const Color modernCardSurface = Color(0xFFFFFDF9);
   static const Color modernBackground = Color(0xFFF7F3ED);
   static const Color modernTextPrimary = Color(0xFF2E241E);

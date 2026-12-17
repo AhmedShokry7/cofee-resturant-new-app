@@ -184,7 +184,7 @@ class S {
 
   // ---------- Home ----------
   static String get homeQuestion =>
-      _ar ? 'ماذا تريد اليوم؟' : 'What would you like today?';
+      _ar ? 'جاهز لقهوة مميزة؟' : 'Ready for a special coffee?';
 
   /// Same label as the bottom-nav tab; defined once there.
   static String get categories => navCategories;
@@ -228,6 +228,12 @@ class S {
   static String get search => _ar ? 'بحث' : 'Search';
   static String get searchHint =>
       _ar ? 'ابحث عن القهوة...' : 'Search coffee...';
+
+  /// تلميح شريط بحث الرئيسية داخل الهيدر الأخضر وحده؛ صفحة البحث تبقى
+  /// على [searchHint] المشترك مع حقلها.
+  static String get homeSearchHint => _ar
+      ? 'ابحث عن مشروبك المفضل، منتج أو تصنيف...'
+      : 'Search your favorite drink, product, or category...';
   static String get searchPromptTitle =>
       _ar ? 'ابحث عن ما تريد' : 'Search for what you crave';
   static String get searchPromptHint => _ar
