@@ -36,7 +36,7 @@ class SubscriptionState {
   /// answer, so it is the only failure allowed to replace the page.
   final String? loadError;
 
-  /// Why a write did not land, in the raw words of the backend.
+  /// Whether a write failed. Provider error text stays out of app state.
   ///
   /// Never printed: each action has its own sentence in [S] and this is the
   /// flag that says which one to show, plus the value [addError] reports. It is
@@ -46,7 +46,7 @@ class SubscriptionState {
 
   final String? qrToken;
 
-  /// Why a QR token could not be made. Kept apart for the same reason as
+  /// Whether a QR token could not be made. Kept apart for the same reason as
   /// [actionError]: the pass is one button on a page full of facts.
   final String? qrError;
 
@@ -54,7 +54,7 @@ class SubscriptionState {
   /// list never looks like "still loading".
   final List<SubscriptionUsage>? usage;
 
-  /// Why the history could not be read. Kept apart from [loadError] because a
+  /// Whether history could not be read. Kept apart from [loadError] because a
   /// failed side list must not blank the subscription the customer is paying
   /// for.
   final String? usageError;

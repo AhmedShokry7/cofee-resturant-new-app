@@ -98,6 +98,9 @@ class _Provider {
     this.verifyStatus = 200,
     this.verifyError,
     this.hasCustomerRow = true,
+    this.profilesStatus = 200,
+    this.profilesError,
+    this.logoutStatus = 200,
   });
 
   final int otpStatus;
@@ -107,6 +110,9 @@ class _Provider {
 
   /// Whether identity.profiles holds a row for this uid.
   final bool hasCustomerRow;
+  final int profilesStatus;
+  final Map<String, Object>? profilesError;
+  final int logoutStatus;
 
   final List<String> paths = [];
   final List<String> methods = [];
@@ -142,7 +148,30 @@ class _Provider {
         }
         return _json(_session(), verifyStatus, request);
       }
+      if (path.endsWith('/auth/v1/token')) {
+        return _json(_session(), 200, request);
+      }
+      if (path.endsWith('/auth/v1/logout')) {
+        return _json(
+          <String, Object>{'code': 'server_error', 'msg': 'Logout unavailable'},
+          logoutStatus,
+          request,
+        );
+      }
       if (path.contains('/rest/v1/profiles')) {
+        if (profilesStatus != 200) {
+          return _json(
+            profilesError ??
+                <String, Object>{
+                  'code': 'PGRST000',
+                  'message': 'Profile lookup unavailable',
+                  'details': '',
+                  'hint': '',
+                },
+            profilesStatus,
+            request,
+          );
+        }
         if (!hasCustomerRow) return _json([], 200, request);
         return _json(
           [
@@ -428,6 +457,43 @@ void main() {
         expect(stored['email'], _address);
       },
     );
+  });
+
+  group('password sign-in account classification', () {
+    test('closes the new session when the profile lookup fails', () async {
+      final provider = _Provider(
+        profilesStatus: 503,
+        logoutStatus: 503,
+        profilesError: <String, Object>{
+          'code': 'PGRST000',
+          'message': 'Profile lookup unavailable',
+          'details': 'temporary upstream failure',
+          'hint': '',
+        },
+      );
+      SupabaseService.debugSetClient(provider.client());
+
+      final thrown = await _throwing(
+        () => SupabaseAuthRepository().signIn(
+          email: _address,
+          password: 'secret',
+        ),
+      );
+
+      expect(thrown, isA<AuthException>());
+      expect(
+        (thrown as AuthException).message,
+        'pgrst000',
+        reason:
+            'preserve the lookup error code rather than report staff denial',
+      );
+      expect(SupabaseService.client.auth.currentSession, isNull);
+      expect(
+        provider.endedSession,
+        isTrue,
+        reason: 'failed account classification must not leave a valid session',
+      );
+    });
   });
 
   group('the address screen', () {

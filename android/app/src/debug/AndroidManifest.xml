@@ -11,6 +11,15 @@
          android:usesCleartextTraffic="false", so a store build can only talk
          to https backends. -->
     <application
+        android:allowBackup="false"
         android:usesCleartextTraffic="true"
-        tools:replace="android:usesCleartextTraffic" />
+        tools:replace="android:usesCleartextTraffic">
+        <!-- Impeller can receive a zero-sized surface on some Android
+             emulators during startup and abort the process. Keep the debug
+             emulator on the compatible renderer; release builds still use
+             the configured Flutter renderer. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
+    </application>
 </manifest>

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -42,7 +43,7 @@ class _LogoutSheet extends StatelessWidget {
               S.logoutConfirm,
               textAlign: TextAlign.center,
               style: AppFonts.regular16(context)
-                  .copyWith(color: AppColor.greyColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
             ),
             SizedBox(height: AppSpacing.lg),
             const Divider(),
@@ -53,7 +54,7 @@ class _LogoutSheet extends StatelessWidget {
                   child: CustomBtn(
                     text: S.cancel,
                     variant: BtnVariant.secondary,
-                    textColor: AppColor.primaryColor,
+                    textColor: context.customerPrimary,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),

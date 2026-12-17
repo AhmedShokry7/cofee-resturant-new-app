@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
@@ -463,7 +464,7 @@ void main() {
     await tester.pump(_pause);
     await tester.pump();
 
-    expect(cubit.state.error, contains('network down'));
+    expect(cubit.state.error, S.searchFailed);
     expect(cubit.state.hasSearched, isTrue);
     expect(cubit.state.isLoading, isFalse);
     expect(cubit.state.results, isEmpty);

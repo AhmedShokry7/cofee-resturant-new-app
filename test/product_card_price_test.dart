@@ -5,10 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/favorites/data/repositories/favorite_repository.dart';
 import 'package:new_coffee/features/favorites/presentation/manager/favorites/favorites_cubit.dart';
+import 'package:new_coffee/features/menu/data/model/product_model.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/data/repositories/design_repository.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 
 import 'support/mock_product_repository.dart';
 
@@ -123,10 +130,107 @@ void main() {
     // The add button is still there.
     expect(find.byIcon(AppIcons.add), findsOneWidget);
   });
+
+  testWidgets('cart quantity actions are localized 48dp targets', (
+    tester,
+  ) async {
+    AppLocale.instance.debugSet(AppLanguage.english);
+    final products = await MockProductRepository().getProducts();
+    final product = products.first;
+    await _pumpCartCard(tester, ProductCard(product: product, quantity: 3));
+
+    for (final label in [S.quantityDecrease, S.quantityIncrease]) {
+      final target = find.byTooltip(label);
+      expect(target, findsOneWidget);
+      final size = tester.getSize(target);
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+    }
+
+    final count = tester.widget<Semantics>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == S.quantity &&
+            widget.properties.value == '3',
+      ),
+    );
+    expect(count.properties.liveRegion, isTrue);
+  });
+
+  testWidgets('cart row follows the published radius and density scales', (
+    tester,
+  ) async {
+    final products = await MockProductRepository().getProducts();
+    final theme = PublishedTheme(
+      radiusScale: DesignRadiusScale.soft,
+      spacingScale: DesignSpacingScale.spacious,
+    );
+    await _pumpCartCard(
+      tester,
+      ProductCard(product: products.first, quantity: 2),
+      theme: theme,
+    );
+
+    final row = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.text(products.first.name),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Container &&
+                  widget.decoration is BoxDecoration &&
+                  ((widget.decoration! as BoxDecoration).borderRadius ==
+                      BorderRadius.circular(AppDimensions.cardRadius * 1.25)),
+            ),
+          )
+          .first,
+    );
+    expect(row.padding, EdgeInsets.all(AppSpacing.md * 1.12));
+  });
+
+  testWidgets('cart quantity changes settle on the latest count', (
+    tester,
+  ) async {
+    final products = await MockProductRepository().getProducts();
+    await _pumpCartCard(tester, _QuantityCartCard(product: products.first));
+
+    await tester.tap(find.byTooltip(S.quantityIncrease));
+    await tester.pump();
+
+    expect(find.text('3'), findsOneWidget, reason: 'the old count exits');
+    expect(find.text('4'), findsOneWidget, reason: 'the new count enters');
+
+    await tester.pumpAndSettle();
+    expect(find.text('3'), findsNothing);
+    expect(find.text('4'), findsOneWidget);
+  });
+
+  testWidgets('reduced motion updates cart quantity immediately', (
+    tester,
+  ) async {
+    final products = await MockProductRepository().getProducts();
+    await _pumpCartCard(
+      tester,
+      _QuantityCartCard(product: products.first),
+      reducedMotion: true,
+    );
+
+    await tester.tap(find.byTooltip(S.quantityIncrease));
+    await tester.pump();
+
+    expect(find.text('3'), findsNothing);
+    expect(find.text('4'), findsOneWidget);
+  });
 }
 
 /// Pumps a cart card the way the cart page does: full width, inside a list.
-Future<void> _pumpCartCard(WidgetTester tester, ProductCard card) async {
+Future<void> _pumpCartCard(
+  WidgetTester tester,
+  Widget child, {
+  bool reducedMotion = false,
+  PublishedTheme? theme,
+}) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = const Size(360, 800) * 3;
   tester.view.devicePixelRatio = 3;
@@ -137,23 +241,73 @@ Future<void> _pumpCartCard(WidgetTester tester, ProductCard card) async {
     favorites: FavoritesRepositoryImpl(),
   );
   addTearDown(favorites.close);
+  final design = theme == null
+      ? null
+      : DesignCubit(
+          repository: _FixedDesignRepository(PublishedDesign(theme: theme)),
+        );
+  if (design != null) {
+    await design.initialLoad;
+    addTearDown(design.close);
+  }
 
   await tester.pumpWidget(
     MaterialApp(
-      home: MultiBlocProvider(
-        providers: [
-          BlocProvider.value(
-            value: CartCubit(
-              cartRepository: LocalCartRepository(),
-              catalogRepository: MockProductRepository(),
-            ),
+      home: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: reducedMotion),
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider.value(
+                value: CartCubit(
+                  cartRepository: LocalCartRepository(),
+                  catalogRepository: MockProductRepository(),
+                ),
+              ),
+              BlocProvider.value(value: favorites),
+              if (design != null) BlocProvider.value(value: design),
+            ],
+            child: Scaffold(body: ListView(children: [child])),
           ),
-          BlocProvider.value(value: favorites),
-        ],
-        child: Scaffold(body: ListView(children: [card])),
+        ),
       ),
     ),
   );
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
+}
+
+class _FixedDesignRepository implements DesignRepository {
+  const _FixedDesignRepository(this.design);
+
+  final PublishedDesign design;
+
+  @override
+  Future<PublishedDesign?> published({bool forceRefresh = false}) async =>
+      design;
+
+  @override
+  Future<PublishedDesign?> lastKnown() async => design;
+}
+
+class _QuantityCartCard extends StatefulWidget {
+  const _QuantityCartCard({required this.product});
+
+  final ProductModel product;
+
+  @override
+  State<_QuantityCartCard> createState() => _QuantityCartCardState();
+}
+
+class _QuantityCartCardState extends State<_QuantityCartCard> {
+  int quantity = 3;
+
+  @override
+  Widget build(BuildContext context) => ProductCard(
+    product: widget.product,
+    quantity: quantity,
+    onIncrement: () => setState(() => quantity++),
+    onDecrement: () => setState(() => quantity--),
+  );
 }

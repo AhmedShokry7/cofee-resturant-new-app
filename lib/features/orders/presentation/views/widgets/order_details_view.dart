@@ -1,5 +1,6 @@
 import 'package:new_coffee/features/orders/presentation/views/widgets/order_issue_panel.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -124,7 +125,8 @@ class _OrderDetailsViewState extends State<OrderDetailsView> {
           ] else if (order.scheduledPickupAt != null) ...[
             _DetailRow(
               label: S.pickupSchedule,
-              value: '${MaterialLocalizations.of(context).formatFullDate(order.scheduledPickupAt!)} • '
+              value:
+                  '${MaterialLocalizations.of(context).formatFullDate(order.scheduledPickupAt!)} • '
                   '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(order.scheduledPickupAt!))}',
             ),
             SizedBox(height: AppSpacing.lg),
@@ -218,7 +220,7 @@ class _LineTile extends StatelessWidget {
                   Text(
                     line.product.category,
                     style: AppFonts.regular12(context)
-                        .copyWith(color: AppColor.greyColor),
+                        .copyWith(color: context.customerOnSurfaceVariant),
                   ),
                   SizedBox(height: AppSpacing.xs),
                   Text(line.product.name, style: AppFonts.semiBold16(context)),
@@ -226,7 +228,7 @@ class _LineTile extends StatelessWidget {
                   Text(
                     S.quantityLabel(line.quantity),
                     style: AppFonts.regular14(context)
-                        .copyWith(color: AppColor.greyColor),
+                        .copyWith(color: context.customerOnSurfaceVariant),
                   ),
                 ],
               ),
@@ -235,9 +237,9 @@ class _LineTile extends StatelessWidget {
             PriceLabel(
               amount: line.chargedTotal,
               style: AppFonts.semiBold16(context)
-                  .copyWith(color: AppColor.primaryColor),
+                  .copyWith(color: context.customerPrimary),
               iconSize: AppIconSize.md,
-              iconColor: AppColor.primaryColor,
+              iconColor: context.customerPrimary,
             ),
           ],
         ),
@@ -271,22 +273,22 @@ class _DiscountRow extends StatelessWidget {
           AppIcon(
             AppIcons.discount,
             size: AppIconSize.xs,
-            color: AppColor.primaryColor,
+            color: context.customerPrimary,
           ),
           SizedBox(width: AppSpacing.xs),
           Text(
             label,
             style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.primaryColor),
+                .copyWith(color: context.customerPrimary),
           ),
           SizedBox(width: AppSpacing.xs),
           PriceLabel(
             amount: amount,
             prefix: '-',
             style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.primaryColor),
+                .copyWith(color: context.customerPrimary),
             iconSize: AppIconSize.xs,
-            iconColor: AppColor.primaryColor,
+            iconColor: context.customerPrimary,
           ),
         ],
       ),

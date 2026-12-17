@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -65,7 +66,7 @@ class AuthMessageDialog extends StatelessWidget {
       case AuthMessageType.error:
         return AppColor.errorColor;
       case AuthMessageType.info:
-        return AppColor.primaryColor;
+        return context.customerPrimary;
     }
   }
 
@@ -85,7 +86,7 @@ class AuthMessageDialog extends StatelessWidget {
               width: AppSizes.px56,
               height: AppSizes.px56,
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
+                color: color.withValues(alpha: AppOpacity.tintedSurface),
                 shape: BoxShape.circle,
               ),
               child: Icon(_icon, size: AppSizes.px28, color: color),

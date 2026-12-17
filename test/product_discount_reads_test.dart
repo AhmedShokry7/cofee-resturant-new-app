@@ -332,7 +332,7 @@ void main() {
         'anon-key',
         httpClient: MockClient((request) async {
           final uri = request.url;
-          if (uri.path.endsWith('/rpc/search_products')) {
+          if (uri.path.endsWith('/functions/v1/catalog-search')) {
             return http.Response(
               jsonEncode(<Map<String, dynamic>>[
                 <String, dynamic>{

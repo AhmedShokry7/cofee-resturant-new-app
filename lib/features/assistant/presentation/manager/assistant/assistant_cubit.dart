@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/navigation/assistant_routes.dart';
@@ -154,6 +155,10 @@ class AssistantCubit extends Cubit<AssistantState> {
   /// Server message ids by local chat message id, so a thumbs-up can be
   /// attached to the answer it is about.
   final Map<String, String> _serverMessageIds = {};
+  static const int _maxTrackedServerMessageIds = 100;
+
+  @visibleForTesting
+  int get trackedServerMessageCount => _serverMessageIds.length;
 
   int _counter = 0;
   bool _isReturning = false;
@@ -218,6 +223,7 @@ class AssistantCubit extends Cubit<AssistantState> {
   /// is written from what is on screen and from this customer's own memory,
   /// never from a conversation they had already closed.
   void _beginChat() {
+    _serverMessageIds.clear();
     _chatId = 'chat_${DateTime.now().microsecondsSinceEpoch}';
     _conversationId = null;
     // A new chat starts with no open question and no unconfirmed draft, so a
@@ -292,6 +298,7 @@ class AssistantCubit extends Cubit<AssistantState> {
     _chatId = conversation.id;
     // Its lines are on screen now, which is the only way this chat gets a past.
     _conversationId = null;
+    _serverMessageIds.clear();
     emit(
       state.copyWith(
         messages: _bounded(conversation.messages),
@@ -329,13 +336,26 @@ class AssistantCubit extends Cubit<AssistantState> {
   /// Nothing on the screen waits for this. The first answer that can use it is
   /// the language-model path, which is already a slow path.
   Future<void> _loadIsland() async {
-    final consent = await _store.consent();
-    if (isClosed) return;
-    emit(state.copyWith(consent: consent));
-    if (!consent.memoryEnabled) return;
-    final items = await _store.recall(limit: 20);
-    if (isClosed) return;
-    emit(state.copyWith(memories: items));
+    try {
+      final consent = await _store.consent();
+      if (isClosed) return;
+      emit(state.copyWith(consent: consent));
+      if (!consent.memoryEnabled) return;
+      final items = await _store.recall(limit: 20);
+      if (isClosed) return;
+      emit(state.copyWith(memories: items));
+    } catch (_) {
+      // Unknown consent never enables retrieval. Keep a useful local answer
+      // available, but do not show or use prior-account server memories.
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            consent: const AssistantMemoryConsent(),
+            memories: const [],
+          ),
+        );
+      }
+    }
   }
 
   /// The customer turning long-term memory on or off — the only place consent
@@ -873,6 +893,9 @@ class AssistantCubit extends Cubit<AssistantState> {
     if (logged == null) return;
     _conversationId = logged.conversationId;
     _serverMessageIds[localMessageId] = logged.messageId;
+    while (_serverMessageIds.length > _maxTrackedServerMessageIds) {
+      _serverMessageIds.remove(_serverMessageIds.keys.first);
+    }
   }
 
   /// Re-sends the last user message (best-effort retry). Avoids duplicate

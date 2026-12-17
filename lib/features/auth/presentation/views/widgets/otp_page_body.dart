@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/auth/presentation/manager/phone_auth/phone_auth_cubit.dart';
@@ -15,7 +15,11 @@ import 'package:new_coffee/shared/widgets/auth_message_dialog.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 class OtpPageBody extends StatefulWidget {
-  const OtpPageBody({super.key, required this.phone, this.isPhoneChange = false});
+  const OtpPageBody({
+    super.key,
+    required this.phone,
+    this.isPhoneChange = false,
+  });
 
   final String phone;
   final bool isPhoneChange;
@@ -122,7 +126,7 @@ class _OtpPageBodyState extends State<OtpPageBody> {
                   S.otpSentTo(widget.phone),
                   textAlign: TextAlign.center,
                   style: AppFonts.regular14(context)
-                      .copyWith(color: AppColor.greyColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                 ),
                 SizedBox(height: AuthSpacings.headerGap),
                 OtpCodeInput(controller: _code, onSubmitted: (_) => _submit()),

@@ -1,7 +1,9 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/constant/app_images.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/assistant/presentation/manager/assistant_fab/assistant_fab_cubit.dart';
@@ -58,16 +60,22 @@ class _AssistantFabView extends StatelessWidget {
   Widget build(BuildContext context) {
     // No BlocBuilder: nothing about the button changes with who is holding the
     // phone, and the two facts it passes are read at the moment of the tap.
-    return FloatingActionButton(
-      onPressed: () => _open(context, context.read<AssistantFabCubit>()),
-      backgroundColor: AppColor.cardSurface,
-      elevation: AppElevation.floating,
-      shape: const CircleBorder(),
-      child: Image.asset(
-        AppImages.aiBot,
-        key: const ValueKey('assistant_fab_image'),
-        width: _fabIconSize,
-        height: _fabIconSize,
+    return Theme(
+      data: Theme.of(context).copyWith(shadowColor: AppColor.shadowMedium),
+      child: FloatingActionButton(
+        onPressed: () => _open(context, context.read<AssistantFabCubit>()),
+        tooltip: S.assistantOpenAction,
+        backgroundColor: context.customerPrimary,
+        elevation: AppElevation.floating,
+        shape: const CircleBorder(),
+        child: Image.asset(
+          AppImages.aiBot,
+          key: const ValueKey('assistant_fab_image'),
+          width: _fabIconSize,
+          height: _fabIconSize,
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+        ),
       ),
     );
   }

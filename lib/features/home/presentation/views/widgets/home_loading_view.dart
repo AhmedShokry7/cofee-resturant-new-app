@@ -30,9 +30,9 @@ class HomeLoadingView extends StatelessWidget {
       padding: HomeSection.bodyPadding,
       children: [
         const HomeSection(child: HomeHeader()),
-        SizedBox(height: AppSpacing.lg),
+        SizedBox(height: AppSpacing.xs),
         const HomeSection(child: HomeSearchBar()),
-        SizedBox(height: AppSpacing.lg),
+        SizedBox(height: AppSpacing.xs),
         const BannerSkeleton(),
         SizedBox(height: AppSpacing.lg),
         const HomeSection(child: HomeCategoriesSkeleton()),

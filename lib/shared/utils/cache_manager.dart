@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 /// In-memory cache for data that barely moves during a session: products,
 /// categories, banners, coupons.
 ///
@@ -14,30 +16,36 @@ class CacheManager {
 
   factory CacheManager() => _instance;
 
-  final Map<String, _CacheEntry<dynamic>> _cache = {};
+  final LinkedHashMap<String, _CacheEntry<dynamic>> _cache = LinkedHashMap();
 
   /// How long an entry is served to everyone (5 minutes).
   static const Duration defaultTtl = Duration(minutes: 5);
 
+  /// Maximum number of in-memory entries retained by this process.
+  static const int maxEntries = 512;
+
   /// The cached value for [key], or null when it was never stored or has
   /// expired.
   T? get<T>(String key, {Duration? ttl}) {
-    final entry = _cache[key];
+    _removeExpiredEntries(DateTime.now());
+    final entry = _cache.remove(key);
     if (entry == null) return null;
-    final expiry = entry.expiry;
-    if (expiry.isBefore(DateTime.now())) {
-      _cache.remove(key);
-      return null;
-    }
+    // Reinsertion moves a hit to the newest position for bounded LRU eviction.
+    _cache[key] = entry;
     return entry.value as T?;
   }
 
   /// Stores [value] under [key] with the expiry it is served for.
   void set<T>(String key, T value, {Duration? ttl}) {
+    _removeExpiredEntries(DateTime.now());
+    _cache.remove(key);
     _cache[key] = _CacheEntry(
       value: value,
       expiry: DateTime.now().add(ttl ?? defaultTtl),
     );
+    while (_cache.length > maxEntries) {
+      _cache.remove(_cache.keys.first);
+    }
   }
 
   /// Drops one entry.
@@ -60,17 +68,22 @@ class CacheManager {
   }
 
   /// How many entries are held right now (for diagnostics).
-  int get size => _cache.length;
+  int get size {
+    _removeExpiredEntries(DateTime.now());
+    return _cache.length;
+  }
 
   /// Whether [key] holds a value that has not expired.
   bool contains(String key) {
-    final entry = _cache[key];
+    _removeExpiredEntries(DateTime.now());
+    final entry = _cache.remove(key);
     if (entry == null) return false;
-    if (entry.expiry.isBefore(DateTime.now())) {
-      _cache.remove(key);
-      return false;
-    }
+    _cache[key] = entry;
     return true;
+  }
+
+  void _removeExpiredEntries(DateTime now) {
+    _cache.removeWhere((_, entry) => !entry.expiry.isAfter(now));
   }
 }
 

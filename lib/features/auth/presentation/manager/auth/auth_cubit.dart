@@ -5,6 +5,7 @@ import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/services/session_repository.dart';
 import 'package:new_coffee/features/auth/data/model/auth_exception.dart';
+import 'package:new_coffee/features/auth/data/model/auth_diagnostics.dart';
 import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/auth/data/repositories/signup_phone_repository.dart';
@@ -91,7 +92,7 @@ class AuthCubit extends Cubit<AuthState> {
     try {
       await _repository.signOut();
     } catch (error) {
-      debugPrint('Sign-out failed: $error');
+      AuthDiagnostics.recordFailure(operation: 'sign_out', error: error);
       if (isClosed) return;
       emit(const AuthFailure(AppCopy.logoutFailed));
       return;
@@ -124,7 +125,7 @@ class AuthCubit extends Cubit<AuthState> {
       if (isClosed) return;
       emit(AuthSuccess(user));
     } on AuthException catch (error) {
-      debugPrint('AuthException: ${error.message}');
+      AuthDiagnostics.recordFailure(operation: 'authentication', error: error);
       if (isClosed) return;
       if (cancelToken != null && error.message == cancelToken) {
         emit(const AuthInitial());
@@ -133,8 +134,8 @@ class AuthCubit extends Cubit<AuthState> {
       // The provider's English never reaches the customer; each known cause
       // maps to one message in the app's current language.
       emit(AuthFailure(reasonFor(error.message)));
-    } catch (error, stackTrace) {
-      debugPrint('Unexpected auth error: $error\n$stackTrace');
+    } catch (error) {
+      AuthDiagnostics.recordFailure(operation: 'authentication', error: error);
       if (isClosed) return;
       emit(const AuthFailure(AppCopy.authUnexpected));
     }

@@ -1,5 +1,6 @@
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -111,7 +112,7 @@ class _ReceiptCard extends StatelessWidget {
               Icon(
                 AppIcons.receipt,
                 size: AppSpacing.xl,
-                color: AppColor.primaryColor,
+                color: context.customerPrimary,
               ),
               SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -126,7 +127,7 @@ class _ReceiptCard extends StatelessWidget {
               Text(
                 order.id,
                 style: AppFonts.medium14(context)
-                    .copyWith(color: AppColor.greyColor),
+                    .copyWith(color: context.customerOnSurfaceVariant),
               ),
             ],
           ),
@@ -134,7 +135,7 @@ class _ReceiptCard extends StatelessWidget {
           Text(
             Formatters.date(order.date),
             style: AppFonts.regular14(context)
-                .copyWith(color: AppColor.greyColor),
+                .copyWith(color: context.customerOnSurfaceVariant),
           ),
           SizedBox(height: AppSpacing.md),
           const Divider(),
@@ -176,23 +177,23 @@ class _ReceiptCard extends StatelessWidget {
                               Icon(
                                 AppIcons.discount,
                                 size: AppSpacing.md,
-                                color: AppColor.primaryColor,
+                                color: context.customerPrimary,
                               ),
                               SizedBox(width: AppSpacing.xs),
                               Expanded(
                                 child: Text(
                                   S.lineDiscount,
                                   style: AppFonts.regular12(context)
-                                      .copyWith(color: AppColor.primaryColor),
+                                      .copyWith(color: context.customerPrimary),
                                 ),
                               ),
                               PriceLabel(
                                 amount: line.discount,
                                 prefix: '-',
                                 style: AppFonts.regular12(context)
-                                    .copyWith(color: AppColor.primaryColor),
+                                    .copyWith(color: context.customerPrimary),
                                 iconSize: 11,
-                                iconColor: AppColor.primaryColor,
+                                iconColor: context.customerPrimary,
                               ),
                             ],
                           ),
@@ -225,15 +226,15 @@ class _ReceiptCard extends StatelessWidget {
                 Text(
                   S.productDiscount,
                   style: AppFonts.regular14(context)
-                      .copyWith(color: AppColor.primaryColor),
+                      .copyWith(color: context.customerPrimary),
                 ),
                 PriceLabel(
                   amount: order.productDiscount,
                   prefix: '-',
                   style: AppFonts.medium14(context)
-                      .copyWith(color: AppColor.primaryColor),
+                      .copyWith(color: context.customerPrimary),
                   iconSize: 14,
-                  iconColor: AppColor.primaryColor,
+                  iconColor: context.customerPrimary,
                 ),
               ],
             ),
@@ -260,9 +261,9 @@ class _ReceiptCard extends StatelessWidget {
               PriceLabel(
                 amount: order.total,
                 style: AppFonts.semiBold18(context)
-                    .copyWith(color: AppColor.primaryColor),
+                    .copyWith(color: context.customerPrimary),
                 iconSize: 18,
-                iconColor: AppColor.primaryColor,
+                iconColor: context.customerPrimary,
               ),
             ],
           ),
@@ -293,7 +294,7 @@ class _InfoCard extends StatelessWidget {
           Text(
             label,
             style: AppFonts.regular12(context)
-                .copyWith(color: AppColor.greyColor),
+                .copyWith(color: context.customerOnSurfaceVariant),
           ),
           SizedBox(height: AppSpacing.xs),
           Text(value, style: AppFonts.medium14(context)),

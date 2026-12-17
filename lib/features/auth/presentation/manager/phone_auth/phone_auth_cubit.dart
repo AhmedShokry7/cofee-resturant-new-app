@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/core/services/session_repository.dart';
 import 'package:new_coffee/features/auth/data/model/auth_exception.dart';
+import 'package:new_coffee/features/auth/data/model/auth_diagnostics.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
 import 'package:new_coffee/features/auth/presentation/manager/phone_auth/phone_auth_state.dart';
@@ -25,11 +26,11 @@ class PhoneAuthCubit extends Cubit<PhoneAuthState> {
       if (isClosed) return;
       emit(const PhoneAuthCodeSent());
     } on AuthException catch (error) {
-      debugPrint('AuthException: ${error.message}');
+      AuthDiagnostics.recordFailure(operation: 'phone_auth', error: error);
       if (isClosed) return;
       emit(PhoneAuthFailure(AuthCubit.reasonFor(error.message)));
-    } catch (error, stackTrace) {
-      debugPrint('Unexpected phone auth error: $error\n$stackTrace');
+    } catch (error) {
+      AuthDiagnostics.recordFailure(operation: 'phone_auth', error: error);
       if (isClosed) return;
       emit(const PhoneAuthFailure(AppCopy.authUnexpected));
     }
@@ -51,11 +52,11 @@ class PhoneAuthCubit extends Cubit<PhoneAuthState> {
       if (isClosed) return;
       emit(PhoneAuthSuccess(user));
     } on AuthException catch (error) {
-      debugPrint('AuthException: ${error.message}');
+      AuthDiagnostics.recordFailure(operation: 'phone_auth', error: error);
       if (isClosed) return;
       emit(PhoneAuthFailure(AuthCubit.reasonFor(error.message)));
-    } catch (error, stackTrace) {
-      debugPrint('Unexpected phone auth error: $error\n$stackTrace');
+    } catch (error) {
+      AuthDiagnostics.recordFailure(operation: 'phone_auth', error: error);
       if (isClosed) return;
       emit(const PhoneAuthFailure(AppCopy.authUnexpected));
     }

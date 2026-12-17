@@ -114,7 +114,11 @@ class CategoryBody extends StatelessWidget {
         subtitle: S.productsIn(category.label),
       );
     }
-    return ProductsGridView(key: ValueKey(category.id), products: products);
+    return ProductsGridView(
+      key: ValueKey(category.id),
+      products: products,
+      designScreenKey: 'categories',
+    );
   }
 }
 

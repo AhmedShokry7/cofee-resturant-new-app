@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -50,7 +50,8 @@ class AssistantSourceList extends StatelessWidget {
   Widget _chip(BuildContext context, RetrievedSource source) {
     final label = Text(
       source.title.trim(),
-      style: AppFonts.regular12(context).copyWith(color: AppColor.greyColor),
+      style: AppFonts.regular12(context)
+          .copyWith(color: context.customerOnSurfaceVariant),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
@@ -61,7 +62,7 @@ class AssistantSourceList extends StatelessWidget {
           Icon(
             AppIcons.externalLink,
             size: AppSizes.px12,
-            color: AppColor.greyColor,
+            color: context.customerOnSurfaceVariant,
           ),
           SizedBox(width: AppSpacing.xxs),
         ],

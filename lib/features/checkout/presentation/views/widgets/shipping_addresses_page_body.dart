@@ -1,8 +1,8 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/add_address_page.dart';
@@ -70,13 +70,13 @@ class _AddAddressButton extends StatelessWidget {
         height: AppDimensions.buttonHeight,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          border: Border.all(color: AppColor.primaryColor),
+          border: Border.all(color: context.customerPrimary),
           borderRadius: BorderRadius.circular(AppRadius.r8),
         ),
         child: Text(
           S.addNewShippingAddress,
           style: AppFonts.medium12(context)
-              .copyWith(color: AppColor.primaryColor),
+              .copyWith(color: context.customerPrimary),
         ),
       ),
     );

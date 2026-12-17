@@ -61,7 +61,10 @@ class FavoritesPage extends StatelessWidget {
                         subtitle: S.favoritesHint,
                       );
                     }
-                    return ProductsGridView(products: items);
+                    return ProductsGridView(
+                      products: items,
+                      designScreenKey: 'favourites',
+                    );
                   },
                 ),
               ),

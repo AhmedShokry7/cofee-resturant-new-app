@@ -14,7 +14,7 @@ The Dart AST scanner groups declarations and construction sites by user-facing r
 
 ## Token-value duplicate evidence
 
-The AST now resolves literal `Color(0x...)`, `Color.fromARGB(...)`, and simple same-class aliases. It reports 15 repeated-value groups. Four are color groups; examples include `_grey` and `textSecondaryDefault` at `#797979`, `_black`/`blackDefault`/`textPrimaryDefault` at `#000000`, `whiteColor`/`backgroundDefault`/`cardSurfaceDefault` at `#FFFFFF`, and `darkSurface`/`darkCard` at `#1B2432`. These are current same-value roles, not conflicting values; preserve the named semantic roles until use-site evidence supports consolidation. Remaining token groups are likewise same-value candidates, not defects.
+The AST now resolves literal `Color(0x...)`, `Color.fromARGB(...)`, and simple same-class aliases. It reports 14 repeated-value groups. Four are color groups; examples include `_grey` and `textSecondaryDefault` at `#797979`, `_black`/`blackDefault`/`textPrimaryDefault` at `#000000`, `whiteColor`/`backgroundDefault`/`cardSurfaceDefault` at `#FFFFFF`, and `darkSurface`/`darkCard` at `#1B2432`. These are current same-value roles, not conflicting values; preserve the named semantic roles until use-site evidence supports consolidation. Remaining token groups are likewise same-value candidates, not defects.
 
 Repeated names found in source:
 

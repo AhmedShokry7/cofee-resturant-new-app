@@ -10,7 +10,8 @@ import 'package:new_coffee/features/menu/data/repositories/batch_product_reposit
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Reads the catalogue from Supabase.
+/// Reads the catalogue from Supabase and sends searches through the quota
+/// enforcing Edge boundary.
 ///
 /// Talks to the `public` routing views created in 032 and to the RPCs in 035.
 /// Those views are declared WITH (security_invoker = true), so every query here
@@ -799,22 +800,23 @@ class SupabaseProductRepository
     int limit = CatalogLimits.search,
     int offset = 0,
   }) async {
-    final rows = await _client.rpc(
-      'search_products',
-      params: {
-        if (query.trim().isNotEmpty) 'p_query': query.trim(),
-        // Optional parameters may be omitted; p_branch_id is optional here so
-        // omitting it is correct and lets the server fall back to base prices.
-        'p_branch_id': ?branchId,
-        'p_category_id': ?categoryId,
-        'p_min_price': ?minPrice,
-        'p_max_price': ?maxPrice,
-        'p_sort': sort,
-        'p_page': (offset ~/ limit) + 1,
-        'p_page_size': limit,
+    final response = await _client.functions.invoke(
+      'catalog-search',
+      body: {
+        'query': query.trim().isEmpty ? null : query.trim(),
+        'branchId': branchId,
+        'categoryId': categoryId,
+        'minPrice': minPrice,
+        'maxPrice': maxPrice,
+        'sort': sort,
+        'page': (offset ~/ limit) + 1,
+        'pageSize': limit,
       },
     );
-    final products = (rows as List)
+    if (response.data is! List) {
+      throw const FormatException('Invalid catalogue search response');
+    }
+    final products = (response.data as List)
         .map((r) => _fromRpcRow(r as Map<String, dynamic>))
         .toList();
     return _withReviewSummaries(products);

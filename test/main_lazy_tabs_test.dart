@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/navigation/notification_routes.dart';
 import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/branch/data/model/branch_model.dart';
@@ -24,6 +25,7 @@ import 'package:new_coffee/features/favorites/presentation/manager/favorites/fav
 import 'package:new_coffee/features/home/presentation/manager/home/home_cubit.dart';
 import 'package:new_coffee/features/home/presentation/views/home_page.dart';
 import 'package:new_coffee/features/main/presentation/views/main_page.dart';
+import 'package:new_coffee/features/notifications/data/services/push_service.dart';
 
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 
@@ -92,6 +94,13 @@ void main() {
     );
     final branch = BranchCubit(repository: _FakeBranchRepository());
 
+    PushService.setPendingRoute(
+      const NotificationOpen(
+        route: 'test-notification-order',
+        entityId: 'order-123',
+      ),
+    );
+
     addTearDown(home.close);
     addTearDown(weather.close);
     addTearDown(categories.close);
@@ -101,6 +110,11 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        routes: {
+          'test-notification-order': (context) => Scaffold(
+            body: Text(ModalRoute.of(context)!.settings.arguments! as String),
+          ),
+        },
         home: MultiBlocProvider(
           providers: [
             BlocProvider.value(value: branch),
@@ -123,6 +137,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
+    expect(PushService.hasActiveMainShell, isTrue);
+    expect(PushService.takePendingRoute(), isNull);
+    expect(find.text('order-123'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
     expect(find.byType(MainPage), findsOneWidget);
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.byType(CategoriesPage), findsNothing);
@@ -138,6 +159,7 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+    expect(PushService.hasActiveMainShell, isFalse);
   });
 
   testWidgets('initialCategoryId shows that category alone', (tester) async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
@@ -80,6 +82,48 @@ void main() {
         catalog.bannerReads,
         2,
         reason: 'the refresh gesture must reach the database it just cached',
+      );
+      await cubit.close();
+    },
+  );
+
+  test(
+    'an older refresh cannot replace the cache after a newer refresh',
+    () async {
+      final catalog = _OutOfOrderBannersCatalog();
+      final cubit = HomeCubit(repository: catalog);
+      await loadFinished(cubit);
+
+      final olderRefresh = cubit.load(forceRefresh: true);
+      await catalog.olderRefreshStarted.future;
+      final newerRefresh = cubit.load(forceRefresh: true);
+      await catalog.newerRefreshStarted.future;
+
+      catalog.newer.complete(const [
+        BannerModel(
+          id: 'newer',
+          image: '',
+          target: BannerTarget.category,
+          targetId: 'category-1',
+        ),
+      ]);
+      await newerRefresh;
+
+      catalog.older.complete(const [
+        BannerModel(
+          id: 'older',
+          image: '',
+          target: BannerTarget.category,
+          targetId: 'category-1',
+        ),
+      ]);
+      await olderRefresh;
+
+      expect(cubit.state.banners.single.id, 'newer');
+      expect(
+        CacheManager().get<List<BannerModel>>('home_banners_v2')?.single.id,
+        'newer',
+        reason: 'a stale response must not poison the next cache-backed load',
       );
       await cubit.close();
     },
@@ -230,4 +274,33 @@ class _FailingBannersCatalog extends _ForwardingCatalog {
   @override
   Future<List<BannerModel>> getBanners({int limit = CatalogLimits.banners}) =>
       throw StateError('banner source down');
+}
+
+class _OutOfOrderBannersCatalog extends _ForwardingCatalog {
+  final Completer<void> olderRefreshStarted = Completer<void>();
+  final Completer<void> newerRefreshStarted = Completer<void>();
+  final Completer<List<BannerModel>> older = Completer<List<BannerModel>>();
+  final Completer<List<BannerModel>> newer = Completer<List<BannerModel>>();
+  int bannerReads = 0;
+
+  @override
+  Future<List<BannerModel>> getBanners({int limit = CatalogLimits.banners}) {
+    bannerReads++;
+    return switch (bannerReads) {
+      1 => super.getBanners(limit: limit),
+      2 => _waitForOlderRefresh(),
+      3 => _waitForNewerRefresh(),
+      _ => throw StateError('unexpected banner read $bannerReads'),
+    };
+  }
+
+  Future<List<BannerModel>> _waitForOlderRefresh() {
+    olderRefreshStarted.complete();
+    return older.future;
+  }
+
+  Future<List<BannerModel>> _waitForNewerRefresh() {
+    newerRefreshStarted.complete();
+    return newer.future;
+  }
 }

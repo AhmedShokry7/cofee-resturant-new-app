@@ -66,14 +66,17 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
             'graduation',
             'family_gathering',
             'other',
-          ].contains(occasion))
+          ].contains(occasion)) {
             _occasion = occasion as String;
+          }
           final space = draft['space'];
-          if (['any', 'room', 'table'].contains(space))
+          if (['any', 'room', 'table'].contains(space)) {
             _space = space as String;
+          }
           final reminder = draft['reminder'];
-          if ([60, 180, 1440].contains(reminder))
+          if ([60, 180, 1440].contains(reminder)) {
             _reminderMinutes = reminder as int;
+          }
           _guests = ((draft['guests'] as int?) ?? 10).clamp(2, 40);
           final date = DateTime.tryParse(draft['date'] as String? ?? '');
           if (date != null &&

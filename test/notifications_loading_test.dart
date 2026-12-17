@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
@@ -22,10 +23,12 @@ class _FakeNotificationsRepository implements NotificationsRepository {
   _FakeNotificationsRepository({
     List<NotificationModel>? rows,
     this.signedOut = false,
+    this.failListWith,
   }) : rows = rows ?? const [];
 
   List<NotificationModel> rows;
   bool signedOut;
+  Object? failListWith;
 
   int listCalls = 0;
   int markReadCalls = 0;
@@ -39,6 +42,7 @@ class _FakeNotificationsRepository implements NotificationsRepository {
   }) async {
     listCalls++;
     if (signedOut) throw const NotificationSignInRequiredException();
+    if (failListWith != null) throw failListWith!;
     if (offset >= rows.length) return const [];
     return rows.sublist(offset, (offset + limit).clamp(0, rows.length));
   }
@@ -567,6 +571,22 @@ void main() {
   });
 
   group('notifications cubit initialises exactly once', () {
+    test('load failure state hides repository exception text', () async {
+      final repository = _FakeNotificationsRepository(
+        failListWith: StateError('sentinel-private-database-detail'),
+      );
+      final cubit = _cubit(repository);
+
+      await cubit.stream.firstWhere((state) => !state.isLoading);
+
+      expect(cubit.state.error, S.couldNotLoadNotifications);
+      expect(
+        cubit.state.error,
+        isNot(contains('sentinel-private-database-detail')),
+      );
+      await cubit.close();
+    });
+
     test('the constructor is the only initial read', () async {
       final repository = _FakeNotificationsRepository(rows: [_row('n1')]);
       final cubit = _cubit(repository);

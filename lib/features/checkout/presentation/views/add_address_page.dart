@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_map/flutter_map.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/addresses/presentation/views/widgets/address_form_body.dart';
@@ -28,6 +29,7 @@ class AddAddressPage extends StatelessWidget {
       ),
       body: AddressFormBody(
         address: existing,
+        tileProvider: context.read<TileProvider>(),
         onSave: (draft) async {
           final cubit = context.read<CheckoutCubit>();
           // The editor waits for this answer, so a write the server refused

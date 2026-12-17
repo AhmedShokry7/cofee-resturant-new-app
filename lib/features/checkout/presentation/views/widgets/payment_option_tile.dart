@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -47,7 +48,7 @@ class PaymentOptionTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.r8),
             color: selected ? AppColor.primarySoft : AppColor.transparent,
             border: Border.all(
-              color: selected ? AppColor.primaryColor : AppColor.borderColor,
+              color: selected ? context.customerPrimary : AppColor.borderColor,
               width: selected ? 1.5 : 1,
             ),
           ),
@@ -57,10 +58,10 @@ class PaymentOptionTile extends StatelessWidget {
                 method.icon,
                 size: AppSpacing.xl,
                 color: selected
-                    ? AppColor.primaryColor
+                    ? context.customerPrimary
                     : enabled
-                    ? AppColor.greyColor
-                    : AppColor.greyColor,
+                    ? context.customerOnSurfaceVariant
+                    : context.customerOnSurfaceVariant,
               ),
               SizedBox(width: AppSpacing.md),
               Expanded(
@@ -71,10 +72,10 @@ class PaymentOptionTile extends StatelessWidget {
                       method.label,
                       style: AppFonts.medium16(context).copyWith(
                         color: selected
-                            ? AppColor.primaryColor
+                            ? context.customerPrimary
                             : enabled
-                            ? AppColor.textPrimary
-                            : AppColor.greyColor,
+                            ? context.customerOnSurface
+                            : context.customerOnSurfaceVariant,
                       ),
                     ),
                     if (!enabled) ...[
@@ -82,7 +83,7 @@ class PaymentOptionTile extends StatelessWidget {
                       Text(
                         reason,
                         style: AppFonts.regular12(context)
-                            .copyWith(color: AppColor.greyColor),
+                            .copyWith(color: context.customerOnSurfaceVariant),
                       ),
                     ],
                   ],
@@ -93,7 +94,7 @@ class PaymentOptionTile extends StatelessWidget {
               else
                 Icon(
                   Icons.info_outline,
-                  color: AppColor.greyColor,
+                  color: context.customerOnSurfaceVariant,
                   size: AppIconSize.field,
                 ),
             ],

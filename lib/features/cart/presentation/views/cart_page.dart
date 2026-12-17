@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -21,6 +22,9 @@ import 'package:new_coffee/shared/widgets/page_title.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
 import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 class CartPage extends StatelessWidget {
   const CartPage({super.key});
@@ -123,6 +127,7 @@ class CartPage extends StatelessWidget {
                               final item = state.items[index];
                               return ProductCard(
                                 product: item.product,
+                                designScreenKey: 'cart',
                                 quantity: item.quantity,
                                 showFavorite: false,
                                 note: item.note,
@@ -181,15 +186,12 @@ class CartPage extends StatelessWidget {
         customerBundleId,
       );
       if (!context.mounted || bundle == null) return;
-      await Navigator.of(context).pushNamed(
-        CustomerBundleEditorPage.routeName,
-        arguments: bundle,
-      );
+      await Navigator.of(context)
+          .pushNamed(CustomerBundleEditorPage.routeName, arguments: bundle);
     } catch (_) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.couldNotLoadBundles)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(S.couldNotLoadBundles)));
     }
   }
 }
@@ -207,6 +209,42 @@ class _CartSummaryState extends State<_CartSummary> {
     return BlocBuilder<CartCubit, CartState>(
       builder: (context, cart) {
         final total = cart.total;
+        final designTheme = context.maybeRead<DesignCubit>()?.state.theme;
+        final modern =
+            designTheme?.presetForScreen('cart') == DesignPreset.modern;
+        final spacingFactor = designTheme?.spacingScale.factor ?? 1;
+        final radiusFactor = designTheme?.radiusScale.factor ?? 1;
+        final content = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _SummaryRow(label: S.total, priceValue: total, total: true),
+            SizedBox(height: AppSpacing.md * (modern ? spacingFactor : 1)),
+            CustomBtn(
+              text: S.proceedToCheckout,
+              borderRadius: AppRadius.r32,
+              onPressed: () =>
+                  Navigator.of(context).pushNamed(CheckoutPage.routeName),
+            ),
+          ],
+        );
+        if (modern) {
+          return Card(
+            margin: EdgeInsets.fromLTRB(
+              AppSpacing.lg * spacingFactor,
+              AppSpacing.sm * spacingFactor,
+              AppSpacing.lg * spacingFactor,
+              AppSpacing.lg * spacingFactor,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.r24 * radiusFactor),
+              side: BorderSide(color: AppColor.borderColor),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(AppSpacing.lg * spacingFactor),
+              child: content,
+            ),
+          );
+        }
         return Container(
           padding: EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
@@ -217,19 +255,7 @@ class _CartSummaryState extends State<_CartSummary> {
               topRight: Radius.circular(AppRadius.r16),
             ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _SummaryRow(label: S.total, priceValue: total, total: true),
-              SizedBox(height: AppSpacing.md),
-              CustomBtn(
-                text: S.proceedToCheckout,
-                borderRadius: AppRadius.r32,
-                onPressed: () =>
-                    Navigator.of(context).pushNamed(CheckoutPage.routeName),
-              ),
-            ],
-          ),
+          child: content,
         );
       },
     );
@@ -254,7 +280,7 @@ class _SummaryRow extends StatelessWidget {
     final valueStyle =
         (total ? AppFonts.semiBold16(context) : AppFonts.regular16(context))
             .copyWith(
-              color: total ? AppColor.primaryColor : AppColor.blackColor,
+              color: total ? context.customerPrimary : context.customerOnSurface,
             );
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -263,7 +289,7 @@ class _SummaryRow extends StatelessWidget {
           label,
           style:
               (total ? AppFonts.medium16(context) : AppFonts.regular16(context))
-                  .copyWith(color: AppColor.greyColor),
+                  .copyWith(color: context.customerOnSurfaceVariant),
         ),
         PriceLabel(
           amount: priceValue,

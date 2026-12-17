@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/core/services/session_repository.dart';
 import 'package:new_coffee/features/auth/data/model/auth_exception.dart';
+import 'package:new_coffee/features/auth/data/model/auth_diagnostics.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/auth/data/repositories/signup_email_otp_repository.dart';
 import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
@@ -39,11 +40,11 @@ class EmailAuthCubit extends Cubit<EmailAuthState> {
       if (isClosed) return;
       emit(const EmailAuthCodeSent());
     } on AuthException catch (error) {
-      debugPrint('AuthException: ${error.message}');
+      AuthDiagnostics.recordFailure(operation: 'email_auth', error: error);
       if (isClosed) return;
       emit(EmailAuthFailure(AuthCubit.reasonFor(error.message)));
-    } catch (error, stackTrace) {
-      debugPrint('Unexpected email auth error: $error\n$stackTrace');
+    } catch (error) {
+      AuthDiagnostics.recordFailure(operation: 'email_auth', error: error);
       if (isClosed) return;
       emit(const EmailAuthFailure(AppCopy.authUnexpected));
     }
@@ -71,11 +72,11 @@ class EmailAuthCubit extends Cubit<EmailAuthState> {
       if (isClosed) return;
       emit(EmailAuthSuccess(user));
     } on AuthException catch (error) {
-      debugPrint('AuthException: ${error.message}');
+      AuthDiagnostics.recordFailure(operation: 'email_auth', error: error);
       if (isClosed) return;
       emit(EmailAuthFailure(AuthCubit.reasonFor(error.message)));
-    } catch (error, stackTrace) {
-      debugPrint('Unexpected email auth error: $error\n$stackTrace');
+    } catch (error) {
+      AuthDiagnostics.recordFailure(operation: 'email_auth', error: error);
       if (isClosed) return;
       emit(const EmailAuthFailure(AppCopy.authUnexpected));
     }

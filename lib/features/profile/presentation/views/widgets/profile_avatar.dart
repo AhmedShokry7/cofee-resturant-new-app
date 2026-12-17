@@ -1,5 +1,6 @@
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -41,7 +42,11 @@ class ProfileAvatar extends StatelessWidget {
         : CircleAvatar(
             radius: radius,
             backgroundColor: AppColor.lightGreyColor,
-            child: Icon(AppIcons.user, size: radius, color: AppColor.greyColor),
+            child: Icon(
+              AppIcons.user,
+              size: radius,
+              color: context.customerOnSurfaceVariant,
+            ),
           );
 
     if (!state.isUploading) return avatar;
@@ -59,7 +64,7 @@ class ProfileAvatar extends StatelessWidget {
                 child: CircularProgressIndicator(
                   strokeWidth: AppSizes.px2,
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    AppColor.primaryColor,
+                    context.customerPrimary,
                   ),
                 ),
               ),

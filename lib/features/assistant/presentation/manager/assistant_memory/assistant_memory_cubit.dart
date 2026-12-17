@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/assistant/data/assistant_server_memory.dart';
 
 /// The screen where a customer reads, and takes back, what the assistant knows
@@ -16,6 +17,8 @@ class AssistantMemoryViewState {
     this.consent = const AssistantMemoryConsent(),
     this.memories = const [],
     this.erased = false,
+    this.errorMessage,
+    this.loadFailed = false,
   });
 
   final bool loading;
@@ -29,6 +32,8 @@ class AssistantMemoryViewState {
   /// Set once after a delete-everything, so the list can say what happened
   /// rather than look broken.
   final bool erased;
+  final String? errorMessage;
+  final bool loadFailed;
 
   AssistantMemoryViewState copyWith({
     bool? loading,
@@ -36,6 +41,9 @@ class AssistantMemoryViewState {
     AssistantMemoryConsent? consent,
     List<AssistantMemoryItem>? memories,
     bool? erased,
+    String? errorMessage,
+    bool clearError = false,
+    bool? loadFailed,
   }) {
     return AssistantMemoryViewState(
       loading: loading ?? this.loading,
@@ -43,6 +51,8 @@ class AssistantMemoryViewState {
       consent: consent ?? this.consent,
       memories: memories ?? this.memories,
       erased: erased ?? this.erased,
+      errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
+      loadFailed: loadFailed ?? this.loadFailed,
     );
   }
 }
@@ -59,24 +69,48 @@ class AssistantMemoryCubit extends Cubit<AssistantMemoryViewState> {
       );
 
   final AssistantMemoryStore _store;
+  Future<void> _pendingMutation = Future<void>.value();
+  int _loadGeneration = 0;
 
   Future<void> load() async {
+    if (isClosed) return;
+    final generation = ++_loadGeneration;
+    emit(state.copyWith(loading: true, loadFailed: false, clearError: true));
     if (!state.signedIn) {
       emit(state.copyWith(loading: false));
       return;
     }
-    final consent = await _store.consent();
-    final memories = consent.memoryEnabled
-        ? await _store.recall(limit: 40)
-        : const <AssistantMemoryItem>[];
-    if (isClosed) return;
-    emit(state.copyWith(loading: false, consent: consent, memories: memories));
+    try {
+      final consent = await _store.consent();
+      final memories = consent.memoryEnabled
+          ? await _store.recall(limit: 40)
+          : const <AssistantMemoryItem>[];
+      if (isClosed || generation != _loadGeneration) return;
+      emit(
+        state.copyWith(
+          loading: false,
+          consent: consent,
+          memories: memories,
+          loadFailed: false,
+          clearError: true,
+        ),
+      );
+    } catch (_) {
+      if (isClosed || generation != _loadGeneration) return;
+      emit(
+        state.copyWith(
+          loading: false,
+          loadFailed: true,
+          errorMessage: S.tryAgainLater,
+        ),
+      );
+    }
   }
 
   /// Turning memory on starts remembering; turning it off deletes. The switch
   /// is not a mute button, because a memory the customer withdrew must not sit
   /// in a table waiting for them to change their mind.
-  Future<void> setMemoryEnabled(bool enabled) async {
+  Future<void> setMemoryEnabled(bool enabled) => _enqueueMutation(() async {
     await _store.setConsent(memory: enabled);
     if (isClosed) return;
     emit(
@@ -86,23 +120,24 @@ class AssistantMemoryCubit extends Cubit<AssistantMemoryViewState> {
           webSearchEnabled: state.consent.webSearchEnabled,
           version: 'v1',
         ),
+        clearError: true,
       ),
     );
     if (enabled) {
       final memories = await _store.recall(limit: 40);
       if (isClosed) return;
-      emit(state.copyWith(memories: memories));
+      emit(state.copyWith(memories: memories, clearError: true));
       return;
     }
     await _store.erase();
     if (isClosed) return;
-    emit(state.copyWith(memories: const [], erased: true));
-  }
+    emit(state.copyWith(memories: const [], erased: true, clearError: true));
+  });
 
   /// Letting the assistant read outside the shop. Its own switch, because a
   /// customer may want the bot to remember them and still not want it browsing
   /// the internet on their behalf — and the other way round.
-  Future<void> setWebSearchEnabled(bool enabled) async {
+  Future<void> setWebSearchEnabled(bool enabled) => _enqueueMutation(() async {
     await _store.setConsent(
       memory: state.consent.memoryEnabled,
       webSearch: enabled,
@@ -115,23 +150,44 @@ class AssistantMemoryCubit extends Cubit<AssistantMemoryViewState> {
           webSearchEnabled: enabled,
           version: 'v1',
         ),
+        clearError: true,
       ),
     );
-  }
+  });
 
-  Future<void> forget(AssistantMemoryItem item) async {
+  Future<void> forget(AssistantMemoryItem item) => _enqueueMutation(() async {
     await _store.forget(id: item.id);
     if (isClosed) return;
     emit(
       state.copyWith(
         memories: state.memories.where((m) => m.id != item.id).toList(),
+        clearError: true,
       ),
     );
-  }
+  });
 
-  Future<void> eraseAll() async {
+  Future<void> eraseAll() => _enqueueMutation(() async {
     await _store.erase();
     if (isClosed) return;
-    emit(state.copyWith(memories: const [], erased: true));
+    emit(state.copyWith(memories: const [], erased: true, clearError: true));
+  });
+
+  /// Consent updates and deletion form one ordered privacy operation. Running
+  /// a later opt-in while an earlier opt-out is still erasing could otherwise
+  /// leave the database in the opposite state from the last user choice.
+  Future<void> _enqueueMutation(Future<void> Function() operation) {
+    final run = _pendingMutation.then((_) async {
+      if (isClosed) return;
+      ++_loadGeneration;
+      try {
+        await operation();
+      } catch (_) {
+        if (!isClosed) {
+          emit(state.copyWith(errorMessage: S.tryAgainLater));
+        }
+      }
+    });
+    _pendingMutation = run.then<void>((_) {}, onError: (_, _) {});
+    return run;
   }
 }

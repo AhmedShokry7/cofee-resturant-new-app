@@ -23,6 +23,17 @@ void main() {
     final source = File('lib/core/locale/app_strings.dart').readAsStringSync();
     final pairs = _translationPairs(source);
 
+    test('payment availability and STC Pay recovery copy is bilingual', () {
+      AppLocale.instance.debugSet(AppLanguage.arabic);
+      expect(S.onlinePaymentUnavailable, contains('الدفع الإلكتروني'));
+      expect(S.stcOtpInstruction, contains('رمز التحقق'));
+      expect(S.confirmStcPayment('10.00 ر.س'), contains('ر.س'));
+      AppLocale.instance.debugSet(AppLanguage.english);
+      expect(S.onlinePaymentUnavailable, contains('unavailable'));
+      expect(S.stcOtpInstruction, contains('verification code'));
+      expect(S.confirmStcPayment('10.00 SAR'), contains('SAR'));
+    });
+
     test(
       'the file really was parsed (guards against a silent regex break)',
       () {

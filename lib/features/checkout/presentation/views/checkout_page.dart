@@ -7,6 +7,7 @@ import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/auth/presentation/views/auth_page.dart';
+import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/checkout_bottom_bar.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/checkout_page_body.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
@@ -47,24 +48,32 @@ class _CheckoutPageState extends State<CheckoutPage> {
         title: DesignText(S.checkout, page: 'checkout', label: 'checkout'),
       ),
       body: const CheckoutPageBody(),
-      bottomNavigationBar: signedIn
-          ? const CheckoutBottomBar()
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: CustomFilledButton(
-                  onPressed: () => Navigator.of(context).pushNamed(
-                    AuthPage.routeName,
-                    arguments: CheckoutPage.routeName,
+      bottomNavigationBar: BlocBuilder<CartCubit, CartState>(
+        buildWhen: (previous, current) =>
+            previous.isLoading != current.isLoading ||
+            previous.items.length != current.items.length,
+        builder: (context, cart) {
+          if (cart.items.isEmpty) return const SizedBox.shrink();
+          return signedIn
+              ? const CheckoutBottomBar()
+              : SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: CustomFilledButton(
+                      onPressed: () => Navigator.of(context).pushNamed(
+                        AuthPage.routeName,
+                        arguments: CheckoutPage.routeName,
+                      ),
+                      child: DesignText(
+                        S.signIn,
+                        page: 'checkout',
+                        label: 'signIn',
+                      ),
+                    ),
                   ),
-                  child: DesignText(
-                    S.signIn,
-                    page: 'checkout',
-                    label: 'signIn',
-                  ),
-                ),
-              ),
-            ),
+                );
+        },
+      ),
     );
   }
 }

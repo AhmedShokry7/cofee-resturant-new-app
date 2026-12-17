@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:new_coffee/core/services/shared_pref.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/design/data/design_preview_store.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
@@ -67,17 +67,25 @@ class SupabaseDesignRepository implements DesignRepository {
       if (previewed != null) return previewed;
     }
     if (read == null) return await lastKnown();
+    if (read.isMissing) {
+      // A confirmed deletion/absence is different from a document this client
+      // cannot parse. Only an absent row resets the customer to Classic.
+      await SharedPref.setValue(key: _persistKey, value: '');
+      CacheManager().set(_cacheKey, PublishedDesign.none);
+      return PublishedDesign.none;
+    }
+    if (read.design == null || read.document == null) {
+      // Never erase a last compatible design because a newer or malformed
+      // document reached a client build that cannot safely render it.
+      return await lastKnown();
+    }
     // الحفظ يتبع الجواب لا الشكل: قراءة تقول «لا مستند» تمحو النسخة القديمة،
     // لأن الزبون الذي يعمل بلا شبكة يراها بعد أن رآها الموظف وهو يعمل بشبكة.
-    if (read.document == null) {
-      await SharedPref.setValue(key: _persistKey, value: '');
-    } else {
-      await SharedPref.setValue(
-        key: _persistKey,
-        value: jsonEncode(read.document),
-      );
-    }
-    final design = read.design ?? PublishedDesign.none;
+    await SharedPref.setValue(
+      key: _persistKey,
+      value: jsonEncode(read.document),
+    );
+    final design = read.design!;
     CacheManager().set(_cacheKey, design);
     return design;
   }
@@ -89,7 +97,10 @@ class SupabaseDesignRepository implements DesignRepository {
     try {
       return PublishedDesign.fromJson(jsonDecode(raw));
     } catch (error) {
-      debugPrint('[Design] النسخة المحفوظة تالفة: $error');
+      SafeDiagnostics.recordFailure(
+        operation: 'design.last_known_cache_decode',
+        error: error,
+      );
       return null;
     }
   }
@@ -107,16 +118,20 @@ class SupabaseDesignRepository implements DesignRepository {
           .limit(1)
           .timeout(_requestTimeout);
       final rows = response as List;
-      if (rows.isEmpty || rows.first is! Map) return const _ReadResult();
+      if (rows.isEmpty) return const _ReadResult.missing();
+      if (rows.first is! Map) return null;
       final value = (rows.first as Map)['value'];
       final design = PublishedDesign.fromJson(value);
-      if (design == null) return const _ReadResult();
+      if (design == null || value is! Map) return null;
       return _ReadResult(
         design: design,
         document: value as Map<Object?, Object?>,
       );
     } catch (error) {
-      debugPrint('[Design] قراءة المنشور فشلت: $error');
+      SafeDiagnostics.recordFailure(
+        operation: 'design.published_read',
+        error: error,
+      );
       return null;
     }
   }
@@ -124,8 +139,14 @@ class SupabaseDesignRepository implements DesignRepository {
 
 /// جواب قراءة الصف: ما فُسّر منه، والخام الذي يُحفظ للنسخة الاحتياطية.
 class _ReadResult {
-  const _ReadResult({this.design, this.document});
+  const _ReadResult({this.design, this.document}) : isMissing = false;
+
+  const _ReadResult.missing()
+    : design = null,
+      document = null,
+      isMissing = true;
 
   final PublishedDesign? design;
   final Map<Object?, Object?>? document;
+  final bool isMissing;
 }

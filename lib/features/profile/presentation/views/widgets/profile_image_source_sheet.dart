@@ -1,3 +1,5 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -95,10 +97,12 @@ class _SourceTile extends StatelessWidget {
         height: AppSizes.px44,
         width: AppSizes.px44,
         decoration: BoxDecoration(
-          color: AppColor.primaryColor.withValues(alpha: 0.1),
+          color: context.customerPrimary.withValues(
+            alpha: AppOpacity.tintedSurface,
+          ),
           borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
         ),
-        child: Icon(icon, size: AppSizes.px22, color: AppColor.primaryColor),
+        child: Icon(icon, size: AppSizes.px22, color: context.customerPrimary),
       ),
       title: Text(label, style: AppFonts.medium16(context)),
     );

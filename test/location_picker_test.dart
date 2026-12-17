@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -30,6 +33,28 @@ class _FakePlaceSearch implements PlaceSearchRepository {
   }) async {
     reverseCalls++;
     return null;
+  }
+}
+
+class _DeferredPlaceSearch implements PlaceSearchRepository {
+  final requests = <Completer<List<PlaceSuggestion>>>[];
+  final reverseRequests = <Completer<PlaceSuggestion?>>[];
+
+  @override
+  Future<List<PlaceSuggestion>> search(String query, {int limit = 8}) {
+    final request = Completer<List<PlaceSuggestion>>();
+    requests.add(request);
+    return request.future;
+  }
+
+  @override
+  Future<PlaceSuggestion?> reverse({
+    required double latitude,
+    required double longitude,
+  }) {
+    final request = Completer<PlaceSuggestion?>();
+    reverseRequests.add(request);
+    return request.future;
   }
 }
 
@@ -100,6 +125,7 @@ void main() {
     expect(repository.queries, ['New Yo']);
     expect(find.text('New York'), findsOneWidget);
     expect(find.text('New York Mills'), findsOneWidget);
+    expect(find.byTooltip('Clear search'), findsOneWidget);
   });
 
   testWidgets('a burst of keystrokes costs one request', (tester) async {
@@ -116,6 +142,76 @@ void main() {
     await tester.pump();
 
     expect(repository.queries, ['New Y']);
+  });
+
+  testWidgets('a slow older search cannot replace the latest suggestions', (
+    tester,
+  ) async {
+    await _setSurface(tester);
+    final repository = _DeferredPlaceSearch();
+    await _pumpPicker(tester, repository, controller: controller);
+
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'Coffee');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Coffee roast');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+
+    expect(repository.requests, hasLength(2));
+    repository.requests[1].complete([_place('Latest roast')]);
+    await tester.pump();
+    repository.requests[0].complete([_place('Stale coffee')]);
+    await tester.pump();
+
+    expect(find.text('Latest roast'), findsOneWidget);
+    expect(find.text('Stale coffee'), findsNothing);
+  });
+
+  testWidgets('clearing then typing invalidates the previous search at once', (
+    tester,
+  ) async {
+    await _setSurface(tester);
+    final repository = _DeferredPlaceSearch();
+    await _pumpPicker(tester, repository, controller: controller);
+
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'Coffee');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Tea');
+    // The old request finishes before the new debounce dispatches.
+    repository.requests.single.complete([_place('Stale coffee')]);
+    await tester.pump();
+
+    expect(find.text('Stale coffee'), findsNothing);
+  });
+
+  testWidgets('typing while a map label is loading keeps the newer text', (
+    tester,
+  ) async {
+    await _setSurface(tester);
+    final repository = _DeferredPlaceSearch();
+    await _pumpPicker(tester, repository, controller: controller);
+
+    final map = find.byType(FlutterMap);
+    final mapBounds = tester.getRect(map);
+    await tester.tapAt(mapBounds.topLeft + const Offset(48, 48));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(repository.reverseRequests, hasLength(1));
+
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'New address');
+    repository.reverseRequests.single.complete(
+      _place('Old map label', subtitle: 'Old street'),
+    );
+    await tester.pump();
+
+    expect(controller.text, 'New address');
   });
 
   testWidgets('a query below the minimum length never reaches the geocoder', (

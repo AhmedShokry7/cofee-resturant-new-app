@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -38,16 +39,19 @@ class OnBoardingCircleButton extends StatelessWidget {
         height: size,
         width: size,
         decoration: BoxDecoration(
-          color: filled ? AppColor.primaryColor : null,
+          color: filled ? context.customerPrimary : null,
           border: filled
               ? null
-              : Border.all(color: AppColor.primaryColor, width: _outlineWidth),
+              : Border.all(
+                  color: context.customerPrimary,
+                  width: _outlineWidth,
+                ),
           shape: BoxShape.circle,
         ),
         child: Icon(
           icon,
           size: AppIconSize.xl,
-          color: filled ? AppColor.whiteColor : AppColor.primaryColor,
+          color: filled ? AppColor.whiteColor : context.customerPrimary,
         ),
       ),
     );

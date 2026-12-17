@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/coupon/data/repositories/coupon_repository.dart';
 
 import 'coupons_state.dart';
@@ -23,7 +24,9 @@ class CouponsCubit extends Cubit<CouponsState> {
       emit(state.copyWith(coupons: coupons, isLoading: false));
     } catch (error, stackTrace) {
       if (isClosed) return;
-      emit(state.copyWith(isLoading: false, errorMessage: error.toString()));
+      emit(
+        state.copyWith(isLoading: false, errorMessage: S.couldNotLoadCoupons),
+      );
       addError(error, stackTrace);
     }
   }

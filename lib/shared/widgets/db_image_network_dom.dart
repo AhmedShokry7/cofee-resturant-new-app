@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:ui_web' as ui_web;
 
@@ -8,22 +7,16 @@ import 'package:web/web.dart' as web;
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/shared/widgets/db_image_network.dart';
 
-/// The web network picture: an `<img>` element composited through a platform
-/// view.
+/// The web network picture uses a browser `<img>` element so hosts without
+/// CORS headers can still render their pictures.
 ///
-/// The browser image decoder fetches picture bytes itself and refuses hosts
-/// that do not send `Access-Control-Allow-Origin`; the merchant's menu image
-/// server is one of them, so every product photo failed in the web preview.
-/// An `<img>` element is composited by the browser, not decoded by Flutter,
-/// and an image element never needs CORS headers to be displayed.
+/// A single parameterized platform-view factory creates each mounted image.
+/// Registering a factory per URL retained every image element and URL for the
+/// whole browser session because Flutter does not expose factory removal.
 ///
-/// Each unique URL registers one platform view once per session; the browser
-/// handles the actual downloading and its own memory cache afterwards.
-///
-/// صورة الشبكة على الويب: عنصر `<img>` يُتركيب عبر Platform View لأن مفكك
-/// صور المتصفح يمنع الاستضافة التي لا ترسل ترويسة CORS، وعنصر الصورة يُعرض
-/// بلا ترويسات. كل رابط فريد يسجّل مكانه مرة واحدة في الجلسة، والمتصفح
-/// يتولى التنزيل والتخزين المؤقت بعدها.
+/// صورة الشبكة على الويب تستخدم عنصر `<img>` من المتصفح لتظهر الصور حتى من
+/// الاستضافات التي لا ترسل ترويسة CORS. المصنع الواحد ينشئ عنصرًا لكل صورة
+/// مركّبة ويتجنب الاحتفاظ بعناصر وروابط كل الصور طوال الجلسة.
 class DbNetworkImageImpl extends DbNetworkImage {
   const DbNetworkImageImpl({
     super.key,
@@ -32,68 +25,101 @@ class DbNetworkImageImpl extends DbNetworkImage {
     required super.alignment,
     super.width,
     super.height,
+    super.memCacheWidth,
+    super.memCacheHeight,
     required super.iconSize,
   });
 
-  /// The platform-view types this session has already registered.
-  static final Map<String, String> _registered = <String, String>{};
-
-  /// A stable, collision-free platform view type for the URL.
-  static String _viewType(String url) {
-    final key = base64Url.encode(utf8.encode(url));
-    return 'db-image/$key';
-  }
-
-  /// BoxFit in CSS `object-fit` terms.
-  String get _cssObjectFit => switch (fit) {
-    BoxFit.contain => 'contain',
-    BoxFit.fill => 'fill',
-    BoxFit.none => 'none',
-    BoxFit.scaleDown => 'scale-down',
-    // cover and the width/height crops all read as "cover" to CSS; the
-    // database almost always stores cover or contain anyway.
-    _ => 'cover',
-  };
-
-  /// Alignment in CSS `object-position` percentages.
-  String get _cssObjectPosition {
-    final left = ((alignment.x + 1) / 2 * 100).clamp(0.0, 100.0);
-    final top = ((alignment.y + 1) / 2 * 100).clamp(0.0, 100.0);
-    return '${left.toStringAsFixed(1)}% ${top.toStringAsFixed(1)}%';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final type = _viewType(url);
-    if (!_registered.containsKey(type)) {
-      final img = web.HTMLImageElement();
-      img.src = url;
-      img.loading = 'eager';
-      img.decoding = 'async';
-      final style = img.style;
-      style.width = '100%';
-      style.height = '100%';
-      style.objectFit = _cssObjectFit;
-      style.objectPosition = _cssObjectPosition;
-      style.display = 'block';
-      // A picture that never arrives leaves a neutral box, not a broken
-      // icon the way the raw element would.
-      img.onerror = ((JSObject? _) {
-        img.style.display = 'none';
-      }).toJS;
-      ui_web.platformViewRegistry.registerViewFactory(
-        type,
-        (int viewId) => img,
-      );
-      _registered[type] = type;
-    }
     return SizedBox(
       width: width,
       height: height,
       child: ColoredBox(
         color: AppColor.surfaceColor,
-        child: HtmlElementView(viewType: type),
+        child: _RegisteredDomImage(url: url, fit: fit, alignment: alignment),
       ),
     );
   }
+}
+
+class _RegisteredDomImage extends StatefulWidget {
+  const _RegisteredDomImage({
+    required this.url,
+    required this.fit,
+    required this.alignment,
+  });
+
+  final String url;
+  final BoxFit fit;
+  final Alignment alignment;
+
+  @override
+  State<_RegisteredDomImage> createState() => _RegisteredDomImageState();
+}
+
+class _RegisteredDomImageState extends State<_RegisteredDomImage> {
+  static const String _viewType = 'db-network-image';
+  static bool _factoryRegistered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _registerFactory();
+  }
+
+  static void _registerFactory() {
+    if (_factoryRegistered) return;
+    ui_web.platformViewRegistry.registerViewFactory(
+      _viewType,
+      _createImageElement,
+    );
+    _factoryRegistered = true;
+  }
+
+  static web.Element _createImageElement(int viewId, {Object? params}) {
+    final configuration = params! as Map<Object?, Object?>;
+    final image = web.HTMLImageElement()
+      ..id = 'db-network-image-$viewId'
+      ..src = configuration['url']! as String
+      ..loading = 'eager'
+      ..decoding = 'async';
+    final style = image.style
+      ..width = '100%'
+      ..height = '100%'
+      ..objectFit = configuration['objectFit']! as String
+      ..objectPosition = configuration['objectPosition']! as String
+      ..display = 'block';
+    image.onerror = ((JSObject? _) {
+      style.display = 'none';
+    }).toJS;
+    return image;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return HtmlElementView(
+      viewType: _viewType,
+      creationParams: <String, Object?>{
+        'url': widget.url,
+        'objectFit': _cssObjectFit(widget.fit),
+        'objectPosition': _cssObjectPosition(widget.alignment),
+      },
+    );
+  }
+}
+
+String _cssObjectFit(BoxFit fit) => switch (fit) {
+  BoxFit.contain => 'contain',
+  BoxFit.fill => 'fill',
+  BoxFit.none => 'none',
+  BoxFit.scaleDown => 'scale-down',
+  // Cover and crop variants share the same CSS value.
+  _ => 'cover',
+};
+
+String _cssObjectPosition(Alignment alignment) {
+  final left = ((alignment.x + 1) / 2 * 100).clamp(0.0, 100.0);
+  final top = ((alignment.y + 1) / 2 * 100).clamp(0.0, 100.0);
+  return '${left.toStringAsFixed(1)}% ${top.toStringAsFixed(1)}%';
 }

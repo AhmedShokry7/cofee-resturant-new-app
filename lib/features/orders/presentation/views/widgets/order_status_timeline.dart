@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -53,7 +54,7 @@ class _StepRow extends StatelessWidget {
                   width: AppSizes.px28,
                   decoration: BoxDecoration(
                     color: step.done
-                        ? AppColor.primaryColor
+                        ? context.customerPrimary
                         : AppColor.borderColor,
                     shape: BoxShape.circle,
                   ),
@@ -70,7 +71,7 @@ class _StepRow extends StatelessWidget {
                     child: Container(
                       width: AppSizes.px6,
                       color: nextDone
-                          ? AppColor.primaryColor
+                          ? context.customerPrimary
                           : AppColor.borderColor,
                     ),
                   ),
@@ -89,7 +90,7 @@ class _StepRow extends StatelessWidget {
                   Text(
                     step.date,
                     style: AppFonts.regular12(context)
-                        .copyWith(color: AppColor.greyColor),
+                        .copyWith(color: context.customerOnSurfaceVariant),
                   ),
                 ],
               ),

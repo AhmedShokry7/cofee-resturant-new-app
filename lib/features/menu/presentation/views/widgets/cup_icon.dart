@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/menu/data/product_options.dart';
 
@@ -21,7 +21,9 @@ class CupIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColor.primaryColor : AppColor.greyColor;
+    final color = selected
+        ? context.customerPrimary
+        : context.customerOnSurfaceVariant;
     return CustomPaint(
       size: Size((_height * 0.72), _height),
       painter: _CupPainter(color: color),
@@ -45,7 +47,7 @@ class _CupPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final fillPaint = Paint()
-      ..color = color.withValues(alpha: 0.12)
+      ..color = color.withValues(alpha: AppOpacity.statusSurface)
       ..style = PaintingStyle.fill;
 
     // Lid.

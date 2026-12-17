@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -70,7 +71,7 @@ class _ProfilePhotoButton extends StatelessWidget {
                       height: AppSizes.px36,
                       width: AppSizes.px36,
                       decoration: BoxDecoration(
-                        color: AppColor.primaryColor,
+                        color: context.customerPrimary,
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: AppColor.whiteColor,

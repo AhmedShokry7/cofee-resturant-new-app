@@ -1,8 +1,8 @@
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/navigation/root_navigator.dart';
-import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 
@@ -33,12 +33,12 @@ class AssistantActionChip extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(color: AppColor.primaryColor),
+            border: Border.all(color: context.customerPrimary),
           ),
           child: Text(
             label ?? S.open,
             style: AppFonts.medium14(context)
-                .copyWith(color: AppColor.primaryColor),
+                .copyWith(color: context.customerPrimary),
             textAlign: TextAlign.center,
           ),
         ),

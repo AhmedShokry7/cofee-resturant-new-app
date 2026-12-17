@@ -10,10 +10,10 @@ import 'package:new_coffee/features/marketing/data/marketing_event_recorder.dart
 
 /// Opens the page behind the notification the customer tapped.
 ///
-/// A tap that opens the app from a cold start arrives before there is a
-/// navigator to push a route on, so the destination waits in [PushService] until
-/// the main page takes it. A tap while the app is already open opens the screen
-/// right away.
+/// A tap that opens the app from a cold start can arrive after the root
+/// navigator mounts but before the customer shell is active. Its destination
+/// waits in [PushService] until the main shell takes it. A tap while the shell
+/// is active opens the screen right away.
 ///
 /// The destination comes from [openForNotification], the same function the list
 /// uses, so a push and the matching row in the list cannot open two different
@@ -43,7 +43,7 @@ void openPushRoute(RemoteMessage message) {
       ) ??
       const NotificationOpen(route: NotificationsPage.routeName);
   final navigator = rootNavigatorKey.currentState;
-  if (navigator != null) {
+  if (navigator != null && PushService.hasActiveMainShell) {
     navigator.pushNamed(open.route, arguments: open.arguments);
     return;
   }

@@ -1,10 +1,35 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart' show RouteSettings;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_coffee/core/navigation/app_routes.dart';
+import 'package:new_coffee/core/navigation/app_route_generator.dart';
 import 'package:new_coffee/core/preview/preview_page_routes.dart';
+import 'package:new_coffee/features/home/presentation/views/see_all_products_page.dart';
+import 'package:new_coffee/main_preview.dart' show PreviewApp;
 
 void main() {
+  test('preview entrypoint compiles with typed preview route handling', () {
+    expect(const PreviewApp(), isNotNull);
+  });
+  test('all-products preview route resolves with typed arguments', () {
+    final route = AppRouteGenerator.onGenerateRoute(
+      RouteSettings(
+        name: SeeAllProductsPage.routeName,
+        arguments: const SeeAllProductsArgs(
+          title: 'All products',
+          products: [],
+        ),
+      ),
+    );
+    expect(route, isNotNull);
+    expect(
+      AppRouteGenerator.onGenerateRoute(
+        RouteSettings(name: SeeAllProductsPage.routeName),
+      ),
+      isNull,
+    );
+  });
   test('every fixed-route editor page is routable in preview', () {
     final source = File(
       'app/admin_app/lib/features/visual_editor/domain/visual_editor_models.dart',
@@ -24,10 +49,17 @@ void main() {
       'product_details',
     });
     expect(previewPageRoutes.keys.toSet().difference(editorPageIds), isEmpty);
+    expect(previewPageRoutes['see_all_products'], SeeAllProductsPage.routeName);
 
     expect(
       previewPageRoutes.values.toSet(),
-      everyElement(isIn({...AppRoutes.routes.keys, '/splash'})),
+      everyElement(
+        isIn({
+          ...AppRoutes.routes.keys,
+          '/splash',
+          SeeAllProductsPage.routeName,
+        }),
+      ),
     );
   });
 }

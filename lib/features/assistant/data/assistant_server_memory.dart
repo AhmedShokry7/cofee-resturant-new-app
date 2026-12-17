@@ -10,9 +10,11 @@ import 'package:new_coffee/features/assistant/data/assistant_conversation_log.da
 /// another phone. This store is the durable half: one island per account,
 /// guarded by a consent flag, reviewed and deleted by the customer.
 ///
-/// Everything here fails open. The assistant answers from the local engine
-/// first, so a memory read that times out or an insert the server refuses must
-/// cost a personalisation, never a reply.
+/// Optional reads and learning fail open. The assistant answers from the local
+/// engine first, so a memory read that times out or an insert the server refuses
+/// must cost a personalisation, never a reply. Customer-directed consent and
+/// deletion calls propagate failures so the UI cannot claim a privacy change
+/// that the server did not confirm.
 
 /// How a stored sentence is to be read. The distinction is the point: a
 /// preference is not a fact, and an assumption is neither.
@@ -222,13 +224,21 @@ class NoAssistantMemoryStore implements AssistantMemoryStore {
 /// only: the `ai` schema is closed to this role, and each function re-checks
 /// that the caller owns the rows it touches.
 class ServerAssistantMemoryStore implements AssistantMemoryStore {
-  ServerAssistantMemoryStore(this._client, {this.encryptionKey});
+  ServerAssistantMemoryStore(
+    this._client, {
+    this.encryptionKey,
+    this.privacyRpcTimeout = const Duration(seconds: 20),
+  });
 
   final SupabaseClient _client;
 
   /// Set only when a secret memory is actually being stored; it never reaches
   /// the database as a stored value, it only encrypts on the way in.
   final String? encryptionKey;
+
+  /// A stalled privacy request must reach an explicit unknown/failure state.
+  /// PostgREST aborts the in-flight attempt when this per-request limit expires.
+  final Duration privacyRpcTimeout;
 
   String? get _userId => _client.auth.currentUser?.id;
 
@@ -245,8 +255,8 @@ class ServerAssistantMemoryStore implements AssistantMemoryStore {
     }
   }
 
-  /// A write nobody is waiting for: the caller has the answer already, so the
-  /// only honest result type here is "it happened, or it did not".
+  /// Optional feedback does not affect the answer already shown to the
+  /// customer, so transport failure must not interrupt the chat flow.
   Future<void> _ignore(Future<void> Function() body) async {
     if (!_signedIn) return;
     try {
@@ -265,27 +275,41 @@ class ServerAssistantMemoryStore implements AssistantMemoryStore {
     return [for (final row in result) (row as Map).cast<String, dynamic>()];
   }
 
+  Future<List<Map<String, dynamic>>> _privacyRows(
+    String function, [
+    Map<String, dynamic>? params,
+  ]) async {
+    final result = await _client
+        .rpc<List<dynamic>>(function, params: params)
+        .retry(enabled: false, requestTimeout: privacyRpcTimeout);
+    return [for (final row in result) (row as Map).cast<String, dynamic>()];
+  }
+
   @override
-  Future<AssistantMemoryConsent> consent() {
-    return _call(() async {
-      final rows = await _rows('assistant_get_consent');
-      if (rows.isEmpty) return const AssistantMemoryConsent();
-      final row = rows.first;
-      return AssistantMemoryConsent(
-        memoryEnabled: Db.asBool(row['memory_enabled']),
-        webSearchEnabled: Db.asBool(row['web_search_enabled']),
-        version: Db.text(row['version'], ''),
-      );
-    }, fallback: const AssistantMemoryConsent());
+  Future<AssistantMemoryConsent> consent() async {
+    if (!_signedIn) return const AssistantMemoryConsent();
+    final rows = await _privacyRows('assistant_get_consent');
+    if (rows.isEmpty) return const AssistantMemoryConsent();
+    final row = rows.first;
+    return AssistantMemoryConsent(
+      memoryEnabled: Db.asBool(row['memory_enabled']),
+      webSearchEnabled: Db.asBool(row['web_search_enabled']),
+      version: Db.text(row['version'], ''),
+    );
   }
 
   @override
   Future<void> setConsent({required bool memory, bool webSearch = false}) {
-    return _ignore(() async {
-      await _client.rpc(
-        'assistant_set_consent',
-        params: {'p_memory_enabled': memory, 'p_web_search_enabled': webSearch},
-      );
+    return _writeRequired(() async {
+      await _client
+          .rpc(
+            'assistant_set_consent',
+            params: {
+              'p_memory_enabled': memory,
+              'p_web_search_enabled': webSearch,
+            },
+          )
+          .retry(enabled: false, requestTimeout: privacyRpcTimeout);
     });
   }
 
@@ -295,7 +319,7 @@ class ServerAssistantMemoryStore implements AssistantMemoryStore {
     int limit = 12,
   }) {
     return _call(() async {
-      final rows = await _rows('assistant_recall_memory', {
+      final rows = await _privacyRows('assistant_recall_memory', {
         'p_query': query,
         'p_limit': limit,
       });
@@ -334,21 +358,37 @@ class ServerAssistantMemoryStore implements AssistantMemoryStore {
   }
 
   @override
-  Future<int> forget({String? id, String? key}) {
-    return _call(() async {
-      final count = await _client.rpc<dynamic>(
-        'assistant_forget',
-        params: {'p_memory_id': id, 'p_memory_key': key},
-      );
-      return Db.asInt(count);
-    }, fallback: 0);
+  Future<int> forget({String? id, String? key}) async {
+    if (!_signedIn) return 0;
+    final count = await _client
+        .rpc<dynamic>(
+          'assistant_forget',
+          params: {'p_memory_id': id, 'p_memory_key': key},
+        )
+        .retry(enabled: false, requestTimeout: privacyRpcTimeout);
+    if (count is int) return count;
+    if (count is String) {
+      final parsed = int.tryParse(count);
+      if (parsed != null) return parsed;
+    }
+    throw const FormatException('assistant_forget returned an invalid count');
   }
 
   @override
   Future<void> erase() {
-    return _ignore(() async {
-      await _client.rpc('assistant_erase');
+    return _writeRequired(() async {
+      await _client
+          .rpc('assistant_erase')
+          .retry(enabled: false, requestTimeout: privacyRpcTimeout);
     });
+  }
+
+  /// Consent and deletion are customer privacy controls, not optional
+  /// personalization. Their callers must be able to distinguish a completed
+  /// server write from a failed request before showing success or hiding data.
+  Future<void> _writeRequired(Future<void> Function() body) async {
+    if (!_signedIn) return;
+    await body();
   }
 
   @override

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/core/theme/semantic_colors.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -34,20 +35,20 @@ class AddCardTile extends StatelessWidget {
               Icon(
                 AppIcons.creditCard,
                 size: AppSpacing.xl,
-                color: AppColor.greyColor,
+                color: context.customerOnSurfaceVariant,
               ),
               SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
                   S.addCard,
                   style: AppFonts.regular14(context)
-                      .copyWith(color: AppColor.greyColor),
+                      .copyWith(color: context.customerOnSurfaceVariant),
                 ),
               ),
               Icon(
                 AppIcons.add,
                 size: AppSizes.px20,
-                color: AppColor.greyColor,
+                color: context.customerOnSurfaceVariant,
               ),
             ],
           ),
