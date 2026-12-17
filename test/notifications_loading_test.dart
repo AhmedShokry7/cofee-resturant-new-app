@@ -94,6 +94,7 @@ class _FakePushRepository implements PushRepository {
   @override
   Future<NotificationPreferences> setPreferences({
     bool? pushEnabled,
+    bool? pushChoiceSet,
     bool? emailEnabled,
     bool? orderStatus,
     bool? promo,
@@ -102,6 +103,7 @@ class _FakePushRepository implements PushRepository {
   }) async {
     row = row.copyWith(
       pushEnabled: pushEnabled,
+      pushChoiceSet: pushChoiceSet,
       emailEnabled: emailEnabled,
       orderStatus: orderStatus,
       promo: promo,

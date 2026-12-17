@@ -293,7 +293,7 @@ class PushService {
   /// Reconciles the in-app switch with a permission the customer has already
   /// granted in Android or iOS settings. Call before showing the saved switch,
   /// so an accepted system permission is reflected immediately in the app.
-  /// A previous in-app choice to turn notifications off is always respected.
+  /// A previous explicit in-app choice to turn notifications off is respected.
   @visibleForTesting
   static Future<void> syncGrantedPermission(PushRepository repository) async {
     if (defaultTargetPlatform != TargetPlatform.android &&
@@ -312,17 +312,24 @@ class PushService {
         // revoked. Do not create a "chosen" row for a customer who never opted
         // in, so the app can still offer its in-app permission switch.
         if (preferences.pushEnabled) {
-          await repository.setPushEnabled(false);
+          await repository.setPreferences(
+            pushEnabled: false,
+            pushChoiceSet: false,
+          );
         }
         return;
       }
+
+      // The OS permission is the source of truth for automatic adoption. Do
+      // this before token registration so a transient FCM failure cannot leave
+      // the in-app switch off after the customer granted permission.
+      await adoptGrantedPush(repository);
 
       // ignore: deprecated_member_use
       final token = await FirebaseMessaging.instance.getToken();
       if (token == null || token.isEmpty) return;
       _token = token;
-      if (!await _registerToken(token, repository)) return;
-      await adoptGrantedPush(repository);
+      await _registerToken(token, repository);
     } catch (error) {
       if (kDebugMode) {
         debugPrint('[PushService] enable failed: $error');
@@ -336,16 +343,18 @@ class PushService {
   /// The database stops every message of a customer whose preferences row is
   /// missing, and this app only wrote that row when the customer pressed the
   /// switch in the app. A device that granted the system permission and never
-  /// reached the switch therefore received nothing. `updated_at` comes back null
-  /// only in the answer the server synthesises for a customer who has never
-  /// chosen, so a switch the customer turned off is respected and never opened
-  /// again from here.
+  /// reached the switch therefore received nothing. `push_choice_set` tracks
+  /// only an explicit edit to the push switch; email and type edits do not
+  /// block adoption. Explicit in-app opt-outs remain respected.
   @visibleForTesting
   static Future<void> adoptGrantedPush(PushRepository repository) async {
     try {
       final switches = await repository.preferences();
-      if (switches.chosen || switches.pushEnabled) return;
-      await repository.setPreferences(pushEnabled: true);
+      if (switches.pushChoiceSet || switches.pushEnabled) return;
+      await repository.setPreferences(
+        pushEnabled: true,
+        pushChoiceSet: false,
+      );
     } catch (error) {
       if (kDebugMode) {
         debugPrint('[PushService] push adoption failed: $error');

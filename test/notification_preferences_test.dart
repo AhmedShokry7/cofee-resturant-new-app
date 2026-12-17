@@ -21,6 +21,7 @@ class _FakePushRepository implements PushRepository {
   bool promo = true;
   bool loyalty = true;
   bool system = true;
+  bool pushChoiceSet = false;
   bool refuseWrites = false;
   int writeCount = 0;
 
@@ -31,6 +32,7 @@ class _FakePushRepository implements PushRepository {
     promo: promo,
     loyalty: loyalty,
     system: system,
+    pushChoiceSet: pushChoiceSet,
   );
 
   @override
@@ -57,6 +59,7 @@ class _FakePushRepository implements PushRepository {
   @override
   Future<NotificationPreferences> setPreferences({
     bool? pushEnabled,
+    bool? pushChoiceSet,
     bool? emailEnabled,
     bool? orderStatus,
     bool? promo,
@@ -66,6 +69,8 @@ class _FakePushRepository implements PushRepository {
     writeCount++;
     if (refuseWrites) throw StateError('The write was refused.');
     this.pushEnabled = pushEnabled ?? this.pushEnabled;
+    this.pushChoiceSet =
+        pushChoiceSet ?? (pushEnabled != null || this.pushChoiceSet);
     this.emailEnabled = emailEnabled ?? this.emailEnabled;
     this.orderStatus = orderStatus ?? this.orderStatus;
     this.promo = promo ?? this.promo;

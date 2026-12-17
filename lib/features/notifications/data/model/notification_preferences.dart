@@ -24,6 +24,7 @@ class NotificationPreferences {
     this.loyalty = true,
     this.system = true,
     this.chosen = false,
+    this.pushChoiceSet = false,
   });
 
   final bool pushEnabled;
@@ -42,6 +43,10 @@ class NotificationPreferences {
   /// opened on the customer's behalf.
   final bool chosen;
 
+  /// Whether the customer explicitly changed the push channel switch.
+  /// This is separate from [chosen], which includes edits to email and types.
+  final bool pushChoiceSet;
+
   factory NotificationPreferences.fromJson(Map<String, dynamic> json) =>
       NotificationPreferences(
         pushEnabled: Db.asBool(json['push_enabled']),
@@ -51,6 +56,7 @@ class NotificationPreferences {
         loyalty: Db.asBool(json['loyalty'], fallback: true),
         system: Db.asBool(json['system'], fallback: true),
         chosen: Db.textOrNull(json['updated_at']) != null,
+        pushChoiceSet: Db.asBool(json['push_choice_set']),
       );
 
   NotificationPreferences copyWith({
@@ -61,6 +67,7 @@ class NotificationPreferences {
     bool? loyalty,
     bool? system,
     bool? chosen,
+    bool? pushChoiceSet,
   }) => NotificationPreferences(
     pushEnabled: pushEnabled ?? this.pushEnabled,
     emailEnabled: emailEnabled ?? this.emailEnabled,
@@ -69,6 +76,7 @@ class NotificationPreferences {
     loyalty: loyalty ?? this.loyalty,
     system: system ?? this.system,
     chosen: chosen ?? this.chosen,
+    pushChoiceSet: pushChoiceSet ?? this.pushChoiceSet,
   );
 
   bool valueOf(NotificationPreferenceKey key) => switch (key) {
@@ -87,7 +95,8 @@ class NotificationPreferences {
       other.promo == promo &&
       other.loyalty == loyalty &&
       other.system == system &&
-      other.chosen == chosen;
+      other.chosen == chosen &&
+      other.pushChoiceSet == pushChoiceSet;
 
   @override
   int get hashCode => Object.hash(
@@ -98,6 +107,7 @@ class NotificationPreferences {
     loyalty,
     system,
     chosen,
+    pushChoiceSet,
   );
 }
 

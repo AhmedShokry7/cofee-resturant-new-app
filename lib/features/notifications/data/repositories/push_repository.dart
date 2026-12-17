@@ -44,6 +44,7 @@ abstract class PushRepository {
   /// null is a switch this write does not touch.
   Future<NotificationPreferences> setPreferences({
     bool? pushEnabled,
+    bool? pushChoiceSet,
     bool? emailEnabled,
     bool? orderStatus,
     bool? promo,
@@ -126,6 +127,7 @@ class PushRepositoryImpl implements PushRepository {
   @override
   Future<NotificationPreferences> setPreferences({
     bool? pushEnabled,
+    bool? pushChoiceSet,
     bool? emailEnabled,
     bool? orderStatus,
     bool? promo,
@@ -137,6 +139,7 @@ class PushRepositoryImpl implements PushRepository {
       'set_push_preferences',
       params: <String, Object?>{
         'p_push_enabled': ?pushEnabled,
+        'p_push_choice_set': ?pushChoiceSet,
         'p_email_enabled': ?emailEnabled,
         'p_order_status': ?orderStatus,
         'p_promo': ?promo,

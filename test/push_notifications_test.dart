@@ -19,6 +19,7 @@ class _FakePushRepository implements PushRepository {
   /// Whether the customer has ever been recorded as choosing. The server only
   /// ever sets this by itself, so a write is enough to set it here.
   bool chosen = false;
+  bool pushChoiceSet = false;
 
   /// Whether reading the row fails, for a test of what a device does then.
   bool unreadable = false;
@@ -34,6 +35,7 @@ class _FakePushRepository implements PushRepository {
     loyalty: loyalty,
     system: system,
     chosen: chosen,
+    pushChoiceSet: pushChoiceSet,
   );
 
   @override
@@ -68,6 +70,7 @@ class _FakePushRepository implements PushRepository {
   @override
   Future<NotificationPreferences> setPreferences({
     bool? pushEnabled,
+    bool? pushChoiceSet,
     bool? emailEnabled,
     bool? orderStatus,
     bool? promo,
@@ -76,6 +79,8 @@ class _FakePushRepository implements PushRepository {
   }) async {
     preferenceWrites++;
     chosen = true;
+    this.pushChoiceSet =
+        pushChoiceSet ?? (pushEnabled != null || this.pushChoiceSet);
     this.pushEnabled = pushEnabled ?? this.pushEnabled;
     this.orderStatus = orderStatus ?? this.orderStatus;
     this.promo = promo ?? this.promo;
