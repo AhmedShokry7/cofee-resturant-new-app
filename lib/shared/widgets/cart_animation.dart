@@ -466,10 +466,10 @@ class AnimatedCartBadge extends StatelessWidget {
     value: '$count',
     liveRegion: true,
     child: ExcludeSemantics(
-      child: Badge(
-        label: count == 0
-            ? null
-            : AnimatedSwitcher(
+      child: count == 0
+          ? child
+          : Badge(
+              label: AnimatedSwitcher(
                 duration: MotionTokens.cartBadge,
                 switchInCurve: MotionTokens.easeOutCurve,
                 switchOutCurve: MotionTokens.easeInCurve,
@@ -485,8 +485,8 @@ class AnimatedCartBadge extends StatelessWidget {
                 ),
                 child: Text('$count', key: ValueKey<int>(count)),
               ),
-        child: child,
-      ),
+              child: child,
+            ),
     ),
   );
 }

@@ -87,17 +87,50 @@ class CategoryExcelController {
       var updated = 0;
       final allErrors = List<CategoryImportRowError>.from(result.errors);
       final total = result.categories.length;
+      final existingById = {
+        for (final category in cubit.state.categories) category.id: category,
+      };
 
       for (var i = 0; i < total; i++) {
         final category = result.categories[i];
+        final existing = existingById[category.id];
         try {
-          await cubit.createCategory(
-            nameAr: category.nameAr,
-            nameEn: category.nameEn,
-            descriptionAr: category.descriptionAr,
-            descriptionEn: category.descriptionEn,
-          );
-          created++;
+          final saved = existing == null
+              ? await cubit.createCategory(
+                  nameAr: category.nameAr,
+                  nameEn: category.nameEn,
+                  descriptionAr: category.descriptionAr,
+                  descriptionEn: category.descriptionEn,
+                )
+              : await cubit.updateCategory(
+                  categoryId: existing.id,
+                  nameAr: category.nameAr,
+                  nameEn: category.nameEn,
+                  descriptionAr: category.descriptionAr,
+                  descriptionEn: category.descriptionEn,
+                );
+
+          if (saved.isActive != category.isActive) {
+            await cubit.toggleActive(saved);
+          }
+
+          if (result.hasImageUrlColumn) {
+            final imageUrl = category.imageUrl?.trim();
+            final normalizedImageUrl = imageUrl == null || imageUrl.isEmpty
+                ? null
+                : imageUrl;
+            if (existing != null || normalizedImageUrl != null) {
+              if (normalizedImageUrl != existing?.imageUrl) {
+                await cubit.updateCategoryImage(saved.id, normalizedImageUrl);
+              }
+            }
+          }
+
+          if (existing == null) {
+            created++;
+          } else {
+            updated++;
+          }
         } catch (error) {
           allErrors.add(
             CategoryImportRowError(
@@ -181,6 +214,7 @@ class CategoryExcelController {
       'Description in English',
       'Description in English',
       'true',
+      '',
     ];
     final bytes = CategoryExcelService.buildWorkbook([
       CategoryExcelService.headers,

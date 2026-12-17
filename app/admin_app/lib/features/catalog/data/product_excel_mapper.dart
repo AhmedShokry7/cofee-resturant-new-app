@@ -67,9 +67,9 @@ class ProductExcelMapper {
 
   /// Reads the products of a workbook.
   ///
-  /// A row whose product id matches one of [existingById] updates that
-  /// product; every other row creates a new one. Rows without an Arabic name,
-  /// a valid price or a known category are left out and counted.
+  /// A row matches by product id, then SKU, then slug. Matching rows update
+  /// the product; every other row creates a new one. Rows without an Arabic
+  /// name, a valid price or a known category are left out and counted.
   static ProductExcelImport fromRows(
     List<List<String>> rows,
     List<AdminCategory> categories, {
@@ -106,6 +106,14 @@ class ProductExcelMapper {
         if (key.isNotEmpty) categoryByName[key] = category;
       }
     }
+    final existingBySku = <String, AdminProduct>{
+      for (final product in existingById.values)
+        if (product.sku.trim().isNotEmpty) product.sku.trim(): product,
+    };
+    final existingBySlug = <String, AdminProduct>{
+      for (final product in existingById.values)
+        if (product.slug.trim().isNotEmpty) product.slug.trim(): product,
+    };
 
     final products = <AdminProduct>[];
     final errors = <ImportRowError>[];
@@ -149,7 +157,12 @@ class ProductExcelMapper {
       }
 
       final rawId = (_value(row, headerIndex, 'product id') ?? '').trim();
-      final existing = rawId.isEmpty ? null : existingById[rawId];
+      final rawSku = (_value(row, headerIndex, 'sku') ?? '').trim();
+      final rawSlug = (_value(row, headerIndex, 'slug') ?? '').trim();
+      final existing =
+          (rawId.isEmpty ? null : existingById[rawId]) ??
+          (rawSku.isEmpty ? null : existingBySku[rawSku]) ??
+          (rawSlug.isEmpty ? null : existingBySlug[rawSlug]);
       var product =
           existing ??
           AdminProduct.draft(
@@ -171,10 +184,10 @@ class ProductExcelMapper {
       if (nameEn != null) product = product.copyWith(nameEn: nameEn.trim());
 
       final sku = _value(row, headerIndex, 'sku');
-      if (sku != null) product = product.copyWith(sku: sku.trim());
+      if (sku != null) product = product.copyWith(sku: rawSku);
 
       final slug = _value(row, headerIndex, 'slug');
-      if (slug != null) product = product.copyWith(slug: slug.trim());
+      if (slug != null) product = product.copyWith(slug: rawSlug);
 
       final descriptionAr = _value(row, headerIndex, 'description (arabic)');
       if (descriptionAr != null) {
@@ -356,17 +369,28 @@ class ProductExcelMapper {
   static String _normalize(String value) {
     final text = value.trim().toLowerCase();
     return const <String, String>{
-      'معرّف المنتج': 'product id', 'رمز المنتج': 'sku',
-      'الاسم بالعربية': 'name (arabic)', 'الاسم بالإنجليزية': 'name (english)',
-      'الوصف بالعربية': 'description (arabic)',
-      'الوصف بالإنجليزية': 'description (english)', 'الرابط المختصر': 'slug',
-      'الفئة': 'category', 'السعر الأساسي': 'base price',
-      'السعر قبل الخصم': 'compare-at price', 'نسبة الخصم': 'discount percentage',
-      'بداية الخصم': 'discount start date', 'نهاية الخصم': 'discount end date',
-      'نشط': 'active', 'مميز': 'featured', 'دقائق التحضير': 'prep minutes',
-      'السعرات الحرارية': 'calories', 'مسببات الحساسية': 'allergens',
-      'رابط الصورة': 'image url', 'آخر تحديث': 'updated at',
-    }[text] ?? text;
+          'معرّف المنتج': 'product id',
+          'رمز المنتج': 'sku',
+          'الاسم بالعربية': 'name (arabic)',
+          'الاسم بالإنجليزية': 'name (english)',
+          'الوصف بالعربية': 'description (arabic)',
+          'الوصف بالإنجليزية': 'description (english)',
+          'الرابط المختصر': 'slug',
+          'الفئة': 'category',
+          'السعر الأساسي': 'base price',
+          'السعر قبل الخصم': 'compare-at price',
+          'نسبة الخصم': 'discount percentage',
+          'بداية الخصم': 'discount start date',
+          'نهاية الخصم': 'discount end date',
+          'نشط': 'active',
+          'مميز': 'featured',
+          'دقائق التحضير': 'prep minutes',
+          'السعرات الحرارية': 'calories',
+          'مسببات الحساسية': 'allergens',
+          'رابط الصورة': 'image url',
+          'آخر تحديث': 'updated at',
+        }[text] ??
+        text;
   }
 
   static String _label(String header) => ProductExcelService.headers.firstWhere(

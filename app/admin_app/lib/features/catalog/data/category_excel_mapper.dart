@@ -21,12 +21,14 @@ class CategoryExcelImport {
     required this.categories,
     required this.invalidRows,
     required this.rowCount,
+    this.hasImageUrlColumn = false,
     this.errors = const <CategoryImportRowError>[],
   });
 
   final List<AdminCategory> categories;
   final int invalidRows;
   final int rowCount;
+  final bool hasImageUrlColumn;
   final List<CategoryImportRowError> errors;
 }
 
@@ -45,6 +47,7 @@ class CategoryExcelMapper {
         category.descriptionAr ?? '',
         category.descriptionEn ?? '',
         category.isActive ? 'TRUE' : 'FALSE',
+        category.imageUrl ?? '',
       ]);
     }
     return rows;
@@ -75,6 +78,7 @@ class CategoryExcelMapper {
         throw FormatException(S.missingExcelColumn(_label(required)));
       }
     }
+    final hasImageUrlColumn = headerIndex.containsKey('image url');
 
     final categories = <AdminCategory>[];
     final errors = <CategoryImportRowError>[];
@@ -112,9 +116,10 @@ class CategoryExcelMapper {
       final descriptionAr = _value(row, headerIndex, 'description (arabic)');
       final descriptionEn = _value(row, headerIndex, 'description (english)');
       final isActiveText = _value(row, headerIndex, 'active');
+      final imageUrl = _value(row, headerIndex, 'image url')?.trim();
 
       final existing = rawId.isEmpty ? null : existingById[rawId];
-      final category =
+      var category =
           existing ??
           AdminCategory(
             id: rawId.isEmpty
@@ -129,7 +134,37 @@ class CategoryExcelMapper {
                 ? null
                 : descriptionEn?.trim(),
             isActive: _bool(isActiveText ?? '', fallback: true),
+            imageUrl: imageUrl?.isEmpty == true ? null : imageUrl,
           );
+
+      if (existing != null) {
+        category = existing.copyWith(nameAr: nameAr, nameEn: nameEn);
+        if (descriptionAr != null) {
+          final value = descriptionAr.trim();
+          category = category.copyWith(
+            descriptionAr: value,
+            clearDescriptionAr: value.isEmpty,
+          );
+        }
+        if (descriptionEn != null) {
+          final value = descriptionEn.trim();
+          category = category.copyWith(
+            descriptionEn: value,
+            clearDescriptionEn: value.isEmpty,
+          );
+        }
+        if (isActiveText != null) {
+          category = category.copyWith(
+            isActive: _bool(isActiveText, fallback: existing.isActive),
+          );
+        }
+        if (hasImageUrlColumn) {
+          category = category.copyWith(
+            imageUrl: imageUrl,
+            clearImageUrl: imageUrl == null || imageUrl.isEmpty,
+          );
+        }
+      }
 
       categories.add(category);
     }
@@ -138,6 +173,7 @@ class CategoryExcelMapper {
       categories: categories,
       invalidRows: invalidRows,
       rowCount: rowCount,
+      hasImageUrlColumn: hasImageUrlColumn,
       errors: errors,
     );
   }
@@ -176,11 +212,15 @@ class CategoryExcelMapper {
   static String _normalize(String value) {
     final text = value.trim().toLowerCase();
     return const <String, String>{
-      'المعرّف': 'id', 'الاسم بالعربية': 'name (arabic)',
-      'الاسم بالإنجليزية': 'name (english)',
-      'الوصف بالعربية': 'description (arabic)',
-      'الوصف بالإنجليزية': 'description (english)', 'نشط': 'active',
-    }[text] ?? text;
+          'المعرّف': 'id',
+          'الاسم بالعربية': 'name (arabic)',
+          'الاسم بالإنجليزية': 'name (english)',
+          'الوصف بالعربية': 'description (arabic)',
+          'الوصف بالإنجليزية': 'description (english)',
+          'نشط': 'active',
+          'رابط الصورة': 'image url',
+        }[text] ??
+        text;
   }
 
   static String _label(String header) => CategoryExcelService.headers
