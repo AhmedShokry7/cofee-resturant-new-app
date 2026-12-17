@@ -165,7 +165,7 @@ class _ProductsGridViewState extends State<ProductsGridView> {
               maxCrossAxisExtent: AppBreakpoints.productCardMaxWidth,
               crossAxisSpacing: AppSpacing.md,
               mainAxisSpacing: AppSpacing.md,
-              childAspectRatio: ProductCard.cardAspectRatio,
+              mainAxisExtent: ProductCard.cardHeight,
             ),
             delegate: SliverChildBuilderDelegate(
               (context, index) => ProductCard(product: widget.products[index]),

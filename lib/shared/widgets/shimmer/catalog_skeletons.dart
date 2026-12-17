@@ -8,9 +8,9 @@ import 'package:new_coffee/core/theme/tokens.dart';
 
 /// Skeleton that mirrors [ProductCard] in its grid/carousel variant.
 ///
-/// Layout contract (product_card.dart): finite cell width (or
-/// [AppBreakpoints.productCardMinWidth] when the horizontal parent is
-/// unbounded), the card aspect ratio, `md` padding, [AppRadius.r16] corners, image
+/// Layout contract (product_card.dart): finite cell width (or fixed strip
+/// width when the horizontal parent is unbounded), shared card height, `md`
+/// padding, [AppRadius.r16] corners, image
 /// Expanded with [AppRadius.r12] plus an [AppSizes.px28] favorite badge, then
 /// title / description lines and a price + [AppSizes.px36] add-button row.
 class ProductCardSkeleton extends StatelessWidget {
@@ -31,58 +31,50 @@ class ProductCardSkeleton extends StatelessWidget {
                 : AppDimensions.productCardWidth);
         return SizedBox(
           width: resolved,
-          height: width == null ? null : AppDimensions.productCardHeight,
-          child: AspectRatio(
-            // Mirrors ProductCard.cardAspectRatio (kept literal to avoid a
-            // shared -> feature import).
-            aspectRatio: ProductCard.cardAspectRatio,
-            child: Container(
-              padding: EdgeInsets.all(AppSpacing.md),
-              decoration: skeletonCardDecoration(
-                context,
-                radius: AppRadius.r16,
-              ),
-              child: Shimmer(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: ShimmerBox(
-                              borderRadius: BorderRadius.circular(
-                                AppDimensions.cardRadius,
-                              ),
+          height: ProductCard.cardHeight,
+          child: Container(
+            padding: EdgeInsets.all(AppSpacing.md),
+            decoration: skeletonCardDecoration(context, radius: AppRadius.r16),
+            child: Shimmer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: ShimmerBox(
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.cardRadius,
                             ),
                           ),
-                          Positioned(
-                            top: AppSpacing.xxs,
-                            left: AppSpacing.xs,
-                            child: ShimmerCircle(size: AppSizes.px28),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: AppSpacing.sm),
-                    const ShimmerLine(widthFactor: 0.9, height: AppSizes.px15),
-                    SizedBox(height: AppSpacing.xs),
-                    const ShimmerLine(widthFactor: 0.65, height: AppSizes.px11),
-                    SizedBox(height: AppSizes.px6),
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: ShimmerLine(
-                            widthFactor: 0.8,
-                            height: AppSizes.px13,
-                          ),
                         ),
-                        SizedBox(width: AppSpacing.xs),
-                        ShimmerCircle(size: AppSizes.px36),
+                        Positioned(
+                          top: AppSpacing.xxs,
+                          left: AppSpacing.xs,
+                          child: ShimmerCircle(size: AppSizes.px28),
+                        ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  SizedBox(height: AppSpacing.sm),
+                  const ShimmerLine(widthFactor: 0.9, height: AppSizes.px15),
+                  SizedBox(height: AppSpacing.xs),
+                  const ShimmerLine(widthFactor: 0.65, height: AppSizes.px11),
+                  SizedBox(height: AppSizes.px6),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: ShimmerLine(
+                          widthFactor: 0.8,
+                          height: AppSizes.px13,
+                        ),
+                      ),
+                      SizedBox(width: AppSpacing.xs),
+                      ShimmerCircle(size: AppSizes.px36),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -93,7 +85,7 @@ class ProductCardSkeleton extends StatelessWidget {
 }
 
 /// Skeleton grid mirroring [ProductsGridView]: same outer padding, the same
-/// self-counting row, the same spacings and the same child aspect ratio, so
+/// self-counting row, the same spacings and the same fixed card height, so
 /// real cards replace skeleton cards without any layout shift.
 class ProductsGridSkeleton extends StatelessWidget {
   const ProductsGridSkeleton({super.key, this.itemCount = 6, this.padding});
@@ -118,7 +110,7 @@ class ProductsGridSkeleton extends StatelessWidget {
         maxCrossAxisExtent: AppBreakpoints.productCardMaxWidth,
         crossAxisSpacing: AppSpacing.md,
         mainAxisSpacing: AppSpacing.md,
-        childAspectRatio: ProductCard.cardAspectRatio,
+        mainAxisExtent: ProductCard.cardHeight,
       ),
       itemCount: itemCount,
       itemBuilder: (context, index) => const ProductCardSkeleton(),
@@ -127,8 +119,8 @@ class ProductsGridSkeleton extends StatelessWidget {
 }
 
 /// Skeleton carousel mirroring [HomeProductsCarousel]: section title row plus
-/// a horizontal list of fixed [AppDimensions.productCardWidth] product cards whose strip height is
-/// derived from the card aspect ratio, exactly like the real carousel.
+/// a horizontal list of fixed [AppDimensions.productCardWidth] product cards
+/// whose strip height matches the shared card height.
 class ProductsCarouselSkeleton extends StatelessWidget {
   const ProductsCarouselSkeleton({
     super.key,

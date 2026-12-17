@@ -23,18 +23,20 @@ import 'package:new_coffee/core/theme/tokens.dart';
 /// available, and uses [CachedNetworkImage] for loading and caching the remote
 /// image.
 class ProductCard extends StatelessWidget {
-  /// Width-to-height ratio of the grid card. The grid width comes from the
-  /// screen, so the height follows the ratio. The image area is [Expanded],
-  /// so the extra height goes to the product image while the text and actions
-  /// keep their fixed slots.
+  /// Shared height for catalogue cards in grids and horizontal strips.
+  static const double cardHeight = AppDimensions.productCardHeight;
+
+  /// Kept for compatibility with existing callers; layout now uses [cardHeight].
+  @Deprecated('Catalogue cards now use a fixed cardHeight.')
   static const double cardAspectRatio = AppDimensions.productCardAspect;
 
   /// Width of a card inside a horizontal strip (home carousel), in logical
   /// pixels.
   static const double stripWidth = AppDimensions.productCardWidth;
 
-  /// Height of a card inside a horizontal strip, in logical pixels.
-  static const double stripHeight = AppDimensions.productCardHeight;
+  /// Kept for compatibility with existing callers.
+  @Deprecated('Use cardHeight.')
+  static const double stripHeight = cardHeight;
 
   const ProductCard({
     super.key,
@@ -84,115 +86,113 @@ class ProductCard extends StatelessWidget {
     if (_isCart) return _buildCartCard(context);
 
     // Grid cards receive a finite cell width, while carousel children are
-    // unbounded horizontally. Give only the latter an explicit width.
+    // unbounded horizontally. Give only the latter an explicit width; both
+    // layouts share the same fixed logical height.
     return LayoutBuilder(
       builder: (context, constraints) {
         final isStrip = !constraints.maxWidth.isFinite;
         final width = isStrip ? stripWidth : constraints.maxWidth;
         return SizedBox(
           width: width,
-          height: isStrip ? stripHeight : null,
-          child: AspectRatio(
-            aspectRatio: cardAspectRatio,
-            child: GestureDetector(
-              onTap: () => _openDetails(context),
-              child: Container(
-                padding: EdgeInsets.all(AppSpacing.md),
-                decoration: _decoration,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                AppDimensions.cardRadius,
-                              ),
-                              child: _buildProductImage(),
-                            ),
-                          ),
-                          if (showFavorite)
-                            Positioned(
-                              top: AppSpacing.xxs,
-                              left: AppSpacing.xs,
-                              child: ProductFavoriteButton(
-                                product: product,
-                                size: AppDimensions.favoriteButtonCard,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: AppSpacing.sm),
-                    Text(
-                      product.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppFonts.semiBold16(context),
-                    ),
-                    SizedBox(height: AppSpacing.xs),
-                    Row(
+          height: cardHeight,
+          child: GestureDetector(
+            onTap: () => _openDetails(context),
+            child: Container(
+              padding: EdgeInsets.all(AppSpacing.md),
+              decoration: _decoration,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Stack(
                       children: [
-                        Expanded(
-                          child: Text(
-                            product.category.trim().isEmpty
-                                ? product.description
-                                : product.category,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppFonts.regular12(context)
-                                .copyWith(color: AppColor.textSecondary),
+                        Positioned.fill(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.cardRadius,
+                            ),
+                            child: _buildProductImage(),
                           ),
                         ),
-                        if (product.reviewCount > 0) ...[
-                          SizedBox(width: AppSpacing.xs),
-                          Icon(
-                            AppIcons.star,
-                            size: AppSizes.px14,
-                            color: AppColor.primaryColor,
-                          ),
-                          SizedBox(width: AppSizes.px2),
-                          Text(
-                            product.averageRating.toStringAsFixed(1),
-                            style: AppFonts.medium12(context)
-                                .copyWith(color: AppColor.textPrimary),
-                          ),
-                          Text(
-                            ' (${product.reviewCount})',
-                            style: AppFonts.regular12(context)
-                                .copyWith(color: AppColor.textSecondary),
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (showPrice) ...[
-                      SizedBox(height: AppSpacing.xxs),
-                      ProductOldPrice(product: product),
-                    ],
-                    SizedBox(height: AppSizes.px6),
-                    Row(
-                      children: [
-                        if (showPrice)
-                          Expanded(
-                            child: ProductPrice(
+                        if (showFavorite)
+                          Positioned(
+                            top: AppSpacing.xxs,
+                            left: AppSpacing.xs,
+                            child: ProductFavoriteButton(
                               product: product,
-                              showOldPrice: false,
+                              size: AppDimensions.favoriteButtonCard,
                             ),
-                          )
-                        else
-                          const SizedBox.shrink(),
-                        SizedBox(width: AppSpacing.xs),
-                        AnimatedAddToCartIconButton(
-                          size: AppDimensions.addToCartButtonCard,
-                          onAdd: () async =>
-                              context.read<CartCubit>().add(product),
-                        ),
+                          ),
                       ],
                     ),
+                  ),
+                  SizedBox(height: AppSpacing.sm),
+                  Text(
+                    product.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.semiBold16(context),
+                  ),
+                  SizedBox(height: AppSpacing.xs),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          product.category.trim().isEmpty
+                              ? product.description
+                              : product.category,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppFonts.regular12(context)
+                              .copyWith(color: AppColor.textSecondary),
+                        ),
+                      ),
+                      if (product.reviewCount > 0) ...[
+                        SizedBox(width: AppSpacing.xs),
+                        Icon(
+                          AppIcons.star,
+                          size: AppSizes.px14,
+                          color: AppColor.primaryColor,
+                        ),
+                        SizedBox(width: AppSizes.px2),
+                        Text(
+                          product.averageRating.toStringAsFixed(1),
+                          style: AppFonts.medium12(context)
+                              .copyWith(color: AppColor.textPrimary),
+                        ),
+                        Text(
+                          ' (${product.reviewCount})',
+                          style: AppFonts.regular12(context)
+                              .copyWith(color: AppColor.textSecondary),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (showPrice) ...[
+                    SizedBox(height: AppSpacing.xxs),
+                    ProductOldPrice(product: product),
                   ],
-                ),
+                  SizedBox(height: AppSizes.px6),
+                  Row(
+                    children: [
+                      if (showPrice)
+                        Expanded(
+                          child: ProductPrice(
+                            product: product,
+                            showOldPrice: false,
+                          ),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      SizedBox(width: AppSpacing.xs),
+                      AnimatedAddToCartIconButton(
+                        size: AppDimensions.addToCartButtonCard,
+                        onAdd: () async =>
+                            context.read<CartCubit>().add(product),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),

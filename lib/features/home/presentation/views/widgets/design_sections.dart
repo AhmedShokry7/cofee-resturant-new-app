@@ -447,7 +447,7 @@ class _DesignProductGrid extends StatelessWidget {
             crossAxisCount: columns,
             crossAxisSpacing: AppSpacing.md,
             mainAxisSpacing: AppSpacing.md,
-            childAspectRatio: ProductCard.cardAspectRatio,
+            mainAxisExtent: ProductCard.cardHeight,
           ),
           itemCount: shown.length,
           itemBuilder: (context, index) =>
