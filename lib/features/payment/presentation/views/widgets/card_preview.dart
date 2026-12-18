@@ -21,7 +21,10 @@ class CardPreviewData {
 
   /// Classifies using a short prefix and builds the masked presentation in one
   /// pass. The complete PAN is not stored on the returned object.
-  factory CardPreviewData.fromNumber(String number) {
+  factory CardPreviewData.fromNumber(
+    String number, {
+    bool revealLastFour = true,
+  }) {
     final prefix = StringBuffer();
     final trailingDigits = <int>[];
     var length = 0;
@@ -49,7 +52,9 @@ class CardPreviewData {
     final brand = detectCardBrandFromDigits(prefix.toString());
     final luhnSum = length.isEven ? doubledEvenSum : doubledOddSum;
     final canShowLastFour =
-        hasSupportedCardLengthForBrand(brand, length) && luhnSum % 10 == 0;
+        revealLastFour &&
+        hasSupportedCardLengthForBrand(brand, length) &&
+        luhnSum % 10 == 0;
     final lastFour = String.fromCharCodes(
       trailingDigits.map((digit) => 0x30 + digit),
     );

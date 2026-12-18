@@ -1249,13 +1249,15 @@ class SupabaseProductRepository
         ? _client
               .from('categories')
               .select(_categoryColumns)
-              .order('created_at', ascending: true)
+              .order('sort_order', ascending: true)
+              .order('created_at', ascending: false)
               .order('id', ascending: true)
         : _client
               .from('categories')
               .select(_categoryColumns)
               .eq('is_active', true)
-              .order('created_at', ascending: true)
+              .order('sort_order', ascending: true)
+              .order('created_at', ascending: false)
               .order('id', ascending: true));
     return rows.map(CategoryModel.fromJson).toList()
       ..sort(compareCategoriesByCreatedAt);
@@ -1287,7 +1289,8 @@ class SupabaseProductRepository
         .from('categories')
         .select(_categoryColumns)
         .eq('parent_id', parentId)
-        .order('created_at', ascending: true)
+        .order('sort_order', ascending: true)
+        .order('created_at', ascending: false)
         .order('id', ascending: true);
     return rows.map(CategoryModel.fromJson).toList()
       ..sort(compareCategoriesByCreatedAt);

@@ -136,7 +136,8 @@ class AdminProductCubit extends Cubit<AdminProductState> {
         state.copyWith(
           status: AdminProductStatus.ready,
           products: snapshot.products,
-          categories: snapshot.categories,
+          categories: snapshot.categories.toList()
+            ..sort(compareAdminCategoriesByOrder),
           branchId: snapshot.branchId,
           total: snapshot.total,
           loadedCount: snapshot.products.length,
@@ -179,7 +180,8 @@ class AdminProductCubit extends Cubit<AdminProductState> {
       emit(
         state.copyWith(
           products: <AdminProduct>[...state.products, ...snapshot.products],
-          categories: snapshot.categories,
+          categories: snapshot.categories.toList()
+            ..sort(compareAdminCategoriesByOrder),
           total: snapshot.total,
           loadedCount: state.loadedCount + snapshot.products.length,
           clearLoadingMore: true,
@@ -227,7 +229,8 @@ class AdminProductCubit extends Cubit<AdminProductState> {
         state.copyWith(
           status: AdminProductStatus.ready,
           products: snapshot.products,
-          categories: snapshot.categories,
+          categories: snapshot.categories.toList()
+            ..sort(compareAdminCategoriesByOrder),
           branchId: snapshot.branchId,
           total: snapshot.total,
           loadedCount: snapshot.products.length,
@@ -323,7 +326,8 @@ class AdminProductCubit extends Cubit<AdminProductState> {
       if (isClosed) return category;
       emit(
         state.copyWith(
-          categories: <AdminCategory>[...state.categories, category],
+          categories: <AdminCategory>[...state.categories, category]
+            ..sort(compareAdminCategoriesByOrder),
           clearError: true,
         ),
       );

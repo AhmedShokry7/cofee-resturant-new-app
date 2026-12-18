@@ -10,6 +10,7 @@ import 'package:admin_app/features/catalog/domain/usecases/create_category.dart'
 import 'package:admin_app/features/catalog/domain/usecases/delete_category.dart';
 import 'package:admin_app/features/catalog/domain/usecases/delete_category_image_file.dart';
 import 'package:admin_app/features/catalog/domain/usecases/load_catalog.dart';
+import 'package:admin_app/features/catalog/domain/usecases/reorder_categories.dart';
 import 'package:admin_app/features/catalog/domain/usecases/set_category_active.dart';
 import 'package:admin_app/features/catalog/domain/usecases/update_category.dart';
 import 'package:admin_app/features/catalog/domain/usecases/update_category_image.dart';
@@ -24,6 +25,7 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
     : _loadCatalog = LoadCatalogUseCase(repository),
       _createCategory = CreateCategoryUseCase(repository),
       _updateCategory = UpdateCategoryUseCase(repository),
+      _reorderCategories = ReorderCategoriesUseCase(repository),
       _deleteCategory = DeleteCategoryUseCase(repository),
       _setCategoryActive = SetCategoryActiveUseCase(repository),
       _updateCategoryImage = UpdateCategoryImageUseCase(repository),
@@ -34,6 +36,7 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
   final LoadCatalogUseCase _loadCatalog;
   final CreateCategoryUseCase _createCategory;
   final UpdateCategoryUseCase _updateCategory;
+  final ReorderCategoriesUseCase _reorderCategories;
   final DeleteCategoryUseCase _deleteCategory;
   final SetCategoryActiveUseCase _setCategoryActive;
   final UpdateCategoryImageUseCase _updateCategoryImage;
@@ -55,13 +58,15 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
         if (categoryId == null || categoryId.isEmpty) continue;
         counts[categoryId] = (counts[categoryId] ?? 0) + 1;
       }
-      final categories = snapshot.categories
-          .map(
-            (category) => category.copyWith(
-              productCount: counts[category.id] ?? category.productCount,
-            ),
-          )
-          .toList(growable: false);
+      final categories =
+          snapshot.categories
+              .map(
+                (category) => category.copyWith(
+                  productCount: counts[category.id] ?? category.productCount,
+                ),
+              )
+              .toList()
+            ..sort(compareAdminCategoriesByOrder);
       emit(
         state.copyWith(
           status: AdminCategoryStatus.ready,
@@ -96,7 +101,8 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
     if (isClosed) return category;
     emit(
       state.copyWith(
-        categories: <AdminCategory>[...state.categories, category],
+        categories: <AdminCategory>[...state.categories, category]
+          ..sort(compareAdminCategoriesByOrder),
         clearError: true,
       ),
     );
@@ -127,6 +133,27 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
       ),
     );
     return updated;
+  }
+
+  /// Persists an ordering supplied by a workbook or a category list.
+  Future<void> reorderCategories(List<String> categoryIds) async {
+    await _reorderCategories(categoryIds);
+    if (isClosed) return;
+
+    final orderById = <String, int>{
+      for (var index = 0; index < categoryIds.length; index++)
+        categoryIds[index]: index,
+    };
+    final categories =
+        state.categories
+            .map(
+              (category) => categoryIds.contains(category.id)
+                  ? category.copyWith(sortOrder: orderById[category.id])
+                  : category,
+            )
+            .toList()
+          ..sort(compareAdminCategoriesByOrder);
+    emit(state.copyWith(categories: categories, clearError: true));
   }
 
   Future<void> deleteCategory(String categoryId) async {
@@ -201,12 +228,7 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
 
     if (isClosed) return (deleted: deleted.length, failed: failures);
     final current = state;
-    emit(
-      current.copyWith(
-        isDeletingSelected: false,
-        clearError: true,
-      ),
-    );
+    emit(current.copyWith(isDeletingSelected: false, clearError: true));
     return (deleted: deleted.length, failed: failures);
   }
 

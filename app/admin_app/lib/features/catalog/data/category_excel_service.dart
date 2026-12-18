@@ -9,12 +9,22 @@ class CategoryExcelService {
 
   static List<String> get headers => AppLocale.instance.isArabic
       ? const <String>[
-          'المعرّف', 'الاسم بالعربية', 'الاسم بالإنجليزية',
-          'الوصف بالعربية', 'الوصف بالإنجليزية', 'نشط',
+          'المعرّف',
+          'الاسم بالعربية',
+          'الاسم بالإنجليزية',
+          'الوصف بالعربية',
+          'الوصف بالإنجليزية',
+          'نشط',
+          'رابط الصورة',
         ]
       : const <String>[
-          'ID', 'Name (Arabic)', 'Name (English)', 'Description (Arabic)',
-          'Description (English)', 'Active',
+          'ID',
+          'Name (Arabic)',
+          'Name (English)',
+          'Description (Arabic)',
+          'Description (English)',
+          'Active',
+          'Image URL',
         ];
 
   /// Builds a real .xlsx file from a list of rows.

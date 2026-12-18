@@ -196,6 +196,14 @@ class AdminProductRepository
   }
 
   @override
+  Future<void> reorderCategories(List<String> categoryIds) async {
+    await _supabase.rpc(
+      'admin_reorder_categories',
+      params: {'p_category_ids': categoryIds},
+    );
+  }
+
+  @override
   Future<void> deleteCategory(String categoryId) async {
     try {
       await _supabase.rpc(

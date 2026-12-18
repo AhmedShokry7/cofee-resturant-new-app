@@ -51,7 +51,7 @@ class CategoriesCubit extends Cubit<CategoriesState> {
   final BranchCubitBinding _branchBinding = BranchCubitBinding();
 
   // Versioned because older snapshots did not persist creation timestamps.
-  static const String _cacheName = 'categories_created_at_v2';
+  static const String _cacheName = 'categories_upload_order_v3';
 
   void ensureLoaded() {
     if (_loadStarted) return;

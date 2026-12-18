@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 
+import 'package:new_coffee/features/payment/data/model/card_brand.dart';
+
 class CardNumberInputFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
@@ -7,7 +9,8 @@ class CardNumberInputFormatter extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     var digits = normalizePaymentDigits(newValue.text);
-    if (digits.length > 19) digits = digits.substring(0, 19);
+    final maxLength = maxCardNumberLengthFromDigits(digits);
+    if (digits.length > maxLength) digits = digits.substring(0, maxLength);
 
     final buffer = StringBuffer();
     for (var i = 0; i < digits.length; i++) {

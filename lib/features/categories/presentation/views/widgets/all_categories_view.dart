@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -62,17 +63,20 @@ class AllCategoriesView extends StatelessWidget {
         }
         return SingleChildScrollView(
           padding: AppLayout.pageBody,
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: AppSpacing.lg,
-            runSpacing: AppSpacing.lg,
-            children: [
-              for (final category in roots)
-                CategoryCircleItem(
-                  category: category,
-                  onTap: () => onCategoryTap(category),
-                ),
-            ],
+          child: Directionality(
+            textDirection: AppLocale.instance.textDirection,
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppSpacing.lg,
+              runSpacing: AppSpacing.lg,
+              children: [
+                for (final category in roots)
+                  CategoryCircleItem(
+                    category: category,
+                    onTap: () => onCategoryTap(category),
+                  ),
+              ],
+            ),
           ),
         );
       },

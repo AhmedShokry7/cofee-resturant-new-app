@@ -255,7 +255,7 @@ class HomeCubit extends Cubit<HomeState> {
       'categories',
       // Version the key so legacy cached order is normalized by the current
       // category display order.
-      'home_categories_created_at_v4',
+      'home_categories_upload_order_v6',
       () async =>
           (await _repository.getCategories().timeout(_catalogReadTimeout))
             ..sort(compareCategoriesByCreatedAt),

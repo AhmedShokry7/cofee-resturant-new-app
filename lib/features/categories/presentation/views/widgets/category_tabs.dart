@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
@@ -86,51 +87,54 @@ class _CategoryTabsState extends State<CategoryTabs> {
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: AppColor.borderColor)),
           ),
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            itemCount: categories.length,
-            padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            itemBuilder: (context, index) {
-              final isSelected = index == current;
-              return GestureDetector(
-                key: _pillFor(_identityOf(categories[index], index)),
-                onTap: () => context.read<CategoriesCubit>().select(index),
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                  child: IntrinsicWidth(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: Center(
-                            child: Text(
-                              categories[index].label,
-                              style: AppFonts.medium16(context).copyWith(
-                                color: isSelected
-                                    ? AppColor.primaryColor
-                                    : AppColor.greyColor,
+          child: Directionality(
+            textDirection: AppLocale.instance.textDirection,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: categories.length,
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              itemBuilder: (context, index) {
+                final isSelected = index == current;
+                return GestureDetector(
+                  key: _pillFor(_identityOf(categories[index], index)),
+                  onTap: () => context.read<CategoriesCubit>().select(index),
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                    child: IntrinsicWidth(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: Center(
+                              child: Text(
+                                categories[index].label,
+                                style: AppFonts.medium16(context).copyWith(
+                                  color: isSelected
+                                      ? AppColor.primaryColor
+                                      : AppColor.greyColor,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        Container(
-                          height: AppSizes.px3,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColor.primaryColor
-                                : AppColor.transparent,
-                            borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(AppRadius.r8),
+                          Container(
+                            height: AppSizes.px3,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? AppColor.primaryColor
+                                  : AppColor.transparent,
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(AppRadius.r8),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         );
       },

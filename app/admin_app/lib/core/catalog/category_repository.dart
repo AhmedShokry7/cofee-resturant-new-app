@@ -20,6 +20,9 @@ abstract interface class CategoryRepository {
     String? descriptionEn,
   });
 
+  /// Persists the category sequence from the admin list or upload workbook.
+  Future<void> reorderCategories(List<String> categoryIds);
+
   Future<void> deleteCategory(String categoryId);
 
   Future<void> setCategoryActive(String categoryId, bool isActive);

@@ -63,6 +63,20 @@ bool hasSupportedCardLengthForBrand(CardBrand brand, int length) =>
       CardBrand.unknown => length >= 12 && length <= 19,
     };
 
+/// Maximum digits accepted while entering a number for the detected brand.
+///
+/// Brands with more than one supported length stay editable up to their
+/// longest supported number; validation still checks the exact final length.
+int maxCardNumberLengthFromDigits(String digits) =>
+    switch (detectCardBrandFromDigits(digits)) {
+      CardBrand.mastercard || CardBrand.mada => 16,
+      CardBrand.amex => 15,
+      CardBrand.visa ||
+      CardBrand.discover ||
+      CardBrand.unionPay ||
+      CardBrand.unknown => 19,
+    };
+
 bool passesCardNumberChecksum(String number) {
   final digits = number.replaceAll(RegExp(r'\D'), '');
   return passesCardNumberChecksumFromDigits(digits);

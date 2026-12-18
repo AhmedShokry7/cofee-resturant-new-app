@@ -17,7 +17,6 @@ import 'package:new_coffee/shared/widgets/auth_guard.dart';
 import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
-import 'package:new_coffee/features/payment/presentation/views/widgets/payment_screen_header.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
 
 /// Adds one card to the saved list.
@@ -200,16 +199,16 @@ class _AddCardPageState extends State<AddCardPage> {
   Widget _formBody({required bool isSaving}) => ListView(
     padding: AppLayout.pageBody,
     children: [
-      const PaymentScreenHeader(kind: PaymentHeaderKind.addCard),
       CardPreview(
-        cardData: CardPreviewData.fromNumber(_numberController.text),
+        cardData: CardPreviewData.fromNumber(
+          _numberController.text,
+          revealLastFour: false,
+        ),
         name: _nameController.text,
         expiry: _expiryController.text,
         showBackView: _cvvFocusNode.hasFocus,
         enableFloatingCard: !isSaving,
       ),
-      const SizedBox(height: AppSpacing.paymentCompactSectionGap),
-      const PaymentNetworkIndicators(),
       const SizedBox(height: AppSpacing.paymentCompactSectionGap),
       CustomTextFormField(
         controller: _nameController,
@@ -294,7 +293,6 @@ class _AddCardPageState extends State<AddCardPage> {
               focusNode: _cvvFocusNode,
               label: S.shortCvvLabel,
               hint: '',
-              helper: S.cvvHint(_cvvLength),
               icon: AppIcons.password,
               keyboardType: TextInputType.number,
               obscureText: true,

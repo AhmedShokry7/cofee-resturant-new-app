@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/category_circle_item.dart';
@@ -163,22 +164,25 @@ class _CategoryMarqueeState extends State<CategoryMarquee>
           onPointerCancel: (_) => _scheduleResume(),
           child: SizedBox(
             height: CategoryCircleItem.height(context),
-            child: ListView.builder(
-              controller: _scroll,
-              scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.zero,
-              // Every chip the same width, so one turn of the loop is an
-              // exact distance and the wrap cannot land a pixel out.
-              itemExtent: CategoryCircleItem.slot,
-              itemCount: widget.categories.length * copies,
-              itemBuilder: (context, index) {
-                final category =
-                    widget.categories[index % widget.categories.length];
-                return CategoryCircleItem(
-                  category: category,
-                  onTap: () => widget.onTap(category),
-                );
-              },
+            child: Directionality(
+              textDirection: AppLocale.instance.textDirection,
+              child: ListView.builder(
+                controller: _scroll,
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.zero,
+                // Every chip the same width, so one turn of the loop is an
+                // exact distance and the wrap cannot land a pixel out.
+                itemExtent: CategoryCircleItem.slot,
+                itemCount: widget.categories.length * copies,
+                itemBuilder: (context, index) {
+                  final category =
+                      widget.categories[index % widget.categories.length];
+                  return CategoryCircleItem(
+                    category: category,
+                    onTap: () => widget.onTap(category),
+                  );
+                },
+              ),
             ),
           ),
         );

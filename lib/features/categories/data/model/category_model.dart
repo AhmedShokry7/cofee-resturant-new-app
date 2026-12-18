@@ -135,13 +135,16 @@ class CategoryModel {
   String toString() => 'CategoryModel($slug, $label)';
 }
 
-/// Categories are displayed in creation order. Missing timestamps sort after
-/// persisted rows; ID provides a deterministic fallback for legacy fixtures.
+/// Categories follow the persisted catalog order. For legacy rows that have
+/// the same sort order, newer rows come first; ID is the deterministic fallback.
 int compareCategoriesByCreatedAt(CategoryModel a, CategoryModel b) {
+  final bySortOrder = a.sortOrder.compareTo(b.sortOrder);
+  if (bySortOrder != 0) return bySortOrder;
+
   final aCreatedAt = a.createdAt;
   final bCreatedAt = b.createdAt;
   if (aCreatedAt != null && bCreatedAt != null) {
-    final byCreatedAt = aCreatedAt.compareTo(bCreatedAt);
+    final byCreatedAt = bCreatedAt.compareTo(aCreatedAt);
     if (byCreatedAt != 0) return byCreatedAt;
   } else if (aCreatedAt != null) {
     return -1;
