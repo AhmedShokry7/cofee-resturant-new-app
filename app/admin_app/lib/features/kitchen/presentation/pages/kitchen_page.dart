@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -20,11 +20,15 @@ class KitchenPage extends StatefulWidget {
     required this.searchController,
     this.cubit,
     this.canManage = false,
+    this.isShown = true,
   });
 
   final AdminSearchController searchController;
   final AdminKitchenCubit? cubit;
   final bool canManage;
+
+  /// Whether the board is the page on screen; a hidden board stamps no tickets.
+  final bool isShown;
 
   @override
   State<KitchenPage> createState() => _KitchenPageState();
@@ -35,13 +39,13 @@ class _KitchenPageState extends State<KitchenPage> with WidgetsBindingObserver {
   late final bool _ownsCubit;
   late final TextEditingController _searchText;
   Timer? _clockTimer;
-  Timer? _pollTimer;
 
   @override
   void initState() {
     super.initState();
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? AdminKitchenCubit();
+    _cubit.setShown(widget.isShown);
     _searchText = TextEditingController(text: _cubit.state.search);
     widget.searchController.bind(_onShellSearch);
     if (_ownsCubit) {
@@ -52,19 +56,24 @@ class _KitchenPageState extends State<KitchenPage> with WidgetsBindingObserver {
         const Duration(seconds: 30),
         (_) => _cubit.tick(),
       );
-      // Realtime is the primary path; this is the safety net for a blocked
-      // websocket or a project with realtime disabled.
-      _pollTimer = Timer.periodic(
-        const Duration(seconds: 30),
-        (_) => _cubit.refreshLive(),
-      );
+    }
+  }
+
+  /// The shell keeps this page alive: when it is shown again it
+  /// receives a fresh widget, so it rebinds the search of the shell
+  /// here instead of on a remount that would refetch everything.
+  @override
+  void didUpdateWidget(KitchenPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    widget.searchController.bind(_onShellSearch);
+    if (widget.isShown != oldWidget.isShown) {
+      _cubit.setShown(widget.isShown);
     }
   }
 
   @override
   void dispose() {
     _clockTimer?.cancel();
-    _pollTimer?.cancel();
     if (_ownsCubit) WidgetsBinding.instance.removeObserver(this);
     widget.searchController.bind(null);
     _searchText.dispose();
@@ -76,7 +85,7 @@ class _KitchenPageState extends State<KitchenPage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _ownsCubit) {
       _cubit.tick();
-      _cubit.refreshLive();
+      _cubit.reconcileOnResume();
     }
   }
 
@@ -175,6 +184,7 @@ class _KitchenPageState extends State<KitchenPage> with WidgetsBindingObserver {
             branchId: state.branchId,
             isRefreshing: state.isRefreshing,
             lastUpdatedAt: state.lastUpdatedAt,
+            realtimeStatus: state.realtimeStatus,
             busyTicketIds: state.busyTicketIds,
             busyItemIds: state.busyItemIds,
             hasActiveFilters: state.hasActiveFilters,

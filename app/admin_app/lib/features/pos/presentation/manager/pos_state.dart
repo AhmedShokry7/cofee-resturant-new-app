@@ -20,6 +20,7 @@ enum PosCheckoutBlocker {
   shiftMissing,
   paymentMissing,
   paymentInvalid,
+  cashShort,
   tableUnavailable,
 }
 
@@ -282,8 +283,12 @@ class PosState {
   bool get canHoldOrder => !isPlacingOrder && cart.isNotEmpty;
 
   /// Both the method and, for a split sale, both portions must be payable.
+  /// A cash sale needs the amount handed over to cover the whole total.
+  bool get cashCovered =>
+      cashReceivedAmount > 0 && cashReceivedAmount >= posRound2(cartTotal);
+
   bool get paymentReady => switch (paymentMode) {
-    PosPaymentMode.cash => cashMethod != null,
+    PosPaymentMode.cash => cashMethod != null && cashCovered,
     PosPaymentMode.card => cardMethod != null,
     PosPaymentMode.split => isSplitAmountValid,
   };
@@ -369,8 +374,11 @@ class PosState {
     if (shiftMissing) return PosCheckoutBlocker.shiftMissing;
     if (paymentMethods.isEmpty) return PosCheckoutBlocker.paymentMissing;
     if (!paymentReady) {
-      return paymentMode == PosPaymentMode.split
-          ? PosCheckoutBlocker.paymentInvalid
+      if (paymentMode == PosPaymentMode.split) {
+        return PosCheckoutBlocker.paymentInvalid;
+      }
+      return paymentMode == PosPaymentMode.cash && cashMethod != null
+          ? PosCheckoutBlocker.cashShort
           : PosCheckoutBlocker.paymentMissing;
     }
     // A table is optional: only a chosen table that stopped being usable

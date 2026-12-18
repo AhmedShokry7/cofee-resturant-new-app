@@ -2,7 +2,7 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Prepare Flutter Supabase config",
+      "label": "Prepare Customer Flutter config",
       "type": "shell",
       "command": "powershell.exe",
       "args": [

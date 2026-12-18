@@ -36,6 +36,14 @@ class PlaceOrderLine {
   /// Set when this line is a bundle component, so the server keeps charging
   /// its share of the bundle price instead of the shelf price.
   final String? bundleId;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'product_id': productId,
+    'quantity': quantity,
+    'note': note,
+    'option_value_ids': optionValueIds,
+    if (bundleId?.trim().isNotEmpty ?? false) 'bundle_id': bundleId!.trim(),
+  };
 }
 
 /// The server's answer to a successful `place_order`.
@@ -84,6 +92,7 @@ class CheckoutQuote {
     required this.grandTotal,
     required this.currencyCode,
     this.productDiscountTotal = 0,
+    this.cartRevision,
   });
 
   final double subtotal;
@@ -100,6 +109,7 @@ class CheckoutQuote {
   final double taxTotal;
   final double grandTotal;
   final String currencyCode;
+  final int? cartRevision;
 }
 
 /// Customer-facing order history.
@@ -113,18 +123,6 @@ abstract class OrdersRepository {
   Future<List<OrderItemModel>> listOrders({
     OrderStatus? status,
     int limit = 100,
-  });
-
-  /// Replaces the caller's active server cart in one server transaction.
-  ///
-  /// If validation or repricing of any line fails, the previous cart is kept.
-  ///
-  /// Needed before any server-side check that reads `orders.cart_items`, since
-  /// those checks (`validate_coupon`) see only what was last mirrored, and the
-  /// device cart is the checkout source of truth.
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
   });
 
   /// Replaces the server cart and places its order in one server transaction.
@@ -151,6 +149,144 @@ abstract class OrdersRepository {
   Future<List<OrderStatusEvent>> orderHistory(String orderId);
 }
 
+/// Optional read of one order's frozen lines by id.
+///
+/// A notification names an order and carries no rows of its own, and that id
+/// can point at an order older than any window the list reads, so a repository
+/// that can ask the server for one order answers it in one owner-scoped query
+/// instead of scanning recent lines and hoping the order is in the window.
+///
+/// Separate from [OrdersRepository] for the same reason as
+/// [CheckoutQuoteRepository]: local fakes and the read-only fallback keep their
+/// smaller contract and do not have to implement a lookup they cannot serve.
+abstract interface class OrderLinesRepository {
+  /// The lines of [orderId], oldest first, or an empty list when the id is not
+  /// an order of the signed-in customer. The read stays owner-scoped, so
+  /// another customer's id is an empty list rather than their receipt.
+  Future<List<OrderItemModel>> orderLines(String orderId);
+}
+
+/// Optional, customer-owned access to the issued invoice for an order.
+///
+/// Implementations must use the server authorization boundary rather than
+/// constructing a storage URL from an order or invoice id.
+abstract interface class OrderInvoiceRepository {
+  /// Returns an invoice only when it belongs to the signed-in customer, or
+  /// `null` while no invoice has been issued for this order.
+  Future<OrderInvoice?> invoiceForOrder(String orderId);
+}
+
+/// The customer-safe invoice response returned by `my_order_invoice`.
+class OrderInvoice {
+  const OrderInvoice({
+    required this.invoiceId,
+    required this.invoiceNumber,
+    required this.invoiceType,
+    required this.status,
+    required this.currencyCode,
+    required this.snapshot,
+    this.issuedAt,
+    this.documentStatus = 'pending',
+    this.documentUrl,
+  });
+
+  final String invoiceId;
+  final String invoiceNumber;
+  final String invoiceType;
+  final String status;
+  final DateTime? issuedAt;
+  final String currencyCode;
+  final Map<String, dynamic> snapshot;
+
+  /// A server-authorized, short-lived signed URL. Never synthesize this from
+  /// an object path or expose a public bucket URL from the client.
+  final String? documentUrl;
+  final String documentStatus;
+
+  bool get isIssued =>
+      status.trim().toLowerCase() == 'issued' &&
+      invoiceNumber.trim().isNotEmpty &&
+      issuedAt != null;
+
+  Uri? get secureDocumentUri {
+    if (!isIssued) return null;
+    final value = documentUrl?.trim() ?? '';
+    final uri = Uri.tryParse(value);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    return uri;
+  }
+
+  double? get taxableAmount => _snapshotNumber(const [
+    'taxable_amount',
+    'taxable_total',
+    'taxable_base',
+  ]);
+
+  double? get vatAmount =>
+      _snapshotNumber(const ['vat_amount', 'vat_total', 'tax_amount']);
+
+  double? get taxRate => _snapshotNumber(const ['tax_rate', 'vat_rate']);
+
+  bool? get taxIncluded => _snapshotFlag(const ['tax_included']);
+
+  double? _snapshotNumber(List<String> keys) {
+    for (final source in [snapshot, _nestedTotals]) {
+      for (final key in keys) {
+        final value = source[key];
+        if (value is num) return value.toDouble();
+        if (value is String) {
+          final parsed = double.tryParse(value);
+          if (parsed != null) return parsed;
+        }
+      }
+    }
+    return null;
+  }
+
+  bool? _snapshotFlag(List<String> keys) {
+    for (final source in [snapshot, _nestedTotals]) {
+      for (final key in keys) {
+        final value = source[key];
+        if (value is bool) return value;
+        if (value is num) return value != 0;
+        if (value is String) {
+          final normalized = value.trim().toLowerCase();
+          if (normalized == 'true' || normalized == '1') return true;
+          if (normalized == 'false' || normalized == '0') return false;
+        }
+      }
+    }
+    return null;
+  }
+
+  Map<String, dynamic> get _nestedTotals {
+    final value = snapshot['totals'];
+    if (value is Map) return Map<String, dynamic>.from(value);
+    return const <String, dynamic>{};
+  }
+
+  factory OrderInvoice.fromJson(Map<String, dynamic> json) {
+    final rawSnapshot = json['snapshot'];
+    final snapshot = rawSnapshot is Map
+        ? Map<String, dynamic>.from(rawSnapshot)
+        : const <String, dynamic>{};
+    final rawDate = json['issued_at']?.toString();
+    return OrderInvoice(
+      invoiceId: json['invoice_id']?.toString() ?? '',
+      invoiceNumber: json['invoice_number']?.toString() ?? '',
+      invoiceType: json['invoice_type']?.toString() ?? '',
+      status: json['status']?.toString() ?? '',
+      issuedAt: rawDate == null ? null : DateTime.tryParse(rawDate),
+      currencyCode: json['currency_code']?.toString().trim().isNotEmpty == true
+          ? json['currency_code'].toString()
+          : 'SAR',
+      snapshot: snapshot,
+      documentStatus: json['document_status']?.toString() ?? 'pending',
+      documentUrl: json['document_url']?.toString(),
+    );
+  }
+}
+
 /// Optional server pricing capability, separate so local fakes and
 /// read-only order repositories keep their smaller contract.
 abstract interface class CheckoutQuoteRepository {
@@ -161,6 +297,7 @@ abstract interface class CheckoutQuoteRepository {
     String? deliveryZoneId,
     String? addressId,
     String? couponCode,
+    required int expectedCartRevision,
   });
 
   Future<PlacedOrder> placeOrderWithQuote({
@@ -173,5 +310,31 @@ abstract interface class CheckoutQuoteRepository {
     String? addressId,
     String? couponCode,
     String? note,
+    String? subscriptionRunId,
+    DateTime? scheduledPickupAt,
+    required int expectedCartRevision,
+    required String paymentMethodCode,
+  });
+}
+
+/// Optional write of a product review.
+///
+/// A review belongs to a product, not to the order that produced it: the server
+/// stores one row per customer and product, so a second purchase of the same
+/// drink updates the first review instead of piling up a second one.
+///
+/// Separate from [OrdersRepository] for the same reason as
+/// [OrderLinesRepository]: the read-only fallback has no backend to write to and
+/// must not be forced to promise one.
+abstract interface class ReviewRepository {
+  /// Stores [rating] (1-5) and the optional [body] for [productId].
+  ///
+  /// Throws [OrderSignInRequiredException] when nobody is signed in: the row is
+  /// owned by `auth.uid()`, and the server refuses one that names anyone else.
+  Future<void> submitReview({
+    required String productId,
+    String? orderId,
+    required int rating,
+    String? body,
   });
 }

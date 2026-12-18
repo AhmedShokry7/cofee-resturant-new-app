@@ -1,9 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/image_compression/image_compression_policy.dart';
 import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/core/services/admin_image_picker.dart';
 import 'package:admin_app/core/theme/app_color.dart';
@@ -21,6 +22,11 @@ class CategoryImageDialog extends StatefulWidget {
     this.onRemove,
     this.onPickPicture,
     this.allowLink = true,
+    this.previewHeight = AppDimensions.imageDialogPreviewHeight,
+    this.maxBodyHeight = AppDimensions.imageDialogMaxBodyHeight,
+    this.bodyWidth = AppDimensions.dialogBodyWidthWide,
+    this.previewFit = BoxFit.cover,
+    this.compressionPolicy = ImageCompressionPolicies.category,
   });
 
   /// The picture the category has right now, if any.
@@ -43,6 +49,15 @@ class CategoryImageDialog extends StatefulWidget {
   /// to repeat — a staff picture lives in `staff/<id>/` — refuse one, and the
   /// option is then not shown rather than shown and rejected.
   final bool allowLink;
+  final double previewHeight;
+  final double maxBodyHeight;
+  final double bodyWidth;
+  final BoxFit previewFit;
+
+  /// Compression policy for device-picked pictures. Callers whose picture
+  /// is not a category (banner, staff avatar, campaign, …) pass their
+  /// own; the picker fallback applies it.
+  final ImageCompressionPolicy compressionPolicy;
 
   @override
   State<CategoryImageDialog> createState() => _CategoryImageDialogState();
@@ -58,87 +73,89 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
 
     return AlertDialog(
       title: Text(S.imageSource),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: AppDimensions.dialogBodyWidthWide,
-          maxHeight: AppDimensions.imageDialogMaxBodyHeight,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.currentImageUrl != null &&
-                  widget.currentImageUrl!.trim().isNotEmpty) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: AppDimensions.imageDialogPreviewHeight,
-                    child: CachedNetworkImage(
-                      imageUrl: widget.currentImageUrl!,
-                      fit: BoxFit.fill,
-                      errorWidget: (_, _, _) => const ColoredBox(
-                        color: AppColor.secondaryColor,
-                        child: Center(child: Icon(AppIcons.imageAdd01)),
+      // عرض ثابت لا حد أقصى فقط: بدونه ينكمش الحوار على أضيق خيار
+      // (سطرا الرفع والرابط) فيظهر رفيعًا صغيرًا لا يليق بخياراته.
+      content: SizedBox(
+        width: widget.bodyWidth,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: widget.maxBodyHeight),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.currentImageUrl != null &&
+                    widget.currentImageUrl!.trim().isNotEmpty) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: widget.previewHeight,
+                      child: CachedNetworkImage(
+                        imageUrl: widget.currentImageUrl!,
+                        fit: widget.previewFit,
+                        errorWidget: (_, _, _) => const ColoredBox(
+                          color: AppColor.secondaryColor,
+                          child: Center(child: Icon(AppIcons.imageAdd01)),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-              ],
-              if (_busy) ...[
-                Center(child: CircularProgressIndicator()),
-                if (_phaseText != null) ...[
                   const SizedBox(height: AppSpacing.md),
-                  Text(
-                    _phaseText!,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColor.greyColor,
-                    ),
-                  ),
                 ],
-              ] else ...[
-                ListTile(
-                  leading: const Icon(AppIcons.imageAdd01, size: 20),
-                  title: Text(S.uploadFromDevice),
-                  subtitle: Text(
-                    S.imageFormats,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColor.greyColor,
+                if (_busy) ...[
+                  Center(child: CircularProgressIndicator()),
+                  if (_phaseText != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      _phaseText!,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColor.greyColor,
+                      ),
                     ),
-                  ),
-                  onTap: _busy ? null : _pickFromDevice,
-                ),
-                if (widget.allowLink) ...[
+                  ],
+                ] else ...[
                   ListTile(
-                    leading: const Icon(AppIcons.link01, size: 20),
-                    title: Text(S.useImageLink),
-                    onTap: _busy ? null : _askForLink,
-                  ),
-                ],
-                if (widget.currentImageUrl != null &&
-                    widget.currentImageUrl!.isNotEmpty &&
-                    widget.onRemove != null) ...[
-                  const Divider(),
-                  ListTile(
-                    leading: const Icon(
-                      AppIcons.delete01,
-                      size: 20,
-                      color: AppColor.errorColor,
+                    leading: const Icon(AppIcons.imageAdd01, size: 20),
+                    title: Text(S.uploadFromDevice),
+                    subtitle: Text(
+                      S.imageFormats,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColor.greyColor,
+                      ),
                     ),
-                    title: Text(
-                      S.deleteImage,
-                      style: theme.textTheme.bodyMedium?.copyWith(
+                    onTap: _busy ? null : _pickFromDevice,
+                  ),
+                  if (widget.allowLink) ...[
+                    ListTile(
+                      leading: const Icon(AppIcons.link01, size: 20),
+                      title: Text(S.useImageLink),
+                      onTap: _busy ? null : _askForLink,
+                    ),
+                  ],
+                  if (widget.currentImageUrl != null &&
+                      widget.currentImageUrl!.isNotEmpty &&
+                      widget.onRemove != null) ...[
+                    const Divider(),
+                    ListTile(
+                      leading: const Icon(
+                        AppIcons.delete01,
+                        size: 20,
                         color: AppColor.errorColor,
                       ),
+                      title: Text(
+                        S.deleteImage,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColor.errorColor,
+                        ),
+                      ),
+                      onTap: _busy ? null : _removeImage,
                     ),
-                    onTap: _busy ? null : _removeImage,
-                  ),
+                  ],
                 ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -159,7 +176,7 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
     }
 
     try {
-      final picked = await pickAdminImage();
+      final picked = await pickAdminImage(policy: widget.compressionPolicy);
       if (picked == null) return;
       await _apply(picked);
     } catch (error) {
@@ -184,6 +201,11 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
         content: TextField(
           controller: controller,
           autofocus: true,
+          style: TextStyle(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? AppColor.darkTextSecondary
+                : AppColor.greyColor,
+          ),
           decoration: InputDecoration(hintText: S.imageUrl),
         ),
         actions: [
@@ -205,7 +227,12 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
   Future<void> _apply(ProductImageSource source) async {
     setState(() {
       _busy = true;
-      _phaseText = source.isLink ? S.savingImage : S.uploadingImage;
+      final compression = source.compression;
+      _phaseText = source.isLink
+          ? S.savingImage
+          : (compression != null && !compression.skipped
+                ? S.imageOptimizedSummary(compression.summary)
+                : S.uploadingImage);
     });
 
     try {

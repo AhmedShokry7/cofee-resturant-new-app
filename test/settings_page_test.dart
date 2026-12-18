@@ -1,18 +1,22 @@
-﻿import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/navigation/app_routes.dart';
-import 'package:new_coffee/features/auth/data/models/auth_user.dart';
+import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/profile/presentation/manager/profile/profile_cubit.dart';
+
 import 'support/in_memory_profile_photo_repository.dart';
+
 import 'package:new_coffee/features/profile/presentation/views/profile_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeAuthRepository implements AuthRepository {
+  @override
+  bool get lastSignUpNeedsEmailConfirmation => false;
+
   @override
   Future<AuthUser?> currentUser() async => null;
 
@@ -25,6 +29,7 @@ class _FakeAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? phone,
   }) => throw UnimplementedError();
 
   @override
@@ -47,6 +52,16 @@ class _FakeAuthRepository implements AuthRepository {
   }) => throw UnimplementedError();
 
   @override
+  Future<void> sendEmailCode({required String email}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<AuthUser> verifyEmailCode({
+    required String email,
+    required String code,
+  }) => throw UnimplementedError();
+
+  @override
   Future<void> sendPasswordResetEmail({required String email}) =>
       throw UnimplementedError();
 
@@ -58,18 +73,14 @@ class _FakeAuthRepository implements AuthRepository {
   Future<void> signOut() => throw UnimplementedError();
 
   @override
-  Future<AuthUser> updateProfile({
-    required String fullName,
-    String? phone,
-  }) =>
+  Future<AuthUser> updateProfile({required String fullName, String? phone}) =>
       throw UnimplementedError();
 
   @override
   Future<void> changePassword({
     required String oldPassword,
     required String newPassword,
-  }) =>
-      throw UnimplementedError();
+  }) => throw UnimplementedError();
 }
 
 Future<void> _setSurface(WidgetTester tester) async {
@@ -80,13 +91,10 @@ Future<void> _setSurface(WidgetTester tester) async {
 }
 
 Widget _settingsApp({Widget? child}) {
-  return ScreenUtilInit(
-    designSize: const Size(360, 690),
-    builder: (context, _) => MaterialApp(
-      // Mirrors main.dart: the whole app listens to AppLocale so a language
-      // selection rebuilds every screen.
-      home: child,
-    ),
+  return MaterialApp(
+    // Mirrors main.dart: the whole app listens to AppLocale so a language
+    // selection rebuilds every screen.
+    home: child,
   );
 }
 
@@ -105,7 +113,12 @@ void main() {
     await tester.pumpWidget(
       _settingsApp(
         child: MultiBlocProvider(
-          providers: [BlocProvider(create: (_) => ProfileCubit(repository: InMemoryProfilePhotoRepository()))],
+          providers: [
+            BlocProvider(
+              create: (_) =>
+                  ProfileCubit(repository: InMemoryProfilePhotoRepository()),
+            ),
+          ],
           child: RepositoryProvider<AuthRepository>(
             create: (_) => _FakeAuthRepository(),
             child: const SettingsPage(),
@@ -130,7 +143,12 @@ void main() {
         child: AnimatedBuilder(
           animation: AppLocale.instance,
           builder: (context, _) => MultiBlocProvider(
-            providers: [BlocProvider(create: (_) => ProfileCubit(repository: InMemoryProfilePhotoRepository()))],
+            providers: [
+              BlocProvider(
+                create: (_) =>
+                    ProfileCubit(repository: InMemoryProfilePhotoRepository()),
+              ),
+            ],
             child: RepositoryProvider<AuthRepository>(
               create: (_) => _FakeAuthRepository(),
               // Not const: a const instance is canonicalized, so Flutter would
@@ -148,10 +166,23 @@ void main() {
     await tester.tap(find.text(S.language));
     await tester.pumpAndSettle();
 
-    expect(find.text(S.arabicLanguage), findsOneWidget);
-    expect(find.text(S.englishLanguage), findsOneWidget);
+    // The tile's own subtitle now shows the current language too, and in the
+    // Arabic UI that value is the same word as the dialog's first option, so
+    // the options are asserted inside the dialog rather than across the tree.
+    final dialog = find.byType(AlertDialog);
+    expect(dialog, findsOneWidget);
+    expect(
+      find.descendant(of: dialog, matching: find.text(S.arabicLanguage)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dialog, matching: find.text(S.englishLanguage)),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.text(S.englishLanguage));
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.text(S.englishLanguage)),
+    );
     await tester.pumpAndSettle();
 
     expect(AppLocale.instance.language, AppLanguage.english);
@@ -170,7 +201,12 @@ void main() {
     await tester.pumpWidget(
       _settingsApp(
         child: MultiBlocProvider(
-          providers: [BlocProvider(create: (_) => ProfileCubit(repository: InMemoryProfilePhotoRepository()))],
+          providers: [
+            BlocProvider(
+              create: (_) =>
+                  ProfileCubit(repository: InMemoryProfilePhotoRepository()),
+            ),
+          ],
           child: RepositoryProvider<AuthRepository>(
             create: (_) => _FakeAuthRepository(),
             child: const SettingsPage(),
@@ -180,7 +216,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final notificationsY = tester.getTopLeft(find.text(S.notifications)).dy;
+    // The settings tile shows the preferences wording, not the page title.
+    final notificationsY = tester
+        .getTopLeft(find.text(S.notificationPreferences))
+        .dy;
     final languageY = tester.getTopLeft(find.text(S.language)).dy;
     final helpY = tester.getTopLeft(find.text(S.help)).dy;
 

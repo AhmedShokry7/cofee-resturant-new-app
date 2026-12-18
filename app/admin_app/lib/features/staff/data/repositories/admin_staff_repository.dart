@@ -7,16 +7,20 @@ import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/core/services/admin_avatar_links.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
+import 'package:admin_app/features/auth/presentation/models/invitation_link.dart';
 import 'package:admin_app/features/staff/data/models/admin_staff.dart';
 import 'package:admin_app/features/staff/domain/entities/staff_edit_outcome.dart';
 import 'package:admin_app/features/staff/domain/entities/staff_invite_outcome.dart';
+import 'package:admin_app/features/staff/domain/entities/admin_staff_page.dart';
 import 'package:admin_app/features/staff/domain/repositories/staff_repository.dart';
+import 'package:admin_app/features/staff/presentation/models/staff_filter.dart';
 
 /// The staff accounts of the dashboard and the writing done on them.
 class AdminStaffRepository implements StaffRepository {
   AdminStaffRepository([this._client]);
 
   final SupabaseClient? _client;
+  bool? _directoryRpcAvailable;
 
   SupabaseClient get _supabase => _client ?? SupabaseService.client;
 
@@ -39,6 +43,86 @@ class AdminStaffRepository implements StaffRepository {
     }
     return const <AdminStaffMember>[];
   }
+
+  @override
+  Future<AdminStaffPage> loadStaffPage({
+    required String search,
+    required String status,
+    required List<String> roleCodes,
+    required List<String> permissionCodes,
+    required List<String> statusCodes,
+    required int limit,
+    required int offset,
+  }) async {
+    if (_directoryRpcAvailable == false) {
+      return _loadLegacyStaffPage(
+        search: search,
+        status: status,
+        limit: limit,
+        offset: offset,
+      );
+    }
+    try {
+      final response = await AdminAvatarLinks.signTree(
+        await _supabase.rpc(
+          'admin_staff_directory',
+          params: {
+            'p_search': search.trim().isEmpty ? null : search.trim(),
+            'p_status': status,
+            'p_role_codes': roleCodes,
+            'p_permission_codes': permissionCodes,
+            'p_status_codes': statusCodes,
+            'p_limit': limit.clamp(1, 100),
+            'p_offset': offset < 0 ? 0 : offset,
+          },
+        ),
+        client: _supabase,
+      );
+      return response is Map
+          ? AdminStaffPage.fromJson(Map<String, dynamic>.from(response))
+          : const AdminStaffPage();
+    } on PostgrestException catch (error) {
+      if (!_isMissingDirectoryRpc(error)) rethrow;
+      _directoryRpcAvailable = false;
+      return _loadLegacyStaffPage(
+        search: search,
+        status: status,
+        limit: limit,
+        offset: offset,
+      );
+    }
+  }
+
+  Future<AdminStaffPage> _loadLegacyStaffPage({
+    required String search,
+    required String status,
+    required int limit,
+    required int offset,
+  }) async {
+    final allRows = await loadStaff();
+    final rows = filterStaff(
+      allRows,
+      search: search,
+      filter: StaffFilter.values.firstWhere(
+        (value) => value.name == status,
+        orElse: () => StaffFilter.all,
+      ),
+    );
+    return AdminStaffPage(
+      rows: rows.skip(offset).take(limit.clamp(1, 100)).toList(growable: false),
+      total: rows.length,
+      activeCount: allRows.where((m) => m.status == 'active').length,
+      invitedCount: allRows.where((m) => m.status == 'invited').length,
+      suspendedCount: allRows.where((m) => m.status == 'suspended').length,
+    );
+  }
+
+  bool _isMissingDirectoryRpc(PostgrestException error) =>
+      error.code == '42883' ||
+      error.code == 'PGRST202' ||
+      error.code == '40414' ||
+      (error.message.contains('Could not find the function') &&
+          error.message.contains('admin_staff_directory'));
 
   @override
   Future<List<Map<String, dynamic>>> loadPermissions() async {
@@ -179,37 +263,48 @@ class AdminStaffRepository implements StaffRepository {
     String? branchId,
   }) async {
     try {
-      final response = await _supabase.rpc(
-        'admin_invite_staff',
-        params: {
-          'p_email': email,
-          'p_full_name': fullName,
-          'p_role_code': roleCode,
-          'p_branch_id': branchId,
+      final response = await _supabase.functions.invoke(
+        'send-email/send-invitation',
+        body: {
+          'email': email,
+          'full_name': fullName,
+          'role_code': roleCode,
+          'branch_id': branchId,
+          'application_url': InvitationLink.applicationBaseUri(Uri.base)
+              ?.toString(),
         },
       );
-      if (response is! Map) {
+      if (response.data is! Map) {
         return const StaffInviteResult.refused(StaffInviteOutcome.failed);
       }
-      if (response['ok'] == true) {
-        // الرمز لا يصل إلا هنا، ومن القاعدة إلى هذه الشاشة مرة واحدة:
-        // القائمة تخبئه عن كل من لم يكتب الدعوة.
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (data['ok'] == true && data['invitation'] is Map) {
+        // الرمز يعود إلى صاحب الطلب فقط لعرضه احتياطيًا، بعد أن أنشأته الدالة
+        // بالـ RPC الموثّق ثم حاولت إرسال البريد من جهة الخادم.
+        final invitation = Map<String, dynamic>.from(data['invitation'] as Map);
         return StaffInviteResult(
           outcome: StaffInviteOutcome.success,
-          invitationId: '${response['invitation_id'] ?? ''}',
-          code: '${response['token'] ?? ''}',
-          email: '${response['email'] ?? ''}',
+          invitationId: '${invitation['invitation_id'] ?? ''}',
+          code: '${invitation['token'] ?? ''}',
+          email: '${invitation['email'] ?? ''}',
+          emailSent: data['email_sent'] == true,
+          acceptanceUrl: data['acceptance_url']?.toString(),
         );
       }
       return StaffInviteResult(
-        outcome: _inviteReason('${response['reason']}'),
-        invitationId: response['invitation_id'] == null
+        outcome: _inviteReason('${data['reason']}'),
+        invitationId: data['invitation_id'] == null
             ? null
-            : '${response['invitation_id']}',
+            : '${data['invitation_id']}',
       );
-    } on PostgrestException catch (error) {
+    } on FunctionException catch (error) {
+      final details = error.details;
+      final payload = details is Map ? details : const <String, dynamic>{};
+      final reason = payload['reason']?.toString();
       return StaffInviteResult.refused(
-        error.code == '42501'
+        reason == 'permission_denied' ||
+                error.status == 401 ||
+                error.status == 403
             ? StaffInviteOutcome.permissionDenied
             : StaffInviteOutcome.failed,
       );
@@ -223,6 +318,26 @@ class AdminStaffRepository implements StaffRepository {
     try {
       final response = await _supabase.rpc(
         'admin_cancel_invitation',
+        params: {'p_invitation_id': invitationId},
+      );
+      if (response is Map && response['ok'] == true) {
+        return StaffInviteOutcome.success;
+      }
+      return _inviteReason('${response is Map ? response['reason'] : ''}');
+    } on PostgrestException catch (error) {
+      return error.code == '42501'
+          ? StaffInviteOutcome.permissionDenied
+          : StaffInviteOutcome.failed;
+    } catch (_) {
+      return StaffInviteOutcome.failed;
+    }
+  }
+
+  @override
+  Future<StaffInviteOutcome> deleteInvitation(String invitationId) async {
+    try {
+      final response = await _supabase.rpc(
+        'admin_delete_staff_invitation',
         params: {'p_invitation_id': invitationId},
       );
       if (response is Map && response['ok'] == true) {
@@ -289,6 +404,7 @@ class AdminStaffRepository implements StaffRepository {
     'unknown_branch' => StaffInviteOutcome.unknownBranch,
     'already_invited' => StaffInviteOutcome.alreadyInvited,
     'already_staff' => StaffInviteOutcome.alreadyStaff,
+    'permission_denied' => StaffInviteOutcome.permissionDenied,
     'not_found' => StaffInviteOutcome.notFound,
     'not_pending' => StaffInviteOutcome.notPending,
     _ => StaffInviteOutcome.failed,

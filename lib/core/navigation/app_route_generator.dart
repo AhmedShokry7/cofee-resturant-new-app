@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'package:new_coffee/features/auth/presentation/views/email_otp_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/otp_page.dart';
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
 import 'package:new_coffee/features/bundles/presentation/views/bundle_details_page.dart';
+import 'package:new_coffee/features/assistant/presentation/views/assistant_page.dart';
 import 'package:new_coffee/features/home/data/model/banner_model.dart';
 import 'package:new_coffee/features/home/presentation/views/banner_details_page.dart';
 import 'package:new_coffee/features/home/presentation/views/see_all_products_page.dart';
@@ -11,86 +13,75 @@ import 'package:new_coffee/features/menu/presentation/views/product_details_page
 import 'package:new_coffee/features/orders/data/model/order_group.dart';
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/presentation/views/leave_review_page.dart';
+import 'package:new_coffee/features/orders/presentation/views/order_details_by_id_page.dart';
 import 'package:new_coffee/features/orders/presentation/views/order_details_page.dart';
 import 'package:new_coffee/features/orders/presentation/views/track_order_page.dart';
+import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
+import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plan_details_page.dart';
 
 /// Routes that require arguments passed via [RouteSettings.arguments].
+///
+/// A page name that arrives with the wrong argument falls through and the
+/// navigator reports the route as unhandled — pushing a route is the caller's
+/// contract, not something a screen can be built around here.
 class AppRouteGenerator {
   const AppRouteGenerator._();
 
   static Route<dynamic>? onGenerateRoute(RouteSettings settings) {
-    if (settings.name == ProductDetailsPage.routeName) {
-      final arguments = settings.arguments;
-      if (arguments is ProductModel) {
-        return MaterialPageRoute(
-          builder: (context) => ProductDetailsPage(product: arguments),
-        );
-      }
-    }
-    if (settings.name == BundleDetailsPage.routeName) {
-      final arguments = settings.arguments;
-      if (arguments is BundleModel) {
-        return MaterialPageRoute(
-          builder: (context) => BundleDetailsPage(bundle: arguments),
-        );
-      }
-    }
-    if (settings.name == OrderDetailsPage.routeName) {
-      final arguments = settings.arguments;
-      if (arguments is OrderItemModel) {
-        return MaterialPageRoute(
-          builder: (context) => OrderDetailsPage(order: arguments),
-        );
-      }
-      if (arguments is OrderGroup) {
-        return MaterialPageRoute(
-          builder: (context) => OrderDetailsPage(
-            order: arguments.header,
-            lines: arguments.lines,
-          ),
-        );
-      }
-    }
-    if (settings.name == BannerDetailsPage.routeName) {
-      final arguments = settings.arguments;
-      if (arguments is BannerModel) {
-        return MaterialPageRoute(
-          builder: (context) => BannerDetailsPage(banner: arguments),
-        );
-      }
-    }
-    if (settings.name == SeeAllProductsPage.routeName) {
-      final arguments = settings.arguments;
-      if (arguments is SeeAllProductsArgs) {
-        return MaterialPageRoute(
-          builder: (context) => SeeAllProductsPage(args: arguments),
-        );
-      }
-    }
-    if (settings.name == OtpPage.routeName) {
-      final arguments = settings.arguments;
-      if (arguments is String) {
-        return MaterialPageRoute(
-          builder: (context) => OtpPage(phone: arguments),
-        );
-      }
-    }
-    if (settings.name == TrackOrderPage.routeName) {
-      final arguments = settings.arguments;
-      if (arguments is OrderItemModel) {
-        return MaterialPageRoute(
-          builder: (context) => TrackOrderPage(order: arguments),
-        );
-      }
-    }
-    if (settings.name == LeaveReviewPage.routeName) {
-      final arguments = settings.arguments;
-      if (arguments is OrderItemModel) {
-        return MaterialPageRoute(
-          builder: (context) => LeaveReviewPage(order: arguments),
-        );
-      }
-    }
-    return null;
+    final arguments = settings.arguments;
+    final Widget? page = switch (settings.name) {
+      // The assistant page opens a conversation from what Home already knew
+      // about the customer, so its route name alone is not enough to build it.
+      AssistantPage.routeName when arguments is AssistantPageArgs =>
+        AssistantPage(
+          isReturning: arguments.isReturning,
+          firstName: arguments.firstName,
+        ),
+      ProductDetailsPage.routeName when arguments is ProductModel =>
+        ProductDetailsPage(product: arguments),
+      ProductDetailsPage.routeName when arguments is ProductDetailsArgs =>
+        ProductDetailsPage(
+          product: arguments.product,
+          heroTag: arguments.heroTag,
+        ),
+      BundleDetailsPage.routeName when arguments is BundleModel =>
+        BundleDetailsPage(bundle: arguments),
+      // A subscription plan is sold by its row, so the page is built from the
+      // plan the caller already has rather than re-reading the plan list.
+      SubscriptionPlanDetailsPage.routeName
+          when arguments is SubscriptionPlan =>
+        SubscriptionPlanDetailsPage(plan: arguments),
+      OrderDetailsPage.routeName when arguments is OrderItemModel =>
+        OrderDetailsPage(order: arguments),
+      OrderDetailsPage.routeName when arguments is OrderGroup =>
+        OrderDetailsPage(order: arguments.header, lines: arguments.lines),
+      // A notification names an order by id and carries no rows of its own, so
+      // the id is read into the frozen invoice before the details are drawn.
+      OrderDetailsPage.routeName when arguments is String =>
+        OrderDetailsByIdPage(orderId: arguments),
+      BannerDetailsPage.routeName when arguments is BannerModel =>
+        BannerDetailsPage(banner: arguments),
+      SeeAllProductsPage.routeName when arguments is SeeAllProductsArgs =>
+        SeeAllProductsPage(args: arguments),
+      OtpPage.routeName when arguments is String => OtpPage(phone: arguments),
+      OtpPage.routeName when arguments is OtpPageArgs => OtpPage(
+        phone: arguments.phone,
+        isPhoneChange: arguments.isPhoneChange,
+      ),
+      EmailOtpPage.routeName when arguments is String => EmailOtpPage(
+        email: arguments,
+      ),
+      EmailOtpPage.routeName when arguments is EmailOtpPageArgs => EmailOtpPage(
+        email: arguments.email,
+        isSignupConfirmation: arguments.isSignupConfirmation,
+      ),
+      TrackOrderPage.routeName when arguments is OrderItemModel =>
+        TrackOrderPage(order: arguments),
+      LeaveReviewPage.routeName when arguments is OrderItemModel =>
+        LeaveReviewPage(order: arguments),
+      _ => null,
+    };
+    if (page == null) return null;
+    return MaterialPageRoute(builder: (context) => page);
   }
 }

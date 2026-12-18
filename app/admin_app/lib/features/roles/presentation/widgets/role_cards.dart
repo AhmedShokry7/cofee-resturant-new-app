@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -33,7 +33,7 @@ class RoleCards extends StatelessWidget {
       final role = roles[index];
       return _RoleCard(
         role: role,
-        canManage: canManage,
+        canManage: canManage && !role.isOwner,
         onManage: onManage == null ? null : () => onManage!(role),
       );
     },
@@ -163,11 +163,7 @@ class _RoleCard extends StatelessWidget {
                       size: 15,
                       color: accent,
                     ),
-                    label: Text(
-                      canManage
-                          ? S.roleManagePermissions
-                          : S.roleViewPermissions,
-                    ),
+                    label: Text(canManage ? S.editRole : S.roleViewPermissions),
                   ),
                 ),
               ],

@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/data/product_options.dart';
@@ -13,12 +13,19 @@ import 'package:new_coffee/features/menu/presentation/manager/product_details/pr
 import 'package:new_coffee/features/menu/presentation/views/widgets/cup_icon.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_description.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_image.dart';
+import 'package:new_coffee/features/menu/presentation/views/widgets/product_reviews_section.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_products_carousel.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/quantity_stepper.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
-import 'package:new_coffee/shared/widgets/discount_badge.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
+import 'package:new_coffee/shared/widgets/cart_animation.dart';
 import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/theme/design_motion_scope.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
+import 'package:new_coffee/shared/widgets/expandable_transition.dart';
 
 /// Premium collapsing product page.
 ///
@@ -26,11 +33,22 @@ import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
 /// rounded card that scrolls up and progressively covers the picture. The
 /// header controls live in the transparent [AppBar] that overlays the hero.
 class ProductDetailsBody extends StatelessWidget {
-  const ProductDetailsBody({super.key, required this.controller});
+  const ProductDetailsBody({
+    super.key,
+    required this.controller,
+    required this.animationAnchor,
+    this.heroTag,
+    this.expandableSlotTag,
+  });
 
   /// Owned by the page so the app bar can react to the same scroll position
   /// (it fades the product name in as the hero is covered).
   final ScrollController controller;
+  final Object? heroTag;
+
+  /// See [ProductDetailsPage.expandableSlotTag].
+  final Object? expandableSlotTag;
+  final CartAnimationAnchor animationAnchor;
 
   /// How far the details sheet climbs over the hero when the page is at rest.
   static const double _overlap = 28.0;
@@ -39,14 +57,51 @@ class ProductDetailsBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<ProductDetailsCubit, ProductDetailsState>(
       builder: (context, state) {
-        if (state.isLoading && state.product == null) {
+        // One screen, one render. The cubit holds the page in the loading state
+        // until the product, its options, the server's price and the companion
+        // products are all in hand, so nothing pops in and shifts what the
+        // customer is already reading.
+        if (state.isLoading) {
+          final initial = state.product;
+          // Expandable open: the card handed us the product (and its image) we
+          // already know. Keep that picture in the hero while the cubit
+          // revalidates price, options and pairs, so the shared-element flight
+          // has a real destination and never lands on a shimmer. Only the
+          // image is reused — every figure and option below stays skeleton
+          // until the authoritative read completes.
+          if (expandableSlotTag != null && initial != null) {
+            final heroHeight = AppDimensions.productHeroHeight;
+            return Stack(
+              children: [
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: _CollapsingHero(
+                    product: initial,
+                    height: heroHeight,
+                    controller: controller,
+                    heroTag: heroTag,
+                    expandableSlotTag: expandableSlotTag,
+                    animationAnchor: animationAnchor,
+                  ),
+                ),
+                const Positioned.fill(
+                  child: ProductDetailsSkeleton(
+                    includeHero: false,
+                    quietWhileExpanding: true,
+                  ),
+                ),
+              ],
+            );
+          }
           return const ProductDetailsSkeleton();
         }
         final product = state.product;
         if (product == null) {
           return Center(
             child: Text(
-              state.error ?? S.productUnavailable,
+              state.errorCopy ?? S.productUnavailable,
               style: AppFonts.regular14(context),
             ),
           );
@@ -54,8 +109,8 @@ class ProductDetailsBody extends StatelessWidget {
 
         final surface = Theme.of(context).brightness == Brightness.dark
             ? AppColor.darkSurface
-            : AppColor.whiteColor;
-        final heroHeight = 300.h;
+            : AppColor.cardSurface;
+        final heroHeight = AppDimensions.productHeroHeight;
 
         return Stack(
           children: [
@@ -69,6 +124,9 @@ class ProductDetailsBody extends StatelessWidget {
                 product: product,
                 height: heroHeight,
                 controller: controller,
+                heroTag: heroTag,
+                expandableSlotTag: expandableSlotTag,
+                animationAnchor: animationAnchor,
               ),
             ),
             Positioned.fill(
@@ -82,7 +140,7 @@ class ProductDetailsBody extends StatelessWidget {
                     child: SizedBox(height: heroHeight - _overlap),
                   ),
                   SliverToBoxAdapter(
-                    child: _DetailsSheet(
+                    child: ProductDetailsSheet(
                       product: product,
                       state: state,
                       groups: state.groups,
@@ -106,11 +164,17 @@ class _CollapsingHero extends StatelessWidget {
     required this.product,
     required this.height,
     required this.controller,
+    required this.animationAnchor,
+    this.heroTag,
+    this.expandableSlotTag,
   });
 
   final ProductModel product;
   final double height;
   final ScrollController controller;
+  final Object? heroTag;
+  final Object? expandableSlotTag;
+  final CartAnimationAnchor animationAnchor;
 
   /// Fraction of the scroll distance the picture drifts by. Kept low so the
   /// movement reads as subtle depth, not a sliding panel.
@@ -137,10 +201,39 @@ class _CollapsingHero extends StatelessWidget {
           child: SizedBox(
             width: double.infinity,
             height: height + maxParallax,
-            child: ProductImageView(product: product),
+            child: _image(context),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _image(BuildContext context) {
+    final slotTag = expandableSlotTag;
+    if (slotTag != null) {
+      // The fly-to-cart anchor stays outside the slot: the package draws a
+      // flying copy of the slot child, and the anchor's GlobalKey must not
+      // be duplicated by that copy. After the flight the slot is visible
+      // again inside the anchor, so capture keeps working.
+      return animationAnchor.wrap(
+        AppExpandableSlot(
+          tag: slotTag,
+          child: ProductImageView(product: product, fit: BoxFit.fill),
+        ),
+      );
+    }
+    final child = animationAnchor.wrap(
+      ProductImageView(product: product, fit: BoxFit.fill),
+    );
+    final modern =
+        context.maybeRead<DesignCubit>()?.state.theme.presetForScreen(
+          'product_details',
+        ) ==
+        DesignPreset.modern;
+    if (!modern || heroTag == null) return child;
+    return HeroMode(
+      enabled: !DesignMotionScope.isReduced(context),
+      child: Hero(tag: heroTag!, child: child),
     );
   }
 }
@@ -148,12 +241,16 @@ class _CollapsingHero extends StatelessWidget {
 /// The rounded info card that overlaps the hero and holds everything the user
 /// configures: category, title, price, quantity, description, options and the
 /// companion products carousel.
-class _DetailsSheet extends StatelessWidget {
-  const _DetailsSheet({
+/// The real details sheet, usable both for loaded content and (with
+/// [placeholder] set) as the single source of truth for its loading skeleton.
+class ProductDetailsSheet extends StatelessWidget {
+  const ProductDetailsSheet({
+    super.key,
     required this.product,
     required this.state,
     required this.groups,
     required this.surface,
+    this.placeholder = false,
   });
 
   final ProductModel product;
@@ -161,121 +258,158 @@ class _DetailsSheet extends StatelessWidget {
   final List<OptionGroup> groups;
   final Color surface;
 
+  /// Presentation-only loading mode: no cubit is read, no reviews or companion
+  /// products are requested, and every control is inert.
+  final bool placeholder;
+
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<ProductDetailsCubit>();
+    // A placeholder never reads live state: the cubit may not even exist in an
+    // isolated preview, and a fake price must never be derived from it.
+    final cubit = placeholder ? null : context.read<ProductDetailsCubit>();
+    final unitPrice = placeholder ? state.estimatedUnitPrice : cubit!.unitPrice;
+    final hasDiscount = placeholder ? false : cubit!.hasDiscount;
+    final regularPrice = placeholder ? null : cubit!.regularPrice;
+    final modern =
+        context.maybeRead<DesignCubit>()?.state.theme.presetForScreen(
+          'product_details',
+        ) ==
+        DesignPreset.modern;
 
     return Container(
+      key: const ValueKey('product-details-sheet'),
       decoration: BoxDecoration(
         color: surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(modern ? AppRadius.r32 : AppRadius.r24),
+        ),
+        boxShadow: AppShadows.lifted,
       ),
-      padding: EdgeInsets.fromLTRB(
-        SpacingTokens.lg.w,
-        SpacingTokens.lg.h,
-        SpacingTokens.lg.w,
-        SpacingTokens.xxl.h,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        modern ? AppSpacing.xl : AppSpacing.lg,
+        modern ? AppSpacing.xl : AppSpacing.lg,
+        modern ? AppSpacing.xl : AppSpacing.lg,
+        AppSpacing.xxl,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            product.category,
-            style: AppFonts.regular14(context)
-                .copyWith(color: AppColor.greyColor),
-          ),
-          SizedBox(height: 4.h),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(product.name, style: AppFonts.semiBold20(context)),
-              ),
-              SizedBox(width: SpacingTokens.sm.w),
-              // The price the customer pays, the discount the server applied
-              // and the price before it.
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      PriceLabel(
-                        amount: cubit.unitPrice,
-                        style: AppFonts.semiBold18(context)
-                            .copyWith(color: AppColor.primaryColor),
-                        iconSize: 18,
-                        iconColor: AppColor.primaryColor,
-                      ),
-                      if (cubit.hasDiscount) ...[
-                        SizedBox(width: 4.w),
-                        DiscountBadge(
-                          percent: cubit.discountPercentage.round(),
-                          size: 30,
-                        ),
-                      ],
-                    ],
+          if (product.allergens.isNotEmpty) ...[
+            Text(S.productAllergens, style: AppFonts.semiBold14(context)),
+            SizedBox(height: AppSpacing.xs),
+            Text(
+              product.allergens.join(AppLocale.instance.isArabic ? '، ' : ', '),
+            ),
+            SizedBox(height: AppSpacing.sm),
+          ],
+          if (modern)
+            _ModernProductHeading(
+              category: product.category,
+              name: product.name,
+              price: unitPrice,
+              regularPrice: hasDiscount ? regularPrice : null,
+              averageRating: product.averageRating,
+              reviewCount: product.reviewCount,
+            )
+          else ...[
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    product.category,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.regular14(context)
+                        .copyWith(color: AppColor.greyColor),
                   ),
-                  if (cubit.hasDiscount)
-                    Text(
-                      Formatters.amount(cubit.regularPrice!),
-                      style: AppFonts.regular12(context).copyWith(
-                        color: AppColor.greyColor,
-                        decoration: TextDecoration.lineThrough,
-                      ),
+                ),
+                SizedBox(width: AppSizes.px12),
+                ProductReviewRatingBadge(
+                  averageRating: product.averageRating,
+                  reviewCount: product.reviewCount,
+                ),
+              ],
+            ),
+            SizedBox(height: AppSpacing.xs),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    product.name,
+                    style: AppFonts.semiBold20(context),
+                  ),
+                ),
+                SizedBox(width: AppSpacing.sm),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    PriceLabel(
+                      amount: unitPrice,
+                      style: AppFonts.semiBold18(context)
+                          .copyWith(color: AppColor.primaryColor),
+                      iconSize: AppSizes.px18,
+                      iconColor: AppColor.primaryColor,
                     ),
-                ],
-              ),
-            ],
-          ),
+                    if (hasDiscount) ...[
+                      SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        Formatters.amount(regularPrice!),
+                        style: AppFonts.regular12(context).copyWith(
+                          color: AppColor.greyColor,
+                          decoration: TextDecoration.lineThrough,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ],
           if (!state.isAvailable) ...[
-            SizedBox(height: SpacingTokens.sm.h),
+            SizedBox(height: AppSpacing.sm),
             _UnavailableBanner(reason: state.unavailableReason),
           ],
-          SizedBox(height: SpacingTokens.lg.h),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
-                  S.quantity,
-                  style: AppFonts.semiBold16(context),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+          SizedBox(height: AppSpacing.lg),
+          if (modern)
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColor.lightGreyColor,
+                borderRadius: BorderRadius.circular(AppRadius.r18),
+                border: Border.all(color: AppColor.borderColor),
               ),
-              QuantityStepper(
-                quantity: state.quantity,
-                onIncrement: () =>
-                    context.read<ProductDetailsCubit>().incrementQuantity(),
-                onDecrement: () =>
-                    context.read<ProductDetailsCubit>().decrementQuantity(),
-              ),
-            ],
-          ),
-          SizedBox(height: SpacingTokens.lg.h),
+              child: _quantityRow(context, state, placeholder),
+            )
+          else
+            _quantityRow(context, state, placeholder),
+          SizedBox(height: AppSpacing.lg),
           Text(S.productDetails, style: AppFonts.semiBold16(context)),
-          SizedBox(height: SpacingTokens.sm.h),
-          ProductDescription(description: product.description),
+          SizedBox(height: AppSpacing.sm),
+          if (modern)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColor.primarySoft,
+                borderRadius: BorderRadius.circular(AppRadius.r16),
+              ),
+              child: ProductDescription(description: product.description),
+            )
+          else
+            ProductDescription(description: product.description),
 
           ...[
-            SizedBox(height: SpacingTokens.md.h),
+            SizedBox(height: AppSpacing.md),
             Row(
               children: [
                 Icon(
-                  Icons.local_fire_department_outlined,
-                  size: 18.w,
+                  AppIcons.hot,
+                  size: AppSizes.px18,
                   color: AppColor.greyColor,
                 ),
-                SizedBox(width: SpacingTokens.xs.w),
+                SizedBox(width: AppSpacing.xs),
                 // الجملة العربية أطول من المتاح، وبلا Flexible يفرز هذا السطر
                 // RenderFlex overflowed على كل شاشة تفاصيل.
                 Flexible(
@@ -292,17 +426,42 @@ class _DetailsSheet extends StatelessWidget {
           ],
 
           for (final group in groups) ...[
-            SizedBox(height: SpacingTokens.lg.h),
-            _OptionGroupSection(
-              group: group,
-              selection: state.selection,
-              showCupArt: group.code == 'size',
-              cupSize: cupSizeFor(groups, state.selection),
-            ),
+            SizedBox(height: AppSpacing.lg),
+            if (modern)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColor.cardSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.r18),
+                  border: Border.all(color: AppColor.borderColor),
+                ),
+                child: _OptionGroupSection(
+                  group: group,
+                  selection: state.selection,
+                  showCupArt: group.code == 'size',
+                  cupSize: cupSizeFor(groups, state.selection),
+                ),
+              )
+            else
+              _OptionGroupSection(
+                group: group,
+                selection: state.selection,
+                showCupArt: group.code == 'size',
+                cupSize: cupSizeFor(groups, state.selection),
+              ),
           ],
 
-          if (state.pairs.isNotEmpty) ...[
-            SizedBox(height: SpacingTokens.xl.h),
+          // Reviews and companion products are real network-backed sections.
+          // They are omitted for a placeholder so no request is ever made with
+          // presentation-only ids; their absence is also the real empty state.
+          if (!placeholder) ...[
+            SizedBox(height: AppSpacing.xl),
+            ProductReviewsSection(productId: product.id),
+          ],
+
+          if (!placeholder && state.pairs.isNotEmpty) ...[
+            SizedBox(height: AppSpacing.xl),
             HomeProductsCarousel(
               title: S.goesWellWith,
               products: state.pairs,
@@ -313,6 +472,129 @@ class _DetailsSheet extends StatelessWidget {
       ),
     );
   }
+
+  Widget _quantityRow(
+    BuildContext context,
+    ProductDetailsState state,
+    bool placeholder,
+  ) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      Flexible(
+        child: Text(
+          S.quantity,
+          style: AppFonts.semiBold16(context),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      QuantityStepper(
+        quantity: state.quantity,
+        onIncrement: placeholder
+            ? () {}
+            : () => context.read<ProductDetailsCubit>().incrementQuantity(),
+        onDecrement: placeholder
+            ? () {}
+            : () => context.read<ProductDetailsCubit>().decrementQuantity(),
+      ),
+    ],
+  );
+}
+
+class _ModernProductHeading extends StatelessWidget {
+  const _ModernProductHeading({
+    required this.category,
+    required this.name,
+    required this.price,
+    required this.regularPrice,
+    required this.averageRating,
+    required this.reviewCount,
+  });
+
+  final String category;
+  final String name;
+  final double price;
+  final double? regularPrice;
+  final double averageRating;
+  final int reviewCount;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
+              decoration: BoxDecoration(
+                color: AppColor.primarySoft,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              child: Text(
+                category,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppFonts.semiBold12(context),
+              ),
+            ),
+          ),
+          SizedBox(width: AppSizes.px12),
+          ProductReviewRatingBadge(
+            averageRating: averageRating,
+            reviewCount: reviewCount,
+          ),
+        ],
+      ),
+      SizedBox(height: AppSpacing.md),
+      Text(name, style: AppFonts.semiBold24(context), semanticsLabel: name),
+      SizedBox(height: AppSpacing.md),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
+        decoration: BoxDecoration(
+          color: AppColor.primaryColor,
+          borderRadius: BorderRadius.circular(AppRadius.r18),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              S.priceLabel,
+              style: AppFonts.medium14(context)
+                  .copyWith(color: AppColor.whiteColor),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                PriceLabel(
+                  amount: price,
+                  style: AppFonts.semiBold20(context)
+                      .copyWith(color: AppColor.whiteColor),
+                  iconSize: AppSizes.px18,
+                  iconColor: AppColor.whiteColor,
+                ),
+                if (regularPrice != null)
+                  Text(
+                    Formatters.amount(regularPrice!),
+                    style: AppFonts.regular12(context).copyWith(
+                      color: AppColor.whiteMuted,
+                      decoration: TextDecoration.lineThrough,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 class _UnavailableBanner extends StatelessWidget {
@@ -323,15 +605,19 @@ class _UnavailableBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.all(SpacingTokens.md.w),
+      padding: EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: AppColor.errorColor.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(10.r),
+        borderRadius: BorderRadius.circular(AppRadius.r10),
       ),
       child: Row(
         children: [
-          Icon(Icons.info_outline, size: 18.w, color: AppColor.errorColor),
-          SizedBox(width: SpacingTokens.sm.w),
+          Icon(
+            AppIcons.information,
+            size: AppSizes.px18,
+            color: AppColor.errorColor,
+          ),
+          SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               reason ?? S.unavailableNow,
@@ -368,7 +654,10 @@ class _OptionGroupSection extends StatelessWidget {
         Text(name, style: AppFonts.semiBold16(context)),
         if (group.minSelect > 0)
           Padding(
-            padding: EdgeInsets.only(top: 2.h, bottom: SpacingTokens.xs.h),
+            padding: EdgeInsets.only(
+              top: AppSpacing.xxs,
+              bottom: AppSpacing.xs,
+            ),
             child: Text(
               S.required,
               style: AppFonts.regular12(context)
@@ -376,34 +665,50 @@ class _OptionGroupSection extends StatelessWidget {
             ),
           )
         else
-          SizedBox(height: SpacingTokens.xs.h),
+          SizedBox(height: AppSpacing.xs),
         if (group.isSingleSelect)
-          Row(
-            children: [
-              for (var i = 0; i < group.values.length; i++) ...[
-                if (i > 0) SizedBox(width: SpacingTokens.sm.w),
-                Expanded(
-                  child: _ValueChip(
-                    label: _label(group.values[i]),
-                    hint: _delta(group.values[i]),
-                    selected: selection
-                        .inGroup(group.id)
-                        .contains(group.values[i].id),
-                    icon: showCupArt
-                        ? CupIcon(
-                            size: CupSize.fromCode(group.values[i].code),
-                            selected: selection
-                                .inGroup(group.id)
-                                .contains(group.values[i].id),
-                          )
-                        : null,
-                    onTap: () => context
-                        .read<ProductDetailsCubit>()
-                        .toggleValue(group.id, group.values[i].id),
-                  ),
-                ),
-              ],
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Keep choices readable for long names and larger option sets.
+              // A fixed Row of Expanded chips squeezed every choice into one
+              // line and overflowed on narrow phones or with many values.
+              final columns = constraints.maxWidth >= 520
+                  ? 4
+                  : constraints.maxWidth >= 340
+                  ? 3
+                  : 2;
+              final gap = AppSpacing.sm;
+              final chipWidth =
+                  (constraints.maxWidth - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final value in group.values)
+                    SizedBox(
+                      width: chipWidth,
+                      child: _ValueChip(
+                        label: _label(value),
+                        hint: _delta(value),
+                        selected: selection
+                            .inGroup(group.id)
+                            .contains(value.id),
+                        icon: showCupArt
+                            ? CupIcon(
+                                size: CupSize.fromCode(value.code),
+                                selected: selection
+                                    .inGroup(group.id)
+                                    .contains(value.id),
+                              )
+                            : null,
+                        onTap: () => context
+                            .read<ProductDetailsCubit>()
+                            .toggleValue(group.id, value.id),
+                      ),
+                    ),
+                ],
+              );
+            },
           )
         else
           for (final value in group.values)
@@ -444,47 +749,58 @@ class _ValueChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hintAmount = hint;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: SpacingTokens.md.w,
-          vertical: SpacingTokens.sm.h,
-        ),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColor.primaryColor.withValues(alpha: 0.1)
-              : AppColor.whiteColor,
-          borderRadius: BorderRadius.circular(12.r),
-          border: Border.all(
-            color: selected ? AppColor.primaryColor : AppColor.borderColor,
-            width: selected ? 1.5 : 1,
+    final surface = Theme.of(context).brightness == Brightness.dark
+        ? AppColor.darkSurface
+        : AppColor.cardSurface;
+    return Material(
+      color: AppColor.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[icon!, SizedBox(height: 4.h)],
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: AppFonts.medium14(context).copyWith(
-                color: selected ? AppColor.primaryColor : AppColor.blackColor,
-              ),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColor.primaryColor.withValues(alpha: 0.1)
+                : surface,
+            borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+            border: Border.all(
+              color: selected ? AppColor.primaryColor : AppColor.borderColor,
+              width: selected ? 1.5 : 1,
             ),
-            if (hintAmount != null)
-              PriceLabel(
-                amount: hintAmount,
-                prefix: '+',
-                style: AppFonts.regular12(context).copyWith(
-                  color: selected ? AppColor.primaryColor : AppColor.greyColor,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[icon!, SizedBox(height: AppSpacing.xs)],
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: AppFonts.medium14(context).copyWith(
+                  color: selected
+                      ? AppColor.primaryColor
+                      : AppColor.textPrimary,
                 ),
-                iconSize: 12,
-                iconColor: selected
-                    ? AppColor.primaryColor
-                    : AppColor.greyColor,
               ),
-          ],
+              if (hintAmount != null)
+                PriceLabel(
+                  amount: hintAmount,
+                  prefix: '+',
+                  style: AppFonts.regular12(context).copyWith(
+                    color: selected
+                        ? AppColor.primaryColor
+                        : AppColor.greyColor,
+                  ),
+                  iconSize: 12,
+                  iconColor: selected
+                      ? AppColor.primaryColor
+                      : AppColor.greyColor,
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -506,50 +822,62 @@ class _ValueTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: EdgeInsets.only(bottom: SpacingTokens.sm.h),
-        padding: EdgeInsets.symmetric(
-          horizontal: SpacingTokens.md.w,
-          vertical: SpacingTokens.sm.h,
-        ),
-        decoration: BoxDecoration(
-          color: AppColor.whiteColor,
-          borderRadius: BorderRadius.circular(12.r),
-          border: Border.all(
-            color: selected ? AppColor.primaryColor : AppColor.borderColor,
-            width: selected ? 1.5 : 1,
+    return Material(
+      color: AppColor.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+        child: Container(
+          margin: EdgeInsets.only(bottom: AppSpacing.sm),
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              height: 22.w,
-              width: 22.w,
-              decoration: BoxDecoration(
-                color: selected ? AppColor.primaryColor : Colors.transparent,
-                borderRadius: BorderRadius.circular(6.r),
-                border: Border.all(
-                  color: selected ? AppColor.primaryColor : AppColor.greyColor,
-                ),
-              ),
-              child: selected
-                  ? Icon(Icons.check, size: 16.w, color: AppColor.whiteColor)
-                  : null,
+          decoration: BoxDecoration(
+            color: AppColor.cardSurface,
+            borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+            border: Border.all(
+              color: selected ? AppColor.primaryColor : AppColor.borderColor,
+              width: selected ? 1.5 : 1,
             ),
-            SizedBox(width: SpacingTokens.sm.w),
-            Expanded(child: Text(label, style: AppFonts.medium14(context))),
-            if (hint != null)
-              PriceLabel(
-                amount: hint!,
-                prefix: '+',
-                style: AppFonts.semiBold14(context)
-                    .copyWith(color: AppColor.primaryColor),
-                iconSize: 13,
-                iconColor: AppColor.primaryColor,
+          ),
+          child: Row(
+            children: [
+              Container(
+                height: AppSizes.px22,
+                width: AppSizes.px22,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColor.primaryColor
+                      : AppColor.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.r6),
+                  border: Border.all(
+                    color: selected
+                        ? AppColor.primaryColor
+                        : AppColor.greyColor,
+                  ),
+                ),
+                child: selected
+                    ? Icon(
+                        AppIcons.checkmark,
+                        size: AppSpacing.lg,
+                        color: AppColor.whiteColor,
+                      )
+                    : null,
               ),
-          ],
+              SizedBox(width: AppSpacing.sm),
+              Expanded(child: Text(label, style: AppFonts.medium14(context))),
+              if (hint != null)
+                PriceLabel(
+                  amount: hint!,
+                  prefix: '+',
+                  style: AppFonts.semiBold14(context)
+                      .copyWith(color: AppColor.primaryColor),
+                  iconSize: 13,
+                  iconColor: AppColor.primaryColor,
+                ),
+            ],
+          ),
         ),
       ),
     );

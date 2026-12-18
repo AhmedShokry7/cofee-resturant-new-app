@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/addresses/presentation/manager/addresses/addresses_cubit.dart';
-import 'package:new_coffee/features/checkout/data/model/address_model.dart';
-import 'package:new_coffee/features/checkout/data/repositories/address_repository.dart';
+import 'package:new_coffee/features/addresses/data/model/address_model.dart';
+import 'package:new_coffee/features/addresses/data/repositories/address_repository.dart';
 
 class _FakeAddressRepository implements AddressRepository {
   _FakeAddressRepository({
@@ -34,6 +35,11 @@ class _FakeAddressRepository implements AddressRepository {
   /// Holds the next read open until completed, to test in-flight reads.
   Completer<void>? gate;
 
+  /// Holds the next add open, to test a second write queued behind it.
+  Completer<void>? addGate;
+
+  int addCalls = 0;
+
   void seedUser(String userId, List<AddressModel> addresses) =>
       _byUser[userId] = List<AddressModel>.of(addresses);
 
@@ -63,7 +69,10 @@ class _FakeAddressRepository implements AddressRepository {
     double? longitude,
     bool isDefault = false,
   }) async {
+    addCalls++;
     if (failAdd) throw StateError('Could not save the address.');
+    final held = addGate;
+    if (held != null) await held.future;
     final saved = AddressModel(
       id: 'addr-${_addresses.length + 1}',
       label: label,
@@ -160,7 +169,10 @@ void main() {
 
       await cubit.stream.firstWhere((state) => state.error != null);
 
-      expect(cubit.state.error, contains('signed-in'));
+      // The customer reads a sentence, never the server's own text, and the
+      // screen can tell this apart from a failed save.
+      expect(cubit.state.errorCopy, S.couldNotLoadAddresses);
+      expect(cubit.state.readFailed, isTrue);
       expect(cubit.state.addresses, isEmpty);
     });
 
@@ -198,9 +210,7 @@ void main() {
       addTearDown(cubit.close);
 
       await cubit.stream.firstWhere((state) => !state.isLoading);
-      await cubit.updateAddress(
-        _address('a2').copyWith(label: 'Updated'),
-      );
+      await cubit.updateAddress(_address('a2').copyWith(label: 'Updated'));
 
       expect(cubit.state.addresses[1].label, 'Updated');
       expect(cubit.state.addresses[1].id, 'a2');
@@ -290,118 +300,195 @@ void main() {
       await cubit.setDefaultAddress('a2');
 
       expect(cubit.state.error, isNotNull);
-      expect(
-        cubit.state.addresses.where((a) => a.isDefault),
-        isEmpty,
-      );
+      expect(cubit.state.addresses.where((a) => a.isDefault), isEmpty);
     });
+
+    test('a write answers null when the server took it', () async {
+      final cubit = AddressesCubit(repository: _FakeAddressRepository());
+      addTearDown(cubit.close);
+
+      await cubit.stream.firstWhere((state) => !state.isLoading);
+
+      expect(
+        await cubit.addAddress(label: 'Work', details: 'Office tower'),
+        isNull,
+      );
+      expect(cubit.state.isSaving, isFalse);
+    });
+
+    test('a refused write answers with the sentence to show', () async {
+      final cubit = AddressesCubit(
+        repository: _FakeAddressRepository(failAdd: true),
+      );
+      addTearDown(cubit.close);
+
+      await cubit.stream.firstWhere((state) => !state.isLoading);
+
+      expect(
+        await cubit.addAddress(label: 'Work', details: 'Office tower'),
+        S.addressSaveFailed,
+      );
+      expect(cubit.state.isSaving, isFalse);
+    });
+
+    test(
+      'a failed save of the first address is not shown as a failed read',
+      () async {
+        final cubit = AddressesCubit(
+          repository: _FakeAddressRepository(failAdd: true),
+        );
+        addTearDown(cubit.close);
+
+        await cubit.stream.firstWhere((state) => !state.isLoading);
+        await cubit.addAddress(label: 'Work', details: 'Office tower');
+
+        // The book is empty because the save was refused, not because the read
+        // never answered: a retry of the read would fix nothing.
+        expect(cubit.state.errorCopy, S.addressSaveFailed);
+        expect(cubit.state.readFailed, isFalse);
+      },
+    );
+
+    test(
+      'a second write while one is on its way never reaches the server',
+      () async {
+        final gate = Completer<void>();
+        final repository = _FakeAddressRepository()..addGate = gate;
+        final cubit = AddressesCubit(repository: repository);
+        addTearDown(cubit.close);
+
+        await cubit.stream.firstWhere((state) => !state.isLoading);
+
+        final first = cubit.addAddress(label: 'Work', details: 'First');
+        expect(cubit.state.isSaving, isTrue);
+
+        final second = await cubit.addAddress(label: 'Home', details: 'Second');
+        expect(second, S.addressSaveFailed);
+        expect(repository.addCalls, 1);
+
+        gate.complete();
+        expect(await first, isNull);
+        expect(repository.addCalls, 1);
+        expect(cubit.state.addresses.single.label, 'Work');
+      },
+    );
   });
 
   group('account isolation', () {
-    test('an identity transition drops the previous customer addresses at once', () async {
-      final repository = _FakeAddressRepository()
-        ..seedUser('user-a', [_address('a1')])
-        ..seedUser('user-b', [_address('b1')]);
-      repository.sessionUserId = 'user-a';
+    test(
+      'an identity transition drops the previous customer addresses at once',
+      () async {
+        final repository = _FakeAddressRepository()
+          ..seedUser('user-a', [_address('a1')])
+          ..seedUser('user-b', [_address('b1')]);
+        repository.sessionUserId = 'user-a';
 
-      final cubit = AddressesCubit(repository: repository);
-      addTearDown(cubit.close);
+        final cubit = AddressesCubit(repository: repository);
+        addTearDown(cubit.close);
 
-      await cubit.stream.firstWhere((state) => !state.isLoading);
-      expect(cubit.state.addresses.single.id, 'a1');
+        await cubit.stream.firstWhere((state) => !state.isLoading);
+        expect(cubit.state.addresses.single.id, 'a1');
 
-      expect(cubit.applyIdentityTransition('user-b'), isTrue);
-      expect(
-        cubit.state.addresses,
-        isEmpty,
-        reason: 'the previous customer rows must not survive the transition',
-      );
-      expect(cubit.state.isLoading, isTrue);
+        expect(cubit.applyIdentityTransition('user-b'), isTrue);
+        expect(
+          cubit.state.addresses,
+          isEmpty,
+          reason: 'the previous customer rows must not survive the transition',
+        );
+        expect(cubit.state.isLoading, isTrue);
 
-      // The auth listener does applyIdentityTransition + load; mirror that.
-      repository.sessionUserId = 'user-b';
-      final settled = cubit.stream.firstWhere((state) => !state.isLoading);
-      await cubit.load();
-      await settled;
-      expect(repository.listCalls, 2);
-      expect(cubit.state.addresses.single.id, 'b1');
-      expect(
-        cubit.state.addresses.where((a) => a.id == 'a1'),
-        isEmpty,
-        reason: 'the list belongs to the new session only',
-      );
-    });
+        // The auth listener does applyIdentityTransition + load; mirror that.
+        repository.sessionUserId = 'user-b';
+        final settled = cubit.stream.firstWhere((state) => !state.isLoading);
+        await cubit.load();
+        await settled;
+        expect(repository.listCalls, 2);
+        expect(cubit.state.addresses.single.id, 'b1');
+        expect(
+          cubit.state.addresses.where((a) => a.id == 'a1'),
+          isEmpty,
+          reason: 'the list belongs to the new session only',
+        );
+      },
+    );
 
-    test('a transition to the same customer keeps the list untouched', () async {
-      final repository = _FakeAddressRepository()
-        ..seedUser('user-a', [_address('a1')]);
-      repository.sessionUserId = 'user-a';
+    test(
+      'a transition to the same customer keeps the list untouched',
+      () async {
+        final repository = _FakeAddressRepository()
+          ..seedUser('user-a', [_address('a1')]);
+        repository.sessionUserId = 'user-a';
 
-      final cubit = AddressesCubit(repository: repository);
-      addTearDown(cubit.close);
+        final cubit = AddressesCubit(repository: repository);
+        addTearDown(cubit.close);
 
-      await cubit.stream.firstWhere((state) => !state.isLoading);
-      // Establish the identity first (the cubit seeds null locally).
-      expect(cubit.applyIdentityTransition('user-a'), isTrue);
-      final settled = cubit.stream.firstWhere((state) => !state.isLoading);
-      await cubit.load();
-      await settled;
-      expect(cubit.state.addresses.single.id, 'a1');
-      final listCalls = repository.listCalls;
+        await cubit.stream.firstWhere((state) => !state.isLoading);
+        // Establish the identity first (the cubit seeds null locally).
+        expect(cubit.applyIdentityTransition('user-a'), isTrue);
+        final settled = cubit.stream.firstWhere((state) => !state.isLoading);
+        await cubit.load();
+        await settled;
+        expect(cubit.state.addresses.single.id, 'a1');
+        final listCalls = repository.listCalls;
 
-      expect(cubit.applyIdentityTransition('user-a'), isFalse);
-      expect(
-        repository.listCalls,
-        listCalls,
-        reason: 'the same identity must not trigger a reload',
-      );
-      expect(
-        cubit.state.addresses.single.id,
-        'a1',
-        reason: 'the same identity must not clear the list',
-      );
-    });
+        expect(cubit.applyIdentityTransition('user-a'), isFalse);
+        expect(
+          repository.listCalls,
+          listCalls,
+          reason: 'the same identity must not trigger a reload',
+        );
+        expect(
+          cubit.state.addresses.single.id,
+          'a1',
+          reason: 'the same identity must not clear the list',
+        );
+      },
+    );
 
-    test('a read parked under the previous identity cannot land afterwards', () async {
-      final repository = _FakeAddressRepository()
-        ..seedUser('user-a', [_address('a1')])
-        ..seedUser('user-b', [_address('b1')]);
-      repository.sessionUserId = 'user-a';
+    test(
+      'a read parked under the previous identity cannot land afterwards',
+      () async {
+        final repository = _FakeAddressRepository()
+          ..seedUser('user-a', [_address('a1')])
+          ..seedUser('user-b', [_address('b1')]);
+        repository.sessionUserId = 'user-a';
 
-      final cubit = AddressesCubit(repository: repository);
-      addTearDown(cubit.close);
+        final cubit = AddressesCubit(repository: repository);
+        addTearDown(cubit.close);
 
-      await cubit.stream.firstWhere((state) => !state.isLoading);
-      expect(cubit.state.addresses.single.id, 'a1');
+        await cubit.stream.firstWhere((state) => !state.isLoading);
+        expect(cubit.state.addresses.single.id, 'a1');
 
-      // A read is in flight under user-a's session...
-      final gate = Completer<void>();
-      repository.gate = gate;
-      final stale = cubit.load();
+        // A read is in flight under user-a's session...
+        final gate = Completer<void>();
+        repository.gate = gate;
+        final stale = cubit.load();
 
-      // ...while user-b takes over and gets a read of their own.
-      expect(cubit.applyIdentityTransition('user-b'), isTrue);
-      repository.sessionUserId = 'user-b';
-      repository.gate = null;
-      final seen = <List<String>>[];
-      final sub = cubit.stream.listen(
-        (state) => seen.add(state.addresses.map((a) => a.id).toList()),
-      );
-      final fresh = cubit.load();
-      await fresh;
+        // ...while user-b takes over and gets a read of their own.
+        expect(cubit.applyIdentityTransition('user-b'), isTrue);
+        repository.sessionUserId = 'user-b';
+        repository.gate = null;
+        final seen = <List<String>>[];
+        final sub = cubit.stream.listen(
+          (state) => seen.add(state.addresses.map((a) => a.id).toList()),
+        );
+        final fresh = cubit.load();
+        await fresh;
 
-      // user-a's answer finally arrives, late.
-      gate.complete();
-      await stale;
-      await sub.cancel();
+        // user-a's answer finally arrives, late.
+        gate.complete();
+        await stale;
+        await sub.cancel();
 
-      expect(
-        seen.any((ids) => ids.contains('a1')),
-        isFalse,
-        reason: 'a stale in-flight read must never restore the previous customer',
-      );
-      expect(cubit.state.addresses.single.id, 'b1');
-    });
+        expect(
+          seen.any((ids) => ids.contains('a1')),
+          isFalse,
+          reason:
+              'a stale in-flight read must never restore the previous customer',
+        );
+        expect(cubit.state.addresses.single.id, 'b1');
+      },
+    );
 
     test('signing out clears the list before any new session loads', () async {
       final repository = _FakeAddressRepository()

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -90,7 +90,7 @@ void confirmDeleteCategory(
   AdminCategoryCubit cubit,
   AdminCategory category,
 ) {
-  showConfirmDeleteSnackBar(
+  showConfirmDeleteDialog(
     context,
     message: S.deleteCategoryConfirm(category.nameAr),
     onConfirm: () async {

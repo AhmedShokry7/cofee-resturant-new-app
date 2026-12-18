@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -8,11 +8,16 @@ import 'package:admin_app/core/auth/admin_session.dart';
 import 'package:admin_app/features/shell/presentation/models/admin_destinations.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/features/shell/presentation/models/admin_shell_layout_data.dart';
+import 'package:admin_app/features/admin_assistant/presentation/widgets/assistant_launcher_button.dart';
+import 'package:admin_app/features/admin_assistant/presentation/widgets/admin_assistant_panel.dart';
 import 'package:admin_app/features/catalog/presentation/pages/product_page.dart';
+import 'package:admin_app/features/branches/presentation/pages/delivery_zones_page.dart';
+import 'package:admin_app/features/identity/presentation/customer_identity_page.dart';
 import 'package:admin_app/features/shell/presentation/views/admin_shell.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_app_bar.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_desktop_layout.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_mobile_layout.dart';
+import 'package:admin_app/features/shell/presentation/widgets/admin_more_page.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_sidebar.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_sidebar_item.dart';
 
@@ -53,6 +58,32 @@ AdminSession _sessionWithProducts() => const AdminSession(
   canManageAllBranches: true,
 );
 
+AdminSession _sessionWithSettings() => const AdminSession(
+  staffId: 'u1',
+  email: 'admin@example.com',
+  fullName: 'Admin One',
+  status: 'active',
+  roles: [],
+  permissionScopes: [
+    AdminPermissionScope(permissions: ['settings.write']),
+  ],
+  canManageAllBranches: true,
+);
+
+AdminSession _sessionWithStaffRead() => const AdminSession(
+  staffId: 'u1',
+  email: 'admin@example.com',
+  fullName: 'Admin One',
+  status: 'active',
+  roles: [],
+  permissionScopes: [
+    AdminPermissionScope(
+      permissions: ['orders.read', 'admin.staff.read', 'hr.employee.read'],
+    ),
+  ],
+  canManageAllBranches: true,
+);
+
 /// A staff member that may run the counter.
 AdminSession _sessionWithPos() => const AdminSession(
   staffId: 'u1',
@@ -66,8 +97,8 @@ AdminSession _sessionWithPos() => const AdminSession(
   canManageAllBranches: true,
 );
 
-void _setViewport(WidgetTester tester, double width) {
-  tester.view.physicalSize = Size(width, 900);
+void _setViewport(WidgetTester tester, double width, {double height = 900}) {
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -99,6 +130,16 @@ AdminShellLayoutData _data({
 }
 
 void main() {
+  test('every navigation destination declares its access requirement', () {
+    for (final destination in adminDestinations) {
+      expect(
+        destination.permission != null || destination.anyPermissions.isNotEmpty,
+        isTrue,
+        reason: '${destination.id} must not be an unguarded destination',
+      );
+    }
+  });
+
   testWidgets('desktop layout shows the sidebar and the wide app bar', (
     tester,
   ) async {
@@ -160,6 +201,22 @@ void main() {
     searchTextController.dispose();
   });
 
+  testWidgets('a tablet keeps navigation in a drawer and gives pages width', (
+    tester,
+  ) async {
+    _setViewport(tester, 1024, height: 768);
+
+    await tester.pumpWidget(
+      MaterialApp(home: AdminShell(session: _sessionWithPos())),
+    );
+    await tester.pump();
+
+    expect(find.byType(AdminMobileLayout), findsOneWidget);
+    expect(find.byType(AdminDesktopLayout), findsNothing);
+    expect(find.byTooltip(S.menu), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the sidebar follows the language of the panel', (tester) async {
     _setViewport(tester, 1280);
     AppLocale.instance.debugSet(AppLanguage.english);
@@ -182,6 +239,106 @@ void main() {
     expect(find.text(S.signOut), findsWidgets);
     expect(find.text('Dashboard'), findsNothing);
     expect(find.text('Sign out'), findsNothing);
+  });
+
+  testWidgets('staff records remain available from the More directory', (
+    tester,
+  ) async {
+    _setViewport(tester, 1280);
+    AppLocale.instance.debugSet(AppLanguage.english);
+    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+
+    await tester.pumpWidget(
+      MaterialApp(home: AdminShell(session: _sessionWithStaffRead())),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(_sidebarItem(S.more));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AdminMorePage),
+        matching: find.text(S.staffLabel),
+      ),
+      findsWidgets,
+    );
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(AdminMorePage),
+            matching: find.text(S.staffLabel),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(S.staffLabel), findsWidgets);
+  });
+
+  testWidgets('delivery zones are listed in More for branch managers', (
+    tester,
+  ) async {
+    _setViewport(tester, 1280);
+    AppLocale.instance.debugSet(AppLanguage.english);
+    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+
+    await tester.pumpWidget(
+      MaterialApp(home: AdminShell(session: _sessionWithSettings())),
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(AdminSidebarItem, S.more));
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.deliveryZones), findsWidgets);
+    await tester.tap(find.text(S.deliveryZones).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(DeliveryZonesPage), findsOneWidget);
+  });
+
+  testWidgets('Authentication & Identity is settings permission gated', (
+    tester,
+  ) async {
+    _setViewport(tester, 1280);
+    AppLocale.instance.debugSet(AppLanguage.english);
+    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+
+    await tester.pumpWidget(
+      MaterialApp(home: AdminShell(session: _sessionWithSettings())),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(AdminSidebarItem, S.more));
+    await tester.pumpAndSettle();
+    final identityCard = find.text('Authentication & Identity').last;
+    await tester.ensureVisible(identityCard);
+    await tester.tap(identityCard);
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomerIdentityPage), findsOneWidget);
+    expect(find.textContaining('Published policy unavailable'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(home: AdminShell(session: _sessionWithoutAccess())),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Authentication & Identity'), findsNothing);
+  });
+
+  testWidgets('sidebar selection switches between dashboard and More', (
+    tester,
+  ) async {
+    _setViewport(tester, 1280);
+    AppLocale.instance.debugSet(AppLanguage.english);
+    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+
+    await tester.pumpWidget(MaterialApp(home: AdminShell(session: _session())));
+    await tester.pumpAndSettle();
+    expect(find.text(S.dashboard), findsWidgets);
+
+    await tester.tap(_sidebarItem(S.more));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminMorePage, skipOffstage: false), findsOneWidget);
+
+    await tester.tap(_sidebarItem(S.dashboard));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminMorePage, skipOffstage: false), findsOneWidget);
+    expect(find.text(S.dashboard), findsWidgets);
   });
 
   testWidgets('the sidebar follows the language back to English', (
@@ -239,6 +396,34 @@ void main() {
     },
   );
 
+  testWidgets('the assistant stays available across admin pages', (
+    tester,
+  ) async {
+    _setViewport(tester, 1600);
+
+    await tester.pumpWidget(
+      MaterialApp(home: AdminShell(session: _sessionWithProducts())),
+    );
+    await tester.pump();
+
+    expect(find.byType(AssistantLauncherButton), findsOneWidget);
+
+    await tester.tap(_sidebarItem(S.products));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AssistantLauncherButton), findsOneWidget);
+    tester
+        .widget<AssistantLauncherButton>(find.byType(AssistantLauncherButton))
+        .onPressed();
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminAssistantPanel), findsOneWidget);
+
+    await tester.tap(_sidebarItem(S.dashboard));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminAssistantPanel), findsOneWidget);
+  });
+
   testWidgets('shell switches layout with the viewport width', (tester) async {
     _setViewport(tester, 1280);
 
@@ -288,27 +473,32 @@ void main() {
     expect(find.byType(AdminSidebar), findsOneWidget);
   });
 
-  testWidgets('an account with no permission keeps the frame and signs out', (
-    tester,
-  ) async {
-    _setViewport(tester, 1280);
-    AppLocale.instance.debugSet(AppLanguage.english);
-    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+  testWidgets(
+    'a staff account without business permissions sees no-access and sign out',
+    (tester) async {
+      _setViewport(tester, 1280);
+      AppLocale.instance.debugSet(AppLanguage.english);
+      addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
 
-    await tester.pumpWidget(
-      MaterialApp(home: AdminShell(session: _sessionWithoutAccess())),
-    );
-    await tester.pump();
+      await tester.pumpWidget(
+        MaterialApp(home: AdminShell(session: _sessionWithoutAccess())),
+      );
+      await tester.pumpAndSettle();
 
-    expect(tester.takeException(), isNull);
-    // No destination is listed, yet the shell still paints its frame.
-    expect(find.byType(AdminSidebar), findsOneWidget);
-    expect(find.byType(AdminSidebarItem), findsNothing);
-    expect(find.text(S.noAccessTitle), findsOneWidget);
-    expect(find.text(S.noAccessMessage), findsOneWidget);
-    // A search box that filters nothing is not offered.
-    expect(find.byType(TextField), findsNothing);
-    // Sign out stays reachable, otherwise the account is locked in a dead page.
-    expect(find.text('Sign out'), findsOneWidget);
-  });
+      expect(tester.takeException(), isNull);
+      // No restricted business destination should render for this account.
+      expect(find.text(S.noAccessTitle), findsNWidgets(2));
+      expect(find.text(S.noAccessMessage), findsOneWidget);
+      // A search box that filters nothing is not offered.
+      expect(
+        find.descendant(
+          of: find.byType(AdminAppBar),
+          matching: find.byType(TextField),
+        ),
+        findsNothing,
+      );
+      // Sign out stays reachable, otherwise the account is locked in a dead page.
+      expect(find.text('Sign out'), findsOneWidget);
+    },
+  );
 }

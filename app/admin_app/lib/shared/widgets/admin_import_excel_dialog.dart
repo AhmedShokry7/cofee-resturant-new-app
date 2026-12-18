@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/shared/widgets/excel_icon.dart';
@@ -31,7 +31,7 @@ class AdminImportExcelDialog extends StatelessWidget {
         icon: const ExcelIcon(size: 18),
         label: Text(S.downloadSampleFile),
       ),
-      FilledButton.icon(
+      OutlinedButton.icon(
         onPressed: onPickFile,
         icon: const ExcelIcon(size: 18),
         label: Text(S.uploadFromDevice),

@@ -50,19 +50,19 @@ void main() {
       expect(snapshot.categories, isNotEmpty);
       final categoryId = snapshot.categories.first.id;
 
-      final draft = AdminProduct.draft(
-        'e2e-${DateTime.now().microsecondsSinceEpoch}',
-      );
+      final slug = 'phase3-image-e2e-${DateTime.now().microsecondsSinceEpoch}';
+      final draft = AdminProduct.draft(slug);
       final product = await repository.saveProduct(
         draft.copyWith(
-          nameAr: 'منتج اختبار الصور',
-          nameEn: 'Image E2E product',
+          nameAr: 'منتج اختبار الصور $slug',
+          nameEn: slug,
+          slug: slug,
           basePrice: 1,
           categoryId: categoryId,
         ),
         branchId: snapshot.branchId,
       );
-      addTearDown(() => _cleanUp(client, repository, product.id));
+      addTearDown(() => _cleanUp(repository, product.id));
 
       // 1. A picture that is picked from the device is uploaded and written.
       final images = await repository.uploadProductImage(
@@ -76,7 +76,7 @@ void main() {
 
       // 2. The row is in the database.
       final rows = await client
-          .from('catalog.product_images')
+          .from('product_images')
           .select('id,image_url,is_primary')
           .eq('product_id', product.id);
       expect(rows, hasLength(1));
@@ -87,7 +87,7 @@ void main() {
 
       // 4. The picture of the product is the primary one.
       final productRow = await client
-          .from('catalog.products')
+          .from('products')
           .select('image_url')
           .eq('id', product.id)
           .single();
@@ -106,7 +106,7 @@ void main() {
       expect(primary.where((image) => image.isPrimary), hasLength(1));
 
       final productRow2 = await client
-          .from('catalog.products')
+          .from('products')
           .select('image_url')
           .eq('id', product.id)
           .single();
@@ -116,20 +116,26 @@ void main() {
       );
 
       // 6. A picture is replaced and the new url is the one that is kept.
+      final oldPrimary = primary.firstWhere((i) => i.isPrimary);
       final replaced = await repository.replaceProductImageWithFile(
-        image: primary.first,
+        image: oldPrimary,
         bytes: _png,
         fileName: 'replaced.png',
         contentType: 'image/png',
       );
-      expect(replaced.first.imageUrl, contains('replaced.png'));
+      final replacedImage = replaced.firstWhere((i) => i.id == oldPrimary.id);
+      expect(replacedImage.imageUrl, isNot(oldPrimary.imageUrl));
+      expect(
+        (await http.get(Uri.parse(replacedImage.imageUrl))).statusCode,
+        200,
+      );
 
       // 7. A removed picture takes its row with it.
-      final removed = await repository.deleteProductImage(replaced.first);
+      final removed = await repository.deleteProductImage(replacedImage);
       expect(removed, hasLength(1));
 
       final rowsAfter = await client
-          .from('catalog.product_images')
+          .from('product_images')
           .select('id')
           .eq('product_id', product.id);
       expect(rowsAfter, hasLength(1));
@@ -159,12 +165,10 @@ void main() {
       );
 
       final repository = AdminProductRepository(client);
-      final snapshot = await repository.loadCatalog();
-      if (snapshot.products.isEmpty) return;
-
       await expectLater(
         repository.addProductImage(
-          productId: snapshot.products.first.id,
+          // A non-existent ID still exercises the staff-only write policy.
+          productId: '00000000-0000-0000-0000-000000000000',
           imageUrl: 'https://example.com/not-allowed.png',
         ),
         throwsA(anything),
@@ -179,23 +183,14 @@ void main() {
 
 /// Removes the product of the test and the files it owns.
 Future<void> _cleanUp(
-  SupabaseClient client,
   AdminProductRepository repository,
   String productId,
 ) async {
-  try {
-    final images = await repository.loadProductImages(productId);
-    for (final image in images) {
-      await repository.deleteProductImage(image);
-    }
-    await client
-        .from('catalog.product_images')
-        .delete()
-        .eq('product_id', productId);
-    await client.from('catalog.products').delete().eq('id', productId);
-  } catch (_) {
-    // The cleanup must not fail the test.
+  final images = await repository.loadProductImages(productId);
+  for (final image in images) {
+    await repository.deleteProductImage(image);
   }
+  await repository.deleteProduct(productId);
 }
 
 /// A one pixel picture.

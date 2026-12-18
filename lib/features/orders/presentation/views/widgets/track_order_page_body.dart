@@ -1,49 +1,52 @@
-import 'package:flutter/material.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/order_item_card.dart';
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
+import 'package:new_coffee/features/orders/presentation/manager/order_tracking/order_tracking_cubit.dart';
 import 'package:new_coffee/features/orders/presentation/views/widgets/order_status_timeline.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/labeled_value_row.dart';
+import 'package:new_coffee/shared/widgets/app_icon.dart';
 import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
-class TrackOrderPageBody extends StatefulWidget {
+class TrackOrderPageBody extends StatelessWidget {
   const TrackOrderPageBody({super.key, required this.order});
 
   final OrderItemModel order;
 
-  @override
-  State<TrackOrderPageBody> createState() => _TrackOrderPageBodyState();
-}
-
-class _TrackOrderPageBodyState extends State<TrackOrderPageBody> {
-  late final Future<List<OrderStatusEvent>> _historyFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    final order = widget.order;
-    final orderId = order.orderId.isNotEmpty ? order.orderId : order.id;
-    _historyFuture = context.read<OrdersRepository>().orderHistory(orderId);
-  }
+  /// The invoice may be the only identifier a row carries when the order id was
+  /// never written back to it.
+  String get _orderId => order.orderId.isNotEmpty ? order.orderId : order.id;
 
   @override
   Widget build(BuildContext context) {
-    final order = widget.order;
+    return BlocProvider(
+      create: (context) => OrderTrackingCubit(
+        repository: context.read<OrdersRepository>(),
+        orderId: _orderId,
+      )..load(),
+      child: _TrackOrderView(order: order),
+    );
+  }
+}
+
+class _TrackOrderView extends StatelessWidget {
+  const _TrackOrderView({required this.order});
+
+  final OrderItemModel order;
+
+  @override
+  Widget build(BuildContext context) {
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-        SpacingTokens.lg.w,
-        SpacingTokens.md.h,
-        SpacingTokens.lg.w,
-        SpacingTokens.lg.w,
-      ),
+      padding: AppLayout.pageBody,
       children: [
         OrderItemCard(
           product: order.product,
@@ -51,9 +54,15 @@ class _TrackOrderPageBodyState extends State<TrackOrderPageBody> {
           note: order.note,
           unitPrice: order.chargedUnit,
         ),
-        SizedBox(height: SpacingTokens.lg.h),
+        if (order.isDelivery &&
+            order.deliveryEstimatedMinutes != null &&
+            order.placedAt != null) ...[
+          SizedBox(height: AppSpacing.md),
+          _EstimatedArrival(order: order),
+        ],
+        SizedBox(height: AppSpacing.lg),
         Text(S.orderDetails, style: AppFonts.semiBold16(context)),
-        SizedBox(height: SpacingTokens.md.h),
+        SizedBox(height: AppSpacing.md),
         if (order.placedAt != null) ...[
           LabeledValueRow(
             label: S.placed,
@@ -61,7 +70,7 @@ class _TrackOrderPageBodyState extends State<TrackOrderPageBody> {
             valueSize: 16,
             labelExpanded: true,
           ),
-          SizedBox(height: SpacingTokens.sm.h),
+          SizedBox(height: AppSpacing.sm),
         ],
         LabeledValueRow(
           label: S.trackingId,
@@ -69,37 +78,85 @@ class _TrackOrderPageBodyState extends State<TrackOrderPageBody> {
           valueSize: 16,
           labelExpanded: true,
         ),
-        SizedBox(height: SpacingTokens.lg.h),
+        SizedBox(height: AppSpacing.lg),
         const Divider(),
-        SizedBox(height: SpacingTokens.lg.h),
+        SizedBox(height: AppSpacing.lg),
         Text(S.orderStatus, style: AppFonts.semiBold16(context)),
-        SizedBox(height: SpacingTokens.md.h),
-        FutureBuilder<List<OrderStatusEvent>>(
-          future: _historyFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
+        SizedBox(height: AppSpacing.md),
+        BlocBuilder<OrderTrackingCubit, OrderTrackingState>(
+          builder: (context, state) {
+            if (state.isLoading) {
               // Only the timeline shimmers; the order header above already
               // shows real data and must stay visible.
               return const TrackTimelineSkeleton();
             }
-            if (snapshot.hasError) {
-              // The provider's error text is English and technical; the
-              // customer only needs to know it did not load.
-              return Text(
-                S.liveStatusFailed,
-                style: AppFonts.regular14(context),
+            if (state.failed) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(S.liveStatusFailed, style: AppFonts.regular14(context)),
+                  SizedBox(height: AppSpacing.sm),
+                  CustomTextButton(
+                    onPressed: () => context.read<OrderTrackingCubit>().load(),
+                    child: Text(S.retry),
+                  ),
+                ],
               );
             }
             final steps = OrderTrackingSteps.forOrder(
               databaseStatus: order.databaseStatus,
               fulfillmentType: order.fulfillmentType,
-              events: snapshot.data ?? const [],
+              events: state.events ?? const [],
               placedAt: order.placedAt,
             );
             return OrderStatusTimeline(steps: steps);
           },
         ),
       ],
+    );
+  }
+}
+
+class _EstimatedArrival extends StatelessWidget {
+  const _EstimatedArrival({required this.order});
+
+  final OrderItemModel order;
+
+  @override
+  Widget build(BuildContext context) {
+    final estimate = order.placedAt!.add(
+      Duration(minutes: order.deliveryEstimatedMinutes!),
+    );
+    final time = TimeOfDay.fromDateTime(estimate).format(context);
+    final text = '${Formatters.date(estimate)} · $time';
+    return Container(
+      padding: EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primaryContainer
+            .withValues(alpha: .45),
+        borderRadius: BorderRadius.circular(AppRadius.r16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const AppIcon(AppIcons.clock),
+              SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  S.estimatedDelivery,
+                  style: AppFonts.semiBold14(context),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: AppSpacing.xs),
+          Text(text, style: AppFonts.semiBold16(context)),
+          SizedBox(height: AppSpacing.xxs),
+          Text(S.estimatedDeliveryNote, style: AppFonts.regular12(context)),
+        ],
+      ),
     );
   }
 }

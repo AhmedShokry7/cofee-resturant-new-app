@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/catalog/admin_product_exception.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/image_compression/image_compression_policy.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
@@ -224,6 +225,7 @@ class _StaffEditDialogState extends State<StaffEditDialog> {
     await showDialog<bool>(
       context: context,
       builder: (context) => CategoryImageDialog(
+        compressionPolicy: ImageCompressionPolicies.staffAvatar,
         currentImageUrl: _picture,
         // The row stores a path inside `staff/<id>/`, so a hosted link is not
         // an answer here and is not offered as one.

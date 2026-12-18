@@ -1,14 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/add_address_page.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/address_tile.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 class ShippingAddressesPageBody extends StatelessWidget {
   const ShippingAddressesPageBody({super.key});
@@ -25,45 +24,31 @@ class ShippingAddressesPageBody extends StatelessWidget {
       listener: (context, state) {
         if (state.error == null) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.addressSaveFailed)),
+          SnackBar(content: Text(state.errorCopy ?? S.addressSaveFailed)),
         );
         context.read<CheckoutCubit>().clearError();
       },
       builder: (context, state) {
         return ListView(
-          padding: EdgeInsets.fromLTRB(
-            SpacingTokens.lg.w,
-            SpacingTokens.md.h,
-            SpacingTokens.lg.w,
-            SpacingTokens.lg.w,
-          ),
+          padding: AppLayout.pageBody,
           children: [
-            for (var index = 0; index < state.addresses.length; index++) ...[
+            for (final address in state.addresses)
               AddressTile(
-                address: state.addresses[index],
-                selected:
-                    state.selectedAddress?.id == state.addresses[index].id,
-                onTap: () => context.read<CheckoutCubit>().selectAddress(
-                  state.addresses[index],
-                ),
-                onSetDefault: () => context
-                    .read<CheckoutCubit>()
-                    .setDefaultAddress(state.addresses[index].id),
-                onEdit: () => Navigator.of(context).pushNamed(
-                  AddAddressPage.routeName,
-                  arguments: state.addresses[index],
-                ),
-                onDelete: () => context
-                    .read<CheckoutCubit>()
-                    .removeAddress(state.addresses[index].id),
+                address: address,
+                selected: state.selectedAddress?.id == address.id,
+                onTap: () =>
+                    context.read<CheckoutCubit>().selectAddress(address),
+                onSetDefault: () =>
+                    context.read<CheckoutCubit>().setDefaultAddress(address.id),
+                onEdit: () => Navigator.of(context)
+                    .pushNamed(AddAddressPage.routeName, arguments: address),
+                onDelete: () =>
+                    context.read<CheckoutCubit>().removeAddress(address.id),
               ),
-              if (index != state.addresses.length - 1) const Divider(),
-            ],
-            SizedBox(height: SpacingTokens.xl.h),
+            SizedBox(height: AppSpacing.xl),
             _AddAddressButton(
-              onTap: () => Navigator.of(
-                context,
-              ).pushNamed(AddAddressPage.routeName),
+              onTap: () =>
+                  Navigator.of(context).pushNamed(AddAddressPage.routeName),
             ),
           ],
         );
@@ -82,20 +67,18 @@ class _AddAddressButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 52.h,
+        height: AppDimensions.buttonHeight,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           border: Border.all(color: AppColor.primaryColor),
-          borderRadius: BorderRadius.circular(8.r),
+          borderRadius: BorderRadius.circular(AppRadius.r8),
         ),
         child: Text(
           S.addNewShippingAddress,
-          style: AppFonts.medium12(
-            context,
-          ).copyWith(color: AppColor.primaryColor),
+          style: AppFonts.medium12(context)
+              .copyWith(color: AppColor.primaryColor),
         ),
       ),
     );
   }
 }
-

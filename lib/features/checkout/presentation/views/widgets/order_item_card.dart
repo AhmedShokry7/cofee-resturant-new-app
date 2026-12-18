@@ -1,13 +1,15 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_price.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_image.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 class OrderItemCard extends StatelessWidget {
   const OrderItemCard({
@@ -28,25 +30,33 @@ class OrderItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveUnit = unitPrice ?? product.price;
+    final designTheme = context.maybeRead<DesignCubit>()?.state.theme;
+    final modern =
+        designTheme?.presetForScreen('checkout') == DesignPreset.modern;
+    final spacingFactor = modern ? designTheme!.spacingScale.factor : 1.0;
+    final radiusFactor = modern ? designTheme!.radiusScale.factor : 1.0;
+    final imageExtent = AppSizes.px64 * (modern ? 1.125 : 1.0);
     return Container(
-      margin: EdgeInsets.only(bottom: SpacingTokens.md.h),
-      padding: EdgeInsets.all(SpacingTokens.md.w),
+      margin: EdgeInsets.only(bottom: AppSpacing.md * spacingFactor),
+      padding: EdgeInsets.all(AppSpacing.md * spacingFactor),
       decoration: BoxDecoration(
-        color: AppColor.whiteColor,
-        borderRadius: BorderRadius.circular(16.r),
+        color: AppColor.cardSurface,
+        borderRadius: BorderRadius.circular(AppRadius.r16 * radiusFactor),
         border: Border.all(color: AppColor.borderColor),
       ),
       child: Row(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(12.r),
+            borderRadius: BorderRadius.circular(
+              AppDimensions.cardRadius * radiusFactor,
+            ),
             child: SizedBox(
-              height: 64.w,
-              width: 64.w,
+              height: imageExtent,
+              width: imageExtent,
               child: ProductImageView(product: product),
             ),
           ),
-          SizedBox(width: SpacingTokens.md.w),
+          SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,20 +64,20 @@ class OrderItemCard extends StatelessWidget {
                 Text(
                   product.name,
                   style: AppFonts.semiBold16(context),
-                  maxLines: 1,
+                  maxLines: modern ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (note.isNotEmpty) ...[
-                  SizedBox(height: 2.h),
+                  SizedBox(height: AppSpacing.xxs * spacingFactor),
                   Text(
                     note,
-                    maxLines: 1,
+                    maxLines: modern ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppFonts.regular12(context)
                         .copyWith(color: AppColor.greyColor),
                   ),
                 ],
-                SizedBox(height: 4.h),
+                SizedBox(height: AppSpacing.xs * spacingFactor),
                 Row(
                   children: [
                     Text(

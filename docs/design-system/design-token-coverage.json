@@ -1,0 +1,1016 @@
+{
+  "schemaVersion": 1,
+  "filesAnalyzed": 712,
+  "skippedTokens": 0,
+  "baselined": 110,
+  "totals": {
+    "percent": 95.0,
+    "usages": 2104,
+    "findings": 110
+  },
+  "categories": {
+    "color": {
+      "percent": 95.4,
+      "usages": 856,
+      "findings": 41
+    },
+    "spacing": {
+      "percent": 94.6,
+      "usages": 1063,
+      "findings": 61
+    },
+    "radius": {
+      "percent": 95.8,
+      "usages": 181,
+      "findings": 8
+    },
+    "elevation": {
+      "percent": 100.0,
+      "usages": 4,
+      "findings": 0
+    }
+  },
+  "rules": {
+    "avoid_raw_color": 41,
+    "avoid_magic_spacing": 61,
+    "avoid_raw_radius": 8,
+    "avoid_raw_elevation": 0
+  },
+  "files": [
+    {
+      "path": "lib/features/payment/presentation/views/card_payment_page.dart",
+      "findings": [
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1015,
+          "column": 41,
+          "message": "Magic spacing value '22'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_radius",
+          "line": 1017,
+          "column": 27,
+          "message": "Raw corner radius 'BorderRadius.circular(24)'.",
+          "suggestedToken": "AppRadius.r24",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 1019,
+          "column": 24,
+          "message": "Raw color 'Color(0xff5B159A)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 1019,
+          "column": 43,
+          "message": "Raw color 'Color(0xff3D0878)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 1025,
+          "column": 24,
+          "message": "Raw color 'Color(0x293D0878)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 1040,
+          "column": 30,
+          "message": "Raw color 'Colors.white' bypasses the design system.",
+          "suggestedToken": "AppColor.whiteColor",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_radius",
+          "line": 1041,
+          "column": 37,
+          "message": "Raw corner radius 'BorderRadius.circular(15)'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 1045,
+          "column": 30,
+          "message": "Raw color 'Colors.white' bypasses the design system.",
+          "suggestedToken": "AppColor.whiteColor",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1049,
+          "column": 41,
+          "message": "Magic spacing value '12'.",
+          "suggestedToken": "AppSpacing.md",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 1057,
+          "column": 34,
+          "message": "Raw color 'Colors.white' bypasses the design system.",
+          "suggestedToken": "AppColor.whiteColor",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1063,
+          "column": 40,
+          "message": "Magic spacing value '2'.",
+          "suggestedToken": "AppSpacing.xxs",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 1066,
+          "column": 49,
+          "message": "Raw color 'Color(0xffE9D8F7)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 1073,
+          "column": 28,
+          "message": "Raw color 'Colors.white70' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1077,
+          "column": 38,
+          "message": "Magic spacing value '24'.",
+          "suggestedToken": "AppSpacing.xl",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 1080,
+          "column": 41,
+          "message": "Raw color 'Color(0xffE9D8F7)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1082,
+          "column": 38,
+          "message": "Magic spacing value '4'.",
+          "suggestedToken": "AppSpacing.xs",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 1087,
+          "column": 26,
+          "message": "Raw color 'Colors.white' bypasses the design system.",
+          "suggestedToken": "AppColor.whiteColor",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1095,
+          "column": 32,
+          "message": "Magic spacing value '28'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1101,
+          "column": 32,
+          "message": "Magic spacing value '8'.",
+          "suggestedToken": "AppSpacing.sm",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1109,
+          "column": 32,
+          "message": "Magic spacing value '20'.",
+          "suggestedToken": "AppSpacing.px20",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_radius",
+          "line": 1134,
+          "column": 31,
+          "message": "Raw corner radius 'BorderRadius.circular(16)'.",
+          "suggestedToken": "AppRadius.r16",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_radius",
+          "line": 1163,
+          "column": 31,
+          "message": "Raw corner radius 'BorderRadius.circular(16)'.",
+          "suggestedToken": "AppRadius.r16",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1170,
+          "column": 34,
+          "message": "Magic spacing value '12'.",
+          "suggestedToken": "AppSpacing.md",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1172,
+          "column": 61,
+          "message": "Magic spacing value '14'.",
+          "suggestedToken": "AppSpacing.px14",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1172,
+          "column": 75,
+          "message": "Magic spacing value '12'.",
+          "suggestedToken": "AppSpacing.md",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_radius",
+          "line": 1175,
+          "column": 29,
+          "message": "Raw corner radius 'BorderRadius.circular(14)'.",
+          "suggestedToken": "AppRadius.r14",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1184,
+          "column": 39,
+          "message": "Magic spacing value '9'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1200,
+          "column": 32,
+          "message": "Magic spacing value '20'.",
+          "suggestedToken": "AppSpacing.px20",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1202,
+          "column": 19,
+          "message": "Magic spacing value '54'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 1210,
+          "column": 32,
+          "message": "Raw color 'const Color(0xff4B0A86)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 1211,
+          "column": 32,
+          "message": "Raw color 'Colors.white' bypasses the design system.",
+          "suggestedToken": "AppColor.whiteColor",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_radius",
+          "line": 1213,
+          "column": 31,
+          "message": "Raw corner radius 'BorderRadius.circular(16)'.",
+          "suggestedToken": "AppRadius.r16",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1219,
+          "column": 28,
+          "message": "Magic spacing value '19'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1220,
+          "column": 29,
+          "message": "Magic spacing value '19'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 1223,
+          "column": 30,
+          "message": "Raw color 'Colors.white' bypasses the design system.",
+          "suggestedToken": "AppColor.whiteColor",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1241,
+          "column": 34,
+          "message": "Magic spacing value '8'.",
+          "suggestedToken": "AppSpacing.sm",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1248,
+          "column": 32,
+          "message": "Magic spacing value '10'.",
+          "suggestedToken": "AppSpacing.px10",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1253,
+          "column": 35,
+          "message": "Magic spacing value '6'.",
+          "suggestedToken": "AppSpacing.px6",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 1260,
+          "column": 32,
+          "message": "Magic spacing value '10'.",
+          "suggestedToken": "AppSpacing.px10",
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "lib/features/payment/presentation/views/widgets/card_preview.dart",
+      "findings": [
+        {
+          "rule": "avoid_raw_color",
+          "line": 26,
+          "column": 32,
+          "message": "Raw color 'Color(0xff1434CB)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 26,
+          "column": 51,
+          "message": "Raw color 'Color(0xff071B5B)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 27,
+          "column": 38,
+          "message": "Raw color 'Color(0xff303030)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 27,
+          "column": 57,
+          "message": "Raw color 'Color(0xff111111)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 28,
+          "column": 32,
+          "message": "Raw color 'Color(0xff2E77BC)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 28,
+          "column": 51,
+          "message": "Raw color 'Color(0xff17466E)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 29,
+          "column": 32,
+          "message": "Raw color 'Color(0xff6B2D91)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 29,
+          "column": 51,
+          "message": "Raw color 'Color(0xff35154F)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 30,
+          "column": 36,
+          "message": "Raw color 'Color(0xff333333)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 30,
+          "column": 55,
+          "message": "Raw color 'Color(0xff151515)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 31,
+          "column": 36,
+          "message": "Raw color 'Color(0xffD63435)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 31,
+          "column": 55,
+          "message": "Raw color 'Color(0xff163E78)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "test/shimmer_skeleton_test.dart",
+      "findings": [
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 84,
+          "column": 31,
+          "message": "Magic spacing value '375'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 84,
+          "column": 44,
+          "message": "Magic spacing value '1200'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 102,
+          "column": 18,
+          "message": "Magic spacing value '375'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 103,
+          "column": 19,
+          "message": "Magic spacing value '400'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 132,
+          "column": 20,
+          "message": "Magic spacing value '375'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 133,
+          "column": 21,
+          "message": "Magic spacing value '400'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 158,
+          "column": 31,
+          "message": "Magic spacing value '375'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 158,
+          "column": 44,
+          "message": "Magic spacing value '260'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 170,
+          "column": 31,
+          "message": "Magic spacing value '375'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 170,
+          "column": 44,
+          "message": "Magic spacing value '800'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 238,
+          "column": 18,
+          "message": "Magic spacing value '375'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 239,
+          "column": 19,
+          "message": "Magic spacing value '1200'.",
+          "suggestedToken": null,
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "test/design_published_reader_test.dart",
+      "findings": [
+        {
+          "rule": "avoid_raw_color",
+          "line": 46,
+          "column": 51,
+          "message": "Raw color 'const Color(0xFFC09060)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 47,
+          "column": 50,
+          "message": "Raw color 'const Color(0xFFDED6C8)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 54,
+          "column": 51,
+          "message": "Raw color 'const Color(0x80FF0000)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 107,
+          "column": 9,
+          "message": "Raw color 'const Color(0xFF00FF00)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 119,
+          "column": 37,
+          "message": "Raw color 'const Color(0xFFC09060)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 140,
+          "column": 36,
+          "message": "Raw color 'const Color(0xFF111111)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 154,
+          "column": 37,
+          "message": "Raw color 'const Color(0xFF22C55E)' bypasses the design system.",
+          "suggestedToken": "AppColor.successColor",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 155,
+          "column": 35,
+          "message": "Raw color 'const Color(0xFFDC2626)' bypasses the design system.",
+          "suggestedToken": "AppColor.errorColor",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 241,
+          "column": 9,
+          "message": "Raw color 'const Color(0xFFC09060)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 290,
+          "column": 9,
+          "message": "Raw color 'const Color(0xFF123456)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "lib/features/customer_reservations/presentation/views/reservation_space_selection_page.dart",
+      "findings": [
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 71,
+          "column": 59,
+          "message": "Magic spacing value '16'.",
+          "suggestedToken": "AppSpacing.lg",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 71,
+          "column": 63,
+          "message": "Magic spacing value '12'.",
+          "suggestedToken": "AppSpacing.md",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 71,
+          "column": 67,
+          "message": "Magic spacing value '16'.",
+          "suggestedToken": "AppSpacing.lg",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 71,
+          "column": 71,
+          "message": "Magic spacing value '4'.",
+          "suggestedToken": "AppSpacing.xs",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 192,
+          "column": 63,
+          "message": "Magic spacing value '16'.",
+          "suggestedToken": "AppSpacing.lg",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 192,
+          "column": 67,
+          "message": "Magic spacing value '8'.",
+          "suggestedToken": "AppSpacing.sm",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 192,
+          "column": 70,
+          "message": "Magic spacing value '16'.",
+          "suggestedToken": "AppSpacing.lg",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 192,
+          "column": 74,
+          "message": "Magic spacing value '12'.",
+          "suggestedToken": "AppSpacing.md",
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "test/splash_view_test.dart",
+      "findings": [
+        {
+          "rule": "avoid_raw_color",
+          "line": 329,
+          "column": 31,
+          "message": "Raw color 'const Color(0xFF123456)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 331,
+          "column": 40,
+          "message": "Raw color 'const Color(0xFFABCDEF)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 379,
+          "column": 9,
+          "message": "Raw color 'const Color(0xFF112233)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 390,
+          "column": 9,
+          "message": "Raw color 'const Color(0xFF445566)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_raw_color",
+          "line": 512,
+          "column": 38,
+          "message": "Raw color 'const Color(0xFFF0F0F0)' bypasses the design system.",
+          "suggestedToken": null,
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "lib/features/customer_reservations/presentation/views/reservation_form_page.dart",
+      "findings": [
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 273,
+          "column": 63,
+          "message": "Magic spacing value '10'.",
+          "suggestedToken": "AppSpacing.px10",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 273,
+          "column": 67,
+          "message": "Magic spacing value '9'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 273,
+          "column": 70,
+          "message": "Magic spacing value '10'.",
+          "suggestedToken": "AppSpacing.px10",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 273,
+          "column": 74,
+          "message": "Magic spacing value '10'.",
+          "suggestedToken": "AppSpacing.px10",
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "test/subscription_plan_card_test.dart",
+      "findings": [
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 75,
+          "column": 20,
+          "message": "Magic spacing value '360'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 76,
+          "column": 21,
+          "message": "Magic spacing value '800'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 211,
+          "column": 22,
+          "message": "Magic spacing value '300'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 231,
+          "column": 22,
+          "message": "Magic spacing value '300'.",
+          "suggestedToken": null,
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "lib/main.dart",
+      "findings": [
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 76,
+          "column": 47,
+          "message": "Magic spacing value '24'.",
+          "suggestedToken": "AppSpacing.xl",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 84,
+          "column": 44,
+          "message": "Magic spacing value '16'.",
+          "suggestedToken": "AppSpacing.lg",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 90,
+          "column": 46,
+          "message": "Magic spacing value '16'.",
+          "suggestedToken": "AppSpacing.lg",
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "test/home_fab_favorite_test.dart",
+      "findings": [
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 193,
+          "column": 38,
+          "message": "Magic spacing value '170'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 266,
+          "column": 24,
+          "message": "Magic spacing value '360'.",
+          "suggestedToken": null,
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 267,
+          "column": 25,
+          "message": "Magic spacing value '500'.",
+          "suggestedToken": null,
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "test/home_document_sections_test.dart",
+      "findings": [
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 47,
+          "column": 60,
+          "message": "Magic spacing value '24'.",
+          "suggestedToken": "AppSpacing.xl",
+          "baselined": true
+        },
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 47,
+          "column": 70,
+          "message": "Magic spacing value '16'.",
+          "suggestedToken": "AppSpacing.lg",
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "lib/features/customer_bundles/presentation/views/customer_bundle_editor_page.dart",
+      "findings": [
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 257,
+          "column": 20,
+          "message": "Magic spacing value '44'.",
+          "suggestedToken": null,
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "lib/features/loyalty/presentation/views/loyalty_history_page.dart",
+      "findings": [
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 58,
+          "column": 40,
+          "message": "Magic spacing value '16'.",
+          "suggestedToken": "AppSpacing.lg",
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "lib/features/menu/presentation/views/widgets/cup_icon.dart",
+      "findings": [
+        {
+          "rule": "avoid_raw_radius",
+          "line": 54,
+          "column": 7,
+          "message": "Raw corner radius 'const Radius.circular(2)'.",
+          "suggestedToken": null,
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "lib/shared/widgets/animated_add_to_cart_button.dart",
+      "findings": [
+        {
+          "rule": "avoid_raw_radius",
+          "line": 283,
+          "column": 9,
+          "message": "Raw corner radius 'const BorderRadius.all(Radius.circular(999))'.",
+          "suggestedToken": "AppRadius.pill",
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "test/bundle_product_image_strip_test.dart",
+      "findings": [
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 15,
+          "column": 22,
+          "message": "Magic spacing value '48'.",
+          "suggestedToken": "AppSpacing.xxxl",
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "test/cart_promo_clear_test.dart",
+      "findings": [
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 29,
+          "column": 43,
+          "message": "Magic spacing value '16'.",
+          "suggestedToken": "AppSpacing.lg",
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "test/currency_icon_test.dart",
+      "findings": [
+        {
+          "rule": "avoid_raw_color",
+          "line": 46,
+          "column": 32,
+          "message": "Raw color 'Color(0xFF242424)' bypasses the design system.",
+          "suggestedToken": "AppColor.iconOnLight",
+          "baselined": true
+        }
+      ]
+    },
+    {
+      "path": "test/language_switch_rebuild_test.dart",
+      "findings": [
+        {
+          "rule": "avoid_magic_spacing",
+          "line": 278,
+          "column": 51,
+          "message": "Magic spacing value '16'.",
+          "suggestedToken": "AppSpacing.lg",
+          "baselined": true
+        }
+      ]
+    }
+  ]
+}

@@ -25,12 +25,14 @@ class OrderItemModel {
     this.placedAt,
     this.createdAt,
     this.fulfillmentType = '',
+    this.scheduledPickupAt,
     this.databaseStatus = '',
     this.deliveryFee = 0,
     this.deliveryZoneNameAr,
     this.deliveryZoneNameEn,
     this.deliveryAddressLabel,
     this.deliveryAddressDetails,
+    this.deliveryEstimatedMinutes,
     this.currencyCode = 'SAR',
     this.subtotal,
     this.discountTotal,
@@ -39,6 +41,7 @@ class OrderItemModel {
     this.lineProductDiscountTotal,
     this.taxTotal,
     this.grandTotal,
+    this.optionValueIds = const [],
   });
 
   final String id;
@@ -62,6 +65,7 @@ class OrderItemModel {
 
   /// Pickup or delivery, frozen from the order header.
   final String fulfillmentType;
+  final DateTime? scheduledPickupAt;
 
   /// Raw database status (`preparing`, `ready`, ...). The public [status] is
   /// only the customer-facing bucket.
@@ -95,6 +99,7 @@ class OrderItemModel {
 
   final double? taxTotal;
   final double? grandTotal;
+  final List<String> optionValueIds;
 
   /// Zone name frozen into the order's delivery snapshot at placement, so the
   /// invoice keeps showing the zone the customer chose even if it is later
@@ -106,6 +111,7 @@ class OrderItemModel {
   /// address book, so editing or archiving an address cannot rewrite history.
   final String? deliveryAddressLabel;
   final String? deliveryAddressDetails;
+  final int? deliveryEstimatedMinutes;
 
   /// Whether this order is delivered rather than collected.
   bool get isDelivery => fulfillmentType == 'delivery';
@@ -116,10 +122,10 @@ class OrderItemModel {
     final ar = deliveryZoneNameAr?.trim() ?? '';
     final en = deliveryZoneNameEn?.trim() ?? '';
     if (ar.isEmpty && en.isEmpty) return null;
-    final text = pickText(
-      (ar: ar, en: en),
-      isArabic: AppLocale.instance.isArabic,
-    );
+    final text = pickText((
+      ar: ar,
+      en: en,
+    ), isArabic: AppLocale.instance.isArabic);
     return text.isEmpty ? null : text;
   }
 
@@ -150,12 +156,11 @@ class OrderItemModel {
   factory OrderItemModel.fromDatabase({
     required Map<String, dynamic> order,
     required Map<String, dynamic> item,
+    List<String> optionValueIds = const [],
   }) {
     final orderMap = Db.asMap(order);
     final itemMap = Db.asMap(item);
-    final status = OrderStatus.fromDatabase(
-      Db.textOrNull(orderMap['status']),
-    );
+    final status = OrderStatus.fromDatabase(Db.textOrNull(orderMap['status']));
     final lineId = Db.text(itemMap['id']);
     final productId = Db.textOrNull(itemMap['product_id']);
     final nameAr = Db.textOrNull(itemMap['product_name_ar']);
@@ -175,7 +180,8 @@ class OrderItemModel {
           ? 'line-${Db.text(orderMap['id'])}-${itemMap.hashCode}'
           : lineId,
       product: ProductModel(
-        id: productId ??
+        id:
+            productId ??
             'removed-product-${lineId.isEmpty ? itemMap.hashCode : lineId}',
         name: nameEn ?? nameAr ?? S.removedProduct,
         nameAr: nameAr,
@@ -190,14 +196,21 @@ class OrderItemModel {
       orderNumber: Db.text(orderMap['order_number']),
       unitPrice: unitPrice,
       lineTotal: lineTotal,
+      optionValueIds: optionValueIds,
       note: Db.text(itemMap['note']),
       fulfillmentType: Db.text(orderMap['fulfillment_type']),
+      scheduledPickupAt: DateTime.tryParse(
+        Db.textOrNull(orderMap['scheduled_pickup_at']) ?? '',
+      )?.toLocal(),
       databaseStatus: Db.text(orderMap['status']),
       deliveryFee: Db.asDouble(orderMap['delivery_fee']),
       deliveryZoneNameAr: Db.textOrNull(snapshot['zone_name_ar']),
       deliveryZoneNameEn: Db.textOrNull(snapshot['zone_name_en']),
       deliveryAddressLabel: Db.textOrNull(snapshot['label']),
       deliveryAddressDetails: Db.textOrNull(snapshot['details']),
+      deliveryEstimatedMinutes: Db.asIntOrNull(
+        snapshot['estimated_delivery_minutes'],
+      ),
       currencyCode: Db.text(orderMap['currency_code'], 'SAR'),
       subtotal: Db.asDoubleOrNull(orderMap['subtotal']),
       discountTotal: Db.asDoubleOrNull(orderMap['discount_total']),

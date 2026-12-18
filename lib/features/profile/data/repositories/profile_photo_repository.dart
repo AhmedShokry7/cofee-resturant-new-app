@@ -1,7 +1,10 @@
 import 'dart:typed_data';
 
+import 'package:new_coffee/core/image_compression/flutter_image_compress_adapter.dart';
+import 'package:new_coffee/core/image_compression/image_compression_policy.dart';
+import 'package:new_coffee/core/image_compression/image_compression_service.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
-import 'package:new_coffee/features/profile/data/models/profile_photo_exception.dart';
+import 'package:new_coffee/features/profile/data/model/profile_photo_exception.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show SupabaseClient, FileOptions;
 
@@ -75,10 +78,14 @@ abstract class ProfilePhotoRepository {
 }
 
 class SupabaseProfilePhotoRepository implements ProfilePhotoRepository {
-  SupabaseProfilePhotoRepository([SupabaseClient? client])
-    : _client = client ?? SupabaseService.client;
+  SupabaseProfilePhotoRepository([
+    SupabaseClient? client,
+    ImageCompressionService? compression,
+  ]) : _client = client ?? SupabaseService.client,
+       _compression = compression ?? defaultImageCompressionService;
 
   final SupabaseClient _client;
+  final ImageCompressionService _compression;
 
   /// The account the photo belongs to.
   ///
@@ -109,10 +116,32 @@ class SupabaseProfilePhotoRepository implements ProfilePhotoRepository {
   @override
   Future<String> uploadAvatar(Uint8List bytes) async {
     final id = _uid;
-    final format = detectProfileImageFormat(bytes);
+    // Final gate before Storage: every avatar — however it reached this
+    // repository — passes the centralized pipeline first. Photos from
+    // the picker are already compliant and pass through untouched; a
+    // direct caller with a full-resolution or HEIC original is resized
+    // and re-encoded here instead. Only the verified output is uploaded.
+    final Uint8List uploadBytes;
+    try {
+      uploadBytes =
+          (await _compression.compress(
+            bytes,
+            ImageCompressionPolicies.avatar,
+          )).bytes;
+    } on ImageCompressionException catch (error) {
+      final failure = switch (error.failure) {
+        ImageCompressionFailure.unsupportedFormat ||
+        ImageCompressionFailure.corrupt ||
+        ImageCompressionFailure.empty => ProfilePhotoFailure.unsupportedFormat,
+        _ => ProfilePhotoFailure.uploadFailed,
+      };
+      throw ProfilePhotoException(failure, error.failure.name);
+    }
+    final format = detectProfileImageFormat(uploadBytes);
     if (format == null) {
       throw const ProfilePhotoException(ProfilePhotoFailure.unsupportedFormat);
     }
+    bytes = uploadBytes;
 
     // A new object path makes cached avatars on other devices self-invalidating
     // when the customer replaces their photo.

@@ -28,6 +28,7 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  web: ^1.1.1
   flutter:
     sdk: flutter
   flutter_localizations:
@@ -36,9 +37,10 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  flutter_screenutil: ^5.9.3
   flutter_bloc: ^9.1.1
   shared_preferences: ^2.5.6
+  functions_client: ^2.7.1
+  flutter_secure_storage: ^10.3.4
   hugeicons: ^0.0.11
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
@@ -53,14 +55,30 @@ dependencies:
   # (DATABASE_SPEC.md section 1.5). URL and key arrive via --dart-define.
   supabase_flutter: ^2.10.0
   cached_network_image: ^4.0.4
+  qr: ^3.0.2
   flutter_svg: ^2.3.0
-  card_flutter: ^1.0.23
+  moyasar: ^3.0.5
+  sensors_plus: 7.1.1
+  webview_flutter: ^4.14.1
   google_sign_in: ^7.2.0
+  sign_in_with_apple: ^8.2.0
+  crypto: ^3.0.6
   firebase_core: ^5.0.0
+  firebase_crashlytics: ^6.1.0
   firebase_messaging: ^17.0.0
 
+  cupertino_ui: any
+  material_ui: any
+  flutter_image_compress: ^2.5.1
+  expandable_animation: ^0.6.1
+  # Centralized, design-driven loading skeletons derived from real production
+  # layouts. See docs/skeletonizer-migration/IMPLEMENTATION_TRACKER.md.
+  skeletonizer: ^3.0.0
+  image: ^4.13.1
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 
   # Both packages are generators run from the command line
@@ -76,6 +94,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  analyzer: ^14.7.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -93,21 +112,20 @@ flutter:
     - assets/images/
     - assets/icons/
 
-  # Cairo renders the Arabic UI and Poppins the English one. Both are bundled
-  # locally so text renders offline from the first launch.
+  # One family for both languages: IBM Plex Sans Arabic carries the Latin glyphs
+  # too, so the theme never switches font per locale. Bundled locally so text
+  # renders offline from the first launch. The four weights here are the four
+  # AppFontWeights names - anything else would be drawn by a fallback.
   fonts:
-    - family: Cairo
+    - family: IBM Plex Sans Arabic
       fonts:
-        - asset: assets/fonts/Cairo-Variable.ttf
-    - family: Poppins
-      fonts:
-        - asset: assets/fonts/Poppins-Regular.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Poppins-Medium.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Poppins-SemiBold.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Poppins-Bold.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
           weight: 700
 
   # An image asset can refer to one or more resolution-specific "variants", see
@@ -135,3 +153,12 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Local Android migration removes Moyasar's deprecated Kotlin Gradle Plugin usage.
+dependency_overrides:
+  # Keep the Android Google Sign-In implementation at the last committed
+  # working version while play-services-auth 22.0.0 is being investigated.
+  google_sign_in_android: 7.2.18
+  moyasar:
+    path: third_party/moyasar
+

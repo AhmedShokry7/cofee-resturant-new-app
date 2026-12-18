@@ -1,13 +1,18 @@
-import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/image_compression/image_compression_policy.dart';
+import 'package:admin_app/core/models/admin_product_image.dart';
+import 'package:admin_app/core/services/admin_image_picker.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
+import 'package:admin_app/core/utils/formatters.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/subscription_plans_admin/domain/entities/admin_subscription_plan_product.dart';
 import 'package:admin_app/features/subscription_plans_admin/domain/entities/admin_subscription_plan.dart';
@@ -17,7 +22,8 @@ import 'package:admin_app/features/subscription_plans_admin/presentation/manager
 import 'package:admin_app/features/subscription_plans_admin/presentation/widgets/plan_format.dart';
 import 'package:admin_app/features/subscription_plans_admin/presentation/widgets/subscription_plan_product_picker.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
-import 'package:admin_app/shared/widgets/currency_icon.dart';
+import 'package:admin_app/shared/widgets/admin_help_button.dart';
+import 'package:admin_app/shared/widgets/category_image_dialog.dart';
 import 'package:admin_app/shared/widgets/custom_text_form_field.dart';
 
 Future<void> showSubscriptionPlanDialog({
@@ -69,6 +75,11 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
   String? _error;
 
   bool get _isEditing => widget.plan != null;
+
+  int get _selectedPackageUnits => _selectedProducts.values.fold<int>(
+    0,
+    (sum, product) => sum + product.quantity,
+  );
 
   @override
   void initState() {
@@ -219,19 +230,22 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
                         maxLines: 2,
                         textInputAction: TextInputAction.newline,
                       ),
+                      _section(S.subscriptionPlanImageSection),
+                      _planImageField(),
                       _section(S.subscriptionPlanPricingSection),
                       _row([
                         _field(
                           fieldKey: const Key('plan-price'),
                           controller: _price,
                           label: S.subscriptionPlanPriceLabel,
+                          helpMessage: S.subscriptionPlanPriceHelp,
                           hint: '0.00',
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
                           inputFormatters: [_decimalFormatter],
                           validator: _validatePrice,
-                          suffixIcon: const CurrencyIcon(size: 15),
+                          currencyIconOutside: true,
                         ),
                         _field(
                           fieldKey: const Key('plan-currency'),
@@ -252,33 +266,70 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
                           fieldKey: const Key('plan-duration'),
                           controller: _duration,
                           label: S.subscriptionPlanDurationDays,
+                          helpMessage: S.subscriptionPlanDurationHelp,
                           hint: '30',
                           keyboardType: TextInputType.number,
                           inputFormatters: [_integerFormatter],
                           validator: _validateDuration,
                         ),
-                        _field(
-                          fieldKey: const Key('plan-cups'),
-                          controller: _cups,
-                          label: S.subscriptionPlanCupsLabel,
-                          hint: '10',
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [_integerFormatter],
-                          validator: _validateCups,
-                        ),
+                        if (_productScope == 'all')
+                          _field(
+                            fieldKey: const Key('plan-cups'),
+                            controller: _cups,
+                            label: S.subscriptionPlanCupsLabel,
+                            helpMessage: S.subscriptionPlanCycleCupsHelp,
+                            hint: '10',
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [_integerFormatter],
+                            validator: _validateCups,
+                          ),
                         _field(
                           fieldKey: const Key('plan-rollover'),
                           controller: _rollover,
                           label: S.subscriptionPlanRolloverLabel,
+                          helpMessage: S.subscriptionPlanRolloverHelp,
                           hint: '0',
                           keyboardType: TextInputType.number,
                           inputFormatters: [_integerFormatter],
                           validator: _validateRollover,
                         ),
                       ]),
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(S.subscriptionPlanPeriodQuickSelect),
+                            SizedBox(height: AppSpacing.xxs),
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              children: [
+                                for (final entry in const [
+                                  (1, 'periodDaily'),
+                                  (7, 'periodWeekly'),
+                                  (30, 'periodMonthly'),
+                                  (365, 'periodYearly'),
+                                ])
+                                  ActionChip(
+                                    label: Text(switch (entry.$2) {
+                                      'periodDaily' => S.periodDaily,
+                                      'periodWeekly' => S.periodWeekly,
+                                      'periodMonthly' => S.periodMonthly,
+                                      _ => S.periodYearly,
+                                    }),
+                                    onPressed: () => setState(
+                                      () => _duration.text = '${entry.$1}',
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
                       _section(S.subscriptionPlanBenefitsSection),
                       _choiceRow<String>(
                         label: S.subscriptionPlanBonusType,
+                        helpMessage: S.subscriptionPlanBonusHelp,
                         values: const ['none', 'percent', 'fixed', 'points'],
                         selected: _bonusType,
                         labelFor: (value) => switch (value) {
@@ -304,20 +355,20 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
                             ),
                             inputFormatters: [_decimalFormatter],
                             validator: _validateBonusValue,
-                            suffixIcon: _bonusType == 'fixed'
-                                ? const CurrencyIcon(size: 15)
-                                : null,
+                            currencyIconOutside: _bonusType == 'fixed',
                           ),
                         ]),
                       if (_bonusType != 'none')
                         _switchTile(
                           title: S.subscriptionPlanBonusExpires,
+                          helpMessage: S.subscriptionPlanBonusExpiryHelp,
                           value: _bonusExpiresWithCycle,
                           onChanged: (value) =>
                               setState(() => _bonusExpiresWithCycle = value),
                         ),
                       _choiceRow<String>(
                         label: S.subscriptionPlanRenewalPolicy,
+                        helpMessage: S.subscriptionPlanRenewalHelp,
                         values: const ['manual', 'auto'],
                         selected: _renewalPolicy,
                         labelFor: (value) => value == 'auto'
@@ -330,13 +381,17 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
                       ),
                       _switchTile(
                         title: S.subscriptionPlanAutoRenewSupported,
+                        helpMessage: S.subscriptionPlanAutoRenewSupportHelp,
                         value: _autoRenewSupported,
                         onChanged: (value) => setState(() {
                           _autoRenewSupported = value;
                           if (!value) _renewalPolicy = 'manual';
                         }),
                       ),
-                      _section(S.subscriptionPlanProductsSection),
+                      _section(
+                        S.subscriptionPlanProductsSection,
+                        helpMessage: S.subscriptionPlanProductScopeHelp,
+                      ),
                       _productsSection(planState),
                       _section(S.subscriptionPlanVisibilitySection),
                       _switchTile(
@@ -374,7 +429,107 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
     );
   }
 
-  Widget _section(String title) {
+  AdminSubscriptionPlan? get _currentPlan {
+    final initial = widget.plan;
+    if (initial == null) return null;
+    for (final plan in widget.cubit.state.plans) {
+      if (plan.id == initial.id) return plan;
+    }
+    return initial;
+  }
+
+  Widget _planImageField() {
+    final plan = _currentPlan;
+    if (plan == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: adminTintedSurfaceColor(theme),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: adminCardBorderColor(theme)),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            child: SizedBox(
+              width: 72,
+              height: 72,
+              child: plan.imageUrl == null || plan.imageUrl!.isEmpty
+                  ? const ColoredBox(
+                      color: AppColor.adminTableHeader,
+                      child: AppIcon(AppIcons.package, size: 24),
+                    )
+                  : CachedNetworkImage(
+                      imageUrl: plan.imageUrl!,
+                      fit: BoxFit.cover,
+                      errorWidget: (_, _, _) => const ColoredBox(
+                        color: AppColor.adminTableHeader,
+                        child: AppIcon(AppIcons.package, size: 24),
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Text(
+              plan.imageUrl == null || plan.imageUrl!.isEmpty
+                  ? S.subscriptionPlanImageEmpty
+                  : S.subscriptionPlanImageDescription,
+              style: TextStyle(
+                color: adminMutedColor(theme),
+                fontSize: AppFontSizes.size10_5,
+              ),
+            ),
+          ),
+          OutlinedButton.icon(
+            key: const Key('subscription-plan-image-edit'),
+            onPressed: _saving ? null : _editPlanImage,
+            icon: const Icon(AppIcons.imageAdd01, size: 16),
+            label: Text(S.subscriptionPlanImageEdit),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _editPlanImage() async {
+    final plan = _currentPlan;
+    if (plan == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => CategoryImageDialog(
+        currentImageUrl: plan.imageUrl,
+        compressionPolicy: ImageCompressionPolicies.product,
+        onPickPicture: () => pickAdminImage(
+          policy: ImageCompressionPolicies.product,
+        ),
+        onApply: (ProductImageSource source) async {
+          if (source.isLink) {
+            await widget.cubit.updatePlanImage(plan.id, source.url);
+          } else {
+            await widget.cubit.uploadPlanImage(
+              planId: plan.id,
+              bytes: source.bytes!,
+              fileName: source.fileName!,
+              contentType: source.contentType!,
+            );
+          }
+          if (plan.imageUrl != null && plan.imageUrl != source.url) {
+            await widget.cubit.deletePlanImageFile(plan.imageUrl);
+          }
+        },
+        onRemove: () async {
+          await widget.cubit.updatePlanImage(plan.id, null);
+          await widget.cubit.deletePlanImageFile(plan.imageUrl);
+        },
+      ),
+    );
+  }
+
+  Widget _section(String title, {String? helpMessage}) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.sm),
@@ -389,15 +544,19 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
             ),
           ),
           const SizedBox(width: AppSizes.px8),
-          Text(
-            title,
-            style: TextStyle(
-              color: adminHeadingColor(theme),
-              fontSize: AppFontSizes.size12_5,
-              fontWeight: AppFontWeights.bold,
-              height: AppTextHeights.line1_5,
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                color: adminHeadingColor(theme),
+                fontSize: AppFontSizes.size12_5,
+                fontWeight: AppFontWeights.bold,
+                height: AppTextHeights.line1_5,
+              ),
             ),
           ),
+          if (helpMessage != null)
+            AdminHelpButton(title: title, message: helpMessage),
         ],
       ),
     );
@@ -424,29 +583,34 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
     required String label,
     Key? fieldKey,
     String? hint,
+    String? helpMessage,
     TextInputType? keyboardType,
     TextInputAction textInputAction = TextInputAction.next,
     List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
-    Widget? suffixIcon,
+    bool currencyIconOutside = false,
     int maxLines = 1,
   }) {
     return CustomTextFormField(
       key: fieldKey,
       controller: controller,
       label: label,
+      labelTrailing: helpMessage == null
+          ? null
+          : AdminHelpButton(title: label, message: helpMessage),
       hint: hint ?? label,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       inputFormatters: inputFormatters,
       validator: validator,
       maxLines: maxLines,
-      suffixIcon: suffixIcon,
+      currencyIconOutside: currencyIconOutside,
     );
   }
 
   Widget _choiceRow<T>({
     required String label,
+    String? helpMessage,
     required List<T> values,
     required T selected,
     required String Function(T value) labelFor,
@@ -458,14 +622,22 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: adminMutedColor(theme),
-              fontSize: AppFontSizes.size10_5,
-              fontWeight: AppFontWeights.semiBold,
-              height: AppTextHeights.line1_5,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: adminMutedColor(theme),
+                    fontSize: AppFontSizes.size10_5,
+                    fontWeight: AppFontWeights.semiBold,
+                    height: AppTextHeights.line1_5,
+                  ),
+                ),
+              ),
+              if (helpMessage != null)
+                AdminHelpButton(title: label, message: helpMessage),
+            ],
           ),
           const SizedBox(height: AppSizes.px6),
           Wrap(
@@ -495,6 +667,7 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
   Widget _switchTile({
     required String title,
     String? subtitle,
+    String? helpMessage,
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
@@ -502,14 +675,22 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
     return SwitchListTile(
       contentPadding: EdgeInsets.zero,
       dense: true,
-      title: Text(
-        title,
-        style: TextStyle(
-          color: adminBodyColor(theme),
-          fontSize: AppFontSizes.size11_5,
-          fontWeight: AppFontWeights.semiBold,
-          height: AppTextHeights.line1_5,
-        ),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                color: adminBodyColor(theme),
+                fontSize: AppFontSizes.size11_5,
+                fontWeight: AppFontWeights.semiBold,
+                height: AppTextHeights.line1_5,
+              ),
+            ),
+          ),
+          if (helpMessage != null)
+            AdminHelpButton(title: title, message: helpMessage),
+        ],
       ),
       subtitle: subtitle == null
           ? null
@@ -607,6 +788,10 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
             ),
           ),
           if (scopeSelected) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _PackageUnitsSummary(total: _selectedPackageUnits),
+          ],
+          if (scopeSelected) ...[
             const SizedBox(height: AppSizes.px10),
             if (planState.productOptionsLoading && options.isEmpty)
               _ProductOptionsMessage(
@@ -679,38 +864,18 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
             else
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.sm),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                child: Column(
                   children: [
                     for (final product in selected)
-                      InputChip(
-                        label: Text(
-                          product.nameFor(AppLocale.instance.language),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        labelStyle: TextStyle(
-                          fontSize: AppFontSizes.size10,
-                          height: AppTextHeights.line1_5,
-                          color: adminBodyColor(theme),
-                        ),
-                        onDeleted: _saving
-                            ? null
-                            : () => setState(
-                                () => _selectedProducts.remove(product.id),
-                              ),
-                        deleteIcon: const Icon(AppIcons.cancel01, size: 14),
-                        deleteButtonTooltipMessage:
-                            S.subscriptionPlanProductRemove,
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          6,
-                          0,
-                          0,
-                          0,
-                        ),
+                      _SelectedPlanProductRow(
+                        product: product,
+                        enabled: !_saving,
+                        onQuantityChanged: (quantity) =>
+                            _changeProductQuantity(product, quantity),
+                        onRemove: () => setState(() {
+                          _selectedProducts.remove(product.id);
+                          _updateSuggestedPrice();
+                        }),
                       ),
                   ],
                 ),
@@ -731,15 +896,52 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
       initialSelection: _selectedProducts.keys.toSet(),
     );
     if (result == null || !mounted) return;
+    final previousQuantities = {
+      for (final product in _selectedProducts.values)
+        product.id: product.quantity,
+    };
     final byId = {for (final product in options) product.id: product};
+    var selectionChanged = previousQuantities.length != result.length;
+    if (!selectionChanged) {
+      selectionChanged = result.any(
+        (id) => !previousQuantities.containsKey(id),
+      );
+    }
     setState(() {
       _selectedProducts.removeWhere((id, _) => byId.containsKey(id));
       for (final id in result) {
         final product = byId[id];
-        if (product != null) _selectedProducts[id] = product;
+        if (product != null) {
+          final quantity = _selectedProducts[id]?.quantity ?? 1;
+          _selectedProducts[id] = product.copyWith(quantity: quantity);
+        }
       }
+      if (selectionChanged) _updateSuggestedPrice();
       _error = null;
     });
+  }
+
+  void _changeProductQuantity(
+    AdminSubscriptionPlanProduct product,
+    int quantity,
+  ) {
+    if (quantity < 1 || _saving) return;
+    setState(() {
+      _selectedProducts[product.id] = product.copyWith(quantity: quantity);
+      _updateSuggestedPrice();
+    });
+  }
+
+  void _updateSuggestedPrice() {
+    if (_selectedProducts.isEmpty) {
+      _price.text = '0';
+      return;
+    }
+    final total = _selectedProducts.values.fold<double>(
+      0,
+      (sum, product) => sum + product.basePrice * product.quantity,
+    );
+    _price.text = _formatInitialAmount(total);
   }
 
   Widget _scopePanel(AdminSubscriptionPlan plan) {
@@ -758,6 +960,7 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
           _ScopeRow(
             label: S.branches,
             value: subscriptionPlanBranchesScope(plan),
+            helpMessage: S.subscriptionPlanBranchScopeHelp,
           ),
         ],
       ),
@@ -844,7 +1047,9 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
       price: _parseDecimal(_price.text) ?? 0,
       currencyCode: _currency.text.trim().toUpperCase(),
       durationDays: int.tryParse(normalizeDigits(_duration.text.trim())) ?? 0,
-      cupsPerCycle: int.tryParse(normalizeDigits(_cups.text.trim())) ?? 0,
+      cupsPerCycle: _productScope == 'selected'
+          ? _selectedPackageUnits
+          : (int.tryParse(normalizeDigits(_cups.text.trim())) ?? 0),
       bonusType: _bonusType,
       bonusValue: _bonusType == 'none'
           ? 0
@@ -858,6 +1063,12 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
       productIds: _productScope == 'selected'
           ? _selectedProducts.keys.toList(growable: false)
           : const <String>[],
+      productQuantities: _productScope == 'selected'
+          ? {
+              for (final product in _selectedProducts.values)
+                product.id: product.quantity,
+            }
+          : const <String, int>{},
       isActive: _isActive,
       isForSale: _isForSale,
     );
@@ -1032,6 +1243,161 @@ class _DialogFooter extends StatelessWidget {
   }
 }
 
+class _SelectedPlanProductRow extends StatelessWidget {
+  const _SelectedPlanProductRow({
+    required this.product,
+    required this.enabled,
+    required this.onQuantityChanged,
+    required this.onRemove,
+  });
+
+  final AdminSubscriptionPlanProduct product;
+  final bool enabled;
+  final ValueChanged<int> onQuantityChanged;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpacing.sm,
+        end: AppSpacing.xxs,
+        top: AppSpacing.xs,
+        bottom: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: adminTintedSurfaceColor(theme),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: adminCardBorderColor(theme)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  product.nameFor(AppLocale.instance.language),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: adminBodyColor(theme),
+                    fontSize: AppFontSizes.size10_5,
+                    fontWeight: AppFontWeights.semiBold,
+                    height: AppTextHeights.line1_5,
+                  ),
+                ),
+                Text(
+                  '${formatAmount(product.basePrice)} × ${localizeDigits('${product.quantity}')} = ${formatAmount(product.basePrice * product.quantity)}',
+                  style: TextStyle(
+                    color: adminMutedColor(theme),
+                    fontSize: AppFontSizes.size9_5,
+                    height: AppTextHeights.line1_5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: adminTintedSurfaceColor(theme),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: S.subscriptionPlanDecreaseQuantity,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: enabled && product.quantity > 1
+                      ? () => onQuantityChanged(product.quantity - 1)
+                      : null,
+                  icon: const Icon(Icons.remove, size: 17),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      localizeDigits('${product.quantity}'),
+                      style: TextStyle(
+                        color: adminBodyColor(theme),
+                        fontSize: AppFontSizes.size10_5,
+                        fontWeight: AppFontWeights.semiBold,
+                      ),
+                    ),
+                    Text(
+                      S.subscriptionPlanProductQuantity,
+                      style: TextStyle(
+                        color: adminMutedColor(theme),
+                        fontSize: AppFontSizes.size8_5,
+                      ),
+                    ),
+                  ],
+                ),
+                IconButton(
+                  tooltip: S.subscriptionPlanIncreaseQuantity,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: enabled && product.quantity < 999
+                      ? () => onQuantityChanged(product.quantity + 1)
+                      : null,
+                  icon: const Icon(Icons.add, size: 17),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: S.subscriptionPlanProductRemove,
+            visualDensity: VisualDensity.compact,
+            onPressed: enabled ? onRemove : null,
+            icon: const Icon(AppIcons.cancel01, size: 16),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PackageUnitsSummary extends StatelessWidget {
+  const _PackageUnitsSummary({required this.total});
+
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      key: const Key('plan-derived-cup-total'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: AppColor.adminAccent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: AppColor.adminAccent.withValues(alpha: 0.24)),
+      ),
+      child: Row(
+        children: [
+          Icon(AppIcons.coffee01, size: 18, color: AppColor.adminAccent),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              localizeDigits(S.subscriptionPlanPackageCupTotal(total)),
+              style: TextStyle(
+                color: adminHeadingColor(theme),
+                fontSize: AppFontSizes.size10_5,
+                fontWeight: AppFontWeights.semiBold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ProductOptionsMessage extends StatelessWidget {
   const _ProductOptionsMessage({
     required this.icon,
@@ -1076,10 +1442,15 @@ class _ProductOptionsMessage extends StatelessWidget {
 }
 
 class _ScopeRow extends StatelessWidget {
-  const _ScopeRow({required this.label, required this.value});
+  const _ScopeRow({
+    required this.label,
+    required this.value,
+    required this.helpMessage,
+  });
 
   final String label;
   final String value;
+  final String helpMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -1105,6 +1476,7 @@ class _ScopeRow extends StatelessWidget {
             height: AppTextHeights.line1_5,
           ),
         ),
+        AdminHelpButton(title: label, message: helpMessage),
       ],
     );
   }

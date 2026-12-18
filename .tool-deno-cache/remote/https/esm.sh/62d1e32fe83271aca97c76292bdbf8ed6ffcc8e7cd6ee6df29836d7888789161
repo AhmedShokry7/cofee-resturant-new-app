@@ -1,0 +1,24 @@
+export {
+    AddressInfo,
+    CertMeta,
+    ClientOptions,
+    CloseEvent,
+    createWebSocketStream,
+    Data,
+    ErrorEvent,
+    Event,
+    EventListenerOptions,
+    FinishRequestCallback,
+    MessageEvent,
+    PerMessageDeflateOptions,
+    RawData,
+    ServerOptions,
+    VerifyClientCallbackAsync,
+    VerifyClientCallbackSync,
+    WebSocket,
+    WebSocketServer,
+} from "./index.d.mts";
+import WebSocket = require("./index.d.mts");
+export default WebSocket;
+
+// denoCacheMetadata={"headers":{"cf-cache-status":"HIT","accept-ranges":"bytes","server":"cloudflare","age":"3029404","cf-ray":"a607f5dbcad6ee64-MXP","access-control-allow-origin":"*","content-length":"464","date":"Thu, 26 Nov 2026 09:45:27 GMT","content-type":"application/typescript; charset=utf-8","cache-control":"public, max-age=31536000, immutable","last-modified":"Tue, 09 Dec 2025 20:28:05 GMT"},"url":"https://esm.sh/@types/ws@8.5.13/index.d.mts","time":1795686327}

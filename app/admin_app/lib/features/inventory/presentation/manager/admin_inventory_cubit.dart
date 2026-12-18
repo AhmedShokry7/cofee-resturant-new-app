@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/features/inventory/di/inventory_dependencies.dart';
+import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_draft.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_filters.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_item.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_material_option.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_metrics.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_stock_movement_draft.dart';
+import 'package:admin_app/features/inventory/domain/entities/inventory_category_mutation_outcome.dart';
 import 'package:admin_app/features/inventory/domain/entities/inventory_material_save_outcome.dart';
 import 'package:admin_app/features/inventory/domain/entities/inventory_movement_outcome.dart';
 import 'package:admin_app/features/inventory/domain/entities/inventory_mutation_outcome.dart';
@@ -28,7 +30,8 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
     : this._withUseCases(repository ?? InventoryDependencies.repository);
 
   AdminInventoryCubit._withUseCases(InventoryRepository repository)
-    : _loadInventoryPage = LoadInventoryPageUseCase(repository),
+    : _repository = repository,
+      _loadInventoryPage = LoadInventoryPageUseCase(repository),
       _loadInventoryMetrics = LoadInventoryMetricsUseCase(repository),
       _loadInventoryFilters = LoadInventoryFiltersUseCase(repository),
       _searchMaterials = SearchMaterialsUseCase(repository),
@@ -48,13 +51,14 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
   int _requestId = 0;
 
   Future<void> load() async {
-    if (state.isLoading) return;
+    if (isClosed || state.isLoading) return;
     await _fetch(withSummary: true, first: true);
   }
 
   Future<void> refresh() => _fetch(withSummary: true);
 
   void updateSearch(String value) {
+    if (isClosed) return;
     final normalized = value.trim();
     if (normalized == state.search) return;
     emit(state.copyWith(search: normalized, page: 0));
@@ -70,6 +74,7 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
   }
 
   void setCategory(String? category) {
+    if (isClosed) return;
     final normalized = category?.trim();
     final next = normalized == null || normalized.isEmpty ? null : normalized;
     if (next == state.category) return;
@@ -78,12 +83,14 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
   }
 
   void setStatusFilter(InventoryStatusFilter filter) {
+    if (isClosed) return;
     if (filter == state.statusFilter) return;
     emit(state.copyWith(statusFilter: filter, page: 0));
     _fetch(withSummary: false);
   }
 
   void setBranch(String? branchId) {
+    if (isClosed) return;
     if (branchId == state.branchId) return;
     emit(
       state.copyWith(
@@ -96,6 +103,7 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
   }
 
   void setPage(int page) {
+    if (isClosed) return;
     final maxPage = state.pages == 0 ? 0 : state.pages - 1;
     final target = page.clamp(0, maxPage);
     if (target == state.page) return;
@@ -104,6 +112,7 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
   }
 
   void clearFilters() {
+    if (isClosed) return;
     _searchTimer?.cancel();
     if (!state.hasActiveFilters) return;
     emit(
@@ -125,17 +134,55 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
     return _searchMaterials(search: search, branchId: branchId);
   }
 
+  Future<InventoryCategoryMutationOutcome> createInventoryCategory(
+    String name,
+  ) => _mutateCategory(() => _repository.createInventoryCategory(name));
+
+  Future<InventoryCategoryMutationOutcome> renameInventoryCategory({
+    required String currentName,
+    required String newName,
+  }) => _mutateCategory(
+    () => _repository.renameInventoryCategory(
+      currentName: currentName,
+      newName: newName,
+    ),
+  );
+
+  Future<InventoryCategoryMutationOutcome> deleteInventoryCategory({
+    required String name,
+    String? reassignTo,
+  }) => _mutateCategory(
+    () =>
+        _repository.deleteInventoryCategory(name: name, reassignTo: reassignTo),
+  );
+
+  final InventoryRepository _repository;
+
+  Future<InventoryCategoryMutationOutcome> _mutateCategory(
+    Future<InventoryCategoryMutationOutcome> Function() mutate,
+  ) async {
+    final outcome = await mutate();
+    if (!isClosed && outcome == InventoryCategoryMutationOutcome.success) {
+      await refresh();
+    }
+    return outcome;
+  }
+
   Future<InventoryMaterialSaveOutcome> saveMaterial(
     AdminInventoryDraft draft,
   ) async {
     final outcome = await _saveMaterial(draft);
-    if (outcome == InventoryMaterialSaveOutcome.saved) await refresh();
+    if (!isClosed && outcome == InventoryMaterialSaveOutcome.saved) {
+      await refresh();
+    }
     return outcome;
   }
 
   Future<InventoryMutationOutcome> deleteMaterial(String materialId) async {
     final outcome = await _deleteMaterial(materialId);
-    if (outcome == InventoryMutationOutcome.success) await refresh();
+    if (!isClosed && outcome == InventoryMutationOutcome.success) {
+      await refresh();
+    }
     return outcome;
   }
 
@@ -143,11 +190,14 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
     AdminStockMovementDraft draft,
   ) async {
     final outcome = await _recordMovement(draft);
-    if (outcome == InventoryMovementOutcome.success) await refresh();
+    if (!isClosed && outcome == InventoryMovementOutcome.success) {
+      await refresh();
+    }
     return outcome;
   }
 
   Future<void> _fetch({required bool withSummary, bool first = false}) async {
+    if (isClosed) return;
     final request = ++_requestId;
     if (first) {
       emit(
@@ -196,7 +246,7 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
           metrics: metrics,
           filters: filters,
           isRefreshingRows: false,
-          errorMessage: '$pageFailure',
+          errorMessage: adminErrorMessage(pageFailure),
         ),
       );
       return;

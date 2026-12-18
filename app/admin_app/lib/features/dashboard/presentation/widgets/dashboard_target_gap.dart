@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -50,6 +50,7 @@ class DashboardTargetGap extends StatelessWidget {
             child: Row(
               children: [
                 Flexible(
+                  fit: FlexFit.tight,
                   child: Text(
                     reached
                         ? S.dashboardTargetReached
@@ -64,7 +65,6 @@ class DashboardTargetGap extends StatelessWidget {
                   ),
                 ),
                 if (!reached) ...[
-                  const Spacer(),
                   const SizedBox(width: AppSizes.px6),
                   Text(
                     localizeDigits(formatAmount(remaining)),

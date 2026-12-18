@@ -1,0 +1,13 @@
+// Copyright 2018-2024 the Deno authors. All rights reserved. MIT license.
+// This module is browser compatible.
+/**
+ * Internal utilities for the public API of the Deno Standard Library.
+ *
+ * Note: this module is for internal use only and should not be used directly.
+ *
+ * @module
+ */
+export * from "./format.ts";
+export * from "./diff.ts";
+
+// denoCacheMetadata={"headers":{"age":"2911847","content-type":"application/typescript; charset=utf-8","x-frame-options":"DENY","server":"cloudflare,deployd","report-to":"{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=wT5lHkGHAGkhcT3Y","date":"Thu, 12 Nov 2026 19:35:27 GMT","cross-origin-opener-policy":"same-origin","cf-ray":"a597fadeef4f1716-AMS","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","server-timing":"fetchSource;dur=33","cf-cache-status":"HIT","x-content-type-options":"nosniff","access-control-allow-methods":"GET, HEAD","cache-control":"public, max-age=31536000, immutable","cache-status":"deno; hit","x-deno-trace-id":"a580529e546e58b03b402848b9494d68","nel":"{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}","last-modified":"Thu, 27 Aug 2026 16:21:59 GMT","content-length":"344","access-control-allow-headers":"*","accept-ranges":"bytes","access-control-allow-origin":"*","via":"HTTP/2 ams.vultr.prod.deno-cluster.net","strict-transport-security":"max-age=63072000; includeSubDomains; preload","etag":"\"74ab2dd6e7d0b31afb4a13790838f3ea\"","referrer-policy":"strict-origin-when-cross-origin","cross-origin-embedder-policy":"same-origin","cross-origin-resource-policy":"same-origin"},"url":"https://deno.land/std@0.224.0/internal/mod.ts","time":1795505118}

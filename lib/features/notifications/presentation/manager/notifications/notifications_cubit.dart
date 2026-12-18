@@ -4,6 +4,9 @@ import 'package:firebase_messaging/firebase_messaging.dart' show RemoteMessage;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:new_coffee/core/navigation/notification_routes.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_preferences.dart';
@@ -116,6 +119,7 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     emit(
       state.copyWith(
         notifications: const [],
+        selectedIds: const {},
         isLoading: true,
         clearError: true,
         // A signed-out customer has no rows at all, so say so straight away
@@ -124,17 +128,26 @@ class NotificationsCubit extends Cubit<NotificationsState> {
         // The switches belong to the customer too: the next one must not see
         // the switches of the previous one while their own read is in flight.
         preferences: const NotificationPreferences(),
+        preferencesRead: false,
+        preferencesLoadFailed: false,
+        // Only the first page belongs to an account, and a page still being
+        // read for the previous customer must not append to the new list.
+        hasMore: false,
+        isLoadingMore: false,
       ),
     );
     return true;
   }
 
-  int get unreadCount =>
-      state.notifications.where((item) => !item.isRead).length;
+  /// Rows read per page. One more is asked for so the screen can tell whether a
+  /// next page exists without a count query.
+  static const int pageSize = 30;
 
-  Future<void> load() => _enqueue(markRead: false);
+  int get unreadCount => state.unreadCount;
 
-  Future<void> refresh() => _enqueue(markRead: false);
+  Future<void> load() => _enqueue();
+
+  Future<void> refresh() => _enqueue();
 
   /// Marks what is currently stored as seen.
   ///
@@ -142,14 +155,147 @@ class NotificationsCubit extends Cubit<NotificationsState> {
   /// still-unread ids, then one more read so the list reflects the result.
   /// Callers own the decision of *when* to run it; this cubit only guarantees
   /// the read, the write and the follow-up read never interleave.
-  Future<void> markAllRead() => _enqueue(markRead: true);
+  ///
+  /// The screen calls this as soon as it opens; one server operation clears all
+  /// unread rows and the following read keeps the list and badge in sync.
+  Future<void> markAllRead() => _enqueue(markAllUnread: true);
+
+  /// Marks one row seen, and re-reads so the dot follows the server.
+  Future<void> markRead(String id) => _enqueue(markIds: [id]);
+
+  void toggleSelection(String id) {
+    final selected = {...state.selectedIds};
+    if (!selected.add(id)) selected.remove(id);
+    emit(state.copyWith(selectedIds: selected));
+  }
+
+  void selectNotifications(Iterable<String> ids) {
+    final allIds = ids.toSet();
+    final shouldClear =
+        allIds.isNotEmpty &&
+        allIds.length == state.selectedIds.length &&
+        allIds.containsAll(state.selectedIds);
+    emit(state.copyWith(selectedIds: shouldClear ? <String>{} : allIds));
+  }
+
+  void clearSelection() {
+    if (state.selectedIds.isEmpty) return;
+    emit(state.copyWith(selectedIds: const {}));
+  }
+
+  /// Deletes a notification through the owner-checked server RPC, then reloads
+  /// the list so its unread badge and paging stay in sync.
+  Future<bool> deleteNotification(String id) async {
+    return await deleteNotifications([id]) > 0;
+  }
+
+  /// Deletes one or more rows as one server operation.
+  Future<int> deleteNotifications(List<String> ids) =>
+      _deleteAndReload(() => _repository.deleteNotifications(ids), ids: ids);
+
+  /// Deletes every notification owned by the current account.
+  Future<int> deleteAllNotifications() =>
+      _deleteAndReload(_repository.deleteAllNotifications, deleteAll: true);
+
+  Future<int> _deleteAndReload(
+    Future<int> Function() operation, {
+    List<String>? ids,
+    bool deleteAll = false,
+  }) async {
+    final run = _pending.then((_) async {
+      final deleted = await operation();
+      if (deleted > 0 && !isClosed) {
+        emit(
+          state.copyWith(
+            notifications: deleteAll
+                ? const []
+                : state.notifications
+                      .where((item) => !ids!.contains(item.id))
+                      .toList(),
+            selectedIds: deleteAll
+                ? const {}
+                : state.selectedIds.difference(ids!.toSet()),
+            hasMore: deleteAll ? false : state.hasMore,
+          ),
+        );
+      }
+      await _load();
+      return deleted;
+    });
+    _pending = run.then<void>((_) {}, onError: (_, _) {});
+    try {
+      return await run;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// The page [item] belongs to, with its row marked seen.
+  ///
+  /// Opening the record a message was about is reading that message, so the two
+  /// belong together. The write is not awaited: the customer is on the way to
+  /// the order by the time it lands, and a slow write must not feel like a slow
+  /// tap.
+  NotificationOpen? openFrom(NotificationModel item) {
+    if (!item.isRead) unawaited(markRead(item.id));
+    return openForNotification(
+      relatedEntityType: item.relatedEntityType,
+      type: item.type,
+      destination: item.destination,
+      relatedEntityId: item.relatedEntityId,
+    );
+  }
+
+  /// Reads the page of rows after the ones already on screen.
+  ///
+  /// Dropped when the customer changes while it is in flight: the rows belong to
+  /// whoever they were when the read started, and putting them under the next
+  /// account would show one customer's messages inside another's list.
+  Future<void> loadMore() async {
+    if (!state.hasMore || state.isLoadingMore) return;
+    final generation = _loadGeneration;
+    final offset = state.notifications.length;
+    emit(state.copyWith(isLoadingMore: true));
+    try {
+      final page = await _repository.listNotifications(
+        limit: pageSize + 1,
+        offset: offset,
+      );
+      if (isClosed || generation != _loadGeneration) return;
+      final hasMore = page.length > pageSize;
+      emit(
+        state.copyWith(
+          more: hasMore ? page.sublist(0, pageSize) : page,
+          hasMore: hasMore,
+          isLoadingMore: false,
+        ),
+      );
+    } catch (_) {
+      // A failed page leaves what is on screen alone. The customer can ask
+      // again from the same button, and an error over a list they can still
+      // read would only bury it.
+      if (isClosed) return;
+      emit(state.copyWith(isLoadingMore: false));
+    }
+  }
+
+  /// Loads every remaining page before a customer chooses Select all.
+  Future<void> loadAll() async {
+    while (state.hasMore && !state.isLoadingMore && !isClosed) {
+      final before = state.notifications.length;
+      await loadMore();
+      if (state.notifications.length <= before) break;
+    }
+  }
 
   /// Runs loads one after another rather than concurrently.
   ///
   /// The chain survives a failure, so one bad request cannot wedge every later
   /// refresh.
-  Future<void> _enqueue({required bool markRead}) {
-    final run = _pending.then((_) => _load(markRead: markRead));
+  Future<void> _enqueue({bool markAllUnread = false, List<String>? markIds}) {
+    final run = _pending.then(
+      (_) => _load(markAllUnread: markAllUnread, markIds: markIds),
+    );
     _pending = run.then<void>((_) {}, onError: (_, _) {});
     return run;
   }
@@ -215,7 +361,10 @@ class NotificationsCubit extends Cubit<NotificationsState> {
           .subscribe();
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[NotificationsCubit] realtime failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'notifications.realtime_subscribe',
+          error: error,
+        );
       }
     }
   }
@@ -228,22 +377,44 @@ class NotificationsCubit extends Cubit<NotificationsState> {
       SupabaseService.client.removeChannel(channel);
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[NotificationsCubit] realtime close failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'notifications.realtime_close',
+          error: error,
+        );
       }
     }
   }
 
   /// The push switches of the signed-in customer.
+  ///
+  /// [NotificationsState.preferencesRead] is set by both answers, including the
+  /// failed one: a customer who is not signed in has no switches to wait for,
+  /// and the screen must not keep the banner off forever because a read never
+  /// came back.
   Future<void> loadPushState() async {
+    if (!isClosed) {
+      emit(
+        state.copyWith(preferencesRead: false, preferencesLoadFailed: false),
+      );
+    }
     try {
+      // The OS permission can already be granted from the first-launch prompt
+      // or the phone's app settings. Register this device and adopt that grant
+      // before rendering the switch; explicit in-app opt-outs remain respected.
+      await PushService.syncGrantedPermission(_pushRepository);
+      if (isClosed) return;
       final switches = await _pushRepository.preferences();
       if (isClosed) return;
-      emit(state.copyWith(preferences: switches));
+      emit(
+        state.copyWith(
+          preferences: switches,
+          preferencesRead: true,
+          preferencesLoadFailed: false,
+        ),
+      );
     } catch (_) {
-      // A customer who is not signed in has no switches yet. The screen shows
-      // the switches of a fresh account, which is the honest answer.
       if (isClosed) return;
-      emit(state.copyWith(preferences: const NotificationPreferences()));
+      emit(state.copyWith(preferencesRead: true, preferencesLoadFailed: true));
     }
   }
 
@@ -251,10 +422,24 @@ class NotificationsCubit extends Cubit<NotificationsState> {
   ///
   /// Turning it on needs the permission of the system, so it can fail: the
   /// switch then stays where it was.
-  Future<void> setPushEnabled(bool enabled) async {
-    final changed = await _pushSwitch(enabled);
-    if (isClosed) return;
-    emit(state.copyWith(pushEnabled: changed));
+  Future<bool> setPushEnabled(bool enabled) async {
+    try {
+      if (!enabled) {
+        final saved = await _pushRepository.setPreferences(pushEnabled: false);
+        if (isClosed || saved.pushEnabled) return false;
+        emit(state.copyWith(preferences: saved));
+        return true;
+      }
+
+      final enabledOnDevice = await _pushSwitch(true);
+      if (isClosed || !enabledOnDevice) return false;
+      final saved = await _pushRepository.preferences();
+      if (isClosed || !saved.pushEnabled) return false;
+      emit(state.copyWith(preferences: saved));
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Turns the mail channel on or off, and says whether the server kept it.
@@ -302,7 +487,10 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     }
   }
 
-  Future<void> _load({required bool markRead}) async {
+  Future<void> _load({
+    bool markAllUnread = false,
+    List<String>? markIds,
+  }) async {
     final generation = ++_loadGeneration;
     emit(state.copyWith(isLoading: true, clearError: true));
     try {
@@ -314,30 +502,45 @@ class NotificationsCubit extends Cubit<NotificationsState> {
             isLoading: false,
             signedOut: true,
             clearError: true,
+            hasMore: false,
           ),
         );
         return;
       }
-      var notifications = await _repository.listNotifications();
-      if (markRead) {
-        final unread = notifications
-            .where((item) => !item.isRead)
-            .map((item) => item.id)
-            .toList(growable: false);
-        if (unread.isNotEmpty) {
-          await _repository.markRead(unread);
-          if (isClosed || generation != _loadGeneration) return;
-          notifications = await _repository.listNotifications();
+      // One row more than a page, so the screen knows whether to offer the next
+      // one without a second query for a count.
+      var notifications = await _repository.listNotifications(
+        limit: pageSize + 1,
+      );
+      if (markAllUnread) {
+        if (_repository is BulkNotificationsReadRepository) {
+          await (_repository as BulkNotificationsReadRepository).markAllRead();
+        } else {
+          await _markUnreadPages(notifications);
         }
+        if (isClosed || generation != _loadGeneration) return;
+        notifications = await _repository.listNotifications(
+          limit: pageSize + 1,
+        );
+      } else if (markIds != null && markIds.isNotEmpty) {
+        await _repository.markRead(markIds);
+        if (isClosed || generation != _loadGeneration) return;
+        notifications = await _repository.listNotifications(
+          limit: pageSize + 1,
+        );
       }
       if (isClosed) return;
       // A newer load, or a newer identity, already owns the state.
       if (generation != _loadGeneration) return;
+      final hasMore = notifications.length > pageSize;
       emit(
         state.copyWith(
-          notifications: notifications,
+          notifications: hasMore
+              ? notifications.sublist(0, pageSize)
+              : notifications,
           isLoading: false,
           signedOut: false,
+          hasMore: hasMore,
         ),
       );
     } on NotificationSignInRequiredException {
@@ -348,13 +551,33 @@ class NotificationsCubit extends Cubit<NotificationsState> {
           notifications: const [],
           isLoading: false,
           signedOut: true,
+          hasMore: false,
         ),
       );
     } catch (error, stackTrace) {
       if (isClosed) return;
       if (generation != _loadGeneration) return;
-      emit(state.copyWith(isLoading: false, error: error.toString()));
+      emit(
+        state.copyWith(isLoading: false, error: S.couldNotLoadNotifications),
+      );
       addError(error, stackTrace);
+    }
+  }
+
+  Future<void> _markUnreadPages(List<NotificationModel> firstPage) async {
+    var offset = 0;
+    var page = firstPage;
+    var limit = pageSize + 1;
+    while (true) {
+      final unread = [
+        for (final item in page)
+          if (!item.isRead) item.id,
+      ];
+      if (unread.isNotEmpty) await _repository.markRead(unread);
+      if (page.length < limit) return;
+      offset += page.length;
+      limit = 200;
+      page = await _repository.listNotifications(limit: limit, offset: offset);
     }
   }
 

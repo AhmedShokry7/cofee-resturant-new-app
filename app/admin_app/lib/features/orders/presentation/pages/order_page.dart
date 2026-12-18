@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/features/orders/presentation/order_refusal_reasons.dart';
+import 'package:admin_app/features/orders/presentation/order_refund_errors.dart';
 import 'package:admin_app/features/orders/presentation/export/order_excel_exporter.dart';
 import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
 import 'package:admin_app/features/orders/presentation/manager/admin_order_cubit.dart';
@@ -22,6 +23,7 @@ class OrderPage extends StatefulWidget {
     required this.searchController,
     this.cubit,
     this.canManage = true,
+    this.canManageDelivery = false,
   });
 
   static const String routeName = '/orders';
@@ -32,6 +34,7 @@ class OrderPage extends StatefulWidget {
   /// False for a role that may read orders but not move them; the shell passes
   /// the same `orders.status.update` the mutation RPCs demand.
   final bool canManage;
+  final bool canManageDelivery;
 
   @override
   State<OrderPage> createState() => _OrderPageState();
@@ -53,6 +56,15 @@ class _OrderPageState extends State<OrderPage> {
       _cubit.loadStatusRules();
       _cubit.startLiveUpdates();
     }
+    widget.searchController.bind(_onSearch);
+  }
+
+  /// The shell keeps this page alive: when it is shown again it
+  /// receives a fresh widget, so it rebinds the search of the shell
+  /// here instead of on a remount that would refetch everything.
+  @override
+  void didUpdateWidget(OrderPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
     widget.searchController.bind(_onSearch);
   }
 
@@ -91,6 +103,7 @@ class _OrderPageState extends State<OrderPage> {
             statusRules: state.statusRules,
             onSearchChanged: widget.searchController.update,
             onChangeStatus: _changeStatus,
+            onRefundAndCancel: _refundAndCancel,
             onOpen: _openOrder,
             onRefresh: _cubit.refreshLive,
             onExport: _exportOrders,

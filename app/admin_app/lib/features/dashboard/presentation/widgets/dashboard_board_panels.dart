@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/features/dashboard/presentation/manager/admin_dashboard_state.dart';
@@ -92,8 +92,15 @@ class DashboardBoardPanels extends StatelessWidget {
 
   /// صف بلوحة جانبية قد لا تكون: إذا غاب الهدف أو خطوات البداية تأخذ اللوحة
   /// العريضة العرض كله، لأن نصف صفحة فارغ يُقرأ خللًا لا قرارًا.
+  ///
+  /// القرينتان بنفس الطول: الحافة السفلى المشتركة هي التي تقول إنهما
+  /// لوحتان مقترنتان. والفراغات الضخمة التي ظهرت سابقًا لم تكن من
+  /// التوحيد نفسه بل من حدّ نصف الشاشة الأدنى في حالة الفراغ أثناء
+  /// القياس، فتضخّمت البطاقة الفارغة طبيعيًا ثم تمددت أختها لطولها؛
+  /// حالات فراغ اللوحة الآن مدمجة تتمركز في بطاقتها متساوية الطول.
   Widget _row(Widget? narrow, Widget wide) => AdminPanelRow(
     weights: narrow == null ? null : const [53, 100],
+    equalHeights: true,
     children: narrow == null ? [wide] : [narrow, wide],
   );
 }

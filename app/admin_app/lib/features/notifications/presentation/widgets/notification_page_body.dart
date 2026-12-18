@@ -1,20 +1,17 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
-import 'package:admin_app/core/theme/app_color.dart';
-import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_metrics.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_push_health.dart';
 import 'package:admin_app/features/notifications/presentation/widgets/notification_directory.dart';
-import 'package:admin_app/features/notifications/presentation/widgets/notification_email_channel_panel.dart';
+import 'package:admin_app/features/notifications/presentation/widgets/notification_channels_summary.dart';
 import 'package:admin_app/features/notifications/presentation/widgets/notification_metrics_cards.dart';
-import 'package:admin_app/features/notifications/presentation/widgets/notification_push_health_panel.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
 import 'package:admin_app/shared/widgets/admin_read_only_hint.dart';
-import 'package:admin_app/shared/widgets/custom_btn.dart';
+import 'package:admin_app/shared/widgets/admin_create_button.dart';
 
 class NotificationPageBody extends StatelessWidget {
   const NotificationPageBody({
@@ -47,25 +44,19 @@ class NotificationPageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPageFrame(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact =
-              constraints.maxWidth < 840 || constraints.maxHeight < 820;
-          final sections = <Widget>[
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             AdminPageHeader(
               title: S.notifications,
               subtitle: S.notificationsDescription,
               actions: [
                 if (canSend)
-                  CustomBtn(
+                  AdminCreateButton(
                     key: const Key('notification-compose-open'),
-                    text: S.notificationsCompose,
+                    label: S.notificationsCompose,
                     onPressed: onCompose,
-                    leadingIcon: const Icon(AppIcons.add01, size: 18),
-                    height: 42,
-                    borderRadius: AppRadius.pill,
-                    backgroundColor: AppColor.primaryColor,
-                    textColor: AppColor.whiteColor,
                   ),
               ],
               footer: canManage || canSend
@@ -77,38 +68,18 @@ class NotificationPageBody extends StatelessWidget {
             const SizedBox(height: AppSizes.px8),
             NotificationMetricsCards(metrics: metrics),
             const SizedBox(height: AppSizes.px14),
-            NotificationPushHealthPanel(
+            NotificationChannelsSummary(
+              metrics: metrics,
               health: health,
               refreshing: refreshingHealth,
+              canManage: canManage,
               onRecheck: onRecheck,
               onSetup: onSetup,
             ),
             const SizedBox(height: AppSizes.px14),
-            NotificationEmailChannelPanel(metrics: metrics),
-            const SizedBox(height: AppSizes.px14),
-          ];
-          if (compact) {
-            return SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ...sections,
-                  SizedBox(
-                    height: AppDimensions.directoryCanvasHeightXxxl,
-                    child: directory,
-                  ),
-                ],
-              ),
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ...sections,
-              Expanded(child: directory),
-            ],
-          );
-        },
+            directory,
+          ],
+        ),
       ),
     );
   }

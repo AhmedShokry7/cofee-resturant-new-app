@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -32,6 +32,8 @@ class CustomerTable extends StatelessWidget {
 
   static const _checkboxWidth = 52.0;
   static const _actionWidth = 44.0;
+  static const _headerHeight = 38.0;
+  static const _rowHeight = 56.0;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -73,7 +75,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: 38,
+      height: CustomerTable._headerHeight,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: dark ? AppColor.darkSurfaceContainer : AppColor.adminTableHeader,
@@ -150,7 +152,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          height: 56,
+          height: CustomerTable._rowHeight,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             border: Border(

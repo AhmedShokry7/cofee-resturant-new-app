@@ -1,52 +1,68 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:hugeicons/hugeicons.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
-import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/search/presentation/manager/search/search_cubit.dart';
 import 'package:new_coffee/features/search/presentation/views/search_page.dart';
+import 'package:new_coffee/shared/widgets/search_text_field.dart';
 
+/// شريط بحث الرئيسية: النصف السفلي من الكتلة الخضراء العليا، يلي
+/// الترويسة مباشرة بلا فجوة في الصفحة فيبدوان كتلة واحدة.
+///
+/// المربع نفسه هو [SearchTextField] التي في صفحة البحث حرفيًا —
+/// الشكل والزوايا والحشو والتعبئة والأيقونة والهينت والارتفاع —
+/// للقراءة فقط ولمسته تفتح صفحة البحث، حتى لا يختلف شكله في
+/// الرئيسة عنه في الصفحة التي يفتحها ولا يتبدل أي شيء بينهما.
+///
+/// الخلفية النصف الثاني من تدرج الترويسة نفسه: تبدأ من درجته الوسطى
+/// عند أعلى الكتلة وتنتهي عند أفتح درجاته في أسفلها، فتبدو الكتلة
+/// الخضراء كلها تدرجًا واحدًا متواصلًا بلا خط فاصل بين الكتلتين.
 class HomeSearchBar extends StatelessWidget {
   const HomeSearchBar({super.key});
 
+  void _openSearch(BuildContext context) {
+    context.read<SearchCubit>().search('');
+    Navigator.of(context).pushNamed(SearchPage.routeName);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        context.read<SearchCubit>().search('');
-        Navigator.of(context).pushNamed(SearchPage.routeName);
-      },
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: SpacingTokens.lg.w,
-          vertical: SpacingTokens.md.h,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [AppColor.homeHeaderMid, AppColor.homeHeaderEnd],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
         ),
-        decoration: BoxDecoration(
-          color: AppColor.lightGreyColor,
-          borderRadius: BorderRadius.circular(100.r),
+        // أسفل الكتلة الخضراء مستدير كزوايا مربع البحث الذي يعلوه:
+        // آخر الكتلة في الصفحة، فتنتهي بزوايا ناعمة لا حافة حادة.
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(AppRadius.r24),
+          bottomRight: Radius.circular(AppRadius.r24),
         ),
-        child: Row(
-          children: [
-            Icon(
-              HugeIcons.strokeRoundedSearch01,
-              size: 20.w,
-              color: AppColor.greyColor,
+      ),
+      // الحشو السفلي `md` هو نفسه حشو ما فوق المربع في الترويسة:
+      // المسافة فوق المربع وتحته واحدة ومن توكن واحد.
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.none,
+          AppSpacing.lg,
+          AppSpacing.md,
+        ),
+        child: Semantics(
+          button: true,
+          label: S.searchHint,
+          child: ExcludeSemantics(
+            child: SearchTextField(
+              onChanged: (_) {},
+              readOnly: true,
+              enableInteractiveSelection: false,
+              onTap: () => _openSearch(context),
             ),
-            SizedBox(width: SpacingTokens.sm.w),
-            Expanded(
-              child: Text(
-                S.searchHint,
-                style: AppFonts.regular14(context)
-                    .copyWith(color: AppColor.greyColor),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

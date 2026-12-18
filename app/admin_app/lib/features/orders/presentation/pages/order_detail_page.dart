@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -18,6 +18,7 @@ class OrderDetailsPage extends StatefulWidget {
     this.cubit,
     this.navigationOrders = const [],
     this.canManage = true,
+    this.canManageDelivery = false,
   });
 
   final AdminOrder order;
@@ -26,6 +27,7 @@ class OrderDetailsPage extends StatefulWidget {
 
   /// False for a role that may read orders but not change them.
   final bool canManage;
+  final bool canManageDelivery;
 
   @override
   State<OrderDetailsPage> createState() => _OrderDetailsPageState();
@@ -97,9 +99,9 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                 Expanded(
                   child: SingleChildScrollView(
                     padding: EdgeInsets.symmetric(
-                      horizontal: narrow
-                          ? AppDimensions.pageFrameGutterNarrow
-                          : AppDimensions.pageFrameGutterWide,
+                      horizontal: AppDimensions.pageHorizontalInset(
+                        MediaQuery.sizeOf(context).width,
+                      ),
                       vertical: narrow
                           ? AppDimensions.pageFrameInnerTopNarrow
                           : AppDimensions.pageFrameInnerTopWide,
@@ -112,10 +114,25 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                         ),
                         child: OrderDetailBody(
                           controller: _controller,
+                          canManageDelivery: widget.canManageDelivery,
                           navigationOrders: widget.navigationOrders,
                           onSelectOrder: _selectOrder,
                           onStatusChanged: (value) =>
-                              changeOrderStatus(context, _controller, value),
+                              value == 'cancelled' &&
+                                  order.paymentStatus == 'paid' &&
+                                  order.refundMethod != null
+                              ? refundAndCancelOrder(
+                                  context,
+                                  _controller,
+                                  order.refundMethod!,
+                                )
+                              : changeOrderStatus(context, _controller, value),
+                          onRefundAndCancel: () => refundAndCancelOrder(
+                            context,
+                            _controller,
+                            order.refundMethod!,
+                          ),
+                          onPartialRefund: () => partialRefundOrder(context, _controller),
                           onRemoveItem: (itemId) =>
                               removeOrderLine(context, _controller, itemId),
                           onAddProduct: () =>

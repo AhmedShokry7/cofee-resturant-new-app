@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/shared/widgets/drawn_underline_text.dart';
 
 class AuthSwitchPrompt extends StatelessWidget {
   const AuthSwitchPrompt({
@@ -23,15 +25,30 @@ class AuthSwitchPrompt extends StatelessWidget {
       children: [
         Text(
           question,
-          style: AppFonts.regular14(context).copyWith(color: AppColor.blackColor),
+          style: AppFonts.regular14(context)
+              .copyWith(color: AppColor.blackColor),
         ),
-        GestureDetector(
-          onTap: onTap,
-          child: Text(
-            actionText,
-            style: AppFonts.medium14(context).copyWith(
-              color: AppColor.primaryColor,
-              decoration: TextDecoration.underline,
+        // The underlined word is the whole link, so it is the whole target:
+        // a bare gesture over 14px of text is easy to miss and says nothing to
+        // a screen reader, which hears two sentences with no action in them.
+        Semantics(
+          link: true,
+          label: '$question $actionText',
+          child: Material(
+            color: AppColor.transparent,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSizes.px8,
+                ),
+                child: DrawnUnderlineText(
+                  text: actionText,
+                  style: AppFonts.medium14(context)
+                      .copyWith(color: AppColor.primaryColor),
+                ),
+              ),
             ),
           ),
         ),

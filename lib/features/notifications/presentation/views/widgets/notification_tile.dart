@@ -1,82 +1,162 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
+/// One message of the list: what it says, how strongly it reads, where it goes.
+///
+/// The row decides nothing by itself - [onTap] comes from the page, which asks
+/// the cubit for the destination and marks the row seen.
+///
+/// An unread row uses a quiet brand tint and a narrow edge marker. The heading,
+/// message and time have separate visual weight so the list scans quickly.
 class NotificationTile extends StatelessWidget {
   const NotificationTile({
     super.key,
     required this.notification,
     this.isRead = true,
+    this.isSelected = false,
     this.onTap,
+    this.onLongPress,
   });
 
   final NotificationModel notification;
   final bool isRead;
+  final bool isSelected;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16.r),
-      child: Container(
-        margin: EdgeInsets.only(bottom: SpacingTokens.md.h),
-        padding: EdgeInsets.all(SpacingTokens.md.w),
-        decoration: BoxDecoration(
-          color: AppColor.whiteColor,
-          borderRadius: BorderRadius.circular(16.r),
-          border: Border.all(color: AppColor.borderColor),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _Lead(notification: notification),
-            SizedBox(width: SpacingTokens.md.w),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          notification.title,
-                          style: AppFonts.semiBold16(context),
-                        ),
+    final corner = BorderRadius.circular(AppRadius.r16);
+    return Padding(
+      padding: EdgeInsetsDirectional.only(bottom: AppSpacing.md),
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        child: Material(
+          color: isSelected || !isRead
+              ? AppColor.primarySoft
+              : AppColor.cardSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: corner,
+            side: BorderSide(
+              color: isSelected ? AppColor.primaryRing : AppColor.borderColor,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            borderRadius: corner,
+            child: Stack(
+              children: [
+                if (!isRead && !isSelected)
+                  PositionedDirectional(
+                    start: 0,
+                    top: 12,
+                    bottom: 12,
+                    child: Container(
+                      width: AppSizes.px3,
+                      decoration: BoxDecoration(
+                        color: AppColor.primaryColor,
+                        borderRadius: BorderRadius.circular(AppRadius.r4),
                       ),
-                      if (!isRead)
-                        Container(
-                          height: 10.w,
-                          width: 10.w,
-                          margin: EdgeInsets.only(left: SpacingTokens.xs.w),
-                          decoration: BoxDecoration(
-                            color: AppColor.primaryColor,
-                            shape: BoxShape.circle,
-                          ),
+                    ),
+                  ),
+                Padding(
+                  padding: EdgeInsets.all(AppSpacing.md),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _Lead(notification: notification),
+                      SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    notification.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppFonts.semiBold16(context)
+                                        .copyWith(
+                                          fontWeight: isRead
+                                              ? AppFontWeights.semiBold
+                                              : AppFontWeights.bold,
+                                        ),
+                                  ),
+                                ),
+                                if (!isRead)
+                                  Container(
+                                    height: AppSizes.px8,
+                                    width: AppSizes.px8,
+                                    margin: EdgeInsetsDirectional.only(
+                                      start: AppSpacing.xs,
+                                      top: AppSpacing.xs,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColor.primaryColor,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                if (isSelected)
+                                  Icon(
+                                    AppIcons.checkmarkCircle,
+                                    color: AppColor.primaryColor,
+                                    size: AppSizes.px20,
+                                  ),
+                              ],
+                            ),
+                            SizedBox(height: AppSpacing.xs),
+                            Text(
+                              notification.body,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppFonts.regular14(context)
+                                  .copyWith(color: AppColor.greyColor),
+                            ),
+                            SizedBox(height: AppSpacing.sm),
+                            Row(
+                              children: [
+                                Icon(
+                                  AppIcons.calendar,
+                                  size: AppSizes.px14,
+                                  color: AppColor.greyColor,
+                                ),
+                                SizedBox(width: AppSpacing.xs),
+                                Text(
+                                  notification.time,
+                                  style: AppFonts.regular12(context)
+                                      .copyWith(color: AppColor.greyColor),
+                                ),
+                                const Spacer(),
+                                if (!isRead)
+                                  Text(
+                                    S.newBadge,
+                                    style: AppFonts.semiBold12(context)
+                                        .copyWith(color: AppColor.primaryColor),
+                                  ),
+                              ],
+                            ),
+                          ],
                         ),
-                      SizedBox(width: SpacingTokens.sm.w),
-                      Text(
-                        notification.time,
-                        style: AppFonts.regular12(context)
-                            .copyWith(color: AppColor.greyColor),
                       ),
                     ],
                   ),
-                  SizedBox(height: 4.h),
-                  Text(
-                    notification.body,
-                    style: AppFonts.regular14(context)
-                        .copyWith(color: AppColor.greyColor),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -97,18 +177,18 @@ class _Lead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = notification.imageUrl;
-    final size = 44.w;
+    final size = AppSizes.px48;
     if (image == null) {
       return Container(
         height: size,
         width: size,
         decoration: BoxDecoration(
           color: AppColor.primaryColor.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12.r),
+          borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
         ),
         child: Icon(
           notification.icon,
-          size: 22.w,
+          size: AppSizes.px22,
           color: AppColor.primaryColor,
         ),
       );
@@ -119,8 +199,8 @@ class _Lead extends StatelessWidget {
       width: size,
       height: size,
       fit: BoxFit.cover,
-      borderRadius: BorderRadius.circular(12.r),
-      iconSize: 20.w,
+      borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+      iconSize: AppSizes.px20,
     );
   }
 }

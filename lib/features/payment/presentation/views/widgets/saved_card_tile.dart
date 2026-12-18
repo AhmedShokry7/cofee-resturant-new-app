@@ -1,12 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/payment/data/model/saved_card_model.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 class SavedCardTile extends StatelessWidget {
   const SavedCardTile({
@@ -19,88 +18,134 @@ class SavedCardTile extends StatelessWidget {
   final SavedCardModel card;
   final VoidCallback onDelete;
 
-  /// Makes this card the customer's preferred one. Omitted on the checkout
-  /// picker, which shows the same rows without offering to change the default.
+  /// Makes this card the customer's preferred one.
+  ///
+  /// Null means this row cannot set a preference - the actions available on a
+  /// card are then only its own.
   final VoidCallback? onSetDefault;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: EdgeInsets.only(bottom: SpacingTokens.md.h),
-      padding: EdgeInsets.all(SpacingTokens.md.w),
+      margin: EdgeInsets.only(bottom: AppSpacing.md),
+      padding: EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColor.whiteColor,
-        borderRadius: BorderRadius.circular(16.r),
+        color: AppColor.cardSurface,
+        borderRadius: BorderRadius.circular(AppRadius.r16),
         border: Border.all(
           color: card.isDefault ? AppColor.primaryColor : AppColor.borderColor,
-          width: card.isDefault ? 1.5 : 1,
+          width: card.isDefault
+              ? AppDimensions.fieldBorderWidthActive
+              : AppDimensions.fieldBorderWidth,
         ),
       ),
       child: Row(
         children: [
           Container(
-            height: 44.w,
-            width: 44.w,
+            height: AppSizes.px44,
+            width: AppSizes.px44,
             decoration: BoxDecoration(
               color: AppColor.primaryColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12.r),
+              borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
             ),
             child: Icon(
-              HugeIcons.strokeRoundedCreditCard,
+              AppIcons.creditCard,
               color: AppColor.primaryColor,
-              size: 22.w,
+              size: AppSizes.px22,
             ),
           ),
-          SizedBox(width: SpacingTokens.md.w),
+          SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Text(
-                      card.brand.label.isEmpty
-                          ? S.cardBrandFallback
-                          : card.brand.label,
-                      style: AppFonts.semiBold16(context),
+                    // The brand line is the one that can be long: a card name
+                    // and the default badge have to share whatever the two
+                    // trailing actions leave, so the name gives way rather than
+                    // pushing the badge off the tile.
+                    Flexible(
+                      child: Text(
+                        card.displayBrand,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppFonts.semiBold16(context),
+                      ),
                     ),
                     if (card.isDefault) ...[
-                      SizedBox(width: SpacingTokens.xs.w),
+                      SizedBox(width: AppSpacing.xs),
                       _DefaultBadge(),
                     ],
                   ],
                 ),
-                SizedBox(height: 4.h),
+                SizedBox(height: AppSpacing.xs),
                 Text(
-                  "**** **** **** ${card.last4}",
+                  card.maskedNumber,
                   style: AppFonts.regular14(context)
                       .copyWith(color: AppColor.greyColor),
                 ),
               ],
             ),
           ),
-          SizedBox(width: SpacingTokens.sm.w),
+          SizedBox(width: AppSpacing.sm),
           Text(card.expiry, style: AppFonts.medium14(context)),
-          SizedBox(width: SpacingTokens.md.w),
+          // Every card carries both actions it can answer to. The version here
+          // drew one OR the other, so the default card could not be deleted and
+          // a second card could not become the default without deleting the
+          // first - the two buttons were mutually exclusive by accident.
           if (onSetDefault != null && !card.isDefault)
-            GestureDetector(
-              onTap: onSetDefault,
-              child: Icon(
-                HugeIcons.strokeRoundedStar,
-                size: 20.w,
-                color: AppColor.greyColor,
-              ),
-            )
-          else
-            GestureDetector(
-              onTap: onDelete,
-              child: Icon(
-                HugeIcons.strokeRoundedDelete02,
-                size: 22.w,
-                color: AppColor.greyColor,
-              ),
+            _TrailingAction(
+              icon: AppIcons.star,
+              label: S.setDefaultCard,
+              onTap: onSetDefault!,
             ),
+          _TrailingAction(
+            icon: AppIcons.delete,
+            label: S.delete,
+            onTap: onDelete,
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// The one icon at the end of a saved card: make it the default, or delete it.
+///
+/// Both actions are the same control with a different glyph, and a bare icon is
+/// too small a target for a thumb, so the padding is part of the tappable box
+/// rather than a gap next to it.
+class _TrailingAction extends StatelessWidget {
+  const _TrailingAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: AppColor.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.hardEdge,
+        child: InkWell(
+          onTap: onTap,
+          // The box is the target: a glyph of twenty inside a square of the
+          // accessibility floor, so the last tap on the row is a thumb-sized
+          // one and not the icon's own outline.
+          child: SizedBox.square(
+            dimension: AppDimensions.tapTargetMin,
+            child: Icon(icon, size: AppSizes.px20, color: AppColor.greyColor),
+          ),
+        ),
       ),
     );
   }
@@ -110,16 +155,18 @@ class _DefaultBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSizes.px6,
+        vertical: AppSpacing.xxs,
+      ),
       decoration: BoxDecoration(
         color: AppColor.primaryColor.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20.r),
+        borderRadius: BorderRadius.circular(AppRadius.r20),
       ),
       child: Text(
         S.defaultCardBadge,
-        style: AppFonts.medium12(context).copyWith(
-          color: AppColor.primaryColor,
-        ),
+        style: AppFonts.medium12(context)
+            .copyWith(color: AppColor.primaryColor),
       ),
     );
   }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -438,6 +438,9 @@ class _KitchenItemRow extends StatelessWidget {
                         Expanded(
                           child: Text(
                             note,
+                            textAlign: TextAlign.start,
+                            textDirection: Directionality.of(context),
+                            softWrap: true,
                             style: TextStyle(
                               color: adminFlagForeground(
                                 theme,
@@ -513,7 +516,7 @@ class _ItemCheck extends StatelessWidget {
       height: AppSizes.px24,
       child: Center(
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: AppMotion.fast,
           width: 21,
           height: 21,
           alignment: Alignment.center,
@@ -603,6 +606,9 @@ class _CustomerNote extends StatelessWidget {
                 ),
                 Text(
                   note,
+                  textAlign: TextAlign.start,
+                  textDirection: Directionality.of(context),
+                  softWrap: true,
                   style: TextStyle(
                     color: foreground,
                     fontSize: AppFontSizes.size9_5,

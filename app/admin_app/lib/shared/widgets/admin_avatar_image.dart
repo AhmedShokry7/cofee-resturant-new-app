@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
@@ -78,6 +78,8 @@ class AdminAvatarImage extends StatelessWidget {
             ? CachedNetworkImage(
                 imageUrl: url!.trim(),
                 fit: BoxFit.fill,
+                memCacheWidth: 128,
+                memCacheHeight: 128,
                 placeholder: (_, _) => placeholder,
                 errorWidget: (_, _, _) => placeholder,
               )

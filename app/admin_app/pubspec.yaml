@@ -12,32 +12,26 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-
   flutter_screenutil: ^5.9.3
   shared_preferences: ^2.5.6
+  flutter_secure_storage: ^10.3.4
+  path_provider_windows: ^2.3.0
   supabase_flutter: ^2.10.0
+  app_links: ^7.2.2
+  url_launcher: ^6.3.1
   flutter_bloc: ^9.1.1
-  # الحالات والأحداث في فيتشر Auth تقارن بالقيمة (sealed + Equatable)،
-  # وده يمنع إعادة بناء الواجهة لما الحالة تفضل زي ما هي.
   equatable: ^2.0.7
   hugeicons: ^0.0.11
   flutter_svg: ^2.3.0
-  # The pictures of the catalogue come from the database and are shown again
-  # and again, so they are cached on the device instead of being fetched
-  # every time a card is drawn.
   cached_network_image: ^4.0.4
-  # The admin picks the pictures of a product from the device. The customer
-  # application already uses this picker, so the platform is proven.
   image_picker: ^1.2.4
-  # The editor of a picture crops and rotates the real file, not only the
-  # preview. The processing runs in Dart, so it works on the web too.
   image: ^4.12.0
-  # The editor reads the file of a picture to cut it. The package is already in
-  # the tree of the Supabase client, so it costs nothing extra.
+  webview_windows: ^0.4.0
   http: ^1.6.0
   flutter_quill: ^11.6.0
   file_picker: ^13.1.0
   archive: ^4.0.7
+  crypto: ^3.0.8
   xml: ^7.0.1
   syncfusion_flutter_xlsio: ^35.1.42
   universal_html: ^2.3.0
@@ -45,22 +39,29 @@ dependencies:
   geolocator: ^14.0.1
   latlong2: ^0.10.1
   fl_chart: ^0.69.0
-  # الطباعة كانت تعمل في المتصفح فقط لأن المستند كان HTML داخل إطار مخفي.
-  # هذان الحزمتان ترسمان المستند PDFًا وتسلمانه لنافذة طباعة النظام على
-  # ويندوز وماك ولينكس، وللمعاينة على أندرويد وiOS، وللطباعة على الويب،
-  # فالمسار واحد على كل جهاز بلا أي إطار مخفي أو js-interop.
   printing: ^5.14.0
   pdf: ^3.13.1
+  web: ^1.1.0
+  material_ui: ^1.11.0
+  cupertino_ui: ^1.1.4
+  flutter_colorpicker: ^1.1.0
+  github: ^9.4.0
+  flutter_treeview: ^1.0.7+1
+  flutter_image_compress: ^2.5.1
+  # Centralized, design-driven loading skeletons derived from real production
+  # layouts. See docs/skeletonizer-migration/IMPLEMENTATION_TRACKER.md.
+  skeletonizer: ^3.0.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  integration_test:
+    sdk: flutter
   flutter_lints: ^6.0.0
-
-  # A generator run from the command line (`dart run flutter_launcher_icons`,
-  # configured by flutter_launcher_icons.yaml) that writes the launcher icons.
-  # Nothing in `lib/` imports it, so it stays out of the shipped set.
   flutter_launcher_icons: ^0.14.4
+  # أداة تطوير فقط: ماسح AST لبوابة رموز التصميم
+  # (test/design_token_ast_scan_test.dart) — لا يدخل حزمة الإنتاج.
+  analyzer: ^14.0.0
 
 flutter:
   uses-material-design: true
@@ -80,4 +81,34 @@ flutter:
         - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
           weight: 600
         - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/Cairo-Variable.ttf
+          weight: 700
+    - family: Tajawal
+      fonts:
+        - asset: assets/fonts/Tajawal-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Tajawal-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Tajawal-Bold.ttf
+          weight: 700
+    - family: Alexandria
+      fonts:
+        - asset: assets/fonts/Alexandria-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/Alexandria-Variable.ttf
+          weight: 700
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Poppins-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Poppins-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Poppins-Bold.ttf
           weight: 700

@@ -45,8 +45,9 @@ comment on table identity.roles is
 
 create table if not exists identity.permissions (
   id          uuid primary key default extensions.gen_random_uuid(),
-  code        text not null unique check (code ~ '^[a-z_]+\.[a-z_]+$'),
+  code        text not null unique check (code ~ '^[a-z_]+(\.[a-z_]+)+$'),
   name_ar     text not null,
+  name_en     text,
   description text
 );
 

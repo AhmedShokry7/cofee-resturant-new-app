@@ -1,10 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
@@ -13,10 +11,13 @@ import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.da
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_image.dart';
-import 'package:new_coffee/shared/widgets/discount_badge.dart';
 import 'package:new_coffee/shared/widgets/animated_add_to_cart_button.dart';
+import 'package:new_coffee/shared/widgets/cart_animation.dart';
+import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
 import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/app_back_button.dart';
 
 class BundleDetailsPage extends StatelessWidget {
   const BundleDetailsPage({super.key, required this.bundle});
@@ -27,6 +28,7 @@ class BundleDetailsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final animationAnchor = CartAnimationAnchor();
     return BlocProvider(
       create: (context) => BundleDetailsCubit(
         repository: context.read<CatalogRepository>(),
@@ -40,18 +42,26 @@ class BundleDetailsPage extends StatelessWidget {
           listener: (context, state) =>
               context.read<BundleDetailsCubit>().setBranch(state.selected?.id),
           child: Scaffold(
-            appBar: AppBar(title: Text(bundle.title)),
-            body: const _BundleDetailsBody(),
+            appBar: AppBar(
+              leading: const AppBackButton(),
+              title: Text(bundle.title),
+            ),
+            body: _BundleDetailsBody(animationAnchor: animationAnchor),
             bottomNavigationBar: Container(
-              padding: EdgeInsets.all(SpacingTokens.lg.w),
-              decoration: const BoxDecoration(
-                color: AppColor.whiteColor,
+              padding: EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                color: AppColor.cardSurface,
                 border: Border(top: BorderSide(color: AppColor.borderColor)),
               ),
               child: BlocBuilder<BundleDetailsCubit, BundleDetailsState>(
                 builder: (context, state) => AnimatedAddToCartButton(
                   label: S.addBundleToCart,
                   enabled: state.products.isNotEmpty,
+                  animationAnchor: animationAnchor,
+                  additionSpec: CartAdditionSpec.bundle(
+                    getCart: () => context.read<CartCubit>(),
+                    bundleId: bundle.id,
+                  ),
                   onAdd: () async => _addBundle(context),
                 ),
               ),
@@ -82,7 +92,7 @@ class BundleDetailsPage extends StatelessWidget {
       bundleId: bundle.id,
       title: bundle.title,
       image: _cartImage(cubit.state.products),
-      price: bundle.price,
+      price: cubit.effectivePriceFor(),
       components: components,
       quantity: 1,
     );
@@ -105,7 +115,9 @@ class BundleDetailsPage extends StatelessWidget {
 }
 
 class _BundleDetailsBody extends StatelessWidget {
-  const _BundleDetailsBody();
+  const _BundleDetailsBody({required this.animationAnchor});
+
+  final CartAnimationAnchor animationAnchor;
 
   @override
   Widget build(BuildContext context) {
@@ -119,84 +131,65 @@ class _BundleDetailsBody extends StatelessWidget {
         }
 
         final cubit = context.read<BundleDetailsCubit>();
-        final imageProduct = state.products.isEmpty
-            ? null
-            : state.products.first;
+        final original = cubit.originalTotalFor();
+        final bundlePrice = cubit.effectivePriceFor();
+        final savings = cubit.savingsFor();
+        final quantityById = {
+          for (final component in state.bundle.components)
+            component.productId: component.quantity,
+        };
         return ListView(
-          padding: EdgeInsets.fromLTRB(
-            SpacingTokens.lg.w,
-            SpacingTokens.md.h,
-            SpacingTokens.lg.w,
-            SpacingTokens.lg.w,
-          ),
+          padding: AppLayout.pageBody,
           children: [
-            if (imageProduct != null)
-              Center(
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(16.r),
-                      child: SizedBox(
-                        height: 200.h,
-                        width: double.infinity,
-                        child: ProductImageView(product: imageProduct),
-                      ),
-                    ),
-                    if (cubit.originalTotalFor() > state.bundle.price)
-                      PositionedDirectional(
-                        top: -12,
-                        end: 8,
-                        child: DiscountBadge(
-                          percent:
-                              (((cubit.originalTotalFor() -
-                                              state.bundle.price) /
-                                          cubit.originalTotalFor()) *
-                                      100)
-                                  .round(),
-                          size: 52,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            SizedBox(height: SpacingTokens.lg.h),
-            Text(state.bundle.title, style: AppFonts.semiBold20(context)),
-            SizedBox(height: 4.h),
-            Text(
-              state.bundle.subtitle,
-              style: AppFonts.regular14(context)
-                  .copyWith(color: AppColor.greyColor),
-            ),
-            SizedBox(height: SpacingTokens.lg.h),
+            // بيانات الباقة كلها مكان صورة الغلاف: العنوان والوصف
+            // وعدد المنتجات والدورية والتجديد والصلاحية إن وُجدت.
+            _BundleDataCard(bundle: state.bundle),
+            SizedBox(height: AppSpacing.lg),
             Text(S.whatsInside, style: AppFonts.semiBold16(context)),
-            SizedBox(height: SpacingTokens.sm.h),
-            for (final product in state.products)
+            SizedBox(height: AppSpacing.sm),
+            for (final (index, product) in state.products.indexed)
               Container(
-                margin: EdgeInsets.only(bottom: SpacingTokens.sm.h),
-                padding: EdgeInsets.all(SpacingTokens.sm.w),
+                margin: EdgeInsets.only(bottom: AppSpacing.sm),
+                padding: EdgeInsets.all(AppSpacing.sm),
                 decoration: BoxDecoration(
-                  color: AppColor.whiteColor,
-                  borderRadius: BorderRadius.circular(12.r),
+                  color: AppColor.cardSurface,
+                  borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
                   border: Border.all(color: AppColor.borderColor),
                 ),
                 child: Row(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(8.r),
+                      borderRadius: BorderRadius.circular(AppRadius.r8),
                       child: SizedBox(
-                        height: 48.w,
-                        width: 48.w,
-                        child: ProductImageView(product: product),
+                        height: AppSpacing.xxxl,
+                        width: AppSpacing.xxxl,
+                        child: index == 0
+                            ? animationAnchor.wrap(
+                                ProductImageView(product: product),
+                              )
+                            : ProductImageView(product: product),
                       ),
                     ),
-                    SizedBox(width: SpacingTokens.sm.w),
+                    SizedBox(width: AppSpacing.sm),
                     Expanded(
-                      child: Text(
-                        product.name,
-                        style: AppFonts.medium14(context),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            product.name,
+                            style: AppFonts.medium14(context),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          SizedBox(height: AppSpacing.xxs),
+                          // كمية هذا المنتج في الباقة واضحة تحت اسمه:
+                          // «الكمية: ×2» حتى يعرف العميل كم حبة سيأخذ.
+                          Text(
+                            '${S.quantity}: ×${quantityById[product.id] ?? 1}',
+                            style: AppFonts.regular12(context)
+                                .copyWith(color: AppColor.greyColor),
+                          ),
+                        ],
                       ),
                     ),
                     PriceLabel(
@@ -209,27 +202,132 @@ class _BundleDetailsBody extends StatelessWidget {
                   ],
                 ),
               ),
-            SizedBox(height: SpacingTokens.md.h),
-            _PriceRow(
-              label: S.originalTotal,
-              amount: cubit.originalTotalFor(),
-              struck: true,
-            ),
-            SizedBox(height: SpacingTokens.xs.h),
+            SizedBox(height: AppSpacing.md),
+            // The before/after rows only mean something when the bundle really
+            // costs less than buying its products apart.
+            if (original > bundlePrice) ...[
+              _PriceRow(label: S.originalTotal, amount: original, struck: true),
+              SizedBox(height: AppSpacing.xs),
+            ],
             _PriceRow(
               label: S.bundlePrice,
-              amount: state.bundle.price,
+              amount: bundlePrice,
               highlighted: true,
             ),
-            SizedBox(height: SpacingTokens.xs.h),
-            _PriceRow(
-              label: S.youSave,
-              amount: cubit.savingsFor(),
-              highlighted: true,
-            ),
+            if (savings > 0) ...[
+              SizedBox(height: AppSpacing.xs),
+              _PriceRow(label: S.youSave, amount: savings, highlighted: true),
+            ],
           ],
         );
       },
+    );
+  }
+}
+
+/// بطاقة بيانات الباقة الكاملة في أعلى التفاصيل مكان صورة الغلاف:
+/// العنوان والوصف، وعدد المنتجات المختلفة ونافذة الصلاحية عند توفرها.
+class _BundleDataCard extends StatelessWidget {
+  const _BundleDataCard({required this.bundle});
+
+  final BundleModel bundle;
+
+  @override
+  Widget build(BuildContext context) {
+    final itemsCount = bundle.components.length;
+    return Container(
+      padding: EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColor.cardSurface,
+        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+        border: Border.all(color: AppColor.borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(bundle.title, style: AppFonts.semiBold20(context)),
+          if (bundle.subtitle.trim().isNotEmpty) ...[
+            SizedBox(height: AppSpacing.xs),
+            Text(
+              bundle.subtitle,
+              style: AppFonts.regular14(context)
+                  .copyWith(color: AppColor.greyColor),
+            ),
+          ],
+          if (itemsCount > 0) ...[
+            SizedBox(height: AppSpacing.md),
+            _DataRow(
+              label: S.productsCount,
+              value: Formatters.productsCountLabel(itemsCount),
+              highlighted: true,
+            ),
+          ],
+          if (bundle.startsAt != null) ...[
+            SizedBox(height: AppSpacing.xs),
+            _DataRow(
+              label: S.validFrom,
+              value: Formatters.date(bundle.startsAt!),
+            ),
+          ],
+          if (bundle.endsAt != null) ...[
+            SizedBox(height: AppSpacing.xs),
+            _DataRow(
+              label: S.validUntil,
+              value: Formatters.date(bundle.endsAt!),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DataRow extends StatelessWidget {
+  const _DataRow({
+    required this.label,
+    required this.value,
+    this.highlighted = false,
+  });
+
+  final String label;
+  final String value;
+
+  /// القيمة البارزة (الدورية وعدد المنتجات) بخط أكبر ولون العلامة
+  /// حتى تُقرأ المعلومة الأساسية في البطاقة من أول نظرة.
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(
+          child: Text(
+            label,
+            style: AppFonts.regular14(context)
+                .copyWith(color: AppColor.greyColor),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        SizedBox(width: AppSpacing.sm),
+        Flexible(
+          child: Text(
+            value,
+            style:
+                (highlighted
+                        ? AppFonts.semiBold16(context)
+                        : AppFonts.semiBold14(context))
+                    .copyWith(
+                      color: highlighted
+                          ? AppColor.primaryColor
+                          : AppColor.textPrimary,
+                    ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 }

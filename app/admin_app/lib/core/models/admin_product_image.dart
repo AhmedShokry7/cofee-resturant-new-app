@@ -1,7 +1,8 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'package:admin_app/core/image_compression/image_compression_service.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 
 /// The biggest picture file the bucket of the catalogue accepts.
@@ -30,10 +31,15 @@ class ProductImageSource {
   const ProductImageSource.link(this.url)
     : bytes = null,
       fileName = null,
-      contentType = null;
+      contentType = null,
+      compression = null;
 
-  const ProductImageSource.file(this.bytes, this.fileName, this.contentType)
-    : url = null;
+  const ProductImageSource.file(
+    this.bytes,
+    this.fileName,
+    this.contentType, {
+    this.compression,
+  }) : url = null;
 
   /// The picture that is already hosted somewhere.
   final String? url;
@@ -42,6 +48,11 @@ class ProductImageSource {
   final Uint8List? bytes;
   final String? fileName;
   final String? contentType;
+
+  /// What the centralized pipeline did to [bytes] (sizes, savings,
+  /// dimensions), for admin-facing feedback. Null for links and for
+  /// sources constructed outside the picker (tests, editor previews).
+  final ImageCompressionResult? compression;
 
   bool get isLink => url != null;
 }

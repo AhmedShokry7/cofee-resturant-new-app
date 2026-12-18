@@ -1,7 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_quill/quill_delta.dart';
 
@@ -20,6 +19,7 @@ import 'package:admin_app/features/catalog/data/category_excel_mapper.dart';
 import 'package:admin_app/features/catalog/data/product_excel_mapper.dart';
 import 'package:admin_app/features/catalog/presentation/manager/admin_product_cubit.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
+import 'package:admin_app/shared/widgets/currency_input_row.dart';
 import 'package:admin_app/shared/widgets/discount_pill.dart';
 
 /// The unit the admin picks for the preparation time.
@@ -550,10 +550,8 @@ class _ProductDataDialogState extends State<ProductDataDialog> {
     );
     return Localizations(
       locale: locale,
-      delegates: const <LocalizationsDelegate<dynamic>>[
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+      delegates: <LocalizationsDelegate<dynamic>>[
+        ...GlobalMaterialLocalizations.delegates,
         FlutterQuillLocalizations.delegate,
       ],
       child: dialog,
@@ -586,28 +584,56 @@ class _ProductDataDialogState extends State<ProductDataDialog> {
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-      child: TextField(
-        controller: controller,
-        maxLines: lines,
-        minLines: lines > 1 ? lines : null,
-        textDirection: textDirection,
-        keyboardType: number
-            ? const TextInputType.numberWithOptions(decimal: true)
-            : TextInputType.text,
-        onChanged: onChanged,
-        style: Theme.of(context).textTheme.bodyMedium,
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: AppColor.greyColor),
-          suffixIcon: currency ? const CurrencyIcon(size: 15) : null,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.md,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-          ),
+      child: currency
+          ? CurrencyInputRow(
+              child: _buildTextField(
+                controller,
+                label,
+                number,
+                lines,
+                onChanged,
+                textDirection,
+              ),
+            )
+          : _buildTextField(
+              controller,
+              label,
+              number,
+              lines,
+              onChanged,
+              textDirection,
+            ),
+    );
+  }
+
+  TextField _buildTextField(
+    TextEditingController controller,
+    String label,
+    bool number,
+    int lines,
+    ValueChanged<String>? onChanged,
+    TextDirection? textDirection,
+  ) {
+    return TextField(
+      controller: controller,
+      maxLines: lines,
+      minLines: lines > 1 ? lines : null,
+      textDirection: textDirection,
+      keyboardType: number
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : TextInputType.text,
+      onChanged: onChanged,
+      style: Theme.of(context).textTheme.bodyMedium,
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: AppColor.greyColor),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.md,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
       ),
     );
@@ -679,12 +705,31 @@ class _ProductDataDialogState extends State<ProductDataDialog> {
     String label, {
     ValueChanged<String>? onChanged,
   }) {
+    Future<void> pickDate() async {
+      FocusScope.of(context).unfocus();
+      final initial =
+          DateTime.tryParse(controller.text.trim()) ?? DateTime.now();
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: initial,
+        firstDate: DateTime(2000),
+        lastDate: DateTime(2100),
+      );
+      if (picked == null || !mounted) return;
+      controller.text =
+          '${picked.year.toString().padLeft(4, '0')}-'
+          '${picked.month.toString().padLeft(2, '0')}-'
+          '${picked.day.toString().padLeft(2, '0')}';
+      onChanged?.call(controller.text);
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       child: TextField(
         controller: controller,
         keyboardType: TextInputType.datetime,
         onChanged: onChanged,
+        onTap: pickDate,
         style: Theme.of(context).textTheme.bodyMedium,
         decoration: InputDecoration(
           labelText: label,
@@ -692,22 +737,7 @@ class _ProductDataDialogState extends State<ProductDataDialog> {
           suffixIcon: IconButton(
             tooltip: S.date,
             icon: const Icon(AppIcons.calendar01, size: 18),
-            onPressed: () async {
-              final initial =
-                  DateTime.tryParse(controller.text.trim()) ?? DateTime.now();
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: initial,
-                firstDate: DateTime(2000),
-                lastDate: DateTime(2100),
-              );
-              if (picked == null) return;
-              controller.text =
-                  '${picked.year.toString().padLeft(4, '0')}-'
-                  '${picked.month.toString().padLeft(2, '0')}-'
-                  '${picked.day.toString().padLeft(2, '0')}';
-              onChanged?.call(controller.text);
-            },
+            onPressed: pickDate,
           ),
           labelStyle: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: AppColor.greyColor),

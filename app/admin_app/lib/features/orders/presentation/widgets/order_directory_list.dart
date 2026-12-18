@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
@@ -22,15 +22,18 @@ class OrderDirectoryList extends StatelessWidget {
     required this.page,
     required this.onPageChanged,
     required this.onChangeStatus,
+    this.onRefundAndCancel,
     required this.onOpen,
     this.canManage = true,
     this.statusRules,
+    this.shrinkWrap = false,
   });
 
   final List<AdminOrder> orders;
   final int page;
   final ValueChanged<int> onPageChanged;
   final void Function(AdminOrder order, String status) onChangeStatus;
+  final ValueChanged<AdminOrder>? onRefundAndCancel;
   final ValueChanged<AdminOrder> onOpen;
 
   /// False for a role that may read orders but not move them.
@@ -38,6 +41,7 @@ class OrderDirectoryList extends StatelessWidget {
 
   /// الانتقالات المسموحة كما قرأتها القاعدة؛ `null` قبل القراءة.
   final OrderStatusRules? statusRules;
+  final bool shrinkWrap;
 
   /// عدد بطاقات ثابت: قائمتها تمرّ عموديًا، فالقياس بالمساحة للجدول وحده.
   static const int _cardsRows = 5;
@@ -52,33 +56,39 @@ class OrderDirectoryList extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final cards = constraints.maxWidth < _cardsBreakpoint;
-      final rows = cards ? _cardsRows : _tableRows(constraints.maxHeight);
+      final rows = cards || shrinkWrap
+          ? _cardsRows
+          : _tableRows(constraints.maxHeight);
       final pages = (orders.length / rows).ceil();
       final current = page.clamp(0, pages - 1);
       final visible = orders
           .skip(current * rows)
           .take(rows)
           .toList(growable: false);
+      final list = cards
+          ? OrderCards(
+              orders: visible,
+              canManage: canManage,
+              onChangeStatus: onChangeStatus,
+              onRefundAndCancel: onRefundAndCancel,
+              statusRules: statusRules,
+              onOpen: onOpen,
+              shrinkWrap: shrinkWrap,
+            )
+          : OrderTable(
+              orders: visible,
+              canManage: canManage,
+              onChangeStatus: onChangeStatus,
+              onRefundAndCancel: onRefundAndCancel,
+              statusRules: statusRules,
+              onOpen: onOpen,
+              shrinkWrap: shrinkWrap,
+            );
       return Column(
+        mainAxisSize: shrinkWrap ? MainAxisSize.min : MainAxisSize.max,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: cards
-                ? OrderCards(
-                    orders: visible,
-                    canManage: canManage,
-                    onChangeStatus: onChangeStatus,
-                    statusRules: statusRules,
-                    onOpen: onOpen,
-                  )
-                : OrderTable(
-                    orders: visible,
-                    canManage: canManage,
-                    onChangeStatus: onChangeStatus,
-                    statusRules: statusRules,
-                    onOpen: onOpen,
-                  ),
-          ),
+          if (shrinkWrap) list else Expanded(child: list),
           AdminPagination(
             page: current,
             pages: pages,

@@ -1,0 +1,73 @@
+{
+  "status": "visual review candidate; not approved and not applied to production",
+  "identity": {
+    "publishedLightPrimary": "#007C63",
+    "darkRuntimePrimary": "#267660",
+    "candidateLightPrimary": "#007E69",
+    "candidateDarkPrimary": "#65D6BD",
+    "decision": "Preserve the green family; compare the near-match light candidate and bright dark-mode candidate before approval."
+  },
+  "typography": {
+    "fontFamily": "IBM Plex Sans Arabic",
+    "productCardTitle": {"size": 16, "weight": 600},
+    "productCardPrice": {"size": 18, "weight": 700},
+    "productDetailTitle": {"size": 24, "weight": 600},
+    "productDetailPrice": {"size": 24, "weight": 700},
+    "primaryButton": {"size": 16, "weight": 600, "lineHeight": 1.25}
+  },
+  "geometry": {
+    "primaryButtonHeight": 52,
+    "primaryButtonRadius": 12,
+    "compactButtonVisualHeight": 44,
+    "minimumInteractiveTarget": 48,
+    "inputMinHeight": 52,
+    "inputRadius": 16,
+    "cardRadius": 16,
+    "standardIcon": 24,
+    "bottomSheetHandle": {"widthCandidates": [32, 40], "height": 4},
+    "compactPagePadding": 16,
+    "compactProductGridGutter": 12,
+    "productTileMinWidth": 150,
+    "productTileMaxWidth": 240,
+    "productGridMaxColumns": 4,
+    "productImageAspectRatio": 1,
+    "promotionalBannerAspectRatio": 1.7777777778,
+    "otp": {"digitCount": 6, "singleInteractiveField": true, "visualCellHeight": 56, "cellGap": 8}
+  },
+  "responsive": {
+    "breakpoints": {"medium": 600, "expanded": 840, "large": 1200},
+    "gridFormula": "columns=min(4,floor((availableWidth+gutter)/(150+gutter))); tileWidth=min(240,(availableWidth-(columns-1)*gutter)/columns)",
+    "availableWidth": "min(viewportWidth,1024)-2*pagePadding",
+    "gutters": {"compact": 12, "medium": 16, "expanded": 16, "large": 16}
+  },
+  "motion": {"pressMs": 100, "stateMs": 220, "pageMs": 280, "sheetMs": 300, "reduceMotionMs": 0},
+  "compatibilityAliases": {
+    "AppColor.primaryColor": "color.brand.primary",
+    "AppColor.secondryColor": "color.brand.secondary",
+    "AppColor.background": "color.surface.canvas",
+    "AppColor.cardSurface": "color.surface.raised",
+    "AppColor.textPrimary": "color.text.primary",
+    "AppColor.textSecondary": "color.text.secondary",
+    "AppDimensions.buttonHeight": "component.button.primary.height",
+    "AppDimensions.buttonHeightSmall": "component.button.compact.visualHeight",
+    "AppDimensions.fieldRadius": "shape.radius.field",
+    "AppDimensions.tapTargetMin": "accessibility.target.nativeMin",
+    "AppRadius.r12": "shape.radius.button",
+    "AppRadius.r16": "shape.radius.card",
+    "AppSpacing.lg": "space.16",
+    "AppBreakpoints.productCardMinWidth": "component.product.grid.minTileWidth",
+    "AppBreakpoints.productCardMaxWidth": "component.product.grid.maxTileWidth",
+    "AppDimensions.productHeroHeight": "component.product.detail.image.height"
+  },
+  "publishedThemeGate": {
+    "readOnlyObservation": true,
+    "rejectNewPublishWhenAnyApplicablePairFails": true,
+    "textNormalMinimum": 4.5,
+    "textLargeMinimum": 3,
+    "requiredNonTextMinimum": 3,
+    "checkStates": ["default", "hover", "pressed", "focused", "selected", "disabled", "loading", "error", "success"],
+    "compositeTranslucencyOverEachRealSurface": true,
+    "preserveExistingPublishedDocumentOnFailure": true,
+    "mustNotAutoReplaceCurrentTheme": true
+  }
+}

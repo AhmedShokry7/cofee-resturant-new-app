@@ -1,7 +1,10 @@
 import 'package:new_coffee/core/services/supabase_service.dart';
-import 'package:new_coffee/features/auth/data/models/auth_exception.dart';
-import 'package:new_coffee/features/auth/data/models/auth_user.dart';
+import 'package:new_coffee/features/auth/data/model/auth_exception.dart';
+import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
+import 'package:new_coffee/features/auth/data/repositories/signup_email_otp_repository.dart';
+import 'package:new_coffee/features/auth/data/repositories/signup_phone_repository.dart';
+import 'package:new_coffee/features/auth/data/repositories/identity_linking_repository.dart';
 import 'package:new_coffee/features/auth/data/repositories/supabase_auth_repository.dart';
 
 /// Authentication that reconnects instead of giving up.
@@ -15,11 +18,58 @@ import 'package:new_coffee/features/auth/data/repositories/supabase_auth_reposit
 /// This implementation asks for a client before each call. When the backend
 /// is reachable the request goes straight through; when it is not, the
 /// connection is retried a few times and only then is the attempt refused.
-class ResilientAuthRepository implements AuthRepository {
+class ResilientAuthRepository
+    implements
+        AuthRepository,
+        SignupEmailOtpRepository,
+        SignupPhoneRepository,
+        PhoneIdentityRepository,
+        ProgressiveProfileRepository,
+        IdentityLinkingRepository {
   ResilientAuthRepository({SupabaseAuthRepository? delegate})
     : _delegate = delegate ?? SupabaseAuthRepository();
 
   final SupabaseAuthRepository _delegate;
+
+  @override
+  Future<List<AuthIdentityMethod>> linkedIdentityMethods() async =>
+      (await _ready()).linkedIdentityMethods();
+
+  @override
+  Future<IdentityReauthenticationChannel>
+  requestIdentityReauthentication() async =>
+      (await _ready()).requestIdentityReauthentication();
+
+  @override
+  Future<void> verifyIdentityReauthentication({required String code}) async =>
+      (await _ready()).verifyIdentityReauthentication(code: code);
+
+  @override
+  Future<void> linkIdentity({
+    required String provider,
+    required bool consentGiven,
+  }) async => (await _ready()).linkIdentity(
+    provider: provider,
+    consentGiven: consentGiven,
+  );
+
+  @override
+  Future<void> unlinkIdentity({required String identityId}) async =>
+      (await _ready()).unlinkIdentity(identityId: identityId);
+
+  @override
+  Future<void> sendPhoneChangeCode({required String phone}) async =>
+      (await _ready()).sendPhoneChangeCode(phone: phone);
+
+  @override
+  Future<void> resendPhoneChangeCode({required String phone}) async =>
+      (await _ready()).resendPhoneChangeCode(phone: phone);
+
+  @override
+  Future<AuthUser> verifyPhoneChangeCode({
+    required String phone,
+    required String code,
+  }) async => (await _ready()).verifyPhoneChangeCode(phone: phone, code: code);
 
   /// Makes sure the backend is reachable, then returns the real repository.
   ///
@@ -37,9 +87,14 @@ class ResilientAuthRepository implements AuthRepository {
   }
 
   @override
+  bool get lastSignUpNeedsEmailConfirmation =>
+      _delegate.lastSignUpNeedsEmailConfirmation;
+
+  @override
   Future<AuthUser> signIn({
     required String email,
     required String password,
+    String? phone,
   }) async {
     final repository = await _ready();
     return repository.signIn(email: email, password: password);
@@ -50,9 +105,31 @@ class ResilientAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? phone,
   }) async {
     final repository = await _ready();
-    return repository.signUp(name: name, email: email, password: password);
+    return repository.signUp(
+      name: name,
+      email: email,
+      password: password,
+      phone: phone,
+    );
+  }
+
+  @override
+  Future<AuthUser> signUpWithPhone({
+    required String name,
+    required String email,
+    required String password,
+    required String phone,
+  }) async {
+    final repository = await _ready();
+    return repository.signUpWithPhone(
+      name: name,
+      email: email,
+      password: password,
+      phone: phone,
+    );
   }
 
   @override
@@ -89,6 +166,36 @@ class ResilientAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> sendEmailCode({required String email}) async {
+    final repository = await _ready();
+    return repository.sendEmailCode(email: email);
+  }
+
+  @override
+  Future<void> resendSignupConfirmationCode({required String email}) async {
+    final repository = await _ready();
+    return repository.resendSignupConfirmationCode(email: email);
+  }
+
+  @override
+  Future<AuthUser> verifyEmailCode({
+    required String email,
+    required String code,
+  }) async {
+    final repository = await _ready();
+    return repository.verifyEmailCode(email: email, code: code);
+  }
+
+  @override
+  Future<AuthUser> verifySignupEmailCode({
+    required String email,
+    required String code,
+  }) async {
+    final repository = await _ready();
+    return repository.verifySignupEmailCode(email: email, code: code);
+  }
+
+  @override
   Future<void> sendPasswordResetEmail({required String email}) async {
     final repository = await _ready();
     return repository.sendPasswordResetEmail(email: email);
@@ -120,6 +227,18 @@ class ResilientAuthRepository implements AuthRepository {
   }) async {
     final repository = await _ready();
     return repository.updateProfile(fullName: fullName, phone: phone);
+  }
+
+  @override
+  Future<AuthUser> saveProgressiveProfile({
+    String? fullName,
+    String? contactPhone,
+  }) async {
+    final repository = await _ready();
+    return repository.saveProgressiveProfile(
+      fullName: fullName,
+      contactPhone: contactPhone,
+    );
   }
 
   @override

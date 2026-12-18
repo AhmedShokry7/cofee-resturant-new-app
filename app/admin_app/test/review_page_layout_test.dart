@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -179,6 +179,8 @@ void main() {
     expect(find.text(S.reviewsTableStatus), findsOneWidget);
     expect(find.byKey(const Key('review-row-r1')), findsOneWidget);
     expect(find.byKey(const Key('review-card-r1')), findsNothing);
+    await tester.tap(find.text(S.filterAction));
+    await tester.pumpAndSettle();
     expect(
       find.text(localizeDigits(S.reviewsFilterOption(S.reviewsFilterAll, 2))),
       findsOneWidget,
@@ -194,10 +196,15 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('review-card-r1')), findsOneWidget);
+    expect(find.text('Great coffee 1'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('review-card-r2')),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const Key('review-card-r2')), findsOneWidget);
     expect(find.byKey(const Key('review-row-r1')), findsNothing);
     expect(find.text(S.reviewsTableReview), findsNothing);
-    expect(find.text('Great coffee 1'), findsOneWidget);
   });
 
   testWidgets('an empty directory explains where reviews come from', (

@@ -1,19 +1,21 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
-import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_overview.dart';
+import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_tier_threshold.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_directory.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_metrics_cards.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_program_card.dart';
+import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_tier_settings_card.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
+import 'package:admin_app/shared/widgets/admin_directory_page_layout.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
-import 'package:admin_app/shared/widgets/custom_btn.dart';
+import 'package:admin_app/shared/widgets/admin_create_button.dart';
 
 class LoyaltyPageBody extends StatelessWidget {
   const LoyaltyPageBody({
@@ -23,6 +25,8 @@ class LoyaltyPageBody extends StatelessWidget {
     required this.canManage,
     required this.onAdd,
     required this.onEditRule,
+    required this.tierThresholds,
+    required this.onEditTiers,
     this.errorMessage,
     this.onRefresh,
   });
@@ -32,6 +36,8 @@ class LoyaltyPageBody extends StatelessWidget {
   final bool canManage;
   final VoidCallback onAdd;
   final VoidCallback onEditRule;
+  final List<AdminLoyaltyTierThreshold> tierThresholds;
+  final VoidCallback onEditTiers;
   final String? errorMessage;
   final VoidCallback? onRefresh;
 
@@ -39,26 +45,22 @@ class LoyaltyPageBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return AdminPageFrame(
       child: LayoutBuilder(
-        builder: (context, constraints) {
+        builder: (context, _) {
           // Phones cannot fit the header, metrics, rule card and a usable
           // directory at once, so the whole page scrolls and the directory
           // keeps a bounded height for its own lists.
-          final compact =
-              constraints.maxWidth < 840 || constraints.maxHeight < 640;
+          // السكرول على الصفحة كاملة: الترويسة والبطاقات والقائمة تتحرك
+          // معًا، والقائمة تأخذ ارتفاعًا متجاوبًا مع مساحة الشاشة.
+
           final sections = <Widget>[
             AdminPageHeader(
               title: S.loyalty,
               subtitle: S.loyaltyDescription,
               actions: [
                 if (canManage)
-                  CustomBtn(
-                    text: S.loyaltyAddReward,
+                  AdminCreateButton(
+                    label: S.loyaltyAddReward,
                     onPressed: onAdd,
-                    leadingIcon: const Icon(AppIcons.add01, size: 18),
-                    height: 42,
-                    borderRadius: AppRadius.pill,
-                    backgroundColor: AppColor.primaryColor,
-                    textColor: AppColor.whiteColor,
                   ),
               ],
               footer: canManage ? null : const _ReadOnlyHint(),
@@ -73,28 +75,18 @@ class LoyaltyPageBody extends StatelessWidget {
               canManage: canManage,
               onEdit: onEditRule,
             ),
+            const SizedBox(height: AppSizes.px12),
+            LoyaltyTierSettingsCard(
+              tiers: tierThresholds,
+              canManage: canManage,
+              onEdit: onEditTiers,
+            ),
             const SizedBox(height: AppSizes.px16),
           ];
-          if (compact) {
-            return SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ...sections,
-                  SizedBox(
-                    height: AppDimensions.directoryCanvasHeightSm,
-                    child: directory,
-                  ),
-                ],
-              ),
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ...sections,
-              Expanded(child: directory),
-            ],
+          return AdminDirectoryPageLayout(
+            sections: sections,
+            directory: directory,
+            scrollOnNarrowWidth: true,
           );
         },
       ),

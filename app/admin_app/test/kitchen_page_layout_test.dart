@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/services/postgres_changes_feed.dart';
 import 'package:admin_app/core/theme/theme_class.dart';
 import 'package:admin_app/features/kitchen/domain/entities/admin_kitchen_filters.dart';
 import 'package:admin_app/features/kitchen/domain/entities/admin_kitchen_metrics.dart';
@@ -12,6 +13,7 @@ import 'package:admin_app/features/kitchen/data/repositories/admin_kitchen_repos
 import 'package:admin_app/features/kitchen/data/services/kitchen_realtime_feed.dart';
 import 'package:admin_app/features/kitchen/presentation/manager/admin_kitchen_cubit.dart';
 import 'package:admin_app/features/kitchen/presentation/pages/kitchen_page.dart';
+import 'package:admin_app/features/kitchen/presentation/widgets/kitchen_metrics_cards.dart';
 import 'package:admin_app/features/kitchen/presentation/widgets/kitchen_page_body.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
 
@@ -137,6 +139,7 @@ class _KitchenHarness extends StatefulWidget {
     this.onTicketStatus,
     this.onToggleItem,
     this.onClearFilters,
+    this.realtimeStatus = RealtimeFeedStatus.connected,
   });
 
   final List<AdminKitchenTicket> tickets;
@@ -148,6 +151,7 @@ class _KitchenHarness extends StatefulWidget {
   onTicketStatus;
   final ValueChanged<AdminKitchenTicketItem>? onToggleItem;
   final VoidCallback? onClearFilters;
+  final RealtimeFeedStatus realtimeStatus;
 
   @override
   State<_KitchenHarness> createState() => _KitchenHarnessState();
@@ -178,6 +182,7 @@ class _KitchenHarnessState extends State<_KitchenHarness> {
       branchId: _branchId,
       isRefreshing: false,
       lastUpdatedAt: widget.now,
+      realtimeStatus: widget.realtimeStatus,
       busyTicketIds: const <String>{},
       busyItemIds: const <String>{},
       hasActiveFilters: _filtersActive,
@@ -337,6 +342,89 @@ void main() {
       expect(tappedStatus, KitchenTicketStatus.preparing);
     });
 
+    testWidgets('the kitchen page scrolls through the final tablet card', (
+      tester,
+    ) async {
+      _setViewport(tester, 800, 820);
+      final tickets = <AdminKitchenTicket>[
+        for (var index = 0; index < 6; index++)
+          _ticket(
+            'tablet-$index',
+            KitchenTicketStatus.queued,
+            orderNumber: '#30$index',
+          ),
+      ];
+
+      await _pump(
+        tester,
+        _KitchenHarness(tickets: tickets, metrics: _metrics, now: _now),
+      );
+
+      final scrollables = tester.widgetList<Scrollable>(
+        find.byType(Scrollable),
+      );
+      final verticalScrollables = scrollables
+          .where((scrollable) => scrollable.axisDirection == AxisDirection.down)
+          .toList();
+      expect(
+        verticalScrollables.where(
+          (scrollable) => scrollable.physics is! NeverScrollableScrollPhysics,
+        ),
+        hasLength(1),
+      );
+      expect(
+        verticalScrollables.where(
+          (scrollable) => scrollable.physics is NeverScrollableScrollPhysics,
+        ),
+        hasLength(1),
+      );
+      final metricLabels = [
+        S.kitchenMetricQueued,
+        S.kitchenMetricPreparing,
+        S.kitchenMetricReady,
+        S.kitchenMetricLate,
+      ];
+      final metricTopOffsets = <double>[];
+      for (final label in metricLabels) {
+        final metric = find.descendant(
+          of: find.byType(KitchenMetricsCards),
+          matching: find.text(label),
+        );
+        expect(metric, findsOneWidget);
+        metricTopOffsets.add(tester.getTopLeft(metric).dy);
+      }
+      expect(
+        metricTopOffsets.reduce((a, b) => a > b ? a : b) -
+            metricTopOffsets.reduce((a, b) => a < b ? a : b),
+        lessThan(1),
+      );
+
+      final lastCard = find.byKey(const Key('kitchen-ticket-tablet-5'));
+      await tester.ensureVisible(lastCard);
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(lastCard).bottom, lessThanOrEqualTo(820));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the connecting state is shown instead of claiming live', (
+      tester,
+    ) async {
+      _setViewport(tester, 1500);
+      await _pump(
+        tester,
+        _KitchenHarness(
+          tickets: const <AdminKitchenTicket>[],
+          metrics: AdminKitchenMetrics.empty,
+          now: _now,
+          realtimeStatus: RealtimeFeedStatus.reconnecting,
+        ),
+      );
+
+      expect(find.text(S.kitchenReconnecting), findsOneWidget);
+      expect(find.text(S.kitchenLive), findsNothing);
+    });
+
     testWidgets('the narrow board opens the first column that has work', (
       tester,
     ) async {
@@ -355,6 +443,8 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
+      expect(find.byType(SingleChildScrollView), findsWidgets);
+      expect(find.byType(ListView), findsWidgets);
       for (final status in KitchenTicketStatus.values.where(
         (status) => status != KitchenTicketStatus.cancelled,
       )) {

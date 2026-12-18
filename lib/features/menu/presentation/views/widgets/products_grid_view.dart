@@ -1,27 +1,35 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_card.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
-import 'package:new_coffee/shared/utils/formatters.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 class ProductsGridView extends StatefulWidget {
   const ProductsGridView({
     super.key,
     required this.products,
+    this.designScreenKey = 'categories',
     this.padding,
     this.shrinkWrap = false,
     this.physics,
     this.pageSize = 10,
+    this.hasMore = false,
+    this.isLoadingMore = false,
+    this.onLoadMore,
+    this.resetKey,
   });
 
   final List<ProductModel> products;
+  final String designScreenKey;
   final EdgeInsetsGeometry? padding;
   final bool shrinkWrap;
   final ScrollPhysics? physics;
   final int pageSize;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final VoidCallback? onLoadMore;
+  final String? resetKey;
 
   @override
   State<ProductsGridView> createState() => _ProductsGridViewState();
@@ -30,6 +38,7 @@ class ProductsGridView extends StatefulWidget {
 class _ProductsGridViewState extends State<ProductsGridView> {
   late int _shown;
   late final ScrollController _controller;
+  bool _requestedMore = false;
 
   int get _total => widget.products.length;
   bool get _hasMore => _shown < _total;
@@ -55,9 +64,17 @@ class _ProductsGridViewState extends State<ProductsGridView> {
   @override
   void didUpdateWidget(covariant ProductsGridView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_sameProducts(oldWidget.products, widget.products)) {
+    if (oldWidget.resetKey != widget.resetKey ||
+        !_isAppendOnly(oldWidget.products, widget.products)) {
       _shown = widget.pageSize;
+      _requestedMore = false;
       if (_controller.hasClients) _controller.jumpTo(0);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _loadMoreIfContentTooShort(),
+      );
+    } else if (widget.products.length > oldWidget.products.length) {
+      _shown += widget.products.length - oldWidget.products.length;
+      _requestedMore = false;
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _loadMoreIfContentTooShort(),
       );
@@ -65,22 +82,28 @@ class _ProductsGridViewState extends State<ProductsGridView> {
   }
 
   void _onScroll() {
-    if (!_controller.hasClients || !_hasMore) return;
+    if (!_controller.hasClients) return;
     final position = _controller.position;
     if (!position.hasViewportDimension ||
         !position.hasContentDimensions ||
         position.maxScrollExtent <= 0) {
       return;
     }
-    if (position.pixels >= position.maxScrollExtent - 300) {
+    if (position.pixels <
+        position.maxScrollExtent - AppDimensions.gridLoadMoreAhead) {
+      return;
+    }
+    if (_hasMore) {
       setState(() {
         _shown = (_shown + widget.pageSize).clamp(0, _total);
       });
+    } else {
+      _requestServerPage();
     }
   }
 
   void _loadMoreIfContentTooShort() {
-    if (!_controller.hasClients || !_hasMore) return;
+    if (!_controller.hasClients || (!_hasMore && !widget.hasMore)) return;
     final position = _controller.position;
     if (!position.hasViewportDimension || !position.hasContentDimensions) {
       WidgetsBinding.instance.addPostFrameCallback(
@@ -88,18 +111,31 @@ class _ProductsGridViewState extends State<ProductsGridView> {
       );
       return;
     }
-    if (position.maxScrollExtent <= 0) {
+    if (position.maxScrollExtent <= 0 && _hasMore) {
       setState(() {
         _shown = (_shown + widget.pageSize).clamp(0, _total);
       });
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _loadMoreIfContentTooShort(),
       );
+    } else if (position.maxScrollExtent <= 0) {
+      _requestServerPage();
     }
   }
 
-  bool _sameProducts(List<ProductModel> a, List<ProductModel> b) {
-    if (a.length != b.length) return false;
+  void _requestServerPage() {
+    if (!widget.hasMore ||
+        widget.isLoadingMore ||
+        _requestedMore ||
+        widget.onLoadMore == null) {
+      return;
+    }
+    _requestedMore = true;
+    widget.onLoadMore!.call();
+  }
+
+  bool _isAppendOnly(List<ProductModel> a, List<ProductModel> b) {
+    if (b.length < a.length) return false;
     for (var i = 0; i < a.length; i++) {
       if (a[i].id != b[i].id) return false;
     }
@@ -119,39 +155,44 @@ class _ProductsGridViewState extends State<ProductsGridView> {
           padding:
               widget.padding ??
               EdgeInsets.fromLTRB(
-                SpacingTokens.md.w,
-                SpacingTokens.md.h,
-                SpacingTokens.md.w,
-                SpacingTokens.lg.w,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.lg,
               ),
           sliver: SliverGrid(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: SpacingTokens.md.w,
-              mainAxisSpacing: SpacingTokens.md.h,
-              childAspectRatio: ProductCard.cardAspectRatio,
+            // The row counts its own cards: a phone keeps two, a tablet gains
+            // a third, and a card stops widening at the product card ceiling.
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: AppBreakpoints.productCardMaxWidth,
+              crossAxisSpacing: AppSpacing.md,
+              mainAxisSpacing: AppSpacing.md,
+              mainAxisExtent: ProductCard.cardHeight,
             ),
             delegate: SliverChildBuilderDelegate(
-              (context, index) => ProductCard(product: widget.products[index]),
+              (context, index) => ProductCard(
+                product: widget.products[index],
+                designScreenKey: widget.designScreenKey,
+              ),
               childCount: shown,
             ),
           ),
         ),
-        if (_hasMore)
+        if (_hasMore || widget.hasMore || widget.isLoadingMore)
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
-                SpacingTokens.lg.w,
-                0,
-                SpacingTokens.lg.w,
-                SpacingTokens.lg.h,
+                AppSpacing.lg,
+                AppSpacing.none,
+                AppSpacing.lg,
+                AppSpacing.lg,
               ),
               child: Center(
                 child: SizedBox(
-                  height: 24.w,
-                  width: 24.w,
+                  height: AppSpacing.xl,
+                  width: AppSpacing.xl,
                   child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
+                    strokeWidth: AppDimensions.spinnerStroke,
                     color: AppColor.primaryColor,
                   ),
                 ),

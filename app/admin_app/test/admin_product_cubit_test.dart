@@ -1,6 +1,10 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'dart:async';
 
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/models/admin_product.dart';
 import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/features/catalog/data/repositories/admin_product_repository.dart';
@@ -8,6 +12,7 @@ import 'package:admin_app/core/catalog/admin_catalog_snapshot.dart';
 import 'package:admin_app/core/catalog/admin_product_exception.dart';
 import 'package:admin_app/features/catalog/presentation/manager/admin_product_cubit.dart';
 import 'package:admin_app/features/catalog/presentation/manager/admin_product_state.dart';
+import 'package:admin_app/features/catalog/presentation/widgets/product_page_actions.dart';
 
 class _FakeProductRepository extends AdminProductRepository {
   _FakeProductRepository({this.products = const <AdminProduct>[]});
@@ -17,6 +22,7 @@ class _FakeProductRepository extends AdminProductRepository {
   final List<AdminProduct> saved = <AdminProduct>[];
   final List<String> deleted = <String>[];
   final Set<String> failingDeletes = <String>{};
+  Object? catalogError;
 
   /// The offsets the dashboard asked for, in the order they came.
   final List<int> offsets = <int>[];
@@ -27,6 +33,7 @@ class _FakeProductRepository extends AdminProductRepository {
   /// The pictures the fake holds, per product.
   final Map<String, List<AdminProductImage>> images =
       <String, List<AdminProductImage>>{};
+  Completer<List<AdminProductImage>>? pendingImages;
 
   /// The picture the fake refuses to write, to test a failing action.
   String? failingImageUrl;
@@ -40,6 +47,7 @@ class _FakeProductRepository extends AdminProductRepository {
   }) async {
     offsets.add(offset);
     searches.add(search ?? '');
+    if (catalogError != null) throw catalogError!;
 
     final term = (search ?? '').trim().toLowerCase();
     final matching = term.isEmpty
@@ -70,6 +78,7 @@ class _FakeProductRepository extends AdminProductRepository {
     String productId, {
     String? fallbackImageUrl,
   }) async {
+    if (pendingImages case final pending?) return pending.future;
     return List<AdminProductImage>.from(images[productId] ?? const []);
   }
 
@@ -213,6 +222,40 @@ const AdminProduct _product = AdminProduct(
 );
 
 void main() {
+  testWidgets('product image dialog opens before its request finishes', (
+    tester,
+  ) async {
+    final pending = Completer<List<AdminProductImage>>();
+    final repository = _FakeProductRepository()..pendingImages = pending;
+    final cubit = AdminProductCubit(repository: repository);
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showProductImagesDialog(
+                context: context,
+                cubit: cubit,
+                product: _product,
+              ),
+              child: const Text('Open images'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open images'));
+    await tester.pump();
+    expect(find.text(S.productImages), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    pending.complete(const []);
+    await tester.pumpAndSettle();
+    expect(find.text(S.noImagesYet), findsOneWidget);
+  });
+
   test('the cubit loads the catalogue of the branch', () async {
     final cubit = AdminProductCubit(
       repository: _FakeProductRepository(
@@ -229,14 +272,23 @@ void main() {
     expect(cubit.state.branchId, 'branch-1');
   });
 
-  test('a failed load reports the error', () async {
-    final cubit = AdminProductCubit(repository: _FakeProductRepository());
+  test('a failed catalog load hides PostgREST details', () async {
+    final cubit = AdminProductCubit(
+      repository: _FakeProductRepository()
+        ..catalogError = const PostgrestException(
+          message: 'permission denied for internal catalog relation',
+        ),
+    );
     addTearDown(cubit.close);
 
     await cubit.load();
 
-    expect(cubit.state.status, AdminProductStatus.ready);
-    expect(cubit.state.products, isEmpty);
+    expect(cubit.state.status, AdminProductStatus.failure);
+    expect(cubit.state.errorMessage, S.catalogueUnreachable);
+    expect(
+      cubit.state.errorMessage,
+      isNot(contains('internal catalog relation')),
+    );
   });
 
   test('a draft is written only when the admin saves it', () async {
@@ -406,11 +458,17 @@ void main() {
     final repository = _FakeProductRepository(
       products: const <AdminProduct>[_product],
     );
-    final cubit = AdminProductCubit(repository: repository);
+    final cubit = AdminProductCubit(
+      repository: repository,
+      // The test reads the result right away: typing waits, this does not.
+      searchDebounce: Duration.zero,
+    );
     addTearDown(cubit.close);
 
     await cubit.load();
     await cubit.search('First');
+    // The zero-length debounce still fires one event loop turn later.
+    await Future<void>.delayed(Duration.zero);
 
     expect(repository.searches.last, 'First');
     expect(cubit.state.products, hasLength(1));

@@ -1,0 +1,49 @@
+// Copyright 2018-2026 the Deno authors. MIT license.
+// This module is browser compatible.
+
+/** A library of assertion functions.
+ * If the assertion is false an `AssertionError` will be thrown which will
+ * result in pretty-printed diff of the failing assertion.
+ *
+ * This module is browser compatible, but do not rely on good formatting of
+ * values for AssertionError messages in browsers.
+ *
+ * ```ts ignore
+ * import { assert } from "@std/assert";
+ *
+ * assert("I am truthy"); // Doesn't throw
+ * assert(false); // Throws `AssertionError`
+ * ```
+ *
+ * @module
+ */
+
+export * from "./almost_equals.ts";
+export * from "./array_includes.ts";
+export * from "./equals.ts";
+export * from "./exists.ts";
+export * from "./false.ts";
+export * from "./greater_or_equal.ts";
+export * from "./greater.ts";
+export * from "./instance_of.ts";
+export * from "./is_error.ts";
+export * from "./less_or_equal.ts";
+export * from "./less.ts";
+export * from "./match.ts";
+export * from "./not_equals.ts";
+export * from "./not_instance_of.ts";
+export * from "./not_match.ts";
+export * from "./not_strict_equals.ts";
+export * from "./object_match.ts";
+export * from "./rejects.ts";
+export * from "./strict_equals.ts";
+export * from "./string_includes.ts";
+export * from "./throws.ts";
+export * from "./assert.ts";
+export * from "./assertion_error.ts";
+export * from "./equal.ts";
+export * from "./fail.ts";
+export * from "./unimplemented.ts";
+export * from "./unreachable.ts";
+
+// denoCacheMetadata={"headers":{"date":"Mon, 23 Nov 2026 15:46:57 GMT","vary":"Origin","access-control-expose-headers":"*","access-control-allow-origin":"*","age":"7607960","expires":"Tue, 23 Nov 2027 15:46:57 GMT","x-robots-tag":"noindex","server":"cloudflare","etag":"\"a5626b856cd0f1b3ddd32f4550e04007\"","cross-origin-resource-policy":"cross-origin","cf-cache-status":"HIT","content-security-policy":"default-src 'none'; script-src 'none'; style-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'; sandbox; form-action 'none';","x-content-type-options":"nosniff","content-length":"1459","set-cookie":"__cf_bm=Ecj.hPEqYGpz5YUOh71.XEeU7odAQm0ms0D3mFBOsbM-1795448817.2325103-1.0.1.1-YMaWm3rSQnHatCHZeWiff2dh4Zq9GJ7trN9D_SEsUmxa.ypXbLtkGjB__xNVU0ZBjf6b0CMy7Js9TnuPKPS0FnapAhYUYE1eThY7vDvbB7YO3VbIiCkLcF3xLincBA4d; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=jsr.io; Expires=Mon, 23 Nov 2026 16:16:57 GMT","content-type":"text/typescript","cf-ray":"a5f14f43bfd2376c-MRS","accept-ranges":"bytes","cache-control":"public, max-age=31536000","x-jsr-backend":"modules"},"url":"https://jsr.io/@std/assert/1.0.19/mod.ts","time":1795448818}

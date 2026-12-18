@@ -1,0 +1,16 @@
+.seed_core_checkpoint.json
+.seed_auth_checkpoint.json
+.seed_auth_credentials.json
+.seed_people_checkpoint.json
+.seed_orders_checkpoint.json
+.seed_engagement_checkpoint.json
+.seed_misc_checkpoint.json
+.seed_payments_checkpoint.json
+.seed_images_checkpoint.json
+*.sql
+people.sql
+branches_zones.sql
+catalog_120.sql
+options_branch_pricing.sql
+commercial_bundles.sql
+commercial_marketing.sql

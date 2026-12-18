@@ -13,10 +13,10 @@ class CartBundleComponent {
   final double unitPrice;
 
   Map<String, dynamic> toJson() => {
-        'productId': productId,
-        'quantity': quantity,
-        'unitPrice': unitPrice,
-      };
+    'productId': productId,
+    'quantity': quantity,
+    'unitPrice': unitPrice,
+  };
 
   factory CartBundleComponent.fromJson(Map<String, dynamic> json) =>
       CartBundleComponent(
@@ -35,6 +35,7 @@ class CartItem {
     this.optionValueIds = const [],
     this.unitPrice,
     this.bundleId,
+    this.customerBundleId,
     this.bundleComponents = const [],
   });
 
@@ -53,6 +54,10 @@ class CartItem {
   /// Bundle this line belongs to, when it was added as a bundle component.
   final String? bundleId;
 
+  /// Customer's saved product list shown as one local cart line. Its server
+  /// components use regular product prices, so it has no catalogue bundle id.
+  final String? customerBundleId;
+
   /// Components of a bundle sold as one cart line. Empty for standalone
   /// products and for legacy bundle-component lines.
   final List<CartBundleComponent> bundleComponents;
@@ -66,10 +71,10 @@ class CartItem {
   /// product.
   String get lineId {
     final prefix = isBundle
-        ? 'bundle:${bundleId ?? product.id}'
+        ? 'bundle:${customerBundleId ?? bundleId ?? product.id}'
         : (bundleId == null || bundleId!.trim().isEmpty
-            ? product.id
-            : '${product.id}::bundle:$bundleId');
+              ? product.id
+              : '${product.id}::bundle:$bundleId');
     return '$prefix::$note::${optionValueIds.join(',')}';
   }
 
@@ -83,25 +88,48 @@ class CartItem {
     List<String>? optionValueIds,
     double? unitPrice,
     String? bundleId,
+    String? customerBundleId,
     List<CartBundleComponent>? bundleComponents,
-  }) =>
-      CartItem(
-        product: product,
-        quantity: quantity ?? this.quantity,
-        note: note ?? this.note,
-        optionValueIds: optionValueIds ?? this.optionValueIds,
-        unitPrice: unitPrice ?? this.unitPrice,
-        bundleId: bundleId ?? this.bundleId,
-        bundleComponents: bundleComponents ?? this.bundleComponents,
-      );
+  }) => CartItem(
+    product: product,
+    quantity: quantity ?? this.quantity,
+    note: note ?? this.note,
+    optionValueIds: optionValueIds ?? this.optionValueIds,
+    unitPrice: unitPrice ?? this.unitPrice,
+    bundleId: bundleId ?? this.bundleId,
+    customerBundleId: customerBundleId ?? this.customerBundleId,
+    bundleComponents: bundleComponents ?? this.bundleComponents,
+  );
 }
 
 @immutable
 class CartState {
-  const CartState({required this.items, this.error});
+  const CartState({required this.items, this.error, this.isLoading = false});
 
   final List<CartItem> items;
-  final String? error;
+
+  /// Why the last cart operation failed, held as a token so the sentence is
+  /// read in the language the customer is using now.
+  final AppCopy? error;
+
+  String? get errorCopy {
+    final token = error;
+    if (token == null) return null;
+    // The line limit belongs to the cart rules, so the cart says the sentence
+    // that quotes it.
+    if (token == AppCopy.cartLineLimitReached) {
+      return S.cartLineLimitReached(CartLimits.maxLines);
+    }
+    return token.copy;
+  }
+
+  /// True while the newest load has not produced its lines yet.
+  ///
+  /// The cart belongs to the account and the branch, so it is only known after
+  /// a read: a device slot, and for a signed-in customer a server round trip.
+  /// Without this flag a page had nothing to tell an empty cart apart from a
+  /// cart still on its way, so opening the tab flashed "Your cart is empty".
+  final bool isLoading;
 
   bool get isEmpty => items.isEmpty;
 

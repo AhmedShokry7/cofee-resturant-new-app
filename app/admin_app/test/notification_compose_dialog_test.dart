@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/catalog/admin_product_exception.dart';
@@ -57,6 +57,9 @@ class _FakeComposeRepository extends AdminNotificationsRepository {
     AdminNotificationType? type,
     bool? isRead,
     String? pushState,
+    String? source,
+    DateTime? dateFrom,
+    DateTime? dateTo,
     int page = 0,
     int pageSize = 10,
   }) async => const AdminNotificationPage();

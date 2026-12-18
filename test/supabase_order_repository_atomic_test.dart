@@ -1,154 +1,265 @@
-import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
 import 'package:new_coffee/features/orders/data/repositories/supabase_order_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const _placedRow = <String, dynamic>{
-  'order_id': 'order-1',
-  'order_number': 'ORD-1',
-  'subtotal': 20,
-  'discount_total': 0,
-  'delivery_fee': 0,
-  'tax_total': 0,
-  'grand_total': 20,
-  'points_earned': 2,
-  'reused_existing_order': false,
-};
-
 void main() {
   late SupabaseClient client;
 
-  setUp(() {
-    client = SupabaseClient('http://localhost:54321', 'test-key');
-  });
-
+  setUp(() => client = SupabaseClient('http://localhost:54321', 'test-key'));
   tearDown(() => client.dispose());
 
-  SupabaseOrdersRepository repositoryWith(
-    Future<dynamic> Function(String, Map<String, dynamic>) rpc,
-  ) => SupabaseOrdersRepository(
-    client: client,
-    rpc: rpc,
-    userIdProvider: () => 'user-1',
-  );
-
-  test('empty cart replacement is a single atomic RPC', () async {
-    final calls = <(String, Map<String, dynamic>)>[];
-    final repository = repositoryWith((name, params) async {
-      calls.add((name, params));
-      return [
-        {'cart_id': 'cart-1', 'item_count': 0, 'subtotal': 0},
-      ];
-    });
-
-    await repository.syncCart(branchId: 'branch-1', lines: const []);
-
-    expect(calls, hasLength(1));
-    expect(calls.single.$1, 'replace_cart');
-    expect(calls.single.$2['p_lines'], isEmpty);
-  });
-
-  test('replacement sends distinct options and no client prices', () async {
-    late Map<String, dynamic> sent;
-    final repository = repositoryWith((name, params) async {
-      expect(name, 'replace_cart');
-      sent = params;
-      return [
-        {'cart_id': 'cart-1', 'item_count': 2, 'subtotal': 20},
-      ];
-    });
-
-    await repository.syncCart(
-      branchId: 'branch-1',
-      lines: const [
-        PlaceOrderLine(
-          productId: 'product-1',
-          quantity: 1,
-          optionValueIds: ['option-small'],
-          bundleId: 'bundle-1',
-        ),
-        PlaceOrderLine(
-          productId: 'product-1',
-          quantity: 1,
-          optionValueIds: ['option-large'],
-        ),
-      ],
-    );
-
-    final lines = sent['p_lines'] as List;
-    expect(lines, hasLength(2));
-    expect(lines[0]['option_value_ids'], ['option-small']);
-    expect(lines[0]['bundle_id'], 'bundle-1');
-    expect(lines[1]['option_value_ids'], ['option-large']);
-    expect(lines.every((line) => !line.containsKey('unit_price')), isTrue);
-  });
-
   test(
-    'replacement failure stops after the single server transaction',
+    'unversioned order placement is rejected before a network call',
     () async {
       var calls = 0;
-      final repository = repositoryWith((name, params) async {
-        calls++;
-        throw StateError('server rejected a cart line');
-      });
+      final repository = SupabaseOrdersRepository(
+        client: client,
+        rpc: (name, params) async {
+          calls++;
+          fail('Unexpected unversioned RPC $name: $params');
+        },
+        userIdProvider: () => 'user-1',
+      );
 
       await expectLater(
-        repository.syncCart(
+        repository.placeOrder(
           branchId: 'branch-1',
-          lines: const [PlaceOrderLine(productId: 'bad', quantity: 1)],
+          lines: const [],
+          idempotencyKey: 'attempt-1',
         ),
-        throwsA(isA<StateError>()),
+        throwsStateError,
       );
-      expect(calls, 1);
+      expect(calls, 0);
     },
   );
 
-  test('order submission sends the stable key and cart in one RPC', () async {
-    final calls = <(String, Map<String, dynamic>)>[];
-    final repository = repositoryWith((name, params) async {
-      calls.add((name, params));
-      return [_placedRow];
-    });
-
-    await repository.placeOrder(
-      branchId: 'branch-1',
-      lines: const [PlaceOrderLine(productId: 'product-1', quantity: 2)],
-      idempotencyKey: 'attempt-1',
+  test('checkout quote requires and sends the cart revision', () async {
+    late String method;
+    late Map<String, dynamic> params;
+    final repository = SupabaseOrdersRepository(
+      client: client,
+      rpc: (name, sent) async {
+        method = name;
+        params = sent;
+        return [
+          {
+            'subtotal': 20,
+            'discount_total': 0,
+            'delivery_fee': 0,
+            'tax_total': 3,
+            'grand_total': 23,
+            'currency_code': 'SAR',
+            'product_discount_total': 0,
+            'cart_revision': 8,
+          },
+        ];
+      },
+      userIdProvider: () => 'user-1',
     );
 
-    expect(calls, hasLength(1));
-    expect(calls.single.$1, 'place_order_with_lines');
-    expect(calls.single.$2['p_idempotency_key'], 'attempt-1');
-    expect(calls.single.$2['p_lines'].single['product_id'], 'product-1');
+    final quote = await repository.quoteCheckout(
+      branchId: 'branch-1',
+      lines: const [],
+      fulfillmentType: 'pickup',
+      expectedCartRevision: 8,
+    );
+
+    expect(method, 'quote_checkout');
+    expect(params['p_expected_cart_revision'], 8);
+    expect(quote.cartRevision, 8);
   });
 
   test(
-    'parallel retries send the same key for server-side serialization',
+    'order placement sends revision without an unsupported pickup argument',
     () async {
-      final pending = Completer<dynamic>();
-      final keys = <String>[];
-      final repository = repositoryWith((name, params) {
-        expect(name, 'place_order_with_lines');
-        keys.add(params['p_idempotency_key'] as String);
-        return pending.future;
-      });
-      Future<PlacedOrder> submit() => repository.placeOrder(
-        branchId: 'branch-1',
-        lines: const [PlaceOrderLine(productId: 'product-1', quantity: 1)],
-        idempotencyKey: 'same-attempt',
+      late String method;
+      late Map<String, dynamic> params;
+      final repository = SupabaseOrdersRepository(
+        client: client,
+        rpc: (name, sent) async {
+          method = name;
+          params = sent;
+          return [
+            {
+              'order_id': 'order-1',
+              'order_number': 'ORD-1',
+              'subtotal': 20,
+              'discount_total': 0,
+              'delivery_fee': 0,
+              'tax_total': 0,
+              'grand_total': 20,
+              'points_earned': 2,
+              'reused_existing_order': false,
+              'product_discount_total': 0,
+            },
+          ];
+        },
+        userIdProvider: () => 'user-1',
       );
 
-      final first = submit();
-      final second = submit();
-      // Both submits start placeOrder; the RPC is deferred by the rate-limit
-      // check microtask, so pump the queue before asserting keys were sent.
-      await Future<void>.delayed(Duration.zero);
-      expect(keys, ['same-attempt', 'same-attempt']);
-      pending.complete([_placedRow]);
-      final results = await Future.wait([first, second]);
-      expect(results.map((order) => order.orderId), ['order-1', 'order-1']);
+      await repository.placeOrderWithQuote(
+        branchId: 'branch-1',
+        lines: const [PlaceOrderLine(productId: 'product-1', quantity: 1)],
+        idempotencyKey: 'attempt-1',
+        expectedTotal: 20,
+        expectedCartRevision: 8,
+        paymentMethodCode: 'cash',
+      );
+
+      expect(method, 'place_order_with_quote');
+      expect(params['p_expected_cart_revision'], 8);
+      expect(params['p_payment_method_code'], 'cash');
+      expect(params.containsKey('p_scheduled_pickup_at'), isFalse);
     },
   );
+
+  test(
+    'order RPC remains authoritative when the rate-limit preflight is down',
+    () async {
+      final edgeClient = SupabaseClient(
+        'https://rate-limit.test',
+        'anon-key',
+        httpClient: MockClient(
+          (request) async => http.Response(
+            jsonEncode({'error': 'temporarily unavailable'}),
+            503,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          ),
+        ),
+      );
+      SupabaseService.debugSetClient(edgeClient);
+      addTearDown(() {
+        SupabaseService.debugSetClient(null);
+        edgeClient.dispose();
+      });
+
+      var rpcCalls = 0;
+      final repository = SupabaseOrdersRepository(
+        client: client,
+        rpc: (name, params) async {
+          rpcCalls++;
+          expect(name, 'place_order_with_quote');
+          return [
+            {
+              'order_id': 'order-1',
+              'order_number': 'ORD-1',
+              'subtotal': 20,
+              'discount_total': 0,
+              'delivery_fee': 0,
+              'tax_total': 0,
+              'grand_total': 20,
+              'points_earned': 0,
+              'reused_existing_order': false,
+              'product_discount_total': 0,
+            },
+          ];
+        },
+        userIdProvider: () => 'user-1',
+      );
+
+      final order = await repository.placeOrderWithQuote(
+        branchId: 'branch-1',
+        lines: const [PlaceOrderLine(productId: 'product-1', quantity: 1)],
+        idempotencyKey: 'attempt-edge-outage',
+        expectedTotal: 20,
+        expectedCartRevision: 8,
+        paymentMethodCode: 'cash',
+      );
+
+      expect(rpcCalls, 1);
+      expect(order.orderNumber, 'ORD-1');
+    },
+  );
+
+  test('an explicit rate-limit denial still prevents the order RPC', () async {
+    final edgeClient = SupabaseClient(
+      'https://rate-limit.test',
+      'anon-key',
+      httpClient: MockClient(
+        (request) async => http.Response(
+          jsonEncode({'error': 'Too many requests'}),
+          429,
+          headers: {'content-type': 'application/json'},
+          request: request,
+        ),
+      ),
+    );
+    SupabaseService.debugSetClient(edgeClient);
+    addTearDown(() {
+      SupabaseService.debugSetClient(null);
+      edgeClient.dispose();
+    });
+
+    var rpcCalls = 0;
+    final repository = SupabaseOrdersRepository(
+      client: client,
+      rpc: (name, params) async {
+        rpcCalls++;
+        return const [];
+      },
+      userIdProvider: () => 'user-1',
+    );
+
+    await expectLater(
+      repository.placeOrderWithQuote(
+        branchId: 'branch-1',
+        lines: const [PlaceOrderLine(productId: 'product-1', quantity: 1)],
+        idempotencyKey: 'attempt-rate-limited',
+        expectedTotal: 20,
+        expectedCartRevision: 8,
+        paymentMethodCode: 'cash',
+      ),
+      throwsStateError,
+    );
+    expect(rpcCalls, 0);
+  });
+
+  test('scheduled checkout uses the revision-aware schedule RPC', () async {
+    late String method;
+    late Map<String, dynamic> params;
+    final repository = SupabaseOrdersRepository(
+      client: client,
+      rpc: (name, sent) async {
+        method = name;
+        params = sent;
+        return [
+          {
+            'order_id': 'order-1',
+            'order_number': 'ORD-1',
+            'subtotal': 20,
+            'discount_total': 0,
+            'delivery_fee': 0,
+            'tax_total': 0,
+            'grand_total': 20,
+            'points_earned': 2,
+            'reused_existing_order': false,
+            'product_discount_total': 0,
+          },
+        ];
+      },
+      userIdProvider: () => 'user-1',
+    );
+
+    await repository.placeOrderWithQuote(
+      branchId: 'branch-1',
+      lines: const [PlaceOrderLine(productId: 'product-1', quantity: 1)],
+      idempotencyKey: 'attempt-2',
+      expectedTotal: 20,
+      expectedCartRevision: 8,
+      paymentMethodCode: 'cash',
+      scheduledPickupAt: DateTime.utc(2027, 1, 2, 12),
+    );
+
+    expect(method, 'place_order_with_pickup_schedule');
+    expect(params['p_expected_cart_revision'], 8);
+    expect(params['p_payment_method_code'], 'cash');
+    expect(params['p_scheduled_pickup_at'], '2027-01-02T12:00:00.000Z');
+  });
 }

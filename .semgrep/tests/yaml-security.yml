@@ -1,0 +1,9 @@
+name: rule fixtures
+jobs:
+  unpinned:
+    steps:
+      - uses: actions/checkout@v4 # ruleid: yaml.mutable-github-action-ref
+  pinned:
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # ok: yaml.mutable-github-action-ref
+permissions: write-all # ruleid: yaml.workflow-write-all-permissions

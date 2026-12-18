@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -80,8 +80,10 @@ class AdminAppBar extends StatelessWidget implements PreferredSizeWidget {
                   ),
                   if (!isCompact && hasSearch) ...[
                     const SizedBox(width: AppSpacing.lg),
-                    SizedBox(
-                      width: AppDimensions.searchFieldWidth,
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: AppDimensions.searchFieldWidth,
+                      ),
                       child: _AdminSearchField(
                         hint: searchHint,
                         searchController: searchController,

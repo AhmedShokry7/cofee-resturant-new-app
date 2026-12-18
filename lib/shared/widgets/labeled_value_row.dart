@@ -1,10 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 /// Label on the left, value on the right — the standard breakdown row
 /// (Sub-Total / Delivery / Discount / Total / order details).
@@ -20,6 +19,10 @@ class LabeledValueRow extends StatelessWidget {
     this.priceValue,
     this.pricePrefix = '',
   });
+
+  /// The size the order-detail breakdowns ask for, so a screen never writes the
+  /// number this widget compares against.
+  static const double detailValueSize = AppSizes.px16;
 
   final String label;
   final String value;
@@ -53,7 +56,7 @@ class LabeledValueRow extends StatelessWidget {
                 ? AppFonts.semiBold18(context)
                 : emphasized
                 ? AppFonts.semiBold16(context)
-                : valueSize == 16
+                : valueSize == detailValueSize
                 ? AppFonts.semiBold16(context)
                 : AppFonts.semiBold14(context))
             .copyWith(
@@ -77,7 +80,7 @@ class LabeledValueRow extends StatelessWidget {
       children: [
         if (labelExpanded) ...[
           Expanded(child: labelWidget),
-          SizedBox(width: SpacingTokens.sm.w),
+          SizedBox(width: AppSpacing.sm),
         ] else
           labelWidget,
         valueWidget,

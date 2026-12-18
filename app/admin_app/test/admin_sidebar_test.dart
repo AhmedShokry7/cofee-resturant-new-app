@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/auth/admin_role_scope.dart';
@@ -163,6 +163,46 @@ void main() {
     );
   });
 
+  testWidgets(
+    'the event requests row carries its pending count and opens its page',
+    (tester) async {
+      _setViewport(tester, 1280);
+      String? selected;
+
+      await tester.pumpWidget(
+        _wrap(
+          AdminSidebar(
+            session: _session(),
+            destinations: adminDestinations,
+            selectedId: 'dashboard',
+            badges: const <String, int>{'eventRequests': 3},
+            onSelected: (id) => selected = id,
+            onSignOut: () {},
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final badge = find.text(localizeDigits('3'));
+      await tester.scrollUntilVisible(badge, 200);
+      await tester.pump();
+
+      final row = find.ancestor(
+        of: badge,
+        matching: find.byType(AdminSidebarItem),
+      );
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text(S.eventRequests)),
+        findsOneWidget,
+      );
+
+      await tester.tap(row);
+      await tester.pump();
+      expect(selected, 'eventRequests');
+    },
+  );
+
   test('every database feature is listed as a destination', () {
     final ids = adminDestinations.map((destination) => destination.id).toSet();
 
@@ -173,7 +213,9 @@ void main() {
         'orders',
         'pos',
         'kitchen',
+        'delivery',
         'tables',
+        'eventRequests',
         'products',
         'categories',
         'bundles',
@@ -183,11 +225,19 @@ void main() {
         'payments',
         'customers',
         'staff',
+        'hrDashboard',
+        'hrAttendance',
+        'hrSchedules',
+        'hrLeave',
+        'hrPayroll',
+        'hrOffboarding',
+        'hrFinance',
+        'hrCompensation',
+        'hrSettings',
         'roles',
         'auditLog',
         'branches',
         'content',
-        'appSettings',
         'coupons',
         'banners',
         'loyalty',
@@ -196,17 +246,49 @@ void main() {
         'notifications',
         'websites',
         'aiKnowledge',
-        'customerPreview',
+        'visualEditor',
       ]),
     );
-    expect(ids, isNot(contains('deliveryZones')));
+    expect(ids, contains('deliveryZones'));
     expect(ids, isNot(contains('pricing')));
+    expect(ids, isNot(contains('appSettings')));
+
+    final staff = adminDestinations.firstWhere(
+      (destination) => destination.id == 'staff',
+    );
+    expect(staff.permission, 'admin.staff.read');
+    expect(staff.section, S.sectionHr);
+    final attendance = adminDestinations.firstWhere(
+      (destination) => destination.id == 'hrAttendance',
+    );
+    expect(attendance.permission, 'hr.attendance.read');
+    expect(attendance.anyPermissions, contains('hr.attendance.manage'));
+    expect(attendance.section, S.sectionHr);
+    for (final id in [
+      'hrSchedules',
+      'hrLeave',
+      'hrPayroll',
+      'hrOffboarding',
+      'hrFinance',
+      'hrCompensation',
+      'hrSettings',
+    ]) {
+      expect(
+        adminDestinations
+            .firstWhere((destination) => destination.id == id)
+            .section,
+        S.sectionHr,
+      );
+    }
 
     for (final destination in adminDestinations) {
+      // بوابة «المزيد» ليست صفحة بقاعدة بيانات: بلا قسم ولا جداول.
+      if (destination.id == 'more') continue;
       expect(destination.section, isNotNull, reason: destination.id);
       if (destination.id != 'dashboard' &&
           destination.id != 'orders' &&
-          destination.id != 'customerPreview') {
+          destination.id != 'visualEditor' &&
+          destination.id != 'appearance') {
         expect(destination.tables, isNotEmpty, reason: destination.id);
       }
     }

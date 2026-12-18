@@ -1,0 +1,110 @@
+{
+  "skills": {
+    "design-polish": {
+      "commit": "5db2b8ca817b0163deac5c5a09adda80dc62652c",
+      "computedHash": "6f8a7015d0c916a7b3ca9574ffedb4b2beb243a9687bc046cf487428c41d6e4b",
+      "skillPath": "skills/design-polish/SKILL.md",
+      "source": "ChunkyTofuStudios/flutter-skills",
+      "sourceType": "github"
+    },
+    "flutter-accessibility": {
+      "commit": "9355c1ab90ed870250fb3ba979321456ff7addda",
+      "computedHash": "cd66cd6d2395445d647d90f44971dd04feace49732ef79ab2331b2402b641234",
+      "skillPath": "skills/flutter-accessibility/SKILL.md",
+      "source": "musabekisakov-imj/flutter-design-engineer",
+      "sourceType": "github"
+    },
+    "flutter-animations-production-engineering": {
+      "commit": "17d516b0c3a035a37f188f5abf79d0a477715110",
+      "computedHash": "2ec6f5e08ce2983e6fddc4f4ecef6820bf0ae5ad48176ad359f259f842fdf073",
+      "skillPath": "skills/flutter-animations-production-engineering/SKILL.md",
+      "source": "ariaramin/flutter-skills",
+      "sourceType": "github"
+    },
+    "flutter-audit": {
+      "commit": "9355c1ab90ed870250fb3ba979321456ff7addda",
+      "computedHash": "28635d252efc495183276ce73652a838b4a97d50daa9c19b8fe73b0bc285dd81",
+      "skillPath": "skills/flutter-audit/SKILL.md",
+      "source": "musabekisakov-imj/flutter-design-engineer",
+      "sourceType": "github"
+    },
+    "flutter-design": {
+      "commit": "9355c1ab90ed870250fb3ba979321456ff7addda",
+      "computedHash": "f89c291ea53ba9bf621e8283dff9c32edf02a85f2f3941f013c39ba5d479fdbb",
+      "skillPath": "skills/flutter-design/SKILL.md",
+      "source": "musabekisakov-imj/flutter-design-engineer",
+      "sourceType": "github"
+    },
+    "flutter-design-system": {
+      "commit": "9355c1ab90ed870250fb3ba979321456ff7addda",
+      "computedHash": "2d100b7f66cd4e762cc531c186bfb1f5853705bf0e0f4db42a0481c4b42936b8",
+      "skillPath": "skills/flutter-design-system/SKILL.md",
+      "source": "musabekisakov-imj/flutter-design-engineer",
+      "sourceType": "github"
+    },
+    "flutter-image-performance": {
+      "commit": "17d516b0c3a035a37f188f5abf79d0a477715110",
+      "computedHash": "26dfa7865e92ffdc1b448042488bf40d1b789ed5f67e47ea0539d3675cc6341d",
+      "skillPath": "skills/flutter-image-performance/SKILL.md",
+      "source": "ariaramin/flutter-skills",
+      "sourceType": "github"
+    },
+    "flutter-implementation": {
+      "commit": "9355c1ab90ed870250fb3ba979321456ff7addda",
+      "computedHash": "88af9f58100fd83fbab88937629f0e6618f54576ce07d8017946c770c4391f8a",
+      "skillPath": "skills/flutter-implementation/SKILL.md",
+      "source": "musabekisakov-imj/flutter-design-engineer",
+      "sourceType": "github"
+    },
+    "flutter-memory-leak-engineering": {
+      "commit": "17d516b0c3a035a37f188f5abf79d0a477715110",
+      "computedHash": "5f0f1eb6d6b877a2f4344c9df932a62b30b5059b65b45f18001b10c6b0b73b7b",
+      "skillPath": "skills/flutter-memory-leak-engineering/SKILL.md",
+      "source": "ariaramin/flutter-skills",
+      "sourceType": "github"
+    },
+    "flutter-mobile-development": {
+      "commit": "17d516b0c3a035a37f188f5abf79d0a477715110",
+      "computedHash": "6d8e1c0a47c5d6e7f14b936f14e859bdff055003d025113dcb5c7a69593312af",
+      "skillPath": "skills/flutter-mobile-development/SKILL.md",
+      "source": "ariaramin/flutter-skills",
+      "sourceType": "github"
+    },
+    "flutter-motion": {
+      "commit": "9355c1ab90ed870250fb3ba979321456ff7addda",
+      "computedHash": "0d365aec7de31f30da6704f288871a7b7ed1fc7047d141c64fc171903a61538c",
+      "skillPath": "skills/flutter-motion/SKILL.md",
+      "source": "musabekisakov-imj/flutter-design-engineer",
+      "sourceType": "github"
+    },
+    "flutter-motion-engineering": {
+      "commit": "17d516b0c3a035a37f188f5abf79d0a477715110",
+      "computedHash": "0ee9cafc2fcd6ef8417e4f55e6a81df9fc7a33a5905033d4ea5c2fbc1a6beba2",
+      "skillPath": "skills/flutter-motion-engineering/SKILL.md",
+      "source": "ariaramin/flutter-skills",
+      "sourceType": "github"
+    },
+    "flutter-performance-jank-optimization": {
+      "commit": "17d516b0c3a035a37f188f5abf79d0a477715110",
+      "computedHash": "fa9d627ce396feef20cdddd9fc96cf4a5b172e7f2d5337c287f989a40da6da58",
+      "skillPath": "skills/flutter-performance-jank-optimization/SKILL.md",
+      "source": "ariaramin/flutter-skills",
+      "sourceType": "github"
+    },
+    "flutter-ui-performance-engineering": {
+      "commit": "17d516b0c3a035a37f188f5abf79d0a477715110",
+      "computedHash": "a1f4c4ba102ebccc4a8b8c792191334e97905d7a2179430cbb142f8836686a96",
+      "skillPath": "skills/flutter-ui-performance-engineering/SKILL.md",
+      "source": "ariaramin/flutter-skills",
+      "sourceType": "github"
+    },
+    "flutter-visual-qa": {
+      "commit": "9355c1ab90ed870250fb3ba979321456ff7addda",
+      "computedHash": "65d29f6f416f1e5483491f038270eac613e6b2682fd97e1d0d35e99d9c5df04e",
+      "skillPath": "skills/flutter-visual-qa/SKILL.md",
+      "source": "musabekisakov-imj/flutter-design-engineer",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

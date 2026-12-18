@@ -1,23 +1,27 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:new_coffee/core/locale/app_strings.dart';
+
 import 'supabase_public_config.dart';
 
 /// Build-time configuration.
 ///
-/// The app's public Supabase URL/key have safe project defaults, so ordinary
-/// IDE and CLI runs work without extra arguments. Build-time defines override
-/// those defaults when a different project is needed:
+/// The app's public Supabase URL/key have safe public defaults. The local
+/// `.env` can override them through `tools/prepare_flutter_config.ps1` for
+/// IDE, CLI, and release builds:
 ///
-///   flutter run \
-///     --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co \
-///     --dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable-key> \
-///     --dart-define=PASSWORD_RECOVERY_REDIRECT=<redirect-url>
+/// ```bash
+/// flutter run \
+///   --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co \
+///   --dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable-key> \
+///   --dart-define=PASSWORD_RECOVERY_REDIRECT=<redirect-url>
+/// ```
 ///
 /// `SUPABASE_PUBLISHABLE_KEY` is the public "anon" role and is safe to ship.
 /// The `service_role` key must never reach the client (DATABASE_SPEC.md 1.5).
 ///
-/// A build without defines uses the public project defaults, so ordinary
-/// Debug launches remain connected to the configured Supabase project.
+/// Both values are public client configuration (the publishable/anon role).
+/// No privileged server credential is used as a default or accepted here.
 class AppConfig {
   AppConfig._();
 
@@ -52,8 +56,39 @@ class AppConfig {
     'PASSWORD_RECOVERY_REDIRECT',
   );
 
+  /// Deep link target for Apple OAuth on Android and web. Register this exact
+  /// value in Supabase Auth's redirect allowlist before provider activation.
+  static const String _appleOAuthRedirectUrlOverride = String.fromEnvironment(
+    'APPLE_OAUTH_REDIRECT_URL',
+  );
+
+  static String get appleOAuthRedirectUrl {
+    if (_appleOAuthRedirectUrlOverride.isNotEmpty) {
+      return _appleOAuthRedirectUrlOverride;
+    }
+    // Web must return to a hosted HTTPS origin; mobile platforms use the
+    // configured custom scheme registered in their native manifests.
+    if (kIsWeb) return Uri.base.origin;
+    return 'com.newcoffee.customer://auth-callback';
+  }
+
+  /// Enables customer phone OTP only in builds whose SMS provider is already
+  /// configured and operational. The default remains disabled locally.
+  static const bool phoneOtpEnabled = bool.fromEnvironment(
+    'CUSTOMER_PHONE_OTP_ENABLED',
+    defaultValue: false,
+  );
+
+  /// Supabase Auth manual identity linking is a separate project-level beta
+  /// setting. Keep customer controls unavailable until it has been enabled and
+  /// the account-linking acceptance suite has been run in that environment.
+  static const bool customerIdentityLinkingEnabled = bool.fromEnvironment(
+    'CUSTOMER_IDENTITY_LINKING_ENABLED',
+    defaultValue: false,
+  );
+
   /// Web OAuth client ID used as the Google Sign-In server client ID on
-  /// Android. Supplied via --dart-define=GOOGLE_SERVER_CLIENT_ID=<web-client-id>.
+  /// Android. Supplied via `--dart-define=GOOGLE_SERVER_CLIENT_ID=<web-client-id>`.
   /// Defaults to the project's confirmed Web OAuth client so the value is never
   /// empty at runtime, even when no dart-define is passed.
   static const String googleServerClientId = String.fromEnvironment(
@@ -61,10 +96,16 @@ class AppConfig {
     defaultValue: '496541472556-j23g42irr9r93rmeuo078513nj6skiu7.apps.googleusercontent.com',
   );
 
+  /// Native iOS OAuth client registered for the Runner bundle identifier.
+  /// The iOS sign-in plugin needs this at initialization; the web client above
+  /// remains the audience for the token exchanged with Supabase.
+  static const String googleIosClientId =
+      '496541472556-734j0e36372lcaf1uu8449sms321doef.apps.googleusercontent.com';
+
   /// Shown if public configuration was intentionally cleared. Never includes
-  /// a key value.
-  static String get missingConfigurationMessage =>
-      'Supabase public configuration is missing. Check the app configuration.';
+  /// a key value, and speaks the language the customer is reading the app in:
+  /// this reaches an `AuthException` the sign-in screen can show.
+  static String get missingConfigurationMessage => S.configMissing;
 
   static bool get isSupabaseConfigured =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;

@@ -93,14 +93,28 @@ class _FakeHttpClient extends http.BaseClient {
         final entries = decoded is List<dynamic>
             ? decoded.cast<Map<String, dynamic>>()
             : <Map<String, dynamic>>[decoded as Map<String, dynamic>];
+        final inserted = <Map<String, dynamic>>[];
         for (final entry in entries) {
           final row = Map<String, dynamic>.from(entry)
             ..['id'] = 'img-${rows.length + 1}'
             ..['sort_order'] = entry['sort_order'] ?? 0
             ..['is_primary'] = entry['is_primary'] ?? false;
           rows['${row['id']}'] = row;
+          inserted.add(row);
         }
-        return _json(<dynamic>[], 201, request);
+        final wantsRows =
+            request.headers['prefer']?.contains('return=representation') ??
+            false;
+        final wantsSingle =
+            request.headers['accept']?.contains(
+              'application/vnd.pgrst.object+json',
+            ) ??
+            false;
+        return _json(
+          wantsRows ? (wantsSingle ? inserted.single : inserted) : <dynamic>[],
+          201,
+          request,
+        );
       }
       if (request.method == 'GET') {
         final query = request.url.queryParameters;
@@ -223,6 +237,12 @@ void main() {
     expect(images.single.isPrimary, isTrue);
     expect(
       httpClient.requests.where((request) => request.startsWith('POST ')),
+      hasLength(1),
+    );
+    expect(
+      httpClient.requests.where(
+        (request) => request.startsWith('GET /rest/v1/product_images'),
+      ),
       hasLength(1),
     );
   });

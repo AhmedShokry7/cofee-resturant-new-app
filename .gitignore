@@ -57,6 +57,7 @@ app.*.map.json
 .env.*
 !.env.example
 !.env.llm.example
+!.env.phase2.example
 *.env
 !.env.example
 secrets.json
@@ -76,3 +77,14 @@ android/key.properties
 
 # Scratch output from analyze/test runs
 tool_output/
+.tmp/
+# Local Flutter SDK checkout; install the SDK separately from this repository.
+/.tmp_flutter_sdk/
+/app/.tmp_appdata/
+/app/.tmp_localappdata/
+**/.dart-analysis-state/
+.tool-appdata/
+.tool-appdata-local/
+
+# Local verification tools (for example an isolated Supabase CLI binary).
+.tools/

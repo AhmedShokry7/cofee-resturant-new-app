@@ -6,6 +6,403 @@ import 'package:admin_app/core/locale/app_locale.dart';
 /// language rebuilds the whole tree and every label flips together.
 class S {
   S._();
+  static String get orderPartialRefund =>
+      _ar ? 'استرداد جزئي' : 'Partial refund';
+  static String get orderPartialRefundAmount =>
+      _ar ? 'المبلغ (ر.س)' : 'Amount (SAR)';
+  static String get orderPartialRefundConfirm => _ar
+      ? 'سيتم رد هذا المبلغ فقط إلى وسيلة الدفع. سيبقى الطلب مفتوحًا.'
+      : 'Only this amount will be returned to the payment method. The order stays open.';
+  static String get orderPartialRefundSuccess =>
+      _ar ? 'تم تأكيد الاسترداد الجزئي' : 'Partial refund confirmed';
+  static String get orderPartialRefundInvalid => _ar
+      ? 'أدخل مبلغًا صحيحًا أقل من الرصيد المتبقي'
+      : 'Enter a valid amount below the remaining balance';
+  static String get moyasarRecoveryTitle =>
+      _ar ? 'موثوقية مدفوعات مويسر' : 'Moyasar recovery';
+  static String get paymentControlCenterTitle =>
+      _ar ? 'مركز التحكم بالمدفوعات' : 'Payment Control Center';
+  static String get paymentControlOverview => _ar ? 'نظرة عامة' : 'Overview';
+  static String get paymentControlTransactions =>
+      _ar ? 'المعاملات' : 'Transactions';
+  static String get paymentControlMethods =>
+      _ar ? 'طرق الدفع' : 'Payment methods';
+  static String get paymentControlMerchant =>
+      _ar ? 'إعداد التاجر' : 'Merchant configuration';
+  static String get paymentControlRefunds =>
+      _ar ? 'الاستردادات والاعتمادات' : 'Refunds and approvals';
+  static String get paymentControlRecovery =>
+      _ar ? 'الاسترداد والمطابقة' : 'Recovery and reconciliation';
+  static String get paymentControlSettlements =>
+      _ar ? 'التسويات' : 'Settlements';
+  static String get paymentControlBankReconciliation =>
+      _ar ? 'مطابقة كشوف البنك' : 'Bank reconciliation';
+  static String get paymentControlOperations =>
+      _ar ? 'الويبهوك والمهام' : 'Webhooks and workers';
+  static String get paymentControlReports =>
+      _ar ? 'التقارير المالية' : 'Financial reports';
+  static String get paymentControlSettings =>
+      _ar ? 'الإعدادات والأمان' : 'Settings and security';
+  static String get paymentControlAudit =>
+      _ar ? 'سجل التدقيق' : 'Audit history';
+  static String get paymentControlInvoices =>
+      _ar ? 'الفواتير الضريبية' : 'Tax invoices';
+  static String get paymentControlSandbox => _ar ? 'اختبار' : 'Sandbox';
+  static String get paymentControlLive => _ar ? 'مباشر' : 'Live';
+  static String get paymentControlUnknown => _ar ? 'غير معروف' : 'Unknown';
+  static String get paymentControlConfigured => _ar ? 'مهيأ' : 'Configured';
+  static String get paymentControlEnabled => _ar ? 'مفعّل' : 'Enabled';
+  static String get paymentControlVerified => _ar ? 'تم التحقق' : 'Verified';
+  static String get paymentControlUnavailable =>
+      _ar ? 'غير متاح' : 'Unavailable';
+  static String get paymentControlFinancialActivity =>
+      _ar ? 'الحركة المالية' : 'Financial activity';
+  static String get paymentControlTransactionsCount =>
+      _ar ? 'المعاملات' : 'Transactions';
+  static String get paymentControlRefundsCount =>
+      _ar ? 'عمليات الاسترداد' : 'Refunds';
+  static String get paymentControlSettlementsCount =>
+      _ar ? 'التسويات' : 'Settlements';
+  static String get paymentControlOpenIssues =>
+      _ar ? 'حالات تحتاج متابعة' : 'Open issues';
+  static String get paymentControlEnvironment =>
+      _ar ? 'بيئة الدفع' : 'Payment environment';
+  static String get paymentControlCredentialStatus =>
+      _ar ? 'حالة بيانات الاعتماد' : 'Credential status';
+  static String get paymentControlMethodsMismatch => _ar
+      ? 'تعارض في إعداد طريقة الدفع'
+      : 'Payment method configuration mismatch';
+  static String get paymentControlDatabaseAvailability =>
+      _ar ? 'الإتاحة في قاعدة البيانات' : 'Database availability';
+  static String get paymentControlServerAvailability =>
+      _ar ? 'مهيأ على الخادم' : 'Server configured';
+  static String get paymentControlOperational =>
+      _ar ? 'الحالة التشغيلية' : 'Operational status';
+  static String get paymentControlMerchantVerification =>
+      _ar ? 'تحقق التاجر' : 'Merchant verified';
+  static String get paymentControlMethodPrerequisites =>
+      _ar ? 'متطلبات التفعيل' : 'Activation requirements';
+  static String get paymentControlConfigurationVerifiedAt =>
+      _ar ? 'آخر تحقق من الإعدادات' : 'Configuration last verified';
+  static String get paymentControlWebhookReceipts =>
+      _ar ? 'إشعارات الويبهوك المستلمة' : 'Webhook receipts';
+  static String get paymentControlWebhookFailures =>
+      _ar ? 'إشعارات الويبهوك الفاشلة' : 'Webhook failures';
+  static String get paymentControlDuplicates =>
+      _ar ? 'الإشعارات المكررة' : 'Duplicates';
+  static String get paymentControlNotificationsPending =>
+      _ar ? 'إشعارات العملاء المعلقة' : 'Customer notifications pending';
+  static String get paymentControlWorkerHealth =>
+      _ar ? 'حالة المهمة' : 'Worker health';
+  static String get paymentControlWorkerHealthy => _ar ? 'سليم' : 'Healthy';
+  static String get paymentControlWorkerRunning =>
+      _ar ? 'قيد التشغيل' : 'Running';
+  static String get paymentControlWorkerPending =>
+      _ar ? 'قيد الانتظار' : 'Pending';
+  static String get paymentControlWorkerDelayed => _ar ? 'متأخر' : 'Delayed';
+  static String get paymentControlWorkerFailed => _ar ? 'فشل' : 'Failed';
+  static String get paymentControlWorkerDisabled => _ar ? 'معطل' : 'Disabled';
+  static String get paymentControlWorkerUnknown =>
+      _ar ? 'الحالة غير معروفة' : 'Unknown';
+  static String get paymentControlLastSuccess =>
+      _ar ? 'آخر نجاح' : 'Last success';
+  static String get paymentControlNextRun =>
+      _ar ? 'التشغيل المتوقع' : 'Next expected run';
+  static String get paymentControlWebhookHealth =>
+      _ar ? 'صحة الويبهوك' : 'Webhook health';
+  static String get paymentControlWebhookAuthentication =>
+      _ar ? 'مصادقة الويبهوك' : 'Webhook authentication';
+  static String get paymentControlAuthenticated =>
+      _ar ? 'موثّق' : 'Authenticated';
+  static String get paymentControlSuspension =>
+      _ar ? 'إيقاف الدفع الإلكتروني' : 'Suspend electronic payments';
+  static String get paymentControlResume =>
+      _ar ? 'استئناف الدفع الإلكتروني' : 'Resume electronic payments';
+  static String get paymentControlSuspensionReason => _ar
+      ? 'سبب إلزامي للإيقاف أو الاستئناف'
+      : 'Reason required for suspension or resumption';
+  static String get paymentControlSuspensionConfirm => _ar
+      ? 'تأكيد تغيير حالة الدفع الإلكتروني'
+      : 'Confirm electronic payment state change';
+  static String get paymentControlCashUnaffected => _ar
+      ? 'لا يؤثر هذا الإعداد في الدفع النقدي.'
+      : 'This setting does not affect cash payments.';
+  static String get paymentControlInFlightRemain => _ar
+      ? 'لن تُلغى المحاولات التي أُنشئت بالفعل؛ تستمر معالجتها والتحقق منها دون إعادة إرسال تلقائي.'
+      : 'Attempts already issued are not cancelled; they continue through verification without automatic resubmission.';
+  static String get paymentControlNoData =>
+      _ar ? 'لا توجد بيانات متاحة' : 'No data available';
+  static String get paymentControlLoadFailed => _ar
+      ? 'تعذر تحميل حالة مركز الدفع'
+      : 'Could not load Payment Control status';
+  static String get paymentControlRetry => _ar ? 'إعادة المحاولة' : 'Retry';
+  static String get paymentControlEnable => _ar ? 'تفعيل' : 'Enable';
+  static String get paymentControlDisable => _ar ? 'تعطيل' : 'Disable';
+  static String get paymentControlConfirm => _ar ? 'تأكيد' : 'Confirm';
+  static String get paymentControlCancel => _ar ? 'إلغاء' : 'Cancel';
+  static String get paymentControlReason =>
+      _ar ? 'السبب (إلزامي)' : 'Reason (required)';
+  static String get paymentControlMerchantCapabilities =>
+      _ar ? 'قدرات التاجر' : 'Merchant capabilities';
+  static String get paymentControlNotVerified =>
+      _ar ? 'لم يتم التحقق' : 'Not verified';
+  static String get paymentControlWebhookConfigured =>
+      _ar ? 'سر الويبهوك مضبوط' : 'Webhook secret configured';
+  static String get paymentControlAuditTitle =>
+      _ar ? 'سجل التحكم' : 'Control audit';
+  static String get paymentControlAuditEmpty =>
+      _ar ? 'لا توجد تغييرات مسجلة' : 'No control changes recorded';
+  static String get paymentControlActor => _ar ? 'المنفذ' : 'Changed by';
+  static String get paymentControlSuspended =>
+      _ar ? 'الدفع الإلكتروني متوقف' : 'Electronic payments are suspended';
+  static String get paymentControlActive =>
+      _ar ? 'الدفع الإلكتروني متاح' : 'Electronic payments are available';
+  static String get paymentControlPrerequisiteMissing => _ar
+      ? 'يتطلب التفعيل توافق إعداد الخادم وقاعدة البيانات وبيئة التاجر.'
+      : 'Enablement requires matching server, database and merchant environment configuration.';
+  static String get paymentControlGlobalPermissionRequired => _ar
+      ? 'تتطلب هذه المعلومات صلاحية عرض إعدادات الدفع العامة.'
+      : 'Viewing this information requires global payment configuration permission.';
+  static String get paymentControlWebhookHistory =>
+      _ar ? 'سجل إشعارات الويبهوك' : 'Webhook receipt history';
+  static String get paymentControlNotificationSettings =>
+      _ar ? 'إعدادات إشعارات الدفع' : 'Payment notification settings';
+  static String get paymentControlNotificationActivation =>
+      _ar ? 'تفعيل الإشعارات' : 'Notification activation';
+  static String get paymentControlNotificationEventCount =>
+      _ar ? 'أحداث مسجلة' : 'Recorded events';
+  static String get paymentControlNotificationDeliveryCount =>
+      _ar ? 'محاولات تسليم مسجلة' : 'Recorded delivery rows';
+  static String get paymentControlNotActivated =>
+      _ar ? 'غير مفعّلة' : 'Not activated';
+  static String get paymentControlActivated => _ar ? 'مفعّلة' : 'Activated';
+  static String get paymentControlReadiness =>
+      _ar ? 'جاهزية الدفع' : 'Payment readiness';
+  static String get paymentControlSandboxReadiness =>
+      _ar ? 'إعداد بيئة الاختبار' : 'Sandbox runtime configuration';
+  static String get paymentControlMethodsReady =>
+      _ar ? 'طرق دفع متوافقة' : 'Compatible payment methods';
+  static String get paymentControlReadinessBlocked =>
+      _ar ? 'غير جاهز' : 'Blocked';
+  static String get paymentControlBankAcceptancePending => _ar
+      ? 'مطابقة كشف بنكي خارجي مطلوبة قبل القبول المالي النهائي.'
+      : 'External bank statement matching is required for final financial acceptance.';
+  static String get paymentControlProviderAcceptancePending => _ar
+      ? 'قدرات التاجر تحتاج تحققًا مستقلًا.'
+      : 'Merchant capabilities require independent verification.';
+  static String paymentControlWebhookEvent(String value) => switch (value) {
+    'payment_paid' => _ar ? 'تم الدفع' : 'Payment received',
+    'payment_failed' => _ar ? 'فشل الدفع' : 'Payment failed',
+    'payment_refunded' => _ar ? 'تم الاسترداد' : 'Payment refunded',
+    _ => _ar ? 'إشعار آخر' : 'Other event',
+  };
+  static String get paymentControlProcessingSuccess =>
+      _ar ? 'تمت المعالجة' : 'Processed';
+  static String get paymentControlProcessingIgnored =>
+      _ar ? 'تم التجاهل' : 'Ignored';
+  static String get paymentControlProcessingRejected =>
+      _ar ? 'مرفوض' : 'Rejected';
+  static String get paymentControlProcessingFailed => _ar ? 'فشل' : 'Failed';
+  static String get paymentControlProcessingPending =>
+      _ar ? 'قيد المعالجة' : 'Processing';
+  static String get paymentControlReconciliationVerified =>
+      _ar ? 'تمت المطابقة' : 'Verified';
+  static String get paymentControlReconciliationDiscrepancy =>
+      _ar ? 'يوجد اختلاف' : 'Discrepancy';
+  static String get paymentControlReconciliationUnknown =>
+      _ar ? 'غير معروف' : 'Unknown';
+  static String paymentControlWebhookFailureClass(
+    String? value,
+  ) => switch (value) {
+    'provider_unavailable' =>
+      _ar ? 'تعذر الاتصال بمزود الدفع' : 'Provider unavailable',
+    'payment_mismatch' => _ar ? 'بيانات الدفع غير متطابقة' : 'Payment mismatch',
+    'storage_unavailable' => _ar ? 'تعذر حفظ الحالة' : 'Storage unavailable',
+    'processing_error' => _ar ? 'تعذرت معالجة الإشعار' : 'Processing error',
+    _ => '',
+  };
+  static String get paymentControlSaved =>
+      _ar ? 'تم حفظ الإعداد' : 'Setting saved';
+  static String get paymentControlSaveFailed => _ar
+      ? 'تعذر حفظ الإعداد. حدّث الحالة قبل المحاولة.'
+      : 'Could not save. Refresh status before retrying.';
+  static String get paymentControlLiveDisabled =>
+      _ar ? 'تفعيل الدفع المباشر معطل' : 'Live payment activation is disabled';
+  static String get paymentControlRuntimeUnavailable => _ar
+      ? 'إعداد تشغيل مويسر غير متاح من هذه الخدمة'
+      : 'Moyasar runtime configuration is unavailable from this service';
+  static String get paymentControlMethodCard => _ar ? 'بطاقة' : 'Card';
+  static String get paymentControlMethodMada => 'mada';
+  static String get paymentControlMethodApplePay =>
+      _ar ? 'Apple Pay' : 'Apple Pay';
+  static String get paymentControlMethodSamsungPay =>
+      _ar ? 'Samsung Pay' : 'Samsung Pay';
+  static String get paymentControlMethodStcPay => 'STC Pay';
+  static String paymentControlMethodName(String code) => switch (code) {
+    'card' => paymentControlMethodCard,
+    'mada' => paymentControlMethodMada,
+    'apple_pay' => paymentControlMethodApplePay,
+    'samsung_pay' => paymentControlMethodSamsungPay,
+    'stc_pay' => paymentControlMethodStcPay,
+    _ => code,
+  };
+  static String get moyasarRecoveryDescription => _ar
+      ? 'المدفوعات غير المحسومة والطلبات المدفوعة غير المكتملة والفروقات والمبالغ المستردة المعلقة'
+      : 'Unresolved payments, paid orders awaiting finalization, discrepancies, and pending refunds';
+  static String get moyasarRecoveryLoadFailed => _ar
+      ? 'تعذر تحميل حالات الدفع المعلقة'
+      : 'Could not load payment recovery cases';
+  static String get moyasarRecoveryEmpty =>
+      _ar ? 'لا توجد حالات دفع معلقة' : 'No unresolved payments';
+  static String get moyasarRecoveryOrder => _ar ? 'الطلب' : 'Order';
+  static String get moyasarAllCases => _ar ? 'كل الحالات' : 'All cases';
+  static String get moyasarSettlementReport => _ar ? 'التسويات' : 'Settlements';
+  static String get moyasarSettlementEmpty =>
+      _ar ? 'لا توجد تسويات مسجلة' : 'No settlements recorded';
+  static String get moyasarSettlementExport =>
+      _ar ? 'تصدير التسويات' : 'Export settlements';
+  static String get moyasarSettlementId =>
+      _ar ? 'رقم التسوية' : 'Settlement ID';
+  static String get moyasarPaymentId => _ar ? 'رقم الدفع' : 'Payment ID';
+  static String get moyasarLineType => _ar ? 'نوع القيد' : 'Line type';
+  static String get moyasarGross => _ar ? 'الإجمالي' : 'Gross';
+  static String get moyasarNet => _ar ? 'صافي التسوية' : 'Settlement net';
+  static String get moyasarFee => _ar ? 'الرسوم' : 'Fee';
+  static String get moyasarTax => _ar ? 'الضريبة' : 'Tax';
+  static String get moyasarIssues => _ar ? 'الفروقات' : 'Issues';
+  static String get moyasarRequestRecheck =>
+      _ar ? 'طلب إعادة فحص' : 'Request recheck';
+  static String get moyasarRecheckQueued =>
+      _ar ? 'تم تسجيل طلب إعادة الفحص' : 'Recheck requested';
+  static String get moyasarRecheckFailed =>
+      _ar ? 'تعذر طلب إعادة الفحص' : 'Could not request recheck';
+  static String get moyasarUnsettled =>
+      _ar ? 'مدفوعات بلا تسوية' : 'Payments without settlement';
+  static String get moyasarUnsettledEmpty => _ar
+      ? 'لا توجد مدفوعات قديمة بلا تسوية'
+      : 'No older payments without settlement';
+  static String moyasarRecoveryKind(String kind) => switch (kind) {
+    'paid_unfinalized' =>
+      _ar ? 'مدفوع ولم يكتمل الطلب' : 'Paid, order not finalized',
+    'refund_unconfirmed' =>
+      _ar ? 'استرداد غير محسوم' : 'Refund outcome unknown',
+    'refund_finalization_failed' =>
+      _ar ? 'تم الاسترداد والإلغاء معلق' : 'Refunded, cancellation pending',
+    'reconciliation_discrepancy' =>
+      _ar ? 'فرق في المطابقة' : 'Reconciliation discrepancy',
+    _ => _ar ? 'دفع غير محسوم' : 'Payment outcome unresolved',
+  };
+  static String get pickupScheduleTitle =>
+      _ar ? 'جدولة الاستلام' : 'Pickup schedule';
+  static String get reservationCancellationPolicy =>
+      _ar ? 'مهلة إلغاء الحجوزات' : 'Reservation cancellation cutoff';
+  static String get tableCancellationCutoffHours => _ar
+      ? 'مهلة إلغاء الطاولة (بالساعات)'
+      : 'Table cancellation cutoff (hours)';
+  static String get eventCancellationCutoffHours => _ar
+      ? 'مهلة إلغاء المناسبة (بالساعات)'
+      : 'Event cancellation cutoff (hours)';
+  static String get reservationPolicyHoursHint => _ar
+      ? 'من 0 إلى 168 ساعة. صفر يسمح بالإلغاء حتى بداية الموعد.'
+      : 'Enter 0–168. Zero allows cancellation until the reservation starts.';
+  static String get reservationPolicyLoadFailed => _ar
+      ? 'تعذر تحميل إعدادات مهلة الإلغاء'
+      : 'Could not load cancellation settings';
+  static String get reservationPolicySaveFailed =>
+      _ar ? 'تعذر حفظ مهلة الإلغاء' : 'Could not save cancellation settings';
+  static String get reservationPolicyInvalid => _ar
+      ? 'أدخل عدد ساعات صحيحًا بين 0 و168'
+      : 'Enter a valid number from 0 to 168 hours';
+  static String get reservationPolicyPermissionDenied => _ar
+      ? 'ليس لديك صلاحية لتعديل هذا الإعداد'
+      : 'You cannot change this setting';
+  static String get pickupAddWindow => _ar ? 'إضافة فترة' : 'Add window';
+  static String get pickupWindows => _ar ? 'فترات العمل' : 'Working windows';
+  static String get pickupExceptions =>
+      _ar ? 'الإجازات والاستثناءات' : 'Closures and exceptions';
+  static String get pickupNoSchedule =>
+      _ar ? 'لا توجد فترات معرفة' : 'No windows configured';
+  static String get pickupSave => _ar ? 'حفظ' : 'Save';
+  static String get pickupSaveFailed =>
+      _ar ? 'تعذر حفظ إعدادات الاستلام' : 'Could not save pickup settings';
+  static String get pickupTimeZone => _ar
+      ? 'المنطقة الزمنية (مثال: Asia/Riyadh)'
+      : 'Time zone (for example: Asia/Riyadh)';
+  static String get scheduledPickup =>
+      _ar ? 'موعد الاستلام' : 'Scheduled pickup';
+  static String get pickupDelete => _ar ? 'حذف' : 'Delete';
+  static String get pickupClosed => _ar ? 'مغلق' : 'Closed';
+  static String get pickupOpenOverride =>
+      _ar ? 'ساعات استثنائية' : 'Special hours';
+  static String get pickupAddException =>
+      _ar ? 'إضافة إجازة أو استثناء' : 'Add closure or exception';
+  static String pickupWeekday(int day) => _ar
+      ? [
+          'الأحد',
+          'الاثنين',
+          'الثلاثاء',
+          'الأربعاء',
+          'الخميس',
+          'الجمعة',
+          'السبت',
+        ][day]
+      : [
+          'Sunday',
+          'Monday',
+          'Tuesday',
+          'Wednesday',
+          'Thursday',
+          'Friday',
+          'Saturday',
+        ][day];
+  static String get accountDeletionRequests =>
+      _ar ? 'طلبات حذف الحسابات' : 'Account deletion requests';
+  static String get noAccountDeletionRequests =>
+      _ar ? 'لا توجد طلبات معلقة' : 'No pending requests';
+  static String get processDeletion =>
+      _ar ? 'معالجة الحذف' : 'Process deletion';
+  static String get rejectDeletion => _ar ? 'رفض الطلب' : 'Reject request';
+  static String get deletionProcessing => _ar
+      ? 'جارٍ تعطيل الحساب وإخفاء بياناته الشخصية'
+      : 'Revoking account access and anonymizing profile';
+  static String get deletionCompleted => _ar
+      ? 'اكتملت المعالجة مع الاحتفاظ بسجل الطلبات'
+      : 'Completed; order records retained';
+  static String get deletionFailed => _ar
+      ? 'فشلت المعالجة؛ الطلب سيظل متاحًا لإعادة المحاولة'
+      : 'Processing failed; request remains retryable';
+  static String get issueTitle => _ar ? 'مشكلة في الطلب' : 'Order issue';
+  static String get issueNew => _ar ? 'عندي مشكلة في الطلب' : 'Report an issue';
+  static String get issueMissing => _ar ? 'صنف ناقص' : 'Missing item';
+  static String get issueIncorrect => _ar ? 'صنف غير صحيح' : 'Incorrect item';
+  static String get issueDelay => _ar ? 'الطلب متأخر' : 'Delayed order';
+  static String get issueOther => _ar ? 'مشكلة أخرى' : 'Other issue';
+  static String get issueNotes => _ar ? 'تفاصيل المشكلة' : 'Issue details';
+  static String get issueEntire => _ar ? 'الطلب بالكامل' : 'Entire order';
+  static String get issuePhoto => _ar ? 'إرفاق صورة' : 'Attach photo';
+  static String get issuePhotoReady =>
+      _ar ? 'تم إرفاق الصورة' : 'Photo attached';
+  static String get issuePhotoLarge =>
+      _ar ? 'اختر صورة أصغر' : 'Choose a smaller photo';
+  static String get issuePending =>
+      _ar ? 'بانتظار رد الفرع' : 'Awaiting branch reply';
+  static String get issueReply => _ar ? 'رد الفرع' : 'Branch reply';
+  static String get issueRetry => _ar
+      ? 'تعذر تنفيذ العملية. حاول مرة أخرى.'
+      : 'Could not complete this action. Try again.';
+  static String get issueSend => _ar ? 'إرسال' : 'Send';
+
+  static String get studioTitle =>
+      _ar ? 'استوديو تطبيق العميل' : 'Customer App Studio';
+  static String get studioUnsaved => _ar ? 'غير محفوظة' : 'Unsaved';
+  static String get studioSaved => _ar ? 'محفوظة' : 'Saved';
+  static String get studioPreview => _ar ? 'معاينة' : 'Preview';
+  static String get studioEdit => _ar ? 'تحرير' : 'Edit';
+  static String get studioArchives => _ar ? 'الأرشيف' : 'Archives';
+  static String get studioSchedule => _ar ? 'جدولة النشر' : 'Schedule';
+  static String get studioIdentity => _ar ? 'هوية التطبيق' : 'App identity';
+  static String get studioUnavailable =>
+      _ar ? 'غير متاح في النسخة الحالية' : 'Unavailable in this version';
 
   static bool get _ar => AppLocale.instance.isArabic;
 
@@ -21,7 +418,7 @@ class S {
   static String get dashboard => _ar ? 'لوحة التحكم' : 'Dashboard';
   static String get orders => _ar ? 'الطلبات' : 'Orders';
   static String get ordersDescription => _ar
-      ? 'تابعي جميع طلبات متجرك من مكان واحد.'
+      ? 'تابع جميع طلبات متجرك من مكان واحد.'
       : 'Review orders, update their status, and track paid revenue.';
   static String get orderDetails => _ar ? 'تفاصيل الطلب' : 'Order details';
   static String get back => _ar ? 'رجوع' : 'Back';
@@ -108,6 +505,56 @@ class S {
   static String get orderRefusalCancelClosed => _ar
       ? 'لم يعد بالإمكان إلغاء الطلب في حالته الحالية.'
       : 'This order can no longer be cancelled in its current status.';
+  static String get orderRefusalPaidCancel => _ar
+      ? 'لا يمكن إلغاء طلب مدفوع قبل رد المبلغ للعميل. نفّذ الاسترداد أولًا، ثم ألغِ الطلب.'
+      : 'A paid order cannot be cancelled before its payment is refunded. Refund it first, then cancel the order.';
+  static String get orderRefundAndCancel =>
+      _ar ? 'رد المبلغ وإلغاء الطلب' : 'Refund and cancel order';
+  static String get orderCounterRefund =>
+      _ar ? 'رد المبلغ من الكاشير وإلغاء الطلب' : 'Counter refund and cancel';
+  static String get orderMoyasarRefund =>
+      _ar ? 'استرداد عبر Moyasar وإلغاء الطلب' : 'Moyasar refund and cancel';
+  static String get orderCounterRefundConfirm => _ar
+      ? 'تأكد من تسليم المبلغ للعميل عند الكاشير. سيُسجل الرد في النظام ثم يُلغى الطلب.'
+      : 'Confirm that you returned the money to the customer at the counter. The refund will be recorded and the order cancelled.';
+  static String get orderMoyasarRefundConfirm => _ar
+      ? 'سيُسترد المبلغ إلكترونيًا عبر Moyasar. بعد تأكيد بوابة الدفع سيُلغى الطلب.'
+      : 'The payment will be refunded electronically through Moyasar. The order will be cancelled after provider confirmation.';
+  static String get orderRefundAndCancelConfirm => _ar
+      ? 'للدفع الإلكتروني سيُعاد المبلغ عبر بوابة الدفع. وللدفع عند الكاشير، أكّد بعد تسليم المبلغ للعميل. بعد تسجيل الاسترداد سيُلغى الطلب ويُعاد المخزون. هل تريد المتابعة؟'
+      : 'Online payments are refunded through the payment provider. For counter payments, confirm only after handing the money back to the customer. The refund will be recorded and the order cancelled. Continue?';
+  static String get orderRefundConfirmAction =>
+      _ar ? 'تأكيد الاسترداد' : 'Confirm refund';
+  static String get orderRefundFailed => _ar
+      ? 'تعذر تأكيد الاسترداد أو إلغاء الطلب. راجع سجل الاسترداد قبل إعادة المحاولة.'
+      : 'The refund or cancellation could not be confirmed. Check the refund record before retrying.';
+  static String get orderRefundServiceNotUpdated => _ar
+      ? 'خدمة الاسترداد لم يصلها التحديث بعد. أعد نشر دالة الاسترداد ثم حاول مجددًا.'
+      : 'The refund service is still on the old version. Deploy the refund function update before retrying.';
+  static String get orderRefundSetupFailed => _ar
+      ? 'تعذر قراءة معاملة الدفع. تأكد من طريقة الدفع وحالة الطلب.'
+      : 'Could not read the payment transaction. Check the payment method and order status.';
+  static String get orderRefundNotEligible => _ar
+      ? 'حالة الطلب أو سجل الدفع الحالي لا يسمح بالاسترداد. حدّث الطلب وراجع حالته.'
+      : 'The current order or payment state does not allow a refund. Refresh the order and check its status.';
+  static String get orderCounterRefundFailed => _ar
+      ? 'تعذر تسجيل رد المبلغ عند الكاشير، ولم يكتمل إلغاء الطلب. راجع سجل الاسترداد.'
+      : 'Could not record the counter refund, so the order was not cancelled. Check the refund record.';
+  static String get orderRefundReservationFailed => _ar
+      ? 'تعذر بدء الاسترداد أو يوجد استرداد قيد المراجعة. راجع سجل الاسترداد قبل المحاولة مجددًا.'
+      : 'Could not start the refund, or another refund is pending. Check the refund record before retrying.';
+  static String get orderProviderRefundRecordFailed => _ar
+      ? 'تعذر تسجيل نتيجة بوابة الدفع. قد يكون المبلغ استُرد؛ راجع سجل الاسترداد قبل أي محاولة أخرى.'
+      : 'Could not record the payment provider result. The money may have been refunded; check the refund record before retrying.';
+  static String get orderRefundRecordedCancelFailed => _ar
+      ? 'تم تسجيل الاسترداد لكن تعذر إلغاء الطلب. راجع حالة الطلب وسجل الاسترداد ثم أعد الإلغاء فقط.'
+      : 'The refund was recorded but the order could not be cancelled. Check both records, then retry cancellation only.';
+  static String get orderRefundPending => _ar
+      ? 'نتيجة الاسترداد غير مؤكدة بعد. لا تعاود المحاولة قبل مراجعة سجل الاسترداد.'
+      : 'The refund result is still unconfirmed. Check the refund record before retrying.';
+  static String get orderRefundMethodMismatch => _ar
+      ? 'طريقة الاسترداد لا تطابق معاملة الدفع المسجلة لهذا الطلب. حدّث بيانات الدفع وحاول من الزر المناسب.'
+      : 'The selected refund path does not match this order’s recorded payment. Refresh the order and use its matching refund action.';
   static String get orderRefusalAlready => _ar
       ? 'الطلب في هذه الحالة بالفعل.'
       : 'The order is already in that status.';
@@ -384,8 +831,22 @@ class S {
       _ar ? 'اختر كلمة مرور لحسابك' : 'Choose a password for your account';
   static String get invitationAcceptSubmit =>
       _ar ? 'قبول الدعوة' : 'Accept invitation';
+  static String get invitationIncompleteLink => _ar
+      ? 'رابط الدعوة غير مكتمل. افتح الرابط كاملاً أو أدخل رمز القبول.'
+      : 'This invitation link is incomplete. Open the full link or enter its acceptance code.';
   static String get invitationUnknown =>
       _ar ? 'هذا الرمز غير معروف.' : 'That code is not known.';
+  static String get invitationNetworkFailure => _ar
+      ? 'تعذر الاتصال بخدمة التحقق. تحقق من الإنترنت وحاول مجدداً.'
+      : 'Could not connect to invitation verification. Check your connection and try again.';
+  static String get invitationServiceFailure => _ar
+      ? 'تعذر التحقق من الدعوة الآن. حاول مجدداً لاحقاً.'
+      : 'Invitation verification is temporarily unavailable. Please try again later.';
+  static String get invitationInvalidLink => _ar
+      ? 'رابط الدعوة غير صالح. تحقق من الرابط الكامل.'
+      : 'This invitation link is invalid. Check that you have the complete link.';
+  static String get invitationLinkCopied =>
+      _ar ? 'تم نسخ رابط الدعوة' : 'Invitation link copied';
   static String get invitationAlreadyAccepted =>
       _ar ? 'استُخدم هذا الرمز من قبل.' : 'This code has already been used.';
   static String get invitationCancelled =>
@@ -402,8 +863,21 @@ class S {
       ? 'هذا الحساب عليه طلبات عميل، فلا يقلبه النظام إلى موظف.'
       : 'This account has customer orders, so it cannot become staff.';
   static String get invitationConfirmationNeeded => _ar
-      ? 'لا يقبل النظام دعوة قبل تأكيد البريد أولًا.'
-      : 'The system will not accept an invitation before the email is confirmed.';
+      ? 'أرسلنا كود تأكيد إلى بريدك. اكتبه هنا لإكمال القبول.'
+      : 'We sent a confirmation code to your email. Enter it here to finish accepting.';
+  static String get invitationConfirmationCodeLabel =>
+      _ar ? 'كود تأكيد البريد' : 'Email confirmation code';
+  static String get invitationConfirmationCodeHint => _ar
+      ? 'الكود المكوّن من 8 أرقام الذي وصل إلى بريدك.'
+      : 'The 8-digit code sent to your email.';
+  static String get invitationConfirmEmailSubmit =>
+      _ar ? 'تأكيد البريد وقبول الدعوة' : 'Confirm email and accept';
+  static String get invitationConfirmationCodeInvalid => _ar
+      ? 'كود التأكيد غير صحيح أو انتهت صلاحيته. تحقق من البريد وحاول مجددًا.'
+      : 'The confirmation code is wrong or expired. Check your email and try again.';
+  static String get invitationConfirmationCodeRequired => _ar
+      ? 'اكتب كود تأكيد البريد أولًا.'
+      : 'Enter the email confirmation code first.';
   static String get invitationWeakPassword => _ar
       ? 'كلمة المرور أضعف مما يطلبه النظام.'
       : 'That password is weaker than the system requires.';
@@ -438,6 +912,8 @@ class S {
   static String get save => _ar ? 'حفظ' : 'Save';
   static String get edit => _ar ? 'تعديل' : 'Edit';
   static String get delete => _ar ? 'حذف' : 'Delete';
+  static String get confirmDeletionTitle =>
+      _ar ? 'تأكيد الحذف' : 'Confirm deletion';
   static String get archive => _ar ? 'أرشفة' : 'Archive';
   static String get restore => _ar ? 'استعادة' : 'Restore';
 
@@ -523,7 +999,7 @@ class S {
 
   // ---------- Customers ----------
   static String get customersDescription => _ar
-      ? 'تعرّفي على عملائك وابني معهم علاقات أقوى.'
+      ? 'تعرّف على عملائك وابنِ معهم علاقات أقوى.'
       : 'Know your customers and build stronger relationships.';
   static String get customersSearchHint =>
       _ar ? 'ابحث بالاسم أو البريد الإلكتروني' : 'Search by name or email';
@@ -573,6 +1049,7 @@ class S {
   static String get no => _ar ? 'لا' : 'No';
   static String get customerDetails =>
       _ar ? 'تفاصيل العميل' : 'Customer details';
+  static String get adminHelpTooltip => _ar ? 'مساعدة' : 'Help';
   static String get customerManagement =>
       _ar ? 'إدارة العميل' : 'Customer management';
   static String get customerDefaultAddress => _ar ? 'افتراضي' : 'Default';
@@ -634,6 +1111,21 @@ class S {
   static String get customer => _ar ? 'العميل' : 'Customer';
   static String get total => _ar ? 'الإجمالي' : 'Total';
   static String get fulfillmentType => _ar ? 'نوع الطلب' : 'Order type';
+  static String get orderSubscriptionPreorder =>
+      _ar ? 'طلب مسبق من الاشتراك' : 'Subscription pre-order';
+  static String get subscriptionPlanLabel => _ar ? 'الباقة' : 'Plan';
+  static String get subscriptionIdLabel =>
+      _ar ? 'رقم الاشتراك' : 'Subscription ID';
+  static String get subscriptionPreorderQuantity =>
+      _ar ? 'كمية منتجات الاشتراك' : 'Subscription products';
+  static String get subscriptionConsumptionStatus =>
+      _ar ? 'حالة رصيد الاشتراك' : 'Subscription balance status';
+  static String get subscriptionConsumptionReserved =>
+      _ar ? 'محجوز' : 'Reserved';
+  static String get subscriptionConsumptionFinalized =>
+      _ar ? 'مستهلك' : 'Consumed';
+  static String get subscriptionConsumptionReleased =>
+      _ar ? 'محرر' : 'Released';
   static String get date => _ar ? 'التاريخ' : 'Date';
   static String get statusPending => _ar ? 'قيد الانتظار' : 'Pending';
   static String get statusConfirmed => _ar ? 'مؤكد' : 'Confirmed';
@@ -657,7 +1149,7 @@ class S {
 
   // ---------- Staff ----------
   static String get staffDescription => _ar
-      ? 'تابعي فريق العمل وأدوارهم وصلاحياتهم من مكان واحد.'
+      ? 'تابع فريق العمل وأدوارهم وصلاحياتهم من مكان واحد.'
       : 'Manage your team, their roles and permissions in one place.';
   static String get noStaffFound =>
       _ar ? 'لا يوجد موظفون بعد.' : 'No staff members yet.';
@@ -751,8 +1243,8 @@ class S {
   static String get staffInviteTitle =>
       _ar ? 'دعوة موظف جديد' : 'Invite a new staff member';
   static String get staffInviteDescription => _ar
-      ? 'تُنشأ الدعوة باسم وبريد ودور، ويحصل الموظف على رمز يقبله بنفسه من شاشة الدخول.'
-      : 'The invitation holds a name, an email and a role. The invitee uses its code themselves on the sign-in screen.';
+      ? 'تُنشأ الدعوة باسم وبريد ودور، ويُرسل رابط قبول آمن إلى بريد الموظف.'
+      : 'Create an invitation with a name, email and role; a secure acceptance link is sent to the employee.';
   static String get staffInviteName => _ar ? 'اسم الموظف' : 'Staff name';
   static String get staffInviteEmail => _ar ? 'بريد الموظف' : 'Staff email';
   static String get staffInviteRole => _ar ? 'الدور' : 'Role';
@@ -770,6 +1262,19 @@ class S {
   static String get staffInviteCodeCopy => _ar ? 'نسخ الرمز' : 'Copy code';
   static String get staffInviteCodeCopied =>
       _ar ? 'تم نسخ الرمز' : 'The code was copied';
+  static String get staffInviteLinkCopy =>
+      _ar ? 'نسخ رابط الدعوة' : 'Copy invitation link';
+  static String get staffInviteLinkCopied =>
+      _ar ? 'تم نسخ رابط الدعوة' : 'Invitation link copied';
+  static String get staffInviteEmailSent => _ar
+      ? 'أُرسلت رسالة الدعوة إلى بريد الموظف.'
+      : 'The invitation email was sent to the employee.';
+  static String get staffInviteEmailDeliveryFailed => _ar
+      ? 'تعذّر إرسال البريد. استخدم زر نسخ الرابط لإرساله للموظف يدويًا.'
+      : 'Email could not be sent. Use Copy invitation link to share it manually.';
+  static String get staffInviteLinkUnavailable => _ar
+      ? 'رابط التطبيق غير مُعدّ؛ لا يمكن إنشاء رابط الدعوة.'
+      : 'The app link is not configured, so an invitation link cannot be created.';
   static String get staffNoInvitations =>
       _ar ? 'لا دعوات مُرسلة بعد.' : 'No invitations have been sent yet.';
   static String get staffInvitationPending =>
@@ -781,6 +1286,19 @@ class S {
       _ar ? 'سحب الدعوة' : 'Withdraw invite';
   static String get staffInvitationCancelledDone =>
       _ar ? 'تم سحب الدعوة' : 'The invitation was withdrawn';
+  static String get staffInvitationDelete =>
+      _ar ? 'حذف الدعوة' : 'Delete invite';
+  static String staffInvitationDeleteConfirm(String name) => _ar
+      ? 'سيُحذف سجل دعوة $name نهائيًا. إذا كانت مقبولة فلن يتأثر حساب الموظف.'
+      : 'The invitation record for $name will be deleted permanently. If accepted, the staff account will remain.';
+  static String get staffInvitationDeleted =>
+      _ar ? 'تم حذف سجل الدعوة.' : 'The invitation record was deleted.';
+  static String get staffRemove => _ar ? 'حذف الموظف' : 'Remove staff';
+  static String staffRemoveConfirm(String name) => _ar
+      ? 'سيُوقَف دخول $name إلى لوحة التحكم، مع الاحتفاظ بسجلاته التشغيلية والمالية.'
+      : 'This removes $name’s dashboard access while keeping their operational and payroll history.';
+  static String get staffRemoved =>
+      _ar ? 'تم إيقاف دخول الموظف.' : 'Staff access was removed.';
   static String get staffInvitationExpiresOn => _ar ? 'تنتهي في' : 'Expires';
   static String get staffInviteLoadingOptions =>
       _ar ? 'جارٍ تحميل الأدوار والفروع…' : 'Loading roles and branches…';
@@ -857,6 +1375,16 @@ class S {
   static String get themeSystem => _ar ? 'النظام' : 'System';
   static String get themeLight => _ar ? 'فاتح' : 'Light';
   static String get themeDark => _ar ? 'داكن' : 'Dark';
+  static String get appearance => _ar ? 'المظهر والخطوط' : 'Appearance & fonts';
+  static String get searchAppearanceHint =>
+      _ar ? 'ابحث في المظهر والخطوط' : 'Search appearance and fonts';
+  static String get appearanceSubtitle => _ar
+      ? 'اختار الوضع والخط اللي يناسبك، والتغيير بيتطبق على اللوحة كلها فورًا.'
+      : 'Pick the mode and font you prefer. Changes apply across the dashboard instantly.';
+  static String get appearanceModeTitle => _ar ? 'وضع الألوان' : 'Color mode';
+  static String get appearanceFontTitle => _ar ? 'نوع الخط' : 'Font';
+  static String get appearanceFontSample =>
+      _ar ? 'أهلاً بك في لوحة التحكم 123' : 'Welcome to the dashboard 123';
   static String get arabicLabel => _ar ? 'العربية' : 'Arabic';
   static String get englishLabel => _ar ? 'الإنجليزية' : 'English';
   static String get statusActive => _ar ? 'نشط' : 'Active';
@@ -869,6 +1397,390 @@ class S {
   static String get sectionOperations => _ar ? 'العمليات' : 'Operations';
   static String get sectionPeople =>
       _ar ? 'الأشخاص والفروع' : 'People and branches';
+  static String get sectionHr => _ar ? 'الموارد البشرية' : 'Human resources';
+  static String get hrWorkspaceOverview => _ar ? 'نظرة عامة' : 'Overview';
+  static String get hrWorkspaceEmployees => _ar ? 'الموظفون' : 'Employees';
+  static String get hrWorkspaceTime =>
+      _ar ? 'الدوام والورديات' : 'Time & Attendance';
+  static String get hrWorkspaceLeave => _ar ? 'الإجازات' : 'Leave Management';
+  static String get hrWorkspacePayrollFinance =>
+      _ar ? 'الرواتب والشؤون المالية' : 'Payroll & Finance';
+  static String get hrWorkspaceApprovals =>
+      _ar ? 'الطلبات والموافقات' : 'Requests & Approvals';
+  static String get hrWorkspaceSettings =>
+      _ar ? 'الإعدادات والسياسات' : 'Settings & Policies';
+  static String get hrNotificationCenter =>
+      _ar ? 'مركز تنبيهات الموارد البشرية' : 'HR notifications';
+  static String get hrNotificationSubtitle => _ar
+      ? 'راجع التنبيهات الخاصة بك واضبط تذكيرات فريقك.'
+      : 'Review your alerts and configure team reminders.';
+  static String get hrEmployeesSubtitle => _ar
+      ? 'ملفات الموظفين وحالات العمل والحساب ضمن الفروع المصرح بها.'
+      : 'Employee records and separate employment and account status within your branch scope.';
+  static String get hrAllDepartments => _ar ? 'كل الأقسام' : 'All departments';
+  static String get hrAllJobTitles => _ar ? 'كل المسميات' : 'All job titles';
+  static String get hrApprovalInboxSubtitle => _ar
+      ? 'راجع الطلبات التي تتطلب إجراءً من صلاحياتك.'
+      : 'Review requests that need action within your permissions.';
+  static String get hrApprovalInboxEmpty => _ar
+      ? 'لا توجد طلبات معلقة ضمن صلاحياتك.'
+      : 'There are no pending requests within your permissions.';
+  static String get hrApprovalOpenRequest =>
+      _ar ? 'فتح للمراجعة' : 'Open to review';
+  static String get hrApprovalLeave => _ar ? 'طلب إجازة' : 'Leave request';
+  static String get hrApprovalAttendance =>
+      _ar ? 'تصحيح حضور' : 'Attendance correction';
+  static String get hrApprovalAdvance => _ar ? 'طلب سلفة' : 'Salary advance';
+  static String get hrApprovalAdjustment =>
+      _ar ? 'تسوية مالية' : 'Financial adjustment';
+  static String get hrApprovalDiscrepancy =>
+      _ar ? 'فرق صندوق' : 'Cash discrepancy';
+  static String get hrApprovalPayroll =>
+      _ar ? 'اعتماد مسير' : 'Payroll approval';
+  static String get hrApprovalOffboarding =>
+      _ar ? 'مهمة إنهاء خدمة' : 'Offboarding task';
+  static String get hrOffboardingManagerReview =>
+      _ar ? 'مراجعة المدير' : 'Manager review';
+  static String get hrOffboardingHrReview =>
+      _ar ? 'مراجعة الموارد البشرية' : 'HR review';
+  static String get hrOffboardingFinanceReview =>
+      _ar ? 'مراجعة مالية' : 'Finance review';
+  static String get hrOffboardingObligations =>
+      _ar ? 'العهد والالتزامات' : 'Assets and obligations';
+  static String get hrOffboardingSettlement =>
+      _ar ? 'التسوية النهائية' : 'Final settlement';
+  static String get hrOffboardingAccess =>
+      _ar ? 'تعليق الوصول' : 'Access suspension';
+  static String get hrPendingStatus => _ar ? 'معلق' : 'Pending';
+  static String get hrAttendance => _ar ? 'الحضور والانصراف' : 'Attendance';
+  static String get hrAttendanceSubtitle => _ar
+      ? 'سجلات الدوام وطلبات تصحيح الحضور ضمن نطاق صلاحيتك.'
+      : 'Attendance sessions and correction requests within your scope.';
+  static String get hrSchedules => _ar ? 'الجداول والورديات' : 'Schedules';
+  static String get hrSchedulesSubtitle => _ar
+      ? 'عرض وإدارة الورديات المنشورة والمسودات ضمن نطاق الفروع.'
+      : 'View and manage draft and published shifts within branch scope.';
+  static String get hrShiftStart => _ar ? 'بداية الوردية' : 'Shift starts';
+  static String get hrShiftEnd => _ar ? 'نهاية الوردية' : 'Shift ends';
+  static String get hrBreakMinutes =>
+      _ar ? 'الاستراحة بالدقائق' : 'Break minutes';
+  static String get hrScheduleNote => _ar ? 'ملاحظة الجدول' : 'Schedule note';
+  static String get hrCreateSchedule => _ar ? 'إضافة وردية' : 'Add shift';
+  static String get hrEditSchedule => _ar ? 'تعديل الوردية' : 'Edit shift';
+  static String get hrPublishSchedule => _ar ? 'نشر' : 'Publish';
+  static String get hrCancelSchedule => _ar ? 'إلغاء الوردية' : 'Cancel shift';
+  static String get hrScheduleDraft => _ar ? 'مسودة' : 'Draft';
+  static String get hrSchedulePublished => _ar ? 'منشورة' : 'Published';
+  static String get hrScheduleCancelled => _ar ? 'ملغاة' : 'Cancelled';
+  static String get hrScheduleNoRows =>
+      _ar ? 'لا توجد ورديات لهذه الفترة.' : 'No shifts in this period.';
+  static String get hrScheduleEmployeePickerRequired => _ar
+      ? 'تحتاج صلاحية عرض ملفات الموظفين لاختيار موظف وإسناد الوردية.'
+      : 'Employee file access is required to assign a shift.';
+  static String get hrScheduleRange => _ar ? 'فترة الجدول' : 'Schedule range';
+  static String get hrScheduleInvalidRange => _ar
+      ? 'الفترة غير صالحة أو تتجاوز ٦٣ يومًا.'
+      : 'Invalid range; schedules are limited to 63 days.';
+  static String get hrScheduleSaved => _ar ? 'تم حفظ الوردية.' : 'Shift saved.';
+  static String get hrBreakInvalid =>
+      _ar ? 'مدة الاستراحة غير صالحة.' : 'Invalid break length.';
+  static String get hrScheduleInvalidTimes => _ar
+      ? 'وقت نهاية الوردية يجب أن يكون بعد بدايتها.'
+      : 'Shift end must be after its start.';
+  static String get hrLeaveRequests => _ar ? 'الإجازات' : 'Leave';
+  static String get hrPayroll => _ar ? 'مسير الرواتب' : 'Payroll';
+  static String get hrDashboard =>
+      _ar ? 'لوحة الموارد البشرية' : 'HR dashboard';
+  static String get hrReports => _ar ? 'تقارير الموارد البشرية' : 'HR reports';
+  static String get hrDashboardSubtitle => _ar
+      ? 'مؤشرات الموارد البشرية والمهام المعلقة ضمن صلاحياتك.'
+      : 'HR metrics and pending work within your permissions.';
+  static String get hrPeopleOverview =>
+      _ar ? 'ملخص الموظفين' : 'People overview';
+  static String get hrAttendanceOverview =>
+      _ar ? 'ملخص الحضور اليوم' : 'Today’s attendance';
+  static String get hrPendingOverview => _ar ? 'مهام معلقة' : 'Pending work';
+  static String get hrFinanceOverview =>
+      _ar ? 'الملخص المالي' : 'Finance overview';
+  static String get hrAttendanceOverviewSubtitle => _ar
+      ? 'تابع سجلات الدوام وحالات التأخير والتصحيحات المعلقة للفترة المحددة.'
+      : 'Track attendance sessions, late arrivals, and pending corrections for the selected period.';
+  static String get hrDashboardBranchHint => _ar
+      ? 'اختر الفرع لعرض مؤشرات فريقه.'
+      : 'Choose a branch to view its team metrics.';
+  static String get hrAttendanceFilters =>
+      _ar ? 'الفترة والفرع' : 'Period and branch';
+  static String get hrLateSessions => _ar ? 'حالات تأخير' : 'Late arrivals';
+  static String get hrAttendanceClosed => _ar ? 'انتهى الدوام' : 'Completed';
+  static String get hrTotalEmployees =>
+      _ar ? 'إجمالي الموظفين' : 'Total employees';
+  static String get hrActiveEmployees => _ar ? 'على رأس العمل' : 'Active';
+  static String get hrProbationEmployees => _ar ? 'فترة التجربة' : 'Probation';
+  static String get hrOnLeaveEmployees => _ar ? 'في إجازة' : 'On leave';
+  static String get hrTerminatedEmployees =>
+      _ar ? 'منتهية خدمتهم' : 'Terminated';
+  static String get hrScheduledToday =>
+      _ar ? 'مجدولون اليوم' : 'Scheduled today';
+  static String get hrPresentToday => _ar ? 'حضروا اليوم' : 'Present today';
+  static String get hrOpenAttendance =>
+      _ar ? 'سجلات دوام مفتوحة' : 'Open sessions';
+  static String get hrLateToday => _ar ? 'متأخرون اليوم' : 'Late today';
+  static String get hrPendingLeave =>
+      _ar ? 'طلبات إجازة معلقة' : 'Pending leave';
+  static String get hrPendingCorrections =>
+      _ar ? 'تصحيحات حضور معلقة' : 'Pending corrections';
+  static String get hrPendingAdvances => _ar ? 'سلف معلقة' : 'Pending advances';
+  static String get hrPendingAdjustments =>
+      _ar ? 'تسويات معلقة' : 'Pending adjustments';
+  static String get hrPendingDiscrepancies =>
+      _ar ? 'فروقات تحتاج مراجعة' : 'Discrepancies to review';
+  static String get hrOutstandingAdvances =>
+      _ar ? 'رصيد السلف القائم' : 'Outstanding advances';
+  static String get hrOpenDiscrepancies =>
+      _ar ? 'فروقات مفتوحة' : 'Open discrepancies';
+  static String get hrOpenDiscrepancyAmount =>
+      _ar ? 'قيمة الفروقات المفتوحة' : 'Open discrepancy amount';
+  static String get hrPayrollCurrentPeriod =>
+      _ar ? 'مسير الفترة الحالية' : 'Current payroll run';
+  static String get hrNoPayrollRun =>
+      _ar ? 'لم يُنشأ مسير للفترة الحالية' : 'No run for the current period';
+  static String get hrPayrollPeriod => _ar ? 'الفترة' : 'Period';
+  static String get hrPayrollStatus => _ar ? 'حالة المسير' : 'Run status';
+  static String get hrPayrollStatements =>
+      _ar ? 'عدد كشوف الرواتب' : 'Statements';
+  static String get hrPayrollNetTotal => _ar ? 'صافي الرواتب' : 'Net payroll';
+  static String get hrDashboardNoMetrics => _ar
+      ? 'لا تتوفر مؤشرات للعرض بالصلاحيات الحالية.'
+      : 'No metrics are available for your current permissions.';
+  static String get hrFinance =>
+      _ar ? 'السلف والتسويات' : 'Advances & adjustments';
+  static String get hrOffboarding => _ar ? 'إنهاء الخدمة' : 'Offboarding';
+  static String get hrSettings =>
+      _ar ? 'إعدادات الموارد البشرية' : 'HR settings';
+  static String get hrTimeZone =>
+      _ar ? 'المنطقة الزمنية' : 'Business time zone';
+  static String get hrLateGrace =>
+      _ar ? 'سماح التأخير (دقيقة)' : 'Late grace (minutes)';
+  static String get hrLateMinuteRate =>
+      _ar ? 'معدل خصم دقيقة التأخير' : 'Late minute rate';
+  static String get hrEarlyMinuteRate =>
+      _ar ? 'معدل خصم الانصراف المبكر' : 'Early leave rate';
+  static String get hrAbsenceDayRate =>
+      _ar ? 'معدل خصم يوم الغياب' : 'Absence day rate';
+  static String get hrUnpaidLeaveRate =>
+      _ar ? 'معدل الإجازة غير المدفوعة' : 'Unpaid leave day rate';
+  static String get hrCashierDeductions => _ar
+      ? 'السماح بخصومات فروقات الصندوق'
+      : 'Allow cashier discrepancy deductions';
+  static String get hrDeductionCap =>
+      _ar ? 'الحد الأقصى للخصم من الراتب (%)' : 'Maximum salary deduction (%)';
+  static String get hrSettingsSave => _ar ? 'حفظ الإعدادات' : 'Save settings';
+  static String get hrSettingsSaved =>
+      _ar ? 'تم حفظ إعدادات الموارد البشرية.' : 'HR settings saved.';
+  static String get hrAttendancePolicyHelp => _ar
+      ? 'تؤثر المنطقة الزمنية وفترة السماح في مقارنة أوقات الدوام مع الجدول.'
+      : 'The time zone and grace period control how clock times are compared with schedules.';
+  static String get hrPayrollPolicy =>
+      _ar ? 'مدخلات الرواتب' : 'Payroll inputs';
+  static String get hrPayrollPolicyHelp => _ar
+      ? 'تُستخدم المعدلات التالية في احتساب الرواتب حسب السياسة الحالية. اترك المعدل المخفي فارغًا للحفاظ على قيمته.'
+      : 'These rates feed payroll under the current policy. Leave a protected rate blank to keep its current value.';
+  static String get hrLeavePolicy => _ar ? 'سياسة الإجازات' : 'Leave policy';
+  static String get hrLeavePolicyHelp => _ar
+      ? 'معدل الإجازة غير المدفوعة هو مدخل حالي لاحتساب الرواتب.'
+      : 'The unpaid leave rate is an existing input to payroll calculations.';
+  static String get hrCashierPolicy =>
+      _ar ? 'سياسة فروقات الصندوق' : 'Cashier discrepancy policy';
+  static String get hrCashierPolicyHelp => _ar
+      ? 'عند السماح بالخصم، يجب أن يكون الحد الأقصى أكبر من صفر. تبقى الموافقة والسجل التدقيقي مطلوبين.'
+      : 'When deductions are enabled, the cap must be above zero. Review approval and audit recording remain required.';
+  static String get hrBusinessTimeZoneHelp => _ar
+      ? 'مثال: Asia/Riyadh. يتحقق الخادم من اسم المنطقة الزمنية عند الحفظ.'
+      : 'Example: Asia/Riyadh. The server validates the time-zone name when you save.';
+  static String get hrRateUnitHelp => _ar
+      ? 'اترك الحقل فارغًا إذا لم تظهر القيمة؛ سيحافظ الحفظ على القيمة الحالية.'
+      : 'If the value is hidden, leave this field blank to preserve the current setting.';
+  static String get hrHiddenPolicyKeep => _ar
+      ? 'اتركه فارغًا للإبقاء على القيمة الحالية؛ عرض القيمة يتطلب صلاحية مالية.'
+      : 'Leave blank to keep the current value; viewing it requires a finance permission.';
+  static String get hrCompensation => _ar ? 'التعويضات' : 'Compensation';
+  static String get hrCompensationSubtitle => _ar
+      ? 'إدارة الرواتب والبدلات بتاريخ سريان مع الاحتفاظ بسجل التغييرات.'
+      : 'Manage effective-dated salary and allowances while preserving history.';
+  static String get hrChooseEmployee => _ar ? 'اختر الموظف' : 'Choose employee';
+  static String get hrCurrentCompensation =>
+      _ar ? 'التعويض الحالي' : 'Current compensation';
+  static String get hrCompensationHistory =>
+      _ar ? 'سجل التعويضات' : 'Compensation history';
+  static String get hrBasicSalary => _ar ? 'الراتب الأساسي' : 'Basic salary';
+  static String get hrHousingAllowance =>
+      _ar ? 'بدل السكن' : 'Housing allowance';
+  static String get hrTransportAllowance =>
+      _ar ? 'بدل النقل' : 'Transport allowance';
+  static String get hrOtherAllowance => _ar ? 'بدلات أخرى' : 'Other allowance';
+  static String get hrEffectiveFrom => _ar ? 'ساري من' : 'Effective from';
+  static String get hrCurrency => _ar ? 'العملة' : 'Currency';
+  static String get hrCompensationNote => _ar ? 'سبب التغيير' : 'Change reason';
+  static String get hrSaveCompensation => _ar ? 'حفظ التغيير' : 'Save change';
+  static String get hrCompensationSaved => _ar
+      ? 'تم حفظ التغيير مع الاحتفاظ بالسجل.'
+      : 'Compensation saved with history preserved.';
+  static String get hrNoCompensation =>
+      _ar ? 'لا توجد بيانات تعويضات.' : 'No compensation records.';
+  static String get hrEmployeeRequired =>
+      _ar ? 'اختر موظفًا أولًا.' : 'Choose an employee first.';
+  static String get hrAmountInvalid => _ar
+      ? 'أدخل مبلغًا صحيحًا غير سالب.'
+      : 'Enter a valid non-negative amount.';
+  static String get hrEffectiveDateDuplicateOrBackdated => _ar
+      ? 'تاريخ السريان لا يجوز أن يتعارض مع سجل سابق.'
+      : 'The effective date conflicts with an existing record.';
+  static String get hrAttendanceSessions =>
+      _ar ? 'سجلات الحضور' : 'Attendance sessions';
+  static String get hrAttendanceCorrections =>
+      _ar ? 'طلبات التصحيح' : 'Correction requests';
+  static String get hrFromDate => _ar ? 'من تاريخ' : 'From date';
+  static String get hrToDate => _ar ? 'إلى تاريخ' : 'To date';
+  static String get hrAllBranches =>
+      _ar ? 'كل الفروع المسموح بها' : 'All allowed branches';
+  static String get hrEmployeeName => _ar ? 'الموظف' : 'Employee';
+  static String get hrBranch => _ar ? 'الفرع' : 'Branch';
+  static String get hrClockIn => _ar ? 'تسجيل الحضور' : 'Clock in';
+  static String get hrClockOut => _ar ? 'تسجيل الانصراف' : 'Clock out';
+  static String get hrSelfService => _ar ? 'خدماتي الوظيفية' : 'My HR';
+  static String get hrSelfServiceHelp => _ar
+      ? 'تابع إجازاتك وحضورك وجدولك وكشوف الرواتب وسجلاتك المهنية والتنبيهات الشخصية.'
+      : 'View your leave, attendance, schedule, payslips, employment records, and personal notifications.';
+  static String get hrSelfLeave => _ar ? 'إجازاتي' : 'My leave';
+  static String get hrSelfAttendance => _ar ? 'حضوري' : 'My attendance';
+  static String get hrSelfPayslips => _ar ? 'كشوف رواتبي' : 'My payslips';
+  static String get hrSelfSchedules => _ar ? 'جدولي' : 'My schedule';
+  static String get hrSelfEmployment => _ar ? 'عملي' : 'My work';
+  static String get hrSelfContracts => _ar ? 'العقود' : 'Contracts';
+  static String get hrSelfAssets => _ar ? 'العهد' : 'Assigned assets';
+  static String get hrSelfDocuments => _ar ? 'وثائقي' : 'My documents';
+  static String get hrSelfOrganization =>
+      _ar ? 'المسمى والقسم' : 'Role and department';
+  static String get hrSelfContactDetails =>
+      _ar ? 'بيانات التواصل' : 'Contact details';
+  static String get hrSelfPhone => _ar ? 'رقم الهاتف' : 'Phone number';
+  static String get hrSelfEmergencyName =>
+      _ar ? 'اسم جهة اتصال الطوارئ' : 'Emergency contact name';
+  static String get hrSelfEmergencyPhone =>
+      _ar ? 'هاتف جهة اتصال الطوارئ' : 'Emergency contact phone';
+  static String get hrSelfEditContact =>
+      _ar ? 'تعديل بيانات التواصل' : 'Edit contact details';
+  static String get hrSelfContactSaved =>
+      _ar ? 'تم تحديث بيانات التواصل' : 'Contact details updated';
+  static String get hrSelfInvalidPhone => _ar
+      ? 'أدخل رقماً صحيحاً أو اترك الحقل فارغاً'
+      : 'Enter a valid phone number or leave it blank';
+  static String get hrSelfNameTooLong => _ar
+      ? 'يجب ألا يتجاوز الاسم ١٢٠ حرفاً'
+      : 'Name must be 120 characters or fewer';
+  static String get hrSelfSaveFailed => _ar
+      ? 'تعذر حفظ التغييرات. حاول مرة أخرى.'
+      : 'Could not save changes. Try again.';
+  static String get hrSelfCurrent => _ar ? 'حتى الآن' : 'Present';
+  static String get hrSelfRevisions =>
+      _ar ? 'تعديلات سابقة' : 'Prior revisions';
+  static String get hrSelfOpenDocument => _ar ? 'فتح المستند' : 'Open document';
+  static String get hrSelfNoWorkRecords => _ar
+      ? 'لا توجد بيانات وظيفية مسجلة بعد'
+      : 'No employment records available yet';
+  static String get hrSelfDocumentError =>
+      _ar ? 'تعذر فتح المستند الخاص.' : 'Could not open the private document.';
+  static String get hrSelfNoSchedules =>
+      _ar ? 'لا توجد ورديات منشورة قادمة' : 'No upcoming published shifts';
+  static String get hrSelfShiftStatus => _ar ? 'حالة الوردية' : 'Shift status';
+  static String get hrSelfRequestLeave => _ar ? 'طلب إجازة' : 'Request leave';
+  static String get hrSelfLeaveType => _ar ? 'نوع الإجازة' : 'Leave type';
+  static String get hrSelfStartDate => _ar ? 'من تاريخ' : 'Start date';
+  static String get hrSelfEndDate => _ar ? 'إلى تاريخ' : 'End date';
+  static String get hrSelfReason =>
+      _ar ? 'السبب (اختياري)' : 'Reason (optional)';
+  static String get hrSelfDocumentUploadUnavailable => _ar
+      ? 'يتطلب هذا النوع رفع مستند خاص. الرفع الآمن غير متاح هنا؛ تواصل مع الموارد البشرية.'
+      : 'This leave type requires a private document upload. Secure upload is unavailable here; contact HR.';
+  static String get hrSelfAttachDocument => _ar
+      ? 'إرفاق مستند داعم (PDF أو صورة)'
+      : 'Attach supporting document (PDF or image)';
+  static String get hrSelfDocumentAttached =>
+      _ar ? 'تم إرفاق المستند الخاص' : 'Private document attached';
+  static String get hrSelfSubmit => _ar ? 'إرسال الطلب' : 'Submit request';
+  static String get hrSelfCancel => _ar ? 'إلغاء الطلب' : 'Cancel request';
+  static String get hrSelfCancelConfirm => _ar
+      ? 'هل تريد إلغاء طلب الإجازة؟ ستُطبق قواعد الأهلية الحالية.'
+      : 'Cancel this leave request? Existing eligibility rules will be applied.';
+  static String get hrSelfNoRequests =>
+      _ar ? 'لا توجد طلبات إجازة' : 'No leave requests yet';
+  static String get hrSelfNoLeaveBalances =>
+      _ar ? 'لا توجد أرصدة إجازات مفعّلة' : 'No tracked leave balances';
+  static String get hrSelfDaysRemaining => _ar ? 'يوم متبقٍ' : 'days remaining';
+  static String get hrSelfBalanceNotConfigured => _ar
+      ? 'لم يتم إعداد الرصيد لهذه السنة'
+      : 'Balance not configured for this year';
+  static String get hrSelfNoAttendance => _ar
+      ? 'لا توجد سجلات حضور في الفترة الحالية'
+      : 'No attendance records in this period';
+  static String get hrSelfNoPayslips =>
+      _ar ? 'لا توجد كشوف رواتب معتمدة بعد' : 'No approved payslips yet';
+  static String get hrSelfWorkedHours =>
+      _ar ? 'الساعات الفعلية' : 'Actual hours';
+  static String get hrSelfScheduledHours =>
+      _ar ? 'الساعات المجدولة' : 'Scheduled hours';
+  static String get hrSelfLateness => _ar ? 'دقائق التأخير' : 'Late minutes';
+  static String get hrSelfClockOpen =>
+      _ar ? 'لم يتم تسجيل الانصراف' : 'Clock-out missing';
+  static String get hrSelfRequestCorrection =>
+      _ar ? 'طلب تصحيح' : 'Request correction';
+  static String get hrSelfCorrectionHistory =>
+      _ar ? 'طلبات تصحيح الحضور' : 'Attendance correction requests';
+  static String get hrSelfNoCorrections =>
+      _ar ? 'لا توجد طلبات تصحيح حضور' : 'No attendance correction requests';
+  static String get hrSelfCorrectionTime =>
+      _ar ? 'الوقت المقترح' : 'Proposed time';
+  static String get hrSelfLoadError => _ar
+      ? 'تعذر تحميل بياناتك الوظيفية'
+      : 'Could not load your HR information';
+  static String get hrSelfActionError => _ar
+      ? 'تعذر تنفيذ الإجراء. تحقق من صلاحية الطلب وحاول مجددًا.'
+      : 'Could not complete the action. Check request eligibility and try again.';
+  static String get hrApprovedStatus => _ar ? 'معتمد' : 'Approved';
+  static String get hrRejectedStatus => _ar ? 'مرفوض' : 'Rejected';
+  static String get hrWorkedHours => _ar ? 'ساعات العمل' : 'Worked time';
+  static String get hrLateMinutes => _ar ? 'التأخير (دقيقة)' : 'Late (minutes)';
+  static String get hrEarlyMinutes =>
+      _ar ? 'الانصراف المبكر (دقيقة)' : 'Early leave (minutes)';
+  static String get hrCorrectionReason =>
+      _ar ? 'سبب التصحيح' : 'Correction reason';
+  static String get hrReviewNote => _ar ? 'ملاحظة المراجعة' : 'Review note';
+  static String get hrReviewedBy => _ar ? 'راجع الطلب' : 'Reviewed by';
+  static String get hrApprove => _ar ? 'اعتماد' : 'Approve';
+  static String get hrReject => _ar ? 'رفض' : 'Reject';
+  static String get hrCorrectionReviewed =>
+      _ar ? 'تمت مراجعة الطلب' : 'Request reviewed';
+  static String get hrRequestCorrection =>
+      _ar ? 'طلب تصحيح' : 'Request correction';
+  static String get hrCorrectionRequested =>
+      _ar ? 'أُرسل طلب التصحيح للمراجعة' : 'Correction request sent for review';
+  static String get hrSelectCorrectionTime =>
+      _ar ? 'اختر الوقت المراد تصحيحه' : 'Choose the time to correct';
+  static String get hrCorrectionNeedsChange => _ar
+      ? 'اختر وقتًا واحدًا على الأقل واكتب السبب.'
+      : 'Select at least one time and enter a reason.';
+  static String get hrNoAttendance => _ar
+      ? 'لا توجد سجلات حضور لهذه الفترة.'
+      : 'No attendance sessions for this period.';
+  static String get hrNoCorrections =>
+      _ar ? 'لا توجد طلبات تصحيح معلقة.' : 'No pending correction requests.';
+  static String get hrNoCorrectionHistory => _ar
+      ? 'لا توجد طلبات تصحيح في هذا العرض.'
+      : 'No correction requests in this view.';
+  static String get hrAllCorrections => _ar ? 'كل الطلبات' : 'All requests';
+  static String get hrCorrectionCancelled => _ar ? 'ملغى' : 'Cancelled';
+  static String get hrDateRangeInvalid =>
+      _ar ? 'نطاق التاريخ غير صالح.' : 'The date range is invalid.';
   static String get sectionContent =>
       _ar ? 'المحتوى والإعدادات' : 'Content and settings';
   static String get sectionGrowth =>
@@ -887,12 +1799,20 @@ class S {
   static String get branchPricing => _ar ? 'تسعير الفروع' : 'Branch pricing';
   static String get carts => _ar ? 'سلة المشتريات' : 'Carts';
   static String get cartsDescription => _ar
-      ? 'تابعي سلال العملاء النشطة والمتروكة من مكان واحد.'
+      ? 'تابع سلال العملاء النشطة والمتروكة من مكان واحد.'
       : 'Review active and abandoned customer carts in one place.';
+  static String get cartsMetricEligible =>
+      _ar ? 'سلال مؤهلة' : 'Eligible carts';
+  static String get cartsMetricActive => _ar ? 'سلال نشطة' : 'Active carts';
+  static String get cartsMetricAbandoned =>
+      _ar ? 'سلال متروكة' : 'Abandoned carts';
+  static String get cartsMetricValue => _ar ? 'قيمة السلال' : 'Cart value';
+  static String cartsRowsLabel(int from, int to, int count) =>
+      _ar ? 'عرض $from–$to من $count سلة' : 'Showing $from–$to of $count carts';
   static String get stockMovements => _ar ? 'حركة المخزون' : 'Stock movements';
   static String get payments => _ar ? 'المدفوعات' : 'Payments';
   static String get paymentsDescription => _ar
-      ? 'تابعي كل عمليات الدفع وحالاتها من مكان واحد.'
+      ? 'تابع كل عمليات الدفع وحالاتها من مكان واحد.'
       : 'Review every payment transaction and its status in one place.';
   static String get paymentsExport => _ar ? 'تصدير' : 'Export';
   static String get paymentsPrint => _ar ? 'طباعة' : 'Print';
@@ -906,6 +1826,135 @@ class S {
   static String get paymentsPrintFailed => _ar
       ? 'تعذر فتح نافذة الطباعة. حاول مرة أخرى.'
       : 'The print dialog could not be opened. Please try again.';
+
+  static String get financeInvoices => _ar ? 'الفواتير' : 'Invoices';
+  static String get financeInvoiceRegister =>
+      _ar ? 'سجل الفواتير' : 'Invoice register';
+  static String get financeInvoicesDescription => _ar
+      ? 'راجع الفواتير الضريبية المرتبطة بالطلبات، وابحث عن تفاصيلها ونزّل مستنداتها.'
+      : 'Review order invoices, inspect their details, and download available documents.';
+  static String get financeDescription => _ar
+      ? 'تابع الفواتير والضريبة وإعداداتها من مكان واحد.'
+      : 'Review invoices, tax summaries, and tax settings in one place.';
+  static String get financeInvoiceCount => _ar ? 'عدد الفواتير' : 'Invoices';
+  static String get financeInvoiceGrossTotal =>
+      _ar ? 'إجمالي الفواتير' : 'Invoice total';
+  static String get financeInvoiceVatTotal =>
+      _ar ? 'إجمالي الضريبة' : 'Total VAT';
+  static String get financeInvoiceDocumentsReady =>
+      _ar ? 'مستندات جاهزة' : 'Documents ready';
+  static String get financeFromDate => _ar ? 'من' : 'From';
+  static String get financeUntilDate => _ar ? 'إلى' : 'To';
+  static String get financeOrderNumber => _ar ? 'رقم الطلب' : 'Order number';
+  static String get financeInvoiceType => _ar ? 'نوع الفاتورة' : 'Invoice type';
+  static String get financeSimplifiedInvoice =>
+      _ar ? 'فاتورة مبسطة' : 'Simplified invoice';
+  static String get financeReceiptInvoice => _ar ? 'إيصال' : 'Receipt';
+  static String get financeInvoiceIssued => _ar ? 'صادرة' : 'Issued';
+  static String get financeDocument => _ar ? 'المستند' : 'Document';
+  static String get financeDocumentReady => _ar ? 'جاهز' : 'Ready';
+  static String get financeDocumentPending => _ar ? 'قيد التجهيز' : 'Pending';
+  static String get financeDocumentFailed => _ar ? 'تعذر التجهيز' : 'Failed';
+  static String get financeInvoiceDetails =>
+      _ar ? 'تفاصيل الفاتورة' : 'Invoice details';
+  static String get financeSeller => _ar ? 'بيانات البائع' : 'Seller details';
+  static String get financeBuyer => _ar ? 'بيانات العميل' : 'Customer details';
+  static String get financeItems => _ar ? 'الأصناف' : 'Items';
+  static String get financeQuantity => _ar ? 'الكمية' : 'Qty';
+  static String get financeUnitPrice => _ar ? 'سعر الوحدة' : 'Unit price';
+  static String get financeLineTotal => _ar ? 'الإجمالي' : 'Line total';
+  static String get financeDiscountTotal => _ar ? 'إجمالي الخصم' : 'Discount';
+  static String get financeDeliveryFee => _ar ? 'رسوم التوصيل' : 'Delivery fee';
+  static String get financeNoInvoiceMatches => _ar
+      ? 'لا توجد فواتير مطابقة للبحث والفلاتر الحالية.'
+      : 'No invoices match the current search and filters.';
+  static String get financeInvoiceExport =>
+      _ar ? 'تصدير الفواتير' : 'Export invoices';
+  static String get financeTaxSummary => _ar ? 'ملخص الضريبة' : 'Tax summary';
+  static String get financeTaxSummaryDescription => _ar
+      ? 'نظرة واضحة على المبيعات والضريبة والاستردادات حسب الفترة والفرع.'
+      : 'A clear view of sales, VAT, and refunds by period and branch.';
+  static String get financeInvoicesByBranch =>
+      _ar ? 'الفواتير حسب الفرع' : 'Invoices by branch';
+  static String get financeGrossSales =>
+      _ar ? 'إجمالي المبيعات' : 'Gross sales';
+  static String get financePaidOrderValue =>
+      _ar ? 'قيمة الطلبات المدفوعة' : 'Paid order value';
+  static String get financeSuccessfulRefunds =>
+      _ar ? 'المبالغ المستردة' : 'Successful refunds';
+  static String get financeTaxTreatment =>
+      _ar ? 'المعاملة الضريبية' : 'Tax treatment';
+  static String get financeEditTaxSettings =>
+      _ar ? 'تعديل الإعدادات' : 'Edit settings';
+  static String get financeTaxSettingsDescription => _ar
+      ? 'راجع حالة التسجيل ونسبة الضريبة وطريقة احتسابها قبل حفظ التغييرات.'
+      : 'Review registration, tax rate, and calculation options before saving.';
+  static String get financeTaxSettings =>
+      _ar ? 'إعدادات الضريبة' : 'Tax settings';
+  static String get financeRegistrationStatus =>
+      _ar ? 'حالة التسجيل الضريبي' : 'Registration status';
+  static String get financeRegistered => _ar ? 'مسجل' : 'Registered';
+  static String get financeNotRegistered => _ar ? 'غير مسجل' : 'Not registered';
+  static String get financeUnconfigured => _ar ? 'غير مهيأ' : 'Unconfigured';
+  static String get financeTaxRate => _ar ? 'نسبة الضريبة (%)' : 'Tax rate (%)';
+  static String get financeTaxIncluded =>
+      _ar ? 'الأسعار تشمل الضريبة' : 'Prices include tax';
+  static String get financeDeliveryTaxable =>
+      _ar ? 'رسوم التوصيل خاضعة للضريبة' : 'Delivery fee is taxable';
+  static String get financeSave => _ar ? 'حفظ الإعدادات' : 'Save settings';
+  static String get financePeriod => _ar ? 'الفترة' : 'Period';
+  static String get financeBranch => _ar ? 'الفرع' : 'Branch';
+  static String get financeAllBranches => _ar ? 'كل الفروع' : 'All branches';
+  static String get financeInvoiceNumber =>
+      _ar ? 'رقم الفاتورة' : 'Invoice number';
+  static String get financeStatus => _ar ? 'الحالة' : 'Status';
+  static String get financeDate => _ar ? 'التاريخ' : 'Date';
+  static String get financeSubtotal => _ar ? 'المجموع قبل الضريبة' : 'Subtotal';
+  static String get financeVat => _ar ? 'ضريبة القيمة المضافة' : 'VAT';
+  static String get financeTotal => _ar ? 'الإجمالي' : 'Total';
+  static String get financeSearch =>
+      _ar ? 'بحث في الفواتير' : 'Search invoices';
+  static String get financeNoInvoices =>
+      _ar ? 'لا توجد فواتير في هذه الفترة.' : 'No invoices in this period.';
+  static String get financeLoadFailed => _ar
+      ? 'تعذر تحميل البيانات المالية.'
+      : 'Finance data could not be loaded.';
+  static String get financeDownloadInvoice =>
+      _ar ? 'تنزيل الفاتورة' : 'Download invoice';
+  static String get financeInvoiceUnavailable => _ar
+      ? 'ملف الفاتورة غير متاح حاليًا. أعد المحاولة.'
+      : 'Invoice document is unavailable. Please retry.';
+  static String get financeReconciliation =>
+      _ar ? 'مطابقة الطلبات والفواتير' : 'Order and invoice reconciliation';
+  static String get financePaidOrders =>
+      _ar ? 'الطلبات المدفوعة' : 'Paid orders';
+  static String get financeMissingInvoices =>
+      _ar ? 'فواتير مفقودة' : 'Missing invoices';
+  static String get financePaymentMismatches =>
+      _ar ? 'اختلافات الدفع' : 'Payment mismatches';
+  static String get financeDocumentsUnavailable =>
+      _ar ? 'ملفات غير جاهزة' : 'Documents not ready';
+  static String get financeRefundReconciliation =>
+      _ar ? 'مطابقة المبالغ المستردة' : 'Refund reconciliation';
+  static String get financeRefundRequested => _ar ? 'المطلوب' : 'Requested';
+  static String get financeRefundConfirmed => _ar ? 'المؤكد' : 'Confirmed';
+  static String get financeRefundPending => _ar ? 'معلق' : 'Pending';
+  static String get financeRefundFailed => _ar ? 'فاشل' : 'Failed';
+  static String get financeFullRefunds => _ar ? 'استرداد كامل' : 'Full refunds';
+  static String get financePartialRefunds =>
+      _ar ? 'استرداد جزئي' : 'Partial refunds';
+  static String get financeRefundable =>
+      _ar ? 'المتبقي للاسترداد' : 'Remaining refundable';
+  static String get financeAdjustments =>
+      _ar ? 'الإشعارات الدائنة والمدينة' : 'Credit and debit notes';
+  static String get financeCreditNotes => _ar ? 'دائن' : 'Credit';
+  static String get financeDebitNotes => _ar ? 'مدين' : 'Debit';
+  static String get financeTaxableBase =>
+      _ar ? 'الوعاء الضريبي' : 'Taxable base';
+  static String get financeNetSales => _ar ? 'صافي المبيعات' : 'Net sales';
+  static String get financeSaved =>
+      _ar ? 'تم حفظ إعدادات الضريبة.' : 'Tax settings saved.';
+  static String get financeExport => _ar ? 'تصدير الملخص' : 'Export summary';
 
   static String get paymentsPrintTitle =>
       _ar ? 'كشف المدفوعات' : 'Payments statement';
@@ -926,8 +1975,79 @@ class S {
 
   // ---------- Subscriptions ----------
   static String get subscriptionsDescription => _ar
-      ? 'تابعي اشتراكات العملاء والباقات والتجديدات وسجل الاستخدام من مكان واحد.'
+      ? 'تابع اشتراكات العملاء والباقات والتجديدات وسجل الاستخدام من مكان واحد.'
       : 'Track customer subscriptions, plans, renewals and usage in one place.';
+  static String get subscriptionsCreateAction =>
+      _ar ? 'اشتراك جديد' : 'New subscription';
+  static String get subscriptionsCreateTitle =>
+      _ar ? 'إنشاء اشتراك للعميل' : 'Create a customer subscription';
+  static String get subscriptionsCreateSubtitle => _ar
+      ? 'اختر العميل والباقة وسجّل المبلغ المستلم لتفعيل الاشتراك فورًا.'
+      : 'Choose a customer and plan, then record the payment received to activate the subscription.';
+  static String get subscriptionsCreateCustomer => _ar ? 'العميل' : 'Customer';
+  static String get subscriptionsCreateSearchCustomer =>
+      _ar ? 'البحث عن عميل' : 'Search customers';
+  static String get subscriptionsCreateSearchHint =>
+      _ar ? 'الاسم أو الهاتف أو البريد' : 'Name, phone, or email';
+  static String get subscriptionsCreateNoCustomers => _ar
+      ? 'لا يوجد عملاء مسجلون للاختيار.'
+      : 'No registered customers are available.';
+  static String get subscriptionsCreateNoCustomerMatches =>
+      _ar ? 'لا يوجد عميل مطابق للبحث.' : 'No customers match this search.';
+  static String get subscriptionsCreatePlan => _ar ? 'الباقة' : 'Plan';
+  static String get subscriptionsCreatePlanHint =>
+      _ar ? 'اختر باقة معروضة للبيع' : 'Choose a plan on sale';
+  static String get subscriptionsCreateNoPlans => _ar
+      ? 'لا توجد باقات نشطة ومعروضة للبيع.'
+      : 'There are no active plans on sale.';
+  static String subscriptionsCreatePlanSummary(String duration, String cups) =>
+      _ar
+      ? 'المدة: $duration · الأكواب المشمولة: $cups'
+      : 'Duration: $duration · Included cups: $cups';
+  static String get subscriptionsCashPaymentMethod =>
+      _ar ? 'الدفع نقدي' : 'Cash payment';
+  static String get subscriptionsCreatePaymentMethod =>
+      _ar ? 'طريقة الدفع' : 'Payment method';
+  static String get subscriptionsCreatePaymentHint =>
+      _ar ? 'اختر طريقة استلام المبلغ' : 'Choose how the payment was received';
+  static String get subscriptionsCreateNoPaymentMethods => _ar
+      ? 'لا توجد طرق دفع نشطة. حدّث إعدادات الدفع أولًا.'
+      : 'No active payment methods are available. Update payment settings first.';
+  static String get subscriptionsCreateConfirmPayment => _ar
+      ? 'أؤكد استلام كامل مبلغ الباقة من العميل'
+      : 'I confirm the customer paid the full plan amount';
+  static String get subscriptionsCreateConfirmPaymentHint => _ar
+      ? 'سيُسجل المبلغ كدفعة مستلمة بهذه الطريقة ويُفعّل الاشتراك فورًا.'
+      : 'The payment will be recorded under this method and the subscription activated immediately.';
+  static String get subscriptionsCreateFreePlanHint => _ar
+      ? 'هذه الباقة مجانية؛ سيُفعّل الاشتراك دون تسجيل دفعة.'
+      : 'This plan is free; the subscription will be activated without a payment transaction.';
+  static String get subscriptionsCreateSaving =>
+      _ar ? 'جارٍ التفعيل...' : 'Activating...';
+  static String get subscriptionsCreateSuccess => _ar
+      ? 'تم إنشاء الاشتراك وتفعيله للعميل.'
+      : 'The subscription was created and activated.';
+  static String get subscriptionsCreateFailed => _ar
+      ? 'تعذر إنشاء الاشتراك. حاول مرة أخرى.'
+      : 'The subscription could not be created. Please try again.';
+  static String get subscriptionsCreateDatabaseNeedsUpdate => _ar
+      ? 'ميزة إنشاء الاشتراك غير مفعّلة في قاعدة البيانات. طبّق تحديث قاعدة البيانات ثم أعد المحاولة.'
+      : 'Subscription creation is not enabled in the database. Apply the database update, then try again.';
+  static String get subscriptionsCreateCustomerUnavailable => _ar
+      ? 'العميل غير متاح أو لم يعد مؤهلًا للاشتراك.'
+      : 'The customer is unavailable or is no longer eligible.';
+  static String get subscriptionsCreatePlanUnavailable => _ar
+      ? 'الباقة لم تعد متاحة للبيع. حدّث الاختيار.'
+      : 'The plan is no longer available for sale. Refresh your selection.';
+  static String get subscriptionsCreatePaymentUnavailable => _ar
+      ? 'طريقة الدفع غير متاحة أو لم تعد نشطة.'
+      : 'The payment method is unavailable or inactive.';
+  static String get subscriptionsCreateConflict => _ar
+      ? 'تعذر التحقق من نتيجة المحاولة السابقة. أعد تحميل الصفحة قبل المحاولة مجددًا.'
+      : 'The previous attempt could not be verified. Refresh the page before trying again.';
+  static String get subscriptionsCreateInvalid => _ar
+      ? 'تحقق من بيانات الاشتراك وحاول مرة أخرى.'
+      : 'Check the subscription details and try again.';
   static String get subscriptionsActiveMetric =>
       _ar ? 'اشتراكات نشطة' : 'Active subscriptions';
   static String get subscriptionsExpiringSoonMetric =>
@@ -982,6 +2102,8 @@ class S {
       _ar ? 'الفترة والدفع' : 'Period and payment';
   static String get subscriptionsPaymentReference =>
       _ar ? 'مرجع الدفع' : 'Payment reference';
+  static String get subscriptionsPaymentMethod =>
+      _ar ? 'طريقة الدفع' : 'Payment method';
   static String get subscriptionsBonusBalance =>
       _ar ? 'رصيد المكافآت' : 'Bonus balance';
   static String get subscriptionsBonusUntil =>
@@ -1033,6 +2155,30 @@ class S {
   static String get subscriptionStatusExpired => _ar ? 'منتهي' : 'Expired';
   static String get subscriptionsCancelAction =>
       _ar ? 'إلغاء الاشتراك' : 'Cancel subscription';
+  static String get subscriptionsRemoveAction =>
+      _ar ? 'إزالة من القائمة' : 'Remove from list';
+  static String get subscriptionsRemoveTitle =>
+      _ar ? 'إزالة الاشتراك من القائمة؟' : 'Remove subscription from the list?';
+  static String get subscriptionsRemoveMessage => _ar
+      ? 'سيُخفى الاشتراك من قائمة الإدارة مع الاحتفاظ بسجل الدفع والاستخدام للتدقيق. إذا كان نشطًا فسيتوقف فورًا، ولن يستفيد العميل من الأكواب المتبقية. هذا الإجراء لا يسترد المبلغ المدفوع.'
+      : 'The subscription will be hidden from the admin list while payment and usage history are retained for audit. If active, it stops immediately and remaining cups can no longer be used. This does not refund the payment.';
+  static String get subscriptionsRemovePendingMessage => _ar
+      ? 'سيُخفى طلب الاشتراك المعلق من القائمة مع الاحتفاظ بسجل التدقيق. لا يشمل ذلك استردادًا ماليًا.'
+      : 'The pending subscription will be hidden from the list with its audit history retained. This does not issue a refund.';
+  static String get subscriptionsRemoveConfirm =>
+      _ar ? 'نعم، إزالة' : 'Yes, remove';
+  static String get subscriptionsRemoveSuccess => _ar
+      ? 'تمت إزالة الاشتراك من القائمة.'
+      : 'Subscription removed from the list.';
+  static String get subscriptionsRemoveReserved => _ar
+      ? 'لا يمكن الإزالة الآن لوجود أكواب محجوزة. أنهِ الطلبات أو ألغِها ثم حاول مرة أخرى.'
+      : 'This subscription has reserved cups. Finish or cancel those orders before removing it.';
+  static String get subscriptionsRemoveNotFound => _ar
+      ? 'لم يعد هذا الاشتراك موجودًا.'
+      : 'This subscription no longer exists.';
+  static String get subscriptionsRemoveFailed => _ar
+      ? 'تعذرت إزالة الاشتراك من القائمة. حاول مرة أخرى.'
+      : 'The subscription could not be removed from the list. Please try again.';
   static String get subscriptionsCancelTitle =>
       _ar ? 'إلغاء الاشتراك؟' : 'Cancel this subscription?';
   static String get subscriptionsCancelMessage => _ar
@@ -1064,7 +2210,7 @@ class S {
 
   // ---------- Subscription plans ----------
   static String get subscriptionPlansDescription => _ar
-      ? 'أنشئي باقات الاشتراك وعدّلي أسعارها ومزاياها ثم اعرضيها للعملاء.'
+      ? 'أنشئ باقات الاشتراك وعدّل أسعارها ومزاياها ثم اعرضها للعملاء.'
       : 'Create subscription plans, adjust their pricing and perks, then publish them to customers.';
   static String get subscriptionPlansTotalMetric =>
       _ar ? 'إجمالي الباقات' : 'Total plans';
@@ -1087,7 +2233,7 @@ class S {
       ? 'لا توجد باقات مطابقة لهذا البحث أو التصفية.'
       : 'No plans match this search or filter.';
   static String get noSubscriptionPlans => _ar
-      ? 'لا توجد باقات اشتراك بعد. أضيفي أول باقة ليتمكن العملاء من الاشتراك.'
+      ? 'لا توجد باقات اشتراك بعد. أضف أول باقة ليتمكن العملاء من الاشتراك.'
       : 'There are no subscription plans yet. Add the first plan so customers can subscribe.';
   static String subscriptionPlansRowsLabel(int from, int to, int count) => _ar
       ? 'عرض $from–$to من $count باقة'
@@ -1122,10 +2268,10 @@ class S {
       ? 'تعذر حفظ الباقة. حاول مرة أخرى.'
       : 'The plan could not be saved. Please try again.';
   static String get subscriptionPlanDuplicateCode => _ar
-      ? 'هذا الكود مستخدم في باقة أخرى. اختاري كودًا مختلفًا.'
+      ? 'هذا الكود مستخدم في باقة أخرى. اختر كودًا مختلفًا.'
       : 'This code is already used by another plan. Choose a different code.';
   static String get subscriptionPlanInvalidData => _ar
-      ? 'تعذر حفظ البيانات. راجعي الحقول وحاولي مرة أخرى.'
+      ? 'تعذر حفظ البيانات. راجع الحقول وحاول مرة أخرى.'
       : 'The data could not be saved. Review the fields and try again.';
   static String get subscriptionPlanNotFound =>
       _ar ? 'لم تعد هذه الباقة موجودة.' : 'This plan no longer exists.';
@@ -1164,10 +2310,42 @@ class S {
       _ar ? 'العملة' : 'Currency';
   static String get subscriptionPlanDurationDays =>
       _ar ? 'المدة بالأيام' : 'Duration in days';
+  static String get subscriptionPlanPeriodQuickSelect =>
+      _ar ? 'اختيار سريع للمدة' : 'Quick duration';
   static String get subscriptionPlanCupsLabel =>
       _ar ? 'الأكواب في الدورة' : 'Cups per cycle';
   static String get subscriptionPlanRolloverLabel =>
       _ar ? 'حد ترحيل الأكواب' : 'Rollover cap';
+  static String get subscriptionPlanPriceHelp => _ar
+      ? 'السعر المقترح يُحسب من أسعار المنتجات وكمياتها، ويمكنك تعديله يدويًا.'
+      : 'The suggested price is calculated from product prices and quantities. You can edit it.';
+  static String get subscriptionPlanDurationHelp => _ar
+      ? 'مدة كل دورة اشتراك بالأيام. تحدد تاريخ نهاية الدورة.'
+      : 'Length of each subscription cycle in days. This determines the cycle end date.';
+  static String get subscriptionPlanCycleCupsHelp => _ar
+      ? 'هذا رصيد أكواب واحد مشترك لكل المنتجات المؤهلة، وليس عددًا مستقلًا لكل منتج. يُخصم كوب واحد لكل وحدة عند تأكيد الاستبدال.'
+      : 'This is one shared cup balance across all eligible products, not a separate allowance per product. One cup is deducted per unit when redemption is confirmed.';
+  static String get subscriptionPlanRolloverHelp => _ar
+      ? 'أقصى عدد من الأكواب غير المستخدمة التي يمكن ترحيلها إلى الدورة التالية؛ الصفر يعني عدم ترحيل أكواب.'
+      : 'Maximum unused cups carried into the next cycle; zero means no cups carry over.';
+  static String get subscriptionPlanBonusHelp => _ar
+      ? 'تُسجل قيمة المكافأة في رصيد الاشتراك بحسب النوع المحدد. لا تغيّر عدد الأكواب؛ تحقق من طريقة استخدام رصيد المكافأة قبل ضبطه.'
+      : 'The bonus value is recorded in the subscription balance using the selected type. It does not change cup count; verify how the bonus balance is used before configuring it.';
+  static String get subscriptionPlanBonusExpiryHelp => _ar
+      ? 'عند التفعيل ينتهي رصيد المكافأة مع نهاية دورة الاشتراك.'
+      : 'When enabled, the bonus balance expires at the end of the subscription cycle.';
+  static String get subscriptionPlanAutoRenewSupportHelp => _ar
+      ? 'هذا يتيح إظهار خيار التجديد للعميل حيثما كان مدعومًا، لكنه لا ينفذ تحصيلًا أو تجديدًا تلقائيًا مجدولًا.'
+      : 'This allows the customer renewal option where supported; it does not charge or schedule an automatic renewal.';
+  static String get subscriptionPlanRenewalHelp => _ar
+      ? 'هذا يحدد سياسة الباقة ودعمها فقط. لا ينفذ هذا الإعداد تحصيلًا أو تجديدًا تلقائيًا مجدولًا.'
+      : 'This records the plan policy and support only. It does not itself charge or schedule an automatic renewal.';
+  static String get subscriptionPlanProductScopeHelp => _ar
+      ? 'عند اختيار منتجات محددة، يتحول مجموع كمياتها تلقائيًا إلى رصيد الأكواب للدورة. يمكن استهلاك الرصيد من أي منتج في القائمة، ويُخصم كوب لكل وحدة.'
+      : 'For selected products, their total quantities automatically set the cycle cup balance. The shared balance can be used on any listed product, with one cup deducted per unit.';
+  static String get subscriptionPlanBranchScopeHelp => _ar
+      ? 'نطاق الفروع المعروض هنا للقراءة فقط؛ لا يمكن تغيير الفروع من هذا النموذج.'
+      : 'The branch scope shown here is read-only; branches cannot be changed in this form.';
   static String get subscriptionPlanBenefitsSection =>
       _ar ? 'المزايا والتجديد' : 'Perks and renewal';
   static String get subscriptionPlanBonusType =>
@@ -1202,15 +2380,15 @@ class S {
   static String get subscriptionPlanRequired =>
       _ar ? 'هذا الحقل مطلوب.' : 'This field is required.';
   static String get subscriptionPlanInvalidCode => _ar
-      ? 'استخدمي حروفًا إنجليزية أو أرقامًا أو - أو _ فقط (حرفان على الأقل).'
+      ? 'استخدم حروفًا إنجليزية أو أرقامًا أو - أو _ فقط (حرفان على الأقل).'
       : 'Use English letters, digits, - or _ only (at least two characters).';
   static String get subscriptionPlanInvalidNumber =>
-      _ar ? 'أدخلي رقمًا صحيحًا.' : 'Enter a valid number.';
+      _ar ? 'أدخل رقمًا صحيحًا.' : 'Enter a valid number.';
   static String get subscriptionPlanInvalidCurrency => _ar
-      ? 'استخدمي رمز عملة من ٣ حروف مثل SAR.'
+      ? 'استخدم رمز عملة من ٣ حروف مثل SAR.'
       : 'Use a 3-letter currency code such as SAR.';
   static String get subscriptionPlanInvalidPrice =>
-      _ar ? 'أدخلي سعرًا صحيحًا.' : 'Enter a valid price.';
+      _ar ? 'أدخل سعرًا صحيحًا.' : 'Enter a valid price.';
   static String get subscriptionPlanInvalidDays => _ar
       ? 'يجب أن تكون المدة يومًا واحدًا على الأقل.'
       : 'The duration must be at least one day.';
@@ -1234,14 +2412,17 @@ class S {
   static String get subscriptionPlanProductsSection =>
       _ar ? 'منتجات الباقة' : 'Plan products';
   static String get subscriptionPlanProductsHint => _ar
-      ? 'حدّدي المنتجات التي يمكن استبدال أكواب الباقة بها، أو اتركيها لكل منتجات القائمة.'
+      ? 'حدّد المنتجات التي يمكن استبدال أكواب الباقة بها، أو اتركها لتشمل كل منتجات القائمة.'
       : 'Choose which products plan cups can be redeemed against, or keep every menu product.';
   static String get subscriptionPlanProductsAllHint => _ar
-      ? 'تُستخدم أكواب الباقة مع أي منتج متاح في القائمة.'
-      : 'Plan cups can be used with any available menu product.';
+      ? 'رصيد الأكواب واحد للباقة كلها، ويُستخدم مع أي منتج متاح؛ كوب واحد لكل وحدة.'
+      : 'The cup balance is shared by the whole plan and can be used for any available product; one cup per unit.';
   static String get subscriptionPlanProductsSelectedHint => _ar
-      ? 'تُستخدم أكواب الباقة فقط مع المنتجات المحددة أدناه.'
-      : 'Plan cups can only be used with the products selected below.';
+      ? 'حدد الأصناف وكمياتها داخل الباقة. إجمالي الكميات هو رصيد الأكواب المتاح في كل دورة، ويُخصم كوب واحد لكل وحدة مستهلكة.'
+      : 'Set each included product and its quantity. Their total becomes the cups available each cycle; one cup is deducted per unit used.';
+  static String subscriptionPlanPackageCupTotal(int count) => _ar
+      ? 'إجمالي رصيد الدورة: $count كوب'
+      : 'Total cycle balance: $count cups';
   static String subscriptionPlanProductsSelectedCount(int count) =>
       _ar ? 'محدد: $count' : 'Selected: $count';
   static String get subscriptionPlanProductsChoose =>
@@ -1251,7 +2432,7 @@ class S {
   static String get subscriptionPlanProductsNoneSelected =>
       _ar ? 'لم يتم اختيار منتجات بعد.' : 'No products selected yet.';
   static String get subscriptionPlanProductsRequired => _ar
-      ? 'اختاري منتجًا واحدًا على الأقل، أو اجعلي الباقة تشمل كل المنتجات.'
+      ? 'اختر منتجًا واحدًا على الأقل، أو اجعل الباقة تشمل كل المنتجات.'
       : 'Choose at least one product, or include all products.';
   static String get subscriptionPlanProductsLoading =>
       _ar ? 'جارٍ تحميل المنتجات...' : 'Loading products...';
@@ -1261,10 +2442,10 @@ class S {
       ? 'لا توجد منتجات في الكتالوج بعد.'
       : 'There are no products in the catalog yet.';
   static String get subscriptionPlanProductsSaveMissing => _ar
-      ? 'أضيفي منتجًا واحدًا على الأقل للباقة.'
+      ? 'أضف منتجًا واحدًا على الأقل للباقة.'
       : 'Add at least one product to the plan.';
   static String get subscriptionPlanProductsSaveInvalid => _ar
-      ? 'تعذر حفظ المنتجات المحددة. حدّثي القائمة وحاولي مرة أخرى.'
+      ? 'تعذر حفظ المنتجات المحددة. حدّث القائمة وحاول مرة أخرى.'
       : 'The selected products could not be saved. Refresh and try again.';
   static String get subscriptionPlanProductPickerTitle =>
       _ar ? 'اختيار منتجات الباقة' : 'Select plan products';
@@ -1276,10 +2457,15 @@ class S {
       _ar ? 'غير نشط' : 'Inactive';
   static String get subscriptionPlanProductRemove =>
       _ar ? 'إزالة من الباقة' : 'Remove from plan';
+  static String get subscriptionPlanProductQuantity => _ar ? 'الكمية' : 'Qty';
+  static String get subscriptionPlanDecreaseQuantity =>
+      _ar ? 'تقليل الكمية' : 'Decrease quantity';
+  static String get subscriptionPlanIncreaseQuantity =>
+      _ar ? 'زيادة الكمية' : 'Increase quantity';
 
   // ---------- Loyalty ----------
   static String get loyaltyDescription => _ar
-      ? 'حوّلي منتجات المتجر إلى مكافآت بنقاط، وتابعي أرصدة العملاء وحركات النقاط من مكان واحد.'
+      ? 'حوّل منتجات المتجر إلى مكافآت بنقاط، وتابع أرصدة العملاء وحركات النقاط من مكان واحد.'
       : 'Turn catalog products into point rewards, and follow every member balance and points movement in one place.';
   static String get loyaltyAddReward => _ar ? 'إضافة مكافأة' : 'Add reward';
   static String get loyaltyMetricMembers =>
@@ -1298,7 +2484,7 @@ class S {
   static String get loyaltyProgramEarnRateLabel =>
       _ar ? 'معدل الكسب' : 'Earning rate';
   static String get loyaltyProgramPointValueLabel =>
-      _ar ? 'قيمة النقطة' : 'Point value';
+      _ar ? 'قيمة مرجعية للنقطة' : 'Point value (reference only)';
   static String get loyaltyProgramValidityLabel =>
       _ar ? 'الصلاحية' : 'Validity';
   static String get loyaltyProgramOngoing => _ar ? 'ساري' : 'Ongoing';
@@ -1320,31 +2506,67 @@ class S {
   static String get loyaltyProgramDialogTitle =>
       _ar ? 'برنامج كسب النقاط' : 'Points earning program';
   static String get loyaltyProgramDialogIntro => _ar
-      ? 'حدّدي عدد النقاط التي يكسبها العميل مقابل كل ١ ${S.currency} من قيمة الطلب، وقيمة النقطة عند الاستبدال.'
-      : 'Set how many points a customer earns for every 1 ${S.currency} spent, and what a point is worth when redeemed.';
+      ? 'تحكّم في معدل كسب النقاط وقيمة النقطة، وعاين العائد قبل تفعيل البرنامج أو حفظ التغييرات.'
+      : 'Control the points earning rate and point value, then preview the return before activating the program or saving changes.';
   static String get loyaltyProgramRateField =>
-      _ar ? 'نقاط لكل ١ ${S.currency}' : 'Points per 1 ${S.currency}';
+      _ar ? 'نقاط لكل ريال' : 'Points per SAR';
   static String get loyaltyProgramRateHint => _ar ? 'مثال: ١' : 'For example 1';
   static String get loyaltyProgramRateHelp => _ar
-      ? 'عدد النقاط التي تُضاف للعميل مقابل كل وحدة من قيمة الطلب.'
-      : 'The points added for every unit of the order total.';
+      ? 'تُضرب قيمة المنتجات بعد الخصم في هذا المعدل، ثم تُقرّب النقاط إلى الأسفل. لا تشمل الضريبة أو التوصيل.'
+      : 'The discounted merchandise subtotal is multiplied by this rate, then rounded down to whole points. Tax and delivery are excluded.';
+  static String get loyaltyProgramRateTooltip => _ar
+      ? 'معدل الكسب ينطبق على الطلبات الجديدة فقط. الإلغاء يعكس النقاط المكتسبة للطلب.'
+      : 'The earning rate applies to new orders only. Cancelling an order reverses its earned points.';
+  static String get loyaltyProgramPresetsLabel => _ar
+      ? 'معدلات سريعة — أو أدخل أي قيمة مخصصة'
+      : 'Quick rates — or enter any custom value';
+  static String loyaltyProgramPreset(double rate) => _ar
+      ? '${loyaltyRateLabel(rate)} نقطة / ريال'
+      : '${loyaltyRateLabel(rate)} pts / SAR';
+  static String loyaltyRateLabel(double rate) {
+    final text = rate == rate.roundToDouble()
+        ? rate.toStringAsFixed(0)
+        : rate
+              .toStringAsFixed(4)
+              .replaceFirst(RegExp(r'0+$'), '')
+              .replaceFirst(RegExp(r'\.$'), '');
+    return text;
+  }
+
+  static String get loyaltyProgramPreviewAmountLabel =>
+      _ar ? 'جرّب قيمة طلب مختلفة' : 'Try a different order amount';
+  static String get loyaltyProgramPreviewAmountHint =>
+      _ar ? 'مثال: ١٠٠' : 'e.g. 100';
+  static String loyaltyProgramPreviewReturn(String percent) => _ar
+      ? 'تقدير مرجعي فقط: $percent٪ من الطلب، وليس خصمًا نقديًا مطبقًا'
+      : 'Reference estimate only: $percent% of the order, not an applied cash discount';
+  static String get loyaltyProgramChangeImpact => _ar
+      ? 'تُحسب النقاط على قيمة المنتجات بعد الخصم وقبل الضريبة والتوصيل، وتُقرّب إلى الأسفل. التغيير يطبّق على الطلبات الجديدة فقط؛ لا تتغير الأرصدة والطلبات السابقة.'
+      : 'Points use the discounted merchandise subtotal before tax and delivery, rounded down. Changes affect new orders only; existing balances and past orders are unchanged.';
   static String get loyaltyProgramValueField =>
       _ar ? 'قيمة النقطة (${S.currency})' : 'Point value (${S.currency})';
   static String get loyaltyProgramValueHint =>
       _ar ? 'مثال: ٠٫٠٥' : 'For example 0.05';
   static String get loyaltyProgramValueHelp => _ar
-      ? 'القيمة التي تمثلها النقطة الواحدة عند الاستبدال.'
-      : 'What a single point is worth when it is redeemed.';
+      ? 'قيمة مرجعية للنقطة. لا تُستخدم حاليًا لحساب خصم نقدي؛ الاستبدال الفعلي يستخدم تكلفة نقاط ثابتة لكل مكافأة.'
+      : 'A reference value only. It is not currently used to calculate a cash discount; redemption uses each reward’s fixed points cost.';
+  static String get loyaltyProgramValueTooltip => _ar
+      ? 'تغيير القيمة لا يغيّر استبدال المكافآت الحالي؛ لكل مكافأة تكلفة نقاط ثابتة.'
+      : 'Changing this value does not change current reward redemption; each reward has a fixed points cost.';
   static String get loyaltyProgramPreviewTitle =>
       _ar ? 'معاينة مباشرة' : 'Live preview';
   static String loyaltyProgramPreviewEarn(String amount, String points) => _ar
       ? 'طلب بقيمة $amount يكسب $points نقطة'
       : 'An order of $amount earns $points points';
-  static String loyaltyProgramPreviewWorth(String points, String amount) =>
-      _ar ? '$points نقطة تعادل $amount' : '$points points are worth $amount';
+  static String loyaltyProgramPreviewWorth(String points, String amount) => _ar
+      ? '$points نقطة — قيمة مرجعية $amount، وليست مبلغ استرداد نقدي'
+      : '$points points — reference value $amount, not a cash redemption amount';
   static String get loyaltyProgramPreviewPending => _ar
-      ? 'أدخلي معدل الكسب وقيمة النقطة لعرض المعاينة.'
-      : 'Enter an earning rate and point value to see the preview.';
+      ? 'أدخل قيمة طلب موجبة لعرض النقاط المكتسبة.'
+      : 'Enter a positive order amount to preview the points earned.';
+  static String get loyaltyProgramInvalidPreviewAmount => _ar
+      ? 'أدخل قيمة موجبة لا تتجاوز ١٬٠٠٠٬٠٠٠.'
+      : 'Enter a positive amount no greater than 1,000,000.';
   static String get loyaltyProgramActiveTitle =>
       _ar ? 'البرنامج مفعّل' : 'Program is active';
   static String get loyaltyProgramActiveHelp => _ar
@@ -1356,16 +2578,16 @@ class S {
   static String get loyaltyProgramSaved =>
       _ar ? 'تم تحديث برنامج النقاط.' : 'The points program was updated.';
   static String get loyaltyProgramInvalidRate => _ar
-      ? 'أدخلي عدد نقاط أكبر من صفر (بحد أقصى ١٠٠٠).'
-      : 'Enter a points rate greater than zero (maximum 1000).';
+      ? 'أدخل معدلًا أكبر من صفر وحتى ١٠٠٠، وبحد أقصى ٤ منازل عشرية.'
+      : 'Enter a rate greater than zero and up to 1000, with at most 4 decimal places.';
   static String get loyaltyProgramInvalidValue => _ar
-      ? 'أدخلي قيمة نقطة صحيحة (صفر أو أكثر، بحد أقصى ١٠٠٠).'
-      : 'Enter a valid point value (zero or more, maximum 1000).';
+      ? 'أدخل قيمة من صفر إلى ١٠٠٠، وبحد أقصى منزلتين عشريتين.'
+      : 'Enter a value from 0 to 1000, with at most 2 decimal places.';
   static String get loyaltyProgramNotFound => _ar
-      ? 'لم يعد برنامج النقاط موجودًا. حدّثي الصفحة وحاولي مرة أخرى.'
+      ? 'لم يعد برنامج النقاط موجودًا. حدّث الصفحة وحاول مرة أخرى.'
       : 'The points program no longer exists. Refresh and try again.';
   static String get loyaltyProgramSaveFailed => _ar
-      ? 'تعذر حفظ برنامج النقاط. حاولي مرة أخرى.'
+      ? 'تعذر حفظ برنامج النقاط. حاول مرة أخرى.'
       : 'The points program could not be saved. Please try again.';
   static String get loyaltyTabRewards => _ar ? 'المكافآت' : 'Rewards';
   static String get loyaltyTabMembers => _ar ? 'الأعضاء' : 'Members';
@@ -1411,7 +2633,7 @@ class S {
   static String get loyaltyActivityReasonOther =>
       _ar ? 'حركة نقاط' : 'Points movement';
   static String get loyaltyNoRewards => _ar
-      ? 'لا توجد مكافآت بعد. أضيفي أول منتج أو باقة أو اشتراك ليصبح قابلًا للاستبدال بالنقاط.'
+      ? 'لا توجد مكافآت بعد. أضف أول منتج أو باقة أو اشتراك ليصبح قابلًا للاستبدال بالنقاط.'
       : 'No rewards yet. Add the first product, bundle or plan customers can redeem with points.';
   static String get loyaltyNoRewardsMatches => _ar
       ? 'لا توجد مكافآت مطابقة لهذا البحث أو التصفية.'
@@ -1497,7 +2719,7 @@ class S {
   static String get loyaltyRewardTargetChange =>
       _ar ? 'تغيير الهدف' : 'Change target';
   static String get loyaltyRewardTargetMissing =>
-      _ar ? 'اختاري هدفًا للمكافأة.' : 'Choose a target for this reward.';
+      _ar ? 'اختر هدفًا للمكافأة.' : 'Choose a target for this reward.';
   static String get loyaltyRewardTargetPickerTitle =>
       _ar ? 'اختيار هدف المكافأة' : 'Choose reward target';
   static String get loyaltyRewardTargetSearchHint =>
@@ -1513,16 +2735,22 @@ class S {
   static String get loyaltyRewardPointsHint =>
       _ar ? 'مثال: 100' : 'For example 100';
   static String get loyaltyRewardPointsHelp => _ar
-      ? 'عدد النقاط التي تُخصم من العميل عند استبدال المنتج.'
-      : 'The number of points deducted when a customer redeems the product.';
+      ? 'عدد النقاط التي تُخصم من العميل عند استبدال المكافأة. هذه تكلفة ثابتة ولا تُحسب من قيمة النقطة في إعداد البرنامج.'
+      : 'Points deducted when the reward is redeemed. This is a fixed cost, not calculated from the program point value.';
   static String get loyaltyRewardStockLabelOptional =>
       _ar ? 'الكمية المتاحة (اختياري)' : 'Available quantity (optional)';
   static String get loyaltyRewardStockHint => _ar
-      ? 'اتركيه فارغًا لكمية غير محدودة'
+      ? 'اتركه فارغًا لكمية غير محدودة'
       : 'Leave empty for unlimited quantity';
   static String get loyaltyRewardStockHelp => _ar
-      ? 'حددي عدد مرات الاستبدال المتاحة، أو اتركيه فارغًا بلا حد.'
+      ? 'حدّد عدد مرات الاستبدال المتاحة، أو اتركه فارغًا بلا حد.'
       : 'Limit how many times the reward can be redeemed, or leave it empty for no limit.';
+  static String get loyaltyRewardPointsTooltip => _ar
+      ? 'تُخصم هذه النقاط عند تأكيد استبدال المكافأة، ولا تعتمد على قيمة النقطة المرجعية.'
+      : 'These points are deducted when the reward is redeemed and do not use the reference point value.';
+  static String get loyaltyRewardStockTooltip => _ar
+      ? 'الكمية اختيارية: اتركها فارغة لعدم تطبيق حد للمخزون.'
+      : 'Stock is optional: leave it blank for no redemption limit.';
   static String get loyaltyRewardActiveTitle =>
       _ar ? 'المكافأة متاحة للعملاء' : 'Reward is available to customers';
   static String get loyaltyRewardActiveHelp => _ar
@@ -1540,24 +2768,24 @@ class S {
   static String get loyaltyRewardPausedSuccess =>
       _ar ? 'تم إيقاف المكافأة.' : 'The reward was paused.';
   static String get loyaltyRewardInvalidPoints => _ar
-      ? 'أدخلي عدد نقاط أكبر من صفر.'
+      ? 'أدخل عدد نقاط أكبر من صفر.'
       : 'Enter a points cost greater than zero.';
   static String get loyaltyRewardInvalidStock => _ar
-      ? 'أدخلي كمية صحيحة (صفر أو أكثر) أو اتركيها فارغة.'
+      ? 'أدخل كمية صحيحة (صفر أو أكثر) أو اتركها فارغة.'
       : 'Enter a valid quantity (zero or more), or leave it empty.';
   static String get loyaltyRewardDuplicateTarget => _ar
-      ? 'هذا الهدف مضاف إلى مكافأة أخرى بالفعل. عدّلي المكافأة الحالية بدلًا من إضافة أخرى.'
+      ? 'هذا الهدف مضاف إلى مكافأة أخرى بالفعل. عدّل المكافأة الحالية بدلًا من إضافة أخرى.'
       : 'This target already belongs to another reward. Edit that reward instead of adding a duplicate.';
   static String get loyaltyRewardInvalidTarget => _ar
-      ? 'الهدف المحدد غير متاح. اختاري هدفًا آخر.'
+      ? 'الهدف المحدد غير متاح. اختر هدفًا آخر.'
       : 'The selected target is unavailable. Choose another target.';
   static String get loyaltyRewardNotFound =>
       _ar ? 'لم تعد هذه المكافأة موجودة.' : 'This reward no longer exists.';
   static String get loyaltyRewardSaveFailed => _ar
-      ? 'تعذر حفظ المكافأة. حاولي مرة أخرى.'
+      ? 'تعذر حفظ المكافأة. حاول مرة أخرى.'
       : 'The reward could not be saved. Please try again.';
   static String get loyaltyRewardActionFailed => _ar
-      ? 'تعذر تحديث المكافأة. حاولي مرة أخرى.'
+      ? 'تعذر تحديث المكافأة. حاول مرة أخرى.'
       : 'The reward could not be updated. Please try again.';
   static String get loyaltyRewardDeleteTitle =>
       _ar ? 'حذف المكافأة؟' : 'Delete this reward?';
@@ -1565,17 +2793,17 @@ class S {
       ? 'سيتم حذف "$name" من كتالوج المكافآت. لا يمكن التراجع عن هذا الإجراء.'
       : '"$name" will be removed from the rewards catalogue. This cannot be undone.';
   static String get loyaltyRewardDeleteConfirm =>
-      _ar ? 'نعم، احذفي المكافأة' : 'Yes, delete reward';
+      _ar ? 'نعم، احذف المكافأة' : 'Yes, delete reward';
   static String get loyaltyRewardDeleteKeep =>
       _ar ? 'الاحتفاظ بالمكافأة' : 'Keep reward';
   static String get loyaltyRewardDeleteHasRedemptions => _ar
-      ? 'لا يمكن حذف مكافأة استُبدلت من قبل. أوقفيها بدلًا من ذلك للحفاظ على سجل العملاء.'
+      ? 'لا يمكن حذف مكافأة استُبدلت من قبل. أوقفها بدلًا من ذلك للحفاظ على سجل العملاء.'
       : 'A reward that has been redeemed cannot be deleted. Pause it instead to keep the customer history.';
   static String get loyaltyRewardTargetUnavailableCannotActivate => _ar
       ? 'لا يمكن تفعيل مكافأة لهدف غير متاح.'
       : 'A reward for an unavailable target cannot be activated.';
   static String get loyaltyLoadFailed => _ar
-      ? 'تعذر تحميل بيانات الولاء. حاولي مرة أخرى.'
+      ? 'تعذر تحميل بيانات الولاء. حاول مرة أخرى.'
       : 'Loyalty data could not be loaded. Please try again.';
   static String get loyaltyProductsLoadFailed => _ar
       ? 'تعذر تحميل قائمة الأهداف.'
@@ -1611,6 +2839,32 @@ class S {
   static String get loyaltyTierSilver => _ar ? 'فضي' : 'Silver';
   static String get loyaltyTierGold => _ar ? 'ذهبي' : 'Gold';
   static String get loyaltyTierPlatinum => _ar ? 'بلاتيني' : 'Platinum';
+  static String get loyaltyTierSettingsTitle =>
+      _ar ? 'مستويات العضوية' : 'Membership tiers';
+  static String get loyaltyTierSettingsDescription => _ar
+      ? 'حدد الحد الأدنى من النقاط التراكمية للوصول إلى كل مستوى. تُحدّث مستويات الأعضاء تلقائيًا.'
+      : 'Set the lifetime points required for each tier. Member tiers update automatically.';
+  static String get loyaltyTierSettingsEdit =>
+      _ar ? 'تعديل المستويات' : 'Edit tiers';
+  static String get loyaltyTierMinimumPoints =>
+      _ar ? 'النقاط التراكمية المطلوبة' : 'Lifetime points required';
+  static String get loyaltyTierMinimumPointsHint =>
+      _ar ? 'مثال: ٥٠٠' : 'For example 500';
+  static String get loyaltyTierBronzeStartsAtZero =>
+      _ar ? 'يبدأ من صفر نقطة' : 'Starts at 0 points';
+  static String get loyaltyTierNotConfigured => _ar ? 'غير محدد' : 'Not set';
+  static String get loyaltyTierSave => _ar ? 'حفظ المستويات' : 'Save tiers';
+  static String get loyaltyTierSaved =>
+      _ar ? 'تم حفظ مستويات العضوية' : 'Membership tiers saved';
+  static String get loyaltyTierSaveFailed => _ar
+      ? 'تعذر حفظ مستويات العضوية. حاول مرة أخرى.'
+      : 'Could not save membership tiers. Please try again.';
+  static String get loyaltyTierInvalidThresholds => _ar
+      ? 'أدخل حدودًا صحيحة ومتزايدة لكل مستوى.'
+      : 'Enter valid, increasing thresholds for every tier.';
+  static String get loyaltyTierThresholdValidation => _ar
+      ? 'يجب أن يكون حد كل مستوى أكبر من المستوى السابق.'
+      : 'Each tier threshold must be higher than the previous tier.';
   static String loyaltyOrderReference(String number) =>
       _ar ? 'طلب #$number' : 'Order #$number';
   static String loyaltyRewardReference(String name) =>
@@ -1922,7 +3176,7 @@ class S {
 
   // ---------- Reviews ----------
   static String get reviewsDescription => _ar
-      ? 'راجعي آراء العملاء وتقييماتهم، وتابعي رضا العملاء، وتحكمي في ظهور كل تقييم على المتجر.'
+      ? 'راجع آراء العملاء وتقييماتهم، وتابع رضا العملاء، وتحكّم في ظهور كل تقييم على المتجر.'
       : 'Read customer feedback, track satisfaction, and control what appears in the storefront.';
   static String get reviewsReadOnly => _ar
       ? 'يمكنك عرض التقييمات فقط. تحتاج صلاحية مراجعة التقييمات للنشر أو الإخفاء أو الحذف.'
@@ -1954,7 +3208,7 @@ class S {
   static String get reviewsDistribution =>
       _ar ? 'توزيع التقييمات' : 'Rating distribution';
   static String get reviewsDistributionHint => _ar
-      ? 'اختاري عدد النجوم لتصفية القائمة'
+      ? 'اختر عدد النجوم لتصفية القائمة'
       : 'Select a star row to filter the list';
   static String reviewsFilterByStars(int rating) =>
       _ar ? 'عرض تقييمات $rating نجوم' : 'Show $rating-star reviews';
@@ -2006,10 +3260,10 @@ class S {
       : 'The review by $name will be permanently deleted. Continue?';
   static String get reviewsDeleteConfirm => _ar ? 'حذف نهائي' : 'Delete';
   static String get reviewsDeleteFailed => _ar
-      ? 'تعذر حذف التقييم. حاولي مرة أخرى.'
+      ? 'تعذر حذف التقييم. حاول مرة أخرى.'
       : 'The review could not be deleted. Please try again.';
   static String get reviewsToggleFailed => _ar
-      ? 'تعذر تحديث حالة التقييم. حاولي مرة أخرى.'
+      ? 'تعذر تحديث حالة التقييم. حاول مرة أخرى.'
       : 'The review status could not be updated. Please try again.';
   static String reviewsPublishedToast(String name) =>
       _ar ? 'تم نشر تقييم $name.' : 'The review by $name is now published.';
@@ -2120,6 +3374,12 @@ class S {
       _ar ? 'لم تُسجل محاولات إرسال بعد.' : 'No push attempts recorded yet.';
   static String get notificationsPushLastError =>
       _ar ? 'آخر خطأ مسجل' : 'Last recorded error';
+  static String get notificationsDeliveryFailure => _ar
+      ? 'تعذّر تسليم الإشعار. راجع حالة الإرسال والإعدادات.'
+      : 'Notification delivery failed. Check delivery status and setup.';
+  static String get notificationsPushWebhookFailure => _ar
+      ? 'أبلغ مسار إرسال الإشعارات عن تعذّر الطلب.'
+      : 'The notification webhook request failed.';
   static String get notificationsPushNoReachable => _ar
       ? 'لا يوجد عميل لديه جهاز مسجل ومفعّل للإشعارات، لذلك لن يصل Push حتى يسجل العملاء أجهزتهم.'
       : 'No customer has a registered device with push enabled, so nothing will arrive until customers register their devices.';
@@ -2135,6 +3395,11 @@ class S {
 
   static String get notificationsEmailTitle =>
       _ar ? 'قناة البريد الإلكتروني' : 'Email channel';
+  static String get notificationsChannelsTitle =>
+      _ar ? 'قنوات الإشعارات' : 'Notification channels';
+  static String get notificationsChannelsSubtitle => _ar
+      ? 'اضغط على القناة لعرض حالتها وتفاصيل محاولات الإرسال.'
+      : 'Open a channel to view its health and delivery details.';
   static String get notificationsEmailSubtitle => _ar
       ? 'تصل رسائل البريد إلى العميل عبر دالة send-email ومقدّم البريد، وهي منفصلة تمامًا عن إشعارات الهاتف.'
       : 'Mail reaches the customer through the send-email function and the mail provider, entirely apart from phone pushes.';
@@ -2156,9 +3421,9 @@ class S {
       : '$sent sent • $failed refused • $skipped skipped in 30 days';
   static String notificationsEmailRate(String rate) =>
       _ar ? 'نسبة الوصول: $rate' : 'Delivery rate: $rate';
-  static String notificationsEmailRefused(String error) => _ar
-      ? 'رفض مقدّم البريد آخر رسالة: $error'
-      : 'The mail provider refused the last message: $error';
+  static String get notificationsEmailFailure => _ar
+      ? 'تعذّر تسليم أحدث رسالة بريد.'
+      : 'The latest email delivery failed.';
   static String get notificationsEmailNoTargetHint => _ar
       ? 'لم يفعّل أي عميل قناة البريد، أو أن عميلًا مفعّلًا لا يملك بريدًا مسجلًا. يفتح العميل القناة من «إعدادات الإشعارات» في تطبيقه.'
       : 'No customer has the mail channel on, or the opted-in customers have no address on file. Customers open the channel from Notification settings in their own app.';
@@ -2209,6 +3474,16 @@ class S {
   static String get notificationsFilterType => _ar ? 'النوع' : 'Type';
   static String get notificationsFilterRead => _ar ? 'القراءة' : 'Read state';
   static String get notificationsFilterPush => _ar ? 'الإرسال' : 'Push';
+  static String get notificationsFilterCampaign => _ar ? 'المصدر' : 'Source';
+  static String get notificationsFilterAllCampaigns =>
+      _ar ? 'كل المصادر' : 'All sources';
+  static String get notificationsFilterCampaignsOnly =>
+      _ar ? 'الحملات' : 'Campaigns';
+  static String get notificationsFilterAutomaticOnly =>
+      _ar ? 'التلقائية' : 'Automatic';
+  static String get notificationsFilterDate => _ar ? 'التاريخ' : 'Date';
+  static String notificationsFilterDateRange(String from, String to) =>
+      '$from – $to';
   static String get notificationsFilterAllTypes =>
       _ar ? 'كل الأنواع' : 'All types';
   static String get notificationsFilterAllRead =>
@@ -2227,7 +3502,8 @@ class S {
 
   static String get notificationsTableNotification =>
       _ar ? 'الإشعار' : 'Notification';
-  static String get notificationsTableCustomer => _ar ? 'العميل' : 'Customer';
+  static String get notificationsTableCustomer =>
+      _ar ? 'المستلمون' : 'Recipients';
   static String get notificationsTableType => _ar ? 'النوع' : 'Type';
   static String get notificationsTableSource => _ar ? 'المصدر' : 'Source';
   static String get notificationsTableDate => _ar ? 'التاريخ' : 'Date';
@@ -2299,6 +3575,47 @@ class S {
       : 'The notification could not be deleted. Please try again.';
   static String get notificationsDeletedToast =>
       _ar ? 'تم حذف الإشعار.' : 'The notification was deleted.';
+  static String get notificationsSelectRow =>
+      _ar ? 'تحديد الإشعار' : 'Select notification';
+  static String get notificationsSelectPage =>
+      _ar ? 'تحديد الصفحة' : 'Select this page';
+  static String get notificationsSelectAllMatching =>
+      _ar ? 'تحديد الكل المطابق للفلاتر' : 'Select all matching filters';
+  static String get notificationsClearSelection =>
+      _ar ? 'مسح التحديد' : 'Clear selection';
+  static String get notificationsBulkDelete =>
+      _ar ? 'حذف المحدد' : 'Delete selected';
+  static String notificationsBulkSelectedCount(int count) =>
+      _ar ? 'تم تحديد $count إشعار' : '$count selected';
+  static String get notificationsBulkScopePage =>
+      _ar ? 'التحديد على هذه الصفحة فقط' : 'Selection covers this page only';
+  static String get notificationsBulkScopeAllMatching => _ar
+      ? 'التحديد يشمل كل النتائج المطابقة للفلاتر في كل الصفحات'
+      : 'Selection covers all results matching the filters across every page';
+  static String get notificationsBulkDeleteTitle =>
+      _ar ? 'حذف الإشعارات المحددة' : 'Delete selected notifications';
+  static String notificationsBulkDeleteMessage(int count) => _ar
+      ? 'سيُحذف $count إشعار نهائيًا من سجل الإشعارات ومن صندوق وارد العميل، وستُحذف سجلات تسليمها المرتبطة بها. لا يمكن التراجع عن الحذف، ولا يُستدعى أي إشعار وصل بالفعل إلى جهاز العميل أو بريده الإلكتروني. القوالب وسجلات الحملات نفسها لن تُحذف.'
+      : 'This will permanently delete $count notification(s) from the notification history and the customer inbox, along with their delivery logs. This cannot be undone, and it will not recall any push or email already delivered to a device. Templates and campaign records themselves are not deleted.';
+  static String get notificationsBulkDeleteConfirm =>
+      _ar ? 'حذف نهائي' : 'Delete permanently';
+  static String notificationsBulkDeletedToast(int count) =>
+      _ar ? 'تم حذف $count إشعار.' : '$count notification(s) deleted.';
+  static String notificationsBulkPartial(int deleted, int failed) => _ar
+      ? 'تم حذف $deleted إشعار، وبقي $failed محددًا للمحاولة مرة أخرى.'
+      : '$deleted deleted; $failed remain selected so you can retry.';
+  static String get notificationsBulkFailed => _ar
+      ? 'تعذر حذف الإشعارات المحددة. لم يُحذف شيء، وبقي تحديدها. حاول مرة أخرى.'
+      : 'The selected notifications could not be deleted. Nothing was removed and the selection was kept. Please try again.';
+  static String get notificationsBulkTooMany => _ar
+      ? 'عدد النتائج المطابقة كبير جدًا لتحديدها دفعة واحدة (الحد 1000). ضيّق الفلاتر ثم أعد المحاولة.'
+      : 'Too many matching results to select at once (limit 1000). Narrow the filters and try again.';
+  static String get notificationsBulkNoMatching => _ar
+      ? 'لا توجد إشعارات قابلة للحذف مطابقة للفلاتر الحالية.'
+      : 'No deletable notifications match the current filters.';
+  static String get notificationsBulkProtected => _ar
+      ? 'بعض المحددات مرتبطة بحملة ولا يمكن حذفها من هنا، وبقيت محددة.'
+      : 'Some selected rows are linked to a campaign and cannot be deleted here; they remain selected.';
   static String get notificationsNotFound => _ar
       ? 'هذا الإشعار لم يعد موجودًا.'
       : 'This notification no longer exists.';
@@ -2345,6 +3662,18 @@ class S {
   static String get notificationsDetailsCampaign => _ar ? 'الحملة' : 'Campaign';
   static String get notificationsDetailsPush =>
       _ar ? 'حالة الإرسال للهاتف' : 'Push delivery';
+  static String get notificationsDetailsEmail =>
+      _ar ? 'حالة البريد الإلكتروني' : 'Email delivery';
+  static String notificationsCampaignRecipients(int count) =>
+      _ar ? '$count مستلم' : '$count recipients';
+  static String notificationsCampaignRead(int count) =>
+      _ar ? 'قُرئت: $count' : 'Read: $count';
+  static String notificationsCampaignUnread(int count) =>
+      _ar ? 'غير مقروءة: $count' : 'Unread: $count';
+  static String notificationsCampaignEmail(int sent, int failed, int skipped) =>
+      _ar
+      ? 'البريد: $sent ناجح، $failed فشل، $skipped متخطى'
+      : 'Email: $sent sent, $failed failed, $skipped skipped';
   static String get notificationsDetailsPayload =>
       _ar ? 'بيانات إضافية' : 'Payload';
   static String get notificationsDetailsNoPayload => _ar
@@ -2499,7 +3828,7 @@ class S {
   static String get rolesAndPermissions =>
       _ar ? 'الأدوار والصلاحيات' : 'Roles and permissions';
   static String get rolesDescription => _ar
-      ? 'حدّدي صلاحيات كل دور في فريقك وتحكمي في الوصول لكل قسم.'
+      ? 'حدّد صلاحيات كل دور في فريقك، وتحكّم في الوصول لكل قسم.'
       : 'Define what each team role can access across the dashboard.';
   static String get rolesMetricTotal => _ar ? 'إجمالي الأدوار' : 'Total roles';
   static String get rolesMetricSystem => _ar ? 'أدوار النظام' : 'System roles';
@@ -2524,8 +3853,6 @@ class S {
       : 'Showing $from–$to of $count roles';
   static String get roleNoPermissions =>
       _ar ? 'لا توجد صلاحيات ممنوحة' : 'No permissions granted';
-  static String get roleManagePermissions =>
-      _ar ? 'إدارة الصلاحيات' : 'Manage permissions';
   static String get roleViewPermissions =>
       _ar ? 'عرض الصلاحيات' : 'View permissions';
   static String rolePermissionsCount(int count) => count == 1
@@ -2538,7 +3865,7 @@ class S {
   static String permissionsFor(String name) =>
       _ar ? 'صلاحيات $name' : 'Permissions for $name';
   static String get permissionsDialogSubtitle => _ar
-      ? 'حدّدي ما يستطيع هذا الدور أو الموظف الوصول إليه.'
+      ? 'حدّد ما يستطيع هذا الدور أو الموظف الوصول إليه.'
       : 'Choose what this role or staff member can access.';
   static String get permissionsSearchHint =>
       _ar ? 'ابحث عن صلاحية...' : 'Search permissions...';
@@ -2553,8 +3880,49 @@ class S {
       ? 'تعذر تحميل قائمة الصلاحيات.'
       : 'Could not load the permission catalogue.';
   static String get permissionSaveFailed => _ar
-      ? 'تعذر حفظ الصلاحية. حاولي مرة أخرى.'
+      ? 'تعذر حفظ الصلاحية. حاول مرة أخرى.'
       : 'The permission could not be saved. Please try again.';
+  static String get createRole => _ar ? 'إنشاء دور' : 'Create role';
+  static String get editRole => _ar ? 'تعديل الدور' : 'Edit role';
+  static String get roleCreateTitle => _ar ? 'دور جديد' : 'New role';
+  static String get roleEditTitle => _ar ? 'تعديل الدور' : 'Edit role';
+  static String get roleCreateSubtitle => _ar
+      ? 'سمّ الدور واختر الصلاحيات التي يحتاجها.'
+      : 'Name the role and choose the permissions it needs.';
+  static String get roleEditSubtitle => _ar
+      ? 'حدّث الاسم والوصف والصلاحيات.'
+      : 'Update the name, description and permissions.';
+  static String get roleNameAr => _ar ? 'الاسم بالعربية' : 'Arabic name';
+  static String get roleNameEn => _ar ? 'الاسم بالإنجليزية' : 'English name';
+  static String get roleNameEnHint =>
+      _ar ? 'اختياري، يُستخدم إن لم يُكتب' : 'Optional, falls back to Arabic';
+  static String get roleDescriptionLabel => _ar ? 'الوصف' : 'Description';
+  static String get roleDescriptionHint => _ar
+      ? 'ماذا يفعل هذا الدور؟ (اختياري)'
+      : 'What does this role do? (optional)';
+  static String get roleNameRequired =>
+      _ar ? 'اسم الدور بالعربية مطلوب.' : 'The Arabic role name is required.';
+  static String get roleSystemIdentityLocked => _ar
+      ? 'اسم دور النظام ووصفه غير قابلين للتعديل، ويمكن تعديل صلاحياته فقط.'
+      : 'A system role\'s name and description are fixed; only its permissions can change.';
+  static String get roleOwnerReadOnly => _ar
+      ? 'دور المالك يملك كل الصلاحيات ضمنيًا ولا يمكن تعديله.'
+      : 'The owner role implicitly holds every permission and cannot be edited.';
+  static String get roleCreated => _ar ? 'تم إنشاء الدور.' : 'Role created.';
+  static String get roleUpdated => _ar ? 'تم تحديث الدور.' : 'Role updated.';
+  static String get roleSaveFailed => _ar
+      ? 'تعذر حفظ الدور. راجع البيانات وحاول مرة أخرى.'
+      : 'The role could not be saved. Review the details and try again.';
+  static String permissionsSelectedCount(int count) =>
+      _ar ? 'المحدد: $count' : 'Selected: $count';
+  static String get permissionsSelectAll => _ar ? 'تحديد الكل' : 'Select all';
+  static String get permissionsClearAll => _ar ? 'مسح الكل' : 'Clear all';
+  static String get permissionsOwnerOnly => _ar
+      ? 'هذه الصلاحية يملكها المالك فقط ولا يمكن تعديلها.'
+      : 'Only the owner can change this permission.';
+  static String get permissionsCannotGrant => _ar
+      ? 'لا تملك هذه الصلاحية، فلا يمكنك منحها.'
+      : 'You do not hold this permission, so you cannot grant it.';
   static String get auditLog => _ar ? 'سجل التدقيق' : 'Audit log';
   static String get auditLogDescription => _ar
       ? 'تابع كل عملية مهمة في متجرك: من قام بها، وأين، وما الذي تغيّر.'
@@ -2844,6 +4212,83 @@ class S {
   static String get branches => _ar ? 'الفروع' : 'Branches';
   static String get deliveryZones => _ar ? 'مناطق التوصيل' : 'Delivery zones';
   static String get content => _ar ? 'المحتوى' : 'Content';
+
+  static String get contentDescription => _ar
+      ? 'إدارة المستندات القانونية والأسئلة الشائعة وشرائح التعريف بالتطبيق.'
+      : 'Manage legal documents, FAQs, and customer onboarding slides.';
+
+  static String get contentLegalDocuments =>
+      _ar ? 'المستندات القانونية' : 'Legal documents';
+
+  static String get contentFaqItems => _ar ? 'الأسئلة الشائعة' : 'FAQs';
+
+  static String get contentOnboardingSlides =>
+      _ar ? 'شرائح التعريف' : 'Onboarding slides';
+
+  static String get contentCreate => _ar ? 'إضافة محتوى' : 'Add content';
+  static String get contentCreateLegal =>
+      _ar ? 'إضافة مستند قانوني' : 'Add legal document';
+  static String get contentCreateFaq => _ar ? 'إضافة سؤال' : 'Add FAQ';
+  static String get contentCreateSlide => _ar ? 'إضافة شريحة' : 'Add slide';
+  static String get contentEdit => _ar ? 'تعديل المحتوى' : 'Edit content';
+  static String get contentSave => _ar ? 'حفظ المحتوى' : 'Save content';
+  static String get contentDelete => _ar ? 'حذف المحتوى' : 'Delete content';
+  static String get contentDeleteTitle =>
+      _ar ? 'تأكيد الحذف' : 'Confirm deletion';
+  static String contentDeleteMessage(String title) => _ar
+      ? 'هل تريد حذف "$title"؟ لا يمكن التراجع عن هذا الإجراء.'
+      : 'Delete "$title"? This action cannot be undone.';
+  static String get contentLoadFailed =>
+      _ar ? 'تعذر تحميل المحتوى.' : 'Could not load content.';
+  static String get contentActionFailed =>
+      _ar ? 'تعذر حفظ تغيير المحتوى.' : 'Could not save the content change.';
+  static String get contentSaveSucceeded =>
+      _ar ? 'تم حفظ المحتوى.' : 'Content saved.';
+  static String get contentDeleteSucceeded =>
+      _ar ? 'تم حذف المحتوى.' : 'Content deleted.';
+  static String get contentNoItems => _ar
+      ? 'لا يوجد محتوى في هذا القسم.'
+      : 'There is no content in this section.';
+  static String get contentNoSearchResults =>
+      _ar ? 'لا توجد نتائج مطابقة.' : 'No matching content.';
+  static String get contentSlug => _ar ? 'المعرّف المختصر' : 'Slug';
+  static String get contentTitleArabic =>
+      _ar ? 'العنوان بالعربية' : 'Arabic title';
+  static String get contentTitleEnglish =>
+      _ar ? 'العنوان بالإنجليزية' : 'English title';
+  static String get contentBodyArabic => _ar ? 'النص بالعربية' : 'Arabic text';
+  static String get contentBodyEnglish =>
+      _ar ? 'النص بالإنجليزية' : 'English text';
+  static String get contentVersion => _ar ? 'الإصدار' : 'Version';
+  static String get contentCategory => _ar ? 'الفئة' : 'Category';
+  static String get contentQuestionArabic =>
+      _ar ? 'السؤال بالعربية' : 'Arabic question';
+  static String get contentQuestionEnglish =>
+      _ar ? 'السؤال بالإنجليزية' : 'English question';
+  static String get contentAnswerArabic =>
+      _ar ? 'الإجابة بالعربية' : 'Arabic answer';
+  static String get contentAnswerEnglish =>
+      _ar ? 'الإجابة بالإنجليزية' : 'English answer';
+  static String get contentImageUrl => _ar ? 'رابط الصورة' : 'Image URL';
+  static String get contentSortOrder => _ar ? 'ترتيب العرض' : 'Display order';
+  static String get contentPublished =>
+      _ar ? 'منشور للعملاء' : 'Published to customers';
+  static String get contentActive =>
+      _ar ? 'نشط للعملاء' : 'Active for customers';
+  static String get contentRequiredField =>
+      _ar ? 'هذا الحقل مطلوب.' : 'This field is required.';
+  static String get contentInvalidSlug => _ar
+      ? 'استخدم أحرفًا إنجليزية صغيرة وشرطة سفلية فقط.'
+      : 'Use lowercase English letters and underscores only.';
+  static String get contentInvalidImageUrl => _ar
+      ? 'أدخل رابط صورة صالحًا يبدأ بـ http أو https.'
+      : 'Enter a valid http or https image URL.';
+  static String get contentInvalidSortOrder =>
+      _ar ? 'أدخل رقم ترتيب صحيحًا.' : 'Enter a valid display order.';
+  static String get contentStatusPublished => _ar ? 'منشور' : 'Published';
+  static String get contentStatusDraft => _ar ? 'مسودة' : 'Draft';
+  static String get contentStatusActive => _ar ? 'نشط' : 'Active';
+  static String get contentStatusInactive => _ar ? 'غير نشط' : 'Inactive';
   static String get appSettings => _ar ? 'إعدادات التطبيق' : 'App settings';
   static String get coupons => _ar ? 'الكوبونات' : 'Coupons';
   static String get banners => _ar ? 'البانرات' : 'Banners';
@@ -2851,13 +4296,342 @@ class S {
   static String get subscriptions => _ar ? 'الاشتراكات' : 'Subscriptions';
   static String get subscriptionPlans =>
       _ar ? 'باقات الاشتراكات' : 'Subscription plans';
+  static String get subscriptionPlanImageSection =>
+      _ar ? 'صورة الباقة' : 'Plan image';
+  static String get subscriptionPlanImageEmpty =>
+      _ar ? 'لم تُضف صورة لهذه الباقة' : 'No image has been added to this plan';
+  static String get subscriptionPlanImageDescription => _ar
+      ? 'تظهر هذه الصورة لعملاء التطبيق في تفاصيل الباقة.'
+      : 'This image is shown to customers in the plan details.';
+  static String get subscriptionPlanImageEdit =>
+      _ar ? 'تغيير الصورة' : 'Change image';
   static String get reviews => _ar ? 'التقييمات' : 'Reviews';
   static String get notifications => _ar ? 'الإشعارات' : 'Notifications';
   static String get favorites => _ar ? 'المفضلة' : 'Favorites';
   static String get customerWebsites =>
       _ar ? 'مواقع العملاء' : 'Customer websites';
+  static String get customerWebsitesDescription => _ar
+      ? 'عرض إعدادات المواقع وبيانات التواصل التي أرسلها العملاء.'
+      : 'View customer submitted website settings and contact details.';
+  static String get websitesLoadFailed =>
+      _ar ? 'تعذر تحميل مواقع العملاء.' : 'Could not load customer websites.';
+  static String get websitesEmpty =>
+      _ar ? 'لا توجد مواقع عملاء مطابقة.' : 'No matching customer websites.';
+  static String get websiteUntitled =>
+      _ar ? 'موقع بلا عنوان' : 'Untitled website';
+  static String get websiteCustomerId => _ar ? 'معرّف العميل' : 'Customer ID';
+  static String get websiteTheme => _ar ? 'القالب' : 'Theme';
+  static String get websitePhone => _ar ? 'الهاتف' : 'Phone';
+  static String get websiteNotAvailable => _ar ? 'غير متوفر' : 'Not provided';
+  static String websitesRowsLabel(int from, int to, int count) =>
+      _ar ? '$from–$to من $count موقع' : '$from–$to of $count websites';
   static String get aiKnowledge =>
       _ar ? 'معرفة المساعد الذكي' : 'Assistant knowledge';
+  static String get adminAssistantTitle =>
+      _ar ? 'المساعد الذكي' : 'AI assistant';
+  static String get adminAssistantSubtitle =>
+      _ar ? 'محادثة سريعة' : 'Quick chat';
+  static String get adminAssistantOpen =>
+      _ar ? 'افتح المساعد الذكي' : 'Open AI assistant';
+  static List<String> get adminAssistantHints => _ar
+      ? const [
+          'اسألني عن مبيعات اليوم',
+          'ما الطلبات الجديدة؟',
+          'ما المنتجات الأكثر مبيعًا؟',
+          'هل توجد مواد منخفضة المخزون؟',
+          'قارن مبيعات هذا الأسبوع بالأسبوع الماضي',
+        ]
+      : const [
+          'Ask me about today’s sales',
+          'What are the new orders?',
+          'Which products sell best?',
+          'Is any stock running low?',
+          'Compare this week’s sales with last week',
+        ];
+  static String get adminAssistantScopeNotice => _ar
+      ? 'اسأل عن المنتجات والطلبات والعملاء والمبيعات والمخزون. أستخدم البيانات التي تسمح بها صلاحياتك وفروعك، وأعرض عليك أي تغيير لمراجعته قبل التأكيد.'
+      : 'Ask about products, orders, customers, sales, and stock. I use data allowed by your permissions and branches, and show changes for review before confirmation.';
+  static String get adminAssistantWelcome => _ar
+      ? 'أهلًا! اسألني بطريقتك عن شغل الكافيه. أقدر أبحث في بيانات النظام، وأراجع معك أي عملية قبل تنفيذها.'
+      : 'Hi! Ask naturally about cafe operations. I can look up system data and review an action with you before it runs.';
+  static String get adminAssistantInputHint =>
+      _ar ? 'اكتب رسالتك...' : 'Message the assistant...';
+  static String get adminAssistantSend => _ar ? 'إرسال' : 'Send';
+  static String get adminAssistantFailure => _ar
+      ? 'حدثت مشكلة أثناء الاتصال. حاول مرة أخرى.'
+      : 'There was a connection problem. Please try again.';
+  static String get adminAssistantProviderFailure => _ar
+      ? 'خدمة الذكاء الاصطناعي غير متاحة حاليًا. راجع إعداد مزوّد الذكاء الاصطناعي ومفتاحه من مركز المعرفة.'
+      : 'The AI service is unavailable. Check the provider and API key in AI Knowledge settings.';
+  static String get adminAssistantSessionFailure => _ar
+      ? 'انتهت جلسة الدخول. سجّل الدخول مرة أخرى ثم أعد المحاولة.'
+      : 'Your session has expired. Sign in again and retry.';
+  static String get aiKnowledgeSubtitle => _ar
+      ? 'إعداد مزوّد الذكاء الاصطناعي، أسلوب الرد، ومعلومات الكافيه التي يعتمد عليها المساعد.'
+      : 'Configure the AI provider, response style, and the café knowledge used by the assistant.';
+  static String get aiKnowledgeSettingsTab =>
+      _ar ? 'الاتصال والإعدادات' : 'Connection & settings';
+  static String get aiKnowledgeArticlesTab =>
+      _ar ? 'مقالات المعرفة' : 'Knowledge articles';
+  static String get aiKnowledgeRepliesTab =>
+      _ar ? 'أسلوب الردود' : 'Response behavior';
+  static String get aiKnowledgeSettingsHint =>
+      _ar ? 'النموذج والمفاتيح وحالة التشغيل' : 'Model, keys and running state';
+  static String get aiKnowledgeArticlesNavHint => _ar
+      ? 'ما يعرفه المساعد عن الكافيه وخدماته'
+      : 'What the assistant knows about the café';
+  static String get aiKnowledgeRepliesNavHint => _ar
+      ? 'طريقة كلام المساعد وأمثلة جاهزة'
+      : 'How the assistant talks, with ready examples';
+  static String get aiKnowledgeFreeTier => _ar ? 'مجاني بحدود' : 'Free tier';
+  static String get aiKnowledgePaidTier => _ar ? 'مدفوع' : 'Paid';
+  static String get aiKnowledgeCustomTier =>
+      _ar ? 'مزود مخصص' : 'Custom provider';
+  static String get aiKnowledgeSuggestedModels =>
+      _ar ? 'نماذج مقترحة' : 'Suggested models';
+  static String get aiKnowledgeEnableTitle =>
+      _ar ? 'تشغيل المساعد' : 'Assistant on';
+  static String get aiKnowledgeEnableHint => _ar
+      ? 'أوقفه مؤقتًا دون حذف الإعدادات'
+      : 'Pause it without deleting settings';
+  static String get aiKnowledgeArticleInactive => _ar ? 'موقوف' : 'Paused';
+  static String get aiKnowledgeReady =>
+      _ar ? 'المساعد جاهز للإعداد الحالي' : 'Assistant configuration is ready';
+  static String get aiKnowledgeStatus =>
+      _ar ? 'حالة المساعد' : 'Assistant status';
+  static String get aiKnowledgeNeedsSetup =>
+      _ar ? 'أكمل إعداد المساعد' : 'Finish assistant setup';
+  static String get aiKnowledgeProviderTitle =>
+      _ar ? 'مزود الذكاء الاصطناعي' : 'AI provider';
+  static String get aiKnowledgeProviderHint => _ar
+      ? 'اضبط مفتاحًا مستقلًا لتطبيق العملاء وآخر للوحة الإدارة، واختر القنوات التي تستخدمهما. تُحفظ المفاتيح في خزنة الخادم ولا تظهر بعد الحفظ.'
+      : 'Set separate keys for customer responses and the admin dashboard, then choose which channels use them. Keys are stored in the server vault and never shown again.';
+  static String get aiKnowledgeProvider => _ar ? 'المزود' : 'Provider';
+  static String get aiKnowledgeModel => _ar ? 'اسم النموذج' : 'Model name';
+  static String get aiKnowledgeChannelModelHint => _ar
+      ? 'حدد مزودًا ونموذجًا مستقلين لهذه القناة. تُستخدم إعداداتهما مع مفتاح API الخاص بها.'
+      : 'Choose a provider and model for this channel. They are used with its own API key.';
+  static String get aiKnowledgeBaseUrl =>
+      _ar ? 'الرابط الأساسي للمزود' : 'Provider base URL';
+  static String get aiKnowledgeApiKey => _ar ? 'مفتاح API' : 'API key';
+  static String get aiKnowledgeApiKeyHint =>
+      _ar ? 'أدخل مفتاح المزود' : 'Enter the provider key';
+  static String get aiKnowledgeKeyReplaceHint => _ar
+      ? 'اتركه فارغًا للاحتفاظ بالمفتاح الحالي'
+      : 'Leave blank to keep the current key';
+  static String get aiKnowledgeKeyConfigured =>
+      _ar ? 'المفتاح محفوظ بأمان' : 'Key is stored securely';
+  static String get aiKnowledgeKeyMissing => _ar
+      ? 'لم يُضف مفتاح لهذا القسم بعد'
+      : 'No key has been added for this channel';
+  static String get aiKnowledgeLegacyKeyMissing =>
+      _ar ? 'لم يُضف مفتاح للمزود بعد' : 'No provider key has been added';
+  static String get aiKnowledgeKeysTitle =>
+      _ar ? 'مفاتيح المزود' : 'Provider keys';
+  static String get aiKnowledgeKeySecurityNote => _ar
+      ? 'يُحفظ كل مفتاح على الخادم في خزنة آمنة ولا يمكن عرضه بعد الحفظ. ترك الحقل فارغًا يحتفظ بالمفتاح الحالي. عند تفعيل استخدام مفتاح القناة وعدم ضبطه، لن يُستخدم مفتاح بديل.'
+      : 'Each key is stored server-side in a secure vault and cannot be viewed again. Leave a field blank to keep its current key. If a channel is set to use its key but none is configured, no other key is used as a fallback.';
+  static String get aiKnowledgeCustomerChannel =>
+      _ar ? 'تطبيق العملاء' : 'Customer app';
+  static String get aiKnowledgeAdminChannel =>
+      _ar ? 'لوحة الإدارة' : 'Admin dashboard';
+  static String get aiKnowledgeUseCustomerKey => _ar
+      ? 'استخدم مفتاح هذا القسم لردود العملاء'
+      : 'Use this key for customer responses';
+  static String get aiKnowledgeUseAdminKey => _ar
+      ? 'استخدم مفتاح هذا القسم لردود لوحة الإدارة'
+      : 'Use this key for admin dashboard responses';
+  static String get aiKnowledgeCustomerKeyHint => _ar
+      ? 'عند إيقافه، يستخدم تطبيق العملاء المزودات العامة المضبوطة على الخادم.'
+      : 'When off, customer responses use server-configured shared providers.';
+  static String get aiKnowledgeAdminKeyHint => _ar
+      ? 'عند إيقافه، تستخدم لوحة الإدارة المزودات العامة المضبوطة على الخادم.'
+      : 'When off, admin responses use server-configured shared providers.';
+  static String get aiKnowledgeTestKey => _ar ? 'اختبار المفتاح' : 'Test key';
+  static String get aiKnowledgeTestTools =>
+      _ar ? 'اختبار استدعاء الأدوات' : 'Test tool calling';
+  static String get aiKnowledgeToolTestSucceeded => _ar
+      ? 'أعاد النموذج استدعاء أداة أصليًا. لم تُنفذ أي عملية تجارية.'
+      : 'The model returned a native tool call. No business action was executed.';
+  static String get aiKnowledgeKeyTestSucceeded => _ar
+      ? 'المفتاح اتصل بالمزود بنجاح.'
+      : 'The key connected to the provider successfully.';
+  static String get aiKnowledgeKeyTestFailed => _ar
+      ? 'فشل اختبار المفتاح أو إعدادات المزود. راجع المزود والنموذج والرابط.'
+      : 'The key or provider settings could not be verified. Check the provider, model, and URL.';
+
+  /// Maps the server's key-test failure code to the cause the admin can act on.
+  static String aiKnowledgeKeyTestReason(String code) {
+    switch (code) {
+      case 'provider_rejected_key':
+        return _ar
+            ? 'المزود رفض المفتاح. تأكد إن المفتاح منسوخ كامل وإنه شغال ومفعّل للنموذج.'
+            : 'The provider rejected the key. Make sure it is copied in full and active for this model.';
+      case 'provider_model_unavailable':
+        return _ar
+            ? 'النموذج المكتوب غير متاح عند المزود. راجع اسم النموذج.'
+            : 'The model is not available at the provider. Check the model name.';
+      case 'provider_unavailable':
+        return _ar
+            ? 'خدمة المزود مشغولة حاليًا، والمفتاح لم يُرفض. جرّب بعد دقائق.'
+            : 'The provider is busy right now and the key was not rejected. Try again in a few minutes.';
+      case 'provider_rate_limited':
+        return _ar
+            ? 'وصلت لحد الاستخدام المسموح عند المزود. جرّب بعد قليل.'
+            : 'The provider usage limit was reached. Try again shortly.';
+      case 'provider_test_rate_limited':
+        return _ar
+            ? 'وصلت لحد اختبارات المساعد المسموح به. جرّب لاحقًا.'
+            : 'The assistant test limit was reached. Try again later.';
+      case 'provider_test_quota_unavailable':
+        return _ar
+            ? 'تعذر التحقق من حد الاختبارات الآن. جرّب بعد قليل.'
+            : 'The test usage limit could not be checked. Try again shortly.';
+      case 'provider_timeout':
+        return _ar
+            ? 'المزود تأخر في الرد. جرّب مرة تانية.'
+            : 'The provider took too long to respond. Try again.';
+      case 'provider_unreachable':
+        return _ar
+            ? 'تعذر الوصول إلى رابط المزود. راجع الرابط.'
+            : 'The provider URL could not be reached. Check the URL.';
+      case 'provider_empty_response':
+      case 'provider_settings_rejected':
+        return _ar
+            ? 'المزود رفض الطلب أو رجع ردًا فارغًا. راجع النموذج والرابط.'
+            : 'The provider rejected the request or sent an empty reply. Check the model and URL.';
+      case 'invalid_provider_settings':
+        return _ar
+            ? 'إعدادات المزود غير صالحة. الرابط لازم يكون https عام.'
+            : 'The provider settings are invalid. The URL must be a public https address.';
+      case 'native_tool_calling_unavailable':
+        return _ar
+            ? 'لم يُرجع النموذج استدعاء أداة أصليًا. اختر نموذجًا يدعم الأدوات أو راجع إعدادات المزود.'
+            : 'The model did not return a native tool call. Choose a tool-capable model or review provider settings.';
+      default:
+        return aiKnowledgeKeyTestFailed;
+    }
+  }
+
+  static String get aiUsageTitle => _ar
+      ? 'استهلاك المساعد خلال آخر 30 يومًا'
+      : 'Assistant usage · last 30 days';
+  static String get aiUsageSubtitle => _ar
+      ? 'طلبات ناجحة ورموز الاستخدام التي أبلغ عنها المزود فقط.'
+      : 'Successful requests and token usage reported by the provider only.';
+  static String get aiUsageNoData => _ar
+      ? 'لا توجد بيانات استهلاك مسجلة بعد. تُسجّل البيانات بعد تطبيق ترحيل قياس الاستخدام.'
+      : 'No usage has been recorded yet. Usage appears after the telemetry migration is applied.';
+  static String get aiUsageUnavailable => _ar
+      ? 'تعذر تحميل الاستهلاك. تأكد من تطبيق ترحيل قياس الاستخدام وتحديث صلاحيات قاعدة البيانات.'
+      : 'Usage could not be loaded. Apply the usage telemetry migration and refresh database permissions.';
+  static String get aiUsageOpenBillingDashboard =>
+      _ar ? 'فتح لوحة فواتير المزود' : 'Open provider billing dashboard';
+  static String get aiUsageDashboardCouldNotOpen => _ar
+      ? 'تعذر فتح لوحة المزود. افتحها من المتصفح.'
+      : 'Could not open the provider dashboard. Open it in your browser.';
+  static String get aiUsageBillingNote => _ar
+      ? 'هذه أرقام استخدام وليست رصيدًا ماليًا. رصيد الفوترة والتكلفة الفعلية يظهران في لوحة حساب المزود.'
+      : 'Usage is not a monetary balance. Billing balance and actual cost are available in the provider dashboard.';
+  static String get aiUsageRequests => _ar ? 'الطلبات' : 'Requests';
+  static String get aiUsageReported =>
+      _ar ? 'طلبات معها بيانات رموز' : 'Requests with token data';
+  static String get aiUsagePromptTokens =>
+      _ar ? 'رموز الإدخال' : 'Input tokens';
+  static String get aiUsageCompletionTokens =>
+      _ar ? 'رموز الإخراج' : 'Output tokens';
+  static String get aiUsageTotalTokens =>
+      _ar ? 'إجمالي الرموز' : 'Total tokens';
+  static String get aiKnowledgeBehaviorTitle =>
+      _ar ? 'طريقة عمل المساعد' : 'Assistant behavior';
+  static String get aiKnowledgeBehaviorHint => _ar
+      ? 'اكتب تعليمات واضحة لما يقوله المساعد، وحدد نبرة الرد وطوله والرد الاحتياطي.'
+      : 'Set clear instructions, response tone and length, and the fallback reply.';
+  static String get aiKnowledgeTone => _ar ? 'نبرة الرد' : 'Response tone';
+  static String get aiKnowledgeReplyLength =>
+      _ar ? 'الحد الأقصى لطول الرد' : 'Maximum reply length';
+  static String get aiKnowledgeSystemPrompt =>
+      _ar ? 'تعليمات المساعد الأساسية' : 'Assistant instructions';
+  static String get aiKnowledgeFallbackReply =>
+      _ar ? 'الرد عند تعذر الإجابة' : 'Fallback reply';
+  static String get aiKnowledgeSaveSettings =>
+      _ar ? 'حفظ إعدادات المساعد' : 'Save assistant settings';
+  static String get aiKnowledgeSaved =>
+      _ar ? 'تم حفظ إعدادات المساعد' : 'Assistant settings saved';
+  static String get aiKnowledgeArticleSaved =>
+      _ar ? 'تم حفظ المقال' : 'Article saved';
+  static String get aiKnowledgeAddArticle =>
+      _ar ? 'إضافة معلومة' : 'Add knowledge';
+  static String get aiKnowledgeEditArticle =>
+      _ar ? 'تعديل المعلومة' : 'Edit knowledge';
+  static String get aiKnowledgeDeleteTitle =>
+      _ar ? 'حذف المعلومة؟' : 'Delete this article?';
+  static String get aiKnowledgeArticlesHint => _ar
+      ? 'مقالات معتمدة يعتمد عليها المساعد في الأسئلة عن الكافيه وخدماته.'
+      : 'Approved articles that ground answers about the café and its services.';
+  static String get aiKnowledgeNoArticles =>
+      _ar ? 'لا توجد مقالات معرفة بعد' : 'No knowledge articles yet';
+  static String get aiKnowledgeArticlesCount => _ar ? 'معلومة' : 'articles';
+  static String get aiKnowledgeRepliesTitle =>
+      _ar ? 'تخصيص ردود المساعد' : 'Customize assistant replies';
+  static String get aiKnowledgeRepliesHint => _ar
+      ? 'هذه التعليمات تغيّر طريقة صياغة الرد، أما الأسعار والتوفر فتأتي من بيانات المتجر.'
+      : 'These settings guide phrasing; prices and availability still come from live store data.';
+  static String get aiKnowledgeExamplesTitle =>
+      _ar ? 'أمثلة الردود' : 'Reply examples';
+  static String get aiKnowledgeExamplesHint => _ar
+      ? 'أمثلة عربية تساعد المساعد على الالتزام بصوت علامتك التجارية.'
+      : 'Arabic examples help the assistant follow your brand voice.';
+  static String get aiKnowledgeExamplesNotice => _ar
+      ? 'إدارة أمثلة الردود ستُربط بمكتبة أنماط المحادثة في قاعدة البيانات.'
+      : 'Reply examples will be connected to the conversation pattern library.';
+  static String get aiKnowledgeAddExample =>
+      _ar ? 'إضافة مثال رد' : 'Add reply example';
+  static String get aiKnowledgeEditExample =>
+      _ar ? 'تعديل مثال الرد' : 'Edit reply example';
+  static String get aiKnowledgeExampleSaved =>
+      _ar ? 'تم حفظ مثال الرد' : 'Reply example saved';
+  static String get aiKnowledgeNoExamples =>
+      _ar ? 'لا توجد أمثلة رد مخصصة' : 'No custom reply examples yet';
+  static String get aiKnowledgeIntent => _ar ? 'نوع الموقف' : 'Intent';
+  static String get aiKnowledgeQuestionAr =>
+      _ar ? 'مثال سؤال بالعربية' : 'Example question in Arabic';
+  static String get aiKnowledgeQuestionEn =>
+      _ar ? 'مثال سؤال بالإنجليزية' : 'Example question in English';
+  static String get aiKnowledgeExampleReplyAr =>
+      _ar ? 'الرد المقترح بالعربية' : 'Suggested reply in Arabic';
+  static String get aiKnowledgeExampleReplyEn =>
+      _ar ? 'الرد المقترح بالإنجليزية' : 'Suggested reply in English';
+  static String get aiKnowledgePinExample =>
+      _ar ? 'تثبيت المثال في مكتبة الردود' : 'Pin this reply example';
+  static String get aiKnowledgeRequiredFields => _ar
+      ? 'أكمل الحقول المطلوبة قبل الحفظ.'
+      : 'Complete all required fields before saving.';
+  static String get aiKnowledgeSlug =>
+      _ar ? 'معرّف المقال بالإنجليزية' : 'Article slug';
+  static String get aiKnowledgeCategory => _ar ? 'التصنيف' : 'Category';
+  static String get aiKnowledgeTitleAr =>
+      _ar ? 'العنوان بالعربية' : 'Arabic title';
+  static String get aiKnowledgeTitleEn =>
+      _ar ? 'العنوان بالإنجليزية' : 'English title';
+  static String get aiKnowledgeBodyAr =>
+      _ar ? 'المحتوى بالعربية' : 'Arabic content';
+  static String get aiKnowledgeBodyEn =>
+      _ar ? 'المحتوى بالإنجليزية' : 'English content';
+  static String get aiKnowledgeKeywords => _ar
+      ? 'كلمات مفتاحية، افصل بينها بفاصلة'
+      : 'Keywords, separated by commas';
+  static String get aiKnowledgeArticleActive =>
+      _ar ? 'مفعّل ويستخدمه المساعد' : 'Active and available to the assistant';
+  static String get aiProviderGemini => 'Google Gemini';
+  static String get aiProviderGroq => 'Groq';
+  static String get aiProviderOpenRouter => 'OpenRouter';
+  static String get aiProviderOpenAI => 'OpenAI';
+  static String get aiProviderCustom =>
+      _ar ? 'مزود متوافق مع OpenAI' : 'OpenAI-compatible provider';
+  static String get aiToneFriendly => _ar ? 'ودودة' : 'Friendly';
+  static String get aiToneProfessional => _ar ? 'احترافية' : 'Professional';
+  static String get aiToneCasual => _ar ? 'مصرية بسيطة' : 'Casual';
 
   static String get searchBundlesHint =>
       _ar ? 'ابحث في الباقات...' : 'Search bundles...';
@@ -2885,6 +4659,12 @@ class S {
       _ar ? 'ابحث في المحتوى...' : 'Search content...';
   static String get searchAppSettingsHint =>
       _ar ? 'ابحث في الإعدادات...' : 'Search settings...';
+  static String get splashManagement =>
+      _ar ? 'إدارة شاشة البداية' : 'Splash screen';
+  static String get splashManagementSearchHint =>
+      _ar ? 'ابحث في إعدادات شاشة البداية...' : 'Search splash settings...';
+  static String splashCopy(String arabic, String english) =>
+      _ar ? arabic : english;
   static String get searchCouponsHint =>
       _ar ? 'ابحث في الكوبونات...' : 'Search coupons...';
   static String get searchBannersHint =>
@@ -2988,6 +4768,43 @@ class S {
   static String get inventoryNoMovement =>
       _ar ? 'لم تُسجل حركة' : 'No movements yet';
   static String get inventoryNoCategory => _ar ? 'بدون تصنيف' : 'Uncategorised';
+  static String get inventoryCategories =>
+      _ar ? 'تصنيفات المخزون' : 'Inventory Categories';
+  static String get inventoryAllCategories =>
+      _ar ? 'كل التصنيفات' : 'All categories';
+  static String get inventoryCategoryAdd =>
+      _ar ? 'إضافة تصنيف' : 'Add category';
+  static String get inventoryCategoryEdit =>
+      _ar ? 'تعديل التصنيف' : 'Edit category';
+  static String get inventoryCategoryDelete =>
+      _ar ? 'حذف التصنيف' : 'Delete category';
+  static String get inventoryCategoryName =>
+      _ar ? 'اسم التصنيف' : 'Category name';
+  static String get inventoryCategoryNameRequired =>
+      _ar ? 'اكتب اسم التصنيف.' : 'Enter a category name.';
+  static String get inventoryCategoryNameInvalid => _ar
+      ? 'اسم التصنيف يجب أن يكون من 1 إلى 80 حرفًا.'
+      : 'Category name must be between 1 and 80 characters.';
+  static String get inventoryCategoryDuplicate =>
+      _ar ? 'هذا التصنيف موجود بالفعل.' : 'This category already exists.';
+  static String get inventoryCategorySaveFailed => _ar
+      ? 'تعذر حفظ التصنيف. حاول مرة أخرى.'
+      : 'Could not save the category. Try again.';
+  static String get inventoryCategoryPermissionDenied => _ar
+      ? 'ليس لديك صلاحية إدارة تصنيفات المخزون.'
+      : 'You cannot manage inventory categories.';
+  static String get inventoryCategoryDeleteConfirm => _ar
+      ? 'سيتم حذف التصنيف. المواد المرتبطة به ستُنقل إلى التصنيف المحدد أدناه.'
+      : 'This category will be deleted. Its materials will move to the category selected below.';
+  static String get inventoryCategoryReassignTo =>
+      _ar ? 'نقل المواد إلى' : 'Move materials to';
+  static String get inventoryCategoryUncategorised =>
+      _ar ? 'بدون تصنيف' : 'Uncategorised';
+  static String get inventoryCategoryReassignRequired => _ar
+      ? 'اختر تصنيفًا بديلًا أو «بدون تصنيف» لنقل المواد قبل الحذف.'
+      : 'Choose another category or “Uncategorised” to move materials before deleting.';
+  static String inventoryCategoryCount(String count) =>
+      _ar ? 'عدد المواد: $count' : '$count materials';
   static String get materialDeleted =>
       _ar ? 'تم حذف المادة الخام' : 'Raw material deleted';
   static String get materialCreated =>
@@ -3026,6 +4843,8 @@ class S {
       : 'The unit cannot change after movements are recorded for this material.';
   static String get materialNeedsName =>
       _ar ? 'اكتب اسم المادة بالعربية' : 'Enter the Arabic material name';
+  static String get materialNeedsCategory =>
+      _ar ? 'اختر تصنيفًا للمادة الخام' : 'Choose a raw-material category';
   static String get materialSaveDuplicateSku =>
       _ar ? 'كود المادة مستخدم بالفعل' : 'This SKU is already used';
   static String get materialSaveInvalidSku => _ar
@@ -3246,6 +5065,11 @@ class S {
       ? 'ابحث برقم الطلب أو العميل أو الصنف...'
       : 'Search by order, customer or item...';
   static String get kitchenLive => _ar ? 'مباشر' : 'Live';
+  static String get kitchenConnecting => _ar ? 'جارٍ الاتصال' : 'Connecting';
+  static String get kitchenReconnecting =>
+      _ar ? 'إعادة الاتصال' : 'Reconnecting';
+  static String get kitchenRealtimeUnavailable =>
+      _ar ? 'التحديث المباشر غير متاح' : 'Live updates unavailable';
   static String get kitchenReadOnly => _ar
       ? 'لديك صلاحية مشاهدة المطبخ فقط. تواصل مع المالك لبدء التحضير أو تسليم الطلبات.'
       : 'You can view the kitchen only. Ask the owner to start or complete tickets.';
@@ -3355,6 +5179,104 @@ class S {
   static String get tablesSubtitle => _ar
       ? 'رتّب الطاولات والغرف الخاصة، وسجّل حجوزات الضيوف، وتابع الإشغال لحظة بلحظة.'
       : 'Arrange tables and private rooms, book guests and follow occupancy live.';
+  static String get eventRequests => _ar ? 'طلبات المناسبات' : 'Event requests';
+  static String get eventRequestsSubtitle => _ar
+      ? 'راجع طلبات الحجز للمناسبات، وأرسل عرض السعر والموعد المقترح للعميل.'
+      : 'Review event booking requests and send the price and time to the customer.';
+  static String get eventRequestsEmpty => _ar
+      ? 'لا توجد طلبات مناسبات بانتظار المراجعة.'
+      : 'No event requests are waiting for review.';
+  static String get eventRequestsReview =>
+      _ar ? 'طلبات المراجعة' : 'Review requests';
+  static String get eventRequestsUpcoming =>
+      _ar ? 'مناسبات مؤكدة وقريبة' : 'Confirmed & upcoming';
+  static String get eventRequestsUpcomingEmpty => _ar
+      ? 'لا توجد مناسبات مؤكدة قادمة حاليًا.'
+      : 'No confirmed upcoming events.';
+  static String get eventRequestsArchive => _ar ? 'الأرشيف' : 'Archive';
+  static String get eventRequestsArchiveEmpty => _ar
+      ? 'لا توجد مناسبات سابقة أو طلبات مغلقة.'
+      : 'No past events or closed requests.';
+  static String get eventGuests => _ar ? 'ضيف' : 'guests';
+  static String get eventSpace => _ar ? 'المكان' : 'Space';
+  static String get eventBudget => _ar ? 'الميزانية' : 'Budget';
+  static String get eventServices => _ar ? 'الخدمات' : 'Services';
+  static String get eventCustomerNote =>
+      _ar ? 'ملاحظة العميل' : 'Customer note';
+  static String get eventNotAvailable => _ar ? 'غير متاح' : 'Unavailable';
+  static String get eventBirthday => _ar ? 'عيد ميلاد' : 'Birthday';
+  static String get eventGraduation => _ar ? 'حفل تخرج' : 'Graduation';
+  static String get eventFamilyGathering =>
+      _ar ? 'تجمع عائلي' : 'Family gathering';
+  static String get eventSpecialOccasion =>
+      _ar ? 'مناسبة خاصة' : 'Special occasion';
+  static String get eventPrivateRoom => _ar ? 'غرفة خاصة' : 'Private room';
+  static String get eventTable => _ar ? 'طاولة' : 'Table';
+  static String get eventRoomOrTable => _ar ? 'غرفة أو طاولة' : 'Room or table';
+  static String get eventDateTitle => _ar ? 'موعد المناسبة' : 'Event date';
+  static String get eventOfferedDate => _ar ? 'الموعد المعروض' : 'Offered date';
+  static String get eventRequestedDate =>
+      _ar ? 'الموعد المطلوب' : 'Requested date';
+  static String get eventDetailsTitle =>
+      _ar ? 'تفاصيل المناسبة' : 'Event details';
+  static String get eventGuestCount => _ar ? 'عدد الضيوف' : 'Guest count';
+  static String get eventRequestedSpaceType =>
+      _ar ? 'نوع المكان المطلوب' : 'Requested space type';
+  static String get eventCustomerDetails =>
+      _ar ? 'بيانات العميل' : 'Customer details';
+  static String get eventCustomerName => _ar ? 'اسم العميل' : 'Customer name';
+  static String get eventPhone => _ar ? 'رقم الهاتف' : 'Phone number';
+  static String get eventBranch => _ar ? 'الفرع' : 'Branch';
+  static String get eventOfferDetails => _ar ? 'العرض' : 'Offer';
+  static String get eventOfferAmount => _ar ? 'قيمة العرض' : 'Offer amount';
+  static String get eventOfferExpiry => _ar ? 'صلاحية العرض' : 'Offer expiry';
+  static String get eventNoOfferSent =>
+      _ar ? 'لم يُرسل عرض بعد' : 'No offer sent yet';
+  static String get eventNoSpacePhoto =>
+      _ar ? 'لا توجد صورة لهذا المكان' : 'No photo for this space';
+  static String eventOfferedSpaces(int count) => _ar
+      ? 'الأماكن المعروضة على العميل ($count)'
+      : 'Spaces offered to customer ($count)';
+  static String get eventRequestedServices =>
+      _ar ? 'الخدمات المطلوبة' : 'Requested services';
+  static String get eventOfferNote => _ar ? 'ملاحظة العرض' : 'Offer note';
+  static String get eventSubmittedAt =>
+      _ar ? 'تاريخ تقديم الطلب' : 'Request submitted';
+  static String get eventQuote => _ar ? 'العرض' : 'Offer';
+  static String get eventWaitingCustomer =>
+      _ar ? 'بانتظار رد العميل' : 'Awaiting customer response';
+  static String get eventPrepareForUpcoming =>
+      _ar ? 'جهّز للمناسبة القادمة' : 'Prepare for this upcoming event';
+  static String get eventStartsSoon => _ar ? 'قرب الموعد' : 'Starting soon';
+  static String eventTimeRemaining(int hours, int minutes) => _ar
+      ? hours > 0
+            ? 'متبقي $hours س و$minutes د'
+            : 'متبقي $minutes دقيقة'
+      : hours > 0
+      ? '$hours h $minutes min left'
+      : '$minutes min left';
+  static String get eventRequestsReadOnly => _ar
+      ? 'يمكنك عرض الطلبات، لكن الرد عليها يتطلب صلاحية إدارة الطاولات.'
+      : 'You can view requests, but replying needs the manage-tables permission.';
+  static String get eventRejectTitle =>
+      _ar ? 'رفض طلب المناسبة' : 'Decline event request';
+  static String get eventRejectBody => _ar
+      ? 'اكتب سبب الرفض ليظهر للعميل مع إشعار الرفض.'
+      : 'Enter a reason to share with the customer in the rejection notice.';
+  static String get eventRejectionReason =>
+      _ar ? 'سبب الرفض' : 'Rejection reason';
+  static String get eventRejectionReasonHint => _ar
+      ? 'مثال: المكان غير متاح في الموعد المطلوب'
+      : 'For example: The space is unavailable at the requested time';
+  static String get eventRequestRejected => _ar
+      ? 'تم رفض الطلب وإبلاغ العميل بالسبب.'
+      : 'Request declined; the customer was notified.';
+  static String get eventRequestRejectFailed => _ar
+      ? 'تعذر رفض الطلب. حاول مرة أخرى.'
+      : 'Could not decline the request. Try again.';
+  static String get eventDeleteBody => _ar
+      ? 'سيُحذف الطلب ويصل للعميل إشعار. إذا كان مرتبطًا بحجز مؤكد فسيبقى الحجز محفوظًا.'
+      : 'The request will be removed and the customer notified. Any linked confirmed reservation will remain.';
   static String get tablesReadOnly => _ar
       ? 'يمكنك عرض الصالة والحجوزات، لكن التعديل يتطلب صلاحية إدارة الطاولات.'
       : 'You can view the floor and bookings, but changes need the manage-tables permission.';
@@ -3816,13 +5738,13 @@ class S {
   static String get posReceiptTitle =>
       _ar ? 'تم تسجيل الطلب' : 'Order recorded';
   static String get posReceiptSubtitle => _ar
-      ? 'أرسل الطلب إلى المطبخ ويمكنك طباعة الفاتورة الضريبية الآن.'
-      : 'The order is in the kitchen. You can print the tax invoice now.';
+      ? 'أُرسل الطلب إلى المطبخ ويمكنك طباعة الإيصال الآن.'
+      : 'The order is in the kitchen. You can print the receipt now.';
   static String get posReceiptPaymentMethod =>
       _ar ? 'طريقة الدفع' : 'Payment method';
   static String get posReceiptTime => _ar ? 'الوقت' : 'Time';
-  static String get posPrintReceipt =>
-      _ar ? 'طباعة الفاتورة الضريبية' : 'Print tax invoice';
+  static String get posPrintReceipt => _ar ? 'طباعة الإيصال' : 'Print receipt';
+  static String get posReceiptDocumentTitle => _ar ? 'إيصال' : 'Receipt';
   static String get posTaxInvoiceTitle =>
       _ar ? 'فاتورة ضريبية مبسطة' : 'Simplified tax invoice';
   static String get posTaxInvoiceTitleAlt =>
@@ -3837,6 +5759,7 @@ class S {
   static String get posSellerAddress => _ar ? 'عنوان البائع' : 'Seller address';
   static String get posSellerVatNumber => _ar ? 'الرقم الضريبي' : 'VAT number';
   static String get posInvoiceNumber => _ar ? 'رقم الفاتورة' : 'Invoice number';
+  static String get posReceiptNumber => _ar ? 'رقم الإيصال' : 'Receipt number';
   static String get posInvoiceDateTime =>
       _ar ? 'تاريخ ووقت الفاتورة' : 'Invoice date and time';
   static String get posTaxableAmount =>
@@ -3861,6 +5784,9 @@ class S {
       _ar ? 'لم تُطبع الفاتورة الضريبية' : 'Tax invoice not printed';
   static String get posPaymentRequired =>
       _ar ? 'اختر طريقة الدفع أولًا.' : 'Choose a payment method first.';
+  static String get posCashShortMessage => _ar
+      ? 'أدخل المبلغ المستلم من العميل ليغطي الإجمالي قبل تأكيد الطلب.'
+      : 'Enter the cash received to cover the total before confirming.';
   static String get posBranchMissing => _ar
       ? 'لا يوجد فرع متاح لنقطة البيع.'
       : 'No branch is available for the point of sale.';
@@ -4164,7 +6090,7 @@ class S {
       : 'A complete management system for cafes and restaurants';
   static String get brandDescription => _ar
       ? 'تابع الطلبات والمخزون والعملاء والموظفين والتقارير من لوحة تحكم واحدة بتصميم احترافي وسريع الاستجابة.'
-      : 'Track orders, inventory, customers, staff and reports from a single professional dashboard that adapts to every screen.';
+      : 'Track orders, inventory, customers and staff from a single professional dashboard that adapts to every screen.';
   static String get add => _ar ? 'إضافة' : 'Add';
   static String get addBanner => _ar ? 'إضافة بانر' : 'Add banner';
   static String get addBranch => _ar ? 'إضافة فرع' : 'Add branch';
@@ -4195,7 +6121,7 @@ class S {
   static String get customerSubscriptionsLabel =>
       _ar ? 'اشتراكات العميل' : 'Customer subscriptions';
   static String get branchAddress => _ar ? 'عنوان الفرع' : 'Branch address';
-  static String get branchCode => _ar ? 'كود الفرع' : 'Branch code';
+  static String get branchCode => _ar ? 'رمز الفرع' : 'Branch code';
   static String get branchDeliveryDescription =>
       _ar ? 'إعدادات توصيل الفرع' : 'Branch delivery settings';
   static String get branchLabel => _ar ? 'الفرع' : 'Branch';
@@ -4304,8 +6230,8 @@ class S {
       ? 'كود الفرع مستخدم بالفعل. اختر كودًا آخر.'
       : 'That branch code is already in use. Choose another one.';
   static String get branchSaveInvalidCode => _ar
-      ? 'الكود يقبل الحروف الإنجليزية والأرقام والشرطة والشرطة السفلية فقط (حتى ٢٤ حرفًا).'
-      : 'The code may only contain English letters, numbers, hyphens and underscores (up to 24 characters).';
+      ? 'رمز الفرع غير صالح. استخدم من ١ إلى ٢٤ خانة من الحروف الإنجليزية أو الأرقام أو - أو _.'
+      : 'Invalid branch code. Use 1–24 English letters, numbers, hyphens or underscores.';
   static String get branchNeedsAddress =>
       _ar ? 'أدخل عنوان الفرع.' : 'Enter the branch address.';
   static String get branchInvalidHours => _ar
@@ -4442,6 +6368,7 @@ class S {
   static String get feePerKilometer =>
       _ar ? 'الرسوم لكل كيلومتر' : 'Fee per kilometer';
   static String get filters => _ar ? 'عوامل التصفية' : 'Filters';
+  static String get filterAction => _ar ? 'تصفية' : 'Filter';
   static String get fixedDeliveryFee =>
       _ar ? 'رسوم توصيل ثابتة' : 'Fixed delivery fee';
   static String get flipHorizontal => _ar ? 'قلب أفقي' : 'Flip horizontally';
@@ -4501,6 +6428,138 @@ class S {
       : 'Location permission was denied. Enable it in the browser or device settings.';
   static String get manageBranchPricing =>
       _ar ? 'إدارة تسعير الفروع' : 'Manage branch pricing';
+  static String get deliveryCenter => _ar ? 'مركز التوصيل' : 'Delivery center';
+  static String get deliveryCenterDescription => _ar
+      ? 'تابع طلبات التوصيل، عيّن المندوبين، وحدّث تقدم التسليم.'
+      : 'Review delivery orders, assign representatives and update handoff progress.';
+  static String get deliveryOrdersTab => _ar ? 'الطلبات' : 'Orders';
+  static String get deliveryRepresentativesTab =>
+      _ar ? 'المندوبون' : 'Representatives';
+  static String get deliverySettings => _ar ? 'الإعدادات' : 'Settings';
+  static String get deliveryAssignmentTiming =>
+      _ar ? 'موعد التعيين' : 'Assignment timing';
+  static String get deliveryAssignmentPolicyDescription => _ar
+      ? 'اختر متى يبدأ التعيين التلقائي. إذا تعدد المندوبون المؤهلون، يبقى الطلب في قائمة الانتظار لاختيار الموظف.'
+      : 'Choose when automatic assignment runs. If several representatives qualify, the order stays in the queue for staff selection.';
+  static String get deliveryPolicyOnAccept =>
+      _ar ? 'عند قبول الطلب' : 'When accepted';
+  static String get deliveryPolicyOnPreparation =>
+      _ar ? 'عند بدء التحضير' : 'When preparation starts';
+  static String get deliveryPolicyOnReady =>
+      _ar ? 'عند الجاهزية للاستلام' : 'When ready for pickup';
+  static String get deliveryPolicyManual =>
+      _ar ? 'تعيين يدوي فقط' : 'Manual assignment only';
+  static String get deliveryUnassigned =>
+      _ar ? 'طلبات بانتظار التعيين' : 'Awaiting assignment';
+  static String get deliveryAssigned =>
+      _ar ? 'الطلبات المعيّنة' : 'Assigned deliveries';
+  static String get deliveryActive =>
+      _ar ? 'توصيلات نشطة' : 'Active deliveries';
+  static String get deliveryDelivered => _ar ? 'تم التسليم' : 'Delivered';
+  static String get deliveryFailed =>
+      _ar ? 'تعذر التسليم' : 'Failed deliveries';
+  static String get deliveryAssignmentHistory =>
+      _ar ? 'التعيينات السابقة' : 'Previously assigned';
+  static String get deliveryQueueEmpty => _ar
+      ? 'لا توجد طلبات توصيل بانتظار التعيين.'
+      : 'No delivery orders are waiting for assignment.';
+  static String get deliveryAssignedEmpty =>
+      _ar ? 'لا توجد توصيلات معيّنة.' : 'No assigned deliveries yet.';
+  static String get deliveryNoRepresentatives =>
+      _ar ? 'لا يوجد مندوبون مسجلون.' : 'No representatives are configured.';
+  static String get deliveryLoadFailed =>
+      _ar ? 'تعذر تحميل مركز التوصيل.' : 'Could not load the delivery center.';
+  static String get deliveryActionFailed => _ar
+      ? 'تعذر تنفيذ الإجراء. حدّث البيانات وحاول مجددًا.'
+      : 'The action failed. Refresh and try again.';
+  static String get deliveryNoEligible => _ar
+      ? 'لا يوجد مندوب متاح ومؤهل لهذا الفرع.'
+      : 'No available, eligible representative for this branch.';
+  static String get deliveryNoStaffCandidates => _ar
+      ? 'لا يوجد موظفون نشطون بصلاحية لهذا الفرع.'
+      : 'No active, branch-authorized staff are available.';
+  static String get deliveryNoRepresentative =>
+      _ar ? 'غير معيّن' : 'Unassigned';
+  static String get addRepresentative =>
+      _ar ? 'إضافة مندوب' : 'Add representative';
+  static String get editRepresentative =>
+      _ar ? 'تعديل المندوب' : 'Edit representative';
+  static String get deliveryStaff =>
+      _ar ? 'الموظف والفرع' : 'Staff member and branch';
+  static String get deliveryAvailability => _ar ? 'التوفر' : 'Availability';
+  static String get deliveryStatus => _ar ? 'حالة التوصيل' : 'Delivery status';
+  static String get deliveryStatusAssigned => _ar ? 'تم التعيين' : 'Assigned';
+  static String get deliveryStatusPickedUp => _ar ? 'تم الاستلام' : 'Picked up';
+  static String get deliveryStatusOutForDelivery =>
+      _ar ? 'في الطريق' : 'Out for delivery';
+  static String get deliveryStatusDelivered => _ar ? 'تم التسليم' : 'Delivered';
+  static String get deliveryStatusFailed => _ar ? 'تعذر التسليم' : 'Failed';
+  static String get deliveryStatusCustomerUnavailable =>
+      _ar ? 'العميل غير متاح' : 'Customer unavailable';
+  static String get deliveryStatusCustomerRefused =>
+      _ar ? 'العميل رفض الاستلام' : 'Customer refused delivery';
+  static String get deliveryStatusInvalidAddress =>
+      _ar ? 'العنوان غير صحيح' : 'Invalid address';
+  static String get deliveryStatusReturningToBranch =>
+      _ar ? 'إرجاع إلى الفرع' : 'Return to branch';
+  static String get deliveryStatusReturnedToBranch =>
+      _ar ? 'تم استلام المرتجع بالفرع' : 'Return received at branch';
+  static String get deliveryCashCollection =>
+      _ar ? 'تحصيل المبلغ النقدي' : 'Cash collection';
+  static String get deliveryCashCollected => _ar ? 'تم التحصيل' : 'Collected';
+  static String get deliveryCashShort =>
+      _ar ? 'تحصيل أقل من المتوقع' : 'Short collection';
+  static String get deliveryCashOver =>
+      _ar ? 'تحصيل أعلى من المتوقع' : 'Over collection';
+  static String get deliveryCashExpected =>
+      _ar ? 'المبلغ المتوقع' : 'Expected amount';
+  static String get deliveryCashActual =>
+      _ar ? 'المبلغ المستلم' : 'Actual collected amount';
+  static String get deliveryCashDiscrepancyReason =>
+      _ar ? 'سبب الفرق (مطلوب)' : 'Discrepancy reason (required)';
+  static String get deliveryCashConfirm =>
+      _ar ? 'تأكيد التحصيل' : 'Confirm collection';
+  static String get deliveryCashConfirmRecorded => _ar
+      ? 'تم تسجيل تأكيد التحصيل.'
+      : 'Cash collection confirmation recorded.';
+  static String get deliveryCashConfirmFailed =>
+      _ar ? 'تعذر تسجيل التحصيل.' : 'Could not record collection.';
+  static String get deliveryCashExplicitOnly => _ar
+      ? 'لا يسجل إكمال الطلب دفعة. يجب تأكيد التحصيل صراحةً.'
+      : 'Completing delivery does not record payment. Confirm collection explicitly.';
+  static String get deliveryCapacity =>
+      _ar ? 'الحد الأقصى للتوصيلات المتزامنة' : 'Maximum concurrent deliveries';
+  static String get deliveryNotes => _ar ? 'ملاحظات' : 'Notes';
+  static String get deliveryRepresentativeActive =>
+      _ar ? 'مندوب نشط' : 'Active representative';
+  static String get deliveryInactive => _ar ? 'غير نشط' : 'Inactive';
+  static String get deliveryAvailable => _ar ? 'متاح' : 'Available';
+  static String get deliveryBusy => _ar ? 'مشغول' : 'Busy';
+  static String get deliveryOnDelivery => _ar ? 'في مهمة توصيل' : 'On delivery';
+  static String get deliveryOffline => _ar ? 'غير متصل' : 'Offline';
+  static String get deliveryOnBreak => _ar ? 'استراحة' : 'On break';
+  static String deliveryWorkloadCount(int count, int capacity) => _ar
+      ? '$count من $capacity طلبات نشطة'
+      : '$count of $capacity active orders';
+  static String deliveryPaymentSummary(
+    String method,
+    String status,
+    String total,
+  ) => _ar
+      ? 'الدفع: $method · $status · $total ر.س'
+      : 'Payment: $method · $status · SAR $total';
+  static String get deliveryAssign =>
+      _ar ? 'تعيين مندوب' : 'Assign representative';
+  static String get deliveryReassign => _ar ? 'إعادة التعيين' : 'Reassign';
+  static String get deliveryReassignmentReason =>
+      _ar ? 'سبب إعادة التعيين' : 'Reason for reassignment';
+  static String get deliveryConfirmPickup =>
+      _ar ? 'تأكيد الاستلام' : 'Confirm pickup';
+  static String get deliveryOutForDelivery =>
+      _ar ? 'بدء التوصيل' : 'Start delivery';
+  static String get deliveryMarkDelivered =>
+      _ar ? 'تأكيد التسليم' : 'Mark delivered';
+  static String get deliveryMarkFailed => _ar ? 'تعذر التسليم' : 'Mark failed';
   static String get manageDelivery => _ar ? 'إدارة التوصيل' : 'Manage delivery';
   static String get maxDeliveryFee =>
       _ar ? 'أقصى رسوم توصيل' : 'Maximum delivery fee';
@@ -4628,9 +6687,43 @@ class S {
   static String get verifiedByServer =>
       _ar ? 'تم التحقق بواسطة الخادم' : 'Verified by the server';
   static String get warmth => _ar ? 'الدفء' : 'Warmth';
+  static String get zoneClearPoints =>
+      _ar ? 'مسح كل النقاط' : 'Clear all points';
+  static String zoneCornersCount(int count) =>
+      _ar ? 'عدد النقاط: $count' : 'Corners: $count';
+  static String get zoneDeleteBody => _ar
+      ? 'ستُفصل المنطقة عن هذا الفرع. تُحذف نهائيًا إذا لم يعد لها فرع آخر ولا طلبات.'
+      : 'The zone is unlinked from this branch. It is deleted for good only when no other branch uses it and no order references it.';
+  static String get zoneDeleteTitle =>
+      _ar ? 'حذف منطقة التوصيل؟' : 'Delete this delivery zone?';
+  static String get zoneHasOrdersCannotDelete => _ar
+      ? 'لا يمكن حذف هذه المنطقة لأن لها طلبات. عطّلها بدلًا من ذلك.'
+      : 'This zone has orders, so it cannot be deleted. Disable it instead.';
   static String get zoneMapTapHint => _ar
       ? 'اضغط على الخريطة لإضافة نقاط المنطقة.'
       : 'Tap the map to add zone points.';
+  static String get zonePolygonCrossing => _ar
+      ? 'حواف المنطقة تتقاطع. أعد ترتيب النقاط.'
+      : 'The zone edges cross. Reorder the points.';
+  static String get zonePolygonRepeated => _ar
+      ? 'نقطتان متتاليتان متطابقتان.'
+      : 'Two consecutive points are identical.';
+  static String get zonePolygonTooFew =>
+      _ar ? 'حدد ثلاث نقاط على الأقل.' : 'Add at least three points.';
+  static String get zonePolygonTooMany =>
+      _ar ? 'عدد النقاط تجاوز الحد المسموح.' : 'The zone has too many points.';
+  static String get zonePolygonZeroArea => _ar
+      ? 'المنطقة بلا مساحة. حرّك النقاط.'
+      : 'The zone has no area. Move the points apart.';
+  static String get zonePriority =>
+      _ar ? 'الأولوية (الأقل يُختار أولًا)' : 'Priority (lower wins first)';
+  static String zonePriorityValue(int priority) =>
+      _ar ? 'الأولوية $priority' : 'Priority $priority';
+  static String get zoneShapePolygon => _ar ? 'منطقة مرسومة' : 'Drawn area';
+  static String get zoneShapeRadius =>
+      _ar ? 'دائرة حول نقطة' : 'Radius around a point';
+  static String get zoneUndoPoint =>
+      _ar ? 'تراجع عن آخر نقطة' : 'Undo last point';
   static String get zoneNameArabic =>
       _ar ? 'اسم المنطقة بالعربية' : 'Zone name (Arabic)';
   static String get zoneNameEnglish =>
@@ -4654,6 +6747,9 @@ class S {
   static String get productLabel => _ar ? 'منتج' : 'Product';
   static String get none => _ar ? 'بدون' : 'None';
   static String get url => _ar ? 'رابط' : 'URL';
+  static String get targetBundle => _ar
+      ? '\u0627\u0644\u0628\u0627\u0646\u062f\u0644 \u0627\u0644\u0645\u0631\u062a\u0628\u0637'
+      : 'Target bundle';
   static String get titleRequired =>
       _ar ? 'العنوان مطلوب.' : 'Title is required.';
   static String get nameRequired => _ar ? 'الاسم مطلوب.' : 'Name is required.';
@@ -4673,13 +6769,17 @@ class S {
       : 'The category no longer exists.';
   static String couldNotUpdateCategory(String error) =>
       _ar ? 'تعذر تحديث التصنيف: $error' : 'Could not update category: $error';
-  static String couldNotGetLocation(String error) =>
-      _ar ? 'تعذر تحديد الموقع: $error' : 'Could not get location: $error';
+  static String get couldNotGetLocation => _ar
+      ? 'تعذر تحديد الموقع. حاول مجددًا.'
+      : 'Could not get location. Try again.';
   static String get addressLookupFailed => _ar
       ? 'تعذر جلب العنوان من الخريطة، اكتبه يدويًا.'
       : 'The address could not be read from the map. Type it manually.';
   static String get imageTooLarge =>
       _ar ? 'حجم الصورة أكبر من 5 ميجابايت.' : 'The image is bigger than 5 MB.';
+  static String imageOptimizedSummary(String summary) => _ar
+      ? 'تم تصغير الصورة: $summary. جارٍ الرفع…'
+      : 'Image optimized: $summary. Uploading…';
   static String get imageMustBeFormat => _ar
       ? 'يجب أن تكون الصورة بصيغة JPG أو PNG أو WEBP.'
       : 'The image must be a JPG, a PNG or a WEBP file.';
@@ -4762,6 +6862,16 @@ class S {
   static String get addAtLeastOneComponent =>
       _ar ? 'أضف مكوّنًا واحدًا على الأقل.' : 'Add at least one component.';
   static String get bundlePrice => _ar ? 'سعر الباقة' : 'Bundle price';
+  static String get bundlePeriod =>
+      _ar ? 'دورية الاشتراك' : 'Subscription period';
+  static String get bundleAutoRenew =>
+      _ar ? 'السماح بالتجديد التلقائي' : 'Allow auto renewal';
+  static String get noRecurrence =>
+      _ar ? 'بدون اشتراك دوري' : 'One-time purchase';
+  static String get periodDaily => _ar ? 'يومي' : 'Daily';
+  static String get periodWeekly => _ar ? 'أسبوعي' : 'Weekly';
+  static String get periodMonthly => _ar ? 'شهري' : 'Monthly';
+  static String get periodYearly => _ar ? 'سنوي' : 'Yearly';
   static String get bundlePriceHint => _ar
       ? 'اتركه فارغًا لاستخدام مجموع المكوّنات'
       : 'Leave empty for sum of components';
@@ -4772,6 +6882,15 @@ class S {
       _ar ? 'لم تُضف مكوّنات بعد.' : 'No components added yet.';
   static String componentsTotal(String amount) =>
       _ar ? 'إجمالي المكوّنات: $amount' : 'Components total: $amount';
+  static String get bundlePriceAutoHint => _ar
+      ? 'السعر يتحدث تلقائيًا مع المنتجات والكميات. اكتب سعرًا مختلفًا للتعديل اليدوي.'
+      : 'Price updates from products and quantities. Enter another value to set it manually.';
+  static String get bundlePriceManualHint => _ar
+      ? 'السعر مضبوط يدويًا ولن يتغير مع تعديل المكوّنات.'
+      : 'Price is manual and will not change when components change.';
+  static String get bundlePriceRequired => _ar
+      ? 'اكتب السعر اليدوي أو استخدم إجمالي المكوّنات.'
+      : 'Enter a manual price or use the component total.';
   static String get noBannersFound =>
       _ar ? 'لا توجد بانرات.' : 'No banners found.';
   static String get noBundlesFound =>
@@ -4782,62 +6901,9 @@ class S {
   static String get noSubscriptionsFound =>
       _ar ? 'لا توجد اشتراكات.' : 'No subscriptions found.';
 
-  // ---------- Android emulator preview ----------
-  static String get emulatorPreviewTitle =>
-      _ar ? 'معاينة محاكي أندرويد' : 'Android emulator preview';
-  static String get emulatorPreviewDescription => _ar
-      ? 'معاينة مباشرة لمحاكي أندرويد. شغّل الجسر على هذا الجهاز ثم اتصل.'
-      : 'Live Android emulator preview. Run the bridge on this PC, then connect.';
-  static String get emulatorConnected =>
-      _ar ? 'المحاكي متصل' : 'Emulator connected';
-  static String get emulatorDisconnected =>
-      _ar ? 'المحاكي غير متصل' : 'Emulator disconnected';
-  static String get reloadSavedAppData =>
-      _ar ? 'إعادة تحميل بيانات التطبيق المحفوظة' : 'Reload saved app data';
-  static String get homeScreen => _ar ? 'الرئيسية' : 'Home';
-  static String get typeIntoApp =>
-      _ar ? 'الكتابة داخل التطبيق' : 'Type into the app';
-  static String get send => _ar ? 'إرسال' : 'Send';
-  static String get typeIntoAppButton =>
-      _ar ? 'اكتب داخل التطبيق' : 'Type into app';
-  static String get connectRealEmulator =>
-      _ar ? 'اربط المحاكي الحقيقي' : 'Connect the real emulator';
-  static String get emulatorBridgeHint => _ar
-      ? 'يحتاج المتصفح إلى جسر محلي للوصول إلى محاكي أندرويد. شغّل هذا المساعد على الجهاز نفسه:'
-      : 'The browser needs a local bridge to reach Android Emulator. Run this helper on the same PC:';
-  static String get bridgeTokenLabel => _ar
-      ? 'رمز الجسر من نافذة المساعد'
-      : 'Bridge token from the helper window';
-  static String get bridgeTokenHint => _ar
-      ? 'الصق الرمز الذي يعرضه المساعد'
-      : 'Paste the token shown by the helper';
-  static String get connecting => _ar ? 'جارٍ الاتصال...' : 'Connecting...';
-  static String get connectToEmulator =>
-      _ar ? 'الاتصال بالمحاكي' : 'Connect to emulator';
-  static String get emulatorStepSave => _ar
-      ? 'احفظ تغييراتك في تطبيق الإدارة.'
-      : 'Save your changes in the admin app.';
-  static String get emulatorStepReload => _ar
-      ? 'اختر إعادة التحميل لتحميل البيانات المحفوظة.'
-      : 'Select Reload to load the saved data.';
-  static String get emulatorStepInteract => _ar
-      ? 'اضغط أو اسحب على شاشة الهاتف لاستخدام التطبيق.'
-      : 'Tap or swipe on the phone screen to use the app.';
-  static String get emulatorBridgeNote => _ar
-      ? 'يستمع الجسر على هذا الجهاز فقط ويتطلب Android SDK وAVD مثبتًا.'
-      : 'The bridge listens on this PC only and requires Android SDK and an installed AVD.';
   static String kilometers(String value) => _ar ? '$value كم' : '$value km';
   static String perKilometer(String amount) =>
       _ar ? '$amount/كم' : '$amount/km';
-  static String get loadingEmulatorScreen =>
-      _ar ? 'جارٍ تحميل شاشة المحاكي' : 'Loading emulator screen';
-  static String get startBridgeThenConnect =>
-      _ar ? 'شغّل الجسر ثم اتصل' : 'Start the bridge, then connect';
-  static String get bridgeNotReady =>
-      _ar ? 'الجسر غير جاهز.' : 'The bridge is not ready.';
-  static String bridgeRequestFailed(int statusCode) => _ar
-      ? 'فشل طلب الجسر (رمز $statusCode).'
-      : 'Bridge request failed ($statusCode).';
   static String branchActiveZoneCount(int count) =>
       _ar ? 'مناطق التوصيل النشطة ($count)' : 'Active delivery zones ($count)';
   static String branchDeliverySettings(String branchName) =>
@@ -4876,6 +6942,180 @@ class S {
       : _ar
       ? '$count مكوّنات'
       : '$count components';
+
+  // مجموعات الأحجام والإضافات: النطاق في 224، وقراءة اللوحة لما عطّله في 225.
+  static String get optionGroups =>
+      _ar ? 'الأحجام والإضافات' : 'Sizes & extras';
+  static String get addonsPageTitle => _ar ? 'الإضافات' : 'Add-ons';
+  static String get addonsPageDescription => _ar
+      ? 'أنشئ مجموعات الإضافات وحدد خياراتها وأسعارها، ثم اختر المنتجات التي تظهر فيها.'
+      : 'Create add-on groups, set their choices and prices, then choose which products show them.';
+  static String get optionGroupsMetric =>
+      _ar ? 'مجموعات الإضافات' : 'Add-on groups';
+  static String get activeOptionGroupsMetric =>
+      _ar ? 'المجموعات النشطة' : 'Active groups';
+  static String get optionChoicesMetric =>
+      _ar ? 'الخيارات المتاحة' : 'Available choices';
+  static String get activateOptionGroup =>
+      _ar ? 'تفعيل المجموعة' : 'Activate group';
+  static String get deactivateOptionGroup =>
+      _ar ? 'إيقاف المجموعة' : 'Deactivate group';
+  static String get requiredShortLabel => _ar ? 'إلزامي' : 'Required';
+  static String get optionalShortLabel => _ar ? 'اختياري' : 'Optional';
+  static String get showOptionGroupOnProduct =>
+      _ar ? 'إظهار المجموعة لهذا المنتج' : 'Show this group for this product';
+  static String get hideOptionGroupFromProduct => _ar
+      ? 'إخفاء المجموعة عن هذا المنتج'
+      : 'Hide this group from this product';
+  static String get optionGroupValuesEmpty => _ar
+      ? 'لا توجد خيارات نشطة في هذه المجموعة.'
+      : 'This group has no active choices.';
+  static String get productOptionPricingGuide => _ar
+      ? 'السعر النهائي = سعر المنتج الأساسي + زيادة الخيار. اترك خانة سعر هذا المنتج فارغة لاستخدام زيادة المجموعة.'
+      : 'Final price = product base price + option extra. Leave this product price blank to use the group extra.';
+  static String get addAddonGroup => _ar ? 'إضافة جديدة' : 'Add an add-on';
+  static String get productSizesSection => _ar ? 'الأحجام' : 'Sizes';
+  static String get productAddonsSection => _ar ? 'الإضافات' : 'Add-ons';
+  static String optionGroupsCount(int count) =>
+      _ar ? '$count مجموعة' : '$count groups';
+  static String get addOptionGroup => _ar ? 'إضافة مجموعة' : 'Add group';
+  static String get editOptionGroup =>
+      _ar ? 'تعديل مجموعة الإضافات' : 'Edit add-on group';
+  static String get newOptionGroup =>
+      _ar ? 'مجموعة إضافات جديدة' : 'New add-on group';
+  static String get noOptionGroupsYet =>
+      _ar ? 'لم تضف أي مجموعات إضافات بعد.' : 'No add-on groups yet.';
+  static String get noOptionGroupsFound =>
+      _ar ? 'لا توجد مجموعات مطابقة.' : 'No matching groups.';
+  static String get searchOptionGroupsHint =>
+      _ar ? 'ابحث في الأحجام والإضافات...' : 'Search sizes and extras...';
+  static String get optionGroupIdentitySection =>
+      _ar ? 'بيانات المجموعة' : 'Group details';
+  static String optionValuesCount(int count) => count == 1
+      ? _ar
+            ? 'خيار واحد'
+            : '1 choice'
+      : _ar
+      ? '$count خيارات'
+      : '$count choices';
+  static String get optionValuesSection =>
+      _ar ? 'الخيارات وأسعارها' : 'Choices and their prices';
+  static String get addOptionValue => _ar ? 'إضافة خيار' : 'Add choice';
+  static String get noOptionValuesYet => _ar
+      ? 'أضف خيارًا واحدًا على الأقل: صغير وكبير للحجم، أو حليب إضافي للإضافة.'
+      : 'Add at least one choice: small and large for a size, extra milk for an add-on.';
+  static String get optionValueNameHint =>
+      _ar ? 'مثل: كبير، حليب لوز' : 'Such as: Large, almond milk';
+  static String optionValueNeedsName(int number) =>
+      _ar ? 'اسم الخيار رقم $number مطلوب.' : 'Choice $number needs a name.';
+  static String get priceDeltaLabel =>
+      _ar ? 'ما يُضاف إلى السعر' : 'Added to the price';
+  static String get priceDeltaHint => _ar
+      ? 'اتركه صفرًا إن كان الخيار بلا مقابل'
+      : 'Leave zero when the choice costs nothing extra';
+  static String get priceDeltaHelper => _ar
+      ? 'لا يُخزَّن سعر مطلق للمنتج: السعر المعروض هو سعر المنتج في الفرع زائد هذا الرقم.'
+      : 'No absolute price is stored: the customer sees the branch price plus this number.';
+  static String get defaultChoiceLabel =>
+      _ar ? 'المفتَّح تلقائيًا' : 'Pre-selected';
+  static String get optionCodeLabel => _ar ? 'الرمز' : 'Code';
+  static String get optionCodeHint => _ar
+      ? 'حروف إنجليزية صغيرة وشرطة سفلية، مثل size'
+      : 'Lowercase English letters and underscores, such as size';
+  static String get invalidOptionCode => _ar
+      ? 'الرمز يجب أن يكون حروفًا إنجليزية صغيرة وقد يحتوي على شرطة سفلية.'
+      : 'The code must be lowercase English letters, with underscores allowed.';
+  static String get duplicateOptionCode => _ar
+      ? 'رمز واحد مكرر داخل المجموعة نفسها.'
+      : 'Two choices in this group share one code.';
+  static String get selectionTypeSection =>
+      _ar ? 'كيف يختار العميل' : 'How the customer chooses';
+  static String get singleChoiceLabel => _ar ? 'واحد فقط' : 'Only one';
+  static String get multipleChoicesLabel => _ar ? 'أكثر من واحد' : 'Several';
+  static String get requiredChoicesLabel => _ar ? 'أقل عدد' : 'At least';
+  static String get requiredChoicesHelper => _ar
+      ? 'مع الإلزام يُحفظ أقل عدد واحدًا.'
+      : 'With required, the minimum is saved as one.';
+  static String get maximumChoicesLabel => _ar ? 'أقصى عدد' : 'At most';
+  static String get maximumChoicesHint =>
+      _ar ? 'اتركه فارغًا بلا سقف' : 'Leave empty for no limit';
+  static String get requiredGroupLabel =>
+      _ar ? 'الاختيار منها إلزامي' : 'The customer must choose';
+  static String get scopeSection =>
+      _ar ? 'أين تظهر هذه المجموعة' : 'Where this group appears';
+  static String get productAssignmentSection =>
+      _ar ? 'ربط المجموعة بالمنتجات' : 'Assign this group to products';
+  static String get scopeAllProducts => _ar ? 'كل المنتجات' : 'Every product';
+  static String get scopeCategories => _ar ? 'فئات محددة' : 'Chosen categories';
+  static String get scopeProducts => _ar ? 'منتجات محددة' : 'Chosen products';
+  static String get unassignedOptionTemplate =>
+      _ar ? 'قالب غير مربوط' : 'Unassigned template';
+  static String get scopeHelper => _ar
+      ? 'القاعدة هي التي تحلّ النطاق، فلا تختلف الشاشة عن طابِق نقاط البيع ولا عن سلّة العميل.'
+      : 'The database resolves the scope, so the screen, the counter and the cart cannot disagree.';
+  static String get pickCategoriesTitle =>
+      _ar ? 'اختر الفئات' : 'Pick the categories';
+  static String get pickProductsTitle =>
+      _ar ? 'اختر المنتجات' : 'Pick the products';
+  static String get excludedProductsTitle =>
+      _ar ? 'منتجات مستثناة' : 'Excluded products';
+  static String get excludedProductsHelper => _ar
+      ? 'تظهر المجموعة لكل ما عدا هذه المنتجات.'
+      : 'The group appears for everything except these products.';
+  static String get scopeNeedsCategories => _ar
+      ? 'اختر فئة واحدة على الأقل، وإلا لم تظهر المجموعة لأحد.'
+      : 'Pick at least one category, or the group shows nowhere.';
+  static String get scopeNeedsProducts => _ar
+      ? 'اختر منتجًا واحدًا على الأقل، وإلا لم تظهر المجموعة لأحد.'
+      : 'Pick at least one product, or the group shows nowhere.';
+  static String get optionGroupProductAssignmentHelper => _ar
+      ? 'اختر المنتجات التي تظهر عليها هذه المجموعة. يمكنك تعديل الربط لاحقًا.'
+      : 'Choose which products show this group. You can update these links later.';
+  static String get searchProductOptions =>
+      _ar ? 'ابحث عن حجم أو إضافة' : 'Search sizes or add-ons';
+  static String get noOptionsMatchSearch => _ar
+      ? 'لا توجد أحجام أو إضافات تطابق البحث.'
+      : 'No sizes or add-ons match your search.';
+  static String scopeSelectedCount(int count) =>
+      _ar ? 'المحدد: $count' : 'Selected: $count';
+  static String get nothingMatchesSearch =>
+      _ar ? 'لا شيء يطابق البحث.' : 'Nothing matches the search.';
+  static String get nothingToChooseFrom => _ar
+      ? 'لا توجد عناصر تُنتقى هنا بعد.'
+      : 'Nothing to choose from here yet.';
+  static String scopeExceptCount(int count) =>
+      _ar ? 'ما عدا $count منتجًا' : 'except $count products';
+  static String get deleteOptionGroupBlockedHint => _ar
+      ? 'عطّل المجموعة بدل حذفها: إحدى قيمها ما زالت في سلّة لم تُطلب بعد.'
+      : 'Deactivate the group instead — one of its values is still in an open cart.';
+  static String get optionGroupSavedMessage =>
+      _ar ? 'تم حفظ المجموعة.' : 'Group saved.';
+
+  /// حوار «الأحجام والإضافات» الذي يُفتح من بطاقة المنتج نفسه.
+  static String productOptionsTitle(String productName) =>
+      _ar ? 'أحجام وإضافات $productName' : 'Sizes & extras — $productName';
+  static String get productOptionsHelper => _ar
+      ? 'اختر الأحجام والإضافات التي تناسب هذا المنتج. سعر كل اختيار هنا خاص به.'
+      : 'Choose the sizes and add-ons for this product. Each price here is specific to it.';
+  static String get appliesToThisProduct =>
+      _ar ? 'يطبّق على هذا المشروب' : 'Applies to this drink';
+  static String get groupDeltaLabel => _ar ? 'زيادة المجموعة' : 'Group add-on';
+  static String get ownDeltaLabel => _ar ? 'سعر هذا المشروب' : 'This drink';
+  static String get finalPriceLabel => _ar ? 'السعر النهائي' : 'Final price';
+  static String get basePriceLabel => _ar ? 'السعر الأساسي' : 'Base price';
+  static String get resetToGroupPrice =>
+      _ar ? 'رجوع لسعر المجموعة' : 'Reset to group price';
+  static String get productOptionsGroupsEmpty => _ar
+      ? 'لا مجموعات أحجام أو إضافات بعد؛ أنشئها من صفحة الأحجام والإضافات.'
+      : 'No size or extra groups yet; create them on the Sizes & extras page.';
+  static String get productOptionsAttachedEmpty => _ar
+      ? 'لا مجموعة مطبّقة على هذا المشروب؛ شغّل المفتاح لما تريد.'
+      : 'No group applies to this drink yet; switch one on if you want it.';
+  static String get productOptionsSavedMessage =>
+      _ar ? 'تم حفظ الأسعار.' : 'Prices saved.';
+  static String get productOptionsAttachedMessage => _ar
+      ? 'تم تحديث ما ينطبق على هذا المشروب.'
+      : 'This drink\'s groups updated.';
   static String cartItemsCount(int count) =>
       _ar ? '$count عنصرًا' : '$count items';
   static String cartStatusLabel(String code) =>
@@ -4943,977 +7183,559 @@ class S {
       ? 'تحديد كل الباقات المطابقة ($count)'
       : 'Select all matching bundles ($count)';
 
-  // ---------- Customer preview ----------
-  static String get customerPreview =>
-      _ar ? 'معاينة تطبيق العميل' : 'Customer preview';
-  static String get customerPreviewHint =>
-      _ar ? 'معاينة تطبيق العميل' : 'Preview the customer app';
-  static String get previewDraftMode =>
-      _ar ? 'معاينة - الوضع التجريبي' : 'Preview - draft mode';
-  static String get previewPublishedMode =>
-      _ar ? 'معاينة - المنشور' : 'Preview - published';
-  static String get previewRefresh => _ar ? 'تحديث' : 'Refresh';
-  static String get previewResetDraft =>
-      _ar ? 'إعادة ضبط المسودة' : 'Reset draft';
-  static String get previewSaveDraft => _ar ? 'حفظ المسودة' : 'Save draft';
-  static String get previewViewport => _ar ? 'مقاس العرض' : 'Viewport';
-  static String get previewScreen => _ar ? 'الشاشة' : 'Screen';
-  static String get previewCustomerAppUrl =>
-      _ar ? 'رابط تطبيق العميل' : 'Customer app URL';
-  static String get previewPrimaryColor =>
-      _ar ? 'اللون الأساسي' : 'Primary color';
-  static String get previewSecondaryColor =>
-      _ar ? 'اللون الثانوي' : 'Secondary color';
-  static String get previewBackgroundColor =>
-      _ar ? 'لون الخلفية' : 'Background color';
-  static String get previewSurfaceColor => _ar ? 'لون الأسطح' : 'Surface color';
-  static String get previewUnsupported => _ar
-      ? 'المعاينة متاحة في نسخ الويب فقط.'
-      : 'Preview is available on web builds.';
-  static String get previewLoading =>
-      _ar ? 'جارٍ تحميل معاينة تطبيق العميل...' : 'Loading customer preview...';
-  static String get previewError => _ar
-      ? 'تعذر تحميل معاينة تطبيق العميل.'
-      : 'Unable to load the customer preview.';
+  static String get previewBranchNone =>
+      _ar ? 'بلا فرع: الأسعار الأساسية' : 'No branch: base prices';
+
+  /// الفرع الذي جاءت معه أسعار الكتالوج ولا اسم له في القائمة المقروءة: القائمة
+  /// نفسها لم تصل، فيُقال السبب بدل أن تُطبع هوية ناقصة.
+  static String get previewBranchUnknown => _ar
+      ? 'فرع القراءة الحالية ليس في قائمة الفروع، أعد القراءة ليظهر اسمه.'
+      : 'The branch of this read is not in the branch list; read again for its name.';
+  static String get previewWeather =>
+      _ar ? 'حرارة الفرع' : 'Branch temperature';
+  static String get previewWeatherNoLocation => _ar
+      ? 'الفرع بلا إحداثيات، فلا قراءة طقس'
+      : 'The branch has no coordinates, so there is no weather read';
+
+  /// المقاطع التي فشلت قراءتها: الشاشة تبقى كما هي والسبب يُقال هنا.
+  static String get previewDegradedTitle =>
+      _ar ? 'مقاطع لم تُقرأ' : 'Sections that did not load';
+
+  // ---------- Customer preview strings (kept for other features) ----------
+
+  // ---------- Visual Editor ----------
+  static String get visualEditor => _ar ? 'المحرر المرئي' : 'Visual Editor';
+  static String get visualEditorHint => _ar
+      ? 'صمّم تطبيق العميل مباشرة بمعاينة حية وتحرير فوري'
+      : 'Design the customer app with live preview and instant editing';
+  static String get visualEditorNoSelection =>
+      _ar ? 'لم يتم اختيار أي عنصر' : 'No element selected';
+  static String get visualEditorSelectElement => _ar
+      ? 'اختر عنصرًا من المعاينة أو شجرة المكونات'
+      : 'Select an element from preview or component tree';
+
+  // مفاتيح إضافية للمحرر المرئي
+  static String get visualEditorSearchHint =>
+      _ar ? 'ابحث في المحرر...' : 'Search the editor...';
+  static String get visualEditorLayers => _ar ? 'الطبقات' : 'Layers';
+  static String get visualEditorNoComponents =>
+      _ar ? 'لا مكوّنات في هذه الصفحة' : 'No components on this page';
+  static String get visualEditorHide => _ar ? 'إخفاء' : 'Hide';
+  static String get visualEditorShow => _ar ? 'إظهار' : 'Show';
+  static String get visualEditorDuplicate => _ar ? 'نسخ' : 'Duplicate';
+  static String get visualEditorDelete => _ar ? 'حذف' : 'Delete';
+  static String get visualEditorMoreActions =>
+      _ar ? 'إجراءات أخرى' : 'More actions';
+  static String get visualEditorDeleteComponentConfirm => _ar
+      ? 'سيُحذف هذا العنصر وأبناؤه من التصميم. هل تريد المتابعة؟'
+      : 'This component and its children will be removed from the design. Continue?';
+  static String get visualEditorLibrary => _ar ? 'المكتبة' : 'Library';
+  static String get visualEditorNoComponentsFound =>
+      _ar ? 'لا مكوّنات مطابقة' : 'No matching components';
+  static String get visualEditorSearchComponents =>
+      _ar ? 'ابحث عن مكوّن...' : 'Search components...';
+  static String get visualEditorAddComponent => _ar ? 'إضافة' : 'Add';
+  static String get visualEditorCategoryLayout => _ar ? 'تخطيط' : 'Layout';
+  static String get visualEditorCategoryContent => _ar ? 'محتوى' : 'Content';
+  static String get visualEditorCategoryRestaurant =>
+      _ar ? 'مطعم' : 'Restaurant';
+  static String get visualEditorCategoryScreen => _ar ? 'شاشة' : 'Screen';
+  static String get visualEditorCategoryNavigation =>
+      _ar ? 'تنقّل' : 'Navigation';
+  static String get visualEditorProperties => _ar ? 'الخصائص' : 'Properties';
+  static String get visualEditorSelectHint => _ar
+      ? 'اضغط على عنصر في الشجرة أو المعاينة'
+      : 'Tap an element in the tree or preview';
+  static String get visualEditorNoEditableProperties =>
+      _ar ? 'لا خصائص قابلة للتحرير' : 'No editable properties';
+  static String get visualEditorPickImage =>
+      _ar ? 'اختيار صورة' : 'Choose image';
+  static String get visualEditorImageLibrary =>
+      _ar ? 'مكتبة صور التطبيق' : 'Customer app image library';
+  static String get visualEditorImageLibraryTitle =>
+      _ar ? 'صور تطبيق العميل' : 'Customer app images';
+  static String get visualEditorImageLibrarySearch =>
+      _ar ? 'ابحث باسم المنتج أو النوع' : 'Search by name or type';
+  static String get visualEditorImageLibraryEmpty =>
+      _ar ? 'لا توجد صور متاحة' : 'No images are available';
+  static String get visualEditorImageLibraryLoadFailed =>
+      _ar ? 'تعذر تحميل الصور' : 'Could not load images';
+  static String get visualEditorImageManage =>
+      _ar ? 'إدارة الصورة' : 'Manage image';
+  static String visualEditorImageRemoveConfirm(String name) => _ar
+      ? 'إزالة صورة "$name" من محتوى تطبيق العميل؟'
+      : 'Remove "$name" from customer-facing content?';
+  static String get visualEditorUploadingImage =>
+      _ar ? 'جاري رفع الصورة…' : 'Uploading image…';
+  static String get visualEditorRemoveImage =>
+      _ar ? 'إزالة الصورة' : 'Remove image';
+  static String get visualEditorRestoreOriginalImage =>
+      _ar ? 'استعادة الصورة الأصلية' : 'Restore original image';
+  static String get visualEditorSplashDefaultImage =>
+      _ar ? 'الشعار الافتراضي' : 'Default logo';
+  static String get visualEditorSplashImage =>
+      _ar ? 'صورة الافتتاحية' : 'Splash image';
+  static String get visualEditorSplashBackground =>
+      _ar ? 'الخلفية' : 'Background';
+  static String get visualEditorSplashText => _ar ? 'النص' : 'Text';
+  static String get visualEditorSplashLayout =>
+      _ar ? 'الموضع والمسافات' : 'Position and spacing';
+  static String get visualEditorSaveBeforePublish => _ar
+      ? 'سيتم حفظ تعديلاتك قبل نشر الصفحة المحددة.'
+      : 'Your changes will be saved before publishing the selected page.';
+  static String get visualEditorSplashImageSettings =>
+      _ar ? 'إعدادات الصورة' : 'Image settings';
+  static String get visualEditorSplashNavigationSettings =>
+      _ar ? 'التنقل والوقت' : 'Navigation and timing';
+  static String visualEditorSplashTransitionDuration(int milliseconds) => _ar
+      ? 'مدة الانتقال: $milliseconds مللي ثانية'
+      : 'Transition time: $milliseconds ms';
+  static String get visualEditorSplashCustomImage =>
+      _ar ? 'صورة مخصصة' : 'Custom image';
+  static String get visualEditorSplashImageHidden =>
+      _ar ? 'الصورة مخفية' : 'Image hidden';
+  static String get visualEditorHideImage =>
+      _ar ? 'إخفاء الصورة' : 'Hide image';
+  static String get visualEditorShowImage =>
+      _ar ? 'إظهار الصورة' : 'Show image';
+  static String get visualEditorResetProperty =>
+      _ar ? 'إعادة القيمة الافتراضية' : 'Reset to default';
+  static String get visualEditorBilingualHint => _ar
+      ? 'يُكتب للغتين معًا — العربي والإنجليزي بنفس النص'
+      : 'Written for both languages — Arabic and English at once';
+  static String get visualEditorBilingualBoth =>
+      _ar ? 'لغتين معًا' : 'Both languages';
+  static String get visualEditorBilingualSeparate =>
+      _ar ? 'كل لغة منفصلة' : 'Per language';
+  static String get visualEditorBilingualArabicLabel =>
+      _ar ? 'بالعربي' : 'Arabic';
+  static String get visualEditorBilingualEnglishLabel =>
+      _ar ? 'بالإنجليزي' : 'English';
+  static String get visualEditorOn => _ar ? 'مفعّل' : 'On';
+  static String get visualEditorOff => _ar ? 'معطّل' : 'Off';
+  static String get visualEditorZoomIn => _ar ? 'تكبير' : 'Zoom in';
+  static String get visualEditorZoomOut => _ar ? 'تصغير' : 'Zoom out';
+  static String get visualEditorZoomReset => _ar ? 'حجم طبيعي' : 'Reset zoom';
+  static String get visualEditorSaveDraft => _ar ? 'حفظ مسودة' : 'Save draft';
+  static String get visualEditorPreviewLanguage =>
+      _ar ? 'لغة معاينة العميل' : 'Customer preview language';
+  static String get visualEditorPreviewTheme =>
+      _ar ? 'مظهر معاينة العميل' : 'Customer preview theme';
+  static String get visualEditorPublish => _ar ? 'نشر' : 'Publish';
+  static String get visualEditorPublishSuccess =>
+      _ar ? 'تم النشر بنجاح' : 'Published successfully';
+  static String get visualEditorPublishFailed =>
+      _ar ? 'تعذّر النشر' : 'Publish failed';
+  static String get visualEditorVersionNameRequired =>
+      _ar ? 'اكتب اسمًا للإصدار' : 'Enter a version name';
+  static String get visualEditorPublishTitle =>
+      _ar ? 'تأكيد النشر' : 'Confirm publish';
+  static String get visualEditorPublishConfirm => _ar
+      ? 'سيظهر التصميم لجميع مستخدمي التطبيق فور النشر. هل أنت متأكد؟'
+      : 'This design will be visible to all app users immediately. Are you sure?';
+
+  // شجرة الطبقات المجمّعة لصفحات الشاشات المدمجة.
+  static String get visualEditorOtherElements =>
+      _ar ? 'عناصر أخرى' : 'Other elements';
+
+  // نشر على مستوى الصفحة + تعارض مراجعة (عزل الصفحات).
+  static String get visualEditorPublishCurrentPage => _ar
+      ? 'الصفحة الحالية فقط (من آخر مسودة محفوظة)'
+      : 'Current page only (from the last saved draft)';
+  static String get visualEditorPublishAllPages => _ar
+      ? 'كل الصفحات (من آخر مسودة محفوظة)'
+      : 'All pages (from the last saved draft)';
+  static String get visualEditorPublishWholePreview => _ar
+      ? 'المعاينة الحالية كما هي (استبدال كل الصفحات)'
+      : 'Current preview as-is (replaces every page)';
+  static String get visualEditorPublishUnsavedWarning => _ar
+      ? 'لديك تعديلات غير محفوظة على هذه الصفحة — النشر يعتمد آخر مسودة محفوظة؛ احفظ أولًا لتضمينها.'
+      : 'You have unsaved edits on this page — publishing approves the last saved draft; save first to include them.';
+
+  /// الصفحة التي سيُنشرها فعليًا النطاق الحالي — بلا اسمها يظن الموظف أن ما
+  /// أمامه في المعاينة هو ما يُنشر، ويبقى تعديله مسودة.
+  static String visualEditorPublishTarget(String page) =>
+      _ar ? 'سيُنشر: «$page»' : 'Publishing: "$page"';
+  static String visualEditorPublishOtherPagesPending(String pages) => _ar
+      ? 'تعديلات على صفحات أخرى ستُحفظ ولا تُنشر مع هذا النشر: $pages'
+      : 'Edits on other pages are saved but NOT published here: $pages';
+  static String get visualEditorConflictTitle =>
+      _ar ? 'تعارض في مراجعة الصفحة' : 'Page revision conflict';
+  static String get visualEditorConflictLoadServer =>
+      _ar ? 'تحميل نسخة القاعدة' : 'Load the server copy';
+  static String get visualEditorConflictForceSave =>
+      _ar ? 'إجبار الحفظ' : 'Force save';
+  static String visualEditorConflictBody(
+    String pageId,
+    Object serverRevision,
+    Object knownRevision,
+  ) => _ar
+      ? 'القاعدة تحمل مراجعة أحدث لصفحة «$pageId» (مراجعة $serverRevision) من مرجعك (مراجعة $knownRevision) — جلسة أخرى عدّلت هذه الصفحة بعد تحميلك. اختر:'
+      : 'The server holds a newer revision of page “$pageId” (revision $serverRevision) than your copy (revision $knownRevision) — another session changed this page after you loaded it. Choose:';
+  static String get visualEditorConflictOptions => _ar
+      ? '• تحميل نسخة القاعدة: تفقد تعديلاتك المحلية على هذه الصفحة فقط، ولا تُلمس صفحات أخرى.\n• إجبار الحفظ: تكتب نسختك وتتجاوز ما كتبته الجلسة الأخرى على هذه الصفحة.'
+      : '• Load the server copy: you lose your local edits to this page only; other pages are untouched.\n• Force save: writes your copy and overrides what the other session wrote to this page.';
+  static String get visualEditorPreviewConnected =>
+      _ar ? 'المعاينة متصلة' : 'Preview connected';
+  static String get visualEditorPreviewDisconnected =>
+      _ar ? 'المعاينة غير متصلة' : 'Preview disconnected';
+  static String get visualEditorPreviewWebOnly =>
+      _ar ? 'المعاينة متاحة على الويب فقط' : 'Preview is only available on web';
+  static String get searchVisualEditorHint =>
+      _ar ? 'ابحث في المحرر المرئي...' : 'Search visual editor...';
+  static String get visualEditorUndo => _ar ? 'تراجع' : 'Undo';
+  static String get visualEditorRedo => _ar ? 'إعادة' : 'Redo';
+  static String get visualEditorVersions => _ar ? 'الإصدارات' : 'Versions';
+  static String get visualEditorVersionsTitle =>
+      _ar ? 'سجل الإصدارات المنشورة' : 'Published version history';
+  static String get visualEditorNoVersions =>
+      _ar ? 'لا إصدارات منشورة بعد' : 'No published versions yet';
+  static String get visualEditorRestore => _ar ? 'استرجاع' : 'Restore';
+  static String get visualEditorVersionName =>
+      _ar ? 'اسم الإصدار' : 'Version name';
+  static String get visualEditorVersionNote =>
+      _ar ? 'ملاحظة الإصدار' : 'Version note';
+  static String get visualEditorVersionNoteHint =>
+      _ar ? 'اكتب ملاحظة لهذا الإصدار' : 'Add a note to this version';
+  static String get visualEditorVersionDetailsSaved =>
+      _ar ? 'تم حفظ بيانات الإصدار' : 'Version details saved';
+  static String get visualEditorVersionNoteSaved =>
+      _ar ? 'تم حفظ الملاحظة' : 'Note saved';
+  static String get visualEditorDeleteVersion =>
+      _ar ? 'حذف الإصدار' : 'Delete version';
+  static String get visualEditorDeleteVersionConfirm => _ar
+      ? 'سيُحذف هذا الإصدار من سجل الإصدارات ولن يمكن استعادته. الإصدار المنشور للمستخدمين لن يتغير. هل تريد المتابعة؟'
+      : 'This version will be permanently removed from history and cannot be restored. The version currently live to users will not change. Continue?';
+  static String get visualEditorVersionDeleted =>
+      _ar ? 'تم حذف الإصدار' : 'Version deleted';
+  static String get visualEditorVersionNoteFailed =>
+      _ar ? 'تعذّر حفظ الملاحظة' : 'Could not save the note';
+  static String get visualEditorVersionDeleteFailed =>
+      _ar ? 'تعذّر حذف الإصدار' : 'Could not delete the version';
+  static String get visualEditorVersionLabel => _ar ? 'الإصدار' : 'Version';
+  static String get visualEditorVersionPreview =>
+      _ar ? 'معاينة الإصدار' : 'Preview version';
+  static String get visualEditorRestoreTitle =>
+      _ar ? 'استرجاع إصدار' : 'Restore version';
+  static String get visualEditorRestoreConfirm => _ar
+      ? 'سيعود التصميم إلى هذا الإصدار ويُنشر كإصدار جديد في السجل. هل أنت متأكد؟'
+      : 'The design will return to this version and be published as a new entry in the history. Are you sure?';
+  static String get visualEditorVersionRestored => _ar
+      ? 'استُعيد الإصدار ونُشر كنسخة جديدة.'
+      : 'Version restored and published as a new entry.';
+  static String get visualEditorVersionRestoreFailed => _ar
+      ? 'تعذّر استرجاع الإصدار. لم يتغير التصميم المنشور.'
+      : 'Could not restore this version. The published design was not changed.';
+
+  // ---------- Visual Editor — التخلص والقوالب واستوديو الشكل ----------
+
+  /// زر التخلص من المسودة في شريط الأدوات.
+  static String get visualEditorDiscard =>
+      _ar ? 'التخلص من المسودة' : 'Discard draft';
+
+  static String get visualEditorDiscardTitle =>
+      _ar ? 'تأكيد التخلص' : 'Confirm discard';
+
+  static String get visualEditorDiscardConfirm => _ar
+      ? 'ستُحذف المسودة المحفوظة وتعود اللوحة إلى «تصميم اليوم». ما يراه الزبون من التصميم المنشور لا يُلمس. هل أنت متأكد؟'
+      : 'The saved draft will be deleted and the editor returns to the default design. What the customer sees of the published design is untouched. Are you sure?';
+
+  static String get visualEditorDiscardDone =>
+      _ar ? 'تخلّصت من المسودة' : 'Draft discarded';
+
+  static String get visualEditorTemplates => _ar ? 'القوالب' : 'Templates';
+
+  static String get visualEditorTemplatesTitle =>
+      _ar ? 'معرض القوالب' : 'Templates gallery';
+
+  static String get visualEditorNoTemplates =>
+      _ar ? 'لا قوالب محفوظة بعد' : 'No saved templates yet';
+
+  static String get visualEditorApplyTemplate => _ar ? 'تطبيق' : 'Apply';
+
+  static String get visualEditorTemplateApplied =>
+      _ar ? 'طُبّق القالب على المسودة' : 'Template applied to the draft';
+
+  static String get visualEditorTemplateDeleted =>
+      _ar ? 'حُذف القالب' : 'Template deleted';
+
+  static String get visualEditorSaveTemplate =>
+      _ar ? 'حفظ كقالب' : 'Save as template';
+
+  static String get visualEditorTemplateNameLabel =>
+      _ar ? 'اسم القالب' : 'Template name';
+
+  static String get visualEditorTemplateNameHint =>
+      _ar ? 'مثال: تصميم رمضان' : 'e.g. Ramadan design';
+
+  static String get visualEditorTemplateSaved =>
+      _ar ? 'حُفظ القالب' : 'Template saved';
+
+  static String get visualEditorDeleteTemplate =>
+      _ar ? 'حذف القالب' : 'Delete template';
+
+  static String get visualEditorDeleteTemplateConfirm => _ar
+      ? 'يُحذف القالب نهائيًا ولا يلمس مسودة أو منشورًا. هل أنت متأكد؟'
+      : 'The template is deleted permanently; drafts and the published design are untouched. Are you sure?';
+
+  static String get visualEditorThemeStudio =>
+      _ar ? 'استوديو الشكل' : 'Theme Studio';
+
+  static String get visualEditorThemeColors =>
+      _ar ? 'ألوان الأدوار' : 'Role colors';
+
+  static String get visualEditorThemePreset =>
+      _ar ? 'مجموعة المظهر' : 'Theme preset';
+
+  static String get visualEditorThemeCompatibility =>
+      _ar ? 'توافق تطبيق العميل' : 'Customer app compatibility';
+
+  static String visualEditorThemeSchema(int version) =>
+      _ar ? 'مخطط التصميم: الإصدار $version' : 'Design schema: v$version';
+
+  static String visualEditorThemeMinimumVersion(String version) => _ar
+      ? 'الحد الأدنى لإصدار التطبيق: $version'
+      : 'Minimum customer app version: $version';
+
+  static String get visualEditorThemeNoMinimumVersion =>
+      _ar ? 'لا يوجد حد أدنى لإصدار التطبيق' : 'No minimum app version is set';
+
+  static String get visualEditorThemeLibrary =>
+      _ar ? 'مكتبة المظاهر المحفوظة' : 'Saved theme library';
+
+  static String get visualEditorThemeLibraryShared => _ar
+      ? 'تُحفظ مركزيًا للموظفين المصرح لهم. تبقى المعاينة والتعديلات في المسودة حتى النشر المعتمد؛ ويمكن استعادة الإصدارات المنشورة من سجل الإصدارات.'
+      : 'Shared centrally with authorized staff. Previews stay draft-only until an approved publish; published snapshots can be restored from Version history.';
+
+  static String get visualEditorThemePresetName =>
+      _ar ? 'اسم النسخة' : 'Preset name';
+
+  static String get visualEditorThemePresetDuplicate =>
+      _ar ? 'احفظ نسخة من المظهر الحالي' : 'Save a copy of the current theme';
+
+  static String get visualEditorThemePresetApply =>
+      _ar ? 'تطبيق النسخة على المسودة' : 'Apply preset to draft';
+
+  static String get visualEditorThemePresetDelete =>
+      _ar ? 'حذف النسخة المحفوظة' : 'Delete saved preset';
+
+  static String get visualEditorThemePresetSaved => _ar
+      ? 'حُفظت نسخة المظهر في المكتبة المشتركة'
+      : 'Theme preset saved to the shared library';
+
+  static String get visualEditorThemePresetNameInvalid => _ar
+      ? 'أدخل اسمًا من حرف إلى 48 حرفًا.'
+      : 'Enter a name between 1 and 48 characters.';
+
+  static String get visualEditorThemeLibraryEmpty => _ar
+      ? 'لا توجد نسخ محفوظة. اكتب اسمًا لحفظ نسخة من المظهر الحالي.'
+      : 'No saved presets. Name a copy of the current theme to save one.';
+
+  static String get visualEditorThemeLibraryLoading =>
+      _ar ? 'جارٍ تحميل النسخ المحفوظة…' : 'Loading saved presets…';
+
+  static String get visualEditorThemeLibraryUnavailable => _ar
+      ? 'تعذّر الوصول إلى مكتبة المظاهر المشتركة.'
+      : 'The shared theme library is unavailable.';
+
+  static String get visualEditorScreenOverrides =>
+      _ar ? 'تخصيص مظهر شاشة' : 'Screen appearance overrides';
+
+  static String get visualEditorOverrideScreen => _ar ? 'الشاشة' : 'Screen';
+
+  static String get visualEditorScreenPreset =>
+      _ar ? 'مظهر الشاشة' : 'Screen preset';
+
+  static String get visualEditorScreenPresetHint => _ar
+      ? 'اتركها بلا اختيار لاستخدام المظهر العام.'
+      : 'Leave unset to inherit the global preset.';
+
+  static String get visualEditorModernApprovalRequired => _ar
+      ? 'مظهر Modern للمعاينة فقط حتى يعتمد المالك مظهره صراحةً.'
+      : 'Modern is preview-only until the owner explicitly approves its appearance.';
+
+  static String get visualEditorModernApprovalNote =>
+      _ar ? 'سبب اعتماد المظهر (إلزامي)' : 'Approval note (required)';
+
+  static String get visualEditorModernApprovalSubmit =>
+      _ar ? 'تسجيل اعتماد المالك' : 'Record owner approval';
+
+  static String get visualEditorModernApprovalSaved => _ar
+      ? 'سُجل اعتماد المالك. لم يُنشر المظهر.'
+      : 'Owner approval recorded. The theme was not published.';
+
+  static String get visualEditorModernApprovalFailed => _ar
+      ? 'تعذر تسجيل الاعتماد. تحقق من صلاحية المالك واتصال قاعدة البيانات.'
+      : 'Approval failed. Confirm owner access and database availability.';
+
+  static String get visualEditorSpacingScale =>
+      _ar ? 'مقياس المسافات' : 'Spacing scale';
+
+  static String get visualEditorMotionPreset =>
+      _ar ? 'حركة الواجهة' : 'Motion preset';
+
+  static String get visualEditorComponentVariants =>
+      _ar ? 'أنماط المكونات' : 'Component variants';
+
+  static String get visualEditorProductCardVariant =>
+      _ar ? 'بطاقة المنتج' : 'Product card';
+
+  static String get visualEditorHomeHeaderVariant =>
+      _ar ? 'ترويسة الرئيسية' : 'Home header';
+
+  static String get visualEditorBottomNavigationVariant =>
+      _ar ? 'التنقل السفلي' : 'Bottom navigation';
+
+  static String get visualEditorBorderAndFieldText =>
+      _ar ? 'لون الإطار ونص الحقول' : 'Border & input text';
+
+  static String get visualEditorThemeScales => _ar ? 'المقاييس' : 'Scales';
+
+  static String get visualEditorBrand => _ar ? 'هوية التطبيق' : 'App brand';
+
+  static String get visualEditorBrandNameAr =>
+      _ar ? 'اسم التطبيق (عربي)' : 'App name (Arabic)';
+
+  static String get visualEditorBrandNameEn =>
+      _ar ? 'اسم التطبيق (إنجليزي)' : 'App name (English)';
+
+  static String get visualEditorBrandLogoUrl =>
+      _ar ? 'رابط اللوجو' : 'Logo URL';
+
+  static String get visualEditorBrandHint => _ar
+      ? 'الفارغ يعني هوية التطبيق الأصلية. اللوجو رابط http(s) فقط.'
+      : 'Empty means the shipped brand. The logo must be an http(s) URL.';
+
+  static String get visualEditorTextScale => _ar ? 'مقياس النص' : 'Text scale';
+
+  static String get visualEditorRadiusScale =>
+      _ar ? 'مقياس التقويس' : 'Radius scale';
+
+  static String get visualEditorMinimumAppVersion =>
+      _ar ? 'أقل إصدار لتطبيق العميل' : 'Minimum customer app version';
+
+  static String get visualEditorMinimumAppVersionHint => _ar
+      ? 'اختياري بصيغة major.minor.patch، مثل 1.2.0.'
+      : 'Optional major.minor.patch version, for example 1.2.0.';
+
+  static String get visualEditorMinimumAppVersionInvalid => _ar
+      ? 'استخدم أرقامًا بصيغة major.minor.patch، مثل 1.2.0.'
+      : 'Enter a numeric major.minor.patch version, for example 1.2.0.';
+
+  static String get visualEditorThemeNone =>
+      _ar ? 'بدون (أصل التطبيق)' : 'None (app default)';
+
+  static String get visualEditorThemeApplied =>
+      _ar ? 'طُبّقت طبقة الشكل' : 'Theme applied';
+
+  static String get visualEditorThemeImport =>
+      _ar ? 'استيراد JSON' : 'Import JSON';
+
+  static String get visualEditorThemeExport => _ar ? 'نسخ JSON' : 'Copy JSON';
+
+  static String get visualEditorThemeImported =>
+      _ar ? 'استُوردت طبقة الشكل' : 'Theme imported';
+
+  static String get visualEditorThemeExported =>
+      _ar ? 'نُسخت طبقة الشكل إلى الحافظة' : 'Theme copied to clipboard';
+
+  static String get visualEditorThemeImportInvalid => _ar
+      ? 'تعذّر استيراد JSON. تحقق من الشكل وإصدار المخطط.'
+      : 'Theme JSON is invalid or uses an unsupported schema.';
+
+  static String get visualEditorThemeClipboardUnavailable =>
+      _ar ? 'الحافظة غير متاحة.' : 'Clipboard is unavailable.';
+
+  static String get visualEditorColorHint =>
+      _ar ? '#RRGGBB مثل #2E7D32' : '#RRGGBB e.g. #2E7D32';
+
+  static String get visualEditorAutoValue => _ar ? 'تلقائي' : 'Auto';
+
+  static String get visualEditorColorInvalid =>
+      _ar ? 'قيمة غير صالحة' : 'Invalid value';
+
+  static String get visualEditorPickColor =>
+      _ar ? 'اختيار اللون' : 'Choose color';
+
+  static String get visualEditorColorConfirm => _ar ? 'موافق' : 'OK';
+
+  static String get visualEditorCustomColor =>
+      _ar ? 'لون مخصص' : 'Custom color';
+
+  static String get visualEditorApplyColor =>
+      _ar ? 'تطبيق اللون' : 'Apply color';
+
+  static String get visualEditorHue => _ar ? 'درجة اللون' : 'Hue';
+
+  static String get visualEditorSaturation => _ar ? 'التشبع' : 'Saturation';
+
+  static String get visualEditorBrightness => _ar ? 'السطوع' : 'Brightness';
 
   // ---------- HR — sidebar ----------
 
-  /// عنوان قسم الموارد البشرية في الشريط الجانبي.
-  static String get sectionHr => _ar ? 'الموارد البشرية' : 'HR & Workforce';
-  static String get hrMyDay => _ar ? 'يومي' : 'My day';
-  static String get hrDashboard =>
-      _ar ? 'لوحة القوى العاملة' : 'Workforce board';
-  static String get hrEmployees => _ar ? 'الملفات الوظيفية' : 'Employee files';
-  static String get hrAttendance => _ar ? 'الحضور والانصراف' : 'Attendance';
-  static String get hrSchedules => _ar ? 'جداول العمل' : 'Work schedules';
-  static String get hrLeave => _ar ? 'الإجازات' : 'Leave';
-  static String get hrPayroll => _ar ? 'الرواتب' : 'Payroll';
-  static String get hrAdvances =>
-      _ar ? 'السلف والتسويات' : 'Advances & adjustments';
-  static String get hrDiscrepancies =>
-      _ar ? 'عجز الصناديق' : 'Cashier shortages';
-  static String get hrSettings =>
-      _ar ? 'إعدادات الموارد البشرية' : 'HR settings';
-
-  static String get searchHrMyDayHint => _ar
-      ? 'ابدأ وردتك وتابع رصيدك'
-      : 'Start your shift and follow your balance';
-  static String get searchHrDashboardHint => _ar
-      ? 'الحضور والرواتب والسلف المفتوحة'
-      : 'Attendance, payroll and open advances';
-  static String get searchHrEmployeesHint => _ar
-      ? 'ابحث باسم الموظف أو رقمه الوظيفي'
-      : 'Search by name or employee number';
-  static String get searchHrAttendanceHint => _ar
-      ? 'ابحث في جلسات الحضور بالتاريخ والفرع'
-      : 'Search attendance by date and branch';
-  static String get searchHrSchedulesHint =>
-      _ar ? 'ابحث في الورديات المجدولة' : 'Search scheduled shifts';
-  static String get searchHrLeaveHint =>
-      _ar ? 'ابحث في طلبات الإجازة بحالتها' : 'Search leave requests by status';
-  static String get searchHrPayrollHint => _ar
-      ? 'ابحث في دورات الرواتب وقسائمها'
-      : 'Search payroll runs and payslips';
-  static String get searchHrAdvancesHint => _ar
-      ? 'ابحث في طلبات السلف والتسويات'
-      : 'Search advance and adjustment requests';
-  static String get searchHrDiscrepanciesHint => _ar
-      ? 'ابحث في عجز الصناديق وإجراءاتها'
-      : 'Search cashier shortages and their actions';
-  static String get searchHrSettingsHint => _ar
-      ? 'المنطقة الزمنية والأسعار وأنواع الإجازة'
-      : 'Time zone, rates and leave types';
-
   // إجراءات فرق الصندوق كما تسمّيها 212
-  static String get hrActionExplain => _ar ? 'توضيح' : 'Explain';
-  static String get hrActionReconcile => _ar ? 'طلب تسوية' : 'Reconcile';
-  static String get hrActionConfirm => _ar ? 'إثبات' : 'Confirm';
-  static String get hrActionReject => _ar ? 'رفض' : 'Reject';
-  static String get hrActionDeduct => _ar ? 'خصم من الراتب' : 'Deduct';
-  static String get hrActionClose => _ar ? 'إغلاق' : 'Close';
-
-  // ---------- HR — refusals from migration 212 ----------
-
-  /// كل رفض ترفعه دالة في 212 يقابل هنا رسالة بحروف المدير: نص القاعدة يبقى
-  /// نسخة احتياطية حين لا تعرف الشاشة مقابلًا له.
-
-  // الهوية والنطاق
-  static String get hrNotAuthenticated => _ar
-      ? 'لم تُحدَّد هويتك في القاعدة، سجّل الدخول ثم أعد المحاولة.'
-      : 'Your identity is not resolved in the database. Sign in and retry.';
-  static String get hrMissingPermission => _ar
-      ? 'لا تملك صلاحية هذا الإجراء في الموارد البشرية.'
-      : 'You do not have the HR permission for this action.';
-  static String get hrOutOfScope => _ar
-      ? 'هذا الموظف خارج النطاق المسموح لك به.'
-      : 'This employee is outside your allowed scope.';
-  static String get hrBranchOutOfScope => _ar
-      ? 'هذا الفرع خارج النطاق المسموح لك به.'
-      : 'This branch is outside your allowed scope.';
-  static String get hrEmployeeNotFound =>
-      _ar ? 'لم يُعثر على الموظف المطلوب.' : 'The employee was not found.';
-  static String get hrLeaveOutOfScope => _ar
-      ? 'طلب الإجازة هذا خارج نطاق فروعك.'
-      : 'This leave request is outside your branch scope.';
-  static String get hrAdvanceOutOfScope => _ar
-      ? 'طلب السلفة هذا خارج نطاق صلاحياتك.'
-      : 'This advance request is outside your scope.';
-  static String get hrNeedsAllBranchScope => _ar
-      ? 'هذا الإجراء يتطلب نطاق كل الفروع.'
-      : 'This action needs all-branch scope.';
-  static String get hrPayrollIsBrandLevel => _ar
-      ? 'دورة الرواتب تُحسب للعلامة كلها، لا لفرع واحد.'
-      : 'Payroll runs cover the whole brand, not a single branch.';
 
   // الملف الوظيفي
-  static String get hrInvalidEmploymentType =>
-      _ar ? 'نوع العقد غير مسموح به.' : 'The employment type is not allowed.';
-  static String get hrInvalidEmploymentStatus => _ar
-      ? 'حالة الموظف غير مسموح بها.'
-      : 'The employment status is not allowed.';
-  static String get hrTerminationDateRequired => _ar
-      ? 'الموظف المنهي خدمته يحتاج تاريخ إنهاء.'
-      : 'A terminated employee needs a termination date.';
-  static String get hrTerminationBeforeHire => _ar
-      ? 'تاريخ الإنهاء يسبق تاريخ التعيين.'
-      : 'The termination date precedes the hire date.';
-  static String get hrStaffRequired =>
-      _ar ? 'يجب اختيار الموظف أولًا.' : 'Select the employee first.';
-  static String get hrBranchInactive => _ar
-      ? 'الفرع غير موجود أو غير مفعّل.'
-      : 'The branch is missing or inactive.';
 
   // الحضور
-  static String get hrAlreadyClockedIn => _ar
-      ? 'يوجد جلسة حضور مفتوحة بالفعل.'
-      : 'An attendance session is already open.';
-  static String get hrNoOpenSession =>
-      _ar ? 'لا توجد جلسة حضور مفتوحة.' : 'No attendance session is open.';
-  static String get hrBreakAlreadyOpen =>
-      _ar ? 'استراحة مفتوحة بالفعل.' : 'A break is already open.';
-  static String get hrBreakUsed => _ar
-      ? 'هذه الجلسة استهلت استراحتها.'
-      : 'This session already used its break.';
-  static String get hrNoOpenBreak =>
-      _ar ? 'لا توجد استراحة مفتوحة.' : 'No break is open.';
-  static String get hrInvalidDateRange => _ar
-      ? 'مدى تواريخ الحضور غير صالح.'
-      : 'The attendance date range is invalid.';
-  static String get hrRangeTooWide => _ar
-      ? 'مدى تواريخ الحضور أوسع من المسموح.'
-      : 'The attendance range is wider than allowed.';
-  static String get hrClockOutBeforeIn => _ar
-      ? 'الانصراف لا يمكن أن يسبق بداية الحضور.'
-      : 'Clock-out cannot precede clock-in.';
-  static String get hrSessionNotFound => _ar
-      ? 'لم يُعثر على جلسة الحضور.'
-      : 'The attendance session was not found.';
-  static String get hrNeedsClockIn => _ar
-      ? 'السجل الجديد يحتاج وقت بداية حضور.'
-      : 'A new attendance record needs a clock-in time.';
-  static String get hrSessionOverlap => _ar
-      ? 'الجلسة المصححة تتداخل مع جلسة أخرى.'
-      : 'The corrected session overlaps another session.';
-  static String get hrNoBranchForAttendance => _ar
-      ? 'لا فرع لهذا الموظف يُسجَّل فيه الحضور.'
-      : 'The employee has no branch to record attendance in.';
 
   // تصحيحات الحضور
-  static String get hrCorrectionNeedsReason => _ar
-      ? 'تصحيح الحضور يحتاج سببًا.'
-      : 'An attendance correction needs a reason.';
-  static String get hrNoChangeProposed =>
-      _ar ? 'لم يُقترح أي تعديل على الأوقات.' : 'No change was proposed.';
-  static String get hrCorrectionNotFound => _ar
-      ? 'لم يُعثر على طلب التصحيح.'
-      : 'The attendance correction was not found.';
-  static String get hrCorrectionReviewed => _ar
-      ? 'تمت مراجعة هذا التصحيح سابقًا.'
-      : 'This correction is already reviewed.';
-  static String get hrSelfApproveCorrection => _ar
-      ? 'لا يمكنك اعتماد تصحيحك الشخصي.'
-      : 'You cannot approve your own correction.';
 
   // جداول العمل
-  static String get hrScheduleOverlap => _ar
-      ? 'جدول العمل يتداخل مع جدول قائم.'
-      : 'The work schedule overlaps an existing one.';
-  static String get hrInvalidScheduleWindow =>
-      _ar ? 'نافذة الوردية غير صالحة.' : 'The schedule window is invalid.';
-  static String get hrInvalidScheduleRange => _ar
-      ? 'مدى تواريخ الجداول غير صالح.'
-      : 'The schedule date range is invalid.';
-  static String get hrScheduleRangeTooWide => _ar
-      ? 'مدى الجداول أوسع من المسموح.'
-      : 'The schedule range is wider than allowed.';
-  static String get hrScheduleTooLong => _ar
-      ? 'الوردية لا تتجاوز أربعا وعشرين ساعة.'
-      : 'A shift cannot exceed 24 hours.';
-  static String get hrInvalidBreakLength =>
-      _ar ? 'مدة الاستراحة غير صالحة.' : 'The break length is invalid.';
-  static String get hrInvalidScheduleStatus => _ar
-      ? 'حالة الجدول غير مسموح بها.'
-      : 'The schedule status is not allowed.';
-  static String get hrScheduleNotFound =>
-      _ar ? 'لم يُعثر على جدول العمل.' : 'The work schedule was not found.';
 
   // الإجازات
-  static String get hrInvalidLeaveDates =>
-      _ar ? 'تواريخ الإجازة غير صالحة.' : 'The leave dates are invalid.';
-  static String get hrLeaveTooLong => _ar
-      ? 'طلب الإجازة أطول من الحد المسموح.'
-      : 'The leave request is too long.';
-  static String get hrLeaveNeedsDocument => _ar
-      ? 'نوع الإجازة هذا يتطلب مستندًا داعمًا.'
-      : 'This leave type requires a supporting document.';
-  static String get hrNoBalanceForYear => _ar
-      ? 'رصيد الإجازات غير مُعدَّ لهذه السنة.'
-      : 'The leave balance is not configured for this year.';
-  static String get hrInsufficientBalance => _ar
-      ? 'الرصيد المتبقي لا يغطي طلب الإجازة.'
-      : 'The remaining balance does not cover this request.';
-  static String get hrLeaveOverlap => _ar
-      ? 'طلب الإجازة يتداخل مع طلب قائم.'
-      : 'The leave request overlaps another one.';
-  static String get hrLeaveNotFound =>
-      _ar ? 'لم يُعثر على طلب الإجازة.' : 'The leave request was not found.';
-  static String get hrLeaveAlreadyReviewed => _ar
-      ? 'تمت مراجعة طلب الإجازة هذا سابقًا.'
-      : 'This leave request is already reviewed.';
-  static String get hrSelfApproveLeave => _ar
-      ? 'لا يمكنك اعتماد إجازتك الشخصية.'
-      : 'You cannot approve your own leave request.';
-  static String get hrLeaveNotCancellable => _ar
-      ? 'طلب الإجازة لا يُلغى في حالته الحالية.'
-      : 'The request cannot be cancelled in its current state.';
-  static String get hrInvalidLeaveStatus =>
-      _ar ? 'حالة الإجازة غير مسموح بها.' : 'The leave status is not allowed.';
-  static String get hrInvalidLeaveYear =>
-      _ar ? 'سنة الإجازات غير صالحة.' : 'The leave year is invalid.';
-  static String get hrNegativeEntitlement => _ar
-      ? 'أيام الاستحقاق لا تكون سالبة.'
-      : 'Entitled days cannot be negative.';
-  static String get hrLeaveTypeNoBalance => _ar
-      ? 'نوع الإجازة هذا لا يتبع رصيدًا.'
-      : 'This leave type does not track a balance.';
-  static String get hrEntitlementBelowUsed => _ar
-      ? 'الاستحقاق لا ينزل تحت الأيام المستهلكة فعلًا.'
-      : 'Entitlement cannot be below the days already used.';
-  static String get hrLeaveTypeNotFound => _ar
-      ? 'نوع الإجازة غير موجود أو غير مفعّل.'
-      : 'The leave type is missing or inactive.';
-  static String get hrLeaveTypeCodeShape => _ar
-      ? 'رمز نوع الإجازة حروف صغيرة وشرطات سفلية.'
-      : 'Leave type code must be lowercase letters and underscores.';
-  static String get hrBothNamesRequired => _ar
-      ? 'الاسمان بالعربية والإنجليزية مطلوبان.'
-      : 'Both Arabic and English names are required.';
 
   // الأجور ودورات الرواتب
-  static String get hrInvalidSalary =>
-      _ar ? 'الراتب الأساسي غير صالح.' : 'The basic salary is invalid.';
-  static String get hrNegativeAllowance =>
-      _ar ? 'البدلات لا تكون سالبة.' : 'Allowances cannot be negative.';
-  static String get hrCompensationOverlap => _ar
-      ? 'فترة الراتب تتداخل مع فترة قائمة.'
-      : 'The compensation period overlaps an existing one.';
-  static String get hrCompensationSameDate => _ar
-      ? 'يبدأ سجل راتب في هذا التاريخ بالفعل.'
-      : 'A compensation record already starts on this date.';
-  static String get hrCompensationBackdate => _ar
-      ? 'لا يمكن تأريخ السجل قبل سجل راتب لاحق.'
-      : 'The record cannot be backdated before a later one.';
-  static String get hrInvalidPayrollYear =>
-      _ar ? 'سنة دورة الرواتب غير صالحة.' : 'The payroll year is invalid.';
-  static String get hrInvalidPayrollMonth =>
-      _ar ? 'شهر دورة الرواتب غير صالح.' : 'The payroll month is invalid.';
-  static String get hrPeriodNotStarted => _ar
-      ? 'لم تبدأ فترة الرواتب هذه بعد.'
-      : 'This payroll period has not started yet.';
-  static String get hrPeriodAlreadyApproved => _ar
-      ? 'فترة الرواتب هذه معتمدة بالفعل.'
-      : 'This payroll period is already approved.';
-  static String get hrRunNotFound =>
-      _ar ? 'لم يُعثر على دورة الرواتب.' : 'The payroll run was not found.';
-  static String get hrRunTransitionBlocked => _ar
-      ? 'انتقال حالة دورة الرواتب غير مسموح.'
-      : 'The payroll run transition is not allowed.';
-  static String get hrOnlyCalculatedApprovable => _ar
-      ? 'الدورة المحسوبة وحدها يمكن اعتمادها.'
-      : 'Only a calculated run can be approved.';
-  static String get hrOnlyApprovedPayable => _ar
-      ? 'الدورة المعتمدة وحدها يمكن تسديدها.'
-      : 'Only an approved run can be marked paid.';
-  static String get hrRunNotCancellable => _ar
-      ? 'دورة الرواتب لا تُلغى في حالتها الحالية.'
-      : 'The run cannot be cancelled in its current state.';
-  static String get hrSelfApproveRun => _ar
-      ? 'من حسب الدورة لا يعتمدها بنفسه.'
-      : 'The person who calculated the run cannot approve it.';
-  static String get hrAdvanceChangedRegenerate => _ar
-      ? 'سلفة في هذه الدورة تغيّرت بعد الحساب، أعد توليد الدورة.'
-      : 'An advance in this run changed after calculation; regenerate it.';
-  static String get hrStatementNotFound =>
-      _ar ? 'لم يُعثر على قسيمة الراتب.' : 'The payslip was not found.';
-  static String get hrPayslipNotFinal => _ar
-      ? 'قسيمة الراتب هذه ليست نهائية بعد.'
-      : 'This payslip is not final yet.';
-  static String get hrStatementImmutable => _ar
-      ? 'القسيمة المعتمدة لا تُعدَّل.'
-      : 'An approved payslip is immutable.';
-  static String get hrStatementUndeletable => _ar
-      ? 'القسيمة المعتمدة لا تُحذف.'
-      : 'An approved payslip cannot be deleted.';
 
   // تسويات القسائم
-  static String get hrInvalidCorrectionStatus => _ar
-      ? 'حالة التسوية غير مسموح بها.'
-      : 'The correction status is not allowed.';
-  static String get hrInvalidCorrectionKind =>
-      _ar ? 'نوع التسوية غير مسموح به.' : 'The correction kind is not allowed.';
-  static String get hrCorrectionNotPositive => _ar
-      ? 'قيمة التسوية يجب أن تكون أكبر من صفر.'
-      : 'The correction amount must be positive.';
-  static String get hrCorrectionReasonRequired =>
-      _ar ? 'التسوية تحتاج سببًا.' : 'A correction needs a reason.';
-  static String get hrCorrectionNeedsApproved => _ar
-      ? 'التسوية تُطبق على قسيمة معتمدة أو مدفوعة.'
-      : 'A correction applies to an approved or paid payslip.';
-  static String get hrCorrectionAfterPeriod => _ar
-      ? 'التسوية تبدأ بعد الفترة المصححة مباشرة.'
-      : 'The correction starts after the corrected period.';
 
   // السلف
-  static String get hrAdvanceNotPositive => _ar
-      ? 'قيمة السلفة يجب أن تكون أكبر من صفر.'
-      : 'The advance amount must be positive.';
-  static String get hrAdvanceNeedsReason =>
-      _ar ? 'طلب السلفة يحتاج سببًا.' : 'An advance request needs a reason.';
-  static String get hrInvalidInstallment =>
-      _ar ? 'عدد الأقساط غير صالح.' : 'The installment count is invalid.';
-  static String get hrAdvanceAlreadyOpen => _ar
-      ? 'لهذه السلفة طلب مفتوح بالفعل.'
-      : 'An advance request is already open.';
-  static String get hrAdvanceNotFound =>
-      _ar ? 'لم يُعثر على السلفة.' : 'The advance was not found.';
-  static String get hrInvalidAdvanceStatus =>
-      _ar ? 'حالة السلفة غير مسموح بها.' : 'The advance status is not allowed.';
-  static String get hrAdvanceAlreadyReviewed =>
-      _ar ? 'تمت مراجعة طلب السلفة هذا.' : 'This advance is already reviewed.';
-  static String get hrSelfReviewAdvance => _ar
-      ? 'لا تراجع طلب سلفتك الشخصية.'
-      : 'You cannot review your own advance request.';
-  static String get hrAdvanceNotDisbursable => _ar
-      ? 'السلفة المعتمدة وحدها تُصرف.'
-      : 'Only an approved advance can be disbursed.';
-  static String get hrAdvanceNotCancellable => _ar
-      ? 'السلفة لا تُلغى في حالتها الحالية.'
-      : 'This advance cannot be cancelled.';
-  static String get hrAdvancePartlySettled => _ar
-      ? 'جزء من هذه السلفة استُرجع بالفعل.'
-      : 'Part of this advance is already recovered.';
-  static String get hrAdvanceFinanceOnly => _ar
-      ? 'السلفة المصروفة يُلغيها القسم المالي فقط.'
-      : 'A disbursed advance is cancelled by finance only.';
 
   // التسويات المالية
-  static String get hrInvalidAdjustmentKind => _ar
-      ? 'نوع التسوية المالية غير مسموح به.'
-      : 'The adjustment kind is not allowed.';
-  static String get hrAdjustmentNotPositive => _ar
-      ? 'قيمة التسوية المالية يجب أن تكون أكبر من صفر.'
-      : 'The adjustment amount must be positive.';
-  static String get hrAdjustmentNeedsReason =>
-      _ar ? 'التسوية المالية تحتاج سببًا.' : 'An adjustment needs a reason.';
-  static String get hrInvalidQuantity => _ar
-      ? 'الكمية إن وُجدت تكون أكبر من صفر.'
-      : 'Quantity must be positive when given.';
-  static String get hrAdjustmentNotFound =>
-      _ar ? 'لم يُعثر على التسوية المالية.' : 'The adjustment was not found.';
-  static String get hrAdjustmentAlreadyReviewed => _ar
-      ? 'تمت مراجعة هذه التسوية سابقًا.'
-      : 'This adjustment is already reviewed.';
-  static String get hrSelfApproveAdjustment => _ar
-      ? 'لا تعتمد تسويتك الشخصية.'
-      : 'You cannot approve your own adjustment.';
-  static String get hrAdjustmentAlreadyInRun => _ar
-      ? 'هذه التسوية ضمن دورة رواتب بالفعل.'
-      : 'This adjustment is already in a payroll run.';
-  static String get hrAdjustmentNotReversible => _ar
-      ? 'المعتمدة وحدها يمكن عكسُها.'
-      : 'Only an approved adjustment can be reversed.';
-  static String get hrAdjustmentInSnapshot => _ar
-      ? 'التسوية داخل لقطة رواتب بالفعل.'
-      : 'This adjustment is already in a payroll snapshot.';
-  static String get hrReversalNeedsReason =>
-      _ar ? 'عكس التسوية يحتاج سببًا.' : 'A reversal needs a reason.';
-  static String get hrInvalidAdjustmentStatus => _ar
-      ? 'حالة التسوية المالية غير مسموح بها.'
-      : 'The adjustment status is not allowed.';
-  static String get hrInvalidAdjustmentSource => _ar
-      ? 'مصدر التسوية المالية غير مسموح به.'
-      : 'The adjustment source is not allowed.';
 
   // عجز الصناديق
-  static String get hrInvalidDiscrepancyStatus => _ar
-      ? 'حالة العجز غير مسموح بها.'
-      : 'The discrepancy status is not allowed.';
-  static String get hrDiscrepancyNotFound =>
-      _ar ? 'لم يُعثر على حالة العجز.' : 'The discrepancy was not found.';
-  static String get hrConfirmBeforeDeduct => _ar
-      ? 'أثبت العجز قبل اعتماد الخصم.'
-      : 'Confirm the discrepancy before approving a deduction.';
-  static String get hrUnknownDiscrepancyAction =>
-      _ar ? 'إجراء غير معروف على حالة العجز.' : 'Unknown discrepancy action.';
-  static String get hrDiscrepancyNotExplainable => _ar
-      ? 'العجز لا يُوَضَّح في حالته الحالية.'
-      : 'The discrepancy cannot be explained in its current state.';
-  static String get hrDiscrepancyNotReconcilable => _ar
-      ? 'العجز لا ينتقل للتسوية في حالته.'
-      : 'The discrepancy cannot move to reconciliation.';
-  static String get hrDiscrepancyNotConfirmable => _ar
-      ? 'العجز لا يثبت في حالته الحالية.'
-      : 'The discrepancy cannot be confirmed in its state.';
-  static String get hrDiscrepancyNotRejectable => _ar
-      ? 'العجز لا يُرفض في حالته الحالية.'
-      : 'The discrepancy cannot be rejected in its state.';
-  static String get hrDiscrepancyNotClosable => _ar
-      ? 'العجز لا يُغلق في حالته الحالية.'
-      : 'The discrepancy cannot be closed in its state.';
-  static String get hrExplanationNeedsNote =>
-      _ar ? 'توضيح العجز يحتاج ملاحظة.' : 'An explanation needs a note.';
-  static String get hrRejectionNeedsNote =>
-      _ar ? 'رفض العجز يحتاج ملاحظة.' : 'Rejecting a discrepancy needs a note.';
-  static String get hrConfirmNeedsEmployee => _ar
-      ? 'إثبات العجز يتطلب تحديد الموظف المسؤول.'
-      : 'Confirming requires naming the responsible employee.';
-  static String get hrAttributedNotFound => _ar
-      ? 'الموظف المنسوب إليه غير موجود أو غير نشط.'
-      : 'The attributed employee is missing or inactive.';
-  static String get hrAttributedWrongBranch => _ar
-      ? 'الموظف المنسوب إليه لا يعمل في هذا الفرع.'
-      : 'The attributed employee is not in this branch.';
-  static String get hrAttributeToSelf => _ar
-      ? 'لا تنسب عجزًا إلى نفسك.'
-      : 'You cannot attribute a shortage to yourself.';
-  static String get hrNoOneAttributed => _ar
-      ? 'لا موظف منسوبًا إليه هذا العجز.'
-      : 'No employee is attributed to this discrepancy.';
-  static String get hrDeductFromSelf => _ar
-      ? 'لا يخصم المراجع من نفسه.'
-      : 'A reviewer cannot deduct from themselves.';
-  static String get hrDeductionsDisabled => _ar
-      ? 'خصم العجز من الراتب معطّل في إعدادات الموارد البشرية.'
-      : 'Cashier deductions are disabled in the HR settings.';
-  static String get hrDeductionOutOfRange => _ar
-      ? 'قيمة الخصم أكبر من صفر ولا تتجاوز العجز.'
-      : 'The deduction must be positive and no larger than the discrepancy.';
-  static String get hrDeductionExists => _ar
-      ? 'لهذا العجز خصم سابق.'
-      : 'A deduction already exists for this discrepancy.';
-  static String get hrDeductionNeedsNote => _ar
-      ? 'اعتماد الخصم يحتاج ملاحظة تشرح القرار.'
-      : 'Approving a deduction needs a note explaining the decision.';
 
   // إعدادات الموارد البشرية
-  static String get hrUnknownTimeZone =>
-      _ar ? 'المنطقة الزمنية غير معروفة.' : 'The time zone is unknown.';
-  static String get hrGraceOutOfRange => _ar
-      ? 'سماحية التأخير خارج المدى المسموح.'
-      : 'The late grace is out of range.';
-  static String get hrRateOutOfRange => _ar
-      ? 'أسعار الدقيقة خارج المدى المسموح.'
-      : 'The minute rates are out of range.';
-  static String get hrAbsenceRateOutOfRange => _ar
-      ? 'سعر يوم الغياب خارج المدى.'
-      : 'The absence day rate is out of range.';
-  static String get hrCapOutOfRange => _ar
-      ? 'سقف الخصم بين صفر ومئة بالمئة.'
-      : 'The deduction cap must be between 0 and 100 percent.';
-  static String get hrDeductionsNeedCap => _ar
-      ? 'خصم العجز يحتاج سقفًا أكبر من صفر.'
-      : 'Cashier deductions need a positive cap.';
 
   // ---------- HR — stored vocabularies, counts and the reason field ----------
-
-  /// ألفاظ الحالة والمصدر والفئة: الحرف الذي تخزنه 212 هو المفتاح، والكلمة هنا
-  /// للعرض وحده، فلا يختلف لفظ `approved` بين شاشة الرواتب وشاشة الإجازات.
-  static String get hrStatusActive => _ar ? 'نشط' : 'Active';
-  static String get hrStatusProbation => _ar ? 'تحت الاختبار' : 'Probation';
-  static String get hrStatusOnLeave => _ar ? 'في إجازة' : 'On leave';
-  static String get hrStatusTerminated => _ar ? 'منتهي الارتباط' : 'Terminated';
-  static String get hrStatusOpen => _ar ? 'مفتوح' : 'Open';
-  static String get hrStatusClosed => _ar ? 'مغلق' : 'Closed';
-  static String get hrStatusDraft => _ar ? 'مسودة' : 'Draft';
-  static String get hrStatusPublished => _ar ? 'منشور' : 'Published';
-  static String get hrStatusCancelled => _ar ? 'ملغى' : 'Cancelled';
-  static String get hrStatusPending => _ar ? 'بانتظار المراجعة' : 'Pending';
-  static String get hrStatusPendingReview =>
-      _ar ? 'بانتظار التوضيح' : 'Pending review';
-  static String get hrStatusApproved => _ar ? 'معتمد' : 'Approved';
-  static String get hrStatusRejected => _ar ? 'مرفوض' : 'Rejected';
-  static String get hrStatusCalculated => _ar ? 'محسوب' : 'Calculated';
-  static String get hrStatusPaid => _ar ? 'مدفوع' : 'Paid';
-  static String get hrStatusDisbursed => _ar ? 'مصروف' : 'Disbursed';
-  static String get hrStatusSettled => _ar ? 'مسدَّد' : 'Settled';
-  static String get hrStatusReversed => _ar ? 'معكوس' : 'Reversed';
-  static String get hrStatusExplained => _ar ? 'موضَّح' : 'Explained';
-  static String get hrStatusReconciliation =>
-      _ar ? 'يحتاج تسوية' : 'Reconciliation required';
-  static String get hrStatusConfirmed => _ar ? 'مُثبت' : 'Confirmed';
-  static String get hrStatusDeductionApproved =>
-      _ar ? 'خصم معتمد' : 'Deduction approved';
-
-  static String get hrTypeFullTime => _ar ? 'دوام كامل' : 'Full time';
-  static String get hrTypePartTime => _ar ? 'دوام جزئي' : 'Part time';
-  static String get hrTypeContract => _ar ? 'بعقد' : 'Contract';
-
-  static String get hrKindAddition => _ar ? 'إضافة' : 'Addition';
-  static String get hrKindDeduction => _ar ? 'خصم' : 'Deduction';
-  static String get hrKindAllowance => _ar ? 'بدل' : 'Allowance';
-  static String get hrKindBonus => _ar ? 'مكافأة' : 'Bonus';
-  static String get hrKindCommission => _ar ? 'عمولة' : 'Commission';
-  static String get hrKindOvertime => _ar ? 'ساعات إضافية' : 'Overtime';
-
-  static String get hrCategoryBasic => _ar ? 'الأجر الأساسي' : 'Basic pay';
-  static String get hrCategoryAdvance => _ar ? 'سلفة' : 'Advance';
-  static String get hrCategoryAttendance => _ar ? 'الحضور' : 'Attendance';
-  static String get hrCategoryCashierShortage =>
-      _ar ? 'عجز صندوق' : 'Cashier shortage';
-  static String get hrCategoryManual => _ar ? 'سطر يدوي' : 'Manual line';
-  static String get hrCategoryCorrection => _ar ? 'تصحيح راتب' : 'Correction';
-
-  static String get hrSourceCompensation =>
-      _ar ? 'تركيبة الأجر' : 'Compensation';
-  static String get hrSourceAdjustment => _ar ? 'تسوية مالية' : 'Adjustment';
-  static String get hrSourceSalaryAdvance =>
-      _ar ? 'سلفة راتب' : 'Salary advance';
-  static String get hrSourceAttendancePolicy =>
-      _ar ? 'سياسة الحضور' : 'Attendance policy';
-  static String get hrSourceManual => _ar ? 'إدخال يدوي' : 'Manual';
-  static String get hrSourcePayrollCorrection =>
-      _ar ? 'تصحيح رواتب' : 'Payroll correction';
-  static String get hrSourceCashierDiscrepancy =>
-      _ar ? 'فرق صندوق' : 'Cashier discrepancy';
-  static String get hrSourceAdjustmentReversal =>
-      _ar ? 'عكس تسوية' : 'Adjustment reversal';
 
   /// عدّاد السطور في تذييل الترقيم، بنفس صيغة شاشة العملاء.
   static String hrRowsLabel(int from, int to, int count) => _ar
       ? 'عرض $from–$to من $count سجلًا'
       : 'Showing $from–$to of $count records';
 
-  /// رمز خطأ القاعدة المعروض تحت رسالة الرفض: الشاشة لا تفسّر وحدها ما رفضته
-  /// الدالة، والرمز هو ما يفتش به من يراجع السجل لاحقًا.
-  static String get hrRefusalCode => _ar ? 'رمز الرفض' : 'Refusal code';
-
-  static String get hrReasonLabel => _ar ? 'السبب' : 'Reason';
-  static String get hrReasonHint => _ar
-      ? 'اكتب السبب كما سيُقرأ في سجل القرار'
-      : 'Write the reason as it will read in the decision record';
-  static String get hrReasonMissing => _ar
-      ? 'السبب مطلوب: القرار بلا سببه يُرفض في القاعدة.'
-      : 'A reason is required: the decision is refused without it.';
-
   // ---------- HR — page subtitles ----------
-
-  static String get hrMyDaySubtitle => _ar
-      ? 'بصمتك وجلساتك وقسائمك: ما يخصّك وحدك'
-      : 'Your own clock, sessions and payslips';
-  static String get hrDashboardSubtitle => _ar
-      ? 'عدد الفريق وحضور اليوم وما ينتظر قرارك'
-      : 'Headcount, today attendance and what waits on you';
-  static String get hrEmployeesSubtitle => _ar
-      ? 'ملفات الموظفين وارتباطهم الوظيفي ضمن نطاقك'
-      : 'Employee files within your scope';
-  static String get hrAttendanceSubtitle => _ar
-      ? 'جلسات البصمة وتصحيحاتها المراجعة'
-      : 'Clock sessions and their corrections';
-  static String get hrSchedulesSubtitle => _ar
-      ? 'جدول العمل المنشور ومسوداته قبل الاعتماد'
-      : 'Published shifts and drafts before approval';
-  static String get hrLeaveSubtitle =>
-      _ar ? 'طلبات الإجازة وأرصدة السنة' : 'Leave requests and yearly balances';
-  static String get hrPayrollSubtitle => _ar
-      ? 'دورات الرواتب من الاحتساب إلى الدفع'
-      : 'Payroll runs from calculation to payment';
-  static String get hrAdvancesSubtitle => _ar
-      ? 'السلف والتسويات المالية وكل قرار عليها'
-      : 'Advances, adjustments and every decision on them';
-  static String get hrDiscrepanciesSubtitle => _ar
-      ? 'فروق صناديق الكاشير قبل أن تُنسب إلى أحد'
-      : 'Cashier variances before anyone is attributed';
-  static String get hrSettingsSubtitle => _ar
-      ? 'سياسة العمل وأنواع الإجازة في مكان واحد'
-      : 'Work policy and leave types in one place';
 
   // ---------- HR — table columns and dialog fields ----------
 
-  static String get hrColEmployee => _ar ? 'الموظف' : 'Employee';
-  static String get hrColBranch => _ar ? 'الفرع' : 'Branch';
-  static String get hrColDay => _ar ? 'اليوم' : 'Day';
-  static String get hrColStart => _ar ? 'البداية' : 'Start';
-  static String get hrColEnd => _ar ? 'النهاية' : 'End';
-  static String get hrColWorked => _ar ? 'ساعات' : 'Worked';
-  static String get hrColLate => _ar ? 'تأخير' : 'Late';
-  static String get hrColScheduled => _ar ? 'الجدول' : 'Scheduled';
-  static String get hrColType => _ar ? 'النوع' : 'Type';
-  static String get hrColDays => _ar ? 'أيام' : 'Days';
-  static String get hrColBalance => _ar ? 'الرصيد' : 'Balance';
-  static String get hrColPeriod => _ar ? 'الدورة' : 'Period';
-  static String get hrColNet => _ar ? 'الصافي' : 'Net';
-  static String get hrColGross => _ar ? 'الإجمالي' : 'Gross';
-  static String get hrColDeductions => _ar ? 'الخصومات' : 'Deductions';
-  static String get hrColStatements => _ar ? 'القسائم' : 'Payslips';
-  static String get hrColVariance => _ar ? 'الفرق' : 'Variance';
-  static String get hrColAttributed => _ar ? 'نسب إليه' : 'Attributed to';
-  static String get hrColSource => _ar ? 'المصدر' : 'Source';
-  static String get hrColCategory => _ar ? 'الفئة' : 'Category';
-  static String get hrColDepartment => _ar ? 'القسم' : 'Department';
-  static String get hrColJobTitle => _ar ? 'المسمى الوظيفي' : 'Job title';
-  static String get hrColHiredOn => _ar ? 'التعيين' : 'Hired';
-  static String get hrColRemaining => _ar ? 'المتبقي' : 'Remaining';
-  static String get hrColInstallment => _ar ? 'القسط' : 'Installment';
-  static String get hrColEmployeeNumber =>
-      _ar ? 'الرقم الوظيفي' : 'Employee number';
-  static String get hrColSession => _ar ? 'الجلسة' : 'Session';
-  static String get hrColRequestedBy => _ar ? 'مقدّم الطلب' : 'Requested by';
-  static String get hrColReviewedBy => _ar ? 'المراجع' : 'Reviewed by';
-  static String get hrColQuantity => _ar ? 'الكمية' : 'Quantity';
-  static String get hrColDisbursedAt => _ar ? 'تاريخ التسليم' : 'Disbursed on';
-
-  static String get hrFieldFrom => _ar ? 'من تاريخ' : 'From date';
-  static String get hrFieldTo => _ar ? 'إلى تاريخ' : 'To date';
-  static String get hrFieldNote => _ar ? 'ملاحظة' : 'Note';
-  static String get hrFieldEvidence =>
-      _ar ? 'مرجع التحقق' : 'Evidence reference';
-  static String get hrFieldLeaveType => _ar ? 'نوع الإجازة' : 'Leave type';
-  static String get hrFieldEntitledDays =>
-      _ar ? 'أيام الاستحقاق' : 'Entitled days';
-  static String get hrFieldEmploymentType =>
-      _ar ? 'نوع الارتباط' : 'Employment type';
-  static String get hrFieldEmploymentStatus =>
-      _ar ? 'حالة الارتباط' : 'Employment status';
-  static String get hrFieldTerminatedOn => _ar ? 'تاريخ الانتهاء' : 'End date';
-  static String get hrFieldEmergencyContact =>
-      _ar ? 'جهة الطوارئ' : 'Emergency contact';
-  static String get hrFieldEmergencyPhone =>
-      _ar ? 'هاتف الطوارئ' : 'Emergency phone';
-  static String get hrFieldEmployeePhone =>
-      _ar ? 'هاتف الموظف' : 'Employee phone';
-  static String get hrFieldYear => _ar ? 'السنة' : 'Year';
-  static String get hrFieldMonth => _ar ? 'الشهر' : 'Month';
-  static String get hrFieldBasicPay => _ar ? 'الأجر الأساسي' : 'Basic pay';
-
-  // ---------- HR — actions and section labels ----------
-
-  static String get hrBtnClockIn => _ar ? 'بصمة بداية' : 'Clock in';
-  static String get hrBtnClockOut => _ar ? 'بصمة نهاية' : 'Clock out';
-  static String get hrBtnBreakStart => _ar ? 'بدء استراحة' : 'Start break';
-  static String get hrBtnBreakEnd => _ar ? 'إنهاء استراحة' : 'End break';
-  static String get hrBtnRequestLeave => _ar ? 'طلب إجازة' : 'Request leave';
-  static String get hrBtnRequestCorrection =>
-      _ar ? 'تصحيح جلسة' : 'Correct a session';
-  static String get hrBtnRequestAdvance =>
-      _ar ? 'طلب سلفة' : 'Request an advance';
-  static String get hrBtnNewSchedule => _ar ? 'جدول جديد' : 'New schedule';
-  static String get hrBtnPublish => _ar ? 'نشر' : 'Publish';
-  static String get hrBtnGeneratePayroll =>
-      _ar ? 'احتساب دورة' : 'Generate payroll';
-  static String get hrBtnApprove => _ar ? 'اعتماد' : 'Approve';
-  static String get hrBtnReview => _ar ? 'مراجعة' : 'Review';
-  static String get hrBtnPay => _ar ? 'دفع' : 'Pay';
-  static String get hrBtnDisburse => _ar ? 'تسليم المبلغ' : 'Disburse';
-  static String get hrBtnCancelRequest =>
-      _ar ? 'إلغاء الطلب' : 'Cancel request';
-  static String get hrBtnReverse => _ar ? 'عكس' : 'Reverse';
-  static String get hrBtnSetBalance => _ar ? 'تحديد الرصيد' : 'Set balance';
-  static String get hrBtnSetCompensation => _ar ? 'ضبط الأجر' : 'Set pay';
-  static String get hrBtnStatementCorrection =>
-      _ar ? 'تصحيح قسيمة' : 'Statement correction';
-  static String get hrBtnNewAdjustment =>
-      _ar ? 'تسوية جديدة' : 'New adjustment';
-  static String get hrBtnOpenFile => _ar ? 'فتح الملف' : 'Open file';
-  static String get hrBtnSavePolicy => _ar ? 'حفظ السياسة' : 'Save policy';
-  static String get hrBtnNewLeaveType =>
-      _ar ? 'نوع إجازة جديد' : 'New leave type';
-
-  static String get hrDoneLabel => _ar ? 'تم تنفيذ الأمر' : 'Action completed';
-  static String get hrEmptyList =>
-      _ar ? 'لا سجلات تُعرض الآن' : 'No records to show';
-  static String get hrMyOpenSession =>
-      _ar ? 'جلستك مفتوحة الآن' : 'Your session is open now';
-  static String get hrMyNoOpenSession =>
-      _ar ? 'لا جلسة مفتوحة عليك' : 'You have no open session';
-  static String get hrWorkedToday => _ar ? 'ساعات اليوم' : 'Hours today';
-  static String get hrMyPayslips => _ar ? 'قسائمي' : 'My payslips';
-  static String get hrMySessions => _ar ? 'جلساتي' : 'My sessions';
-  static String get hrMyLeaves => _ar ? 'طلبات إجازتي' : 'My leave requests';
-  static String get hrPendingSection =>
-      _ar ? 'بانتظار قرارك' : 'Waiting on you';
-  static String get hrHeadcount => _ar ? 'عدد الفريق' : 'Headcount';
-  static String get hrPresentToday => _ar ? 'حاضر اليوم' : 'Present today';
-
-  /// مصدر كل عدّاد في «يومي»: `hr.attendance_metrics` تحسب الحضور والتأخير من
-  /// الجداول المنشورة والمدة من البصمة نفسها، فاختلاف الرقمين ليس عطلًا.
-  static String get hrMetricsSources => _ar
-      ? 'الحضور والتأخير من جداولك المنشورة، والمدة من بصمتك'
-      : 'Present and late come from your published schedules; the duration comes from your punches';
-  static String get hrSectionAdvances => _ar ? 'السلف' : 'Advances';
-  static String get hrSectionAdjustments => _ar ? 'التسويات' : 'Adjustments';
-  static String get hrSectionCorrections => _ar ? 'التصحيحات' : 'Corrections';
-  static String get hrSectionAttendance => _ar ? 'الحضور' : 'Attendance';
-
-  /// للرقم الذي لم تُرسله القاعدة: لا صفر ولا فراغ، بل كلمة تقول إن السبب صلاحية.
-  static String get hrUnavailable =>
-      _ar ? 'غير متاح لصلاحيتك' : 'Not available to your role';
-  static String get hrScheduledToday =>
-      _ar ? 'مجدولون اليوم' : 'Scheduled today';
-  static String get hrOnLeaveToday => _ar ? 'في إجازة اليوم' : 'On leave today';
-  static String get hrActiveCount => _ar ? 'على رأس العمل' : 'Active';
-  static String get hrOnProbation => _ar ? 'تحت التجربة' : 'On probation';
-  static String get hrTerminatedCount => _ar ? 'انتهت خدمتهم' : 'Terminated';
-  static String get hrOpenShortages => _ar ? 'فروقات مفتوحة' : 'Open shortages';
-  static String get hrFinanceSection => _ar ? 'أموال الموظفين' : 'Staff money';
-  static String get hrOpenShortageValue =>
-      _ar ? 'قيمة الفروقات المفتوحة' : 'Open shortage value';
-  static String get hrOpenSessions => _ar ? 'جلسات لم تُقفل' : 'Open sessions';
-  static String get hrAdvancesOutstanding =>
-      _ar ? 'سلف لم تُسترد' : 'Outstanding advances';
-
   // ---------- HR — self-service clock surface ----------
-
-  static String get hrNotSelected => _ar ? 'لم يُختَر' : 'Not selected';
-  static String get hrHoursShort => _ar ? 'س' : 'h';
-  static String get hrMinutesShort => _ar ? 'د' : 'm';
-  static String get hrNoBranch => _ar ? 'بلا فرع' : 'No branch';
-  static String get hrUnknownPerson => _ar ? 'غير مسمّى' : 'Unnamed';
-  static String get hrNoValue => _ar ? '—' : '—';
-  static String get hrOnBreak => _ar ? 'على استراحة' : 'On break';
-  static String get hrSinceLabel => _ar ? 'منذ' : 'Since';
-  static String get hrClockHint => _ar
-      ? 'البصمة تُختم في الفرع الذي تعمل فيه الآن'
-      : 'The clock stamps in the branch you are working at now';
-  static String get hrNoStaffProfile => _ar
-      ? 'حسابك غير مرتبط بسجل موظف، فلا تعرف البصمة من أنت'
-      : 'Your account has no staff record, so the clock cannot identify you';
-  static String get hrPickBranchFirst => _ar
-      ? 'اختر الفرع قبل بصمة البداية'
-      : 'Pick the branch before clocking in';
-  static String get hrNoBranchesForMe => _ar
-      ? 'لم تُقرأ فروعك بعد، أعد المحاولة بعد اكتمال الوصول'
-      : 'Your branches are not readable yet; retry once access is ready';
-
-  static String get hrSessionsUnread => _ar
-      ? 'لم تُقرأ جلساتك: اطلب التحديث لإعادة السؤال'
-      : 'Your sessions were not read: refresh to ask again';
-  static String get hrNoSessionsYet =>
-      _ar ? 'لا جلسة بصمة باسمك بعد' : 'No clock session under your name yet';
-  static String get hrPayslipsUnread => _ar
-      ? 'لم تُقرأ قسائمك، وقد تكون خارج صلاحية عرضها'
-      : 'Your payslips were not read; you may be outside their view scope';
-  static String get hrNoPayslipsYet => _ar
-      ? 'لم تصدر لك قسيمة راتب بعد'
-      : 'No payslip has been issued for you yet';
-  static String get hrLeavesUnread => _ar
-      ? 'لم تُقرأ طلبات إجازتك بعد'
-      : 'Your leave requests were not read yet';
-  static String get hrNoLeavesYet =>
-      _ar ? 'لا طلب إجازة باسمك' : 'No leave request under your name';
-
-  static String get hrLeaveStartsOn => _ar ? 'تبدأ في' : 'Starts on';
-  static String get hrLeaveEndsOn => _ar ? 'تنتهي في' : 'Ends on';
-  static String get hrInstallmentOptional =>
-      _ar ? 'القسط الشهري (اختياري)' : 'Monthly installment (optional)';
-  static String get hrDatesMissing => _ar
-      ? 'حدّد تاريخي البداية والنهاية'
-      : 'Pick both the start and end dates';
-
-  static String get hrDocumentLabel => _ar ? 'المستند' : 'Document';
-  static String get hrDocumentHint => _ar
-      ? 'رابط تقرير أو ورقة تثبت الإجازة'
-      : 'A link to the report or paper proving the leave';
-  static String get hrDocumentRequired => _ar
-      ? 'نوع الإجازة هذا يطلب مستندًا قبل الإرسال'
-      : 'This leave type needs a document before it can be sent';
-  static String get hrNoLeaveTypesRead =>
-      _ar ? 'لم تُقرأ أنواع الإجازة بعد' : 'Leave types were not read yet';
-  static String get hrAmountHint => _ar ? 'مثال 1500' : 'For example 1500';
-  static String get hrAmountMustBePositive => _ar
-      ? 'المبلغ يجب أن يكون أكبر من صفر'
-      : 'The amount must be greater than zero';
-  static String get hrAdvanceRequestHint => _ar
-      ? 'يُسجَّل الطلب بانتظار قرار الإدارة، ولا يُصرَف منه شيء الآن'
-      : 'The request is filed pending the admin decision; nothing is paid now';
 
   // ---------- HR — empty states, filters and dashboard tiles ----------
 
-  static String get hrEmptyEmployees => _ar
-      ? 'لا ملفات موظفين داخل نطاقك'
-      : 'No employee files inside your scope';
-  static String get hrEmployeesUnread => _ar
-      ? 'لم تُقرأ ملفات الموظفين بعد، فأعد فتح الحوار بعد المرجع'
-      : 'Employee files were not read yet; reopen the dialog once the reference is ready';
-  static String get hrEmptyAttendance =>
-      _ar ? 'لا جلسات بصمة في هذا المدى' : 'No clock sessions in this range';
-  static String get hrEmptySchedules =>
-      _ar ? 'لا جداول عمل في هذا المدى' : 'No work schedules in this range';
-  static String get hrEmptyLeave => _ar
-      ? 'لا طلبات إجازة بالحالة المختارة'
-      : 'No leave requests with the chosen status';
-  static String get hrEmptyPayroll => _ar
-      ? 'لم تُحتسب دورة رواتب بعد'
-      : 'No payroll run has been calculated yet';
-  static String get hrEmptyAdvances =>
-      _ar ? 'لا طلبات سلفة عليك مراجعتها' : 'No advance requests to review';
-  static String get hrEmptyAdjustments =>
-      _ar ? 'لا تسويات مالية مسجّلة' : 'No financial adjustments recorded';
-  static String get hrEmptyDiscrepancies => _ar
-      ? 'لا فروق صناديق بانتظار قرار'
-      : 'No drawer variances waiting on a decision';
-  static String get hrEmptyCorrections =>
-      _ar ? 'لا طلبات تصحيح حضور' : 'No attendance correction requests';
-
-  static String get hrFilterStatus => _ar ? 'الحالة' : 'Status';
-  static String get hrFilterBranch => _ar ? 'الفرع' : 'Branch';
-  static String get hrFilterAll => _ar ? 'كل الحالات' : 'All statuses';
-  static String get hrFilterAllBranches => _ar ? 'كل الفروع' : 'All branches';
-  static String get hrFilterAllSources => _ar ? 'كل المصادر' : 'All sources';
-  static String get hrFilterAllEmployees =>
-      _ar ? 'كل الموظفين' : 'All employees';
-  static String get hrFilterAllDepartments =>
-      _ar ? 'كل الأقسام' : 'All departments';
-  static String get hrFilterRange => _ar ? 'المدى' : 'Range';
-  static String get hrAllEmployeesScope =>
-      _ar ? 'كل الموظفين' : 'All employees';
-
-  static String get hrPendingLeaves => _ar ? 'إجازات معلّقة' : 'Pending leave';
-  static String get hrPendingCorrections =>
-      _ar ? 'تصحيحات معلّقة' : 'Pending corrections';
-  static String get hrPendingAdvances =>
-      _ar ? 'سلف معلّقة' : 'Pending advances';
-  static String get hrPendingDiscrepancies =>
-      _ar ? 'فروق معلّقة' : 'Pending variances';
-  static String get hrPendingPayroll =>
-      _ar ? 'رواتب معلّقة' : 'Pending payroll';
-  static String get hrLatestRun => _ar ? 'آخر دورة' : 'Latest run';
-  static String get hrRunNone => _ar ? 'لا دورة بعد' : 'No run yet';
-  static String get hrDashboardUnread => _ar
-      ? 'لم تُقرأ اللوحة: الرقم المعروض غائب لا صفر'
-      : 'The board was not read: a shown gap is absent, not zero';
-  static String get hrMyOpenShift =>
-      _ar ? 'وردتيتي المفتوحة' : 'My open session';
-  static String get hrPermissionsMissing => _ar
-      ? 'لم تُقرأ صلاحياتك، فالأزرار مبنية على ما تملكه فعلاً'
-      : 'Your permissions were not read, so actions match what you really hold';
-
   // ---------- HR — forms and dialogs ----------
-
-  static String get hrEmploymentTitle =>
-      _ar ? 'الارتباط الوظيفي' : 'Employment';
-  static String get hrScheduleTitle => _ar ? 'جدول عمل' : 'Work schedule';
-  static String get hrScheduleDate => _ar ? 'يوم الجدول' : 'Shift day';
-  static String get hrScheduleStartTime => _ar ? 'بداية الدوام' : 'Shift start';
-  static String get hrScheduleEndTime => _ar ? 'نهاية الدوام' : 'Shift end';
-  static String get hrScheduleBreak =>
-      _ar ? 'استراحة (دقائق)' : 'Break (minutes)';
-  static String get hrCorrectionTitle =>
-      _ar ? 'تصحيح بصمة' : 'Clock correction';
-  static String get hrCorrectionClockIn =>
-      _ar ? 'البصمة المقترحة للبداية' : 'Proposed clock-in';
-  static String get hrCorrectionClockOut =>
-      _ar ? 'البصمة المقترحة للنهاية' : 'Proposed clock-out';
-  static String get hrCorrectionCurrent =>
-      _ar ? 'المسجّل حالياً' : 'Currently recorded';
-  static String get hrAdjustmentTitle => _ar ? 'تسوية مالية' : 'Adjustment';
-  static String get hrAdjustmentKind => _ar ? 'نوع التسوية' : 'Adjustment kind';
-  static String get hrAdjustmentEffective =>
-      _ar ? 'تُحتسب من' : 'Effective from';
-  static String get hrCompensationTitle => _ar ? 'تركيبة الأجر' : 'Pay package';
-  static String get hrCompensationHousing => _ar ? 'بدل سكن' : 'Housing';
-  static String get hrCompensationTransport => _ar ? 'بدل نقل' : 'Transport';
-  static String get hrCompensationOther => _ar ? 'بدل آخر' : 'Other allowance';
-  static String get hrCompensationEffectiveFrom =>
-      _ar ? 'سارية من' : 'Effective from';
-  static String get hrCompensationNone => _ar
-      ? 'لم تُقرأ تركيبة أجر هذا الموظف'
-      : 'This employee’s pay package was not read';
-  static String get hrDiscrepancyTitle =>
-      _ar ? 'قرار في فرق صندوق' : 'Variance decision';
-  static String get hrDiscrepancyEvidence =>
-      _ar ? 'مرجع التحقق' : 'Evidence reference';
-  static String get hrDiscrepancyDeduction =>
-      _ar ? 'مبلغ الخصم المقترح' : 'Proposed deduction';
-  static String get hrDiscrepancyAttributed =>
-      _ar ? 'نسب الفرق إلى موظف' : 'Attribute the variance to';
-  static String get hrDiscrepancyAttributionHint => _ar
-      ? 'النسب قرار إداري: لا يُخصم شيء إلا بسقف السياسة وبموافقة صريحة'
-      : 'Attribution is an admin decision: nothing is deducted except under the policy cap with an explicit approval';
-  static String get hrBalanceTitle => _ar ? 'رصيد إجازة' : 'Leave balance';
-  static String get hrPayrollCorrectionTitle =>
-      _ar ? 'تصحيح على قسيمة' : 'Statement correction';
-  static String get hrGeneratePayrollHint => _ar
-      ? 'تحتسب القاعدة الدورة على الأجار والخصومات المعتمدة اليوم، ولا تدفع شيئًا'
-      : 'The database calculates the run on today’s approved pay and deductions; it pays nothing';
-  static String get hrTimeMissing => _ar
-      ? 'حدّد وقت البداية والنهاية معًا'
-      : 'Pick both the start and end times';
-  static String get hrStaffMissing =>
-      _ar ? 'اختر الموظف أولًا' : 'Pick the employee first';
-  static String get hrNumberMissing =>
-      _ar ? 'أدخل رقمًا صحيحًا في الحقل' : 'Enter a valid number in the field';
 
   // ---------- HR — employee file sections ----------
 
-  static String get hrFileUnread =>
-      _ar ? 'لم يُقرأ ملف الموظف بعد' : 'The employee file was not read yet';
-  static String get hrFileAttendance => _ar ? 'حضور الملف' : 'File attendance';
-  static String get hrFileLeave => _ar ? 'إجازات الملف' : 'File leave';
-  static String get hrFilePayroll => _ar ? 'قسائم الملف' : 'File payslips';
-  static String get hrFileAdvances => _ar ? 'سلف الملف' : 'File advances';
-  static String get hrFileAdjustments =>
-      _ar ? 'تسويات الملف' : 'File adjustments';
-  static String get hrFileShifts => _ar ? 'ورديات الكاشير' : 'Cashier shifts';
-  static String get hrFileCompensation => _ar ? 'الأجر الحالي' : 'Current pay';
-  static String get hrFileCompensationHidden => _ar
-      ? 'تركيبة الأجر خارج صلاحياتك لهذا الموظف'
-      : 'The pay package is outside your permissions for this employee';
-  static String get hrEmploymentHistory =>
-      _ar ? 'سجل الارتباط' : 'Employment record';
-
   // ---------- HR — settings surface ----------
 
-  static String get hrPolicyTitle => _ar ? 'سياسة العمل' : 'Work policy';
-  static String get hrPolicySubtitle => _ar
-      ? 'ما تقرأه قاعدة الموارد البشرية عند كل بصمة وكل احتساب'
-      : 'What the HR database reads at every clock stamp and every calculation';
-  static String get hrPolicyTimezone =>
-      _ar ? 'منطقة العمل الزمنية' : 'Business time zone';
-  static String get hrPolicyLateGrace =>
-      _ar ? 'دقائق سماح للتأخير' : 'Late grace minutes';
-  static String get hrPolicyLateRate =>
-      _ar ? 'قيمة دقيقة التأخير' : 'Late minute rate';
-  static String get hrPolicyEarlyRate =>
-      _ar ? 'قيمة دقيقة الانصراف المبكر' : 'Early-leave minute rate';
-  static String get hrPolicyAbsenceRate =>
-      _ar ? 'قيمة يوم الغياب' : 'Absence day rate';
-  static String get hrPolicyCashierSwitch =>
-      _ar ? 'السماح بخصم عجز الصندوق' : 'Allow cashier shortage deduction';
-  static String get hrPolicyDeductionCap =>
-      _ar ? 'سقف الخصم من الأجر (٪)' : 'Salary deduction cap (%)';
-  static String get hrPolicyCashierHint => _ar
-      ? 'مع تعطيل هذا المفتاح ترفض القاعدة أي خصم نسبته إلى موظف'
-      : 'With this switch off, the database refuses any deduction attributed to an employee';
-  static String get hrLeaveTypesTitle => _ar ? 'أنواع الإجازة' : 'Leave types';
-  static String get hrLeaveTypeCode => _ar ? 'الرمز' : 'Code';
-  static String get hrLeaveTypeNameAr => _ar ? 'الاسم بالعربية' : 'Arabic name';
-  static String get hrLeaveTypeNameEn =>
-      _ar ? 'الاسم بالإنجليزية' : 'English name';
-  static String get hrLeaveTypeDays => _ar ? 'أيام السنة' : 'Annual days';
-  static String get hrLeaveTypePaid => _ar ? 'مدفوعة' : 'Paid';
-  static String get hrLeaveTypeTracks =>
-      _ar ? 'تُخصم من الرصيد' : 'Tracks balance';
-  static String get hrLeaveTypeRequiresDoc =>
-      _ar ? 'تطلب مستندًا' : 'Requires a document';
-  static String get hrLeaveTypeActive => _ar ? 'مفعّلة' : 'Active';
+  static String get emailDesign => _ar
+      ? '\u{62a}\u{635}\u{645}\u{64a}\u{645} \u{627}\u{644}\u{628}\u{631}\u{64a}\u{62f}'
+      : 'Email design';
+  static String get searchEmailDesignHint => _ar
+      ? '\u{627}\u{628}\u{62d}\u{62b} \u{641}\u{64a} \u{62a}\u{635}\u{645}\u{64a}\u{645} \u{627}\u{644}\u{628}\u{631}\u{64a}\u{62f}...'
+      : 'Search email design...';
+  static String get moyasarDateRange => _ar ? 'الفترة' : 'Date range';
+  static String get moyasarAllDates => _ar ? 'كل التواريخ' : 'All dates';
+  static String get moyasarBranchFilter => _ar ? 'الفرع' : 'Branch';
+  static String get moyasarAllBranches => _ar ? 'كل الفروع' : 'All branches';
+  static String get moyasarSettlementTotals =>
+      _ar ? 'ملخص التسويات' : 'Settlement summary';
+  static String get moyasarSettlementNet =>
+      _ar ? 'صافي التحويل' : 'Transfer net';
+  static String get moyasarSettlementFees => _ar ? 'الرسوم' : 'Fees';
+  static String get moyasarSettlementVat => _ar ? 'ضريبة الرسوم' : 'Fee VAT';
+  static String get moyasarSettlementDate =>
+      _ar ? 'تاريخ التسوية' : 'Settlement date';
+  static String get moyasarTransactionsCount =>
+      _ar ? 'عدد العمليات' : 'Transactions';
 }

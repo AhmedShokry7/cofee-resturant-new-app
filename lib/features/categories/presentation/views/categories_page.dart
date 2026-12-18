@@ -1,150 +1,101 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
-import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
-import 'package:new_coffee/features/bundles/presentation/views/widgets/bundle_list_tile.dart';
+import 'package:new_coffee/features/categories/data/model/category_model.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/categories/presentation/manager/categories/categories_cubit.dart';
+import 'package:new_coffee/features/categories/presentation/views/widgets/all_categories_view.dart';
+import 'package:new_coffee/features/categories/presentation/views/widgets/categories_document_sections.dart';
+import 'package:new_coffee/features/categories/presentation/views/widgets/category_body.dart';
+import 'package:new_coffee/features/categories/presentation/views/widgets/category_scoped_header.dart';
 import 'package:new_coffee/features/categories/presentation/views/widgets/category_tabs.dart';
-import 'package:new_coffee/features/menu/data/model/product_model.dart';
-import 'package:new_coffee/features/menu/presentation/views/widgets/products_grid_view.dart';
-import 'package:new_coffee/shared/widgets/custom_btn.dart';
-import 'package:new_coffee/shared/widgets/empty_state.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/shared/widgets/page_title.dart';
-import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
 
+/// The catalogue: every category and the products under the one being looked at.
+///
+/// [initialCategoryId] is the shape a banner opens - one category's products
+/// and nothing else - and it belongs to [CategoryBody], which names that
+/// category where the row of tabs would otherwise sit. [CategoriesPage.all] is
+/// the shape "See all" opens: the root of the tree, with no category selected.
+///
+/// محتوى مستند التصميم المنشور لصفحة التصنيفات يُرسم فوق المتصفّح (عناوين،
+/// نصوص، بانيرات حرّة...) بالترتيب الذي نشره الموظف، والمتصفّح التفاعلي نفسه
+/// يملأ ما بقي من الشاشة. مستند بلا صفحة تصنيفات يرسم الشاشة كما هي بلا زيادة.
 class CategoriesPage extends StatelessWidget {
-  const CategoriesPage({super.key, this.initialCategoryId});
+  const CategoriesPage({super.key, this.initialCategoryId})
+    : showAllCategories = false;
 
+  /// The page "See all" opens: every main category, from the top of the tree.
+  ///
+  /// It deliberately carries no category id. The page is not about one
+  /// category, and a selection left over from an earlier visit must not travel
+  /// into it, so there is no field here for that selection to reach.
+  const CategoriesPage.all({super.key})
+    : initialCategoryId = null,
+      showAllCategories = true;
+
+  /// The category this page answers for alone. Null on the catalogue tab, where
+  /// moving between categories is the point of the screen.
   final String? initialCategoryId;
+
+  /// True on the page "See all" opens. It suppresses the catalogue browser
+  /// (tabs plus products) and draws the root of the tree instead.
+  final bool showAllCategories;
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<CategoriesCubit>();
-    cubit.ensureLoaded();
-    if (initialCategoryId != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        try {
-          await cubit.stream.firstWhere((state) => !state.isLoading);
-        } catch (_) {}
-        if (!cubit.isClosed) {
-          cubit.selectCategoryById(initialCategoryId);
-        }
-      });
-    }
+    // The page asks for the data and never waits for it: the body reads the
+    // cubit's current state, so a page opened for a category that is already
+    // loaded shows it in the first frame.
+    context.read<CategoriesCubit>().ensureLoaded();
+    final isAllCategories = showAllCategories;
+    final isOneCategory = !isAllCategories && initialCategoryId != null;
+    final document = isAllCategories || isOneCategory
+        ? const <PublishedSection>[]
+        : context.watch<DesignCubit>().state.categoriesSections;
     return Scaffold(
       body: SafeArea(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            PageTitle(title: S.categories),
-            const CategoryTabs(),
-            Expanded(
-              child: BlocBuilder<CategoriesCubit, CategoriesState>(
-                builder: (context, state) {
-                  if (state.isLoading && state.categories.isEmpty) {
-                    return const CategoriesLoadingView();
-                  }
-                  // A failed load is not an empty list. Reporting "no
-                  // categories" after an error claimed the catalogue was empty
-                  // when it was in fact unreachable.
-                  if (state.error != null && state.categories.isEmpty) {
-                    return Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(SpacingTokens.lg.w),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            EmptyState(
-                              icon: Icons.cloud_off_outlined,
-                              title: S.couldNotLoadCategories,
-                            ),
-                            SizedBox(height: SpacingTokens.md.h),
-                            CustomBtn(
-                              text: S.retry,
-                              onPressed: () => cubit.load(),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-                  if (state.categories.isEmpty) {
-                    return EmptyState(
-                      icon: Icons.category_outlined,
-                      title: S.noCategories,
-                      subtitle: S.categoriesSoon,
-                    );
-                  }
-                  final index = state.index.clamp(
-                    0,
-                    state.categories.length - 1,
-                  );
-                  final category = state.categories[index];
-
-                  // Bundle contents come from the bundles tab's own data
-                  // rather than a category product query, because a bundle is
-                  // not a product row.
-                  if (context.read<CategoriesCubit>().isBundlesTab(index)) {
-                    return _BundlesList(
-                      bundles: state.bundles,
-                      productsById: {
-                        for (final product in state.products)
-                          product.id: product,
-                      },
-                    );
-                  }
-
-                  final products = context.read<CategoriesCubit>().productsAt(
-                    index,
-                  );
-                  if (products.isEmpty) {
-                    return EmptyState(
-                      icon: category.icon,
-                      title: S.noProductsYet,
-                      subtitle: S.productsIn(category.label),
-                    );
-                  }
-                   return ProductsGridView(
-                     key: ValueKey(category.id),
-                     products: products,
-                   );
-                },
+            if (isAllCategories)
+              CategoryScopedHeader(
+                title: S.allCategories,
+                onBack: () => Navigator.of(context).maybePop(),
+              )
+            else if (!isOneCategory) ...[
+              PageTitle(
+                title: S.categories,
+                page: 'categories',
+                label: 'categories',
               ),
+              const CategoryTabs(),
+              ...buildCategoriesDocumentSections(document),
+            ],
+            Expanded(
+              child: isAllCategories
+                  ? AllCategoriesView(
+                      onCategoryTap: (category) =>
+                          _openCategory(context, category),
+                    )
+                  : CategoryBody(categoryId: initialCategoryId),
             ),
           ],
         ),
       ),
     );
   }
-}
 
-class _BundlesList extends StatelessWidget {
-  const _BundlesList({required this.bundles, required this.productsById});
-
-  final List<BundleModel> bundles;
-  final Map<String, ProductModel> productsById;
-
-  @override
-  Widget build(BuildContext context) {
-    if (bundles.isEmpty) {
-      return EmptyState(
-        icon: Icons.inventory_2_outlined,
-        title: S.noBundles,
-        subtitle: S.bundlesHint,
-      );
-    }
-    return ListView.builder(
-      padding: EdgeInsets.fromLTRB(
-        SpacingTokens.lg.w,
-        SpacingTokens.md.h,
-        SpacingTokens.lg.w,
-        SpacingTokens.lg.w,
-      ),
-      itemCount: bundles.length,
-      itemBuilder: (context, index) =>
-          BundleListTile(bundle: bundles[index], productsById: productsById),
+  /// Opens the products of [category] in the shape a banner already uses: the
+  /// id is carried by the page, never written to the shared tab index, so the
+  /// page cannot land on a category the customer picked earlier.
+  void _openCategory(BuildContext context, CategoryModel category) {
+    final id = category.id;
+    if (id == null || id.isEmpty) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => CategoriesPage(initialCategoryId: id)),
     );
   }
 }

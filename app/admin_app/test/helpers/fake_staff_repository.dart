@@ -5,6 +5,7 @@ import 'package:admin_app/features/staff/data/models/admin_staff.dart';
 import 'package:admin_app/features/staff/domain/entities/staff_edit_outcome.dart';
 import 'package:admin_app/features/staff/domain/entities/staff_invite_outcome.dart';
 import 'package:admin_app/features/staff/domain/repositories/staff_repository.dart';
+import 'package:admin_app/features/staff/domain/entities/admin_staff_page.dart';
 
 /// دليل موظفين يكتب ما يُرسل إليه لا ما يرسله أحد، ودعوات تجيب بأسباب القاعدة.
 ///
@@ -19,7 +20,9 @@ class FakeStaffRepository implements StaffRepository {
     this.editDelay = Duration.zero,
     this.inviteOutcome = StaffInviteOutcome.failed,
     this.inviteCode,
+    this.inviteEmailSent = true,
     this.cancelOutcome = StaffInviteOutcome.failed,
+    this.deleteInvitationOutcome = StaffInviteOutcome.failed,
   });
 
   List<AdminStaffMember> members;
@@ -35,8 +38,10 @@ class FakeStaffRepository implements StaffRepository {
 
   /// الرمز الذي يصل كاتب الدعوة مرة واحدة، أو null حين لا نجاح.
   String? inviteCode;
+  bool inviteEmailSent;
 
   StaffInviteOutcome cancelOutcome;
+  StaffInviteOutcome deleteInvitationOutcome;
 
   /// حين تُضبط تعيد قراءة القائمة هذا الاستثناء بدل الصفوف: جدار صلاحية أو
   /// انقطاع، والشاشة تفرّق بين «لا دعوات» و«لم تصل الدعوات».
@@ -50,12 +55,52 @@ class FakeStaffRepository implements StaffRepository {
 
   /// كل دعوة سُحبت، بمعرّفها لا بصفحتها.
   final List<String> cancellations = <String>[];
+  final List<String> invitationDeletions = <String>[];
 
   /// كم مرة أعيدت قراءة القائمة: النجاح وحده يستدعي إعادة القراءة.
   int invitationsReads = 0;
 
   @override
   Future<List<AdminStaffMember>> loadStaff() async => members;
+
+  @override
+  Future<AdminStaffPage> loadStaffPage({
+    required String search,
+    required String status,
+    required List<String> roleCodes,
+    required List<String> permissionCodes,
+    required List<String> statusCodes,
+    required int limit,
+    required int offset,
+  }) async {
+    final filtered = members
+        .where((member) {
+          if (status != 'all' && member.status != status) return false;
+          final term = search.toLowerCase();
+          if (term.isEmpty) return true;
+          return (member.fullName ?? '').toLowerCase().contains(term) ||
+              (member.email ?? '').toLowerCase().contains(term) ||
+              member.roles.any(
+                (role) =>
+                    role.roleCode.contains(term) ||
+                    roleCodes.contains(role.roleCode),
+              ) ||
+              member.permissions.any(
+                (permission) =>
+                    permission.contains(term) ||
+                    permissionCodes.contains(permission),
+              ) ||
+              statusCodes.contains(member.status);
+        })
+        .toList(growable: false);
+    return AdminStaffPage(
+      rows: filtered.skip(offset).take(limit).toList(growable: false),
+      total: filtered.length,
+      activeCount: members.where((m) => m.status == 'active').length,
+      invitedCount: members.where((m) => m.status == 'invited').length,
+      suspendedCount: members.where((m) => m.status == 'suspended').length,
+    );
+  }
 
   @override
   Future<List<Map<String, dynamic>>> loadPermissions() async => const [];
@@ -175,6 +220,8 @@ class FakeStaffRepository implements StaffRepository {
       invitationId: 'inv-${invites.length}',
       code: inviteCode,
       email: email,
+      emailSent: inviteEmailSent,
+      acceptanceUrl: 'https://admin.example.test/?invite=$inviteCode',
     );
   }
 
@@ -182,5 +229,11 @@ class FakeStaffRepository implements StaffRepository {
   Future<StaffInviteOutcome> cancelInvitation(String invitationId) async {
     cancellations.add(invitationId);
     return cancelOutcome;
+  }
+
+  @override
+  Future<StaffInviteOutcome> deleteInvitation(String invitationId) async {
+    invitationDeletions.add(invitationId);
+    return deleteInvitationOutcome;
   }
 }

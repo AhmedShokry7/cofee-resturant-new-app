@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:admin_app/core/theme/typography.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -67,6 +68,23 @@ class OrderDeliveryMap extends StatelessWidget {
                       ],
                     ),
                   OrderDeliveryMarkers(branch: branch, delivery: delivery),
+                  SafeArea(
+                    child: SimpleAttributionLayer(
+                      builder: (_) => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('flutter_map | © '),
+                          const Text(
+                            'OpenStreetMap contributors',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: AppFontSizes.size10),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),

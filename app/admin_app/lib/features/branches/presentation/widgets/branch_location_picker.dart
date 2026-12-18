@@ -1,6 +1,8 @@
+import 'package:admin_app/core/theme/typography.dart';
+
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
@@ -8,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 
@@ -97,10 +100,13 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
       widget.onPicked?.call(point, address);
       setState(() => _isLocating = false);
     } catch (error) {
+      logAdminError(
+        operation: 'admin.branch_location.current_position',
+        error: error,
+      );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.couldNotGetLocation('$error'))),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(S.couldNotGetLocation)));
       }
       setState(() => _isLocating = false);
     }
@@ -221,6 +227,23 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
                       ),
                     ],
                   ),
+                SafeArea(
+                  child: SimpleAttributionLayer(
+                    builder: (_) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('flutter_map | © '),
+                        const Text(
+                          'OpenStreetMap contributors',
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: AppFontSizes.size10),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

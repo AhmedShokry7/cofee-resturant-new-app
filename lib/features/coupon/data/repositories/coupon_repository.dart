@@ -57,6 +57,7 @@ abstract class CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
+    required int? expectedCartRevision,
   }) => validate(code: code, subtotal: subtotal, branchId: branchId);
 }
 
@@ -254,7 +255,11 @@ class CouponRepositoryImpl implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
+    required int? expectedCartRevision,
   }) async {
+    if (expectedCartRevision == null || expectedCartRevision < 0) {
+      throw StateError('Coupon validation requires a synchronized cart.');
+    }
     final normalized = code.trim().toUpperCase();
     if (normalized.isEmpty) {
       throw ArgumentError.value(code, 'code', 'must not be empty');
@@ -285,6 +290,7 @@ class CouponRepositoryImpl implements CouponRepository {
                 'bundle_id': line.bundleId!.trim(),
             },
         ],
+        'p_expected_cart_revision': expectedCartRevision,
       },
     );
     return _parseValidation(client, normalized, rows);
@@ -311,17 +317,21 @@ class CouponRepositoryImpl implements CouponRepository {
       final reason = row['reason_code']?.toString() ?? '';
       final scopeLabel = await _scopeLabelFor(normalized);
       throw CouponRejectedException(
-        S.couponRejectedReason(
-          reason,
-          scopeLabel,
-          // Older deployments return no reason_code, only the legacy message.
-          legacyMessage: message,
-        ),
         reasonCode: reason,
         scopeLabel: scopeLabel,
+        // Older deployments return no reason_code, only the server's own text.
+        legacyMessage: message,
       );
     }
-    final coupons = await activeCoupons();
+    // Listing is supplementary metadata. A temporary failure in the separate
+    // list/usage/scope reads must not turn a successful server validation into
+    // a failed coupon application.
+    List<CouponModel> coupons = const [];
+    try {
+      coupons = await activeCoupons();
+    } catch (_) {
+      // The authoritative validation row below is enough to apply the code.
+    }
     final coupon = coupons.firstWhere(
       (item) => item.code.toUpperCase() == normalized,
       orElse: () =>
@@ -331,6 +341,7 @@ class CouponRepositoryImpl implements CouponRepository {
       coupon: coupon,
       discount: discount,
       subtotal: validatedSubtotal ?? 0,
+      cartRevision: Db.asIntOrNull(row['cart_revision']),
     );
   }
 
@@ -396,22 +407,32 @@ class CouponRepositoryImpl implements CouponRepository {
   }
 }
 
-/// A coupon the server refused, with the reason in the app's language.
+/// A coupon the server refused, with the reason it refused it.
 class CouponRejectedException implements Exception {
-  const CouponRejectedException(
-    this.message, {
+  const CouponRejectedException({
     this.reasonCode = '',
     this.scopeLabel = '',
+    this.legacyMessage = '',
   });
 
   /// Ready to show. Never raw provider text.
-  final String message;
+  ///
+  /// Read on demand rather than stored: the refusal lands in the checkout's
+  /// state, and the customer may switch language before they look at it again.
+  String get message => S.couponRejectedReason(
+    reasonCode,
+    scopeLabel,
+    legacyMessage: legacyMessage,
+  );
 
   /// The machine reason, kept for callers that want to react differently.
   final String reasonCode;
 
   /// What the coupon *would* have applied to. Empty when unscoped or unknown.
   final String scopeLabel;
+
+  /// The server's own text, used only by deployments that return no reason code.
+  final String legacyMessage;
 
   @override
   String toString() => message;

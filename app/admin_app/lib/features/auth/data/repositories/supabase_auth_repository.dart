@@ -1,12 +1,13 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:admin_app/core/auth/admin_session.dart';
 import 'package:admin_app/core/error/failure.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/result/result.dart';
+import 'package:admin_app/core/services/admin_avatar_links.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
 import 'package:admin_app/features/auth/data/models/admin_session_model.dart';
 import 'package:admin_app/features/auth/domain/entities/invitation_accept_outcome.dart';
-import 'package:admin_app/core/auth/admin_session.dart';
 import 'package:admin_app/features/auth/domain/repositories/auth_repository.dart';
 
 /// تنفيذ [AuthRepository] فوق Supabase Auth ووظيفة سجل الموظف.
@@ -57,7 +58,7 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<Result<AdminSession?>> restoreSession() async {
-    if (!SupabaseService.isReady) {
+    if (!SupabaseService.isReady && _client == null) {
       return const Success<AdminSession?>(null);
     }
 
@@ -68,10 +69,17 @@ class SupabaseAuthRepository implements AuthRepository {
 
     try {
       return Success<AdminSession?>(await _loadStaffRecord());
-    } catch (_) {
-      // جلسة Auth موجودة لكن سجل الموظف غير صالح: تُغلق بهدوء، وهو السلوك
-      // نفسه الذي كان متبعًا قبل الفصل بين الطبقات.
-      await supabase.auth.signOut();
+    } catch (error) {
+      // انقطاع الشبكة لا يثبت أن الجلسة أو سجل الموظف غير صالحين. أبقِ
+      // الجلسة المحلية كي يمكن إعادة التحقق عند عودة الاتصال، لكن لا تُصدر
+      // جلسة موظف ولا تسمح بفتح لوحة الإدارة دون تحقق ناجح.
+      if (_isNetworkFailure(error)) {
+        return const ResultFailure<AdminSession?>(
+          UnknownFailure('session_validation_unavailable'),
+        );
+      }
+      // السجل المرفوض يُبطل محليًا؛ لا تعتمد عملية الإبطال على الشبكة.
+      await supabase.auth.signOut(scope: SignOutScope.local);
       return const Success<AdminSession?>(null);
     }
   }
@@ -96,8 +104,11 @@ class SupabaseAuthRepository implements AuthRepository {
         params: {'p_token': code},
       );
       return _invitationAnswer(response);
-    } on PostgrestException {
-      return const InvitationLookup.refused(InvitationAcceptOutcome.failed);
+    } catch (error) {
+      final outcome = _isNetworkFailure(error)
+          ? InvitationAcceptOutcome.networkFailure
+          : InvitationAcceptOutcome.serviceFailure;
+      return InvitationLookup.refused(outcome);
     }
   }
 
@@ -109,8 +120,8 @@ class SupabaseAuthRepository implements AuthRepository {
   }) async {
     final account = email.trim();
     final code = token.trim();
-    // لا يُفتح حساب قبل أن يكون الشكل رمزًا مقبولًا: иначе يبقى شخص بلا دعوة
-    // ولا حساب موظف عنده.
+    // لا يُفتح حساب قبل أن يكون الرمز على صيغة مقبولة: وإلا بقي صاحبُه حسابًا
+    // بلا سجلّ موظف، ولا دعوة تعمله.
     if (!_uuidPattern.hasMatch(code)) {
       return InvitationAcceptOutcome.unknown;
     }
@@ -155,7 +166,47 @@ class SupabaseAuthRepository implements AuthRepository {
         await _signOutQuietly();
       }
       return outcome;
-    } on PostgrestException {
+    } catch (_) {
+      await _signOutQuietly();
+      return InvitationAcceptOutcome.failed;
+    }
+  }
+
+  @override
+  Future<InvitationAcceptOutcome> confirmEmailAndAccept({
+    required String token,
+    required String email,
+    required String password,
+    required String confirmationCode,
+  }) async {
+    final account = email.trim();
+    final code = token.trim();
+    final otp = confirmationCode.trim();
+    if (!_uuidPattern.hasMatch(code) || otp.isEmpty) {
+      return InvitationAcceptOutcome.unknown;
+    }
+    try {
+      await _supabase.auth.verifyOTP(
+        email: account,
+        token: otp,
+        type: OtpType.signup,
+      );
+    } on AuthException {
+      return InvitationAcceptOutcome.emailConfirmationCodeInvalid;
+    } catch (_) {
+      return InvitationAcceptOutcome.failed;
+    }
+    try {
+      final response = await _supabase.rpc(
+        'admin_accept_invitation',
+        params: {'p_token': code},
+      );
+      final outcome = _acceptAnswer(response);
+      if (outcome != InvitationAcceptOutcome.accepted) {
+        await _signOutQuietly();
+      }
+      return outcome;
+    } catch (_) {
       await _signOutQuietly();
       return InvitationAcceptOutcome.failed;
     }
@@ -200,8 +251,17 @@ class SupabaseAuthRepository implements AuthRepository {
     'email_mismatch' => InvitationAcceptOutcome.emailMismatch,
     'already_staff' => InvitationAcceptOutcome.alreadyStaff,
     'customer_history' => InvitationAcceptOutcome.customerHistory,
-    _ => InvitationAcceptOutcome.failed,
+    _ => InvitationAcceptOutcome.serviceFailure,
   };
+
+  static bool _isNetworkFailure(Object error) {
+    final message = error.toString().toLowerCase();
+    return message.contains('socket') ||
+        message.contains('network') ||
+        message.contains('connection') ||
+        message.contains('timeout') ||
+        message.contains('failed host lookup');
+  }
 
   static bool _isExistingAccount(AuthException error) {
     final message = error.message.toLowerCase();
@@ -225,7 +285,8 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<AdminSession> _loadStaffRecord() async {
     // الدالة التي تنشئها سلسلة الترحيلات وتمنحها للموظف المسجّل.
     final raw = await _supabase.rpc('admin_get_my_staff_record');
-    return AdminSessionModel.fromRpc(raw).toEntity();
+    final displayable = await AdminAvatarLinks.signTree(raw, client: _supabase);
+    return AdminSessionModel.fromRpc(displayable).toEntity();
   }
 
   Future<void> _signOutQuietly() async {

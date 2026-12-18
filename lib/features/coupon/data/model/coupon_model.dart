@@ -1,5 +1,6 @@
 import 'package:new_coffee/core/data/db_values.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 
 /// A coupon backed by `marketing.coupons`.
@@ -156,35 +157,51 @@ class CouponModel {
 
   /// Human-readable rule derived from the numeric fields, in the app language.
   String get discount {
-    final ar = AppLocale.instance.isArabic;
     if (discountType == 'percentage') {
       final percent = discountValue == discountValue.roundToDouble()
           ? discountValue.toInt().toString()
           : discountValue.toString();
-      if (ar) {
-        final capped = maxDiscount == null
-            ? ''
-            : ' حتى ${Formatters.price(maxDiscount!)}';
-        return 'خصم $percent%$capped';
-      }
       final capped = maxDiscount == null
-          ? ''
-          : ' up to ${Formatters.price(maxDiscount!)}';
-      return '$percent% off$capped';
+          ? null
+          : Formatters.price(maxDiscount!);
+      return S.couponPercentOff(percent, capped);
     }
-    return ar
-        ? 'خصم ${Formatters.price(discountValue)}'
-        : '${Formatters.price(discountValue)} off';
+    return S.couponAmountOff(Formatters.price(discountValue));
   }
 
-  double discountFor(double subtotal) {
-    if (subtotal < minOrderAmount) return 0;
-    final amount = discountType == 'percentage'
-        ? subtotal * discountValue / 100
-        : discountValue;
-    final capped = maxDiscount == null ? amount : amount.clamp(0, maxDiscount!);
-    return capped.clamp(0, subtotal).toDouble();
-  }
+  /// The same coupon with its discount rule replaced.
+  ///
+  /// The rule is stored on the row and never recomputed, so this exists for
+  /// tests and for a server answer that restates the offer.
+  CouponModel copyWith({
+    String? discountType,
+    double? discountValue,
+    double? maxDiscount,
+    String? message,
+  }) => CouponModel(
+    id: id,
+    code: code,
+    title: _legacyTitle,
+    description: _legacyDescription,
+    titleAr: titleAr,
+    titleEn: titleEn,
+    descriptionAr: descriptionAr,
+    descriptionEn: descriptionEn,
+    discountType: discountType ?? this.discountType,
+    discountValue: discountValue ?? this.discountValue,
+    maxDiscount: maxDiscount ?? this.maxDiscount,
+    minOrderAmount: minOrderAmount,
+    message: message ?? this.message,
+    usedCount: usedCount,
+    perUserLimit: perUserLimit,
+    usageLimit: usageLimit,
+    totalUsed: totalUsed,
+    appliesTo: appliesTo,
+    scopeCategoryIds: scopeCategoryIds,
+    scopeProductIds: scopeProductIds,
+    scopeNamesAr: scopeNamesAr,
+    scopeNamesEn: scopeNamesEn,
+  );
 
   factory CouponModel.fromDatabase(Map<String, dynamic> json) {
     final map = Db.asMap(json);
@@ -199,15 +216,12 @@ class CouponModel {
       discountValue: Db.asDouble(map['discount_value']),
       maxDiscount: Db.asDoubleOrNull(map['max_discount']),
       minOrderAmount: Db.asDouble(map['min_order_amount']),
-      usedCount: Db.asInt(map['used_count']),
+      // `used_count`/`total_used` are not columns of the `coupons` view - the
+      // customer's counters arrive separately from `coupon_availability` and are
+      // merged by the repository, so the row read here starts at zero.
       perUserLimit: Db.asIntOrNull(map['per_user_limit']),
       usageLimit: Db.asIntOrNull(map['usage_limit']),
-      totalUsed: Db.asInt(map['total_used']),
       appliesTo: Db.text(map['applies_to'], 'all'),
-      scopeCategoryIds: Db.asStringList(map['scope_category_ids']),
-      scopeProductIds: Db.asStringList(map['scope_product_ids']),
-      scopeNamesAr: Db.asStringList(map['scope_names_ar']),
-      scopeNamesEn: Db.asStringList(map['scope_names_en']),
     );
   }
 
@@ -241,28 +255,7 @@ class CouponModel {
     required double subtotal,
     String? message,
   }) => ValidatedCoupon(
-    coupon: CouponModel(
-      id: id,
-      code: code,
-      titleAr: titleAr,
-      titleEn: titleEn,
-      descriptionAr: descriptionAr,
-      descriptionEn: descriptionEn,
-      discountType: discountType,
-      discountValue: discountValue,
-      maxDiscount: maxDiscount,
-      minOrderAmount: minOrderAmount,
-      message: message ?? this.message,
-      usedCount: usedCount,
-      perUserLimit: perUserLimit,
-      usageLimit: usageLimit,
-      totalUsed: totalUsed,
-      appliesTo: appliesTo,
-      scopeCategoryIds: scopeCategoryIds,
-      scopeProductIds: scopeProductIds,
-      scopeNamesAr: scopeNamesAr,
-      scopeNamesEn: scopeNamesEn,
-    ),
+    coupon: copyWith(message: message),
     discount: discount,
     subtotal: subtotal,
   );
@@ -277,12 +270,14 @@ class ValidatedCoupon {
     required this.coupon,
     required this.discount,
     required this.subtotal,
+    this.cartRevision,
     this.lines = const [],
   });
 
   final CouponModel coupon;
   final double discount;
   final double subtotal;
+  final int? cartRevision;
 
   /// Which cart lines the discount came off.
   ///
@@ -307,6 +302,7 @@ class ValidatedCoupon {
         coupon: coupon,
         discount: discount,
         subtotal: subtotal,
+        cartRevision: cartRevision,
         lines: lines,
       );
 }

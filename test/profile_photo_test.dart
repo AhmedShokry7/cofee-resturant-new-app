@@ -7,9 +7,10 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:new_coffee/features/profile/data/models/profile_photo_exception.dart';
+import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/features/profile/data/model/profile_photo_exception.dart';
 import 'package:new_coffee/features/profile/data/repositories/profile_photo_repository.dart';
 import 'package:new_coffee/features/profile/presentation/manager/profile/profile_cubit.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/profile_avatar.dart';
@@ -502,7 +503,7 @@ void main() {
       await tester.pumpWidget(host(const ProfileState(isLoading: false)));
       await tester.pump();
 
-      expect(find.byIcon(Icons.image_not_supported), findsNothing);
+      expect(find.byIcon(AppIcons.imageMissing), findsNothing);
       expect(find.byType(CircleAvatar), findsOneWidget);
     });
 

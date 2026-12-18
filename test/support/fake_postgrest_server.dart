@@ -36,7 +36,8 @@ class FakePostgrestServer {
   final Map<String, String> tokens = <String, String>{};
 
   /// Server-side carts: cart id -> row.
-  final Map<String, Map<String, dynamic>> carts = <String, Map<String, dynamic>>{};
+  final Map<String, Map<String, dynamic>> carts =
+      <String, Map<String, dynamic>>{};
 
   /// Server-side cart lines: cart item id -> row.
   final Map<String, Map<String, dynamic>> cartItems =
@@ -46,7 +47,7 @@ class FakePostgrestServer {
   final Map<String, Map<String, dynamic>> cartItemOptions =
       <String, Map<String, dynamic>>{};
 
-  /// Server-side favourites: "<userId>|<productId>" -> row.
+  /// Server-side favourites: `"<userId>|<productId>"` -> row.
   final Map<String, Map<String, dynamic>> favorites =
       <String, Map<String, dynamic>>{};
 
@@ -94,7 +95,9 @@ class FakePostgrestServer {
     final path = request.uri.path;
     final query = request.uri.queryParameters;
     final body = await utf8.decoder.bind(request).join();
-    requestLog.add('${request.method} $path${request.uri.query.isEmpty ? '' : '?${request.uri.query}'}');
+    requestLog.add(
+      '${request.method} $path${request.uri.query.isEmpty ? '' : '?${request.uri.query}'}',
+    );
 
     if (path.startsWith('/auth/v1/token')) {
       _handleToken(request, body);
@@ -123,12 +126,15 @@ class FakePostgrestServer {
   }
 
   void _handleToken(HttpRequest request, String body) {
-    final payload = jsonDecode(body.isEmpty ? '{}' : body) as Map<String, dynamic>;
+    final payload =
+        jsonDecode(body.isEmpty ? '{}' : body) as Map<String, dynamic>;
     final email = payload['email']?.toString() ?? '';
     final userId = users[email];
     if (userId == null) {
       request.response.statusCode = HttpStatus.unauthorized;
-      request.response.write(jsonEncode({'message': 'invalid login credentials'}));
+      request.response.write(
+        jsonEncode({'message': 'invalid login credentials'}),
+      );
       request.response.close();
       return;
     }
@@ -175,20 +181,20 @@ class FakePostgrestServer {
         return;
       }
       final rows = switch (table) {
-        'carts' => carts.values
-            .where((row) => row['user_id'] == userId)
-            .where((row) => _matches(row, query))
-            .toList(),
-        'cart_items' => cartItems.values
-            .where((row) => _matches(row, query))
-            .toList(),
-        'cart_item_options' => cartItemOptions.values
-            .where((row) => _matches(row, query))
-            .toList(),
-        'customer_favorites' => favorites.values
-            .where((row) => row['user_id'] == userId)
-            .where((row) => _matches(row, query))
-            .toList(),
+        'carts' =>
+          carts.values
+              .where((row) => row['user_id'] == userId)
+              .where((row) => _matches(row, query))
+              .toList(),
+        'cart_items' =>
+          cartItems.values.where((row) => _matches(row, query)).toList(),
+        'cart_item_options' =>
+          cartItemOptions.values.where((row) => _matches(row, query)).toList(),
+        'customer_favorites' =>
+          favorites.values
+              .where((row) => row['user_id'] == userId)
+              .where((row) => _matches(row, query))
+              .toList(),
         _ => <Map<String, dynamic>>[],
       };
       _json(request, rows);
@@ -282,7 +288,8 @@ class FakePostgrestServer {
     String function,
     String body,
   ) async {
-    if (failNextWriteWithStatus != null) {
+    if ((function == 'replace_cart_versioned' || function == 'replace_cart') &&
+        failNextWriteWithStatus != null) {
       final status = failNextWriteWithStatus!;
       failNextWriteWithStatus = null;
       refusedWrites++;
@@ -291,8 +298,51 @@ class FakePostgrestServer {
       await request.response.close();
       return;
     }
-    final params = jsonDecode(body.isEmpty ? '{}' : body) as Map<String, dynamic>;
+    final params =
+        jsonDecode(body.isEmpty ? '{}' : body) as Map<String, dynamic>;
     switch (function) {
+      case 'get_my_cart_snapshot':
+        if (failNextReadWithStatus != null) {
+          final status = failNextReadWithStatus!;
+          failNextReadWithStatus = null;
+          request.response.statusCode = status;
+          request.response.write(jsonEncode({'message': 'read refused'}));
+          await request.response.close();
+          return;
+        }
+        final branch = params['p_branch_id']?.toString() ?? '';
+        _json(request, _cartSnapshot(userId, branch));
+        return;
+      case 'replace_cart_versioned':
+        final branch = params['p_branch_id']?.toString() ?? '';
+        Map<String, dynamic>? cart;
+        for (final row in carts.values) {
+          if (row['user_id'] == userId &&
+              row['branch_id'] == branch &&
+              row['status'] == 'active') {
+            cart = row;
+            break;
+          }
+        }
+        final actualRevision = (cart?['revision'] as int?) ?? 0;
+        final expectedRevision = (params['p_expected_revision'] as num?)
+            ?.toInt();
+        if (expectedRevision != actualRevision) {
+          request.response.statusCode = HttpStatus.conflict;
+          request.response.write(
+            jsonEncode({
+              'code': '40001',
+              'message': 'cart_revision_conflict',
+              'details':
+                  'expected_revision=$expectedRevision actual_revision=$actualRevision',
+            }),
+          );
+          await request.response.close();
+          return;
+        }
+        _replaceCart(userId, params);
+        _json(request, _cartSnapshot(userId, branch));
+        return;
       case 'replace_cart':
         final rows = _replaceCart(userId, params);
         _json(request, rows);
@@ -340,9 +390,7 @@ class FakePostgrestServer {
         .toList();
     for (final itemId in removed) {
       cartItems.remove(itemId);
-      cartItemOptions.removeWhere(
-        (_, row) => row['cart_item_id'] == itemId,
-      );
+      cartItemOptions.removeWhere((_, row) => row['cart_item_id'] == itemId);
     }
 
     var subtotal = 0.0;
@@ -382,12 +430,47 @@ class FakePostgrestServer {
       subtotal += unitPrice * quantity;
       itemCount += quantity;
     }
+    carts[cartId]!['revision'] =
+        ((carts[cartId]!['revision'] as int?) ?? 0) + 1;
 
+    return [
+      {'cart_id': cartId, 'item_count': itemCount, 'subtotal': subtotal},
+    ];
+  }
+
+  List<Map<String, dynamic>> _cartSnapshot(String userId, String branchId) {
+    Map<String, dynamic>? cart;
+    for (final row in carts.values) {
+      if (row['user_id'] == userId &&
+          row['branch_id'] == branchId &&
+          row['status'] == 'active') {
+        cart = row;
+        break;
+      }
+    }
+    final cartId = cart?['id']?.toString();
     return [
       {
         'cart_id': cartId,
-        'item_count': itemCount,
-        'subtotal': subtotal,
+        'revision': (cart?['revision'] as int?) ?? 0,
+        'lines': [
+          for (final row in cartItems.values.where(
+            (line) => line['cart_id'] == cartId,
+          ))
+            {
+              'product_id': row['product_id'],
+              'quantity': row['quantity'],
+              'note': row['note'] ?? '',
+              'unit_price': row['unit_price'],
+              'bundle_id': row['bundle_id'],
+              'option_value_ids': [
+                for (final option in cartItemOptions.values.where(
+                  (option) => option['cart_item_id'] == row['id'],
+                ))
+                  option['option_value_id'],
+              ],
+            },
+        ],
       },
     ];
   }

@@ -1,0 +1,9 @@
+# Design system audit
+
+Status: in progress. Existing shared tokens/theme are authoritative; no competing token set was introduced. DbImage fit behavior and catalog fixed-height skeleton contract were corrected and tested. A stale card-radius expectation was aligned with AppRadius.r18. Analyzer-driven cleanup migrated customer assistant/detail/review/subscription controls to existing shared button components and centralized floating-navigation spacing, radius and shadow values. Catalog compact actions now use AppDimensions.tapTargetPreferred (48dp); the visible button remains unchanged. Project-owned customer analyzer diagnostics are zero; 90 diagnostics remain in vendored Moyasar/design-system catalog tool files. Hardcoded styling and theme consistency across all screens remain unaudited.
+
+
+## Catalog compatibility and fixture follow-up — 13 Dec 2026
+
+The isolated design catalog had deprecated Flutter color-channel access and radio tile grouping. Updated to `Color.toARGB32()` channel extraction and `RadioGroup`; targeted Dart analysis is clean. The catalog route tests also exposed five stale current-side Arabic CTA references. After inspecting the old/current captures and the shared `CustomBtn` state logic, refreshed only those five references and preserved before/after captures. Catalog verification: 27/27 passed. See `TEST_MATRIX.md` and `VISUAL_EVIDENCE.md`.
+The shared-widget previews also had stale screenshots: the stored button reference was a blue palette, while current Ghem & Sohob controls use the green brand palette; field references predated current focus/error treatment. Visual review confirmed the actual controls and states render correctly. Preserved before/after images, refreshed the two screenshots, and added assertions for all eight button states, both destructive controls, and no widget exception. Full catalog package: 29/29 passed.

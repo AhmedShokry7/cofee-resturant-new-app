@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,17 +7,21 @@ import 'package:new_coffee/core/constant/app_constant.dart';
 import 'package:new_coffee/core/navigation/app_routes.dart';
 import 'package:new_coffee/core/services/session_repository.dart';
 import 'package:new_coffee/features/auth/presentation/views/auth_page.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/main/presentation/views/main_page.dart';
 import 'package:new_coffee/features/on_boarding/presentation/views/on_boarding_view.dart';
 import 'package:new_coffee/features/splash/presentation/views/splash_view.dart';
-import 'package:new_coffee/features/welcome/presentation/view/welcome_view.dart';
+import 'package:new_coffee/features/welcome/presentation/views/welcome_view.dart';
+
+import 'support/fake_design_repository.dart';
 
 /// Regression cover for the failures that only showed up in a release build on
 /// a real device:
 ///
-///  * the splash used to stay on screen forever when the location prompt threw
-///    while it was asking for permission, because the handover was sequenced
-///    after that call;
+///  * the splash used to stay on screen forever, because the handover was
+///    sequenced after a location prompt that never came back. The splash owns
+///    the handover alone now, and the prompt belongs to the home shell, which
+///    fires it without waiting (see `location_first_launch_prompt_test.dart`);
 ///  * the onboarding marker used to be written without being confirmed, so a
 ///    customer could meet the onboarding again on the next launch;
 ///  * a missing route value sent a returning customer back to the welcome
@@ -26,19 +30,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('splash handover', () {
-    testWidgets('hands over even when the location prompt cannot run', (
+    testWidgets('hands over to the saved route and nothing else', (
       tester,
     ) async {
-      // Geolocator has no platform implementation in a widget test, so the
-      // permission request fails. The handover must not depend on it.
       await tester.pumpWidget(
-        ScreenUtilInit(
-          designSize: const Size(360, 690),
-          builder: (context, child) => MaterialApp(
+        // شاشات الإقلاع تقرأ طبقتها المنشورة من DesignCubit، والاختبار
+        // يزوّده بمستودع زائف يجيب بلا مستند.
+        BlocProvider<DesignCubit>(
+          create: (context) => DesignCubit(repository: FakeDesignRepository()),
+          child: MaterialApp(
             routes: {
-              SplashView.routeName: (context) => const SplashView(
-                targetRoute: MainPage.routeName,
-              ),
+              SplashView.routeName: (context) =>
+                  const SplashView(targetRoute: MainPage.routeName),
               // A stub for the real home page: the real one needs the whole
               // provider tree, which is irrelevant to the handover.
               MainPage.routeName: (context) =>
@@ -73,8 +76,10 @@ void main() {
       // A new repository stands in for the next launch: the marker has to come
       // from storage, not from anything held in memory.
       expect(await const SessionRepository().hasCompletedOnboarding(), isTrue);
-      expect(await const SessionRepository().currentRoute(),
-          AppConstant.authRoute);
+      expect(
+        await const SessionRepository().currentRoute(),
+        AppConstant.authRoute,
+      );
     });
 
     test('a confirmed write reports failure instead of pretending', () async {
@@ -84,12 +89,25 @@ void main() {
     });
 
     test('signing in also marks the onboarding as done', () async {
-      await const SessionRepository().markAuthenticated();
+      expect(
+        await const SessionRepository().markAuthenticatedConfirmed(),
+        isTrue,
+      );
 
       expect(await const SessionRepository().hasCompletedOnboarding(), isTrue);
       expect(
         await const SessionRepository().currentRoute(),
         AppConstant.homeRoute,
+      );
+    });
+
+    test('signing out sends the next launch back to the auth screen', () async {
+      await const SessionRepository().markAuthenticatedConfirmed();
+
+      expect(await const SessionRepository().markSignedOutConfirmed(), isTrue);
+      expect(
+        await const SessionRepository().currentRoute(),
+        AppConstant.authRoute,
       );
     });
   });
@@ -111,10 +129,7 @@ void main() {
     });
 
     test('a missing route still skips the onboarding for a returning user', () {
-      expect(
-        AppRoutes.initialRouteName(null),
-        WelcomePage.routeName,
-      );
+      expect(AppRoutes.initialRouteName(null), WelcomePage.routeName);
       expect(
         AppRoutes.initialRouteName(null, onboardingDone: true),
         AuthPage.routeName,

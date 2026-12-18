@@ -1,6 +1,7 @@
 import 'package:new_coffee/features/assistant/data/assistant_actions.dart';
 import 'package:new_coffee/features/assistant/data/assistant_catalog.dart';
 import 'package:new_coffee/features/assistant/data/assistant_composer.dart';
+import 'package:new_coffee/features/assistant/data/assistant_draft_flow.dart';
 import 'package:new_coffee/features/assistant/data/assistant_greetings.dart';
 import 'package:new_coffee/features/assistant/data/assistant_intents.dart';
 import 'package:new_coffee/features/assistant/data/assistant_language.dart';
@@ -15,7 +16,6 @@ import 'package:new_coffee/features/home/data/greeting.dart';
 import 'package:new_coffee/features/assistant/data/assistant_snapshot.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 
-
 import 'package:new_coffee/shared/utils/formatters.dart';
 
 /// One synonym hit: [start]..[end] in normalized text, [kind] 0 = product
@@ -27,9 +27,8 @@ class AssistantAnswer {
     required this.text,
     this.sourceId,
     this.topic = 'general',
-    this.quickReplies = const [],
     this.products = const [],
-    this.navigateRoute,
+    this.destination,
     this.navigateLabel,
     this.actions = const [],
   });
@@ -37,22 +36,17 @@ class AssistantAnswer {
   final String text;
   final String? sourceId;
   final String topic;
-  final List<String> quickReplies;
   final List<ProductModel> products;
-  final String? navigateRoute;
+  final AssistantDestination? destination;
   final String? navigateLabel;
 
-  /// Tool calls for the UI layer to execute (e.g. add items to the cart).
+  /// Tool calls the cubit executes once the customer authorised them (e.g. add
+  /// items to the cart). An action with no [CartAction.approvedBy] is a proposal
+  /// only and is never executed.
   final List<CartAction> actions;
 }
 
 class AssistantEngine {
-  static const List<String> defaultQuickReplies = [
-    'Suggest a drink',
-    'Track my order',
-    'Any coupons?',
-  ];
-
   static AssistantAnswer answer(
     String query, {
     required AssistantSnapshot snapshot,
@@ -62,19 +56,20 @@ class AssistantEngine {
     Set<String> cartProductIds = const {},
     bool isReturning = false,
     String? firstName,
-  }) =>
-      AssistantSnapshot.run(
-        snapshot,
-        () => _answer(
-          query,
-          memory: memory,
-          now: now,
-          favoriteIds: favoriteIds,
-          cartProductIds: cartProductIds,
-          isReturning: isReturning,
-          firstName: firstName,
-        ),
-      );
+    AssistantIntent? deviceIntent,
+  }) => AssistantSnapshot.run(
+    snapshot,
+    () => _answer(
+      query,
+      memory: memory,
+      now: now,
+      favoriteIds: favoriteIds,
+      cartProductIds: cartProductIds,
+      isReturning: isReturning,
+      firstName: firstName,
+      deviceIntent: deviceIntent,
+    ),
+  );
 
   static AssistantAnswer _answer(
     String query, {
@@ -84,6 +79,7 @@ class AssistantEngine {
     Set<String> cartProductIds = const {},
     bool isReturning = false,
     String? firstName,
+    AssistantIntent? deviceIntent,
   }) {
     // Corrections first: "مش عايز لاتيه" rejects Latte before anything else.
     final negatedIds = _negatedProductIds(query);
@@ -93,13 +89,7 @@ class AssistantEngine {
     // LLM-style accommodation: answer in the user's own language and
     // remember it for the next greeting. Falls back to the app language
     // when the message carries no detectable script (adaptive to customer).
-    final hasArabicScript = prefersArabic(query);
-    final hasLatinScript = RegExp(r'[A-Za-z]').hasMatch(query);
-    final arabic = hasArabicScript
-        ? true
-        : hasLatinScript
-            ? false
-            : AppLocale.instance.isArabic;
+    final arabic = arabicReplyFor(query);
     memory.replyArabic = arabic;
     var leadPrefix = '';
     if (negatedIds.isNotEmpty) {
@@ -109,8 +99,8 @@ class AssistantEngine {
           .join(', ');
       leadPrefix = arabic
           ? (names.isEmpty
-                ? 'تمام — مش ده. تحب تجرب إيه بدلها؟ '
-                : 'تمام — بلاش $names. تحب تجرب إيه بدلها؟ ')
+                ? 'تمام — مو هذا. تحب نستبدلها بإيش؟ '
+                : 'تمام — بلاش $names. تحب نستبدلها بإيش؟ ')
           : (names.isEmpty
                 ? 'Got it — not that one. How about these instead? '
                 : 'Got it — no $names. How about these instead? ');
@@ -121,30 +111,35 @@ class AssistantEngine {
       final wanted = _expandAll(query, tokenize(query).toSet()).wanted;
       if (wanted.isEmpty) {
         final normalized = normalizeText(query);
-        final cold = normalized.contains('ساقع') ||
+        final cold =
+            normalized.contains('ساقع') ||
             normalized.contains('بارد') ||
             normalized.contains('متلج') ||
             normalized.contains('مثلج') ||
             normalized.contains('ثلج') ||
             normalized.contains('cold') ||
             normalized.contains('iced');
-        final hot = normalized.contains('سخن') ||
+        final hot =
+            normalized.contains('سخن') ||
             normalized.contains('دافي') ||
             normalized.contains('حار') ||
             normalized.contains('hot');
         if (cold || hot) {
           final last = memory.draft.items.last;
-          final lastProduct =
-              AssistantSnapshot.current.productById(last.productId);
+          final lastProduct = AssistantSnapshot.current.productById(
+            last.productId,
+          );
           if (lastProduct != null) {
             final lastName = AssistantSnapshot.canonicalName(lastProduct);
             final base = normalizeText(lastName).replaceAll('iced', '').trim();
             for (final product in AssistantSnapshot.current.products) {
               final candidate = AssistantSnapshot.canonicalName(product);
-              final candidateCold = normalizeText(candidate).contains('iced') ||
+              final candidateCold =
+                  normalizeText(candidate).contains('iced') ||
                   normalizeText(candidate).contains('cold');
-              final candidateBase =
-                  normalizeText(candidate).replaceAll('iced', '').trim();
+              final candidateBase = normalizeText(candidate)
+                  .replaceAll('iced', '')
+                  .trim();
               final match = cold
                   ? (candidateCold && candidateBase == base)
                   : (!candidateCold && candidateBase == base);
@@ -158,7 +153,7 @@ class AssistantEngine {
                     sugar: last.sugar,
                   ),
                 );
-                return _draftTotal(memory, arabic: arabic);
+                return AssistantDraftFlow.draftTotal(memory, arabic: arabic);
               }
             }
           }
@@ -167,13 +162,13 @@ class AssistantEngine {
         final newSugar = OrderVariants.sugarFromQuery(query);
         if (newSize != null || newSugar != null) {
           memory.draft.updateLast(size: newSize, sugar: newSugar);
-          return _draftTotal(memory, arabic: arabic);
+          return AssistantDraftFlow.draftTotal(memory, arabic: arabic);
         }
       }
     }
     // Draft follow-ups shortcut intent detection (price / clarification).
-    if (memory.draft.items.isNotEmpty && _asksPrice(query)) {
-      return _draftTotal(memory, arabic: arabic);
+    if (memory.draft.items.isNotEmpty && asksPrice(query)) {
+      return AssistantDraftFlow.draftTotal(memory, arabic: arabic);
     }
     // The subject of the conversation. A follow-up rarely names it: "كام
     // سعره؟" after a suggestion means the thing that was just suggested, and
@@ -215,10 +210,18 @@ class AssistantEngine {
     // "Do you have anything with nuts?" - the shop's ingredients are known
     // exactly, so "we have none" is a fact the local engine can give. Letting
     // the language model answer it would be a guess.
-    final missingIngredient = _missingIngredientAnswer(query, memory, arabic: arabic);
+    final missingIngredient = _missingIngredientAnswer(
+      query,
+      memory,
+      arabic: arabic,
+    );
     if (missingIngredient != null) return missingIngredient;
     if (memory.pendingQuestion == 'order_clarify') {
-      final resolved = _resolveClarify(query, memory: memory, arabic: arabic);
+      final resolved = AssistantDraftFlow.resolveClarify(
+        query,
+        memory: memory,
+        arabic: arabic,
+      );
       if (resolved != null) return resolved;
     }
     var intent = detectIntent(
@@ -227,8 +230,7 @@ class AssistantEngine {
       lastTopic: memory.lastTopic,
     );
     if (negatedIds.isNotEmpty &&
-        (intent == AssistantIntent.deny ||
-            intent == AssistantIntent.unknown)) {
+        (intent == AssistantIntent.deny || intent == AssistantIntent.unknown)) {
       intent = AssistantIntent.suggestDrink;
     }
     // "وكمان هو؟" continues the conversation about what is on screen. Without
@@ -238,6 +240,16 @@ class AssistantEngine {
         contextProducts.isNotEmpty &&
         isFollowUpMessage(query)) {
       intent = AssistantIntent.suggestDrink;
+    }
+    // The subject the reading layer found wins over the keyword scorer, because
+    // the scorer reads a tie as a drink suggestion and answers "دي ترشيحاتي"
+    // when the customer asked where their order is. It is suppressed while a
+    // draft is in progress: there the sentence is a refinement of the previous
+    // turn, not a fresh subject, and the draft flow above owns the answer.
+    final drafting =
+        memory.draft.items.isNotEmpty || memory.pendingQuestion != null;
+    if (deviceIntent != null && !drafting && negatedIds.isEmpty) {
+      intent = deviceIntent;
     }
     return respond(
       intent,
@@ -269,34 +281,23 @@ class AssistantEngine {
     Set<String> negatedIds = const {},
     bool arabic = false,
   }) {
-    final replies = arabic
-        ? AssistantComposer.quickRepliesAr
-        : defaultQuickReplies;
     switch (intent) {
       case AssistantIntent.greeting:
         memory.pendingQuestion = null;
         return AssistantAnswer(
-          text: arabic
-              ? AssistantGreetings.chatGreetingAr(
-                  isReturning: isReturning || memory.totalChats > 0,
-                  firstName: firstName,
-                  now: now,
-                )
-              : AssistantGreetings.chatGreeting(
-                  isReturning: isReturning || memory.totalChats > 0,
-                  firstName: firstName,
-                  now: now,
-                ),
+          text: AssistantGreetings.replyToGreeting(
+            query: query,
+            arabic: arabic,
+            isReturning: isReturning || memory.totalChats > 0,
+            firstName: firstName,
+            now: now,
+          ),
           topic: 'greeting',
-          quickReplies: replies,
         );
       case AssistantIntent.thanks:
         return AssistantAnswer(
-          text: arabic
-              ? 'العفو! تحب حاجة تانية — ترشيح مشروب، حالة طلبك، ولا أحدث العروض؟'
-              : 'You are most welcome! Anything else — a drink idea, your order status, or our latest offers?',
+          text: arabic ? 'العفو.' : 'You are most welcome.',
           topic: 'thanks',
-          quickReplies: replies,
         );
       case AssistantIntent.suggestDrink:
         return _suggest(
@@ -324,69 +325,89 @@ class AssistantEngine {
         memory.pendingQuestion = null;
         return AssistantAnswer(
           text: arabic
-              ? 'في عروض شغالة دلوقتي. افتح صفحة العروض وانسخ الكود واستخدمه عند الدفع.'
+              ? 'في عروض شغالة الحين. افتح صفحة العروض وانسخ الكود واستخدمه عند الدفع.'
               : 'We have active coupons right now. Open the Coupon page to copy a code and apply it at checkout.',
           topic: 'faq',
           sourceId: 'faq-coupon',
-          quickReplies: arabic
-              ? const ['فين الاوردر؟', 'رشحلي مشروب']
-              : const ['Track my order', 'Suggest a drink'],
-          navigateRoute: 'couponRoute',
+          destination: AssistantDestination.coupons,
           navigateLabel: arabic ? 'العروض' : 'Open Coupons',
+        );
+      case AssistantIntent.memory:
+        // The customer asks to see, or take back, what was kept about them.
+        // The answer opens the review screen rather than deleting in the chat:
+        // emptying a memory table is not something a keyword match should do.
+        memory.pendingQuestion = null;
+        return AssistantAnswer(
+          text: arabic
+              ? 'كل اللي أعرفه عنك موجود في صفحة الذاكرة. من هناك تشوف كل سطر وتحذفه، أو تحذف الكل.'
+              : 'Everything I keep about you is on the Memory page. There you can read each item and delete it, or delete all of it.',
+          topic: 'memory',
+          destination: AssistantDestination.memory,
+          navigateLabel: arabic ? 'الذاكرة' : 'Open Memory',
         );
       case AssistantIntent.botIdentity:
         return AssistantAnswer(
           text: AssistantComposer.pick(
-            arabic
-                ? AssistantComposer.identityAr
-                : AssistantComposer.identity,
+            arabic ? AssistantComposer.identityAr : AssistantComposer.identity,
             memory.totalChats,
           ),
           topic: 'identity',
-          quickReplies: replies,
         );
       case AssistantIntent.farewell:
         return AssistantAnswer(
           text: AssistantComposer.pick(
-            arabic
-                ? AssistantComposer.farewellAr
-                : AssistantComposer.farewell,
+            arabic ? AssistantComposer.farewellAr : AssistantComposer.farewell,
             memory.totalChats,
           ),
           topic: 'farewell',
-          quickReplies: replies,
         );
       case AssistantIntent.affirm:
         if (memory.pendingQuestion == 'order_confirm') {
-          return _executeConfirm(memory, arabic: arabic);
+          return AssistantDraftFlow.executeConfirm(memory, arabic: arabic);
         }
-        return _affirm(memory, arabic: arabic);
+        return AssistantDraftFlow.affirm(memory, arabic: arabic);
       case AssistantIntent.deny:
         if (memory.pendingQuestion == 'order_confirm') {
-          return _cancelDraft(memory, arabic: arabic);
+          return AssistantDraftFlow.cancelDraft(memory, arabic: arabic);
         }
         if (memory.pendingQuestion == 'order_payment') {
-          return _cancelDraft(memory, arabic: arabic, keptInCart: true);
+          return AssistantDraftFlow.cancelDraft(
+            memory,
+            arabic: arabic,
+            keptInCart: true,
+          );
         }
         if (memory.pendingQuestion == 'order_clarify') {
           // Drops the unclear dessert; confirms whatever is already known.
           memory.pendingDessertSize = null;
           if (memory.draft.items.isNotEmpty) {
-            return _confirmDraftMessage(memory, arabic: arabic);
+            return AssistantDraftFlow.confirmDraftMessage(
+              memory,
+              arabic: arabic,
+            );
           }
-          return _cancelDraft(memory, arabic: arabic);
+          return AssistantDraftFlow.cancelDraft(memory, arabic: arabic);
         }
-        return _deny(memory, arabic: arabic);
+        return AssistantDraftFlow.deny(memory, arabic: arabic);
       case AssistantIntent.placeOrder:
-        return _takeOrder(query, memory: memory, now: now, arabic: arabic);
+        return AssistantDraftFlow.takeOrder(
+          query,
+          memory: memory,
+          now: now,
+          arabic: arabic,
+        );
       case AssistantIntent.addToCart:
-        return _addDirect(query, memory: memory, arabic: arabic);
+        return AssistantDraftFlow.addDirect(
+          query,
+          memory: memory,
+          arabic: arabic,
+        );
       case AssistantIntent.cancelOrder:
-        return _cancelDraft(memory, arabic: arabic);
+        return AssistantDraftFlow.cancelDraft(memory, arabic: arabic);
       case AssistantIntent.payNow:
-        return _payChoice(memory, arabic: arabic, now: true);
+        return AssistantDraftFlow.payChoice(memory, arabic: arabic, now: true);
       case AssistantIntent.payCash:
-        return _payChoice(memory, arabic: arabic, now: false);
+        return AssistantDraftFlow.payChoice(memory, arabic: arabic, now: false);
       case AssistantIntent.complaint:
         return _complaint(
           query,
@@ -398,7 +419,9 @@ class AssistantEngine {
         );
       case AssistantIntent.selectOrdinal:
         final picked = _pickOrdinal(query, memory);
-        if (picked != null) return _selectAnswer(picked, memory, arabic: arabic);
+        if (picked != null) {
+          return _selectAnswer(picked, memory, arabic: arabic);
+        }
         return _suggest(
           query,
           memory: memory,
@@ -421,7 +444,7 @@ class AssistantEngine {
 
   static String? _productNameOf(String id) {
     for (final product in AssistantSnapshot.current.products) {
-      if (product.id == id) return product.name;
+      if (product.id == id) return AssistantSnapshot.canonicalName(product);
     }
     return null;
   }
@@ -459,6 +482,7 @@ class AssistantEngine {
         index = normalized.indexOf(norm, index + 1);
       }
     }
+
     for (final product in AssistantSnapshot.current.products) {
       final canonical = AssistantSnapshot.canonicalName(product);
       addMention(canonical, product.id);
@@ -531,73 +555,88 @@ class AssistantEngine {
         historyBoost[key] = (historyBoost[key] ?? 0) + 0.4;
       }
     }
-    final scored = AssistantSnapshot.current.products
-        .where(
-          // Dismissed products stay out — unless explicitly requested
-          // again (and not re-rejected in this same message).
-          (product) =>
-              !memory.dismissedIds.contains(product.id) ||
-              (wantedProducts.contains(
-                    AssistantSnapshot.canonicalName(product),
-                  ) &&
-                  !negatedIds.contains(product.id)),
-        )
-        .map((product) {
-      final canonicalName = AssistantSnapshot.canonicalName(product);
-      final categoryKey = AssistantSnapshot.categoryKey(product);
-      var score = 1.0;
-      score += AssistantSnapshot.categoryScore(memory.categoryScores, product) * 0.6;
-      score += (memory.productScores[product.id] ?? 0) * 0.5;
-      score += historyBoost[categoryKey] ?? 0;
-      if (expanded.categories.contains(categoryKey)) score += 2;
-      // Ingredient overlap: "the one with chocolate" finds Mocha.
-      if (ingredientHits.isNotEmpty) {
-        final row = AssistantCatalog.current.knowledgeOfProduct(product);
-        if (row != null) {
-          var matched = 0;
-          for (final ingredient in ingredientHits) {
-            if (row.ingredients.contains(ingredient)) matched++;
-          }
-          score += matched * 1.5;
-        }
-      }
-      if (favoriteIds.contains(product.id)) score += 0.5;
-      if (wantedProducts.contains(canonicalName)) score += 3;
-      if (isDaytime(now) &&
-          (categoryKey == 'hot-coffee' || categoryKey == 'tea')) {
-        score += 0.4;
-      }
-      if (!isDaytime(now) && categoryKey == 'cold-coffee') score += 0.3;
-      if (tokens.contains('hot') &&
-          (categoryKey == 'hot-coffee' || categoryKey == 'tea')) {
-        score += 1;
-      }
-      if (tokens.contains('cold') &&
-          (categoryKey == 'cold-coffee' ||
-              categoryKey == 'milkshakes' ||
-              categoryKey == 'soft-drinks')) {
-        score += 1;
-      }
-      if (tokens.contains('strong')) {
-        if (canonicalName == 'Espresso' || canonicalName == 'Americano') {
-          score += 1.5;
-        }
-      }
-      if (tokens.contains('sweet') || tokens.contains('chocolate')) {
-        if (canonicalName == 'Mocha' || categoryKey == 'desserts') {
-          score += 1.5;
-        }
-      }
-      if (tokens.contains('cheap') || tokens.contains('light')) {
-        score += (60 - product.price) / 60;
-      }
-      if (product.hasDiscount) score += 0.3;
-      for (final token in tokens) {
-        if (normalizeText(canonicalName).contains(token)) score += 1;
-        if (normalizeText(product.category).contains(token)) score += 1.5;
-      }
-      return MapEntry(product, score);
-    }).toList()..sort((a, b) => b.value.compareTo(a.value));
+    final scored =
+        AssistantSnapshot.current.products
+            .where(
+              // Dismissed products stay out — unless explicitly requested
+              // again (and not re-rejected in this same message).
+              (product) =>
+                  !memory.dismissedIds.contains(product.id) ||
+                  (wantedProducts.contains(
+                        AssistantSnapshot.canonicalName(product),
+                      ) &&
+                      !negatedIds.contains(product.id)),
+            )
+            .map((product) {
+              final canonicalName = AssistantSnapshot.canonicalName(product);
+              final categoryKey = AssistantSnapshot.categoryKey(product);
+              var score = 1.0;
+              score +=
+                  AssistantSnapshot.categoryScore(
+                    memory.categoryScores,
+                    product,
+                  ) *
+                  0.6;
+              score += (memory.productScores[product.id] ?? 0) * 0.5;
+              score += historyBoost[categoryKey] ?? 0;
+              if (expanded.categories.contains(categoryKey)) score += 2;
+              // Ingredient overlap: "the one with chocolate" finds Mocha.
+              if (ingredientHits.isNotEmpty) {
+                final row = AssistantCatalog.current.knowledgeOfProduct(
+                  product,
+                );
+                if (row != null) {
+                  var matched = 0;
+                  for (final ingredient in ingredientHits) {
+                    if (row.ingredients.contains(ingredient)) matched++;
+                  }
+                  score += matched * 1.5;
+                }
+              }
+              if (favoriteIds.contains(product.id)) score += 0.5;
+              if (wantedProducts.contains(canonicalName)) score += 3;
+              if (isDaytime(now) &&
+                  (categoryKey == 'hot-coffee' || categoryKey == 'tea')) {
+                score += 0.4;
+              }
+              if (!isDaytime(now) && categoryKey == 'cold-coffee') score += 0.3;
+              if (tokens.contains('hot') &&
+                  (categoryKey == 'hot-coffee' || categoryKey == 'tea')) {
+                score += 1;
+              }
+              if (tokens.contains('cold') &&
+                  (categoryKey == 'cold-coffee' ||
+                      categoryKey == 'milkshakes' ||
+                      categoryKey == 'soft-drinks')) {
+                score += 1;
+              }
+              if (tokens.contains('strong')) {
+                if (canonicalName == 'Espresso' ||
+                    canonicalName == 'Americano') {
+                  score += 1.5;
+                }
+              }
+              if (tokens.contains('sweet') || tokens.contains('chocolate')) {
+                if (canonicalName == 'Mocha' || categoryKey == 'desserts') {
+                  score += 1.5;
+                }
+              }
+              if (tokens.contains('cheap') || tokens.contains('light')) {
+                score += (60 - product.price) / 60;
+              }
+              if (product.hasDiscount) score += 0.3;
+              for (final token in tokens) {
+                if (normalizeText(canonicalName).contains(token)) {
+                  score += 1;
+                }
+                if (normalizeText(product.category).contains(token)) {
+                  score += 1.5;
+                }
+              }
+              return MapEntry(product, score);
+            })
+            .toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
 
     final picks = <ProductModel>[];
     for (final entry in scored) {
@@ -618,10 +657,13 @@ class AssistantEngine {
       }
     }
 
-    final names = picks.map((product) => product.name).join(', ');
+    final names = picks.map(AssistantSnapshot.canonicalName).join(', ');
     var text = AssistantComposer.suggestText(
       names: names,
-      preferenceCategory: memory.topCategory(),
+      preferenceCategory: _categoryNameForReply(
+        memory.topCategory(),
+        arabic: arabic,
+      ),
       seed: memory.totalChats,
       leadPrefix: leadPrefix,
       arabic: arabic,
@@ -630,8 +672,8 @@ class AssistantEngine {
     final allPicks = [...picks, ?pairing];
     if (pairing != null) {
       text += arabic
-          ? ' ماشي مع اللي في السلة عندك: ${pairing.name}.'
-          : ' It pairs well with what is in your cart: ${pairing.name}.';
+          ? ' يناسب اللي في السلة عندك: ${AssistantSnapshot.canonicalName(pairing)}.'
+          : ' It pairs well with what is in your cart: ${AssistantSnapshot.canonicalName(pairing)}.';
     }
     if (!_hasConstraints(tokens, wantedProducts, memory) &&
         ingredientHits.isEmpty) {
@@ -649,10 +691,29 @@ class AssistantEngine {
       topic: 'suggest',
       sourceId: 'suggest',
       products: allPicks,
-      quickReplies: arabic
-          ? AssistantComposer.suggestRepliesAr
-          : const ['Something stronger', 'Something sweet', 'Any coupons?'],
     );
+  }
+
+  static String? _categoryNameForReply(
+    String? category, {
+    required bool arabic,
+  }) {
+    if (!arabic || category == null) return category;
+    final normalized = normalizeText(category.replaceAll('-', ' '));
+    return switch (normalized) {
+      'coffee' || 'hot coffee' => 'قهوة',
+      'cold coffee' => 'قهوة باردة',
+      'hot drinks' => 'مشروبات ساخنة',
+      'cold drinks' => 'مشروبات باردة',
+      'tea' => 'شاي',
+      'dessert' || 'desserts' => 'حلويات',
+      'snack' || 'snacks' => 'سناكس',
+      'bakery' => 'مخبوزات',
+      'donut' || 'donuts' => 'دونات',
+      'milkshake' || 'milkshakes' => 'ميلك شيك',
+      'beverage' || 'beverages' || 'drinks' => 'مشروبات',
+      _ => prefersArabic(category) ? category : 'مشروبات',
+    };
   }
 
   /// True when the request carries any explicit constraint (taste, product)
@@ -666,19 +727,33 @@ class AssistantEngine {
   ) {
     if (wantedProducts.isNotEmpty) return true;
     const signals = {
-      'sweet', 'strong', 'cheap', 'light', 'hot', 'cold', 'chocolate',
+      'sweet',
+      'strong',
+      'cheap',
+      'light',
+      'hot',
+      'cold',
+      'chocolate',
     };
     if (tokens.intersection(signals).isNotEmpty) return true;
     if (memory.preferenceSummary() != null) return true;
     // Generic words ("a drink", "coffee") are not constraints.
     const generic = {
-      'drink', 'drinks', 'coffee', 'menu', 'beverage',
-      'مشروب', 'مشروبات', 'قهوه',
+      'drink',
+      'drinks',
+      'coffee',
+      'menu',
+      'beverage',
+      'مشروب',
+      'مشروبات',
+      'قهوه',
     };
     for (final token in tokens) {
       if (token.length < 3 || generic.contains(token)) continue;
       for (final product in AssistantSnapshot.current.products) {
         if (normalizeText(product.name).contains(token) ||
+            normalizeText(AssistantSnapshot.canonicalName(product))
+                .contains(token) ||
             normalizeText(product.category).contains(token)) {
           return true;
         }
@@ -700,37 +775,59 @@ class AssistantEngine {
   /// The knowledge base holds facts and the intents handle actions. "عايز
   /// اطلب لاتيه كبير" is an order, not a question about lattes, so the
   /// knowledge base must stay out of it.
-  static bool _isActionRequest(String query) {
-    final normalized = normalizeText(query);
-    const markers = [
-      'اطلب', 'اعمل', 'اعملي', 'عايز', 'عاوز', 'حط', 'ضيف', 'زود',
-      'الغي', 'كنسل', 'امسح', 'ادفع', 'هات', 'جيب', 'عطني', 'نطلب',
-      'محتاج', 'ابغى', 'ابي', 'بدي', 'ودي', 'عايزك', 'بنطلبه',
-    ];
-    for (final marker in markers) {
-      if (_containsWord(normalized, normalizeText(marker))) return true;
-    }
-    return false;
+  static bool isActionRequest(String query) =>
+      mentionsWord(query, AssistantPhrases.actionWords);
+
+  /// The script the answer is written in — the same rule the engine uses
+  /// internally, exposed so the understanding layer replies in the language
+  /// the customer used too, instead of guessing again from a second copy.
+  static bool arabicReplyFor(String query) {
+    if (prefersArabic(query)) return true;
+    if (RegExp(r'[A-Za-z]').hasMatch(query)) return false;
+    return AppLocale.instance.isArabic;
   }
+
+  /// The article the shop wrote down that answers this sentence, with the
+  /// score it matched at, or null when nothing clears the floor.
+  ///
+  /// One rule, shared by the engine and by [AssistantUnderstanding]: a fact
+  /// has to clear [factFloor], and an action verb has to clear the higher
+  /// [factFloorForAction], because "عايز اطلب لاتيه كبير" shares words with the
+  /// latte article but is an order, not a question about lattes.
+  static ({KnowledgeArticle article, double score})? factMatch(
+    String query,
+    AssistantMemory memory, {
+    bool arabic = false,
+  }) {
+    final ranked = rankArticles(query, memory, limit: 1, arabic: arabic);
+    if (ranked.isEmpty) return null;
+    final (article, score) = ranked.first;
+    if (score < factFloor) return null;
+    if (isActionRequest(query) && score < factFloorForAction) return null;
+    return (article: article, score: score);
+  }
+
+  /// True when the shop wrote this sentence's answer down.
+  static bool knowsFact(
+    String query,
+    AssistantMemory memory, {
+    bool arabic = false,
+  }) => factMatch(query, memory, arabic: arabic) != null;
+
+  static const double factFloor = 3;
+  static const double factFloorForAction = 5;
 
   static AssistantAnswer? _knowledgeAnswer(
     String query,
     AssistantMemory memory, {
     required bool arabic,
   }) {
-    final ranked = rankArticles(query, memory, limit: 1, arabic: arabic);
-    if (ranked.isEmpty) return null;
-    if (ranked.first.$2 < 3) return null;
-    // An action belongs to the intents, not to the facts.
-    if (_isActionRequest(query) && ranked.first.$2 < 5) return null;
-    final best = ranked.first.$1;
+    final match = factMatch(query, memory, arabic: arabic);
+    if (match == null) return null;
     return AssistantAnswer(
-      text: best.bodyFor(arabic: arabic),
-      topic: best.topic,
-      sourceId: best.id,
-      quickReplies: arabic
-          ? AssistantComposer.quickRepliesAr
-          : const ['Suggest a drink', 'Track my order', 'Any coupons?'],
+      text: match.article.bodyFor(arabic: arabic),
+      topic: match.article.topic,
+      sourceId: match.article.id,
     );
   }
 
@@ -747,41 +844,20 @@ class AssistantEngine {
     required bool arabic,
     required Set<String> cartProductIds,
   }) {
-    final normalized = normalizeText(query);
-    final mentionsCart = [
-      'السلة',
-      'سلتي',
-      'السلة',
-      'cart',
-      'basket',
-    ].any((word) => _containsWord(normalized, normalizeText(word)));
+    final mentionsCart = mentionsWord(query, AssistantPhrases.cartWords);
     if (!mentionsCart) return null;
 
-    final isRemoval = [
-      'شيل',
-      'امسح',
-      'احذف',
-      'انقص',
-      'remove',
-      'delete',
-    ].any((word) => _containsWord(normalized, normalizeText(word)));
-
-    if (isRemoval) {
-      return _removeFromCart(query, memory, arabic: arabic, cartProductIds: cartProductIds);
+    if (mentionsWord(query, AssistantPhrases.cartRemovalWords)) {
+      return _removeFromCart(
+        query,
+        memory,
+        arabic: arabic,
+        cartProductIds: cartProductIds,
+      );
     }
 
-    final asksEmpty = [
-      'فاضي',
-      'فاضية',
-      'فاضيه',
-      'empty',
-    ].any((word) => _containsWord(normalized, normalizeText(word)));
-    final asksCount = [
-      'كام',
-      'كمان كام',
-      'how many',
-      'number',
-    ].any((word) => _containsWord(normalized, normalizeText(word)));
+    final asksEmpty = mentionsWord(query, AssistantPhrases.cartEmptyWords);
+    final asksCount = mentionsWord(query, AssistantPhrases.cartCountWords);
     if (!asksEmpty && !asksCount) return null;
 
     return _cartStatus(arabic: arabic, cartProductIds: cartProductIds);
@@ -794,20 +870,15 @@ class AssistantEngine {
   }) {
     if (cartProductIds.isEmpty) {
       return AssistantAnswer(
-        text: arabic
-            ? 'السلة فاضية دلوقتي. تحب أديك ترشيح؟'
-            : 'Your cart is empty right now. Shall I suggest something?',
+        text: arabic ? 'السلة فاضية الحين.' : 'Your cart is empty right now.',
         topic: 'cart',
         sourceId: 'cart-empty',
-        quickReplies: arabic
-            ? const ['رشحلي مشروب', 'حاجه تانية']
-            : const ['Suggest a drink', 'Something else'],
       );
     }
     final names = <String>[];
     for (final id in cartProductIds) {
       final product = _productById(id);
-      if (product != null) names.add(product.name);
+      if (product != null) names.add(AssistantSnapshot.canonicalName(product));
     }
     final items = names.isEmpty ? cartProductIds.length : names.length;
     return AssistantAnswer(
@@ -816,9 +887,6 @@ class AssistantEngine {
           : 'Your cart has $items ${items == 1 ? 'item' : 'items'}${names.isEmpty ? '' : ': ${names.join(', ')}'}.',
       topic: 'cart',
       sourceId: 'cart-status',
-      quickReplies: arabic
-          ? const ['عايز اطلب', 'حاجه تانية']
-          : const ['I want to order', 'Something else'],
     );
   }
 
@@ -846,50 +914,45 @@ class AssistantEngine {
       if (inCart.isEmpty) {
         return AssistantAnswer(
           text: arabic
-              ? 'السلة فاضية دلوقتي، مفيش حاجة أشيلها.'
+              ? 'السلة فاضية الحين، ما فيه شي أشيله.'
               : 'Your cart is empty right now, there is nothing to remove.',
           topic: 'cart',
           sourceId: 'cart-empty',
-          quickReplies: arabic
-              ? const ['رشحلي مشروب', 'حاجه تانية']
-              : const ['Suggest a drink', 'Something else'],
         );
       }
       return AssistantAnswer(
         text: arabic
-            ? 'أشيل إيه بالظبط؟ في السلة: ${inCart.map((p) => p.name).join('، ')}.'
-            : 'Which one exactly? In the cart: ${inCart.map((p) => p.name).join(', ')}.',
+            ? 'أشيل ايش بالضبط؟ في السلة: ${inCart.map(AssistantSnapshot.canonicalName).join('، ')}.'
+            : 'Which one exactly? In the cart: ${inCart.map(AssistantSnapshot.canonicalName).join(', ')}.',
         topic: 'cart',
         sourceId: 'cart-clarify',
         products: inCart.take(3).toList(),
-        quickReplies: inCart
-            .take(3)
-            .map((product) => product.name)
-            .toList(),
       );
     }
     if (!cartProductIds.contains(target.id)) {
       return AssistantAnswer(
         text: arabic
-            ? '${target.name} مش في السلة دلوقتي.'
-            : '${target.name} is not in your cart right now.',
+            ? '${AssistantSnapshot.canonicalName(target)} مو في السلة الحين.'
+            : '${AssistantSnapshot.canonicalName(target)} is not in your cart right now.',
         topic: 'cart',
         sourceId: 'cart-missing',
-        quickReplies: arabic
-            ? const ['السلة فيها ايه؟', 'حاجه تانية']
-            : const ["What's in my cart?", 'Something else'],
       );
     }
     return AssistantAnswer(
       text: arabic
-          ? 'شلت ${target.name} من السلة.'
-          : 'Removed ${target.name} from your cart.',
+          ? 'شلت ${AssistantSnapshot.canonicalName(target)} من السلة.'
+          : 'Removed ${AssistantSnapshot.canonicalName(target)} from your cart.',
       topic: 'cart',
       sourceId: 'cart-removed',
-      actions: [CartAction(productId: target.id, remove: true)],
-      quickReplies: arabic
-          ? const ['السلة فيها ايه؟', 'حاجه تانية']
-          : const ["What's in my cart?", 'Something else'],
+      actions: [
+        // Naming the product to take out of the cart is itself the explicit
+        // instruction, so the removal is authorised by that command.
+        CartAction(
+          productId: target.id,
+          remove: true,
+          approvedBy: 'explicit_command',
+        ),
+      ],
     );
   }
 
@@ -911,14 +974,11 @@ class AssistantEngine {
     memory.pendingQuestion = null;
     return AssistantAnswer(
       text: arabic
-          ? 'قصدك ${product.name}؟ هو دا؟'
-          : 'Do you mean ${product.name}? Is this the one?',
+          ? 'تقصد ${AssistantSnapshot.canonicalName(product)}؟ هذا هو؟'
+          : 'Do you mean ${AssistantSnapshot.canonicalName(product)}? Is this the one?',
       topic: 'suggest',
       sourceId: 'ingredient-match',
       products: [product],
-      quickReplies: arabic
-          ? const ['أيوه هو دا', 'لا مش هو']
-          : const ['Yes, this one', 'Not this one'],
     );
   }
 
@@ -926,6 +986,18 @@ class AssistantEngine {
   ///
   /// Returns null when the ingredient is on the menu, or when the question is
   /// not about an ingredient at all.
+  /// True when the sentence names an ingredient that nothing on the menu has.
+  ///
+  /// "مفيش حاجة عندنا فيها مكسرات" is a fact the shop knows exactly, and it is
+  /// the fact an allergy question turns on — the language model may only guess
+  /// at it. Naming an ingredient that the menu does carry is a different case:
+  /// that is a search or an order, and the answer comes from the menu itself.
+  static bool statesMissingIngredient(String query) {
+    final hits = AssistantCatalog.current.detectIngredients(query);
+    if (hits.isEmpty) return false;
+    return AssistantCatalog.current.matchByIngredients(hits).isEmpty;
+  }
+
   static AssistantAnswer? _missingIngredientAnswer(
     String query,
     AssistantMemory memory, {
@@ -955,31 +1027,21 @@ class AssistantEngine {
         .where((product) => !memory.dismissedIds.contains(product.id))
         .take(3)
         .toList();
-    final names = alternatives.map((product) => product.name).join('، ');
+    final names = alternatives.map(AssistantSnapshot.canonicalName).join('، ');
     final label = IngredientLexicon.label(ingredient, arabic: arabic);
     return AssistantAnswer(
       text: arabic
-          ? 'مفيش حاجة عندنا فيها $label. بس عندنا $names.'
+          ? 'ما عندنا شي فيه $label. بس عندنا $names.'
           : 'We do not have anything with $label. But we do have $names.',
       topic: 'suggest',
       sourceId: 'ingredient-none',
       products: alternatives,
-      quickReplies: arabic
-          ? const ['رشحلي مشروب', 'حاجه تانية']
-          : const ['Suggest a drink', 'Something else'],
     );
   }
 
   /// True for "which one has X" style asks (اللي فيه / the one with).
-  static bool _isDescriptiveAsk(String query) {
-    final normalized = normalizeText(query);
-    return normalized.contains('لي فيه') ||
-        normalized.contains('لي فيها') ||
-        normalized.contains('الي فيه') ||
-        normalized.contains('الي فيها') ||
-        normalized.contains('the one with') ||
-        normalized.contains('which one has');
-  }
+  static bool _isDescriptiveAsk(String query) =>
+      mentionsFragment(query, AssistantPhrases.descriptiveAskWords);
 
   /// "Completes" the cart: coffee in cart -> dessert pairing and vice versa.
   static ProductModel? _pairing(
@@ -995,11 +1057,14 @@ class AssistantEngine {
         .toSet();
     if (cartCats.isEmpty) return null;
     const drinks = {
-      'hot-coffee', 'cold-coffee', 'tea', 'milkshakes', 'soft-drinks',
+      'hot-coffee',
+      'cold-coffee',
+      'tea',
+      'milkshakes',
+      'soft-drinks',
     };
     const foods = {'desserts', 'snacks', 'bakery', 'donuts'};
-    final pickCats =
-        picks.map(AssistantSnapshot.categoryKey).toSet();
+    final pickCats = picks.map(AssistantSnapshot.categoryKey).toSet();
     String? target;
     if (cartCats.intersection(drinks).isNotEmpty &&
         pickCats.intersection(foods).isEmpty) {
@@ -1029,8 +1094,10 @@ class AssistantEngine {
   }) {
     final normalized = normalizeText(query);
     final priceTalk =
-        normalized.contains('غال') || normalized.contains('cheap') ||
-        normalized.contains('expensive') || normalized.contains('price');
+        normalized.contains('غال') ||
+        normalized.contains('cheap') ||
+        normalized.contains('expensive') ||
+        normalized.contains('price');
     return _suggest(
       priceTalk ? '$query cheap' : query,
       memory: memory,
@@ -1040,8 +1107,8 @@ class AssistantEngine {
       arabic: arabic,
       leadPrefix: arabic
           ? (priceTalk
-                ? 'معلش — تعالى ندور على حاجة حنينة على الجيب. '
-                : 'متزعلش — تعالى نلاقيلك حاجة أحسن. ')
+                ? 'عادي — خلنا نلقى شي حلو على مزاجك وعلى الميزانية. '
+                : 'متزعلش — خلنا نلقى لك شي أحسن. ')
           : (priceTalk
                 ? "Sorry about that — let's find something easier on the wallet. "
                 : "Sorry to hear that — let's find you something better. "),
@@ -1083,14 +1150,11 @@ class AssistantEngine {
     memory.pendingQuestion = null;
     return AssistantAnswer(
       text: arabic
-          ? 'اختيار موفق — ${product.name}! دوس على الكارت عشان تفتحه.'
-          : 'Excellent choice — ${product.name}! Tap the card to open it.',
+          ? 'اختيار موفق — ${AssistantSnapshot.canonicalName(product)}! اضغط على الكارت لفتحه.'
+          : 'Excellent choice — ${AssistantSnapshot.canonicalName(product)}! Tap the card to open it.',
       topic: 'suggest',
       sourceId: 'suggest-select',
       products: [product],
-      quickReplies: arabic
-          ? const ['فين الاوردر؟', 'حاجة تانية']
-          : const ['Track my order', 'Something else', 'Any coupons?'],
     );
   }
 
@@ -1121,7 +1185,6 @@ class AssistantEngine {
         topic: 'suggest',
         sourceId: 'suggest-usual',
         products: fallback.products,
-        quickReplies: fallback.quickReplies,
       );
     }
     return AssistantAnswer(
@@ -1132,14 +1195,11 @@ class AssistantEngine {
               : AssistantComposer.usualFound,
           memory.totalChats,
         ),
-        {'product': usual.name},
+        {'product': AssistantSnapshot.canonicalName(usual)},
       ),
       topic: 'suggest',
       sourceId: 'suggest-usual',
       products: [usual],
-      quickReplies: arabic
-          ? const ['أيوه', 'حاجة تانية', 'فين الاوردر؟']
-          : const ['Yes please', 'Something else', 'Track my order'],
     );
   }
 
@@ -1154,6 +1214,7 @@ class AssistantEngine {
       }
       return null;
     }
+
     bool available(String id) => !memory.dismissedIds.contains(id);
     final topId = memory.topProductId();
     if (topId != null && available(topId)) {
@@ -1181,65 +1242,15 @@ class AssistantEngine {
     return null;
   }
 
-  /// "Yes / اه / تمام" — continues whatever the bot just offered.
-  static AssistantAnswer _affirm(AssistantMemory memory, {bool arabic = false}) {
-    if (memory.lastTopic == 'suggest') {
-      return AssistantAnswer(
-        text: AssistantComposer.pick(
-          arabic
-              ? AssistantComposer.affirmSuggestAr
-              : AssistantComposer.affirmSuggest,
-          memory.totalChats,
-        ),
-        topic: 'affirm',
-        quickReplies: arabic
-            ? AssistantComposer.suggestRepliesAr
-            : const ['Something stronger', 'Something sweet', 'Yes please'],
-      );
-    }
-    return AssistantAnswer(
-      text: AssistantComposer.pick(
-        arabic
-            ? AssistantComposer.affirmGeneralAr
-            : AssistantComposer.affirmGeneral,
-        memory.totalChats,
-      ),
-      topic: 'affirm',
-      quickReplies: arabic
-          ? AssistantComposer.quickRepliesAr
-          : defaultQuickReplies,
-    );
-  }
-
-  /// "No / لا / بلاش" — backs off gracefully and asks for a direction.
-  static AssistantAnswer _deny(AssistantMemory memory, {bool arabic = false}) {
-    if (memory.lastTopic == 'suggest') {
-      return AssistantAnswer(
-        text: arabic
-            ? AssistantComposer.pick(
-                AssistantComposer.denySuggestAr,
-                memory.totalChats,
-              )
-            : 'No problem at all — tell me the mood and I will re-pick: strong, sweet, cold, or cheap?',
-        topic: 'deny',
-        quickReplies: arabic
-            ? AssistantComposer.suggestRepliesAr
-            : const ['Something stronger', 'Something sweet', 'Something else'],
-      );
-    }
-    return AssistantAnswer(
-      text: AssistantComposer.pick(
-        arabic
-            ? AssistantComposer.denyGeneralAr
-            : AssistantComposer.denyGeneral,
-        memory.totalChats,
-      ),
-      topic: 'deny',
-      quickReplies: arabic
-          ? AssistantComposer.quickRepliesAr
-          : defaultQuickReplies,
-    );
-  }
+  /// The menu items and menu categories a sentence actually names.
+  ///
+  /// This is the difference between a question the app can answer from live
+  /// data and one it cannot: "عايز لاتيه من غير سكر" names a real product, so
+  /// the order can be drafted; "ابغى قهوة تركية" names nothing on the menu, and
+  /// answering it from the menu would be a guess.
+  static ({Set<String> wanted, Set<String> categories}) mentionedProducts(
+    String query,
+  ) => _expandAll(query, tokenize(query).toSet());
 
   /// Maps dialect taste words + product names onto the canonical English
   /// tokens the scorer understands (حلو -> sweet, لاتيه -> Latte...).
@@ -1265,9 +1276,12 @@ class AssistantEngine {
       var index = normalized.indexOf(synonym);
       while (index >= 0) {
         if (_isWholeWord(normalized, index, synonym.length)) {
-          spans.add(
-            (start: index, end: index + synonym.length, kind: kind, value: value),
-          );
+          spans.add((
+            start: index,
+            end: index + synonym.length,
+            kind: kind,
+            value: value,
+          ));
         }
         index = normalized.indexOf(synonym, index + 1);
       }
@@ -1321,8 +1335,9 @@ class AssistantEngine {
     // not match any exact span still resolves to the closest menu name.
     for (final token in tokens) {
       if (token.length < 4) continue;
-      final candidates = AssistantSnapshot.current.products
-          .map(AssistantSnapshot.canonicalName);
+      final candidates = AssistantSnapshot.current.products.map(
+        AssistantSnapshot.canonicalName,
+      );
       final match = closestMatch(token, candidates);
       if (match != null) wanted.add(match);
     }
@@ -1334,7 +1349,7 @@ class AssistantEngine {
   /// The customer's own order, the cart and the prices change; an answer
   /// about them must never be remembered and served to the next customer.
   static bool isPerishableQuestion(String query) {
-    if (_asksPrice(query)) return true;
+    if (asksPrice(query)) return true;
     final intent = detectIntent(query);
     return const {
       AssistantIntent.orderStatus,
@@ -1356,20 +1371,17 @@ class AssistantEngine {
 
   static AssistantAnswer _orderStatus({bool arabic = false}) {
     final orders = AssistantSnapshot.current.orders;
-    final active =
-        orders.where((order) => order.status.name == 'active').toList();
-    final delivered =
-        orders.where((order) => order.status.name == 'completed').toList();
+    final active = orders
+        .where((order) => order.status.name == 'active')
+        .toList();
+    final delivered = orders
+        .where((order) => order.status.name == 'completed')
+        .toList();
     if (active.isEmpty && delivered.isEmpty) {
       return AssistantAnswer(
-        text: arabic
-            ? 'لسه معندكش طلبات. قولي نفسك في إيه وأنا أرشحلك حاجة!'
-            : 'You have no orders yet. Tell me what you feel like and I will suggest something!',
+        text: arabic ? 'ما عندك طلبات بعد.' : 'You have no orders yet.',
         topic: 'orders',
         sourceId: 'orders-empty',
-        quickReplies: arabic
-            ? const ['رشحلي مشروب', 'في عروض؟']
-            : const ['Suggest a drink', 'Any coupons?'],
       );
     }
     final lines = [
@@ -1392,23 +1404,36 @@ class AssistantEngine {
           : '${lines.join(' ')} Open My Orders for live tracking.',
       topic: 'orders',
       sourceId: 'orders-status',
-      quickReplies: arabic
-          ? const ['رشحلي مشروب', 'في عروض؟']
-          : const ['Suggest a drink', 'Any coupons?'],
-      navigateRoute: 'ordersRoute',
+      destination: AssistantDestination.orders,
       navigateLabel: arabic ? 'طلباتي' : 'My Orders',
     );
   }
 
   // ==================== Conversational ordering ====================
 
-  static bool _asksPrice(String query) {
+  /// True when the sentence asks what something costs.
+  ///
+  /// Public because the answer is not only for pricing: whether a price is
+  /// being asked about a named menu item is what lets the assistant answer
+  /// from live data instead of handing the question to the language model.
+  static bool asksPrice(String query) {
     final normalized = normalizeText(query);
     // Short markers need whole-word match ("كم" lives inside "كمان").
     if (normalized.split(' ').contains('كم')) return true;
     const markers = [
-      'بكام', 'بكم', 'سعر', 'اسعار', 'how much', 'total', 'الحساب',
-      'فاتوره', 'التوتال', 'يكلف', 'هيكلف', 'price', 'cost',
+      'بكام',
+      'بكم',
+      'سعر',
+      'اسعار',
+      'how much',
+      'total',
+      'الحساب',
+      'فاتوره',
+      'التوتال',
+      'يكلف',
+      'هيكلف',
+      'price',
+      'cost',
     ];
     for (final marker in markers) {
       if (normalized.contains(normalizeText(marker))) return true;
@@ -1424,8 +1449,17 @@ class AssistantEngine {
   static bool _mentionsCoupons(String query) {
     final normalized = normalizeText(query);
     const markers = [
-      'عروض', 'عرض', 'كوبون', 'كوبونات', 'خصم', 'تخفيض', 'برومو',
-      'discount', 'offer', 'promo', 'coupon',
+      'عروض',
+      'عرض',
+      'كوبون',
+      'كوبونات',
+      'خصم',
+      'تخفيض',
+      'برومو',
+      'discount',
+      'offer',
+      'promo',
+      'coupon',
     ];
     for (final marker in markers) {
       if (normalized.contains(normalizeText(marker))) return true;
@@ -1461,9 +1495,26 @@ class AssistantEngine {
   static bool _asksAboutOptions(String query) {
     final normalized = normalizeText(query);
     const markers = [
-      'سكر', 'حجم', 'مقاس', 'كبير', 'صغير', 'وسط', 'اضافه', 'اضافات',
-      'حليب', 'ثلج', 'مركز', 'sugar', 'size', 'large', 'small', 'medium',
-      'extra', 'shot', 'cream', 'ice',
+      'سكر',
+      'حجم',
+      'مقاس',
+      'كبير',
+      'صغير',
+      'وسط',
+      'اضافه',
+      'اضافات',
+      'حليب',
+      'ثلج',
+      'مركز',
+      'sugar',
+      'size',
+      'large',
+      'small',
+      'medium',
+      'extra',
+      'shot',
+      'cream',
+      'ice',
     ];
     for (final marker in markers) {
       if (normalized.contains(normalizeText(marker))) return true;
@@ -1479,10 +1530,30 @@ class AssistantEngine {
     final normalized = normalizeText(query);
     const byGroup = <String, List<String>>{
       'sugar': ['سكر', 'sugar', 'حلو', 'sweet'],
-      'size': ['حجم', 'مقاس', 'كبير', 'صغير', 'وسط', 'size', 'large', 'small', 'medium'],
+      'size': [
+        'حجم',
+        'مقاس',
+        'كبير',
+        'صغير',
+        'وسط',
+        'size',
+        'large',
+        'small',
+        'medium',
+      ],
       'extras': [
-        'اضافه', 'اضافات', 'شيبس', 'حليب', 'ثلج', 'كرميه', 'عسل',
-        'extra', 'shot', 'cream', 'ice', 'syrup',
+        'اضافه',
+        'اضافات',
+        'شيبس',
+        'حليب',
+        'ثلج',
+        'كرميه',
+        'عسل',
+        'extra',
+        'shot',
+        'cream',
+        'ice',
+        'syrup',
       ],
     };
     for (final entry in byGroup.entries) {
@@ -1528,14 +1599,11 @@ class AssistantEngine {
     if (lines.isEmpty) return null;
     return AssistantAnswer(
       text: arabic
-          ? '${product.name} متاح بـ ${lines.join('، و')}.'
-          : '${product.name} comes with ${lines.join(', and ')}.',
+          ? '${AssistantSnapshot.canonicalName(product)} متاح بـ ${lines.join('، و')}.'
+          : '${AssistantSnapshot.canonicalName(product)} comes with ${lines.join(', and ')}.',
       topic: 'options',
       sourceId: 'options-context',
       products: [product],
-      quickReplies: arabic
-          ? const ['عايز اضيفه', 'حاجه تانية']
-          : const ['Add it', 'Something else'],
     );
   }
 
@@ -1551,9 +1619,16 @@ class AssistantEngine {
     if (context.isEmpty) return null;
     final normalized = normalizeText(query);
     const markers = [
-      'هو ده اللي رشحته', 'ده اللي رشحته', 'هو اللي رشحته', 'ده اللي قترحته',
-      'هو اللي قترحته', 'اللي رشحته', 'اللي قترحته', 'رشحته ده',
-      'is that what you suggested', 'did you suggest',
+      'هو ده اللي رشحته',
+      'ده اللي رشحته',
+      'هو اللي رشحته',
+      'ده اللي قترحته',
+      'هو اللي قترحته',
+      'اللي رشحته',
+      'اللي قترحته',
+      'رشحته ده',
+      'is that what you suggested',
+      'did you suggest',
     ];
     var asks = false;
     for (final marker in markers) {
@@ -1563,17 +1638,14 @@ class AssistantEngine {
       }
     }
     if (!asks) return null;
-    final names = context.map((product) => product.name).join('، ');
+    final names = context.map(AssistantSnapshot.canonicalName).join('، ');
     return AssistantAnswer(
       text: arabic
-          ? 'أيوه، دي اللي رشحتها ليك: $names. عايز اضيف واحدة منهم للسلة؟'
-          : 'Yes, those are the ones I suggested: $names. Shall I add one to your cart?',
+          ? 'ايه، هذي اللي رشحتها لك: $names.'
+          : 'Yes, those are the ones I suggested: $names.',
       topic: 'suggest',
       sourceId: 'suggest-confirm',
       products: context.take(3).toList(),
-      quickReplies: arabic
-          ? const ['ايوه ضيفها', 'حاجه تانية']
-          : const ['Yes, add it', 'Something else'],
     );
   }
 
@@ -1586,7 +1658,7 @@ class AssistantEngine {
     required bool arabic,
     List<ProductModel> context = const [],
   }) {
-    if (!_asksPrice(query)) return null;
+    if (!asksPrice(query)) return null;
     // A question about discounts is a coupon question, not a price one.
     if (_mentionsCoupons(query)) return null;
     final tokens = tokenize(query).toSet();
@@ -1613,8 +1685,8 @@ class AssistantEngine {
       products.add(product);
       lines.add(
         arabic
-            ? '${product.name} بـ ${Formatters.price(product.price)}'
-            : '${product.name} is ${Formatters.price(product.price)}',
+            ? '${AssistantSnapshot.canonicalName(product)} بـ ${Formatters.price(product.price)}'
+            : '${AssistantSnapshot.canonicalName(product)} is ${Formatters.price(product.price)}',
       );
     }
     return AssistantAnswer(
@@ -1624,362 +1696,6 @@ class AssistantEngine {
       topic: 'prices',
       sourceId: 'price-inquiry',
       products: products,
-      quickReplies: arabic
-          ? const ['عايز اطلب', 'ضيف للسلة']
-          : const ['I want to order', 'Add to cart'],
-    );
-  }
-
-  static AssistantAnswer _draftTotal(
-    AssistantMemory memory, {
-    required bool arabic,
-  }) {
-    final summary = memory.draft.describe(arabic: arabic);
-    final total = Formatters.price(memory.draft.total());
-    return AssistantAnswer(
-      text: arabic
-          ? 'الاوردر بتاعك: $summary. الإجمالي $total.'
-          : 'Your order so far: $summary. Total $total.',
-      topic: 'order',
-      sourceId: 'order-total',
-      products: _draftProducts(memory),
-      quickReplies: memory.pendingQuestion == 'order_confirm'
-          ? (arabic
-                ? const ['أكد الاوردر', 'الغي']
-                : const ['Confirm order', 'Cancel'])
-          : (arabic
-                ? AssistantComposer.quickRepliesAr
-                : defaultQuickReplies),
-    );
-  }
-
-  static List<ProductModel> _draftProducts(AssistantMemory memory) {
-    final menu = AssistantSnapshot.current.products;
-    final products = <ProductModel>[];
-    for (final item in memory.draft.items) {
-      for (final product in menu) {
-        if (product.id == item.productId &&
-            !products.any((p) => p.id == product.id)) {
-          products.add(product);
-        }
-      }
-    }
-    return products;
-  }
-
-  static List<ProductModel> _dessertOptions() {
-    const sweetCats = {'desserts', 'snacks', 'bakery', 'donuts'};
-    return AssistantSnapshot.current.products
-        .where(
-          (product) =>
-              sweetCats.contains(AssistantSnapshot.categoryKey(product)),
-        )
-        .take(3)
-        .toList();
-  }
-
-  /// "اعملي اوردر لاتيه كبير..." → parses, merges into the draft and asks
-  /// for confirmation (or asks which dessert when unclear).
-  static AssistantAnswer _takeOrder(
-    String query, {
-    required AssistantMemory memory,
-    required DateTime now,
-    required bool arabic,
-  }) {
-    final parsed = parseOrderMessage(query);
-    for (final item in parsed.items) {
-      memory.draft.add(item);
-    }
-    if (parsed.items.isEmpty && !parsed.unclearDessert) {
-      return AssistantAnswer(
-        text: arabic
-            ? 'عيني! عايز تطلب إيه بالظبط؟ قولي مثلا "2 لاتيه كبير".'
-            : 'With pleasure! What exactly would you like? Say e.g. "2 large lattes".',
-        topic: 'order',
-        sourceId: 'order-empty',
-        quickReplies: arabic
-            ? const ['لاتيه كبير', 'كابتشينو', 'تشيز كيك']
-            : const ['Large latte', 'Cappuccino', 'Cheesecake'],
-      );
-    }
-    if (parsed.unclearDessert) {
-      memory.pendingQuestion = 'order_clarify';
-      memory.pendingDessertSize = parsed.unclearSize;
-      final known = memory.draft.items.isNotEmpty
-          ? (arabic
-                ? 'ضفت ${memory.draft.describe(arabic: arabic)}. '
-                : 'Added ${memory.draft.describe(arabic: arabic)}. ')
-          : '';
-      final options = _dessertOptions()
-          .map((product) => product.name)
-          .join('، ');
-      return AssistantAnswer(
-        text: arabic
-            ? '$knownالحلو نوع إيه بالظبط؟ عندنا $options.'
-            : '${known}Which dessert exactly? We have $options.',
-        topic: 'order',
-        sourceId: 'order-clarify',
-        products: _draftProducts(memory),
-        quickReplies: _dessertOptions()
-            .map((product) => product.name)
-            .toList(),
-      );
-    }
-    return _confirmDraftMessage(memory, arabic: arabic);
-  }
-
-  /// Resolves the dessert clarification ("تشيز كيك" after "وطبق حلو").
-  /// Returns null when the reply names nothing (the bot asks again).
-  static AssistantAnswer? _resolveClarify(
-    String query, {
-    required AssistantMemory memory,
-    required bool arabic,
-  }) {
-    final parsed = parseOrderMessage(query);
-    if (parsed.items.isEmpty && !parsed.unclearDessert) return null;
-    for (final item in parsed.items) {
-      memory.draft.add(
-        OrderDraftItem(
-          productId: item.productId,
-          quantity: item.quantity,
-          size: item.size ?? memory.pendingDessertSize,
-          sugar: item.sugar,
-        ),
-      );
-    }
-    memory.pendingDessertSize = null;
-    if (memory.draft.items.isEmpty) {
-      final options = _dessertOptions()
-          .map((product) => product.name)
-          .join('، ');
-      return AssistantAnswer(
-        text: arabic
-            ? 'محددتش — تحب $options؟'
-            : 'Pick one for me — $options?',
-        topic: 'order',
-        sourceId: 'order-clarify',
-        quickReplies: _dessertOptions()
-            .map((product) => product.name)
-            .toList(),
-      );
-    }
-    if (parsed.unclearDessert) {
-      memory.pendingQuestion = 'order_clarify';
-      return _takeOrderClarifyAgain(memory, arabic: arabic);
-    }
-    return _confirmDraftMessage(memory, arabic: arabic);
-  }
-
-  static AssistantAnswer _takeOrderClarifyAgain(
-    AssistantMemory memory, {
-    required bool arabic,
-  }) {
-    final options = _dessertOptions().map((p) => p.name).join('، ');
-    return AssistantAnswer(
-      text: arabic
-          ? 'ضفت ${memory.draft.describe(arabic: arabic)}. والحلو نوع إيه؟ عندنا $options.'
-          : 'Added ${memory.draft.describe(arabic: arabic)}. And which dessert? We have $options.',
-      topic: 'order',
-      sourceId: 'order-clarify',
-      products: _draftProducts(memory),
-      quickReplies: _dessertOptions().map((p) => p.name).toList(),
-    );
-  }
-
-  static AssistantAnswer _confirmDraftMessage(
-    AssistantMemory memory, {
-    required bool arabic,
-  }) {
-    memory.pendingQuestion = 'order_confirm';
-    final summary = memory.draft.describe(arabic: arabic);
-    final total = Formatters.price(memory.draft.total());
-    return AssistantAnswer(
-      text: arabic
-          ? 'تمام! الاوردر بتاعك: $summary. الإجمالي $total. أكد؟'
-          : 'Got it! Your order: $summary. Total $total. Confirm?',
-      topic: 'order',
-      sourceId: 'order-confirm',
-      products: _draftProducts(memory),
-      quickReplies: arabic
-          ? const ['أكد الاوردر', 'الغي']
-          : const ['Confirm order', 'Cancel'],
-    );
-  }
-
-  /// "ايوه" on a confirmation → fills the real cart, then asks how to pay.
-  static AssistantAnswer _executeConfirm(
-    AssistantMemory memory, {
-    required bool arabic,
-  }) {
-    if (memory.draft.items.isEmpty) {
-      memory.pendingQuestion = null;
-      return AssistantAnswer(
-        text: arabic
-            ? 'مفيش حاجة في الاوردر حالياً. قولي عايز تطلب إيه.'
-            : 'Your order is empty right now. Tell me what to add.',
-        topic: 'order',
-        sourceId: 'order-empty-confirm',
-        quickReplies: arabic
-            ? const ['عايز اطلب', 'رشحلي مشروب']
-            : const ['I want to order', 'Suggest a drink'],
-      );
-    }
-    final actions = memory.draft.items
-        .map(
-          (item) => AssistantSnapshot.current.cartActionFor(
-            item,
-            arabic: arabic,
-          ),
-        )
-        .toList();
-    final summary = memory.draft.describe(arabic: arabic);
-    final products = _draftProducts(memory);
-    memory.draft = OrderDraft();
-    memory.pendingQuestion = 'order_payment';
-    memory.pendingDessertSize = null;
-    return AssistantAnswer(
-      text: arabic
-          ? 'تمام! حطيت طلبك في السلة: $summary. تحب تدفع دلوقتي ولا عند الاستلام؟'
-          : 'Done! Added to your cart: $summary. Pay now or on delivery?',
-      topic: 'order',
-      sourceId: 'order-confirmed',
-      products: products,
-      quickReplies: arabic
-          ? const ['ادفع دلوقتي', 'عند الاستلام']
-          : const ['Pay now', 'Cash on delivery'],
-      actions: actions,
-    );
-  }
-
-  /// "ضيف لاتيه للسلة" → immediate cart action, no confirmation round-trip.
-  static AssistantAnswer _addDirect(
-    String query, {
-    required AssistantMemory memory,
-    required bool arabic,
-  }) {
-    final parsed = parseOrderMessage(query);
-    if (parsed.items.isEmpty) {
-      return AssistantAnswer(
-        text: arabic
-            ? 'أضيف إيه للسلة؟ قولي اسم المشروب أو الحلو.'
-            : 'What should I add to the cart? Name the drink or dessert.',
-        topic: 'order',
-        sourceId: 'order-add-empty',
-        quickReplies: arabic
-            ? const ['لاتيه', 'كابتشينو', 'تشيز كيك']
-            : const ['Latte', 'Cappuccino', 'Cheesecake'],
-      );
-    }
-    final names = <String>[];
-    final products = <ProductModel>[];
-    final actions = <CartAction>[];
-    for (final item in parsed.items) {
-      for (final product in AssistantSnapshot.current.products) {
-        if (product.id == item.productId) {
-          final note =
-              AssistantSnapshot.current.variantNoteFor(item, arabic: arabic);
-          names.add(
-            '${item.quantity}x ${product.name}${note.isEmpty ? '' : ' ($note)'}',
-          );
-          products.add(product);
-          actions.add(
-            AssistantSnapshot.current.cartActionFor(item, arabic: arabic),
-          );
-        }
-      }
-    }
-    return AssistantAnswer(
-      text: arabic
-          ? 'ضفت للسلة: ${names.join(' + ')}.'
-          : 'Added to your cart: ${names.join(' + ')}.',
-      topic: 'order',
-      sourceId: 'order-added',
-      products: products,
-      quickReplies: arabic
-          ? const ['عايز اطلب حاجة تانية', 'عايز ادفع']
-          : const ['Order more', 'Checkout'],
-      actions: actions,
-    );
-  }
-
-  static AssistantAnswer _cancelDraft(
-    AssistantMemory memory, {
-    required bool arabic,
-    bool keptInCart = false,
-  }) {
-    final hadDraft = memory.draft.items.isNotEmpty;
-    memory.draft = OrderDraft();
-    memory.pendingQuestion = null;
-    memory.pendingDessertSize = null;
-    if (!hadDraft && !keptInCart) {
-      return AssistantAnswer(
-        text: arabic
-            ? 'مفيش اوردر شغال حالياً.'
-            : 'There is no active order right now.',
-        topic: 'order',
-        sourceId: 'order-cancel-empty',
-        quickReplies: arabic
-            ? AssistantComposer.quickRepliesAr
-            : defaultQuickReplies,
-      );
-    }
-    return AssistantAnswer(
-      text: arabic
-          ? (keptInCart
-                ? 'تمام، طلبك محفوظ في السلة. وقت ما تحب تكمل قولي.'
-                : 'تمام، لغيت الاوردر بتاعك.')
-          : (keptInCart
-                ? 'Done, your order is kept in the cart. Tell me when to continue.'
-                : 'Done, your order is cancelled.'),
-      topic: 'order',
-      sourceId: 'order-cancelled',
-      quickReplies: arabic
-          ? AssistantComposer.quickRepliesAr
-          : defaultQuickReplies,
-    );
-  }
-
-  /// Pays for the confirmed order: opens real checkout, hinting the method.
-  static AssistantAnswer _payChoice(
-    AssistantMemory memory, {
-    required bool arabic,
-    required bool now,
-  }) {
-    final actions = <CartAction>[];
-    var prefix = '';
-    if (memory.draft.items.isNotEmpty) {
-      // Skipped confirmation: confirm silently, then pay.
-      for (final item in memory.draft.items) {
-        actions.add(
-          AssistantSnapshot.current.cartActionFor(item, arabic: arabic),
-        );
-      }
-      prefix = arabic ? 'ضفت طلبك للسلة. ' : 'Added your order to the cart. ';
-      memory.draft = OrderDraft();
-    }
-    memory.pendingQuestion = null;
-    memory.pendingDessertSize = null;
-    if (now) {
-      return AssistantAnswer(
-        text: arabic
-            ? '$prefixتمام، افتح الدفع واختار البطاقة المناسبة.'
-            : '${prefix}Opening payment — pick your card there.',
-        topic: 'order',
-        sourceId: 'order-pay-now',
-        navigateRoute: 'checkoutRoute',
-        navigateLabel: arabic ? 'ادفع دلوقتي' : 'Pay now',
-        actions: actions,
-      );
-    }
-    return AssistantAnswer(
-      text: arabic
-          ? '$prefixتمام، افتح الدفع واختار (عند الاستلام).'
-          : '${prefix}Opening checkout — choose On Delivery there.',
-      topic: 'order',
-      sourceId: 'order-pay-cash',
-      navigateRoute: 'checkoutRoute',
-      navigateLabel: arabic ? 'إتمام الاوردر' : 'Checkout',
-      actions: actions,
     );
   }
 
@@ -2007,7 +1723,7 @@ class AssistantEngine {
           // A phrase is as specific as the whole question, and customers
           // inflect the verbs ("بتاخد" is "ياخد" with a prefix), so a phrase
           // is matched anywhere in the text.
-          if (normalizedQuery.contains(normalized)) score += 2;
+          if (normalizedQuery.contains(normalized)) score += 3;
           continue;
         }
         // A single word only counts on a word boundary: "لاتي" is not inside
@@ -2075,10 +1791,20 @@ class AssistantEngine {
       }
       // The shop carries nothing with that ingredient. Saying so is honest and
       // local; letting the language model guess would be neither.
-      return _noSuchIngredientAnswer(ingredientHits.first, memory, arabic: arabic);
+      return _noSuchIngredientAnswer(
+        ingredientHits.first,
+        memory,
+        arabic: arabic,
+      );
     }
     const tasteTokens = {
-      'sweet', 'strong', 'cheap', 'light', 'hot', 'cold', 'chocolate',
+      'sweet',
+      'strong',
+      'cheap',
+      'light',
+      'hot',
+      'cold',
+      'chocolate',
     };
     if (tokens.intersection(tasteTokens).isNotEmpty) {
       return _suggest(
@@ -2111,9 +1837,6 @@ class AssistantEngine {
         text: best.bodyFor(arabic: arabic),
         topic: best.topic,
         sourceId: best.id,
-        quickReplies: arabic
-            ? AssistantComposer.quickRepliesAr
-            : const ['Suggest a drink', 'Track my order', 'Any coupons?'],
       );
     }
 
@@ -2123,9 +1846,6 @@ class AssistantEngine {
         memory.totalChats,
       ),
       topic: 'fallback',
-      quickReplies: arabic
-          ? AssistantComposer.quickRepliesAr
-          : defaultQuickReplies,
     );
   }
 }

@@ -1,0 +1,49 @@
+// Copyright 2018-2024 the Deno authors. All rights reserved. MIT license.
+// This module is browser compatible.
+
+/** A library of assertion functions.
+ * If the assertion is false an `AssertionError` will be thrown which will
+ * result in pretty-printed diff of failing assertion.
+ *
+ * This module is browser compatible, but do not rely on good formatting of
+ * values for AssertionError messages in browsers.
+ *
+ * ```ts
+ * import { assert } from "https://deno.land/std@$STD_VERSION/assert/assert.ts";
+ *
+ * assert("I am truthy"); // Doesn't throw
+ * assert(false); // Throws `AssertionError`
+ * ```
+ *
+ * @module
+ */
+
+export * from "./assert_almost_equals.ts";
+export * from "./assert_array_includes.ts";
+export * from "./assert_equals.ts";
+export * from "./assert_exists.ts";
+export * from "./assert_false.ts";
+export * from "./assert_greater_or_equal.ts";
+export * from "./assert_greater.ts";
+export * from "./assert_instance_of.ts";
+export * from "./assert_is_error.ts";
+export * from "./assert_less_or_equal.ts";
+export * from "./assert_less.ts";
+export * from "./assert_match.ts";
+export * from "./assert_not_equals.ts";
+export * from "./assert_not_instance_of.ts";
+export * from "./assert_not_match.ts";
+export * from "./assert_not_strict_equals.ts";
+export * from "./assert_object_match.ts";
+export * from "./assert_rejects.ts";
+export * from "./assert_strict_equals.ts";
+export * from "./assert_string_includes.ts";
+export * from "./assert_throws.ts";
+export * from "./assert.ts";
+export * from "./assertion_error.ts";
+export * from "./equal.ts";
+export * from "./fail.ts";
+export * from "./unimplemented.ts";
+export * from "./unreachable.ts";
+
+// denoCacheMetadata={"headers":{"report-to":"{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=gqGxwBwaV37edtzrFOqkD3Z2T%","via":"HTTP/2 ams.vultr.prod.deno-cluster.net","content-length":"1656","access-control-allow-origin":"*","content-type":"application/typescript; charset=utf-8","cf-ray":"a597fad708f11716-AMS","server-timing":"fetchSource;dur=266","x-frame-options":"DENY","age":"3094027","access-control-allow-methods":"GET, HEAD","etag":"\"aa4ed949f05d0cf8c2c6238eacb11e8f\"","cross-origin-resource-policy":"same-origin","access-control-allow-headers":"*","cross-origin-embedder-policy":"same-origin","accept-ranges":"bytes","date":"Thu, 12 Nov 2026 19:35:26 GMT","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","referrer-policy":"strict-origin-when-cross-origin","strict-transport-security":"max-age=63072000; includeSubDomains; preload","server":"cloudflare,deployd","cache-control":"public, max-age=31536000, immutable","last-modified":"Thu, 27 Aug 2026 16:21:32 GMT","cf-cache-status":"HIT","x-deno-trace-id":"d43ceb7c311f067f242db1ef7287cbce","cache-status":"deno; hit","x-content-type-options":"nosniff","nel":"{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}","cross-origin-opener-policy":"same-origin"},"url":"https://deno.land/std@0.224.0/assert/mod.ts","time":1795505117}

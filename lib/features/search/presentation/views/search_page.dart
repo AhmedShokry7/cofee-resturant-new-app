@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:new_coffee/shared/widgets/design_text.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter/services.dart';
 
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/features/search/presentation/manager/search/search_cubit.dart';
 import 'package:new_coffee/features/search/presentation/views/widgets/search_filter_sheet.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
@@ -12,7 +13,8 @@ import 'package:new_coffee/shared/widgets/search_text_field.dart';
 import 'package:new_coffee/shared/widgets/empty_state.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/products_grid_view.dart';
 import 'package:new_coffee/shared/widgets/shimmer/catalog_skeletons.dart';
-import 'package:hugeicons/hugeicons.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/app_back_button.dart';
 
 class SearchPage extends StatelessWidget {
   const SearchPage({super.key});
@@ -22,7 +24,20 @@ class SearchPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(S.search)),
+      appBar: AppBar(
+        leading: const AppBackButton(),
+        title: DesignText(S.search, page: 'search', label: 'search'),
+        // Search can be pushed from the home tab, whose header uses a
+        // transparent status bar. Give this route its own page surface so the
+        // previous route's dark window background cannot show above the bar.
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Theme.of(context).scaffoldBackgroundColor,
+          statusBarIconBrightness:
+              Theme.of(context).brightness == Brightness.dark
+              ? Brightness.light
+              : Brightness.dark,
+        ),
+      ),
       body: const _SearchView(),
     );
   }
@@ -37,10 +52,10 @@ class _SearchView extends StatelessWidget {
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(
-            SpacingTokens.lg.w,
-            SpacingTokens.md.h,
-            SpacingTokens.lg.w,
-            SpacingTokens.md.h,
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.md,
           ),
           child: Row(
             children: [
@@ -50,21 +65,52 @@ class _SearchView extends StatelessWidget {
                       context.read<SearchCubit>().search(value),
                 ),
               ),
-              SizedBox(width: SpacingTokens.sm.w),
+              SizedBox(width: AppSpacing.sm),
               BlocBuilder<SearchCubit, SearchState>(
                 builder: (context, state) {
-                  return GestureDetector(
-                    onTap: () => showSearchFilterSheet(context),
-                    child: Container(
-                      height: 46.h,
-                      width: 46.h,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppColor.primaryColor,
-                      ),
-                      child: Icon(
-                        HugeIcons.strokeRoundedFilterHorizontal,
-                        color: AppColor.whiteColor,
+                  return Semantics(
+                    button: true,
+                    label: S.filters,
+                    child: Material(
+                      color: AppColor.cardSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.r16),
+                      child: InkWell(
+                        onTap: () => showSearchFilterSheet(context),
+                        borderRadius: BorderRadius.circular(AppRadius.r16),
+                        child: Container(
+                          height: AppSizes.px46,
+                          width: AppSizes.px46,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(AppRadius.r16),
+                            border: Border.all(color: AppColor.borderColor),
+                          ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Icon(
+                                AppIcons.filter,
+                                color: AppColor.primaryColor,
+                              ),
+                              if (state.hasActiveFilters)
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: Container(
+                                    width: AppSizes.px8,
+                                    height: AppSizes.px8,
+                                    decoration: BoxDecoration(
+                                      color: AppColor.primaryColor,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: AppColor.cardSurface,
+                                        width: AppSizes.px1_5,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   );
@@ -77,10 +123,46 @@ class _SearchView extends StatelessWidget {
           child: BlocBuilder<SearchCubit, SearchState>(
             builder: (context, state) {
               if (!state.hasSearched) {
-                return EmptyState(
-                  icon: HugeIcons.strokeRoundedSearch01,
-                  title: S.searchPromptTitle,
-                  subtitle: S.searchPromptHint,
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.xl,
+                    AppSpacing.xl,
+                    AppSpacing.xl * AppSpacing.xxs,
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: AppSizes.px76,
+                          height: AppSizes.px76,
+                          decoration: BoxDecoration(
+                            color: AppColor.lightGreyColor,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            AppIcons.search,
+                            size: AppSpacing.xl,
+                            color: AppColor.primaryColor,
+                          ),
+                        ),
+                        SizedBox(height: AppSpacing.lg),
+                        Text(
+                          S.searchPromptTitle,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        SizedBox(height: AppSpacing.xs),
+                        Text(
+                          S.searchPromptHint,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColor.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
                 );
               }
 
@@ -91,16 +173,16 @@ class _SearchView extends StatelessWidget {
               if (state.error != null) {
                 return Center(
                   child: Padding(
-                    padding: EdgeInsets.all(SpacingTokens.lg.w),
+                    padding: EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         EmptyState(
-                          icon: Icons.cloud_off_outlined,
+                          icon: AppIcons.offline,
                           title: S.searchFailed,
                           subtitle: S.tryAgainLater,
                         ),
-                        SizedBox(height: SpacingTokens.md.h),
+                        SizedBox(height: AppSpacing.md),
                         CustomBtn(
                           text: S.retry,
                           onPressed: () =>
@@ -113,14 +195,33 @@ class _SearchView extends StatelessWidget {
               }
 
               if (state.isEmptyResult) {
+                if (state.hasMore) {
+                  if (state.isLoadingMore) {
+                    return const ProductsGridSkeleton();
+                  }
+                  return Center(
+                    child: CustomBtn(
+                      text: S.loadMore,
+                      onPressed: () => context.read<SearchCubit>().loadMore(),
+                    ),
+                  );
+                }
                 return EmptyState(
-                  icon: Icons.search,
+                  icon: AppIcons.search,
                   title: S.noResults,
                   subtitle: S.tryDifferentKeyword,
                 );
               }
 
-              return ProductsGridView(products: state.results);
+              return ProductsGridView(
+                products: state.results,
+                designScreenKey: 'search',
+                resetKey:
+                    '${state.query}|${state.category}|${state.minPrice}|${state.maxPrice}|${state.sort}',
+                hasMore: state.hasMore,
+                isLoadingMore: state.isLoadingMore,
+                onLoadMore: context.read<SearchCubit>().loadMore,
+              );
             },
           ),
         ),

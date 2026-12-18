@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -19,13 +19,16 @@ class OrderCards extends StatelessWidget {
     super.key,
     required this.orders,
     required this.onChangeStatus,
+    this.onRefundAndCancel,
     required this.onOpen,
     this.canManage = true,
     this.statusRules,
+    this.shrinkWrap = false,
   });
 
   final List<AdminOrder> orders;
   final void Function(AdminOrder order, String status) onChangeStatus;
+  final ValueChanged<AdminOrder>? onRefundAndCancel;
   final ValueChanged<AdminOrder> onOpen;
 
   /// False for a role that may read orders but not move them.
@@ -33,9 +36,12 @@ class OrderCards extends StatelessWidget {
 
   /// الانتقالات المسموحة كما قرأتها القاعدة؛ `null` قبل القراءة.
   final OrderStatusRules? statusRules;
+  final bool shrinkWrap;
 
   @override
   Widget build(BuildContext context) => ListView.separated(
+    shrinkWrap: shrinkWrap,
+    physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
     padding: EdgeInsets.zero,
     itemCount: orders.length,
     separatorBuilder: (_, _) => const SizedBox(height: AppSizes.px8),
@@ -43,6 +49,15 @@ class OrderCards extends StatelessWidget {
       final order = orders[index];
       return OrderCard(
         order: order,
+        onRefundAndCancel:
+            canManage &&
+                statusRules?.canCancel == true &&
+                statusRules!.allowedFor(order.status).contains('cancelled') &&
+                onRefundAndCancel != null &&
+                order.refundMethod != null &&
+                order.paymentStatus == 'paid'
+            ? () => onRefundAndCancel!(order)
+            : null,
         onChangeStatus: canManage
             ? (status) => onChangeStatus(order, status)
             : null,
@@ -58,12 +73,14 @@ class OrderCard extends StatelessWidget {
     super.key,
     required this.order,
     this.onChangeStatus,
+    this.onRefundAndCancel,
     this.allowedStatuses,
     this.onTap,
   });
 
   final AdminOrder order;
   final ValueChanged<String>? onChangeStatus;
+  final VoidCallback? onRefundAndCancel;
 
   /// الحالات التي يقبلها الخادم من حالة هذا الطلب. `null` يعني أن المصفوفة لم
   /// تُقرأ بعد، فتعود القائمة إلى عرض كل الحالات.
@@ -152,6 +169,19 @@ class OrderCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSizes.px10),
+              if (order.subscriptionPreorder != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSizes.px8),
+                  child: Text(
+                    S.orderSubscriptionPreorder,
+                    style: const TextStyle(
+                      color: AppColor.adminAccent,
+                      fontSize: AppFontSizes.size10_5,
+                      fontWeight: AppFontWeights.semiBold,
+                      height: AppTextHeights.line1_5,
+                    ),
+                  ),
+                ),
               Row(
                 children: [
                   AdminAvatarImage(url: order.customerAvatarUrl, size: 38),
@@ -275,6 +305,21 @@ class OrderCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (onRefundAndCancel != null) ...[
+                const SizedBox(height: AppSizes.px8),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: OutlinedButton.icon(
+                    onPressed: onRefundAndCancel,
+                    icon: const Icon(AppIcons.payment01, size: 16),
+                    label: Text(
+                      order.refundMethod == 'counter'
+                          ? S.orderCounterRefund
+                          : S.orderMoyasarRefund,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

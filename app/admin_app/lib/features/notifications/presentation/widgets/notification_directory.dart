@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -7,6 +7,7 @@ import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification.dart';
 import 'package:admin_app/features/notifications/presentation/models/notification_filters.dart';
 import 'package:admin_app/features/notifications/presentation/widgets/notification_actions_menu.dart';
+import 'package:admin_app/features/notifications/presentation/widgets/notification_bulk_bar.dart';
 import 'package:admin_app/features/notifications/presentation/widgets/notification_cards.dart';
 import 'package:admin_app/features/notifications/presentation/widgets/notification_table.dart';
 import 'package:admin_app/features/notifications/presentation/widgets/notification_toolbar.dart';
@@ -26,6 +27,9 @@ class NotificationDirectory extends StatefulWidget {
     required this.type,
     required this.readFilter,
     required this.pushFilter,
+    required this.campaignFilter,
+    required this.dateFrom,
+    required this.dateTo,
     required this.isRefreshingRows,
     required this.canSend,
     required this.canManage,
@@ -33,10 +37,20 @@ class NotificationDirectory extends StatefulWidget {
     required this.onTypeChanged,
     required this.onReadChanged,
     required this.onPushChanged,
+    required this.onCampaignChanged,
+    required this.onDateChanged,
     required this.onClearFilters,
     required this.onPageChanged,
     required this.onOpen,
     required this.onAction,
+    this.selectedIds = const <String>{},
+    this.selectedAllMatching = false,
+    this.isBulkBusy = false,
+    this.onToggleSelection,
+    this.onTogglePageSelection,
+    this.onSelectAllMatching,
+    this.onClearSelection,
+    this.onBulkDelete,
   });
 
   final List<AdminNotification> notifications;
@@ -50,6 +64,9 @@ class NotificationDirectory extends StatefulWidget {
   final NotificationTypeFilter type;
   final NotificationReadFilter readFilter;
   final NotificationPushFilter pushFilter;
+  final NotificationCampaignFilter campaignFilter;
+  final DateTime? dateFrom;
+  final DateTime? dateTo;
   final bool isRefreshingRows;
   final bool canSend;
   final bool canManage;
@@ -57,11 +74,21 @@ class NotificationDirectory extends StatefulWidget {
   final ValueChanged<NotificationTypeFilter> onTypeChanged;
   final ValueChanged<NotificationReadFilter> onReadChanged;
   final ValueChanged<NotificationPushFilter> onPushChanged;
+  final ValueChanged<NotificationCampaignFilter> onCampaignChanged;
+  final void Function(DateTime? from, DateTime? to) onDateChanged;
   final VoidCallback onClearFilters;
   final ValueChanged<int> onPageChanged;
   final ValueChanged<AdminNotification> onOpen;
   final void Function(AdminNotification notification, NotificationAction action)
   onAction;
+  final Set<String> selectedIds;
+  final bool selectedAllMatching;
+  final bool isBulkBusy;
+  final ValueChanged<String>? onToggleSelection;
+  final ValueChanged<bool>? onTogglePageSelection;
+  final VoidCallback? onSelectAllMatching;
+  final VoidCallback? onClearSelection;
+  final VoidCallback? onBulkDelete;
 
   @override
   State<NotificationDirectory> createState() => _NotificationDirectoryState();
@@ -100,7 +127,10 @@ class _NotificationDirectoryState extends State<NotificationDirectory> {
       widget.search.trim().isNotEmpty ||
       widget.type != NotificationTypeFilter.all ||
       widget.readFilter != NotificationReadFilter.all ||
-      widget.pushFilter != NotificationPushFilter.all;
+      widget.pushFilter != NotificationPushFilter.all ||
+      widget.campaignFilter != NotificationCampaignFilter.all ||
+      widget.dateFrom != null ||
+      widget.dateTo != null;
 
   void _clearAll() {
     _searchController.clear();
@@ -116,6 +146,7 @@ class _NotificationDirectoryState extends State<NotificationDirectory> {
         vertical: AppSpacing.lg,
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           NotificationToolbar(
@@ -127,6 +158,11 @@ class _NotificationDirectoryState extends State<NotificationDirectory> {
             onReadChanged: widget.onReadChanged,
             pushFilter: widget.pushFilter,
             onPushChanged: widget.onPushChanged,
+            campaignFilter: widget.campaignFilter,
+            onCampaignChanged: widget.onCampaignChanged,
+            dateFrom: widget.dateFrom,
+            dateTo: widget.dateTo,
+            onDateChanged: widget.onDateChanged,
             onClearFilters: widget.onClearFilters,
           ),
           const SizedBox(height: AppSizes.px10),
@@ -147,30 +183,52 @@ class _NotificationDirectoryState extends State<NotificationDirectory> {
                 : null,
           ),
           const SizedBox(height: AppSizes.px10),
-          Expanded(
-            child: widget.total == 0
-                ? _emptyState()
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      if (constraints.maxWidth < _cardsBreakpoint) {
-                        return NotificationCards(
-                          notifications: widget.notifications,
-                          canSend: widget.canSend,
-                          canManage: widget.canManage,
-                          onOpen: widget.onOpen,
-                          onAction: widget.onAction,
-                        );
-                      }
-                      return NotificationTable(
-                        notifications: widget.notifications,
-                        canSend: widget.canSend,
-                        canManage: widget.canManage,
-                        onOpen: widget.onOpen,
-                        onAction: widget.onAction,
-                      );
-                    },
-                  ),
-          ),
+          if (widget.canManage && widget.total > 0) ...[
+            NotificationBulkBar(
+              selectedCount: widget.selectedIds.length,
+              selectedAllMatching: widget.selectedAllMatching,
+              pageSelectedCount: _pageSelectedCount,
+              pageDeletableCount: _pageDeletableCount,
+              isBulkBusy: widget.isBulkBusy,
+              onTogglePageSelection: widget.onTogglePageSelection ?? (_) {},
+              onSelectAllMatching: widget.onSelectAllMatching ?? () {},
+              onClearSelection: widget.onClearSelection ?? () {},
+              onBulkDelete: widget.onBulkDelete ?? () {},
+            ),
+            const SizedBox(height: AppSizes.px10),
+          ],
+          if (widget.total == 0)
+            _emptyState()
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < _cardsBreakpoint) {
+                  return NotificationCards(
+                    notifications: widget.notifications,
+                    canSend: widget.canSend,
+                    canManage: widget.canManage,
+                    onOpen: widget.onOpen,
+                    onAction: widget.onAction,
+                    selectedIds: widget.selectedIds,
+                    onToggleSelection: widget.onToggleSelection,
+                    isBulkBusy: widget.isBulkBusy,
+                  );
+                }
+                return NotificationTable(
+                  notifications: widget.notifications,
+                  canSend: widget.canSend,
+                  canManage: widget.canManage,
+                  onOpen: widget.onOpen,
+                  onAction: widget.onAction,
+                  selectedIds: widget.selectedIds,
+                  onToggleSelection: widget.onToggleSelection,
+                  onTogglePageSelection: widget.onTogglePageSelection,
+                  pageSelectedCount: _pageSelectedCount,
+                  pageDeletableCount: _pageDeletableCount,
+                  isBulkBusy: widget.isBulkBusy,
+                );
+              },
+            ),
           if (widget.total > 0)
             AdminPagination(
               page: widget.page,
@@ -184,6 +242,13 @@ class _NotificationDirectoryState extends State<NotificationDirectory> {
       ),
     );
   }
+
+  int get _pageDeletableCount =>
+      widget.notifications.where((n) => !n.isCampaignSummary).length;
+
+  int get _pageSelectedCount => widget.notifications
+      .where((n) => !n.isCampaignSummary && widget.selectedIds.contains(n.id))
+      .length;
 
   Widget _emptyState() {
     return AdminEmptyState(

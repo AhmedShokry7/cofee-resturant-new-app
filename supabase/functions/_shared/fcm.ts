@@ -50,7 +50,9 @@ export type FcmSendResult = {
 /// A missing service account is a configuration problem, not a crash: the
 /// caller records the failure and the customer still sees the notification in
 /// the app.
-export function parseServiceAccount(raw: string | undefined): ServiceAccount | null {
+export function parseServiceAccount(
+  raw: string | undefined,
+): ServiceAccount | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
@@ -143,7 +145,9 @@ export async function createAccessToken(
     key,
     new TextEncoder().encode(`${header}.${claims}`),
   );
-  const assertion = `${header}.${claims}.${base64UrlEncode(new Uint8Array(signature))}`;
+  const assertion = `${header}.${claims}.${
+    base64UrlEncode(new Uint8Array(signature))
+  }`;
 
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -156,7 +160,7 @@ export async function createAccessToken(
 
   const text = await response.text();
   if (!response.ok) {
-    throw new Error(`Google token endpoint ${response.status}: ${text}`);
+    throw new Error(`service_account_token_exchange_failed_${response.status}`);
   }
   let json: any = null;
   try {
@@ -210,15 +214,39 @@ export async function sendToToken(
               title: message.title,
               body: message.body,
               // The generic image is what Android's own banner reads; the
-              // platform block repeats it so the picture survives on the
-              // devices that only look at the android settings.
+              // platform blocks repeat it for platform-specific renderers.
               ...(imageUrl ? { image: imageUrl } : {}),
             },
             data: message.data,
+            ...(imageUrl
+              ? {
+                apns: {
+                  payload: {
+                    aps: { "mutable-content": 1 },
+                  },
+                  fcm_options: { image: imageUrl },
+                },
+              }
+              : {}),
             android: {
               priority: "high",
               notification: {
                 channel_id: "default_notification_channel",
+                // Android defaults lock-screen visibility to PRIVATE, which
+                // conceals the campaign picture on a secure lock screen. The
+                // admin explicitly attached this public campaign image, so
+                // show that image notification in full while the phone is
+                // locked. Text-only notifications retain Android's private
+                // default.
+                ...(imageUrl
+                  ? {
+                    visibility: "PUBLIC",
+                    // Let Google Play services handle the image notification
+                    // when FCM delegates it. This avoids making image display
+                    // depend on the app process being started in time.
+                    proxy: "ALLOW",
+                  }
+                  : {}),
                 ...(imageUrl ? { image: imageUrl } : {}),
               },
             },
@@ -239,15 +267,16 @@ export async function sendToToken(
     }
 
     const invalidToken =
-      /UNREGISTERED|registration-token-not-registered|INVALID_ARGUMENT/i.test(
+      /UNREGISTERED|NOTREGISTERED|registration-token-not-registered/i.test(
         text,
-      ) && /token/i.test(text);
+      ) ||
+      (/INVALID_ARGUMENT/i.test(text) && /token/i.test(text));
     return {
       ok: false,
       invalidToken,
-      error: `FCM ${response.status}: ${text}`,
+      error: `fcm_provider_rejected_${response.status}`,
     };
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  } catch {
+    return { ok: false, error: "fcm_transport_failure" };
   }
 }

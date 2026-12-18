@@ -1,5 +1,41 @@
 # REMAINING ISSUES REGISTER
 
+## Current backend closure update — 2026-12-08
+
+This update supersedes the dated deployment, migration-count, and blocker
+claims in the historical register below. Do not treat the old 111-row ledger,
+Tap deployment status, or isolated-restore assertions as current.
+
+- Current baseline: existing Supabase production project
+  `webzzasosevzymftgszn`; 21 reviewed forward-only repairs are applied and
+  verified; the exact approved 13-function Supabase batch is deployed.
+- Current CLI comparison: 469 local, 445 CLI-parseable remote, 400 matched,
+  69 local-only, 45 remote-only; direct remote ledger count 450.
+- The confirmed legacy `public.place_order` verified-phone bypass is closed by
+  `20261208144700`. Live verification confirms the phone guard follows the
+  idempotent replay return, preserves existing grants/security attributes, and
+  leaves the internal unlimited helper inaccessible to API roles.
+- The Auth-owned phone trigger remains superseded by the supported Auth-record
+  helper; do not modify `auth.users` ownership or execute the superseded
+  manual packet. `appSettings` remains unavailable until a safe key allowlist
+  is defined.
+- Prepare-payment and refund-order have focused isolated mocked handler tests
+  (3 test cases covering the required paths) and Deno type checks. No real
+  provider call was made.
+- The approved deployment snapshots, DB archive, and Storage backup remain in
+  ignored `.tmp/verified-recovery-20261208-113203/`. All 71 Storage objects
+  passed hash/length verification, but a complete isolated PostgreSQL restore
+  remains **unproven**.
+- Integration risks are limited to Customer auth contract paths listed in
+  `docs/production-audit/BACKEND_INTEGRATION_HANDOFF_20261208.md`; no Admin
+  backend file overlap was found. The isolated M3 worktrees were not modified.
+- Final full suites and release builds remain scheduled after Customer,
+  Admin, and backend integration. Owner package/signing/provider decisions
+  and an available iOS/macOS environment remain external items.
+
+The rest of this file is retained as historical engineering evidence and is
+not the current source of migration, deployment, or restore status.
+
 Scope: the customer app (`lib/`, `test/`), the Edge Functions
 (`supabase/functions/`) and the migration chain (`supabase/migrations/`).
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/theme/app_color.dart';
@@ -70,7 +70,7 @@ class AdminTrendChart extends StatelessWidget {
               : TweenAnimationBuilder<double>(
                   tween: Tween<double>(begin: 0, end: 1),
                   duration: AppDimensions.chartRevealDuration,
-                  curve: Curves.easeOutCubic,
+                  curve: AppMotion.emphasized,
                   builder: (context, progress, _) =>
                       _plot(lineColor, gridColor, gridLines, progress),
                 ),

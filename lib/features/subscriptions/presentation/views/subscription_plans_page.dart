@@ -1,28 +1,62 @@
-import 'package:flutter/material.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:new_coffee/shared/widgets/design_text.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:new_coffee/core/locale/app_locale.dart';
-import 'package:new_coffee/features/payment/data/repositories/tap_payment_repository.dart';
-import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_cubit.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/views/card_payment_page.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
 import 'package:new_coffee/features/subscriptions/presentation/manager/subscription/subscription_cubit.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plan_details_page.dart';
+import 'package:new_coffee/features/subscriptions/presentation/views/subscription_renewal_choice.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_plan_card.dart';
+import 'package:new_coffee/shared/widgets/auth_guard.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/app_back_button.dart';
 
 class SubscriptionPlansPage extends StatelessWidget {
   const SubscriptionPlansPage({super.key});
 
   static const routeName = '/subscriptions';
 
+  /// Two columns, and a picture that takes the upper half of the cell.
+  ///
+  /// The card lays itself out against exactly this shape, so the ratio belongs
+  /// beside the grid that uses it rather than inside the card.
+  static const SliverGridDelegate gridDelegate =
+      SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: AppSpacing.md,
+        mainAxisSpacing: AppSpacing.md,
+        childAspectRatio: 0.6,
+      );
+
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => SubscriptionCubit(
-        repository: context.read<SubscriptionRepository>(),
-      )..load(),
-      child: const _SubscriptionPlansView(),
+    // The plans read only through `subscriptions.list_plans`, which the server
+    // grants to `authenticated` (083). A guest would get a permission error and
+    // a retry that can never work, so the shared prompt comes first and no
+    // request is made at all.
+    return AuthGuard(
+      child: BlocProvider(
+        create: (context) => SubscriptionCubit(
+          repository: context.read<SubscriptionRepository>(),
+          branchId: context.read<BranchCubit>().state.selected?.id,
+        )..load(),
+        // Plans are sold per branch (083 filters on `p_branch_id`), and the
+        // selector is on the shell under this page: choosing another branch
+        // while the plans are open has to re-ask, or the customer is shown
+        // prices for a branch they no longer stand at.
+        child: BlocListener<BranchCubit, BranchState>(
+          listenWhen: (previous, current) =>
+              previous.selected?.id != current.selected?.id,
+          listener: (context, state) =>
+              context.read<SubscriptionCubit>().setBranch(state.selected?.id),
+          child: const _SubscriptionPlansView(),
+        ),
+      ),
     );
   }
 }
@@ -30,82 +64,105 @@ class SubscriptionPlansPage extends StatelessWidget {
 class _SubscriptionPlansView extends StatelessWidget {
   const _SubscriptionPlansView();
 
-  String _t(String ar, String en) => AppLocale.instance.isArabic ? ar : en;
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_t('\u0628\u0627\u0642\u0627\u062A \u0627\u0634\u062A\u0631\u0627\u0643 \u0627\u0644\u0642\u0647\u0648\u0629', 'Coffee subscription plans'))),
+      appBar: AppBar(
+        leading: const AppBackButton(),
+        title: DesignText(
+          S.subscriptionPlans,
+          page: 'subscription_plans',
+          label: 'subscriptionPlans',
+        ),
+      ),
       body: BlocBuilder<SubscriptionCubit, SubscriptionState>(
         builder: (context, state) {
-          if (state.loading) {
+          if (state.loading && state.plans.isEmpty) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (state.error != null) {
+          if (state.loadError != null) {
             return Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(state.error!, textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  FilledButton(
+                  Text(S.couldNotLoadPlans, textAlign: TextAlign.center),
+                  SizedBox(height: AppSpacing.md),
+                  CustomFilledButton(
                     onPressed: () => context.read<SubscriptionCubit>().load(),
-                    child: Text(_t('\u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0629', 'Retry')),
+                    child: DesignText(
+                      S.retry,
+                      page: 'subscription_plans',
+                      label: 'retry',
+                    ),
                   ),
                 ],
               ),
             );
           }
           if (state.plans.isEmpty) {
-            return Center(child: Text(_t('\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u0627\u0642\u0627\u062A \u0645\u062A\u0627\u062D\u0629 \u062D\u0627\u0644\u064A\u0627\u064B', 'No plans available')));
+            return Center(
+              child: DesignText(
+                S.noPlansAvailable,
+                page: 'subscription_plans',
+                label: 'noPlansAvailable',
+              ),
+            );
           }
           return GridView.builder(
-            padding: const EdgeInsets.all(12),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 0.6,
-            ),
+            padding: EdgeInsets.all(AppSpacing.md),
+            gridDelegate: SubscriptionPlansPage.gridDelegate,
             itemCount: state.plans.length,
             itemBuilder: (context, index) {
               final plan = state.plans[index];
               return SubscriptionPlanCard(
                 plan: plan,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => SubscriptionPlanDetailsPage(plan: plan),
-                  ),
+                onTap: () => Navigator.of(context).pushNamed(
+                  SubscriptionPlanDetailsPage.routeName,
+                  arguments: plan,
                 ),
-                onSubscribe: () async {
-                  final cubit = context.read<SubscriptionCubit>();
-                  await cubit.subscribe(plan);
-                  if (!context.mounted) return;
-                  final subscription = cubit.state.subscription;
-                  if (subscription == null) return;
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => BlocProvider(
-                        create: (_) => CardPaymentCubit(
-                          repository: context.read<TapPaymentRepository>(),
-                        ),
-                        child: CardPaymentPage(
-                          subscriptionId: subscription.id,
-                          idempotencyKey: subscription.id,
-                          amount: plan.price,
-                          currency: plan.currencyCode,
-                          publicKey: const String.fromEnvironment('TAP_PUBLIC_KEY'),
-                          sdkConfiguration: const <String, dynamic>{},
-                        ),
-                      ),
-                    ),
-                  );
-                },
+                // A write in flight makes this cell's answer unknown: a second
+                // tap could open a payment for a subscription the first one is
+                // still creating.
+                busy: state.isMutating,
+                onSubscribe: () => _subscribe(context, plan),
               );
             },
           );
         },
       ),
+    );
+  }
+
+  /// Starts the plan and pays for it, in that order.
+  ///
+  /// The subscription the payment is opened for is the one this call created.
+  /// Reading it back out of the cubit's state could pick up a subscription the
+  /// customer already had, which would charge the new plan's price to the old
+  /// subscription's id.
+  Future<void> _subscribe(BuildContext context, SubscriptionPlan plan) async {
+    final cubit = context.read<SubscriptionCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final autoRenew = await chooseSubscriptionRenewal(context, plan);
+    if (autoRenew == null) return;
+    final subscription = await cubit.subscribe(plan, autoRenew: autoRenew);
+    if (subscription == null) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: DesignText(
+            S.couldNotStartSubscription,
+            page: 'subscription_plans',
+            label: 'couldNotStartSubscription',
+          ),
+        ),
+      );
+      return;
+    }
+    if (!context.mounted) return;
+    CardPaymentPage.pushForSubscription(
+      context,
+      subscriptionId: subscription.id,
+      amount: plan.price,
+      currency: plan.currencyCode,
     );
   }
 }

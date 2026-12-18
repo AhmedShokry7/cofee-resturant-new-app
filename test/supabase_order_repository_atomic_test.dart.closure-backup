@@ -1,0 +1,154 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
+import 'package:new_coffee/features/orders/data/repositories/supabase_order_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+void main() {
+  late SupabaseClient client;
+
+  setUp(() => client = SupabaseClient('http://localhost:54321', 'test-key'));
+  tearDown(() => client.dispose());
+
+  test(
+    'unversioned order placement is rejected before a network call',
+    () async {
+      var calls = 0;
+      final repository = SupabaseOrdersRepository(
+        client: client,
+        rpc: (name, params) async {
+          calls++;
+          fail('Unexpected unversioned RPC $name: $params');
+        },
+        userIdProvider: () => 'user-1',
+      );
+
+      await expectLater(
+        repository.placeOrder(
+          branchId: 'branch-1',
+          lines: const [],
+          idempotencyKey: 'attempt-1',
+        ),
+        throwsStateError,
+      );
+      expect(calls, 0);
+    },
+  );
+
+  test('checkout quote requires and sends the cart revision', () async {
+    late String method;
+    late Map<String, dynamic> params;
+    final repository = SupabaseOrdersRepository(
+      client: client,
+      rpc: (name, sent) async {
+        method = name;
+        params = sent;
+        return [
+          {
+            'subtotal': 20,
+            'discount_total': 0,
+            'delivery_fee': 0,
+            'tax_total': 3,
+            'grand_total': 23,
+            'currency_code': 'SAR',
+            'product_discount_total': 0,
+            'cart_revision': 8,
+          },
+        ];
+      },
+      userIdProvider: () => 'user-1',
+    );
+
+    final quote = await repository.quoteCheckout(
+      branchId: 'branch-1',
+      lines: const [],
+      fulfillmentType: 'pickup',
+      expectedCartRevision: 8,
+    );
+
+    expect(method, 'quote_checkout');
+    expect(params['p_expected_cart_revision'], 8);
+    expect(quote.cartRevision, 8);
+  });
+
+  test(
+    'order placement sends revision without an unsupported pickup argument',
+    () async {
+      late String method;
+      late Map<String, dynamic> params;
+      final repository = SupabaseOrdersRepository(
+        client: client,
+        rpc: (name, sent) async {
+          method = name;
+          params = sent;
+          return [
+            {
+              'order_id': 'order-1',
+              'order_number': 'ORD-1',
+              'subtotal': 20,
+              'discount_total': 0,
+              'delivery_fee': 0,
+              'tax_total': 0,
+              'grand_total': 20,
+              'points_earned': 2,
+              'reused_existing_order': false,
+              'product_discount_total': 0,
+            },
+          ];
+        },
+        userIdProvider: () => 'user-1',
+      );
+
+      await repository.placeOrderWithQuote(
+        branchId: 'branch-1',
+        lines: const [PlaceOrderLine(productId: 'product-1', quantity: 1)],
+        idempotencyKey: 'attempt-1',
+        expectedTotal: 20,
+        expectedCartRevision: 8,
+      );
+
+      expect(method, 'place_order_with_quote');
+      expect(params['p_expected_cart_revision'], 8);
+      expect(params.containsKey('p_scheduled_pickup_at'), isFalse);
+    },
+  );
+
+  test('scheduled checkout uses the revision-aware schedule RPC', () async {
+    late String method;
+    late Map<String, dynamic> params;
+    final repository = SupabaseOrdersRepository(
+      client: client,
+      rpc: (name, sent) async {
+        method = name;
+        params = sent;
+        return [
+          {
+            'order_id': 'order-1',
+            'order_number': 'ORD-1',
+            'subtotal': 20,
+            'discount_total': 0,
+            'delivery_fee': 0,
+            'tax_total': 0,
+            'grand_total': 20,
+            'points_earned': 2,
+            'reused_existing_order': false,
+            'product_discount_total': 0,
+          },
+        ];
+      },
+      userIdProvider: () => 'user-1',
+    );
+
+    await repository.placeOrderWithQuote(
+      branchId: 'branch-1',
+      lines: const [PlaceOrderLine(productId: 'product-1', quantity: 1)],
+      idempotencyKey: 'attempt-2',
+      expectedTotal: 20,
+      expectedCartRevision: 8,
+      scheduledPickupAt: DateTime.utc(2027, 1, 2, 12),
+    );
+
+    expect(method, 'place_order_with_pickup_schedule');
+    expect(params['p_expected_cart_revision'], 8);
+    expect(params['p_scheduled_pickup_at'], '2027-01-02T12:00:00.000Z');
+  });
+}

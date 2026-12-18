@@ -5,6 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:admin_app/core/services/supabase_service.dart';
 
+/// The connection health visible to a Realtime-backed feature.
+enum RealtimeFeedStatus { connecting, connected, reconnecting, unavailable }
+
 /// A table a [PostgresChangesFeed] listens to, with the schema holding it.
 class RealtimeTable {
   const RealtimeTable(this.schema, this.table);
@@ -27,6 +30,9 @@ class PostgresChangesFeed {
     required this.tables,
     required this.channelPrefix,
     this.client,
+    this.debounceDuration = const Duration(milliseconds: 350),
+    this.channelFactory,
+    this.channelRemover,
   });
 
   /// The tables whose writes move the counter.
@@ -36,15 +42,26 @@ class PostgresChangesFeed {
   final String channelPrefix;
 
   final SupabaseClient? client;
+  final Duration debounceDuration;
+
+  /// Optional lifecycle hooks for transports and deterministic tests.
+  @visibleForTesting
+  final RealtimeChannel Function(SupabaseClient client, String name)?
+  channelFactory;
+  @visibleForTesting
+  final Future<void> Function(SupabaseClient client, RealtimeChannel channel)?
+  channelRemover;
 
   RealtimeChannel? _channel;
   SupabaseClient? _activeClient;
   Timer? _debounce;
   Timer? _retry;
   VoidCallback? _onChanged;
+  ValueChanged<RealtimeFeedStatus>? onStatusChanged;
   int _attempt = 0;
   int _channelSeq = 0;
   bool _disposed = false;
+  bool _reconnecting = false;
 
   bool get isActive => _channel != null;
 
@@ -54,6 +71,8 @@ class PostgresChangesFeed {
     _onChanged = onChanged;
     _activeClient = client ?? SupabaseService.client;
     _attempt = 0;
+    _reportStatus(RealtimeFeedStatus.connecting);
+    if (_reconnecting) return;
     _open();
   }
 
@@ -62,7 +81,10 @@ class PostgresChangesFeed {
     final onChanged = _onChanged;
     if (_disposed || client == null || onChanged == null) return;
 
-    var channel = client.channel('$channelPrefix:${_channelSeq++}');
+    final channelName = '$channelPrefix:${_channelSeq++}';
+    var channel =
+        channelFactory?.call(client, channelName) ??
+        client.channel(channelName);
     for (final table in tables) {
       channel = channel.onPostgresChanges(
         event: PostgresChangeEvent.all,
@@ -82,6 +104,7 @@ class PostgresChangesFeed {
     switch (status) {
       case RealtimeSubscribeStatus.subscribed:
         _attempt = 0;
+        _reportStatus(RealtimeFeedStatus.connected);
         // The first load and the subscribe are raced, and a reconnect may have
         // missed an event: one quiet reload after joining closes the gap.
         _notify();
@@ -89,6 +112,7 @@ class PostgresChangesFeed {
       case RealtimeSubscribeStatus.channelError:
       case RealtimeSubscribeStatus.timedOut:
       case RealtimeSubscribeStatus.closed:
+        _reportStatus(RealtimeFeedStatus.reconnecting);
         _scheduleReconnect();
         break;
     }
@@ -98,33 +122,49 @@ class PostgresChangesFeed {
     if (_disposed || _onChanged == null || _retry != null) return;
     final seconds = 1 << _attempt.clamp(0, 4);
     _attempt = (_attempt + 1).clamp(0, 4);
-    _retry = Timer(Duration(seconds: seconds), _reconnect);
+    _retry = Timer(Duration(seconds: seconds), () {
+      if (_attempt >= 2) _reportStatus(RealtimeFeedStatus.unavailable);
+      _reconnect();
+    });
   }
 
   Future<void> _reconnect() async {
     _retry = null;
-    if (_disposed || _onChanged == null) return;
+    if (_disposed || _onChanged == null || _reconnecting) return;
 
+    _reconnecting = true;
     final oldChannel = _channel;
     final client = _activeClient;
     _channel = null;
-    if (oldChannel != null && client != null) {
-      try {
-        await client.removeChannel(oldChannel);
-      } catch (_) {
-        // The socket may already be gone; opening a channel reconnects it.
+    try {
+      if (oldChannel != null && client != null) {
+        try {
+          final remove = channelRemover;
+          if (remove != null) {
+            await remove(client, oldChannel);
+          } else {
+            await client.removeChannel(oldChannel);
+          }
+        } catch (_) {
+          // The socket may already be gone; opening a channel reconnects it.
+        }
       }
+      if (_disposed) return;
+      _open();
+    } finally {
+      _reconnecting = false;
     }
-    if (_disposed) return;
-    _open();
   }
 
   void _notify() {
     _debounce?.cancel();
-    _debounce = Timer(
-      const Duration(milliseconds: 350),
-      () => _onChanged?.call(),
-    );
+    _debounce = Timer(debounceDuration, () {
+      if (!_disposed) _onChanged?.call();
+    });
+  }
+
+  void _reportStatus(RealtimeFeedStatus status) {
+    if (!_disposed) onStatusChanged?.call(status);
   }
 
   Future<void> dispose() async {
@@ -134,13 +174,19 @@ class PostgresChangesFeed {
     _debounce?.cancel();
     _debounce = null;
     _onChanged = null;
+    onStatusChanged = null;
     final channel = _channel;
     final client = _activeClient;
     _channel = null;
     _activeClient = null;
     if (channel != null && client != null) {
       try {
-        await client.removeChannel(channel);
+        final remove = channelRemover;
+        if (remove != null) {
+          await remove(client, channel);
+        } else {
+          await client.removeChannel(channel);
+        }
       } catch (_) {
         // Closing a dead socket is not an error worth surfacing.
       }

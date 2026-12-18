@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -30,6 +30,7 @@ class ProductCard extends StatefulWidget {
     this.onDelete,
     this.onSelect,
     this.onOpenImages,
+    this.onOpenOptions,
     this.onCreateCategory,
     this.isSelected = false,
     this.isSaving = false,
@@ -46,6 +47,9 @@ class ProductCard extends StatefulWidget {
 
   /// Opens the gallery of the pictures of the product.
   final VoidCallback? onOpenImages;
+
+  /// يفتح حوار ما يسري على هذا المنتج من الأحجام والإضافات وأسعاره عنده.
+  final VoidCallback? onOpenOptions;
 
   /// Creates a category of its own and hands it back to the card.
   final Future<AdminCategory?> Function(
@@ -176,8 +180,10 @@ class _ProductCardState extends State<ProductCard> {
   }
 
   String _formatAmount(double value) {
-    if (value == value.roundToDouble()) return value.toStringAsFixed(0);
-    return value.toStringAsFixed(2);
+    if (value == value.roundToDouble()) {
+      return localizeDigits(value.toStringAsFixed(0));
+    }
+    return localizeDigits(value.toStringAsFixed(2));
   }
 
   String get _categoryName {
@@ -245,6 +251,24 @@ class _ProductCardState extends State<ProductCard> {
   /// handed over its callback — a control that does nothing is not shown.
   Future<void> _openMore(GlobalKey buttonKey) async {
     final items = <PopupMenuEntry<String>>[
+      // المشروب الجديد لم يُحفظ بعد، فلا صفّ له تُكتب عليه زيادة ولا ربط.
+      if (widget.onOpenOptions != null && _draft.id.isNotEmpty)
+        PopupMenuItem<String>(
+          value: 'options',
+          child: Row(
+            children: [
+              const Icon(
+                AppIcons.layers01,
+                size: 16,
+                color: AppColor.greyColor,
+              ),
+              const SizedBox(width: AppSizes.px8),
+              Flexible(
+                child: Text(S.optionGroups, overflow: TextOverflow.ellipsis),
+              ),
+            ],
+          ),
+        ),
       if (widget.onToggleFeatured != null)
         PopupMenuItem<String>(
           value: 'featured',
@@ -293,6 +317,11 @@ class _ProductCardState extends State<ProductCard> {
     );
     if (selected == null || !mounted) return;
 
+    if (selected == 'options') {
+      widget.onOpenOptions?.call();
+      return;
+    }
+
     if (selected == 'featured') {
       widget.onToggleFeatured?.call();
       return;
@@ -340,21 +369,14 @@ class _ProductCardState extends State<ProductCard> {
     );
   }
 
-  /// The product is only removed when the admin confirms in the snackbar.
-  void _askToDelete() {
+  /// The product is only removed after the admin confirms in a dialog.
+  Future<void> _askToDelete() async {
     final onDelete = widget.onDelete;
     if (onDelete == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(S.deleteProductConfirm(_draft.nameFor(_language))),
-        action: SnackBarAction(
-          label: S.delete,
-          textColor: AppColor.whiteColor,
-          onPressed: onDelete,
-        ),
-      ),
+    await showConfirmDeleteDialog(
+      context,
+      message: S.deleteProductConfirm(_draft.nameFor(_language)),
+      onConfirm: onDelete,
     );
   }
 

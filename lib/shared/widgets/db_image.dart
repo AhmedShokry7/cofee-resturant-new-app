@@ -1,8 +1,10 @@
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'package:new_coffee/core/config/app_config.dart';
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/shared/widgets/shimmer/shimmer.dart';
+import 'package:new_coffee/shared/widgets/db_image_network.dart';
+import 'package:new_coffee/shared/widgets/db_image_network_cached_impl.dart';
 
 /// Single renderer for every image that comes from the database.
 ///
@@ -16,13 +18,20 @@ class DbImage extends StatelessWidget {
   const DbImage({
     super.key,
     required this.image,
-    this.fit = BoxFit.cover,
+    BoxFit fit = BoxFit.fill,
     this.alignment = Alignment.center,
     this.width,
     this.height,
+    this.memCacheWidth,
+    this.memCacheHeight,
     this.borderRadius,
     this.iconSize = 24,
-  });
+    this.respectFit = true,
+  }) : fit = respectFit ? fit : BoxFit.fill;
+
+  /// Honors the caller's [fit]. Set to false only for legacy callers that
+  /// intentionally require the app-wide fill behavior.
+  final bool respectFit;
 
   /// Raw value from the database column. May be a URL, an asset path, or
   /// null/empty when the row carries no picture.
@@ -33,24 +42,26 @@ class DbImage extends StatelessWidget {
   final Alignment alignment;
   final double? width;
   final double? height;
+
+  /// Decode dimensions for native/network image caches. These are kept
+  /// separate from layout dimensions so callers can size the bitmap without
+  /// changing the widget's constraints. Web's HTML image path ignores them.
+  final int? memCacheWidth;
+  final int? memCacheHeight;
   final BorderRadiusGeometry? borderRadius;
   final double iconSize;
 
-  /// The ways a picture can fill its space, with the names the database uses.
-  static BoxFit fitFromName(String? name) {
-    for (final fit in const <BoxFit>[
-      BoxFit.cover,
-      BoxFit.contain,
-      BoxFit.fill,
-      BoxFit.fitWidth,
-      BoxFit.fitHeight,
-      BoxFit.scaleDown,
-      BoxFit.none,
-    ]) {
-      if (fit.name == name) return fit;
-    }
-    return BoxFit.cover;
-  }
+  /// Resolves persisted image presentation names and falls back safely.
+  static BoxFit fitFromName(String? name) => switch (name?.trim()) {
+    'fill' => BoxFit.fill,
+    'contain' => BoxFit.contain,
+    'cover' => BoxFit.cover,
+    'fitWidth' => BoxFit.fitWidth,
+    'fitHeight' => BoxFit.fitHeight,
+    'none' => BoxFit.none,
+    'scaleDown' => BoxFit.scaleDown,
+    _ => BoxFit.fill,
+  };
 
   /// The places a picture can sit in its space, with the names the database
   /// uses.
@@ -74,46 +85,103 @@ class DbImage extends StatelessWidget {
     return url.startsWith('http://') || url.startsWith('https://');
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final url = image?.trim() ?? '';
-    Widget content;
-    if (url.isEmpty) {
-      content = _UnavailableDbImage(iconSize: iconSize);
-    } else if (_isNetwork) {
-      content = CachedNetworkImage(
-        imageUrl: url,
-        fit: fit,
-        alignment: alignment,
-        width: width,
-        height: height,
-        memCacheWidth: (width != null && width!.isFinite && width! > 0) ? width!.toInt() : null,
-        memCacheHeight: (height != null && height!.isFinite && height! > 0) ? height!.toInt() : null,
-        // Shimmer fills the exact image bounds so the layout never jumps
-        // when the photo arrives. The error/empty states stay static and
-        // neutral on purpose: a missing picture is not loading.
-        placeholder: (context, url) => Shimmer(
-          child: ShimmerBox(width: width, height: height),
-        ),
-        errorWidget: (context, url, error) =>
-            _UnavailableDbImage(iconSize: iconSize),
-      );
-    } else {
-      content = Image.asset(
-        url,
-        fit: fit,
-        width: width,
-        height: height,
-        cacheWidth: (width != null && width!.isFinite && width! > 0) ? width!.toInt() : null,
-        cacheHeight: (height != null && height!.isFinite && height! > 0) ? height!.toInt() : null,
-        errorBuilder: (context, error, stackTrace) =>
-            _UnavailableDbImage(iconSize: iconSize),
-      );
-    }
-    final radius = borderRadius;
-    if (radius == null) return content;
-    return ClipRRect(borderRadius: radius, child: content);
+  /// Whether the picture's host sends the CORS header the web renderer
+  /// needs. Our own storage does (`Access-Control-Allow-Origin: *`), so its
+  /// pictures keep the cached, shimmered path on the web; every other host
+  /// goes through the picture element instead.
+  bool _isCorsFriendly(String url) =>
+      hasSameHttpOrigin(url, AppConfig.supabaseUrl) ||
+      (AppConfig.supabaseReadUrl.isNotEmpty &&
+          hasSameHttpOrigin(url, AppConfig.supabaseReadUrl));
+
+  /// Checks the browser security origin rather than a textual URL prefix.
+  /// A hostname suffix such as `project.supabase.co.attacker.example` must not
+  /// be treated as the configured Supabase image host.
+  @visibleForTesting
+  static bool hasSameHttpOrigin(String candidateUrl, String configuredUrl) {
+    final candidate = Uri.tryParse(candidateUrl.trim());
+    final configured = Uri.tryParse(configuredUrl.trim());
+    if (candidate == null || configured == null) return false;
+
+    bool isHttpOrigin(Uri uri) =>
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.hasAuthority &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty;
+
+    if (!isHttpOrigin(candidate) || !isHttpOrigin(configured)) return false;
+    return candidate.origin.toLowerCase() == configured.origin.toLowerCase();
   }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final ratio = MediaQuery.devicePixelRatioOf(context);
+      int? decodePixels(double logicalPixels) {
+        if (!logicalPixels.isFinite || logicalPixels <= 0) return null;
+        // Cap unusual desktop/window constraints so one oversized widget
+        // cannot create a huge decoded bitmap or cache entry.
+        return (logicalPixels * ratio).ceil().clamp(1, 4096).toInt();
+      }
+
+      final targetWidth = width != null && width!.isFinite
+          ? width!
+          : constraints.maxWidth;
+      final targetHeight = height != null && height!.isFinite
+          ? height!
+          : constraints.maxHeight;
+      final decodeWidth = memCacheWidth ?? decodePixels(targetWidth);
+      final decodeHeight = memCacheHeight ?? decodePixels(targetHeight);
+      final url = image?.trim() ?? '';
+      final displayFit = fit;
+      Widget content;
+      if (url.isEmpty) {
+        content = _UnavailableDbImage(iconSize: iconSize);
+      } else if (_isNetwork) {
+        // The platform decides how the bytes are fetched: the device caches
+        // them on disk; the web build composites an `<img>` element for hosts
+        // that send no CORS headers (the browser renderer refuses their bytes
+        // otherwise). Our own storage sends `*`, so it keeps the richer cached
+        // path - which also survives masks and continuous scrollers like the
+        // home marquee, where platform views on the web cannot be trusted.
+        content = _isCorsFriendly(url)
+            ? DbCachedNetworkImage(
+                url: url,
+                fit: displayFit,
+                alignment: alignment,
+                width: width,
+                height: height,
+                memCacheWidth: decodeWidth,
+                memCacheHeight: decodeHeight,
+                iconSize: iconSize,
+              )
+            : DbNetworkImageImpl(
+                url: url,
+                fit: displayFit,
+                alignment: alignment,
+                width: width,
+                height: height,
+                memCacheWidth: decodeWidth,
+                memCacheHeight: decodeHeight,
+                iconSize: iconSize,
+              );
+      } else {
+        content = Image.asset(
+          url,
+          fit: displayFit,
+          width: width,
+          height: height,
+          cacheWidth: decodeWidth,
+          cacheHeight: decodeHeight,
+          errorBuilder: (context, error, stackTrace) =>
+              _UnavailableDbImage(iconSize: iconSize),
+        );
+      }
+      final radius = borderRadius;
+      if (radius == null) return content;
+      return ClipRRect(borderRadius: radius, child: content);
+    },
+  );
 }
 
 class _UnavailableDbImage extends StatelessWidget {
@@ -126,7 +194,7 @@ class _UnavailableDbImage extends StatelessWidget {
     color: AppColor.surfaceColor,
     child: Center(
       child: Icon(
-        Icons.image_not_supported,
+        AppIcons.imageMissing,
         color: AppColor.greyColor,
         size: iconSize,
       ),

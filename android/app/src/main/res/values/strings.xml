@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Launcher name. Matches the in-app title so the icon on the home
-         screen does not show the Flutter project name. -->
-    <string name="app_name">New Coffee</string>
+    <!-- Launcher name; localized in values-ar for Arabic devices. -->
+    <string name="app_name">Ghem &amp; Sohob</string>
 
     <!-- Shown under the notification channel in the settings of the phone. -->
     <string name="notification_channel_description">Order updates, offers and rewards</string>

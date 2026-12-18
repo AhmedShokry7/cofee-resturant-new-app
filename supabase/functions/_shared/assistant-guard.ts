@@ -9,44 +9,14 @@
 // ---------------------------------------------------------------------------
 // On the client IP (F1)
 // ---------------------------------------------------------------------------
-//
-// The address of a caller is read from `X-Forwarded-For`, and only from the
-// **rightmost** entry of the chain.
-//
-// Why the rightmost one:
-//   * `X-Forwarded-For` is a chain. Every proxy appends the address it
-//     received the request from, so the entries to the LEFT are whatever the
-//     caller sent, and the entry to the RIGHT is the one the proxy nearest
-//     the function added. MDN, http.dev and adam-p.ca all say the same: the
-//     leftmost value is attacker controlled and must never be used for
-//     rate limiting; only the value added by a trusted proxy is usable.
-//   * The rightmost entry is safe under either platform behaviour: when the
-//     gateway OVERWRITES the header (as the Supabase nginx template does
-//     with `proxy_set_header X-Forwarded-For $remote_addr`) the chain holds
-//     one entry and it is the caller's address; when the gateway APPENDS, the
-//     rightmost entry is still the one it added.
-//   * A forged prefix cannot reach the rightmost position, so a caller
-//     cannot choose the bucket it is counted in by sending a header.
-//
-// Assumptions that are NOT verified by this project, and that the code
-// therefore refuses to lean on:
-//   * that the platform overwrites or appends to `X-Forwarded-For` at all.
-//     If a deployment passed the header through untouched, the rightmost
-//     entry would be the caller's. Supabase does not document the behaviour
-//     for Edge Functions, so the risk is reported rather than hidden.
-//   * that no proxy sits between the platform and the function and appends
-//     its own entry. Such an entry is still not caller controlled, it only
-//     makes the bucket coarser.
-//
-// What is deliberately NOT used:
-//   * the leftmost entry (caller controlled),
-//   * `cf-connecting-ip` and `x-real-ip` (caller controlled unless the
-//     platform overwrites them, which is not documented for this platform),
-//   * any "unknown" placeholder as a bucket key: every unidentified caller
-//     would collapse into one shared bucket.
-//
-// A caller whose address cannot be established is reported as
-// `unidentified`, and the caller is refused rather than counted.
+// Hosted Supabase Edge Functions are reached through Cloudflare. Use its
+// CF-Connecting-IP ingress header, which Cloudflare documents as the address
+// connecting to Cloudflare and sends only on edge-to-origin traffic. Do not
+// fall back to X-Forwarded-For: it may contain caller-supplied chain entries,
+// and the Supabase Edge Functions docs do not define a trusted hop count.
+// If the trusted ingress header is missing or invalid, fail closed for guests.
+// Local/self-hosted deployments must provide an equivalent trusted ingress
+// adapter rather than trusting a caller-controlled header.
 
 export type CallerIdentity =
   | { kind: "user"; key: string }
@@ -105,8 +75,10 @@ function isPrivateIpv4(value: string): boolean {
 function isPrivateIpv6(value: string): boolean {
   if (value === "::" || value === "::1") return true; // unspecified, loopback
   if (value.startsWith("fc") || value.startsWith("fd")) return true; // fc00::/7 unique local
-  if (value.startsWith("fe8") || value.startsWith("fe9") ||
-      value.startsWith("fea") || value.startsWith("feb")) return true; // fe80::/10 link local
+  if (
+    value.startsWith("fe8") || value.startsWith("fe9") ||
+    value.startsWith("fea") || value.startsWith("feb")
+  ) return true; // fe80::/10 link local
   if (value.startsWith("ff")) return true; // ff00::/8 multicast
   // IPv4 mapped (::ffff:a.b.c.d) inherits the IPv4 rules.
   const mapped = /^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/.exec(value);
@@ -146,21 +118,9 @@ export function normalizeIp(raw: string | null | undefined): string | null {
   return null;
 }
 
-/**
- * The caller's address, taken from the rightmost `X-Forwarded-For` entry.
- *
- * Only the last entry is considered. If it is not a usable address the
- * caller is reported as unidentified rather than falling back to an entry
- * further left, because those entries are the ones the caller sent.
- */
+/** The caller address supplied by Cloudflare's edge-to-origin ingress. */
 export function clientIpFromRequest(req: Request): string | null {
-  const header = req.headers.get("x-forwarded-for");
-  if (!header) return null;
-  // The Fetch specification joins repeated headers with ", ", so a forged
-  // prefix and the platform entry arrive as one chain.
-  const entries = header.split(",").map((entry) => entry.trim()).filter(Boolean);
-  if (entries.length === 0) return null;
-  return normalizeIp(entries[entries.length - 1]);
+  return normalizeIp(req.headers.get("cf-connecting-ip"));
 }
 
 export async function sha256Hex(value: string): Promise<string> {
@@ -243,7 +203,10 @@ export function interpretQuotaRow(
 }
 
 /** Seconds the caller has to wait, when the counter says so. */
-export function retryAfterSeconds(resetAt: string | null, now: Date): number | null {
+export function retryAfterSeconds(
+  resetAt: string | null,
+  now: Date,
+): number | null {
   if (!resetAt) return null;
   const reset = Date.parse(resetAt);
   if (Number.isNaN(reset)) return null;

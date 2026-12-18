@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -18,6 +18,8 @@ class OrderDetailHeader extends StatelessWidget {
     required this.order,
     required this.saving,
     required this.onStatusChanged,
+    this.onRefundAndCancel,
+    this.refundActionLabel,
     this.canChangeStatus = true,
     this.allowedStatuses,
   });
@@ -25,6 +27,8 @@ class OrderDetailHeader extends StatelessWidget {
   final AdminOrder order;
   final bool saving;
   final ValueChanged<String> onStatusChanged;
+  final VoidCallback? onRefundAndCancel;
+  final String? refundActionLabel;
 
   /// False for a role that may read an order but not move it forward.
   final bool canChangeStatus;
@@ -83,6 +87,14 @@ class OrderDetailHeader extends StatelessWidget {
               allowedStatuses: allowedStatuses,
               onChanged: onStatusChanged,
             ),
+            if (order.paymentStatus == 'paid' && onRefundAndCancel != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              OutlinedButton.icon(
+                onPressed: saving ? null : onRefundAndCancel,
+                icon: const Icon(AppIcons.cancel01, size: AppSizes.px18),
+                label: Text(refundActionLabel ?? S.orderRefundAndCancel),
+              ),
+            ],
           ],
         ],
       ),

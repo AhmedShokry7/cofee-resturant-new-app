@@ -10,9 +10,12 @@ abstract class SubscriptionRepository {
   Future<List<SubscriptionPlan>> plans({String? branchId});
   Future<List<SubscriptionPlanProduct>> planProducts(String planId);
   Future<CustomerSubscription?> mySubscription();
+  Future<List<CustomerSubscription>> mySubscriptions();
+
   Future<CustomerSubscription> subscribe({
     required String planId,
     required String idempotencyKey,
+    required bool autoRenew,
   });
   Future<int> reserveForOrder({
     required String orderId,
@@ -43,17 +46,21 @@ abstract class SubscriptionRepository {
 }
 
 class SubscriptionRepositoryImpl implements SubscriptionRepository {
-  SubscriptionRepositoryImpl({SupabaseClient? client}) : _clientOverride = client;
+  SubscriptionRepositoryImpl({SupabaseClient? client})
+    : _clientOverride = client;
 
   final SupabaseClient? _clientOverride;
 
   SupabaseClient? get _client =>
-      _clientOverride ?? (SupabaseService.isReady ? SupabaseService.client : null);
+      _clientOverride ??
+      (SupabaseService.isReady ? SupabaseService.client : null);
 
   @override
   Future<List<SubscriptionPlan>> plans({String? branchId}) async {
     final client = _client;
-    if (client == null) throw StateError('Subscriptions need a configured Supabase backend.');
+    if (client == null) {
+      throw StateError('Subscriptions need a configured Supabase backend.');
+    }
     final rows = await client.rpc(
       'list_subscription_plans',
       params: {
@@ -61,16 +68,26 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       },
     );
     if (rows is! List) return const [];
-    return [for (final row in rows) if (row is Map<String, dynamic>) SubscriptionPlan.fromDatabase(row)];
+    return [
+      for (final row in rows)
+        if (row is Map<String, dynamic>) SubscriptionPlan.fromDatabase(row),
+    ];
   }
 
   @override
   Future<List<SubscriptionPlanProduct>> planProducts(String planId) async {
     final client = _client;
     if (client == null) return const [];
-    final rows = await client.rpc('subscription_plan_products', params: {'p_plan_id': planId});
+    final rows = await client.rpc(
+      'subscription_plan_products',
+      params: {'p_plan_id': planId},
+    );
     if (rows is! List) return const [];
-    return [for (final row in rows) if (row is Map<String, dynamic>) SubscriptionPlanProduct.fromDatabase(row)];
+    return [
+      for (final row in rows)
+        if (row is Map<String, dynamic>)
+          SubscriptionPlanProduct.fromDatabase(row),
+    ];
   }
 
   @override
@@ -81,24 +98,44 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     if (rows is! List || rows.isEmpty || rows.first is! Map<String, dynamic>) {
       return null;
     }
-    return CustomerSubscription.fromDatabase(rows.first as Map<String, dynamic>);
+    return CustomerSubscription.fromDatabase(
+      rows.first as Map<String, dynamic>,
+    );
+  }
+
+  @override
+  Future<List<CustomerSubscription>> mySubscriptions() async {
+    final client = _client;
+    if (client == null || client.auth.currentUser == null) return const [];
+    final rows = await client.rpc('list_my_subscriptions');
+    if (rows is! List) return const [];
+    return [
+      for (final row in rows)
+        if (row is Map<String, dynamic>) CustomerSubscription.fromDatabase(row),
+    ];
   }
 
   @override
   Future<CustomerSubscription> subscribe({
     required String planId,
     required String idempotencyKey,
+    required bool autoRenew,
   }) async {
     final client = _client;
-    if (client == null) throw StateError('Subscriptions need a configured Supabase backend.');
-    await client.rpc(
-      'create_pending_subscription',
+    if (client == null) {
+      throw StateError('Subscriptions need a configured Supabase backend.');
+    }
+    final createdId = await client.rpc<String>(
+      'create_pending_subscription_with_preference',
       params: {
         'p_plan_id': planId,
         'p_idempotency_key': idempotencyKey,
+        'p_auto_renew': autoRenew,
       },
     );
-    final subscription = await mySubscription();
+    final subscription = (await mySubscriptions())
+        .where((item) => item.id == createdId)
+        .firstOrNull;
     if (subscription == null) throw StateError('Subscription was not created.');
     return subscription;
   }
@@ -112,7 +149,9 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     required String idempotencyKey,
   }) async {
     final client = _client;
-    if (client == null) throw StateError('Subscriptions need a configured Supabase backend.');
+    if (client == null) {
+      throw StateError('Subscriptions need a configured Supabase backend.');
+    }
     final result = await client.rpc(
       'reserve_subscription_for_order',
       params: {
@@ -133,27 +172,25 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     required String idempotencyKey,
   }) async {
     final client = _client;
-    if (client == null) throw StateError('Subscriptions need a configured Supabase backend.');
-    final current = await mySubscription();
-    if (current == null || current.id != subscriptionId) {
-      throw StateError('Subscription not found.');
+    if (client == null) {
+      throw StateError('Subscriptions need a configured Supabase backend.');
     }
-    await client.rpc(
+    final current = (await mySubscriptions())
+        .where((item) => item.id == subscriptionId)
+        .firstOrNull;
+    if (current == null) throw StateError('Subscription not found.');
+    final renewedId = await client.rpc<String>(
       'create_pending_subscription',
       params: {
         'p_plan_id': current.planId,
         'p_idempotency_key': idempotencyKey,
       },
     );
-    final subscription = await mySubscription();
+    final subscription = (await mySubscriptions())
+        .where((item) => item.id == renewedId)
+        .firstOrNull;
     if (subscription == null) throw StateError('Subscription was not renewed.');
     return subscription;
-  }
-
-  Future<CustomerSubscription?> _byId(SupabaseClient client, String id) async {
-    // The subscriptions table is not exposed through PostgREST; refresh the
-    // caller's latest subscription instead.
-    return mySubscription();
   }
 
   @override
@@ -162,7 +199,9 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     required bool enabled,
   }) async {
     final client = _client;
-    if (client == null) throw StateError('Subscriptions need a configured Supabase backend.');
+    if (client == null) {
+      throw StateError('Subscriptions need a configured Supabase backend.');
+    }
     await client.rpc(
       'set_subscription_auto_renew',
       params: {'p_subscription_id': subscriptionId, 'p_enabled': enabled},
@@ -172,8 +211,13 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
   @override
   Future<void> cancel({required String subscriptionId}) async {
     final client = _client;
-    if (client == null) throw StateError('Subscriptions need a configured Supabase backend.');
-    await client.rpc('cancel_subscription', params: {'p_subscription_id': subscriptionId});
+    if (client == null) {
+      throw StateError('Subscriptions need a configured Supabase backend.');
+    }
+    await client.rpc(
+      'cancel_subscription',
+      params: {'p_subscription_id': subscriptionId},
+    );
   }
 
   @override
@@ -188,14 +232,22 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       },
     );
     if (rows is! List) return const [];
-    return [for (final row in rows) if (row is Map<String, dynamic>) SubscriptionUsage.fromDatabase(row)];
+    return [
+      for (final row in rows)
+        if (row is Map<String, dynamic>) SubscriptionUsage.fromDatabase(row),
+    ];
   }
 
   @override
   Future<String> generateQrToken({required String subscriptionId}) async {
     final client = _client;
-    if (client == null) throw StateError('Subscriptions need a configured Supabase backend.');
-    final result = await client.rpc('generate_subscription_qr', params: {'p_subscription_id': subscriptionId});
+    if (client == null) {
+      throw StateError('Subscriptions need a configured Supabase backend.');
+    }
+    final result = await client.rpc(
+      'generate_subscription_qr',
+      params: {'p_subscription_id': subscriptionId},
+    );
     return result.toString();
   }
 
@@ -208,7 +260,9 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     required String idempotencyKey,
   }) async {
     final client = _client;
-    if (client == null) throw StateError('Subscriptions need a configured Supabase backend.');
+    if (client == null) {
+      throw StateError('Subscriptions need a configured Supabase backend.');
+    }
     final result = await client.rpc(
       'consume_subscription_qr',
       params: {

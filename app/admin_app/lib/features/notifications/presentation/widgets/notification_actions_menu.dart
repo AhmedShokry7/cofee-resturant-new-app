@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -42,7 +42,7 @@ class NotificationActionsMenu extends StatelessWidget {
             rtl: rtl,
           ),
         ),
-        if (canManage)
+        if (!notification.isCampaignSummary && canManage)
           PopupMenuItem<NotificationAction>(
             value: NotificationAction.toggleRead,
             child: _item(
@@ -56,7 +56,7 @@ class NotificationActionsMenu extends StatelessWidget {
               rtl: rtl,
             ),
           ),
-        if (canSend)
+        if (!notification.isCampaignSummary && canSend)
           PopupMenuItem<NotificationAction>(
             value: NotificationAction.resend,
             child: _item(
@@ -66,8 +66,9 @@ class NotificationActionsMenu extends StatelessWidget {
               rtl: rtl,
             ),
           ),
-        if (canManage) const PopupMenuDivider(),
-        if (canManage)
+        if (!notification.isCampaignSummary && canManage)
+          const PopupMenuDivider(),
+        if (!notification.isCampaignSummary && canManage)
           PopupMenuItem<NotificationAction>(
             value: NotificationAction.delete,
             child: _item(

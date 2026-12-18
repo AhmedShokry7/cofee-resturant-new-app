@@ -9,6 +9,7 @@ import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_reward_
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_rule_draft.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_target_option.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_transaction.dart';
+import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_tier_threshold.dart';
 import 'package:admin_app/features/loyalty/domain/repositories/loyalty_repository.dart';
 
 class AdminLoyaltyRepository implements LoyaltyRepository {
@@ -65,6 +66,30 @@ class AdminLoyaltyRepository implements LoyaltyRepository {
       );
     }
     return AdminLoyaltyTransactionFeed.empty;
+  }
+
+  @override
+  Future<List<AdminLoyaltyTierThreshold>> loadTierThresholds() async =>
+      _mapList(
+        await _supabase.rpc('admin_loyalty_tier_thresholds'),
+        AdminLoyaltyTierThreshold.fromJson,
+      );
+
+  @override
+  Future<LoyaltyTierSaveOutcome> saveTierThresholds(
+    List<AdminLoyaltyTierThreshold> tiers,
+  ) async {
+    final response = await _supabase.rpc(
+      'admin_save_loyalty_tier_thresholds',
+      params: {
+        'p_thresholds': [for (final tier in tiers) tier.toJson()],
+      },
+    );
+    if (_isOk(response)) return LoyaltyTierSaveOutcome.saved;
+    return switch (_reason(response)) {
+      'invalid_thresholds' => LoyaltyTierSaveOutcome.invalidThresholds,
+      _ => LoyaltyTierSaveOutcome.failed,
+    };
   }
 
   @override

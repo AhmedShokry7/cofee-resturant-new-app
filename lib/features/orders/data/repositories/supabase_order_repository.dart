@@ -1,6 +1,9 @@
 import 'package:new_coffee/core/data/db_values.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/services/supabase_read_service.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/core/config/app_config.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
 import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
@@ -8,10 +11,19 @@ import 'package:new_coffee/features/orders/data/repositories/order_repository.da
 import 'package:new_coffee/shared/utils/rate_limit_client.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Reads the caller's orders through the `public` bridge and delegates all
-/// customer writes to ownership-checking server RPCs.
+/// Reads the caller's orders through the `public` bridge and delegates the
+/// money-carrying writes to ownership-checking server RPCs.
+///
+/// The review write is the one customer row placed directly: the server owns the
+/// only rule it has to enforce (the row must belong to `auth.uid()`), and that
+/// rule is an insert policy on the table, so there is nothing for an RPC to add.
 class SupabaseOrdersRepository
-    implements OrdersRepository, CheckoutQuoteRepository {
+    implements
+        OrdersRepository,
+        OrderLinesRepository,
+        OrderInvoiceRepository,
+        CheckoutQuoteRepository,
+        ReviewRepository {
   SupabaseOrdersRepository({
     SupabaseClient? client,
     Future<dynamic> Function(String name, Map<String, dynamic> params)? rpc,
@@ -28,9 +40,21 @@ class SupabaseOrdersRepository
 
   Future<dynamic> _rpc(String name, Map<String, dynamic> params) {
     final override = _rpcOverride;
-    return override == null
-        ? _client.rpc(name, params: params)
-        : override(name, params);
+    return (override == null
+            ? _client.rpc(name, params: params)
+            : override(name, params))
+        .catchError((Object error) {
+          if (error is PostgrestException) {
+            SafeDiagnostics.recordBackendRpcFailure(
+              rpcName: name,
+              httpStatus: null,
+              sqlState: error.code,
+              message: error.message,
+              requestId: null,
+            );
+          }
+          throw error;
+        });
   }
 
   /// Returned history comfortably covers years of use without paging the UI.
@@ -75,6 +99,21 @@ class SupabaseOrdersRepository
     );
 
     final ordersById = {for (final row in orderRows) row['id'].toString(): row};
+    final itemIds = itemRows.map((row) => row['id'].toString()).toList();
+    final optionsByItem = <String, List<String>>{};
+    if (itemIds.isNotEmpty) {
+      final options = await _readClient
+          .from('order_item_options')
+          .select('order_item_id,option_value_id')
+          .inFilter('order_item_id', itemIds);
+      for (final option in options as List) {
+        final row = Map<String, dynamic>.from(option as Map);
+        final id = row['option_value_id']?.toString();
+        if (id != null && id.isNotEmpty) {
+          (optionsByItem[row['order_item_id'].toString()] ??= []).add(id);
+        }
+      }
+    }
     final orderPosition = {
       for (var i = 0; i < orderRows.length; i++)
         orderRows[i]['id'].toString(): i,
@@ -85,6 +124,7 @@ class SupabaseOrdersRepository
           OrderItemModel.fromDatabase(
             order: ordersById[item['order_id'].toString()]!,
             item: item,
+            optionValueIds: optionsByItem[item['id'].toString()] ?? const [],
           ),
     ];
 
@@ -103,6 +143,112 @@ class SupabaseOrdersRepository
     return lines;
   }
 
+  /// One order's lines, read by id instead of searched for in a window.
+  ///
+  /// The same two-step read as [listOrders] on the same bridge, because an
+  /// embedded join is an unnecessary failure point here too: the owner-scoped
+  /// header first, then its frozen lines in creation order.
+  @override
+  Future<List<OrderItemModel>> orderLines(String orderId) async {
+    final userId = _requireUserId();
+    // A wild string against a uuid column is a 22P02 error, so an id that is
+    // not one is an order that does not exist as far as this customer goes.
+    final id = Db.uuidOrNull(orderId);
+    if (id == null) return const [];
+
+    final orderRows = List<Map<String, dynamic>>.from(
+      await _client
+              .from('orders')
+              .select()
+              .eq('user_id', userId)
+              .eq('id', id)
+              .limit(1)
+          as List,
+    );
+    if (orderRows.isEmpty) return const [];
+    final order = orderRows.first;
+
+    final itemRows = List<Map<String, dynamic>>.from(
+      await _readClient
+              .from('order_items')
+              .select()
+              .eq('order_id', id)
+              .order('created_at')
+          as List,
+    );
+    return [
+      for (final item in itemRows)
+        OrderItemModel.fromDatabase(order: order, item: Db.asMap(item)),
+    ];
+  }
+
+  @override
+  Future<OrderInvoice?> invoiceForOrder(String orderId) async {
+    _requireUserId();
+    final id = Db.uuidOrNull(orderId);
+    if (id == null) return null;
+
+    final response = await _rpc('my_order_invoice', <String, dynamic>{
+      'p_order_id': id,
+    });
+    if (response == null) return null;
+    Map<String, dynamic>? invoiceJson;
+    if (response is List) {
+      if (response.isEmpty || response.first is! Map) return null;
+      invoiceJson = Map<String, dynamic>.from(response.first as Map);
+    } else if (response is Map) {
+      invoiceJson = Map<String, dynamic>.from(response);
+    }
+    if (invoiceJson == null) return null;
+    // Do not cache or persist signed URLs. The Edge Function re-checks
+    // ownership and issues a fresh five-minute URL for each invoice view.
+    final invoiceId = invoiceJson['invoice_id']?.toString() ?? '';
+    if (invoiceId.isNotEmpty &&
+        invoiceJson['status'] == 'issued' &&
+        _rpcOverride == null) {
+      try {
+        final document = await _client.functions.invoke(
+          'invoice-documents',
+          body: {'invoice_id': invoiceId},
+        );
+        if (document.data is Map && document.data['status'] == 'ready') {
+          final signed = Uri.tryParse(
+            document.data['signed_url']?.toString() ?? '',
+          );
+          final project = Uri.tryParse(AppConfig.supabaseUrl);
+          if (signed != null &&
+              project != null &&
+              signed.scheme == 'https' &&
+              signed.host == project.host) {
+            invoiceJson['document_url'] = signed.toString();
+          }
+        }
+        if (document.data is Map) {
+          invoiceJson['document_status'] = document.data['status'];
+        }
+      } catch (_) {
+        // An unavailable PDF must not hide the issued invoice or receipt.
+        try {
+          final latest = await _rpc('my_order_invoice', <String, dynamic>{
+            'p_order_id': id,
+          });
+          final latestJson = latest is Map
+              ? Map<String, dynamic>.from(latest)
+              : latest is List && latest.isNotEmpty && latest.first is Map
+              ? Map<String, dynamic>.from(latest.first as Map)
+              : null;
+          if (latestJson != null) {
+            invoiceJson['document_status'] =
+                latestJson['document_status'] ?? invoiceJson['document_status'];
+          }
+        } catch (_) {
+          // Keep the last known document state if the status read also fails.
+        }
+      }
+    }
+    return OrderInvoice.fromJson(invoiceJson);
+  }
+
   @override
   Future<PlacedOrder> placeOrder({
     required String branchId,
@@ -113,15 +259,10 @@ class SupabaseOrdersRepository
     String? addressId,
     String? couponCode,
     String? note,
-  }) => _submitOrder(
-    branchId: branchId,
-    lines: lines,
-    idempotencyKey: idempotencyKey,
-    fulfillmentType: fulfillmentType,
-    deliveryZoneId: deliveryZoneId,
-    addressId: addressId,
-    couponCode: couponCode,
-    note: note,
+  }) => Future.error(
+    StateError(
+      'Checkout quote and cart revision are required to place an order.',
+    ),
   );
 
   @override
@@ -135,6 +276,10 @@ class SupabaseOrdersRepository
     String? addressId,
     String? couponCode,
     String? note,
+    String? subscriptionRunId,
+    DateTime? scheduledPickupAt,
+    required int expectedCartRevision,
+    required String paymentMethodCode,
   }) => _submitOrder(
     branchId: branchId,
     lines: lines,
@@ -145,6 +290,10 @@ class SupabaseOrdersRepository
     couponCode: couponCode,
     note: note,
     expectedTotal: expectedTotal,
+    subscriptionRunId: subscriptionRunId,
+    scheduledPickupAt: scheduledPickupAt,
+    expectedCartRevision: expectedCartRevision,
+    paymentMethodCode: paymentMethodCode,
   );
 
   Future<PlacedOrder> _submitOrder({
@@ -157,6 +306,10 @@ class SupabaseOrdersRepository
     String? couponCode,
     String? note,
     double? expectedTotal,
+    String? subscriptionRunId,
+    DateTime? scheduledPickupAt,
+    required int expectedCartRevision,
+    required String paymentMethodCode,
   }) async {
     _requireUserId();
     final branch = branchId.trim();
@@ -178,24 +331,34 @@ class SupabaseOrdersRepository
     final addressIdValue = addressId?.trim() ?? '';
     final coupon = couponCode?.trim() ?? '';
     final orderNote = note?.trim() ?? '';
-    final allowed = await RateLimitClient().check('place_order');
-    if (!allowed) {
+    final rateLimit = await RateLimitClient().checkForDatabaseEnforcedEndpoint(
+      'place_order',
+    );
+    if (rateLimit == RateLimitCheckResult.denied) {
       throw StateError('place_order rate limit exceeded. Try again later.');
     }
+    if (scheduledPickupAt != null && expectedTotal == null) {
+      throw StateError('Scheduled pickup requires a server checkout quote.');
+    }
     final response = await _rpc(
-      expectedTotal == null
-          ? 'place_order_with_lines'
+      scheduledPickupAt != null
+          ? 'place_order_with_pickup_schedule'
           : 'place_order_with_quote',
       <String, dynamic>{
         'p_branch_id': branch,
         'p_lines': _cartLinePayload(lines),
         'p_idempotency_key': idempotencyKey,
-        'p_fulfillment_type': fulfillmentType,
-        if (expectedTotal != null) 'p_expected_total': expectedTotal,
-        if (zoneId.isNotEmpty) 'p_delivery_zone_id': zoneId,
-        if (addressIdValue.isNotEmpty) 'p_address_id': addressIdValue,
-        if (coupon.isNotEmpty) 'p_coupon_code': coupon,
-        if (orderNote.isNotEmpty) 'p_note': orderNote,
+        if (scheduledPickupAt == null) 'p_fulfillment_type': fulfillmentType,
+        'p_expected_total': ?expectedTotal,
+        'p_delivery_zone_id': zoneId.isEmpty ? null : zoneId,
+        'p_address_id': addressIdValue.isEmpty ? null : addressIdValue,
+        'p_coupon_code': coupon.isEmpty ? null : coupon,
+        'p_note': orderNote.isEmpty ? null : orderNote,
+        'p_subscription_run_id': subscriptionRunId,
+        if (scheduledPickupAt != null)
+          'p_scheduled_pickup_at': scheduledPickupAt.toUtc().toIso8601String(),
+        'p_expected_cart_revision': expectedCartRevision,
+        'p_payment_method_code': paymentMethodCode.trim().toLowerCase(),
       },
     );
 
@@ -226,23 +389,35 @@ class SupabaseOrdersRepository
     String? deliveryZoneId,
     String? addressId,
     String? couponCode,
+    required int expectedCartRevision,
   }) async {
     _requireUserId();
-    final response = await _rpc('quote_checkout', <String, dynamic>{
+    final params = <String, dynamic>{
       'p_branch_id': branchId.trim(),
       'p_lines': _cartLinePayload(lines),
       'p_fulfillment_type': fulfillmentType,
-      if (deliveryZoneId?.trim().isNotEmpty ?? false)
-        'p_delivery_zone_id': deliveryZoneId!.trim(),
-      if (addressId?.trim().isNotEmpty ?? false)
-        'p_address_id': addressId!.trim(),
-      if (couponCode?.trim().isNotEmpty ?? false)
-        'p_coupon_code': couponCode!.trim(),
+    };
+    params.addAll({
+      'p_delivery_zone_id': deliveryZoneId?.trim().isNotEmpty == true
+          ? deliveryZoneId!.trim()
+          : null,
+      'p_address_id': addressId?.trim().isNotEmpty == true
+          ? addressId!.trim()
+          : null,
+      'p_coupon_code': couponCode?.trim().isNotEmpty == true
+          ? couponCode!.trim()
+          : null,
+      'p_expected_cart_revision': expectedCartRevision,
     });
+    final response = await _rpc('quote_checkout', params);
     if (response is! List || response.isEmpty || response.first is! Map) {
       throw StateError('quote_checkout returned no price.');
     }
     final row = Db.asMap(response.first as Map);
+    final cartRevision = int.tryParse(row['cart_revision']?.toString() ?? '');
+    if (cartRevision == null || cartRevision < 0) {
+      throw StateError('quote_checkout returned no cart revision.');
+    }
     return CheckoutQuote(
       subtotal: Db.asDouble(row['subtotal']),
       discountTotal: Db.asDouble(row['discount_total']),
@@ -251,44 +426,8 @@ class SupabaseOrdersRepository
       grandTotal: Db.asDouble(row['grand_total']),
       currencyCode: Db.text(row['currency_code']),
       productDiscountTotal: Db.asDouble(row['product_discount_total']),
+      cartRevision: cartRevision,
     );
-  }
-
-  /// Replaces the caller's server cart atomically with the device snapshot.
-  @override
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  }) async {
-    _requireUserId();
-    final branch = branchId.trim();
-    if (branch.isEmpty) {
-      throw ArgumentError.value(branchId, 'branchId', 'must not be empty');
-    }
-    await _rebuildCart(branch: branch, lines: lines);
-  }
-
-  /// Replaces the caller's active server cart in one RPC. The server reprices
-  /// and validates every line; a failure rolls the whole replacement back.
-  Future<String> _rebuildCart({
-    required String branch,
-    required List<PlaceOrderLine> lines,
-  }) async {
-    final allowed = await RateLimitClient().check('replace_cart');
-    if (!allowed) {
-      throw StateError('replace_cart rate limit exceeded. Try again later.');
-    }
-    final response = await _rpc('replace_cart', <String, dynamic>{
-      'p_branch_id': branch,
-      'p_lines': _cartLinePayload(lines),
-    });
-    if (response is! List || response.isEmpty || response.first is! Map) {
-      throw StateError('replace_cart returned no cart.');
-    }
-    final row = Map<String, dynamic>.from(response.first as Map);
-    final cartId = row['cart_id']?.toString() ?? '';
-    if (cartId.isEmpty) throw StateError('replace_cart returned no cart id.');
-    return cartId;
   }
 
   static List<Map<String, dynamic>> _cartLinePayload(
@@ -338,6 +477,38 @@ class SupabaseOrdersRepository
         if (row is Map<String, dynamic>) OrderStatusEvent.fromDatabase(row),
     ];
   }
+
+  /// The one review this customer holds for this product, replaced rather than
+  /// added: `engagement.product_reviews` is unique over (product_id, user_id).
+  ///
+  /// [orderId] is stored so the row keeps pointing at the purchase that earned
+  /// it, and the language of the sentence follows the language the customer was
+  /// reading when they wrote it — the table holds one column per language, and
+  /// leaving the other null is what says the review was not written in it.
+  @override
+  Future<void> submitReview({
+    required String productId,
+    String? orderId,
+    required int rating,
+    String? body,
+  }) async {
+    if (productId.isEmpty) {
+      throw ArgumentError.value(productId, 'productId', 'must not be empty');
+    }
+    if (rating < 1 || rating > 5) {
+      throw ArgumentError.value(rating, 'rating', 'must be between 1 and 5');
+    }
+    final userId = _requireUserId();
+    final text = body?.trim();
+    final bodyColumn = AppLocale.instance.isArabic ? 'body_ar' : 'body_en';
+    await _client.from('product_reviews').upsert(<String, dynamic>{
+      'product_id': productId,
+      'user_id': userId,
+      if (orderId?.isNotEmpty ?? false) 'order_id': orderId,
+      'rating': rating,
+      if (text != null && text.isNotEmpty) bodyColumn: text,
+    }, onConflict: 'product_id,user_id');
+  }
 }
 
 /// Used when Supabase is unavailable or unconfigured.
@@ -353,16 +524,6 @@ class LocalOrdersRepository implements OrdersRepository {
     OrderStatus? status,
     int limit = 100,
   }) async => const [];
-
-  @override
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  }) => Future.error(
-    UnsupportedError(
-      'Cart sync needs the order backend. Connect Supabase and sign in first.',
-    ),
-  );
 
   @override
   Future<PlacedOrder> placeOrder({

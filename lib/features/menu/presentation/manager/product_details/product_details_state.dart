@@ -9,7 +9,6 @@ class ProductDetailsState {
     this.estimatedUnitPrice = 0,
     this.resolvedPrice,
     this.resolvedRegularPrice,
-    this.resolvedDiscountPercentage = 0,
     this.quantity = 1,
     this.showFullDescription = false,
     this.isAvailable = true,
@@ -40,9 +39,6 @@ class ProductDetailsState {
   /// no discount.
   final double? resolvedRegularPrice;
 
-  /// The discount the server applied, in percent.
-  final double resolvedDiscountPercentage;
-
   final int quantity;
 
   final bool showFullDescription;
@@ -53,7 +49,10 @@ class ProductDetailsState {
   final String? unavailableReason;
 
   final bool isLoading;
-  final String? error;
+  final AppCopy? error;
+
+  /// [error] as the sentence the customer reads, in their current language.
+  String? get errorCopy => error?.copy;
 
   /// Same-category companions for the "Goes well with" section. Decorative:
   /// empty until loaded, and never blocks the page when unavailable.
@@ -79,14 +78,13 @@ class ProductDetailsState {
     bool clearResolvedPrice = false,
     double? resolvedRegularPrice,
     bool clearResolvedRegularPrice = false,
-    double? resolvedDiscountPercentage,
     int? quantity,
     bool? showFullDescription,
     bool? isAvailable,
     String? unavailableReason,
     bool clearUnavailableReason = false,
     bool? isLoading,
-    String? error,
+    AppCopy? error,
     bool clearError = false,
     List<ProductModel>? pairs,
   }) => ProductDetailsState(
@@ -100,8 +98,6 @@ class ProductDetailsState {
     resolvedRegularPrice: clearResolvedRegularPrice
         ? null
         : (resolvedRegularPrice ?? this.resolvedRegularPrice),
-    resolvedDiscountPercentage:
-        resolvedDiscountPercentage ?? this.resolvedDiscountPercentage,
     quantity: quantity ?? this.quantity,
     showFullDescription: showFullDescription ?? this.showFullDescription,
     isAvailable: isAvailable ?? this.isAvailable,

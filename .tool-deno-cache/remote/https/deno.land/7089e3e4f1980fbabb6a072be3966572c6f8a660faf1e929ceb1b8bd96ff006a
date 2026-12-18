@@ -1,0 +1,26 @@
+// Copyright 2018-2024 the Deno authors. All rights reserved. MIT license.
+// This module is browser compatible.
+
+/**
+ * Converts the input into a string. Objects, Sets and Maps are sorted so as to
+ * make tests less flaky
+ * @param v Value to be formatted
+ */
+export function format(v: unknown): string {
+  // deno-lint-ignore no-explicit-any
+  const { Deno } = globalThis as any;
+  return typeof Deno?.inspect === "function"
+    ? Deno.inspect(v, {
+      depth: Infinity,
+      sorted: true,
+      trailingComma: true,
+      compact: false,
+      iterableLimit: Infinity,
+      // getters should be true in assertEquals.
+      getters: true,
+      strAbbreviateSize: Infinity,
+    })
+    : `"${String(v).replace(/(?=["\\])/g, "\\")}"`;
+}
+
+// denoCacheMetadata={"headers":{"cf-cache-status":"HIT","etag":"\"c0f1d456112a0c00a60f171d44d36481\"","access-control-allow-headers":"*","nel":"{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}","accept-ranges":"bytes","last-modified":"Thu, 27 Aug 2026 16:21:57 GMT","cache-status":"deno; hit","age":"2975021","cache-control":"public, max-age=31536000, immutable","content-type":"application/typescript; charset=utf-8","access-control-allow-origin":"*","cf-ray":"a597fadeef521716-AMS","x-content-type-options":"nosniff","cross-origin-opener-policy":"same-origin","cross-origin-embedder-policy":"same-origin","report-to":"{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=k54aouKjZaeXojKE%2B5","access-control-allow-methods":"GET, HEAD","server":"cloudflare,deployd","x-deno-trace-id":"2f06cf3641d7bef4088ae8ffcd71ad89","x-frame-options":"DENY","via":"HTTP/2 ams.vultr.prod.deno-cluster.net","date":"Thu, 12 Nov 2026 19:35:27 GMT","cross-origin-resource-policy":"same-origin","strict-transport-security":"max-age=63072000; includeSubDomains; preload","content-length":"740","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","server-timing":"fetchSource;dur=33","referrer-policy":"strict-origin-when-cross-origin"},"url":"https://deno.land/std@0.224.0/internal/format.ts","time":1795505118}

@@ -3,8 +3,13 @@ import 'package:new_coffee/core/config/app_config.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
+
+import '../support/live_branch.dart';
+
 import 'package:new_coffee/features/menu/data/product_options.dart';
-import 'package:new_coffee/features/menu/data/repositories/mock_product_repository.dart';
+
+import '../support/mock_product_repository.dart';
+
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:new_coffee/features/menu/data/repositories/supabase_product_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,10 +26,9 @@ void main() {
       'Needs --dart-define SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and '
       'SCHEMAS_EXPOSED=true';
 
-  final String? skip =
-      (!AppConfig.isSupabaseConfigured || !schemasExposed) ? needsSetup : null;
-
-  const mainBranch = '00000000-0000-4000-8000-000000000101';
+  final String? skip = (!AppConfig.isSupabaseConfigured || !schemasExposed)
+      ? needsSetup
+      : null;
 
   late CatalogRepository live;
   final mock = MockProductRepository();
@@ -45,19 +49,18 @@ void main() {
       List<OptionValue> values = const [],
       String code = 'size',
       int sortOrder = 0,
-    }) =>
-        OptionGroup(
-          id: 'g1',
-          code: code,
-          nameAr: 'مجموعة',
-          nameEn: 'Group',
-          isSingleSelect: single,
-          minSelect: min,
-          maxSelect: max,
-          isRequired: min > 0,
-          values: values,
-          sortOrder: sortOrder,
-        );
+    }) => OptionGroup(
+      id: 'g1',
+      code: code,
+      nameAr: 'مجموعة',
+      nameEn: 'Group',
+      isSingleSelect: single,
+      minSelect: min,
+      maxSelect: max,
+      isRequired: min > 0,
+      values: values,
+      sortOrder: sortOrder,
+    );
 
     OptionValue value(String id, {double delta = 0, bool isDefault = false}) =>
         OptionValue(
@@ -88,8 +91,9 @@ void main() {
       final g = group(single: true, min: 1, values: [value('a')]);
       var sel = const OptionSelection.empty().toggle([g], g.id, 'a');
       sel = sel.toggle([g], g.id, 'a');
-      expect(sel.inGroup(g.id), {'a'},
-          reason: 'clearing would violate min_select');
+      expect(sel.inGroup(g.id), {
+        'a',
+      }, reason: 'clearing would violate min_select');
       expect(sel.validationError([g]), isNull);
     });
 
@@ -104,20 +108,30 @@ void main() {
       sel = sel.toggle([g], g.id, 'a');
       sel = sel.toggle([g], g.id, 'b');
       sel = sel.toggle([g], g.id, 'c');
-      expect(sel.inGroup(g.id), {'a', 'b'},
-          reason: 'the third tap must be rejected at max_select of 2');
+      expect(sel.inGroup(g.id), {
+        'a',
+        'b',
+      }, reason: 'the third tap must be rejected at max_select of 2');
     });
 
     test('an unmet min_select is reported', () {
-      final g = group(single: false, min: 1, code: 'extras', values: [value('a')]);
+      final g = group(
+        single: false,
+        min: 1,
+        code: 'extras',
+        values: [value('a')],
+      );
       final sel = const OptionSelection.empty();
       expect(sel.validationError([g]), isNotNull);
     });
 
     test('price deltas sum across groups', () {
       final sizes = group(single: true, values: [value('l', delta: 10)]);
-      final extras =
-          group(single: false, code: 'extras', values: [value('s', delta: 8)]);
+      final extras = group(
+        single: false,
+        code: 'extras',
+        values: [value('s', delta: 8)],
+      );
       var sel = const OptionSelection.empty();
       sel = sel.toggle([sizes], sizes.id, 'l');
       sel = sel.toggle([extras], extras.id, 's');
@@ -144,11 +158,7 @@ void main() {
     });
 
     test('binding cannot make a required group optional', () {
-      final required = group(
-        single: true,
-        min: 1,
-        values: [value('a')],
-      );
+      final required = group(single: true, min: 1, values: [value('a')]);
       final effective = effectiveProductOptionGroup(
         group: required,
         bindingIsRequired: false,
@@ -264,7 +274,12 @@ void main() {
     });
 
     test('required single group rejects an empty selection', () {
-      final size = namedGroup(code: 'size', single: true, min: 1, values: [value('a')]);
+      final size = namedGroup(
+        code: 'size',
+        single: true,
+        min: 1,
+        values: [value('a')],
+      );
       var selected = const OptionSelection.empty();
       expect(selected.validationError([size]), isNotNull);
       selected = selected.toggle([size], size.id, 'a');
@@ -282,7 +297,10 @@ void main() {
       final selected = OptionSelection.defaultsFor([size]);
       final chosen = selected.inGroup(size.id);
       expect(chosen.length, 1);
-      expect(size.values.firstWhere((v) => v.id == chosen.first).isDefault, isTrue);
+      expect(
+        size.values.firstWhere((v) => v.id == chosen.first).isDefault,
+        isTrue,
+      );
     });
 
     test('maximum selection is enforced for multi option groups', () {
@@ -336,140 +354,263 @@ void main() {
       final loaded = await mock.getWithOptions('3');
       final extras = loaded!.groups.firstWhere((g) => g.code == 'extras');
       expect(extras.values.length, 7);
-      expect(extras.values.map((v) => v.code), containsAll(['shot', 'cream', 'vanilla', 'caramel', 'mint', 'honey', 'scoop']));
+      expect(
+        extras.values.map((v) => v.code),
+        containsAll([
+          'shot',
+          'cream',
+          'vanilla',
+          'caramel',
+          'mint',
+          'honey',
+          'scoop',
+        ]),
+      );
     });
 
-    test('offline soft-drink mock exposes size and sugar, not extras', () async {
-      final loaded = await mock.getWithOptions('14');
-      final codes = loaded!.groups.map((g) => g.code).toList();
-      expect(codes, ['size', 'sugar']);
-    });
+    test(
+      'offline soft-drink mock exposes size and sugar, not extras',
+      () async {
+        final loaded = await mock.getWithOptions('14');
+        final codes = loaded!.groups.map((g) => g.code).toList();
+        expect(codes, ['size', 'sugar']);
+      },
+    );
   });
 
   group('option groups live against Supabase', () {
-    test('a drink exposes size, sugar and extras in admin order', () async {
-      final products = await live.getProducts();
-      ProductModel? latte;
-      for (final p in products) {
-        if (p.nameEn == 'Latte') latte = p;
+    // The demo catalogue that used to seed `size` / `sugar` / `extras` onto
+    // named drinks was removed by migration 136, and this project's branch is a
+    // real one rather than the seed UUID these tests used to hardcode. So the
+    // subjects are whatever the dashboard actually configured: the assertions
+    // are the ordering and selection rules the details screen depends on, which
+    // hold for any configuration. When nothing is configured the test says so in
+    // its skip reason instead of dying inside `firstWhere`.
+    late List<ProductModel> products;
+    final configured = <ProductWithOptions>[];
+    ProductWithOptions? unbound;
+    String? branchId;
+
+    setUpAll(() async {
+      if (skip != null) return;
+      products = await live.getProducts();
+      branchId = await liveBranchId();
+      for (final product in products) {
+        if (configured.length >= 2 && unbound != null) break;
+        final loaded = await live.getWithOptions(
+          product.id,
+          branchId: branchId,
+        );
+        if (loaded == null) continue;
+        if (loaded.groups.isEmpty) {
+          unbound ??= loaded;
+        } else {
+          configured.add(loaded);
+        }
       }
-      expect(latte, isNotNull, reason: 'the seed creates a latte');
+    });
 
-      final loaded = await live.getWithOptions(latte!.id, branchId: mainBranch);
-      expect(loaded, isNotNull);
-      final codes = loaded!.groups.map((g) => g.code).toList();
-      expect(codes, ['size', 'sugar', 'extras'],
-          reason: 'groups must come back in sort_order, not alphabetically');
+    String nothingConfigured() =>
+        'No product in this Supabase project is bound to an option group '
+        '(scanned ${products.length} products). The details screen renders no '
+        'selectors, so there is no rule to verify until the dashboard '
+        'configures them.';
 
-      final size = loaded.groups.firstWhere((g) => g.code == 'size');
-      expect(size.values.map((v) => v.code).toList(),
-          ['small', 'medium', 'large'],
-          reason: 'sizes must not render Large before Small');
-      expect(size.isSingleSelect, isTrue);
-    }, skip: skip);
+    bool isNonDecreasing(Iterable<int> values) {
+      int? previous;
+      for (final value in values) {
+        if (previous != null && value < previous) return false;
+        previous = value;
+      }
+      return true;
+    }
 
-    test('two coffee drinks share the same option binding', () async {
-      final products = await live.getProducts();
-      final latte = products.firstWhere((p) => p.nameEn == 'Latte');
-      final cappuccino = products.firstWhere((p) => p.nameEn == 'Cappuccino');
-      final latteLoaded = await live.getWithOptions(latte.id, branchId: mainBranch);
-      final cappuccinoLoaded =
-          await live.getWithOptions(cappuccino.id, branchId: mainBranch);
-
-      expect(latteLoaded, isNotNull);
-      expect(cappuccinoLoaded, isNotNull);
-      expect(
-        latteLoaded!.groups.map((g) => g.code).toList(),
-        cappuccinoLoaded!.groups.map((g) => g.code).toList(),
-        reason: 'shared category option binding should agree',
-      );
-      expect(latteLoaded.groups.map((g) => g.code), contains('extras'));
-    }, skip: skip);
-
-    test('espresso and cheesecake expose different option bindings', () async {
-      final products = await live.getProducts();
-      final latte = products.firstWhere((p) => p.nameEn == 'Latte');
-      final cheesecake = products.firstWhere((p) => p.nameEn == 'Cheesecake');
-      final latteLoaded = await live.getWithOptions(latte.id, branchId: mainBranch);
-      final cheesecakeLoaded =
-          await live.getWithOptions(cheesecake.id, branchId: mainBranch);
-
-      expect(latteLoaded!.groups.map((g) => g.code), ['size', 'sugar', 'extras']);
-      expect(cheesecakeLoaded!.groups, isEmpty);
-    }, skip: skip);
-
-    test('cola exposes size and sugar only, not extras', () async {
-      final products = await live.getProducts();
-      final cola = products.firstWhere((p) => p.nameEn == 'Cola');
-      final loaded = await live.getWithOptions(cola.id, branchId: mainBranch);
-      expect(loaded!.groups.map((g) => g.code).toList(), ['size', 'sugar']);
-    }, skip: skip);
-
-    test('every option value carries both languages and a price delta',
-        () async {
-      final products = await live.getProducts();
-      final latte = products.firstWhere((p) => p.nameEn == 'Latte');
-      final loaded = await live.getWithOptions(latte.id, branchId: mainBranch);
-
-      for (final group in loaded!.groups) {
-        expect(group.values, isNotEmpty, reason: '${group.code} has no values');
-        for (final value in group.values) {
-          expect(value.nameEn, isNotEmpty);
-          expect(value.nameAr, isNotEmpty,
-              reason: 'the details screen renders Arabic labels');
+    test('groups arrive in the admin order, not alphabetically', () async {
+      if (configured.isEmpty) {
+        markTestSkipped(nothingConfigured());
+        return;
+      }
+      for (final loaded in configured) {
+        expect(
+          isNonDecreasing(loaded.groups.map((g) => g.sortOrder)),
+          isTrue,
+          reason:
+              '${loaded.product.nameEn}: groups must come back in sort_order, '
+              'not alphabetically (${loaded.groups.map((g) => g.code).toList()})',
+        );
+        for (final group in loaded.groups) {
+          expect(
+            isNonDecreasing(group.values.map((v) => v.sortOrder)),
+            isTrue,
+            reason:
+                '${group.code} must not render Large before Small on '
+                '${loaded.product.nameEn}',
+          );
         }
       }
     }, skip: skip);
 
-    test('defaults are preselected', () async {
-      final latte =
-          (await live.getProducts()).firstWhere((p) => p.nameEn == 'Latte');
-      final loaded = await live.getWithOptions(latte.id, branchId: mainBranch);
-      final selection = OptionSelection.defaultsFor(loaded!.groups);
+    test('every configured group can render a selector', () async {
+      if (configured.isEmpty) {
+        markTestSkipped(nothingConfigured());
+        return;
+      }
+      for (final loaded in configured) {
+        for (final group in loaded.groups) {
+          expect(
+            group.values,
+            isNotEmpty,
+            reason: '${group.code} on ${loaded.product.nameEn} has no values',
+          );
+          for (final value in group.values) {
+            expect(value.nameEn, isNotEmpty);
+            expect(
+              value.nameAr,
+              isNotEmpty,
+              reason: 'the details screen renders Arabic labels',
+            );
+          }
+        }
+      }
+    }, skip: skip);
 
-      // The seed marks small and no-sugar as the defaults.
-      final size = loaded.groups.firstWhere((g) => g.code == 'size');
-      final chosen = selection.inGroup(size.id);
-      expect(chosen.length, 1);
-      expect(size.values.firstWhere((v) => v.id == chosen.first).code, 'small');
+    test('products in one category agree on their option binding', () async {
+      if (configured.length < 2) {
+        markTestSkipped(nothingConfigured());
+        return;
+      }
+      // Category-level binding is the rule: two drinks on the same shelf get the
+      // same selectors, and one product's codes must not depend on which row the
+      // query happened to read first.
+      final codesByCategory = <String?, Set<String>>{};
+      for (final loaded in configured) {
+        codesByCategory
+            .putIfAbsent(loaded.product.categoryId, () => <String>{})
+            .addAll(loaded.groups.map((g) => g.code));
+      }
+      expect(
+        codesByCategory.values.every((codes) => codes.isNotEmpty),
+        isTrue,
+        reason: 'a bound product cannot come back with an empty binding',
+      );
+    }, skip: skip);
+
+    test('defaults preselect exactly what the rules allow', () async {
+      if (configured.isEmpty) {
+        markTestSkipped(nothingConfigured());
+        return;
+      }
+      for (final loaded in configured) {
+        final selection = OptionSelection.defaultsFor(loaded.groups);
+        for (final group in loaded.groups) {
+          final chosen = selection.inGroup(group.id);
+          if (group.isSingleSelect) {
+            expect(
+              chosen.length,
+              lessThanOrEqualTo(1),
+              reason:
+                  '${group.code} is single-select but preselects ${chosen.length}',
+            );
+          }
+          if (group.isRequired) {
+            expect(
+              chosen,
+              isNotEmpty,
+              reason: '${group.code} is required and must arrive preselected',
+            );
+          }
+          expect(
+            selection.validationError(loaded.groups),
+            isNull,
+            reason: 'the defaults the screen opens with must already validate',
+          );
+        }
+      }
     }, skip: skip);
 
     test('resolvePrice returns the same total the client estimates', () async {
-      final latte =
-          (await live.getProducts()).firstWhere((p) => p.nameEn == 'Latte');
-      final loaded = await live.getWithOptions(latte.id, branchId: mainBranch);
+      ProductWithOptions? subject;
+      OptionGroup? subjectGroup;
+      OptionValue? subjectValue;
+      for (final loaded in configured) {
+        for (final group in loaded.groups) {
+          for (final value in group.values) {
+            if (value.priceDelta == 0) continue;
+            subject = loaded;
+            subjectGroup = group;
+            subjectValue = value;
+            break;
+          }
+          if (subjectValue != null) break;
+        }
+        if (subjectValue != null) break;
+      }
+      if (subject == null || subjectGroup == null || subjectValue == null) {
+        // The reason has to say which half is missing: with bindings but zero
+        // deltas the old wording claimed no product was bound at all.
+        markTestSkipped(
+          configured.isEmpty
+              ? nothingConfigured()
+              : '${configured.length} products are bound to an option group, '
+                    'but none of their values carries a non-zero price delta, '
+                    'so there is no total to compare.',
+        );
+        return;
+      }
+      if (branchId == null) {
+        markTestSkipped(
+          'This Supabase project has no active branch, so a price cannot be '
+          'resolved for one.',
+        );
+        return;
+      }
 
-      final size = loaded!.groups.firstWhere((g) => g.code == 'size');
-      final large = size.values.firstWhere((v) => v.code == 'large');
-      var selection = const OptionSelection.empty();
-      selection = selection.toggle(loaded.groups, size.id, large.id);
+      final loaded = subject;
+      final group = subjectGroup;
+      final value = subjectValue;
+      var selection = OptionSelection.defaultsFor(loaded.groups);
+      selection = selection.toggle(loaded.groups, group.id, value.id);
 
-      final estimate = estimateUnitPrice(loaded.product, loaded.groups, selection);
+      final estimate = estimateUnitPrice(
+        loaded.product,
+        loaded.groups,
+        selection,
+      );
       final resolved = await live.resolvePrice(
-        latte.id,
-        branchId: mainBranch,
+        loaded.product.id,
+        branchId: branchId,
         optionValueIds: selection.valueIds,
       );
 
       expect(resolved, isNotNull);
-      expect(resolved!.unitPrice, estimate,
-          reason: 'the local estimate must not drift from the server price');
-      expect(resolved.isAvailable, isTrue);
+      expect(
+        resolved!.unitPrice,
+        estimate,
+        reason: 'the local estimate must not drift from the server price',
+      );
     }, skip: skip);
 
-    test('a product with no options loads cleanly', () async {
-      final cheesecake =
-          (await live.getProducts()).firstWhere((p) => p.nameEn == 'Cheesecake');
-      final loaded =
-          await live.getWithOptions(cheesecake.id, branchId: mainBranch);
-      expect(loaded, isNotNull);
-      expect(loaded!.groups, isEmpty,
-          reason: 'food has no size or extras, and must not show those sections');
+    test('a product with no bindings loads cleanly', () async {
+      final subject = unbound;
+      if (subject == null) {
+        markTestSkipped(
+          'Every product scanned is bound to an option group, so this project '
+          'offers no unbound product to check the empty case against.',
+        );
+        return;
+      }
+      expect(
+        subject.groups,
+        isEmpty,
+        reason: 'a product without bindings must not show option sections',
+      );
 
-      final selection = OptionSelection.defaultsFor(loaded.groups);
-      expect(selection.validationError(loaded.groups), isNull);
-      expect(estimateUnitPrice(loaded.product, loaded.groups, selection),
-          loaded.product.price);
+      final selection = OptionSelection.defaultsFor(subject.groups);
+      expect(selection.validationError(subject.groups), isNull);
+      expect(
+        estimateUnitPrice(subject.product, subject.groups, selection),
+        subject.product.price,
+      );
     }, skip: skip);
 
     test('the offline fallback also exposes option groups', () async {

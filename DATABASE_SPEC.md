@@ -1,7 +1,7 @@
 # مواصفات قاعدة بيانات — تطبيق طلبات الكافيه/المطعم
 ## وثيقة مُلزِمة (Constitution) للتنفيذ على Supabase / PostgreSQL
 
-**الحالة:** مُعتمدة للتنفيذ. هذه الوثيقة هي **مصدر الحقيقة الوحيد**. أي بنية قاعدة أو قرار مخالف لها يُعد خطأً.
+**الحالة:** مواصفات التصميم المعتمدة + سجل تنفيذ حيّ. تفاصيل §1–§13 تصف التصميم المستهدف، وقد أصبحت بعض أوصاف التنفيذ والشاشات فيها قديمة؛ راجع **§0.1** قبل اتخاذ قرار تشغيل أو نشر.
 **النطاق:** قاعدة Supabase/PostgreSQL جديدة لتطبيق كافيه/مطعم — علامة تجارية واحدة، **متعددة الفروع**، تطبيق للعملاء + لوحة إدارة مستقلة أمنيًا.
 **ترتيب العمل:** قاعدة البيانات والأمان أولًا ← واجهات التطبيق في مرحلة لاحقة منفصلة تمامًا.
 **مستند сопровождения التنفيذي:** `OPENCODE_SUPABASE_EXECUTION_PROMPT.md`.
@@ -9,6 +9,39 @@
 ---
 
 ## 0. كيف تُقرأ هذه الوثيقة
+
+### 0.1 حالة التنفيذ مقابل التصميم — آخر مراجعة 2026-11-08
+
+هذه الوثيقة بدأت كخطة تأسيس لقاعدة جديدة، ثم استمر التطوير. لذلك لا تُعامل جداول الشاشات القديمة أو قائمة المؤجلات وحدها كحالة التطبيق الحالية. هذه خلاصة ما يثبته المستودع محليًا؛ **لا تثبت أن كل migration منشورة على مشروع Supabase الحي**:
+
+| المجال | الحالة المثبتة من الكود المحلي | ما يحتاج تحققًا حيًا |
+|---|---|---|
+| إشعارات داخل التطبيق وPush | موجودة في Flutter وFirebase Messaging ووظائف Supabase؛ إعدادات التفضيل والرموز لها تدفق تطبيقي | التحقق من أذونات المنصة ووصول الإشعار على أجهزة الإنتاج |
+| المساعد الذكي | موجود في التطبيق ووظائفه؛ مفاتيح Groq وOpenRouter وGemini موجودة كأسماء أسرار في المشروع الحي، واختبار قوائم النماذج أعاد HTTP 200 للمفاتيح المحلية | مطابقة قيم أسرار الإنتاج بالمفاتيح المحلية دون كشفها، اختبار محادثة فعلية على staging، ومراقبة التكلفة والحصة |
+| تسجيل الهاتف | مسار التطبيق ووظيفة SMS موجودان محليًا، لكن `send-sms` غير منشورة في المشروع الحي | نشر الوظيفة بعد توفير Infobip وإعداد Auth Hook وفق §6.3 |
+| الدفع الحقيقي | تكاملات التطبيق موجودة لبعض المسارات؛ لا يُستنتج من وجودها أن حساب المزود أو webhooks منشورة | بيانات مزود الإنتاج، webhooks، التحقق من التسوية واختبار معاملات فعلية منخفضة القيمة |
+| واجهات الإدارة | توجد صفحات مكتملة وصفحات placeholder في لوحة الإدارة؛ منها إعدادات التطبيق والمحتوى والمواقع ومعرفة المساعد | إغلاق عناصر placeholder قبل اعتبار لوحة الإدارة مكتملة |
+| قاعدة الإنتاج | فحص Supabase بتاريخ 2026-11-08: كل جداول نطاقات التطبيق المفحوصة عليها RLS، و`db lint` لم يجد أخطاء مخطط، وmigrations 218/228/235/236 مطبقة ومسجلة | توجد 7 إصدارات تاريخية في سجل الإنتاج بلا ملفات محلية مطابقة؛ راجع §0.2 |
+| مراقبة التطبيق | لا يوجد Crashlytics أو Sentry موصول في Flutter | تعذر حل `firebase_crashlytics ^5.2.5` مع `firebase_core ^5.0.0` الحالي؛ يلزم توحيد إصدارات FlutterFire أو اختيار مزود أعطال وتزويد إعداداته |
+| جاهزية iOS | مشروع Xcode يستخدم Flutter Swift Package Manager، وملف `Info.plist` يطلب remote notifications في الخلفية | لا يوجد Firebase iOS app أو `GoogleService-Info.plist`، ومعرّف الحزمة الحالي placeholder (`com.example.newCofee`)؛ يلزم اعتماد Bundle ID وتسجيل التطبيق وتفعيل APNs من حساب Apple قبل تشغيل Firebase/Push على iOS |
+
+أوصاف «محاكاة» و«in-memory» و«مؤجل» في §10 القديمة لا تمثل دائمًا تنفيذ اليوم. عند التعارض، استخدم الكود والمigrations الحالية لحصر التنفيذ، ثم أثبت النشر من مشروع Supabase نفسه قبل تغيير بيانات حية.
+
+### 0.2 ملاحظات اتصال الإنتاج — 2026-11-08
+
+> **تحديث هوية البيئة — 2026-11-24:** سجل هذا القسم ومراجعته بتاريخ 2026-11-08
+> يصفان تصنيف المشروع في ذلك الوقت، ولا يحددان هدف Phase 1.2 الحالي. أكد صاحب
+> المشروع صراحة في هذه الجلسة أن المرجع `webzzasosevzymftgszn` هو مشروع
+> **TEST/DEVELOPMENT** المصرح به لهذه المهمة، وليس بيئة الإنتاج. يجري تنفيذ Phase
+> 1.2 على هذا المرجع فقط. تأكيد المالك الحالي يتقدم على التصنيف التاريخي أدناه؛
+> لا يُغيّر هذا التحديث سجل الفحص السابق أو نتائج ذلك التاريخ.
+> تعليق التهيئة أعلى migration 262 كُتب قبل هذا التأكيد ويصف مرحلة التحضير المحلية؛
+> التطبيق الفعلي على مشروع الاختبار المصرح به تم في 2026-11-24 بعد تأكيد المالك.
+
+- حجم قاعدة البيانات المرصود **32 MB**، إجمالي الفهارس **6.5 MB**، ومعدل إصابة cache بلغ **1.00** عند الفحص. هذا حجم صغير ولا يثبت قدرة مليون مستخدم؛ لا يتوفر اختبار ضغط أو قياس تزامن ممثل.
+- فحص `supabase db lint --linked` انتهى بـ **No schema errors found**. الفحص رصد أيضًا أن RLS مفعّل على كل الجداول العادية في نطاقات التطبيق التي شملها الاستعلام، لكنه لا يغني عن اختبار كل سياسة ملكية وصلاحية.
+- كل إصدارات migrations المحلية لها سجل مقابل بعد تطبيق 218 و228 و235 و236. استُعيدت ملفات SQL السبعة التاريخية أعلاه من سجل الإنتاج إلى `supabase/migrations` بعد التحقق من تطابق الإصدار والاسم وفحصها بحثًا عن أسرار شائعة. لم تُنفَّذ مرة ثانية. خمسة منها تكرر إصدارات AI الرقمية الموجودة محليًا؛ احتُفظ بالنسختين لأنهما مسجلتان في القاعدة الحية، ولإتاحة إعادة بناء التاريخ كما وقع.
+- وظائف Edge المنشورة: 10 من 11 مجلد وظيفة؛ `send-sms` وحدها غير منشورة. أسماء أسرار مفاتيح LLM الثلاثة موجودة في Supabase. متغيرات TAP غير موجودة في قائمة الأسرار، وهي مرتبطة بالدفع.
 
 | القسم |nature | الحالة |
 |---|---|---|
@@ -26,6 +59,15 @@
 ---
 
 ## 1. القواعد الملزمة (لا يجوز تجاوزها)
+
+### سجل مراجعة/اعتماد تغيير تصنيفات المواد الخام — 2026-11-25
+- المطلوب: كتالوج تصنيفات مستقل مع إدارة إضافة/إعادة تسمية/حذف، وربط تصنيف كل مادة به.
+- SQL المقترح: `supabase/migrations/266_admin_inventory_category_management.sql`.
+- اختبار العزل المقترح: `supabase/tests/admin_inventory_category_management_test.sql` (rollback كامل، owner يسمح، مدير فرع يرفض، وتأكيد عدم فقد المخزون/الحركات).
+- المخاطر: توحيد التصنيفات النصية القديمة ذات اختلاف حالة الأحرف/المسافات الطرفية (اسم التصنيف فقط؛ لا حذف للمواد أو المخزون أو الحركات)؛ منع إدخال قيمة تصنيف غير مُدارة عبر RPC أو SQL؛ وتغيير الفلاتر لتضمين التصنيفات الفارغة. يجب أخذ نسخة احتياطية من قيم `raw_materials.category` قبل التطبيق، لأن الاستعادة الحرفية لاختلافات التهجئة بعد أي إدارة لاحقة لا تُضمن.
+- الحفاظ/التراجع: لا تُحذف صفوف مواد أو حركات. إعادة التسمية تحدث عمود التصنيف فقط. الحذف يتطلب إعادة تعيين المواد إلى تصنيف آخر أو الفارغ. التراجع الفوري قبل عمليات إدارة جديدة يتطلب SQL عكسيًا معتمدًا يستعيد نسخة القيم الاحتياطية وتعريفات الدوال القديمة 173، يفك trigger التحقق، ثم يزيل جدول التصنيفات؛ لا يُنفذ تلقائيًا. بعد بدء استخدام CRUD، الأفضل إصلاح forward migration بدل التراجع العكسي.
+- الهدف/المرحلة: يشير إعداد `SUPABASE_URL` المحلي إلى Project Ref `ldnjeyytwenxrteggjry` (فُك من اسم المضيف فقط؛ لم يُتحقق من الملكية أو البيئة عبر لوحة Supabase). لا migration مطبقة. لا يتوفر في هذه البيئة مسار اتصال/تنفيذ SQL متاح، ولذلك لم يُثبت نشر القاعدة ولا حالتها.
+
 
 1. نفّذ على **مشروع Supabase الجديد الذي يحدده صاحب المشروع في هذه الجلسة فقط**. لا تستخدم أو تعدّل أي مشروع قديم.
 2. **لا تستنتج هدف الاتصال من ملفات `.env` قديمة.** تحقّق من هوية المشروع واعرض **Project Ref** قبل أي كتابة.
@@ -72,7 +114,7 @@
 **الأثر المطلوب (must-have):**
 - الموظف **is not** عميل. `profiles` و`staff_members` منفصلان تمامًا.
 - **تعزيز الأدوار:** حساب في `staff_members` يُمنع عليه استخدام مسارات العملاء (المفضلة، السلة، loyalty كعميل).
-- حساب عميل **لا يستطيع** أن يصبح موظفًا. لا自助 registration في `staff_members`.
+- حساب عميل **لا يستطيع** أن يصبح موظفًا. لا تسجيل ذاتي في `staff_members`.
 - **تسجيل الدخول للموظف يمر عبر بوابة `/admin`** ويتطلب فحصًا إضافيًا: `staff_members.status = 'active'` + `branch_scope` صالح + الأدوار موجودة. الموظف المعطَّل أو بلا فرع مصرّح به **يُرفض** حتى لو كان بريده صحيحًا.
 - invitation فقط: `staff_members` يُنشأ بحالة `invited`، ويُفعَّل بقبول دعوة عبر Edge Function موثوقة.
 
@@ -125,7 +167,7 @@
 
 ### 2.8 القرار D8 — مفتاح مخزون المتغيّرات ✅ مُعتمد
 
-`inventory.branch_stock` يحتاج مفتاحًا يميّز المنتج层面 من المنتج + المتغيّر (حجم كبير + سكر أقل).
+`inventory.branch_stock` يحتاج مفتاحًا يميّز مستوى المنتج عن المنتج + المتغيّر (حجم كبير + سكر أقل).
 عمود `option_value_id` nullable **لا يصلح** كجزء من `PRIMARY KEY` في Postgres (NULL ≠ NULL).
 
 **الحل المعتمد:** عمود **`variant_key uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'::uuid`** يُستخدم في الـPK. القيم `000...0` = المنتج بلا متغيّر.
@@ -176,12 +218,16 @@ PRIMARY KEY (branch_id, product_id, variant_key)
 - **مساعدة ذكاء اصطناعي محلية** (بيانات معرفة المنتج + مرادفات البحث).
 - أدوار وصلاحيات + سجل تدقيق.
 
-### 3.2 قائمة صريحة لما لا يفعله
+### 3.2 قائمة تصميمية لما لا يفعله
 
-- ❌ لا تسجيل/دخول بالهاتف (الشاشات موجودة لكنها محاكاة حاليًا — تُؤجل).
+هذه القائمة تصف النسخة التصميمية الأولى، وليست جردًا موثوقًا لما هو موصول في إصدار التطبيق الحالي؛ راجع §0.1.
+
+- ⚠️ تسجيل/دخول بالهاتف: **الكود كامل** (الشاشتان + الريبوزيتوري + وظيفة إرسال
+  الرسالة) لكنه **غير مفعَّل في لوحة Supabase** — لا provider ولا hook ولا أسرار.
+  راجع §6.3. لا يدّعي التطبيق أنه يعمل قبل هذه الخطوات.
 - ❌ لا بوابة دفع حقيقية ولا webhooks.
-- ❌ لا Push عبر مزود خارجي (FCM/OneSignal). جدول الإشعارات جاهز للربط لاحقًا.
-- ❌ لا ذكاء اصطناعي **خارجي** (لا LLM، لا API خارجي).
+- ❌ لا Push عبر مزود خارجي (FCM/OneSignal). جدول الإشعارات جاهز للربط لاحقًا. **(معلومة تاريخية قديمة؛ التنفيذ الحالي موضح في §0.1.)**
+- ❌ لا ذكاء اصطناعي **خارجي** (لا LLM، لا API خارجي). **(معلومة تاريخية قديمة؛ التنفيذ الحالي موضح في §0.1.)**
 - ❌ لا تعدد علامات تجارية / SaaS متعدد المستأجرين.
 - ❌ لا Page Builder / تخزين واجهات كـJSON.
 - ❌ لا تخزين بيانات الطقس. (يُجلب من Open-Meteo وقت العرض.)
@@ -211,7 +257,7 @@ PRIMARY KEY (branch_id, product_id, variant_key)
 ### 4.1 اعتماد `SECURITY DEFINER`
 
 الدوال التي تحتاج `SECURITY DEFINER` **محدودة صراحةً ولا غير** (§8). كل دالة:
-- `SET search_path = ''` ثم参考资料 بأسماء كاملة (`public.core.branches`) — **لا تعتمد على search_path**.
+- `SET search_path = ''` ثمّ المراجع بأسماء كاملة (`public.core.branches`) — **لا تعتمد على search_path**.
 - تفحص هوية المتصل عبر `auth.uid()`.
 - تفحص الدور/الصلاحية عبر `identity.has_permission()`.
 - **لا تستخدم `SECURITY DEFINER` ل читание عادية.** overuse هو أشهر خطأ أمني في Supabase.
@@ -247,7 +293,37 @@ PRIMARY KEY (branch_id, product_id, variant_key)
 راجع **§2.2 (D2)** — هذا هو التنفيذ.
 
 ### 6.3 تسجيل الهاتف
-مؤجل. عند التنفيذ: **Edge Function موثوقة + مزود SMS**. لا يُنفَّذ في v1.
+
+**منفَّذ في الكود** (لا migration): `SupabaseAuthRepository.sendPhoneCode` /
+`verifyPhoneCode` عبر `signInWithOtp` و`verifyOTP` الأصليين، والرقم يمر بحارس
+واحد (`AuthFormRules.e164Of`) في الشاشة والريبوزيتوري معًا، فيُطلب الكود ويُتحقَّق
+بنفس سلسلة `+966…`. المسار يطبّق `_requireCustomerAccount` كالبريد وجوجل، ثم يكتب
+الرقم المُثبَت في `identity.profiles.phone` عبر `profiles_update_own` (019) فقط إذا
+كان العمود فارغًا — لا يُستبدل رقم كتبه العميل.
+
+الرسالة نفسها تُرسل من **Edge Function** (`supabase/functions/send-sms`) كـ Send SMS
+Hook عند Supabase، والمزوّد منفصل في `_shared/infobip.ts` حتى يظل التبديل تغيير سر
+لا تغيير كود. التوقيع محقَّق بـ`standardwebhooks`؛ ولا يُسجَّل رقم ولا كود في
+الإخراج.
+
+**المتبقِّي عند المالك (لا يُنفَّذ من هذه البيئة):**
+1. Authentication → Sign In / Method → **Phone** مفعَّل، و`Confirm phone` مفتوح.
+2. Same page → **Test Phone numbers**: أرقام اختبار مع أكواد ثابتة — مع هذا الوضع
+   لا تُرسَل رسالة أصلًا، فيُقرأ الكود من سجلات Supabase ويُختبر المسار بلا مفتاح
+   مزوّد. عطِّله قبل الإنتاج.
+3. Authentication → Hooks → **Send SMS**: URL
+   `https://<project-ref>.functions.supabase.co/send-sms` ومفتاح توقيع
+   (`whsec_…`) — والوظيفة تُنشر بـ`--no-verify-jwt` لأنها hook لا طلب عميل:
+   `supabase functions deploy send-sms --no-verify-jwt`.
+4. `supabase secrets set SEND_SMS_HOOK_SECRET=… INFOBIP_API_KEY=… INFOBIP_BASE_URL=…
+   INFOBIP_SENDER=…` — الأسرار إلى Supabase مباشرة، لا في محادثة ولا في مستودع.
+5. حساب Infobip تجاري (النسخة التجريبية تسمح بمرسل مسجَّل واحد فقط).
+
+أكواد المزوّد المرصودة لهذا المشروع عاملةً: `phone_provider_disabled`،
+`otp_disabled`، `otp_expired`؛ والموثَّق: `over_sms_send_rate_limit`،
+`sms_send_failed`، `signup_disabled`، `phone_exists`، `phone_not_confirmed`. كلٌّ
+منها له جملة عربية خاصة (`AuthCubit.messageFor`) — وأهمها أن `disabled` لا تُحوَّل
+إلى «حساب محظور».
 
 ---
 
@@ -792,6 +868,20 @@ IX (order_id, created_at)
 
 ### 7.5 `inventory`
 
+#### `inventory.raw_material_categories` — مُضافة في migration 266 (بانتظار الاعتماد والتطبيق)
+```
+category_name text PK          -- الاسم المعياري، فريد دون اعتبار حالة الأحرف والمسافات الطرفية
+created_by    uuid ? FK → auth.users(id) ON DELETE SET NULL
+created_at    timestamptz NOT NULL DEFAULT now()
+updated_at    timestamptz NOT NULL DEFAULT now()
+```
+RLS enabled، ولا وصول مباشر لـanon/authenticated؛ القراءة والكتابة عبر RPC إدارية.
+تتطلب عمليات الإنشاء/إعادة التسمية/الحذف `inventory.adjust` ونطاق كل الفروع. أسماء
+التصنيفات الحالية تُرحّل من `raw_materials.category` وتُوحّد التكرارات باختلاف
+حالة الأحرف أو الفراغ الطرفي. إعادة التسمية تُحدّث المواد المرتبطة مع إبقاء سجل
+المخزون والحركات. حذف تصنيف مستخدم يتطلب اختيار تصنيف بديل أو صراحة «بدون تصنيف»؛
+ولا يُحذف أي صف مادة أو حركة مخزون.
+
 #### `inventory.branch_stock`
 ```
 branch_id          uuid NOT NULL FK → core.branches(id) ON DELETE CASCADE
@@ -877,6 +967,85 @@ created_at          timestamptz NOT NULL DEFAULT now()
 ```
 **لا يوجد عمود PAN ولا CVV. لا يوجد.** `verified_by_server` يبقى `false` في v1.
 `RLS: enabled` — العميل يقرأ معاملاته فقط؛ لا يكتب.
+
+#### Phase 1 finance and invoice extension (migration 262)
+
+**This addendum extends the existing single-brand order/payment model.** The
+local implementation uses the project's existing `numeric(12,2)` money model.
+Historical orders remain without reconstructed tax snapshots; the system must
+not backfill old VAT values from current settings.
+
+`core.brands` gains `tax_registration_status` (`unconfigured`, `unregistered`,
+`registered`), `delivery_fee_taxable`, and `tax_configuration_version`.
+Changes to tax rate, inclusion, registration status, delivery treatment or
+effective date append to `core.tax_configuration_history`. Branch VAT/legal
+identity continues to live in `core.branches` (migration 179).
+
+`orders.orders` gains nullable historical-safe fields `taxable_base`,
+`vat_amount`, `tax_rate_snapshot`, `tax_included_snapshot`,
+`tax_registration_status_snapshot`, `tax_configuration_version_snapshot`,
+`delivery_fee_taxable_snapshot`, and `tax_calculated_at`. New orders receive
+these server-side. `tax_total` retains its existing meaning as the amount
+added to the customer total (zero for VAT-inclusive prices); `vat_amount`
+stores the actual VAT portion in either pricing mode. The fee setting defaults
+to non-taxable so migration does not silently change existing delivery prices;
+the correct treatment must be confirmed for this café before changing it.
+`orders.calculate_vat_amounts` is shared by checkout quoting and order snapshot
+creation; its SQL behavior cases are in `supabase/tests/financial_vat_engine_test.sql`.
+
+`payments.payment_refunds` is an append-oriented provider refund ledger. It
+stores the payment/order references, idempotency key, requested and confirmed
+amounts, currency, reason, status (`pending`, `succeeded`, `failed`, `unknown`),
+requester and timestamps, provider reference and sanitized provider metadata.
+The order's `refund_status` is independent of fulfillment/payment status.
+Pending/unknown amounts reserve refundable capacity; only confirmed amounts
+reduce it.
+
+`orders.invoices` stores one immutable issued invoice snapshot per eligible
+order, with a separate monotonic invoice number, seller/branch/buyer and line
+snapshots, discounts, fees, tax breakdown, currency, source references,
+checksum, issue timestamp and ZATCA submission state. `orders.invoice_adjustments`
+stores append-only credit/debit-note foundations linked to the original
+invoice and, where relevant, a successful refund. It is not an automatic note
+issuer: a staff member must provide an accountant-confirmed VAT adjustment
+amount because the refund request does not identify refunded lines or fees.
+Invoice issuance
+is triggered only after the order payment status is `paid`, is unique per order, and
+does not issue for failed or cancelled unpaid orders.
+
+**RLS / API:** no client write access to tax history, refunds, invoices or
+adjustments. Customer invoice reads require ownership of the source order;
+staff invoice/report access requires existing branch-scoped permissions.
+Server RPCs own issuance, refund reservation/completion and reporting. No
+ZATCA production API submission or credential lifecycle is part of this phase.
+
+#### Secure invoice documents and reconciliation (migration 264)
+
+`orders.invoice_documents` is a one-to-one, service-managed lifecycle row for an
+issued invoice. It records `pending` / `generating` / `ready` / `failed`, the
+deterministic object path, content SHA-256/length, attempt count, generation
+timestamps, and a sanitized error code. It is separate from the immutable
+financial invoice row. The private `invoice-documents` Storage bucket accepts
+PDF objects up to 10 MiB; no customer or staff Storage-object policy is created.
+The `invoice-documents` Edge Function authorizes a customer by source-order
+ownership or staff by `orders.read` plus branch scope, generates from the frozen
+invoice snapshot, uploads with a deterministic path, verifies content integrity,
+and returns only a five-minute signed URL. Flutter never receives a service key
+or submits an object path.
+
+`admin_financial_reconciliation` reports paid orders without invoices, payment
+capture/invoice total differences, VAT by persisted tax treatment, full and
+partial refunds, pending/failed refund ledger rows, remaining refundable
+balances, over-reservation, duplicate invoice detection, document readiness, and
+credit/debit adjustment effects. It reads invoice snapshots and ledger rows,
+not current catalogue prices.
+
+The simplified-invoice PDF includes the Phase 1 five-tag ZATCA TLV QR payload.
+This is not a claim of Phase 2 compliance: XML or PDF/A-3 with embedded XML,
+cryptographic stamping, nine-tag QR data, onboarding, and ZATCA reporting are
+outside migration 264 and remain unimplemented. See the [ZATCA Phase 1
+requirements](https://zatca.gov.sa/en/E-Invoicing/PreparingYourBusiness/Phase1/Pages/How-to-prepare.aspx)
+and [technical QR guidance](https://zatca.gov.sa/en/E-Invoicing/Introduction/Guidelines/Documents/E-invoicing-Detailed-Technical-Guideline.pdf).
 
 ---
 
@@ -1071,6 +1240,13 @@ system              boolean NOT NULL DEFAULT true
 push_enabled        boolean NOT NULL DEFAULT false
 updated_at          timestamptz NOT NULL DEFAULT now()
 ```
+> **قاعدة التوصيل عند غياب الصف (send-push v11، نُفِّذت 2026-11-04):** عدم وجود صف
+> يعني أن العميل لم يفتح شاشة المفاتيح إطلاقًا، والتوكن لا يُسجَّل إلا بعد إذن نظام
+> التشغيل — لذلك يُعامل كـ«مُفعَّل». صريحًا: صف بـ `push_enabled = false` يبقى مرفوضًا.
+> القياس الحيّ: حساب `4b37c64d` (توكن أندرويد واحد، صفر صفوف تفضيلات) كانت رسائله
+> ترجع `skipped/push_disabled` في 2026-11-03، وصارت `sent` بعد النشر (رسالة FCM
+> `0:1793808520468140%73d27bdc73d27bdc`). عميل التطبيق نفسه صار يكتب الصف عند بدء
+> الجلسة (`PushService.adoptGrantedPush`) حتى لا يعتمد على هذه القاعدة وحدها.
 
 #### `engagement.device_tokens`
 ```
@@ -1237,7 +1413,7 @@ is_active   boolean NOT NULL DEFAULT true
 | 33 | `notificationsRoute` | `NotificationsPage` | `engagement.notifications`, `notification_preferences` | ثابت |
 | 34 | `helpRoute` | `HelpPage` | `core.faq_items` | ثابت |
 | 35 | `privacyPolicyRoute` | `PrivacyPolicyPage` | `core.legal_documents` | ثابت |
-| 36 | Assistant FAB | `AssistantSheet` | `ai.product_knowledge`, `ai.knowledge_articles`, `catalog.product_aliases` | ثابت |
+| 36 | Assistant FAB | `AssistantPage` | `ai.product_knowledge`, `ai.knowledge_articles`, `catalog.product_aliases` | ثابت |
 
 ### 10.2 مصادر البيانات الثابتة اليوم ← الجداول البديلة
 
@@ -1269,7 +1445,7 @@ is_active   boolean NOT NULL DEFAULT true
 
 | الفجوة | الجدول/الإجراء |
 |---|---|
-| لا双语 | D4 — أعمدة `_ar`/`_en` |
+| لا دعم للغتين | D4 — أعمدة `_ar`/`_en` |
 | الخيار يُفقد في السلة | `orders.cart_item_options` |
 | الفاتورة تتغير عند تعديل السعر | `orders.order_items` snapshots |
 | لا فئات فرعية | `catalog.categories.parent_id` |
@@ -1285,16 +1461,29 @@ is_active   boolean NOT NULL DEFAULT true
 | لا سجل انتقالات | `orders.order_status_history` |
 | لا سجل تدقيق | `identity.audit_log` |
 
-### 10.4 المؤجَّل (القائمة المُقفلة)
+### 10.4 عناصر بقيت خارج التصميم الأول
 
-1. تسجيل/دخول الهاتف (Edge Function + SMS).
+القائمة التالية محفوظة كسجل قرارات تاريخي؛ الميزات التي أُضيفت إلى التطبيق لاحقًا موضحة في §0.1.
+
+1. تسجيل/دخول الهاتف — **خرج من التأجيل في الكود ولم يخرج من الحاجة إلى اللوحة**:
+   الخطوة المتبقية تفعيل Phone + Test Phones + نشر `send-sms` مع `--no-verify-jwt`
+   وأسرار المزوّد (§6.3). لا migration ولا كود Dart/TypeScript ناقص.
 2. بوابة دفع حقيقية + webhooks.
-3. Push عبر FCM/OneSignal (الجداول جاهزة).
-4. ذكاء اصطناعي خارجي (LLM).
-5. تعدد علامات تجارية / SaaS.
-6. Page Builder / تخزين واجهات JSON.
+3. تعدد علامات تجارية / SaaS.
+4. Page Builder / تخزين واجهات JSON — **خرج من التأجيل بأمر صريح من المالك في
+   2026-11-04** (migrations `226`/`227`/`228`). الحدّ الذي بقي داخل النطاق:
+   المستند يسمّي أنواعًا من سجلّ مكوّنات Dart ولا يصف شاشة جديدة؛ `core.app_settings`
+   بمفتاحين (`app_design_draft` / `app_design_published`) و`core.app_design_templates`
+   للقوالب المحفوظة، وكلها تمرّ بـ`core.app_design_is_valid()` قبل الكتابة. لا
+   HTML/WebView، ولا SQL/JS من المحرّر، ولا منطق أعمال — والعميل يقرأ المنشور فقط
+   عبر `public.app_settings` بلا إصدار جديد.
+   **قيد يبقى قبل تعدد العلامات (§10.4/5):** المسودة والمنشور صّفان في
+   `core.app_settings`، ومفتاحها `text primary key` بلا عمود `brand_id`، والقيد
+   `key ~ '^[a-z_]+$'` لا يقبل أرقامًا ولا شرطات — فاسم مفتاح مُوسَّم بمعرّف علامة
+   مرفوض أساسًا. جدول القوالب `core.app_design_templates` وُلد بـ`brand_id` (nullable)
+   جاهزًا، أمّا طبقة العلامات فتحتاج migration مستقلّة عند بدء SaaS لا قبله.
 
-**أي شيء خارج هذه القائمة 且 له شاشة = داخل النطاق.**
+**أي شيء خارج هذه القائمة وله شاشة = داخل النطاق.**
 
 ---
 
@@ -1332,6 +1521,8 @@ is_active   boolean NOT NULL DEFAULT true
 | 027 | `triggers_01_order_notifications.sql` | إشعار عند تغيّر حالة الطلب | 025 |
 | 028 | `_grants_audit.sql` | مراجعة نهائية + تقرير | 027 |
 | S1 | `seed_01_reference_data.sql` | الأدوار والصلاحيات الأساسية + طرق الدفع + **بيانات الكتالوج الحالية** (16 منتج، 10 فئات، 5 بنرات، 4 باقات، 4 كوبونات، 12 خيار، ...) | 028 |
+| 262 | `262_financial_vat_invoice_refund_foundation.sql` | tax configuration history, order VAT snapshots, immutable issued invoices and adjustments, refund ledger/RPCs, invoice/tax report RPCs | current local migrations through 261 |
+| 264 | `264_private_invoice_documents.sql` | private invoice document lifecycle, ownership/staff access RPC, invoice status projection, and branch-scoped financial reconciliation | 262 and local migrations through 263 |
 
 **قيود إلزامية على الـmigrations:**
 - كل migration **صغير وواضح**، يُطبَّق ويُسجَّل قبل التالي.

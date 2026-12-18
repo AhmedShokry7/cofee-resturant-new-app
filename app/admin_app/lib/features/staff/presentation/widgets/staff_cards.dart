@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -19,12 +19,18 @@ class StaffCards extends StatelessWidget {
     required this.canManagePermissions,
     required this.onManage,
     required this.onEdit,
+    required this.onRemove,
+    this.canReadEmployeeFiles = false,
+    this.onEmployeeFile,
   });
 
   final List<AdminStaffMember> staff;
   final bool canManagePermissions;
   final ValueChanged<AdminStaffMember> onManage;
   final ValueChanged<AdminStaffMember> onEdit;
+  final ValueChanged<AdminStaffMember> onRemove;
+  final bool canReadEmployeeFiles;
+  final ValueChanged<AdminStaffMember>? onEmployeeFile;
 
   @override
   Widget build(BuildContext context) => ListView.separated(
@@ -38,6 +44,11 @@ class StaffCards extends StatelessWidget {
         canManagePermissions: canManagePermissions,
         onManage: () => onManage(member),
         onEdit: () => onEdit(member),
+        onRemove: () => onRemove(member),
+        canReadEmployeeFiles: canReadEmployeeFiles,
+        onEmployeeFile: onEmployeeFile == null
+            ? null
+            : () => onEmployeeFile!(member),
       );
     },
   );
@@ -49,12 +60,18 @@ class _StaffCard extends StatelessWidget {
     required this.canManagePermissions,
     required this.onManage,
     required this.onEdit,
+    required this.onRemove,
+    required this.canReadEmployeeFiles,
+    this.onEmployeeFile,
   });
 
   final AdminStaffMember member;
   final bool canManagePermissions;
   final VoidCallback onManage;
   final VoidCallback onEdit;
+  final VoidCallback onRemove;
+  final bool canReadEmployeeFiles;
+  final VoidCallback? onEmployeeFile;
 
   @override
   Widget build(BuildContext context) {
@@ -180,8 +197,11 @@ class _StaffCard extends StatelessWidget {
                   ),
                   if (canManagePermissions) ...[
                     StaffEditAction(onPressed: onEdit),
+                    StaffRemoveAction(onPressed: onRemove),
                     const SizedBox(width: AppSizes.px4),
                   ],
+                  if (canReadEmployeeFiles && onEmployeeFile != null)
+                    HrEmployeeFileAction(onPressed: onEmployeeFile!),
                   StaffPermissionAction(
                     canManage: canManagePermissions,
                     onPressed: onManage,

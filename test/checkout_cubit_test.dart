@@ -1,17 +1,21 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/features/cart/data/model/cart_line.dart';
+import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
+import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
+import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
-import 'package:new_coffee/features/checkout/data/model/address_model.dart';
+import 'package:new_coffee/features/addresses/data/model/address_model.dart';
 import 'package:new_coffee/features/checkout/data/model/delivery_zone_model.dart';
 import 'package:new_coffee/features/checkout/data/model/payment_method_model.dart';
-import 'package:new_coffee/features/checkout/data/repositories/address_repository.dart';
+import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
+import 'package:new_coffee/features/addresses/data/repositories/address_repository.dart';
 import 'package:new_coffee/features/checkout/data/repositories/delivery_zone_repository.dart';
 import 'package:new_coffee/features/checkout/data/repositories/payment_method_repository.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
@@ -23,6 +27,8 @@ import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
 import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
+
+import 'support/mock_product_repository.dart';
 
 ProductModel _product(String id) =>
     ProductModel(id: id, name: id, price: 25, image: 'assets/images/p.png');
@@ -80,6 +86,7 @@ class _FakeCoupons implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
+    required int? expectedCartRevision,
   }) {
     cartValidationCalls++;
     validatedCartLines = lines;
@@ -126,6 +133,7 @@ class _DeferredCoupons implements CouponRepository {
     required double subtotal,
     required String branchId,
     required List<PlaceOrderLine> lines,
+    required int? expectedCartRevision,
   }) => validate(code: code, subtotal: subtotal, branchId: branchId);
 }
 
@@ -172,9 +180,24 @@ class _FakeAddresses implements AddressRepository {
   Future<void> removeAddress(String id) async {}
 }
 
-class _FakePaymentMethods implements PaymentMethodRepository {
+class _DeferredAddresses extends _FakeAddresses {
+  final List<Completer<List<AddressModel>>> pending = [];
+
   @override
-  Future<List<PaymentMethodModel>> activeMethods() async => const [];
+  Future<List<AddressModel>> listAddresses() {
+    final completer = Completer<List<AddressModel>>();
+    pending.add(completer);
+    return completer.future;
+  }
+}
+
+class _FakePaymentMethods implements PaymentMethodRepository {
+  _FakePaymentMethods([this.methods = const []]);
+
+  final List<PaymentMethodModel> methods;
+
+  @override
+  Future<List<PaymentMethodModel>> activeMethods() async => methods;
 }
 
 class _FakeDeliveryZones implements DeliveryZoneRepository {
@@ -190,6 +213,30 @@ class _FakeDeliveryZones implements DeliveryZoneRepository {
     required double latitude,
     required double longitude,
   }) async => zones;
+}
+
+class _DeferredDeliveryZones implements DeliveryZoneRepository {
+  final Map<String, List<Completer<List<DeliveryZone>>>> pending = {};
+  final Map<String, Completer<void>> requested = {};
+
+  Future<void> waitForRequest(String branchId) =>
+      requested.putIfAbsent(branchId, Completer<void>.new).future;
+
+  @override
+  Future<List<DeliveryZone>> zonesForBranch(String branchId) {
+    final completer = Completer<List<DeliveryZone>>();
+    pending.putIfAbsent(branchId, () => []).add(completer);
+    final signal = requested.putIfAbsent(branchId, Completer<void>.new);
+    if (!signal.isCompleted) signal.complete();
+    return completer.future;
+  }
+
+  @override
+  Future<List<DeliveryZone>> zonesForPoint({
+    required String branchId,
+    required double latitude,
+    required double longitude,
+  }) async => const [];
 }
 
 class _ThrowingDeliveryZones implements DeliveryZoneRepository {
@@ -236,7 +283,6 @@ class _FakeOrders implements OrdersRepository {
   int placeCalls = 0;
   Completer<PlacedOrder>? pendingPlace;
 
-  @override
   Future<void> syncCart({
     required String branchId,
     required List<PlaceOrderLine> lines,
@@ -290,6 +336,64 @@ class _FakeOrders implements OrdersRepository {
   Future<List<OrderStatusEvent>> orderHistory(String orderId) async => const [];
 }
 
+class _FailedQuoteOrders extends _FakeOrders
+    implements CheckoutQuoteRepository {
+  int quoteCalls = 0;
+  final List<int> expectedRevisions = [];
+
+  @override
+  Future<CheckoutQuote> quoteCheckout({
+    required String branchId,
+    required List<PlaceOrderLine> lines,
+    required String fulfillmentType,
+    String? deliveryZoneId,
+    String? addressId,
+    String? couponCode,
+    required int expectedCartRevision,
+  }) async {
+    quoteCalls++;
+    expectedRevisions.add(expectedCartRevision);
+    if (quoteCalls == 1) {
+      throw StateError('private database quote details');
+    }
+    return CheckoutQuote(
+      subtotal: 25,
+      discountTotal: 0,
+      deliveryFee: 0,
+      taxTotal: 0,
+      grandTotal: 25,
+      currencyCode: 'SAR',
+      cartRevision: expectedCartRevision,
+    );
+  }
+
+  @override
+  Future<PlacedOrder> placeOrderWithQuote({
+    required String branchId,
+    required List<PlaceOrderLine> lines,
+    required String idempotencyKey,
+    required double expectedTotal,
+    String fulfillmentType = 'pickup',
+    String? deliveryZoneId,
+    String? addressId,
+    String? couponCode,
+    String? note,
+    String? subscriptionRunId,
+    DateTime? scheduledPickupAt,
+    required int expectedCartRevision,
+    required String paymentMethodCode,
+  }) => placeOrder(
+    branchId: branchId,
+    lines: lines,
+    idempotencyKey: idempotencyKey,
+    fulfillmentType: fulfillmentType,
+    deliveryZoneId: deliveryZoneId,
+    addressId: addressId,
+    couponCode: couponCode,
+    note: note,
+  );
+}
+
 PlacedOrder _placed({double deliveryFee = 0}) => PlacedOrder(
   orderId: 'oid-1',
   orderNumber: 'ORD-1',
@@ -325,15 +429,18 @@ CheckoutCubit _cubit(
   DeliveryZoneRepository? deliveryZones,
   CouponRepository? coupons,
   _FakeAddresses? addressesRepository,
+  List<PaymentMethodModel> paymentMethods = const [],
+  CartCubit? cartCubit,
 }) {
   return CheckoutCubit(
     coupons: coupons ?? _FakeCoupons(),
     addresses: addressesRepository ?? _FakeAddresses(addresses),
-    paymentMethods: _FakePaymentMethods(),
+    paymentMethods: _FakePaymentMethods(paymentMethods),
     deliveryZoneRepository: deliveryZones ?? _FakeDeliveryZones(zones),
     orders: orders,
     currentUserIdProvider: currentUserIdProvider ?? () => 'test-user',
     branchId: branchId,
+    cartCubit: cartCubit,
   );
 }
 
@@ -349,6 +456,49 @@ CartItem _line(
   optionValueIds: options,
 );
 
+class _RevisionCartRepository implements CartRepository {
+  @override
+  Future<CartSnapshot?> fetchSnapshot({required String branchId}) async =>
+      const CartSnapshot(
+        cartId: 'cart-1',
+        revision: 4,
+        lines: [CartLine(productId: '1', quantity: 1, unitPrice: 25)],
+      );
+
+  @override
+  Future<CartSnapshot> replaceSnapshot({
+    required String branchId,
+    required int expectedRevision,
+    required String operationId,
+    required List<CartLine> lines,
+  }) => throw StateError('This test does not mutate the cart.');
+}
+
+class _FailingCartSyncCubit extends CartCubit {
+  _FailingCartSyncCubit()
+    : super(
+        cartRepository: const LocalCartRepository(),
+        catalogRepository: const MockProductRepository(),
+        branchId: 'branch-1',
+        userIdProvider: () => null,
+        serverWritesEnabled: false,
+      );
+
+  int flushCalls = 0;
+
+  @override
+  CartState get state => CartState(items: [_line('1')]);
+
+  @override
+  bool get hasPendingServerChanges => true;
+
+  @override
+  Future<void> flushServerSync() async {
+    flushCalls++;
+    throw StateError('temporary server cart sync failure');
+  }
+}
+
 ValidatedCoupon _validated(
   String code, {
   required double discount,
@@ -361,6 +511,216 @@ ValidatedCoupon _validated(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('checkout defaults to an available method when the first online method is unsupported', () async {
+    final cubit = _cubit(
+      _FakeOrders(result: _placed()),
+      paymentMethods: const [
+        PaymentMethodModel(
+          id: 'wallet-unavailable',
+          label: 'Unavailable wallet',
+          code: 'google_pay',
+          isOnline: true,
+        ),
+        PaymentMethodModel(id: 'cash', label: 'Cash', code: 'cash'),
+      ],
+    );
+    addTearDown(cubit.close);
+
+    await cubit.stream.firstWhere((state) => !state.isLoading);
+
+    expect(cubit.state.selectedPaymentMethod?.id, 'cash');
+  });
+
+  test(
+    'checkout clears selection when every payment method is unavailable',
+    () async {
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        paymentMethods: const [
+          PaymentMethodModel(
+            id: 'wallet-unavailable',
+            label: 'Unavailable wallet',
+            code: 'google_pay',
+            isOnline: true,
+          ),
+        ],
+      );
+      addTearDown(cubit.close);
+
+      await cubit.stream.firstWhere((state) => !state.isLoading);
+
+      expect(cubit.state.selectedPaymentMethod, isNull);
+    },
+  );
+
+  test('checkout ignores attempts to select an unavailable method', () async {
+    final cash = const PaymentMethodModel(
+      id: 'cash',
+      label: 'Cash',
+      code: 'cash',
+    );
+    final unavailable = const PaymentMethodModel(
+      id: 'wallet-unavailable',
+      label: 'Unavailable wallet',
+      code: 'google_pay',
+      isOnline: true,
+    );
+    final cubit = _cubit(
+      _FakeOrders(result: _placed()),
+      paymentMethods: [unavailable, cash],
+    );
+    addTearDown(cubit.close);
+
+    await cubit.stream.firstWhere((state) => !state.isLoading);
+    cubit.selectPaymentMethod(unavailable);
+
+    expect(cubit.state.selectedPaymentMethod?.id, 'cash');
+  });
+
+  test(
+    'checkout keeps a saved-card-only method out of fresh-card selection',
+    () async {
+      if (!MoyasarCheckoutConfig.isConfigured) return;
+      final savedCardOnly = const PaymentMethodModel(
+        id: 'card',
+        label: 'Card',
+        code: 'card',
+        isOnline: true,
+        requiresSavedCard: true,
+      );
+      final freshCard = const PaymentMethodModel(
+        id: 'mada',
+        label: 'mada',
+        code: 'mada',
+        isOnline: true,
+      );
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        paymentMethods: [savedCardOnly, freshCard],
+      );
+      addTearDown(cubit.close);
+
+      await cubit.stream.firstWhere((state) => !state.isLoading);
+      expect(cubit.state.selectedPaymentMethod?.id, 'mada');
+
+      cubit.selectPaymentMethod(savedCardOnly);
+      expect(cubit.state.selectedPaymentMethod?.id, 'mada');
+    },
+  );
+
+  test(
+    'checkout keeps the confirmed method fixed until confirmation ends',
+    () async {
+      final cash = const PaymentMethodModel(
+        id: 'cash',
+        label: 'Cash',
+        code: 'cash',
+      );
+      final alternate = const PaymentMethodModel(
+        id: 'cash-alternate',
+        label: 'Alternate cash',
+        code: 'cash',
+      );
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        paymentMethods: [cash, alternate],
+      );
+      addTearDown(cubit.close);
+
+      await cubit.stream.firstWhere((state) => !state.isLoading);
+      cubit.lockPaymentSelectionForConfirmation();
+      cubit.selectPaymentMethod(alternate);
+      expect(cubit.state.selectedPaymentMethod?.id, 'cash');
+
+      cubit.releasePaymentSelectionConfirmation();
+      cubit.selectPaymentMethod(alternate);
+      expect(cubit.state.selectedPaymentMethod?.id, 'cash-alternate');
+    },
+  );
+
+  test('a stale checkout load cannot replace the newest addresses', () async {
+    final addresses = _DeferredAddresses();
+    final cubit = _cubit(
+      _FakeOrders(result: _placed()),
+      addressesRepository: addresses,
+    );
+    addTearDown(cubit.close);
+
+    // The constructor starts the first load; this starts a newer refresh.
+    final newestLoad = cubit.load();
+    expect(addresses.pending, hasLength(2));
+    addresses.pending[1].complete([_address]);
+    await newestLoad;
+    addresses.pending[0].complete(const []);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(cubit.state.addresses.map((address) => address.id), ['addr-1']);
+  });
+
+  test('a failed checkout quote can retry the same cart safely', () async {
+    final orders = _FailedQuoteOrders();
+    final cartCubit = CartCubit(
+      cartRepository: _RevisionCartRepository(),
+      catalogRepository: const MockProductRepository(),
+      branchId: 'branch-1',
+      userIdProvider: () => 'test-user',
+      serverWritesEnabled: false,
+    );
+    await cartCubit.settled;
+    addTearDown(cartCubit.close);
+    expect(cartCubit.serverRevision, 4);
+    expect(cartCubit.state.items, hasLength(1));
+    final cubit = _cubit(orders, branchId: 'branch-1', cartCubit: cartCubit);
+    addTearDown(cubit.close);
+
+    await cubit.refreshCheckoutQuote(cartCubit.state.items);
+
+    expect(cubit.state.quoteError, 'failed');
+    expect(
+      cubit.state.quoteError,
+      isNot(contains('private database quote details')),
+    );
+
+    // The checkout stream listener invokes the default path after emissions.
+    // It must not resubmit the same failed revision automatically.
+    await cubit.refreshCheckoutQuote(cartCubit.state.items);
+    expect(orders.quoteCalls, 1);
+
+    await cubit.refreshCheckoutQuote(cartCubit.state.items, forceRetry: true);
+
+    expect(orders.quoteCalls, 2);
+    expect(orders.expectedRevisions, [4, 4]);
+    expect(cubit.state.quoteError, isNull);
+    expect(cubit.state.checkoutQuote?.grandTotal, 25);
+  });
+
+  test(
+    'a failed cart sync is not retried on every checkout state emission',
+    () async {
+      final cartCubit = _FailingCartSyncCubit();
+      addTearDown(cartCubit.close);
+      final cubit = _cubit(
+        _FakeOrders(),
+        branchId: 'branch-1',
+        cartCubit: cartCubit,
+      );
+      addTearDown(cubit.close);
+
+      await cubit.refreshCheckoutQuote(cartCubit.state.items);
+      expect(cartCubit.flushCalls, 1);
+      expect(cubit.state.quoteError, 'failed');
+
+      // The checkout/cart listeners can both emit after failure. Their default
+      // refresh path must stop before trying the stale sync again.
+      await cubit.refreshCheckoutQuote(cartCubit.state.items);
+      expect(cartCubit.flushCalls, 1);
+
+      // A shopper's explicit retry still makes exactly one new attempt.
+      await cubit.refreshCheckoutQuote(cartCubit.state.items, forceRetry: true);
+      expect(cartCubit.flushCalls, 2);
+    },
+  );
   // ---------- Per-line discount breakdown ----------
 
   test('applying a coupon fetches the per-line breakdown', () async {
@@ -567,8 +927,26 @@ void main() {
       expect(ok, isFalse);
       expect(cubit.state.isPlacingOrder, isFalse);
       expect(cubit.state.lastOrder, isNull);
-      expect(cubit.state.orderError, S.orderFailed);
+      expect(cubit.state.orderErrorCopy, S.orderFailed);
 
+      await cubit.close();
+    },
+  );
+
+  test(
+    'verified phone rejection is explained without weakening checkout',
+    () async {
+      final orders = _FakeOrders(error: StateError('verified phone required'));
+      final cubit = _cubit(orders, branchId: 'branch-1');
+      await cubit.load();
+
+      final placed = await cubit.placeOrder(
+        items: [CartItem(product: _product('p1'))],
+      );
+
+      expect(placed, isFalse);
+      expect(cubit.state.orderErrorCopy, S.checkoutPhoneUnverified);
+      expect(cubit.state.lastOrder, isNull);
       await cubit.close();
     },
   );
@@ -647,7 +1025,7 @@ void main() {
 
     expect(applied, isFalse);
     expect(cubit.state.fulfillment, FulfillmentType.pickup);
-    expect(cubit.state.orderError, S.deliveryUnavailable);
+    expect(cubit.state.orderErrorCopy, S.deliveryUnavailable);
     expect(cubit.state.deliveryBlocked, isTrue);
 
     await cubit.close();
@@ -706,7 +1084,7 @@ void main() {
 
       expect(applied, isFalse);
       expect(cubit.state.fulfillment, FulfillmentType.pickup);
-      expect(cubit.state.orderError, S.deliveryUnavailableError);
+      expect(cubit.state.orderErrorCopy, S.deliveryUnavailableError);
       expect(cubit.state.deliveryBlocked, isTrue);
 
       await cubit.close();
@@ -726,7 +1104,7 @@ void main() {
       );
 
       expect(ok, isFalse);
-      expect(cubit.state.orderError, S.deliveryChoosePickup);
+      expect(cubit.state.orderErrorCopy, S.deliveryChoosePickup);
       expect(orders.lines, isNull); // the server is never called
 
       await cubit.close();
@@ -910,6 +1288,39 @@ void main() {
     await cubit.close();
   });
 
+  test('late delivery zones from the previous branch are discarded', () async {
+    final orders = _FakeOrders(result: _placed());
+    final zones = _DeferredDeliveryZones();
+    final cubit = _cubit(orders, branchId: 'branch-1', deliveryZones: zones);
+    await zones.waitForRequest('branch-1');
+
+    cubit.setBranch('branch-2');
+    await zones.waitForRequest('branch-2');
+    final branchTwoZone = const DeliveryZone(
+      id: 'zone-branch-2',
+      nameAr: 'منطقة ٢',
+      nameEn: 'Branch 2 zone',
+      deliveryFee: 10,
+    );
+    final branchTwoState = cubit.stream.firstWhere(
+      (state) => state.deliveryZones.singleOrNull?.id == branchTwoZone.id,
+    );
+    for (final request in zones.pending['branch-2']!) {
+      request.complete([branchTwoZone]);
+    }
+    await branchTwoState;
+
+    final branchOneRequests = zones.pending['branch-1']!;
+    for (final request in branchOneRequests) {
+      request.complete([_zone]);
+    }
+    await Future.wait(branchOneRequests.map((request) => request.future));
+
+    expect(cubit.state.deliveryZones.single.id, branchTwoZone.id);
+    expect(cubit.state.selectedDeliveryZone?.id, branchTwoZone.id);
+    await cubit.close();
+  });
+
   test(
     'a slower earlier validation never overwrites the newer answer',
     () async {
@@ -962,7 +1373,7 @@ void main() {
 
     expect(applied, isFalse);
     expect(cubit.state.appliedCoupon, isNull);
-    expect(cubit.state.couponError, S.couponCheckFailed);
+    expect(cubit.state.couponErrorCopy, S.couponCheckFailed);
     expect(cubit.summary(25).discount, 0);
 
     await cubit.close();
@@ -971,7 +1382,9 @@ void main() {
   test('a rejected validation leaves no coupon applied', () async {
     final orders = _FakeOrders(result: _placed());
     final coupons = _FakeCoupons(
-      error: const CouponRejectedException('code does not apply to your items'),
+      error: const CouponRejectedException(
+        legacyMessage: 'code does not apply to your items',
+      ),
     );
     final cubit = _cubit(orders, branchId: 'branch-1', coupons: coupons);
     await cubit.load();
@@ -980,7 +1393,12 @@ void main() {
 
     expect(applied, isFalse);
     expect(cubit.state.appliedCoupon, isNull);
-    expect(cubit.state.couponError, 'code does not apply to your items');
+    // A legacy message with no reason code is translated rather than echoed,
+    // so the customer is not handed provider English on an Arabic screen.
+    expect(
+      cubit.state.couponErrorCopy,
+      S.couponRejected('code does not apply to your items'),
+    );
 
     await cubit.close();
   });
@@ -1164,28 +1582,25 @@ void main() {
     'a failed set-default shows a snackbar on the shipping addresses screen',
     (tester) async {
       await tester.pumpWidget(
-        ScreenUtilInit(
-          designSize: const Size(360, 690),
-          builder: (context, _) => MaterialApp(
-            home: BlocProvider<CheckoutCubit>(
-              create: (_) => _cubit(
-                _FakeOrders(result: _placed()),
-                addressesRepository: _FakeAddresses([
-                  const AddressModel(
-                    id: 'a1',
-                    label: 'Home',
-                    details: 'Street 1',
-                    isDefault: true,
-                  ),
-                  const AddressModel(
-                    id: 'a2',
-                    label: 'Work',
-                    details: 'Street 2',
-                  ),
-                ])..setDefaultError = StateError('rpc failed'),
-              ),
-              child: const Scaffold(body: ShippingAddressesPageBody()),
+        MaterialApp(
+          home: BlocProvider<CheckoutCubit>(
+            create: (_) => _cubit(
+              _FakeOrders(result: _placed()),
+              addressesRepository: _FakeAddresses([
+                const AddressModel(
+                  id: 'a1',
+                  label: 'Home',
+                  details: 'Street 1',
+                  isDefault: true,
+                ),
+                const AddressModel(
+                  id: 'a2',
+                  label: 'Work',
+                  details: 'Street 2',
+                ),
+              ])..setDefaultError = StateError('rpc failed'),
             ),
+            child: const Scaffold(body: ShippingAddressesPageBody()),
           ),
         ),
       );
@@ -1216,7 +1631,7 @@ void main() {
 
       expect(placed, isFalse);
       expect(cubit.state.isPlacingOrder, isFalse);
-      expect(cubit.state.orderError, S.signIn);
+      expect(cubit.state.orderErrorCopy, S.signIn);
       expect(orders.lines, isNull);
 
       await cubit.close();

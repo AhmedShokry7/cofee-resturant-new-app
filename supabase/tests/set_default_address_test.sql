@@ -42,7 +42,10 @@ values
 insert into identity.profiles (id, email, full_name)
 values
   ('11111111-1111-4111-8111-111111111111', 'sd-a@test.local', 'SD A'),
-  ('22222222-2222-4222-8222-222222222222', 'sd-b@test.local', 'SD B');
+  ('22222222-2222-4222-8222-222222222222', 'sd-b@test.local', 'SD B')
+on conflict (id) do update
+  set email = excluded.email,
+      full_name = excluded.full_name;
 
 insert into identity.customer_addresses (user_id, label, details, is_default)
 values

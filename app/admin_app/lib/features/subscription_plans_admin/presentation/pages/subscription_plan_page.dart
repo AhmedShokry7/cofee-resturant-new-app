@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/search/admin_search_controller.dart';
@@ -37,6 +37,15 @@ class _SubscriptionPlanPageState extends State<SubscriptionPlanPage> {
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? AdminSubscriptionPlanCubit();
     if (_ownsCubit) _cubit.load();
+    widget.searchController.bind(_onSearch);
+  }
+
+  /// The shell keeps this page alive: when it is shown again it
+  /// receives a fresh widget, so it rebinds the search of the shell
+  /// here instead of on a remount that would refetch everything.
+  @override
+  void didUpdateWidget(SubscriptionPlanPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
     widget.searchController.bind(_onSearch);
   }
 

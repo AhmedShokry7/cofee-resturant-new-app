@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/app_dependencies.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -14,6 +14,7 @@ import 'package:admin_app/core/utils/formatters.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
 import 'package:admin_app/shared/widgets/delivery_zone_form_dialog.dart';
+import 'package:admin_app/shared/widgets/admin_create_button.dart';
 
 Future<void> showBranchDeliverySettingsDialog({
   required BuildContext context,
@@ -123,6 +124,43 @@ class _BranchDeliverySettingsDialogState
     }
   }
 
+  Future<void> _deleteZone(AdminDeliveryZone zone) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(S.zoneDeleteTitle),
+        content: Text(S.zoneDeleteBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(S.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(S.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      final outcome = await _repository.deleteForBranch(
+        branchId: _branch.id,
+        zoneId: zone.id,
+      );
+      await _load();
+      if (outcome == 'has_orders' && mounted) {
+        setState(() => _error = S.zoneHasOrdersCannotDelete);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = adminErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _toggleZone(AdminDeliveryZone zone) async {
     setState(() => _saving = true);
     try {
@@ -208,12 +246,11 @@ class _BranchDeliverySettingsDialogState
                           ?.copyWith(fontWeight: AppFontWeights.bold),
                     ),
                   ),
-                  FilledButton.icon(
+                  AdminCreateButton(
+                    label: S.addDeliveryZone,
                     onPressed: _saving || !hasLocation
                         ? null
                         : () => _editZone(),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: Text(S.addDeliveryZone),
                   ),
                 ],
               ),
@@ -252,6 +289,7 @@ class _BranchDeliverySettingsDialogState
                     saving: _saving,
                     onEdit: () => _editZone(zones[index]),
                     onToggle: () => _toggleZone(zones[index]),
+                    onDelete: () => _deleteZone(zones[index]),
                   ),
                 ),
         ),
@@ -414,6 +452,7 @@ class _ZoneCard extends StatelessWidget {
     required this.saving,
     required this.onEdit,
     required this.onToggle,
+    required this.onDelete,
   });
 
   final AdminDeliveryZone zone;
@@ -422,6 +461,7 @@ class _ZoneCard extends StatelessWidget {
   final bool saving;
   final VoidCallback onEdit;
   final VoidCallback onToggle;
+  final VoidCallback onDelete;
 
   Widget _feeDetail() => switch (zone.feeMethod) {
     'per_km' => _Detail(
@@ -484,8 +524,14 @@ class _ZoneCard extends StatelessWidget {
                   runSpacing: AppSpacing.xs,
                   children: [
                     _Detail(
-                      icon: Icons.radar,
-                      text: S.kilometers('${zone.radiusKm ?? '—'}'),
+                      icon: zone.isPolygon ? Icons.map_outlined : Icons.radar,
+                      text: zone.isPolygon
+                          ? S.zoneShapePolygon
+                          : S.kilometers('${zone.radiusKm ?? '—'}'),
+                    ),
+                    _Detail(
+                      icon: Icons.sort,
+                      text: S.zonePriorityValue(zone.priority),
                     ),
                     _feeDetail(),
                     if (zone.minOrderAmount > 0)
@@ -513,6 +559,11 @@ class _ZoneCard extends StatelessWidget {
             tooltip: S.edit,
             onPressed: saving ? null : onEdit,
             icon: const Icon(Icons.edit_outlined),
+          ),
+          IconButton(
+            tooltip: S.delete,
+            onPressed: saving ? null : onDelete,
+            icon: const Icon(Icons.delete_outline),
           ),
           Switch(
             value: zone.isActive,
@@ -619,11 +670,7 @@ class _EmptyZones extends StatelessWidget {
             style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: AppSpacing.sm),
-          FilledButton.icon(
-            onPressed: onAdd,
-            icon: const Icon(Icons.add),
-            label: Text(S.addDeliveryZone),
-          ),
+          AdminCreateButton(label: S.addDeliveryZone, onPressed: onAdd),
           if (!hasLocation) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(

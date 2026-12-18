@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -44,7 +44,7 @@ class RoleTable extends StatelessWidget {
                 for (final role in roles)
                   _Row(
                     role: role,
-                    canManage: canManage,
+                    canManage: canManage && !role.isOwner,
                     onManage: onManage == null ? null : () => onManage!(role),
                   ),
               ],
@@ -233,7 +233,7 @@ class _RoleActionButton extends StatelessWidget {
         ? AppColor.secondaryColor
         : AppColor.adminAccent;
     return IconButton(
-      tooltip: canManage ? S.roleManagePermissions : S.roleViewPermissions,
+      tooltip: canManage ? S.editRole : S.roleViewPermissions,
       onPressed: onPressed,
       style: IconButton.styleFrom(
         fixedSize: const Size(30, 30),

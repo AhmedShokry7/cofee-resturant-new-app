@@ -1,0 +1,5 @@
+export { FunctionsClient } from './FunctionsClient.d.ts';
+export { type FunctionInvokeOptions, FunctionsError, FunctionsFetchError, FunctionsHttpError, FunctionsRelayError, FunctionRegion, type FunctionsResponse, } from './types.d.ts';
+//# sourceMappingURL=index.d.ts.map
+
+// denoCacheMetadata={"headers":{"cache-control":"public, max-age=31536000, immutable","access-control-allow-origin":"*","age":"10360021","cf-cache-status":"HIT","content-length":"272","date":"Thu, 26 Nov 2026 09:45:27 GMT","content-type":"application/typescript; charset=utf-8","last-modified":"Tue, 09 Dec 2025 20:05:34 GMT","accept-ranges":"bytes","cf-ray":"a607f5d89d01ee64-MXP","server":"cloudflare"},"url":"https://esm.sh/@supabase/functions-js@2.4.4/dist/module/index.d.ts","time":1795686327}

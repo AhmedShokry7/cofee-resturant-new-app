@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,7 +11,9 @@ import 'package:new_coffee/features/favorites/data/repositories/favorite_reposit
 import 'package:new_coffee/features/favorites/presentation/manager/favorites/favorites_cubit.dart';
 import 'package:new_coffee/features/loyalty/data/repositories/loyalty_repository.dart';
 import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty_cubit.dart';
-import 'package:new_coffee/features/menu/data/repositories/mock_product_repository.dart';
+
+import 'support/mock_product_repository.dart';
+
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
 import 'package:new_coffee/features/notifications/data/repositories/notification_repository.dart';
 import 'package:new_coffee/features/notifications/presentation/manager/notifications/notifications_cubit.dart';
@@ -22,11 +24,19 @@ import 'support/in_memory_profile_photo_repository.dart';
 /// Minimal stand-in for what a signed-out customer sees.
 class _SignedOutNotifications implements NotificationsRepository {
   @override
-  Future<List<NotificationModel>> listNotifications({int limit = 50}) async =>
-      throw const NotificationSignInRequiredException();
+  Future<List<NotificationModel>> listNotifications({
+    int limit = 50,
+    int offset = 0,
+  }) async => throw const NotificationSignInRequiredException();
 
   @override
   Future<int> markRead(List<String> ids) async => 0;
+
+  @override
+  Future<int> deleteNotifications(List<String> ids) async => 0;
+
+  @override
+  Future<int> deleteAllNotifications() async => 0;
 }
 
 /// The auth stream is a replaying stream, so a cubit registered during startup
@@ -40,15 +50,13 @@ class _NeverFiresLoyaltyRepository implements LoyaltyRepository {
   Future<LoyaltyWallet?> loadWallet() async => null;
 
   @override
-  Future<int> redeemReward({
-    required String rewardId,
-    String? branchId,
-  }) => Future.value(0);
+  Future<int> redeemReward({required String rewardId, String? branchId}) =>
+      Future.value(0);
 }
 
 /// Auth-event policy tests.
 ///
-/// **Coverage boundary â€” read before trusting a green run here.** These tests
+/// **Coverage boundary - read before trusting a green run here.** These tests
 /// call each cubit's `shouldReloadOnAuthEvent` directly. They therefore prove
 /// the policy table, and nothing more. They do NOT prove that
 /// `onAuthStateChange` is subscribed, that GoTrue replays `initialSession` to a
@@ -188,7 +196,7 @@ void main() {
       expect(cart.shouldReloadOnAuthEvent(recovery), isTrue);
       expect(favorites.shouldReloadOnAuthEvent(recovery), isTrue);
       expect(notifications.shouldReloadOnAuthEvent(recovery), isTrue);
-expect(loyalty.shouldReloadOnAuthEvent(recovery), isTrue);
+      expect(loyalty.shouldReloadOnAuthEvent(recovery), isTrue);
       expect(profile.shouldReloadOnAuthEvent(recovery), isTrue);
     });
 
@@ -240,9 +248,7 @@ expect(loyalty.shouldReloadOnAuthEvent(recovery), isTrue);
     });
 
     test('signed-out clears the previous customer notifications', () async {
-      final cubit = NotificationsCubit(
-        repository: _SignedOutNotifications(),
-      );
+      final cubit = NotificationsCubit(repository: _SignedOutNotifications());
       addTearDown(cubit.close);
 
       await cubit.load();

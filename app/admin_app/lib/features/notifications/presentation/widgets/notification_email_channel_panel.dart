@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -13,9 +13,8 @@ import 'package:admin_app/shared/widgets/app_icon.dart';
 /// The mail channel of the notifications screen.
 ///
 /// Push and mail are two separate promises to the customer, so the panel keeps
-/// them in two separate cards. Nothing here is inferred: every line is a row
-/// the database wrote when it tried to mail someone, and the provider's own
-/// words are printed when it refused.
+/// them in two separate cards. Delivery totals and status come from the
+/// database; provider response text is kept out of the Admin interface.
 class NotificationEmailChannelPanel extends StatelessWidget {
   const NotificationEmailChannelPanel({super.key, required this.metrics});
 
@@ -64,7 +63,7 @@ class NotificationEmailChannelPanel extends StatelessWidget {
     final attempts =
         metrics.emailSent + metrics.emailFailed + metrics.emailSkipped;
     final messages = <String>[
-      if (error != null) S.notificationsEmailRefused(error),
+      if (error != null) S.notificationsEmailFailure,
       if (metrics.emailableCustomers == 0) S.notificationsEmailNoTargetHint,
       if (attempts == 0) S.notificationsEmailNoAttempts,
     ];

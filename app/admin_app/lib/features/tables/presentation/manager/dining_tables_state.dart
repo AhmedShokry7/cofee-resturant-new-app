@@ -21,6 +21,7 @@ class DiningTablesState {
     this.view = DiningView.tables,
     this.isRefreshing = false,
     this.loadFailure,
+    this.eventRequests = const <Map<String, dynamic>>[],
   });
 
   final DiningStatus status;
@@ -38,11 +39,15 @@ class DiningTablesState {
 
   /// Why the last load failed; the page turns it into localized copy.
   final DiningLoadFailure? loadFailure;
+  final List<Map<String, dynamic>> eventRequests;
 
   bool get isLoading => status == DiningStatus.loading;
   bool get isFailure => status == DiningStatus.failure;
   bool get hasData =>
-      tables.isNotEmpty || reservations.isNotEmpty || metrics.tables > 0;
+      tables.isNotEmpty ||
+      reservations.isNotEmpty ||
+      eventRequests.isNotEmpty ||
+      metrics.tables > 0;
   bool get hasBranches => branches.isNotEmpty;
 
   bool get hasActiveFilters => search.trim().isNotEmpty || area != null;
@@ -152,6 +157,7 @@ class DiningTablesState {
     bool? isRefreshing,
     DiningLoadFailure? loadFailure,
     bool clearLoadFailure = false,
+    List<Map<String, dynamic>>? eventRequests,
   }) {
     return DiningTablesState(
       status: status ?? this.status,
@@ -165,6 +171,7 @@ class DiningTablesState {
       view: view ?? this.view,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       loadFailure: clearLoadFailure ? null : (loadFailure ?? this.loadFailure),
+      eventRequests: eventRequests ?? this.eventRequests,
     );
   }
 }

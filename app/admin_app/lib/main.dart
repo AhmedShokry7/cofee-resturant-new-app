@@ -1,12 +1,14 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-
 import 'package:admin_app/core/config/app_config.dart';
+import 'package:admin_app/core/error/admin_error_log.dart';
+import 'package:admin_app/core/startup/preferences_recovery.dart'
+    as preferences_recovery;
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
+import 'package:admin_app/core/theme/admin_readable_text_scaler.dart';
 import 'package:admin_app/core/theme/app_theme.dart';
 import 'package:admin_app/core/theme/theme_class.dart';
 import 'package:admin_app/features/auth/data/repositories/supabase_auth_repository.dart';
@@ -16,13 +18,23 @@ import 'package:admin_app/features/auth/domain/usecases/sign_out.dart';
 import 'package:admin_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:admin_app/features/auth/presentation/bloc/auth_event.dart';
 import 'package:admin_app/features/auth/presentation/pages/auth_gate.dart';
+import 'package:admin_app/features/auth/presentation/services/invitation_link_dispatcher.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   _installErrorHandlers();
 
+  await _guard(
+    'preferences.recovery',
+    () => preferences_recovery.repairZeroFilledPreferences(),
+  );
+
   await _guard('locale.init', () => AppLocale.instance.initialize());
   await _guard('theme.init', () => AppTheme.instance.initialize());
+  await _guard(
+    'invitation_links.init',
+    InvitationLinkDispatcher.instance.start,
+  );
   await _guard('supabase.init', () => SupabaseService.init());
 
   AppConfig.debugLogConfiguration();
@@ -32,14 +44,15 @@ Future<void> main() async {
 /// معالجات الأخطاء العامة: بدونها يبتلع الإصدار المُطلَق كل خطأ بعد
 /// `runApp` ويخرج الأدمن من الشاشة دون أثر يُقرأ، فيبقى العطل بلا شاهد.
 ///
-/// تُركّب أخطاء الـ framework كما تُطبع، فالفحص البصري في التطوير لا يتغيّر.
+/// أخطاء الـ framework تُعرض تفصيليًا في وضع التطوير فقط، أما السجلات
+/// المحلية فتحتفظ باسم العملية ونوع الاستثناء دون نص الرسالة.
 void _installErrorHandlers() {
   FlutterError.onError = (details) {
-    FlutterError.presentError(details);
-    _logUncaught('FlutterError', details.exceptionAsString(), details.stack);
+    if (kDebugMode) FlutterError.presentError(details);
+    _logUncaught('FlutterError', details.exception, details.stack);
   };
   PlatformDispatcher.instance.onError = (error, stack) {
-    _logUncaught('UncaughtError', error.toString(), stack);
+    _logUncaught('UncaughtError', error, stack);
     return true;
   };
 }
@@ -48,17 +61,13 @@ Future<void> _guard(String label, Future<void> Function() action) async {
   try {
     await action();
   } catch (error, stackTrace) {
-    _logUncaught(label, error.toString(), stackTrace);
+    _logUncaught(label, error, stackTrace);
   }
 }
 
-/// سطرٌ واحد ونهايات المكدس: كافٍ لتشخيص العطل، ولا يحمل أي قيمة اعتمادية
-/// لأن ما يُطبع هنا نصُّ الخطأ نفسه لا محتويات الإعدادات.
-void _logUncaught(String label, String message, StackTrace? stackTrace) {
-  debugPrint('[$label] $message');
-  if (stackTrace != null) {
-    debugPrintStack(stackTrace: stackTrace, maxFrames: 12);
-  }
+/// Emits bounded diagnostics without serializing provider or user text.
+void _logUncaught(String label, Object error, StackTrace? stackTrace) {
+  logAdminError(operation: label, error: error, stackTrace: stackTrace);
 }
 
 /// جذر التطبيق: يبني الاعتماديات مرة واحدة ويوفرها لشجرة الواجهة.
@@ -103,15 +112,21 @@ class _AdminAppState extends State<AdminApp> {
             themeMode: AppTheme.instance.materialThemeMode,
             locale: AppLocale.instance.locale,
             supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
-            localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            builder: (context, child) => Directionality(
-              textDirection: AppLocale.instance.textDirection,
-              child: child ?? const SizedBox.shrink(),
-            ),
+            // `material_ui` has its own localization classes; Flutter's
+            // delegates are not recognized by its Material widgets.
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            builder: (context, child) {
+              final mediaQuery = MediaQuery.of(context);
+              return MediaQuery(
+                data: mediaQuery.copyWith(
+                  textScaler: AdminReadableTextScaler(mediaQuery.textScaler),
+                ),
+                child: Directionality(
+                  textDirection: AppLocale.instance.textDirection,
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              );
+            },
             home: const AuthGate(),
           );
         },

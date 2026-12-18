@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:new_coffee/core/config/app_config.dart';
+import 'package:new_coffee/core/services/supabase_auth_storage.dart';
+import 'package:new_coffee/core/services/pending_card_token_store.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Owns the single [SupabaseClient] for the process.
@@ -13,8 +16,22 @@ class SupabaseService {
   static SupabaseClient? _client;
   static Future<SupabaseClient?>? _initialising;
   static Object? _initialisationError;
+  static bool _previewMode = false;
 
   static bool get isReady => _client != null;
+  static bool get isPreviewMode => _previewMode;
+
+  /// Locks preview-only preferences and data writes before the app is composed.
+  /// Explicit customer authentication still uses Supabase, so the preview can
+  /// exercise the same login flow as the customer app.
+  static void enterPreviewMode() {
+    if (_client != null) {
+      throw StateError(
+        'Preview mode must start before Supabase initialization.',
+      );
+    }
+    _previewMode = true;
+  }
 
   /// Test hook for simulating an authenticated session without a live backend.
   @visibleForTesting
@@ -25,10 +42,43 @@ class SupabaseService {
 
   /// Whether the current process has an authenticated customer.
   static bool get isSignedIn =>
-      debugSignedIn || (_client != null && _client!.auth.currentUser != null);
+      !_previewMode &&
+      (debugSignedIn || (_client != null && _client!.auth.currentUser != null));
 
-  /// Whether the app should use the live backend.
+  /// Whether the backend is configured.
   static bool get isConfigured => AppConfig.isSupabaseConfigured;
+
+  static bool _passwordRecoverySeen = false;
+
+  /// Whether this process got its session by opening the emailed reset link.
+  ///
+  /// The reset screen has to be able to tell the two kinds of live session
+  /// apart. One that was already on the device proves somebody signed in — not
+  /// that they own the mailbox — so letting it set a new password would turn an
+  /// unlocked, signed-in phone into a way to take an account over without ever
+  /// knowing its password.
+  static bool get passwordRecoverySeen => _passwordRecoverySeen;
+
+  /// Records the auth events the app cannot afford to miss.
+  ///
+  /// Supabase reports `passwordRecovery` once, the moment the link is
+  /// processed. The screen that needs to know about it is opened later and
+  /// cannot rewind that broadcast stream, so the answer is kept here for the
+  /// lifetime of the session.
+  static void _watchAuthEvents(SupabaseClient client) {
+    client.auth.onAuthStateChange.listen((state) {
+      if (state.event == AuthChangeEvent.passwordRecovery) {
+        _passwordRecoverySeen = true;
+        return;
+      }
+      // A new session, or an ended one, retires the proof: the link that
+      // authorised the previous session says nothing about this one.
+      if (state.event == AuthChangeEvent.signedIn ||
+          state.event == AuthChangeEvent.signedOut) {
+        _passwordRecoverySeen = false;
+      }
+    });
+  }
 
   /// The shared client. Throws [StateError] if Supabase was never configured,
   /// so callers cannot silently fall back to a half-initialised client.
@@ -51,6 +101,10 @@ class SupabaseService {
   /// lifetime, and every sign-in then failed with "the service is
   /// unavailable" even after the network came back.
   static Future<SupabaseClient?> init() {
+    // وضع المعاينة يتصل أيضًا: بيانات الكتالوج الحقيقية (منتجات،
+    // تصنيفات، بانرات) تعرض في المحاكي كي يرى الموظف الشكل كما
+    // يراه الزبون. كل مسارات الكتابة تظل مستبدلة بطبقات معاينة
+    // مغلقة، والجلسة لا تُستعاد ولا تُنشأ هنا.
     if (!AppConfig.isSupabaseConfigured) {
       AppConfig.debugLogConfiguration();
       return Future.value(null);
@@ -92,17 +146,44 @@ class SupabaseService {
   static Future<SupabaseClient?> _doInit() async {
     try {
       AppConfig.debugLogConfiguration();
+      final authOptions = kIsWeb
+          ? const FlutterAuthClientOptions(
+              autoRefreshToken: true,
+              persistSession: true,
+            )
+          : FlutterAuthClientOptions(
+              autoRefreshToken: true,
+              persistSession: true,
+              localStorage: SupabaseAuthStorage.forProject(
+                AppConfig.supabaseUrl,
+              ),
+              pkceAsyncStorage: SupabaseAuthStorage.forProject(
+                AppConfig.supabaseUrl,
+              ),
+            );
       await Supabase.initialize(
         url: AppConfig.supabaseUrl,
         // Publishable key only. It is the current name for the safe-to-ship
         // public role; the older anonKey parameter is deprecated.
         publishableKey: AppConfig.supabasePublishableKey,
-        authOptions: const FlutterAuthClientOptions(
-          autoRefreshToken: true,
-          persistSession: true,
-        ),
+        authOptions: authOptions,
       );
       _client = Supabase.instance.client;
+      _watchAuthEvents(_client!);
+      // Older app versions persisted the resumable card token in plaintext
+      // preferences. Migrate it as soon as a native session is restored, even
+      // when the customer does not open the saved-cards screen.
+      final restoredUserId = _client!.auth.currentUser?.id;
+      if (!kIsWeb && restoredUserId != null) {
+        try {
+          await PendingCardTokenStore().migrateForUser(restoredUserId);
+        } catch (error) {
+          SafeDiagnostics.recordFailure(
+            operation: 'pending_card_token_migration',
+            error: error,
+          );
+        }
+      }
       _initialisationError = null;
       return _client;
     } catch (error) {
@@ -115,12 +196,18 @@ class SupabaseService {
   /// future that will never complete.
   static Object? get initialisationError => _initialisationError;
 
+  @visibleForTesting
+  static void debugSetPasswordRecoverySeen(bool value) =>
+      _passwordRecoverySeen = value;
+
   /// Test hook. Production code never calls this.
   @visibleForTesting
   static void debugReset() {
     _client = null;
     _initialising = null;
     _initialisationError = null;
+    _passwordRecoverySeen = false;
+    _previewMode = false;
   }
 
   /// Test hook for injecting a client that talks to a fake server.

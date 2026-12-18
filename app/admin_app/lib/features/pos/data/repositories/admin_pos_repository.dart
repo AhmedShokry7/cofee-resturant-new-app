@@ -10,6 +10,7 @@ import 'package:admin_app/features/pos/domain/entities/pos_order_result.dart';
 import 'package:admin_app/features/pos/domain/entities/pos_shift.dart';
 import 'package:admin_app/features/pos/domain/repositories/pos_repository.dart';
 import 'package:admin_app/core/models/dining_table.dart';
+import 'package:admin_app/core/error/admin_error_log.dart';
 
 /// The point-of-sale menu and the counter checkout.
 class AdminPosRepository implements PosRepository {
@@ -98,7 +99,7 @@ class AdminPosRepository implements PosRepository {
       final map = Map<String, dynamic>.from(response);
       if (map['ok'] == true) return PosSeatOutcome.success;
       if (kDebugMode) {
-        debugPrint('[POS] seatReservation rejected: ${map['reason']}');
+        debugPrint('[POS] seatReservation rejected');
       }
       return switch ('${map['reason']}'.trim()) {
         'too_early' => PosSeatOutcome.tooEarly,
@@ -132,11 +133,7 @@ class AdminPosRepository implements PosRepository {
     List<Map<String, Object?>>? payments,
   }) async {
     if (kDebugMode) {
-      debugPrint(
-        '[POS] placeOrder -> branch=$branchId lines=${lines.length} '
-        'table=${tableId ?? 'none'} method=$paymentMethodId '
-        'split=${payments != null}',
-      );
+      debugPrint('[POS] placeOrder started');
     }
     try {
       final response = await _supabase.rpc(
@@ -155,11 +152,7 @@ class AdminPosRepository implements PosRepository {
       );
       if (response is Map) {
         if (kDebugMode) {
-          final result = Map<String, dynamic>.from(response);
-          debugPrint(
-            '[POS] placeOrder ok: order=${result['order_number']} '
-            'total=${result['grand_total']} reused=${result['reused']}',
-          );
+          debugPrint('[POS] placeOrder completed');
         }
         return PosOrderResult.fromJson(Map<String, dynamic>.from(response));
       }
@@ -187,29 +180,20 @@ class AdminPosRepository implements PosRepository {
   @override
   Future<List<PosCustomer>> searchCustomers({String? query}) async {
     try {
-      final response = await AdminAvatarLinks.signTree(
-        await _supabase.rpc(
-          'admin_pos_customers',
-          params: {'p_search': _blankToNull(query), 'p_limit': 20},
-        ),
-        client: _supabase,
-      );
-      if (response is List) {
-        return response
-            .whereType<Map>()
-            .map(
-              (item) => PosCustomer.fromJson(Map<String, dynamic>.from(item)),
-            )
-            .toList(growable: false);
+      final terms = _customerSearchTerms(query);
+      final resultSets = await Future.wait(terms.map(_searchCustomersByTerm));
+      final customers = <PosCustomer>[];
+      final seen = <String>{};
+      for (final resultSet in resultSets) {
+        for (final customer in resultSet) {
+          final key = '${customer.source.name}:${customer.id}';
+          if (seen.add(key)) customers.add(customer);
+          if (customers.length == 20) {
+            return customers;
+          }
+        }
       }
-      if (response == null) return const <PosCustomer>[];
-      if (kDebugMode) {
-        debugPrint(
-          '[POS] searchCustomers returned ${response.runtimeType} '
-          'instead of a list',
-        );
-      }
-      throw const PosCustomerException(PosCustomerFailure.failed);
+      return customers;
     } on PosCustomerException {
       rethrow;
     } on PostgrestException catch (error) {
@@ -219,6 +203,57 @@ class AdminPosRepository implements PosRepository {
       _logError('searchCustomers', error, stackTrace);
       throw PosCustomerException(PosCustomerFailure.failed, '$error');
     }
+  }
+
+  Future<List<PosCustomer>> _searchCustomersByTerm(String? search) async {
+    final response = await AdminAvatarLinks.signTree(
+      await _supabase.rpc(
+        'admin_pos_customers',
+        params: {'p_search': _blankToNull(search), 'p_limit': 20},
+      ),
+      client: _supabase,
+    );
+    if (response is List) {
+      return response
+          .whereType<Map>()
+          .map((item) => PosCustomer.fromJson(Map<String, dynamic>.from(item)))
+          .toList(growable: false);
+    }
+    if (response == null) return const <PosCustomer>[];
+    if (kDebugMode) {
+      debugPrint(
+        '[POS] searchCustomers returned ${response.runtimeType} '
+        'instead of a list',
+      );
+    }
+    throw const PosCustomerException(PosCustomerFailure.failed);
+  }
+
+  /// Try both common Saudi phone spellings. Some existing customer records
+  /// include the local leading zero after +966, while others use canonical
+  /// E.164 without that zero.
+  static List<String?> _customerSearchTerms(String? raw) {
+    final value = raw?.trim();
+    if (value == null || value.isEmpty) return [value];
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    var localNumber = '';
+    if (digits.startsWith('00966')) {
+      localNumber = digits.substring(5);
+    } else if (digits.startsWith('966')) {
+      localNumber = digits.substring(3);
+    } else if (digits.startsWith('05') && digits.length == 10) {
+      localNumber = digits;
+    } else if (digits.startsWith('5') && digits.length == 9) {
+      localNumber = digits;
+    }
+
+    if (localNumber.startsWith('05') && localNumber.length == 10) {
+      return ['+966${localNumber.substring(1)}', '+966$localNumber'];
+    }
+    if (localNumber.startsWith('5') && localNumber.length == 9) {
+      return ['+966$localNumber', '+9660$localNumber'];
+    }
+    return [value];
   }
 
   @override
@@ -338,10 +373,7 @@ class AdminPosRepository implements PosRepository {
       );
       final shift = _shiftFrom(response, 'openShift');
       if (kDebugMode) {
-        debugPrint(
-          '[POS] openShift ok: shift=${shift.id} '
-          'float=${shift.openingFloat} alreadyOpen=${shift.alreadyOpen}',
-        );
+        debugPrint('[POS] openShift completed');
       }
       return shift;
     } on PosShiftException {
@@ -374,10 +406,7 @@ class AdminPosRepository implements PosRepository {
       );
       final shift = _shiftFrom(response, 'recordCashMovement');
       if (kDebugMode) {
-        debugPrint(
-          '[POS] recordCashMovement ok: shift=$shiftId '
-          'kind=${kind.value} amount=$amount',
-        );
+        debugPrint('[POS] recordCashMovement completed');
       }
       return shift;
     } on PosShiftException {
@@ -408,11 +437,7 @@ class AdminPosRepository implements PosRepository {
       );
       final shift = _shiftFrom(response, 'closeShift');
       if (kDebugMode) {
-        debugPrint(
-          '[POS] closeShift ok: shift=$shiftId '
-          'expected=${shift.expectedCash} counted=${shift.countedCash} '
-          'variance=${shift.variance}',
-        );
+        debugPrint('[POS] closeShift completed');
       }
       return shift;
     } on PosShiftException {
@@ -548,24 +573,10 @@ class AdminPosRepository implements PosRepository {
     };
   }
 
-  /// Prints the backend answer in debug builds so a rejected counter sale can
-  /// be traced from the console instead of the generic localized message.
+  /// Logs a stable operation and exception type without backend message text.
   void _logError(String operation, Object error, [StackTrace? stackTrace]) {
     if (!kDebugMode) return;
-    if (error is PostgrestException) {
-      debugPrint(
-        '[POS] $operation failed with PostgREST '
-        'code=${error.code ?? 'none'}: ${error.message}',
-      );
-      if (error.details != null) {
-        debugPrint('[POS] $operation details: ${error.details}');
-      }
-      if (error.hint != null) {
-        debugPrint('[POS] $operation hint: ${error.hint}');
-      }
-    } else {
-      debugPrint('[POS] $operation failed: $error');
-    }
+    logAdminError(operation: 'pos.$operation', error: error);
     if (stackTrace != null) debugPrintStack(stackTrace: stackTrace);
   }
 

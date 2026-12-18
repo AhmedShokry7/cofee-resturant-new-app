@@ -1,0 +1,166 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:new_coffee/features/customer_bundles/data/model/customer_bundle.dart';
+import 'package:new_coffee/features/customer_bundles/data/repositories/customer_bundle_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+http.Response _json(Object body, http.Request request) => http.Response(
+  jsonEncode(body),
+  200,
+  request: request,
+  headers: {'content-type': 'application/json'},
+);
+
+void main() {
+  test('bundle aggregate mutations use one owner-scoped RPC each', () async {
+    const bundleId = 'bundle-1';
+    const firstProduct = 'product-1';
+    const secondProduct = 'product-2';
+    final mutations = <Map<String, dynamic>>[];
+    final itemsByBundle = <String, List<Map<String, dynamic>>>{};
+    var name = '';
+    var description = '';
+    var isFavorite = false;
+    var isActive = true;
+    final client = SupabaseClient(
+      'https://bundle.test',
+      'publishable-test-key',
+      authOptions: const FlutterAuthClientOptions(
+        autoRefreshToken: false,
+        persistSession: false,
+      ),
+      httpClient: MockClient((request) async {
+        if (request.url.path.endsWith('/auth/v1/token')) {
+          return _json({
+            'access_token': 'test-access-token',
+            'token_type': 'bearer',
+            'expires_in': 3600,
+            'refresh_token': 'test-refresh-token',
+            'user': {
+              'id': 'bundle-customer',
+              'aud': 'authenticated',
+              'role': 'authenticated',
+              'email': 'bundle@example.test',
+              'app_metadata': {'provider': 'email'},
+              'user_metadata': <String, dynamic>{},
+              'created_at': '2026-12-01T00:00:00Z',
+            },
+          }, request);
+        }
+        if (request.url.path.endsWith('/rest/v1/rpc/save_my_customer_bundle')) {
+          final payload = jsonDecode(request.body) as Map<String, dynamic>;
+          mutations.add(payload);
+          name = payload['p_name'] as String;
+          description = payload['p_description'] as String? ?? '';
+          isFavorite = payload['p_is_favorite'] as bool? ?? isFavorite;
+          isActive = payload['p_is_active'] as bool? ?? isActive;
+          if (payload['p_replace_items'] == true) {
+            itemsByBundle[bundleId] = (payload['p_items'] as List)
+                .cast<Map<String, dynamic>>();
+          }
+          return _json(bundleId, request);
+        }
+        if (request.url.path.endsWith('/rest/v1/customer_bundles')) {
+          return _json([
+            {
+              'id': bundleId,
+              'user_id': 'bundle-customer',
+              'name': name,
+              'description': description.isEmpty ? null : description,
+              'is_favorite': isFavorite,
+              'is_active': isActive,
+              'items': itemsByBundle[bundleId] ?? const [],
+            },
+          ], request);
+        }
+        if (request.url.path.endsWith('/rest/v1/products')) {
+          return _json([
+            {
+              'id': firstProduct,
+              'name_ar': 'قهوة أولى',
+              'name_en': 'First coffee',
+              'image_url': 'first.png',
+              'base_price': 10,
+            },
+            {
+              'id': secondProduct,
+              'name_ar': 'قهوة ثانية',
+              'name_en': 'Second coffee',
+              'image_url': 'second.png',
+              'base_price': 12,
+            },
+          ], request);
+        }
+        return http.Response(
+          jsonEncode({'message': 'Unexpected request ${request.url.path}'}),
+          500,
+          request: request,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(client.dispose);
+    await client.auth.signInWithPassword(
+      email: 'bundle@example.test',
+      password: 'synthetic-password',
+    );
+    final repository = CustomerBundleRepository(client: client);
+
+    final created = await repository.createBundle(
+      name: ' Morning coffee ',
+      description: ' Before work ',
+      isFavorite: true,
+      items: const [
+        CustomerBundleItem(
+          id: '',
+          bundleId: '',
+          productId: firstProduct,
+          quantity: 2,
+          selectedOptions: {'size': 'large'},
+          note: 'extra hot',
+        ),
+      ],
+    );
+
+    expect(created.id, bundleId);
+    expect(mutations, hasLength(1));
+    expect(mutations.single['p_bundle_id'], isNull);
+    expect(mutations.single['p_name'], 'Morning coffee');
+    expect(mutations.single['p_description'], 'Before work');
+    expect(mutations.single['p_is_favorite'], isTrue);
+    expect(mutations.single['p_replace_items'], isTrue);
+    expect(mutations.single['p_items'], [
+      {
+        'product_id': firstProduct,
+        'quantity': 2,
+        'selected_options': {'size': 'large'},
+        'note': 'extra hot',
+      },
+    ]);
+
+    final updated = await repository.updateBundle(
+      id: bundleId,
+      name: 'Evening coffee',
+      description: null,
+      isActive: false,
+      items: const [
+        CustomerBundleItem(
+          id: '',
+          bundleId: bundleId,
+          productId: secondProduct,
+          quantity: 1,
+        ),
+      ],
+    );
+    expect(updated.name, 'Evening coffee');
+    expect(updated.items.single.productId, secondProduct);
+    expect(mutations, hasLength(2));
+    expect(mutations.last['p_bundle_id'], bundleId);
+    expect(mutations.last['p_is_favorite'], isNull);
+    expect(mutations.last['p_is_active'], isFalse);
+    expect(mutations.last['p_replace_items'], isTrue);
+  });
+}

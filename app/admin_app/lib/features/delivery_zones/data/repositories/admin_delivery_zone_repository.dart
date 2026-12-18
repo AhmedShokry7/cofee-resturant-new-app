@@ -62,8 +62,30 @@ class AdminDeliveryZoneRepository
         'p_max_delivery_fee': zone.maxDeliveryFee,
         'p_free_delivery_over': zone.freeDeliveryOver,
         'p_is_active': zone.isActive,
+        'p_polygon': zone.toPolygonGeoJson(),
+        'p_priority': zone.priority,
+        'p_description': zone.description,
       },
     );
     return zone.copyWith(id: '$id');
+  }
+
+  /// يفصل المنطقة عن الفرع، ويحذفها نهائيًا إذا لم يعد لها فروع ولا طلبات.
+  /// يُرجع `deleted` أو `unlinked` أو `has_orders` (الحذف مرفوض لوجود طلبات).
+  @override
+  Future<String> deleteForBranch({
+    required String branchId,
+    required String zoneId,
+  }) async {
+    try {
+      final result = await _supabase.rpc(
+        'admin_delete_branch_delivery_zone',
+        params: {'p_branch_id': branchId, 'p_id': zoneId},
+      );
+      return '$result';
+    } on PostgrestException catch (error) {
+      if (error.code == '23503') return 'has_orders';
+      rethrow;
+    }
   }
 }

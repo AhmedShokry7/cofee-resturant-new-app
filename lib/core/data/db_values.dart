@@ -83,11 +83,53 @@ class Db {
     return const [];
   }
 
-  static List<String> asStringListOrNull(dynamic value) =>
-      value == null ? const <String>[] : asStringList(value);
-
   static Map<String, dynamic> asMap(dynamic value) {
     if (value is Map) return value.map((k, v) => MapEntry(k.toString(), v));
     return const {};
   }
+
+  /// Parse a [DateTime] from a dynamic value returned by PostgREST.
+  /// Accepts ISO 8601 strings, numeric milliseconds, or returns [fallback] if null/unparseable.
+  static DateTime parseDateTime(dynamic value, {DateTime? fallback}) {
+    final defaultValue = fallback ?? DateTime.now();
+    if (value == null) return defaultValue;
+    if (value is DateTime) return value;
+    if (value is String) {
+      final parsed = DateTime.tryParse(value);
+      return parsed ?? defaultValue;
+    }
+    if (value is int || value is double) {
+      return DateTime.tryParse(value.toString()) ?? defaultValue;
+    }
+    return defaultValue;
+  }
+
+
+  static DateTime asDateTime(dynamic value, {DateTime? fallback}) =>
+      parseDateTime(value, fallback: fallback);
+
+  static DateTime? asDateTimeOrNull(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value);
+    if (value is int || value is double) {
+      return DateTime.tryParse(value.toString());
+    }
+    return null;
+  }
+
+  /// A Postgres `uuid` when the value really is one, otherwise null.
+  ///
+  /// A uuid column turns a wild string into a `22P02` server error, and the
+  /// columns that hold an id are free-form, so a value on its way into a query
+  /// is checked here once instead of at every call site.
+  static String? uuidOrNull(dynamic value) {
+    final text = textOrNull(value)?.trim();
+    return text == null || !_uuid.hasMatch(text) ? null : text;
+  }
 }
+
+final RegExp _uuid = RegExp(
+  r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+  caseSensitive: false,
+);

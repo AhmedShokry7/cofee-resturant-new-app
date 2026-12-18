@@ -4,7 +4,8 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:admin_app/core/error/admin_error_message.dart';
+import 'package:admin_app/core/error/admin_error_log.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/models/dining_table.dart';
 import 'package:admin_app/features/pos/di/pos_dependencies.dart';
 import 'package:admin_app/features/pos/domain/entities/pos_cart.dart';
@@ -38,6 +39,7 @@ enum PosCheckoutOutcome {
   shiftRequired,
   paymentMissing,
   paymentInvalid,
+  cashShort,
   tableUnavailable,
   permissionDenied,
   stockUnavailable,
@@ -697,8 +699,12 @@ class PosCubit extends Cubit<PosState> {
     if (state.shiftMissing) return PosCheckoutOutcome.shiftRequired;
     final payment = state.selectedPaymentMethod;
     if (!state.paymentReady || payment == null) {
-      return state.paymentMode == PosPaymentMode.split
-          ? PosCheckoutOutcome.paymentInvalid
+      if (state.paymentMode == PosPaymentMode.split) {
+        return PosCheckoutOutcome.paymentInvalid;
+      }
+      return state.paymentMode == PosPaymentMode.cash &&
+              state.cashMethod != null
+          ? PosCheckoutOutcome.cashShort
           : PosCheckoutOutcome.paymentMissing;
     }
 
@@ -763,12 +769,7 @@ class PosCubit extends Cubit<PosState> {
       unawaited(_fetch());
       return PosCheckoutOutcome.success;
     } on PosCheckoutException catch (error) {
-      if (kDebugMode) {
-        debugPrint('[POS] checkout rejected: ${error.failure.name}');
-        if (error.message != null && error.message!.isNotEmpty) {
-          debugPrint('[POS] checkout message: ${error.message}');
-        }
-      }
+      logAdminError(operation: 'pos.checkout_rejected', error: error);
       if (error.failure == PosCheckoutFailure.conflict) {
         _checkoutKey = null;
       }
@@ -807,7 +808,7 @@ class PosCubit extends Cubit<PosState> {
       };
     } catch (error, stackTrace) {
       if (kDebugMode) {
-        debugPrint('[POS] checkout threw: $error');
+        logAdminError(operation: 'pos.checkout', error: error);
         debugPrintStack(stackTrace: stackTrace);
       }
       if (!isClosed) {
@@ -1268,10 +1269,11 @@ class PosCubit extends Cubit<PosState> {
         ),
       );
     } on PosCatalogException catch (error) {
-      // المستودع ترجم الرفض قبل أن يرميه، فلا تُترجم مرتين.
-      _failFetch(request, error.failure, error.message);
+      logAdminError(operation: 'pos.catalog.load', error: error);
+      _failFetch(request, error.failure);
     } catch (error) {
-      _failFetch(request, PosCatalogFailure.failed, adminErrorMessage(error));
+      logAdminError(operation: 'pos.catalog.load', error: error);
+      _failFetch(request, PosCatalogFailure.failed);
     }
   }
 
@@ -1289,7 +1291,7 @@ class PosCubit extends Cubit<PosState> {
     };
   }
 
-  void _failFetch(int request, PosCatalogFailure failure, String? message) {
+  void _failFetch(int request, PosCatalogFailure failure) {
     if (isClosed || request != _requestId) return;
     emit(
       state.copyWith(
@@ -1298,7 +1300,11 @@ class PosCubit extends Cubit<PosState> {
         isLoadingTables: false,
         isLoadingShift: false,
         failure: failure,
-        errorMessage: message,
+        errorMessage: switch (failure) {
+          PosCatalogFailure.permissionDenied => S.posPermissionDenied,
+          PosCatalogFailure.noBranch => S.posNoBranchTitle,
+          PosCatalogFailure.failed => S.posLoadFailed,
+        },
       ),
     );
   }

@@ -40,7 +40,7 @@ select '70000000-0000-4000-8000-000000000002', r.id, '44444444-4444-4444-8444-44
 from identity.roles r where r.code = 'branch_manager';
 
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select '90000000-0000-4000-8000-000000000003', r.id, null
+select '90000000-0000-4000-8000-000000000003', r.id, '33333333-3333-4333-8333-333333333333'::uuid
 from identity.roles r where r.code = 'staff';
 
 insert into orders.orders (

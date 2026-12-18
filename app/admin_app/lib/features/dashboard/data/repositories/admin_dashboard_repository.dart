@@ -17,11 +17,20 @@ class AdminDashboardRepository implements DashboardRepository {
   Future<AdminDashboardMetrics> loadMetrics() async {
     final response = await _supabase.rpc('admin_dashboard_metrics');
     if (response is Map) {
-      return AdminDashboardMetricsModel.fromJson(
-        Map<String, dynamic>.from(response),
-      );
+      final json = Map<String, dynamic>.from(response);
+      const requiredFields = [
+        'today_orders',
+        'today_revenue',
+        'total_orders',
+        'sales_series',
+        'recent_orders',
+      ];
+      if (requiredFields.any((field) => !json.containsKey(field))) {
+        throw const FormatException('Dashboard response is missing fields.');
+      }
+      return AdminDashboardMetricsModel.fromJson(json);
     }
-    return AdminDashboardMetrics.empty;
+    throw const FormatException('Invalid admin dashboard response.');
   }
 
   @override

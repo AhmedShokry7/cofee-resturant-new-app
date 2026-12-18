@@ -1,20 +1,23 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:hugeicons/hugeicons.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:new_coffee/shared/widgets/drawn_underline_text.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/location/data/model/location_failure.dart';
+import 'package:new_coffee/features/location/data/services/location_permission_service.dart';
 import 'package:new_coffee/features/location/data/model/place_suggestion.dart';
 import 'package:new_coffee/features/location/data/repositories/place_search_repository.dart';
 import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 /// A picked location: the pin, and the place name it resolves to.
 class PickedLocation {
@@ -113,6 +116,13 @@ class _LocationPickerState extends State<LocationPicker> {
   /// Guards against an older, slower response overwriting a newer one.
   int _searchGeneration = 0;
 
+  /// User input and explicit location gestures share one address intent. A
+  /// reverse-geocode response may fill the field only while that intent holds.
+  int _textIntentGeneration = 0;
+
+  /// Prevents an earlier reverse lookup from dismissing the latest spinner.
+  int _reverseGeneration = 0;
+
   List<PlaceSuggestion> _suggestions = const [];
   bool _isSearching = false;
   bool _isResolving = false;
@@ -182,7 +192,9 @@ class _LocationPickerState extends State<LocationPicker> {
   }
 
   void _applyDevicePoint(Position position) {
-    setState(() => _devicePoint = LatLng(position.latitude, position.longitude));
+    setState(
+      () => _devicePoint = LatLng(position.latitude, position.longitude),
+    );
     // `initialCenter` is only read on the map's first build, which may already
     // have happened at the world view, so the camera has to be moved
     // explicitly. Deferred to the next frame so the controller is attached.
@@ -201,6 +213,11 @@ class _LocationPickerState extends State<LocationPicker> {
   }
 
   void _onSearchChanged() {
+    // Invalidate any response immediately, including during the debounce gap.
+    // Waiting until the next request starts lets an older query repaint results
+    // for the text currently visible in the field.
+    _searchGeneration++;
+    _textIntentGeneration++;
     _debounceTimer?.cancel();
     final query = _searchController.text.trim();
     if (query.length < _minQueryLength) {
@@ -210,7 +227,10 @@ class _LocationPickerState extends State<LocationPicker> {
       });
       return;
     }
-    setState(() {});
+    setState(() {
+      _suggestions = const [];
+      _isSearching = false;
+    });
     _debounceTimer = Timer(_debounce, () => _runSearch(query));
   }
 
@@ -239,6 +259,9 @@ class _LocationPickerState extends State<LocationPicker> {
   }
 
   void _selectSuggestion(PlaceSuggestion place) {
+    _searchGeneration++;
+    _textIntentGeneration++;
+    _positionGeneration++;
     _setSearchText(place.label);
     setState(() {
       _suggestions = const [];
@@ -249,6 +272,8 @@ class _LocationPickerState extends State<LocationPicker> {
   }
 
   void _clearSearch() {
+    _searchGeneration++;
+    _textIntentGeneration++;
     _debounceTimer?.cancel();
     _searchController.clear();
     setState(() {
@@ -282,11 +307,23 @@ class _LocationPickerState extends State<LocationPicker> {
   Future<void> _onMapTap(TapPosition _, LatLng point) async {
     // A deliberate pin supersedes anything a position request was going to
     // produce, so an in-flight fix cannot jump the map afterwards.
-    _positionGeneration++;
+    final positionGeneration = ++_positionGeneration;
+    final textIntentGeneration = ++_textIntentGeneration;
+    _debounceTimer?.cancel();
+    _searchGeneration++;
+    setState(() {
+      _suggestions = const [];
+      _isSearching = false;
+    });
     _movePin(point, zoom: _tapZoom);
     final label = await _resolveLabel(point);
     // A newer tap, or a pick from search, landed while this was in flight.
-    if (!mounted || _point != point) return;
+    if (!mounted ||
+        positionGeneration != _positionGeneration ||
+        textIntentGeneration != _textIntentGeneration ||
+        _point != point) {
+      return;
+    }
     if (label != null) {
       _setSearchText(label);
       setState(() {});
@@ -313,13 +350,22 @@ class _LocationPickerState extends State<LocationPicker> {
       _locationFailure = null;
     });
     final generation = ++_positionGeneration;
+    final textIntentGeneration = ++_textIntentGeneration;
+    _debounceTimer?.cancel();
+    _searchGeneration++;
+    setState(() {
+      _suggestions = const [];
+      _isSearching = false;
+    });
 
     final result = await _devicePosition();
     if (!mounted) return;
     // A newer request, or a pick from the map or the search list, superseded
     // this one. Dropping it here is what stops a slow earlier fix from
     // overwriting a fast later one.
-    if (generation != _positionGeneration || _point != null) {
+    if (generation != _positionGeneration ||
+        textIntentGeneration != _textIntentGeneration ||
+        _point != null) {
       setState(() => _isLocating = false);
       return;
     }
@@ -332,13 +378,18 @@ class _LocationPickerState extends State<LocationPicker> {
       return;
     }
 
-    final point = LatLng(
-      result.position!.latitude,
-      result.position!.longitude,
-    );
+    final point = LatLng(result.position!.latitude, result.position!.longitude);
     _movePin(point, zoom: _searchZoom);
     final label = await _resolveLabel(point);
-    if (!mounted || generation != _positionGeneration || _point != point) return;
+    // Another pick, a pan or a new search may have landed while this one was
+    // in flight; only the latest result may write to the screen.
+    if (!mounted ||
+        generation != _positionGeneration ||
+        textIntentGeneration != _textIntentGeneration ||
+        _point != point) {
+      if (mounted) setState(() => _isLocating = false);
+      return;
+    }
     setState(() => _isLocating = false);
     if (label != null) {
       _setSearchText(label);
@@ -357,6 +408,7 @@ class _LocationPickerState extends State<LocationPicker> {
   /// coordinate string: "24.71360, 46.67530" looks like an address to the saving
   /// code and gets written to `customer_addresses.details` as one.
   Future<String?> _resolveLabel(LatLng point) async {
+    final generation = ++_reverseGeneration;
     setState(() => _isResolving = true);
     String? label;
     try {
@@ -368,15 +420,17 @@ class _LocationPickerState extends State<LocationPicker> {
       // which is a different answer from "the request failed".
       label = place?.label;
     } on PlaceSearchException catch (error) {
-      debugPrint('Reverse geocoding failed: $error');
+      SafeDiagnostics.recordFailure(
+        operation: 'location.reverse_geocode',
+        error: error,
+      );
       label = null;
     }
-    if (mounted) setState(() => _isResolving = false);
+    if (mounted && generation == _reverseGeneration) {
+      setState(() => _isResolving = false);
+    }
     return (label == null || label.trim().isEmpty) ? null : label;
   }
-
-  static String _coordinates(LatLng point) =>
-      '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}';
 
   Future<Position?> _lastKnownPosition() async {
     try {
@@ -388,24 +442,15 @@ class _LocationPickerState extends State<LocationPicker> {
     }
   }
 
-  Future<bool> _hasPermission() async {
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-    return permission == LocationPermission.whileInUse ||
-        permission == LocationPermission.always;
-  }
+  Future<bool> _hasPermission() => LocationPermissionService.hasPermission();
 
-  Future<({Position? position, LocationFailure? failure})> _devicePosition() async {
+  Future<({Position? position, LocationFailure? failure})>
+  _devicePosition() async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
         return (position: null, failure: LocationFailure.servicesDisabled);
       }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
+      final permission = await LocationPermissionService.requestForUserIntent();
       if (permission == LocationPermission.deniedForever) {
         return (
           position: null,
@@ -416,8 +461,6 @@ class _LocationPickerState extends State<LocationPicker> {
         return (position: null, failure: LocationFailure.permissionDenied);
       }
 
-      // A cached fix first so the pin appears immediately, then refine.
-      final last = await _lastKnownPosition();
       final fresh = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           // `medium`, not `high`. `high` maps to PRIORITY_HIGH_ACCURACY, which
@@ -428,19 +471,22 @@ class _LocationPickerState extends State<LocationPicker> {
           // what the weather feature in this app already uses.
           accuracy: LocationAccuracy.medium,
           // Without this the platform future is never wrapped in a timeout, so
-          // "hangs forever" was unbounded rather than merely slow.
+          // "hangs forever" was unbounded rather than merely slow. A stalled
+          // fix arrives as the TimeoutException below, which falls back to the
+          // cached position.
           timeLimit: _positionTimeout,
         ),
       );
-      // Prefer the fresh fix, but keep the cached one if the fresh one somehow
-      // has nothing — never return null just because the refine step stalled.
-      return (position: fresh ?? last, failure: null);
+      return (position: fresh, failure: null);
     } on TimeoutException {
       final last = await _lastKnownPosition();
       if (last != null) return (position: last, failure: null);
       return (position: null, failure: LocationFailure.timeout);
     } catch (error) {
-      debugPrint('Device position failed: $error');
+      SafeDiagnostics.recordFailure(
+        operation: 'location.current_position',
+        error: error,
+      );
       final last = await _lastKnownPosition();
       if (last != null) return (position: last, failure: null);
       return (position: null, failure: LocationFailure.unavailable);
@@ -458,10 +504,10 @@ class _LocationPickerState extends State<LocationPicker> {
           controller: _searchController,
           focusNode: _searchFocus,
           hint: S.searchLocation,
-          prefixIcon: const Icon(
-            HugeIcons.strokeRoundedSearch01,
-            color: AppColor.greyColor,
-          ),
+          // The field owns the glyph's size and its focus colour, so the search
+          // box matches every other box in the app instead of pinning itself
+          // grey.
+          icon: AppIcons.search,
           // A picked place is a complete answer; the map below stays usable
           // for fine-tuning.
           textInputAction: TextInputAction.search,
@@ -472,12 +518,11 @@ class _LocationPickerState extends State<LocationPicker> {
         _useCurrentLocationRow(),
         if (_locationFailure != null)
           Padding(
-            padding: EdgeInsets.only(bottom: SpacingTokens.sm.h),
+            padding: EdgeInsets.only(bottom: AppSpacing.sm),
             child: Text(
-              S.locationFailed(_locationFailure!),
-              style: AppFonts.regular12(context).copyWith(
-                color: AppColor.greyColor,
-              ),
+              _locationFailure!.userMessage,
+              style: AppFonts.regular12(context)
+                  .copyWith(color: AppColor.greyColor),
             ),
           ),
         if (widget.onLocationFailure != null &&
@@ -486,17 +531,15 @@ class _LocationPickerState extends State<LocationPicker> {
             alignment: AlignmentDirectional.centerStart,
             child: GestureDetector(
               onTap: Geolocator.openAppSettings,
-              child: Text(
-                S.openSettings,
-                style: AppFonts.medium12(context).copyWith(
-                  color: AppColor.primaryColor,
-                  decoration: TextDecoration.underline,
-                ),
+              child: DrawnUnderlineText(
+                text: S.openSettings,
+                style: AppFonts.medium12(context)
+                    .copyWith(color: AppColor.primaryColor),
               ),
             ),
           ),
-        const Divider(height: 1),
-        SizedBox(height: SpacingTokens.sm.h),
+        const Divider(height: AppSizes.px1),
+        SizedBox(height: AppSpacing.sm),
         Expanded(child: _mapSlot()),
       ],
     );
@@ -505,20 +548,21 @@ class _LocationPickerState extends State<LocationPicker> {
   Widget? _searchSuffix() {
     if (_isSearching) {
       return const Padding(
-        padding: EdgeInsets.all(14),
+        padding: EdgeInsets.all(AppSizes.px14),
         child: SizedBox(
-          height: 20,
-          width: 20,
-          child: CircularProgressIndicator(strokeWidth: 2),
+          height: AppSizes.px20,
+          width: AppSizes.px20,
+          child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
         ),
       );
     }
     if (_searchController.text.isEmpty) return null;
-    return IconButton(
+    return CustomIconButton(
       onPressed: _clearSearch,
+      tooltip: S.clearSearch,
       icon: Icon(
-        HugeIcons.strokeRoundedCancel01,
-        size: 20.r,
+        AppIcons.close,
+        size: AppRadius.r20,
         color: AppColor.greyColor,
       ),
     );
@@ -528,17 +572,20 @@ class _LocationPickerState extends State<LocationPicker> {
     onTap: _useCurrentLocation,
     behavior: HitTestBehavior.opaque,
     child: Padding(
-      padding: EdgeInsets.symmetric(vertical: SpacingTokens.xs.h),
+      padding: EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: Row(
         children: [
           Icon(
-            HugeIcons.strokeRoundedLocation01,
-            size: 24.w,
+            AppIcons.location,
+            size: AppSpacing.xl,
             color: AppColor.primaryColor,
           ),
-          SizedBox(width: SpacingTokens.sm.w),
+          SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: Text(S.useCurrentLocation, style: AppFonts.medium16(context)),
+            child: Text(
+              S.useCurrentLocation,
+              style: AppFonts.medium16(context),
+            ),
           ),
           // Bound to the acquisition, not to the reverse-geocode. It used to
           // hang off `_isResolving`, so while the position itself was still
@@ -546,9 +593,9 @@ class _LocationPickerState extends State<LocationPicker> {
           // the row showed nothing at all and looked dead.
           if (_isLocating || _isResolving)
             const SizedBox(
-              height: 16,
-              width: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              height: AppSizes.px16,
+              width: AppSizes.px16,
+              child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
             ),
         ],
       ),
@@ -563,7 +610,9 @@ class _LocationPickerState extends State<LocationPicker> {
           mapController: _mapController,
           options: MapOptions(
             initialCenter: known ?? _unknownLocationCenter,
-            initialZoom: known == null ? _unknownLocationZoom : widget.initialZoom,
+            initialZoom: known == null
+                ? _unknownLocationZoom
+                : widget.initialZoom,
             onTap: _onMapTap,
           ),
           children: [
@@ -579,11 +628,11 @@ class _LocationPickerState extends State<LocationPicker> {
                 markers: [
                   Marker(
                     point: _point!,
-                    width: 40,
-                    height: 40,
+                    width: AppSizes.px40,
+                    height: AppSizes.px40,
                     child: Icon(
-                      HugeIcons.strokeRoundedLocation01,
-                      size: 36.w,
+                      AppIcons.location,
+                      size: AppSizes.px36,
                       color: AppColor.primaryColor,
                     ),
                   ),
@@ -599,30 +648,23 @@ class _LocationPickerState extends State<LocationPicker> {
 
   Widget _suggestionList() => Container(
     constraints: const BoxConstraints(maxHeight: 220),
-    margin: EdgeInsets.symmetric(horizontal: SpacingTokens.md.w),
+    margin: EdgeInsets.symmetric(horizontal: AppSpacing.md),
     decoration: BoxDecoration(
-      color: AppColor.whiteColor,
-      borderRadius: BorderRadius.circular(16.r),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.12),
-          blurRadius: 16.r,
-          offset: Offset(0, 4.h),
-        ),
-      ],
+      color: AppColor.cardSurface,
+      borderRadius: BorderRadius.circular(AppRadius.r16),
+      boxShadow: AppShadows.sheet,
     ),
     clipBehavior: Clip.antiAlias,
     child: ListView.separated(
       shrinkWrap: true,
-      padding: EdgeInsets.symmetric(vertical: SpacingTokens.xs.h),
+      padding: EdgeInsets.symmetric(vertical: AppSpacing.xs),
       itemCount: _suggestions.length,
       separatorBuilder: (_, _) => Divider(
-        height: 1,
-        indent: 52.w,
+        height: AppSizes.px1,
+        indent: AppSizes.px52,
         color: AppColor.borderColor,
       ),
-      itemBuilder: (context, index) =>
-          _suggestionRow(_suggestions[index]),
+      itemBuilder: (context, index) => _suggestionRow(_suggestions[index]),
     ),
   );
 
@@ -630,17 +672,13 @@ class _LocationPickerState extends State<LocationPicker> {
     onTap: () => _selectSuggestion(place),
     child: Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: SpacingTokens.md.w,
-        vertical: SpacingTokens.sm.h,
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
       ),
       child: Row(
         children: [
-          Icon(
-            HugeIcons.strokeRoundedSearch01,
-            size: 20.w,
-            color: AppColor.greyColor,
-          ),
-          SizedBox(width: SpacingTokens.md.w),
+          Icon(AppIcons.search, size: AppSizes.px20, color: AppColor.greyColor),
+          SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -656,9 +694,8 @@ class _LocationPickerState extends State<LocationPicker> {
                     place.subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppFonts.regular12(context).copyWith(
-                      color: AppColor.greyColor,
-                    ),
+                    style: AppFonts.regular12(context)
+                        .copyWith(color: AppColor.greyColor),
                   ),
               ],
             ),

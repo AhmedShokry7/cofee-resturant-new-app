@@ -1,8 +1,5 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
-
+/// Keys for the small settings the app persists on the device itself, plus the
+/// defaults it assumes when the backend has nothing to say.
 class AppConstant {
   static const String routesKey = "routes";
   static const String onBoardingRoute = "2";
@@ -16,7 +13,9 @@ class AppConstant {
   /// customer is never pushed back to the welcome screen because of it.
   static const String onBoardingDoneKey = "onboarding_done";
 
-  static double horizontalPadding(BuildContext context) => SpacingTokens.lg.w;
-
-  static double btnHeight(BuildContext context) => 52.h;
+  /// The currency shown before the brand row has been read.
+  ///
+  /// Every price on this app is riyal-denominated until `brand.currency_code`
+  /// answers, so an unanswered read must not print an empty code.
+  static const String defaultCurrencyCode = 'SAR';
 }

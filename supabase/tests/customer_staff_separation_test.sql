@@ -16,8 +16,8 @@
 --   2  provisioning that same uid as staff takes it out of the customer table
 --   3  a customer row cannot be written for a uid that is already staff
 --   4  an ordinary customer keeps working, so 3 is not a blanket refusal
---   5  an account with order history is refused, loudly, instead of silently
---      deleting the row that orders.orders references with ON DELETE RESTRICT
+--   5  an account with order history can become staff without losing the order;
+--      the preserved order is detached from the deleted customer profile
 --   6  RBAC is untouched: identity.is_staff() still answers from staff_members,
 --      for the staff uid and against the customer uid
 --   7  the end-state invariant: the two tables share no uid
@@ -116,10 +116,9 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 5. A real customer with an order cannot be flipped into staff by deleting
---    its history: orders.orders.user_id is the only ON DELETE RESTRICT edge
---    into identity.profiles, so the row must stay and the provisioning must
---    explain itself.
+-- 5. A real customer with an order can become staff without losing financial
+--    history. Migration 20261126085501 changed orders.user_id to ON DELETE SET
+--    NULL and its profile trigger anonymizes and detaches the order atomically.
 -- ---------------------------------------------------------------------------
 insert into auth.users (id, email)
 values ('7d000000-0000-4000-8000-000000000003', 'sep-buyer@test.local');
@@ -142,30 +141,27 @@ begin
   values ('7f000000-0000-4000-8000-000000000003',
           '7d000000-0000-4000-8000-000000000003', 'invited',
           'Sep Buyer As Staff', 'sep-buyer@test.local');
-  raise exception 'FAIL 5: an account with orders was turned into staff';
-exception
-  when others then
-    if sqlstate <> '23514' then raise; end if;
-    if sqlerrm not like '%has customer orders%' then raise; end if;
 end $$;
 
--- The order and its customer both survived the refused provisioning.
+-- The order and staff row survive; only customer identity is removed.
 do $$
 begin
-  if not exists (
+  if exists (
     select 1 from identity.profiles where id = '7d000000-0000-4000-8000-000000000003'
   ) then
-    raise exception 'FAIL 5: the refused provisioning deleted the customer row';
+    raise exception 'FAIL 5: the converted staff account retained a customer profile';
   end if;
   if not exists (
-    select 1 from orders.orders where id = '8c000000-0000-4000-8000-000000000001'
+    select 1 from orders.orders
+     where id = '8c000000-0000-4000-8000-000000000001'
+       and user_id is null and payment_status = 'paid' and grand_total = 40.00
   ) then
-    raise exception 'FAIL 5: the refused provisioning deleted the order';
+    raise exception 'FAIL 5: historical financial order data was deleted or changed';
   end if;
-  if exists (
+  if not exists (
     select 1 from identity.staff_members where user_id = '7d000000-0000-4000-8000-000000000003'
   ) then
-    raise exception 'FAIL 5: the refused provisioning kept the staff row';
+    raise exception 'FAIL 5: staff provisioning did not complete';
   end if;
 end $$;
 

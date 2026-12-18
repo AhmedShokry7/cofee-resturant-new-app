@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
@@ -11,8 +11,11 @@ import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/core/catalog/catalog_data.dart';
 import 'package:admin_app/features/banners/domain/entities/admin_banner.dart';
+import 'package:admin_app/features/bundles/data/repositories/admin_bundle_repository.dart';
+import 'package:admin_app/features/bundles/domain/entities/admin_bundle.dart';
 import 'package:admin_app/features/banners/presentation/manager/admin_banner_cubit.dart';
 import 'package:admin_app/features/banners/presentation/widgets/banner_format.dart';
+import 'package:admin_app/core/image_compression/image_compression_policy.dart';
 import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/app_dependencies.dart';
 import 'package:admin_app/core/models/admin_product.dart';
@@ -83,6 +86,7 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
   late final TextEditingController _targetTypeController;
   late final TextEditingController _targetIdController;
   late final TextEditingController _targetUrlController;
+  late final TextEditingController _displayLocationController;
   late final TextEditingController _sortOrderController;
 
   late final AdminBannerCubit _cubit;
@@ -93,7 +97,10 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
   String? _error;
   List<AdminProduct> _products = const <AdminProduct>[];
   List<AdminCategory> _categories = const <AdminCategory>[];
+  List<AdminBundle> _bundles = const <AdminBundle>[];
   bool _loadingTargets = true;
+  bool _loadingBundles = true;
+  bool _bundlesFailed = false;
 
   /// قراءة الكتالوج رُفضت، لا أن صفوفها صفر.
   bool _targetsFailed = false;
@@ -121,12 +128,16 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
     );
     _targetIdController = TextEditingController(text: b?.targetId ?? '');
     _targetUrlController = TextEditingController(text: b?.targetUrl ?? '');
+    _displayLocationController = TextEditingController(
+      text: b?.displayLocation ?? 'hero',
+    );
     _sortOrderController = TextEditingController(
       text: b?.sortOrder.toString() ?? '0',
     );
     _imageUrl = b?.imageUrl;
     _isPublished = b?.isPublished ?? true;
     _loadTargets();
+    _loadBundles();
   }
 
   Future<void> _loadTargets() async {
@@ -153,6 +164,29 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
     }
   }
 
+  Future<void> _loadBundles() async {
+    if (mounted) {
+      setState(() {
+        _loadingBundles = true;
+        _bundlesFailed = false;
+      });
+    }
+    try {
+      final bundles = await AdminBundleRepository().loadBundles();
+      if (!mounted) return;
+      setState(() {
+        _bundles = bundles;
+        _loadingBundles = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingBundles = false;
+        _bundlesFailed = true;
+      });
+    }
+  }
+
   @override
   void dispose() {
     _titleArController.dispose();
@@ -166,6 +200,7 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
     _targetTypeController.dispose();
     _targetIdController.dispose();
     _targetUrlController.dispose();
+    _displayLocationController.dispose();
     _sortOrderController.dispose();
     super.dispose();
   }
@@ -174,7 +209,12 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
     showDialog<void>(
       context: context,
       builder: (context) => CategoryImageDialog(
+        compressionPolicy: ImageCompressionPolicies.marketingBanner,
         currentImageUrl: _imageUrl,
+        previewHeight: AppDimensions.bannerImageDialogPreviewHeight,
+        maxBodyHeight: AppDimensions.bannerImageDialogMaxBodyHeight,
+        bodyWidth: AppDimensions.dialogBodyWidthWide,
+        previewFit: BoxFit.cover,
         onApply: _applyImage,
         onRemove: _removeImage,
       ),
@@ -228,6 +268,31 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
       setState(() => _error = S.imageRequired);
       return;
     }
+    final targetType = _targetTypeController.text.trim();
+    if (const {'product', 'category', 'bundle'}.contains(targetType) &&
+        _targetIdController.text.trim().isEmpty) {
+      setState(() {
+        _error = AppLocale.instance.isArabic
+            ? '\u0627\u062e\u062a\u0631 \u0627\u0644\u0639\u0646\u0635\u0631 \u0627\u0644\u0645\u0631\u062a\u0628\u0637 \u0628\u0627\u0644\u0628\u0627\u0646\u0631.'
+            : 'Choose the item this banner should open.';
+      });
+      return;
+    }
+    if (targetType == 'url') {
+      final uri = Uri.tryParse(_targetUrlController.text.trim());
+      final validUrl =
+          uri != null &&
+          (uri.scheme == 'http' || uri.scheme == 'https') &&
+          uri.host.isNotEmpty;
+      if (!validUrl) {
+        setState(() {
+          _error = AppLocale.instance.isArabic
+              ? '\u0623\u062f\u062e\u0644 \u0631\u0627\u0628\u0637\u064b\u0627 \u0635\u062d\u064a\u062d\u064b\u0627 \u064a\u0628\u062f\u0623 \u0628\u0640 https://.'
+              : 'Enter a valid http:// or https:// URL.';
+        });
+        return;
+      }
+    }
     // الترتيب يُقرأ بأرقام اللغتين، وما ليس رقمًا يُرفض بدل أن يُحفظ صفرًا
     // فيقف البانر أمام كل بانرٍ آخر بلا سبب ظاهر.
     if (sortText.isNotEmpty && sort == null) {
@@ -250,6 +315,7 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
                   targetType: _targetTypeController.text.trim().isEmpty
                       ? 'none'
                       : _targetTypeController.text.trim(),
+                  displayLocation: _displayLocationController.text.trim(),
                 ))
             .copyWith(
               titleAr: titleAr,
@@ -282,8 +348,13 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
               targetUrl: _targetUrlController.text.trim().isEmpty
                   ? null
                   : _targetUrlController.text.trim(),
+              displayLocation: _displayLocationController.text.trim(),
               sortOrder: sort ?? 0,
               isPublished: _isPublished,
+              linkedProductIds:
+                  widget.initialBanner?.linkedProductIds ?? const <String>[],
+              linkedCategoryIds:
+                  widget.initialBanner?.linkedCategoryIds ?? const <String>[],
             );
 
     try {
@@ -319,35 +390,54 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
                         ?.copyWith(color: AppColor.errorColor),
                   ),
                 ),
-              Row(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ClipRRect(
+                  InkWell(
+                    onTap: _changeImage,
                     borderRadius: BorderRadius.circular(AppRadius.lg),
-                    child: SizedBox(
-                      width: 240,
-                      height: 120,
-                      child: _imageUrl != null && _imageUrl!.trim().isNotEmpty
-                          ? CachedNetworkImage(
-                              imageUrl: _imageUrl!,
-                              fit: BoxFit.fill,
-                              errorWidget: (_, _, _) => const ColoredBox(
-                                color: AppColor.secondaryColor,
-                                child: Icon(AppIcons.imageAdd01),
-                              ),
-                            )
-                          : const ColoredBox(
-                              color: AppColor.secondaryColor,
-                              child: Icon(AppIcons.imageAdd01),
-                            ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 220,
+                        child: _imageUrl != null && _imageUrl!.trim().isNotEmpty
+                            ? CachedNetworkImage(
+                                imageUrl: _imageUrl!,
+                                fit: BoxFit.cover,
+                                errorWidget: (_, _, _) => _imagePlaceholder(),
+                              )
+                            : _imagePlaceholder(),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _changeImage,
-                      icon: const Icon(AppIcons.imageAdd01, size: 18),
-                      label: Text(S.changeImage),
-                    ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _changeImage,
+                          icon: const Icon(AppIcons.imageAdd01),
+                          label: Text(
+                            _imageUrl == null || _imageUrl!.trim().isEmpty
+                                ? S.uploadFromDevice
+                                : S.changeImage,
+                          ),
+                        ),
+                      ),
+                      if (_imageUrl != null &&
+                          _imageUrl!.trim().isNotEmpty) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        IconButton(
+                          tooltip: S.delete,
+                          onPressed: _removeImage,
+                          icon: const Icon(
+                            AppIcons.delete01,
+                            color: AppColor.errorColor,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ),
@@ -422,6 +512,30 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
               ),
               const SizedBox(height: AppSpacing.md),
               DropdownButtonFormField<String>(
+                initialValue:
+                    bannerDisplayLocationCodes.contains(
+                      _displayLocationController.text,
+                    )
+                    ? _displayLocationController.text
+                    : 'hero',
+                decoration: InputDecoration(
+                  labelText: bannerDisplayLocationTitle(),
+                ),
+                items: [
+                  for (final code in bannerDisplayLocationCodes)
+                    DropdownMenuItem(
+                      value: code,
+                      child: Text(bannerDisplayLocationLabel(code)),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _displayLocationController.text = value);
+                  }
+                },
+              ),
+              const SizedBox(height: AppSpacing.md),
+              DropdownButtonFormField<String>(
                 initialValue: _targetTypeController.text.isEmpty
                     ? 'none'
                     : _targetTypeController.text,
@@ -438,6 +552,7 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
                   setState(() {
                     _targetTypeController.text = value;
                     _targetIdController.text = '';
+                    if (value != 'url') _targetUrlController.text = '';
                   });
                 },
               ),
@@ -472,11 +587,15 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
                       ),
                   ],
                 ),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: _targetUrlController,
-                decoration: InputDecoration(labelText: S.targetUrl),
-              ),
+              if (_targetTypeController.text == 'bundle') _bundlePicker(),
+              if (_targetTypeController.text == 'url') ...[
+                const SizedBox(height: AppSpacing.md),
+                TextField(
+                  controller: _targetUrlController,
+                  decoration: InputDecoration(labelText: S.targetUrl),
+                  keyboardType: TextInputType.url,
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: _sortOrderController,
@@ -519,6 +638,64 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
     );
   }
 
+  Widget _imagePlaceholder() => ColoredBox(
+    color: AppColor.secondaryColor,
+    child: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(AppIcons.imageAdd01, size: 32),
+          const SizedBox(height: AppSpacing.sm),
+          Text(S.uploadFromDevice),
+        ],
+      ),
+    ),
+  );
+
+  Widget _bundlePicker() {
+    if (_loadingBundles) {
+      return const Padding(
+        padding: EdgeInsets.all(AppSpacing.md),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_bundlesFailed || _bundles.isEmpty) {
+      final message = _bundlesFailed
+          ? (AppLocale.instance.isArabic
+                ? '\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0628\u0627\u0642\u0627\u062a'
+                : 'Could not load bundles')
+          : S.noBundlesFound;
+      return Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${S.targetBundle}: $message',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: _bundlesFailed
+                    ? AppColor.errorColor
+                    : AppColor.greyColor,
+              ),
+            ),
+          ),
+          if (_bundlesFailed)
+            TextButton(onPressed: _loadBundles, child: Text(S.retry)),
+        ],
+      );
+    }
+    return _targetPicker(
+      label: S.targetBundle,
+      emptyLabel: S.noBundlesFound,
+      failedLabel: S.noBundlesFound,
+      items: [
+        for (final bundle in _bundles)
+          DropdownMenuItem(
+            value: bundle.id,
+            child: Text(bundle.nameFor(AppLocale.instance.language)),
+          ),
+      ],
+    );
+  }
+
   /// قائمة هدف من الكتالوج: قيد القراءة، أو قراءةٌ فشلت تُقال وتُعاد، أو فراغٌ
   /// حقيقي بعد قراءةٍ ناجحة.
   Widget _targetPicker({
@@ -551,10 +728,12 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
         ],
       );
     }
+    final selectedId =
+        items.any((item) => item.value == _targetIdController.text)
+        ? _targetIdController.text
+        : null;
     return DropdownButtonFormField<String>(
-      initialValue: _targetIdController.text.isEmpty
-          ? null
-          : _targetIdController.text,
+      initialValue: selectedId,
       decoration: InputDecoration(labelText: label),
       items: items,
       onChanged: (value) {

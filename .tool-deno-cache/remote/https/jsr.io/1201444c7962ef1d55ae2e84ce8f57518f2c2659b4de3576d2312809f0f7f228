@@ -1,0 +1,70 @@
+// Copyright 2018-2026 the Deno authors. MIT license.
+// This module is browser compatible.
+import { buildMessage } from "jsr:@std/internal@^1.0.12/build-message";
+import { diff } from "jsr:@std/internal@^1.0.12/diff";
+import { diffStr } from "jsr:@std/internal@^1.0.12/diff-str";
+import { format } from "jsr:@std/internal@^1.0.12/format";
+import { red } from "jsr:@std/internal@^1.0.12/styles";
+import { AssertionError } from "./assertion_error.ts";
+
+/**
+ * Make an assertion that `actual` and `expected` are strictly equal, using
+ * {@linkcode Object.is} for equality comparison. If not, then throw.
+ *
+ * @example Usage
+ * ```ts ignore
+ * import { assertStrictEquals } from "@std/assert";
+ *
+ * const a = {};
+ * const b = a;
+ * assertStrictEquals(a, b); // Doesn't throw
+ *
+ * const c = {};
+ * const d = {};
+ * assertStrictEquals(c, d); // Throws
+ * ```
+ *
+ * @typeParam T The type of the expected value.
+ * @param actual The actual value to compare.
+ * @param expected The expected value to compare.
+ * @param msg The optional message to display if the assertion fails.
+ */
+export function assertStrictEquals<T>(
+  actual: unknown,
+  expected: T,
+  msg?: string,
+): asserts actual is T {
+  if (Object.is(actual, expected)) {
+    return;
+  }
+
+  const msgSuffix = msg ? `: ${msg}` : ".";
+  let message: string;
+
+  const actualString = format(actual);
+  const expectedString = format(expected);
+
+  if (actualString === expectedString) {
+    const withOffset = actualString
+      .split("\n")
+      .map((l) => `    ${l}`)
+      .join("\n");
+    message =
+      `Values have the same structure but are not reference-equal${msgSuffix}\n\n${
+        red(withOffset)
+      }\n`;
+  } else {
+    const stringDiff = (typeof actual === "string") &&
+      (typeof expected === "string");
+    const diffResult = stringDiff
+      ? diffStr(actual as string, expected as string)
+      : diff(actualString.split("\n"), expectedString.split("\n"));
+    const diffMsg = buildMessage(diffResult, { stringDiff }, arguments[3])
+      .join("\n");
+    message = `Values are not strictly equal${msgSuffix}\n${diffMsg}`;
+  }
+
+  throw new AssertionError(message);
+}
+
+// denoCacheMetadata={"headers":{"x-jsr-backend":"modules","etag":"\"8f943c7dc7956b628b25c66cdb623a22\"","cross-origin-resource-policy":"cross-origin","accept-ranges":"bytes","expires":"Tue, 23 Nov 2027 15:46:57 GMT","x-robots-tag":"noindex","vary":"Origin","date":"Mon, 23 Nov 2026 15:46:57 GMT","cache-control":"public, max-age=31536000","access-control-allow-origin":"*","set-cookie":"__cf_bm=3AgFIkyUV7GjIWyXCzohvYgGK6VpXRN6HpG7AONS0pw-1795448817.237727-1.0.1.1-azKwOJL2_1qzcTIddaxBhofew0eAcP0vBOf8IaKwG8jLKbXGv45LMpkWG4Q68tceZ1n.DLZlgT.p3Z2GpNMM83aC1FWLFeF.BY3pc5DmiwvQpMcxLwss_.KOrDyWOQ31; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=jsr.io; Expires=Mon, 23 Nov 2026 16:16:57 GMT","content-length":"2145","server":"cloudflare","content-type":"text/typescript","cf-cache-status":"HIT","access-control-expose-headers":"*","x-content-type-options":"nosniff","cf-ray":"a5f14f43b800376c-MRS","age":"7607960","content-security-policy":"default-src 'none'; script-src 'none'; style-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'; sandbox; form-action 'none';"},"url":"https://jsr.io/@std/assert/1.0.19/strict_equals.ts","time":1795448818}

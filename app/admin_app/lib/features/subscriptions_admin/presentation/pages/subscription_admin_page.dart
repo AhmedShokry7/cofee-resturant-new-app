@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/search/admin_search_controller.dart';
@@ -6,6 +6,7 @@ import 'package:admin_app/features/subscriptions_admin/domain/entities/admin_sub
 import 'package:admin_app/features/subscriptions_admin/domain/entities/admin_subscription_metrics.dart';
 import 'package:admin_app/features/subscriptions_admin/presentation/manager/admin_subscription_cubit.dart';
 import 'package:admin_app/features/subscriptions_admin/presentation/manager/admin_subscription_state.dart';
+import 'package:admin_app/features/subscriptions_admin/presentation/widgets/create_subscription_dialog.dart';
 import 'package:admin_app/features/subscriptions_admin/presentation/widgets/subscription_details_dialog.dart';
 import 'package:admin_app/features/subscriptions_admin/presentation/widgets/subscription_page_body.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
@@ -40,6 +41,15 @@ class _SubscriptionAdminPageState extends State<SubscriptionAdminPage> {
     widget.searchController.bind(_onSearch);
   }
 
+  /// The shell keeps this page alive: when it is shown again it
+  /// receives a fresh widget, so it rebinds the search of the shell
+  /// here instead of on a remount that would refetch everything.
+  @override
+  void didUpdateWidget(SubscriptionAdminPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    widget.searchController.bind(_onSearch);
+  }
+
   @override
   void dispose() {
     widget.searchController.bind(null);
@@ -50,6 +60,9 @@ class _SubscriptionAdminPageState extends State<SubscriptionAdminPage> {
   void _onSearch(String query) {
     setState(() => _searchQuery = query.trim());
   }
+
+  Future<void> _createSubscription() =>
+      showCreateSubscriptionDialog(context: context, cubit: _cubit);
 
   void _openSubscription(AdminSubscription subscription) {
     showSubscriptionDetailsDialog(
@@ -81,6 +94,7 @@ class _SubscriptionAdminPageState extends State<SubscriptionAdminPage> {
             search: _searchQuery,
             onSearchChanged: widget.searchController.update,
             onOpen: _openSubscription,
+            onCreate: _createSubscription,
             errorMessage: state.status == AdminSubscriptionStatus.failure
                 ? state.errorMessage
                 : null,

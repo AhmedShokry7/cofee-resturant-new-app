@@ -1,4 +1,6 @@
 import 'package:new_coffee/core/data/db_values.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 
 class SubscriptionPlan {
   const SubscriptionPlan({
@@ -51,7 +53,51 @@ class SubscriptionPlan {
   final List<String> branchIds;
   final List<String> productIds;
 
-  String get name => nameAr.isNotEmpty ? nameAr : nameEn;
+  /// The name in the language the customer reads the app in, falling back to
+  /// the other language when the CMS left that half of the row empty.
+  String get name =>
+      pickText((ar: nameAr, en: nameEn), isArabic: AppLocale.instance.isArabic);
+
+  String get description => pickText((
+    ar: descriptionAr ?? '',
+    en: descriptionEn ?? '',
+  ), isArabic: AppLocale.instance.isArabic);
+
+  /// Whether the plan hands out an extra credit beside its cups.
+  ///
+  /// `'none'` is the column's word for "no bonus", so the comparison lives
+  /// here and the page asks a question instead of matching a string.
+  bool get offersBonus => bonusType != 'none';
+
+  /// How the cycle ends, in the language the customer reads the app in.
+  ///
+  /// A policy this app has not been told about is shown as it arrived rather
+  /// than renamed: an unknown value that reads as "Manual" would promise a
+  /// customer they will not be charged again.
+  String get renewalPolicyLabel => switch (renewalPolicy) {
+    'auto' => S.renewalAutomatic,
+    'manual' => S.renewalManual,
+    _ => renewalPolicy,
+  };
+
+  String get productScopeLabel => switch (productScope) {
+    'all' => S.allProducts,
+    'selected' => S.selectedProducts,
+    _ => productScope,
+  };
+
+  String get durationLabel => switch (durationDays) {
+    1 => S.daily,
+    7 => S.weekly,
+    30 => S.monthly,
+    365 => S.yearly,
+    _ => S.daysCount(durationDays),
+  };
+
+  /// Whether the plan is served by a list of products it names.
+  ///
+  /// Only then is there a list worth reading from the repository.
+  bool get coversSelectedProducts => productScope == 'selected';
 
   factory SubscriptionPlan.fromDatabase(Map<String, dynamic> row) {
     final map = Db.asMap(row);
@@ -68,7 +114,10 @@ class SubscriptionPlan {
       cupsPerCycle: Db.asInt(map['cups_per_cycle']),
       bonusType: Db.text(map['bonus_type'], 'none'),
       bonusValue: Db.asDouble(map['bonus_value']),
-      bonusExpiresWithCycle: Db.asBool(map['bonus_expires_with_cycle'], fallback: true),
+      bonusExpiresWithCycle: Db.asBool(
+        map['bonus_expires_with_cycle'],
+        fallback: true,
+      ),
       rolloverCapCups: Db.asInt(map['rollover_cap_cups']),
       renewalPolicy: Db.text(map['renewal_policy'], 'manual'),
       autoRenewSupported: Db.asBool(map['auto_renew_supported']),

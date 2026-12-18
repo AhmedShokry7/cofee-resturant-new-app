@@ -1,24 +1,32 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/core/theme/theme_class.dart';
 import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
+import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
+import 'package:new_coffee/features/cart/data/model/cart_line.dart';
+import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
-import 'package:new_coffee/features/checkout/data/model/address_model.dart';
+import 'package:new_coffee/features/addresses/data/model/address_model.dart';
 import 'package:new_coffee/features/checkout/data/model/delivery_zone_model.dart';
-import 'package:new_coffee/features/checkout/data/repositories/address_repository.dart';
+import 'package:new_coffee/features/addresses/data/repositories/address_repository.dart';
 import 'package:new_coffee/features/checkout/data/repositories/delivery_zone_repository.dart';
 import 'package:new_coffee/features/checkout/data/model/payment_method_model.dart';
 import 'package:new_coffee/features/checkout/data/repositories/payment_method_repository.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/checkout_page.dart';
+import 'package:new_coffee/features/main/presentation/views/main_page.dart';
 import 'package:new_coffee/features/coupon/data/model/coupon_model.dart';
 import 'package:new_coffee/features/coupon/data/repositories/coupon_repository.dart';
-import 'package:new_coffee/features/menu/data/repositories/mock_product_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/mock_product_repository.dart';
+
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
 import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
@@ -28,9 +36,21 @@ class _FakeAddresses implements AddressRepository {
   @override
   Future<List<AddressModel>> listAddresses() async => const [];
   @override
-  Future<AddressModel> addAddress({required String label, required String details, double? latitude, double? longitude, bool isDefault = false}) => throw UnimplementedError();
+  Future<AddressModel> addAddress({
+    required String label,
+    required String details,
+    double? latitude,
+    double? longitude,
+    bool isDefault = false,
+  }) => throw UnimplementedError();
   @override
-  Future<AddressModel> updateAddress({required String id, required String label, required String details, double? latitude, double? longitude}) => throw UnimplementedError();
+  Future<AddressModel> updateAddress({
+    required String id,
+    required String label,
+    required String details,
+    double? latitude,
+    double? longitude,
+  }) => throw UnimplementedError();
   @override
   Future<void> setDefaultAddress(String id) async {}
   @override
@@ -46,7 +66,11 @@ class _FakeDeliveryZones implements DeliveryZoneRepository {
   @override
   Future<List<DeliveryZone>> zonesForBranch(String branchId) async => const [];
   @override
-  Future<List<DeliveryZone>> zonesForPoint({required String branchId, required double latitude, required double longitude}) async => const [];
+  Future<List<DeliveryZone>> zonesForPoint({
+    required String branchId,
+    required double latitude,
+    required double longitude,
+  }) async => const [];
 }
 
 class _FakeCoupons implements CouponRepository {
@@ -55,41 +79,105 @@ class _FakeCoupons implements CouponRepository {
   @override
   Future<Map<String, CouponUsage>> usageForCustomer() async => const {};
   @override
-  Future<Map<String, CouponScope>> scopeForCoupons(List<CouponModel> coupons) async => const {};
+  Future<Map<String, CouponScope>> scopeForCoupons(
+    List<CouponModel> coupons,
+  ) async => const {};
   @override
-  Future<List<CouponLineDiscount>> lineBreakdown({required String code, required String branchId, required double subtotal, required List<PlaceOrderLine> lines}) async => const [];
+  Future<List<CouponLineDiscount>> lineBreakdown({
+    required String code,
+    required String branchId,
+    required double subtotal,
+    required List<PlaceOrderLine> lines,
+  }) async => const [];
   @override
-  Future<ValidatedCoupon> validate({required String code, required double subtotal, String? branchId}) => throw UnimplementedError();
+  Future<ValidatedCoupon> validate({
+    required String code,
+    required double subtotal,
+    String? branchId,
+  }) => throw UnimplementedError();
   @override
-  Future<ValidatedCoupon> validateForCart({required String code, required double subtotal, required String branchId, required List<PlaceOrderLine> lines}) => throw UnimplementedError();
+  Future<ValidatedCoupon> validateForCart({
+    required String code,
+    required double subtotal,
+    required String branchId,
+    required List<PlaceOrderLine> lines,
+    required int? expectedCartRevision,
+  }) => throw UnimplementedError();
 }
 
 class _FakeOrders implements OrdersRepository {
   @override
-  Future<List<OrderItemModel>> listOrders({OrderStatus? status, int limit = 100}) async => const [];
+  Future<List<OrderItemModel>> listOrders({
+    OrderStatus? status,
+    int limit = 100,
+  }) async => const [];
+
   @override
-  Future<void> syncCart({required String branchId, required List<PlaceOrderLine> lines}) async {}
-  @override
-  Future<PlacedOrder> placeOrder({required String branchId, required List<PlaceOrderLine> lines, required String idempotencyKey, String fulfillmentType = 'pickup', String? deliveryZoneId, String? addressId, String? couponCode, String? note}) => throw UnimplementedError();
+  Future<PlacedOrder> placeOrder({
+    required String branchId,
+    required List<PlaceOrderLine> lines,
+    required String idempotencyKey,
+    String fulfillmentType = 'pickup',
+    String? deliveryZoneId,
+    String? addressId,
+    String? couponCode,
+    String? note,
+  }) => throw UnimplementedError();
   @override
   Future<void> cancelOrder(String orderId, {String? reason}) async {}
   @override
   Future<List<OrderStatusEvent>> orderHistory(String orderId) async => const [];
 }
 
+class _FailingCartRepository implements CartRepository {
+  int reads = 0;
+
+  @override
+  Future<CartSnapshot?> fetchSnapshot({required String branchId}) async {
+    reads++;
+    throw StateError('isolated server snapshot failure');
+  }
+
+  @override
+  Future<CartSnapshot> replaceSnapshot({
+    required String branchId,
+    required int expectedRevision,
+    required String operationId,
+    required List<CartLine> lines,
+  }) => throw UnimplementedError();
+}
+
 void main() {
+  setUpAll(() async {
+    final brandFont = FontLoader('IBM Plex Sans Arabic')
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Medium.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-SemiBold.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Bold.ttf'));
+    await brandFont.load();
+    final iconFont = FontLoader('packages/hugeicons/HgiStrokeRounded')
+      ..addFont(
+        rootBundle.load(
+          'packages/hugeicons/lib/fonts/hugeicons-stroke-rounded.ttf',
+        ),
+      );
+    await iconFont.load();
+  });
+
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     SupabaseService.debugReset();
     AppLocale.instance.debugSet(AppLanguage.english);
   });
 
-  testWidgets('guests can review checkout and are asked to sign in before payment', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      ScreenUtilInit(
-        designSize: const Size(360, 690),
-        builder: (context, _) => MultiBlocProvider(
+  testWidgets(
+    'empty checkout guides the customer back to the menu without payment actions',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MultiBlocProvider(
           providers: [
             BlocProvider(
               create: (_) => CartCubit(
@@ -108,14 +196,84 @@ void main() {
               ),
             ),
           ],
-          child: const MaterialApp(home: CheckoutPage()),
+          child: MaterialApp(
+            theme: ThemeClass.light(),
+            home: const CheckoutPage(),
+            onGenerateRoute: (settings) {
+              expect(settings.name, MainPage.routeName);
+              expect(settings.arguments, 'categories');
+              return MaterialPageRoute<void>(
+                builder: (_) => const Scaffold(body: Text('menu destination')),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text(S.checkout), findsOneWidget);
+      expect(find.text(S.cartEmpty), findsOneWidget);
+      expect(find.text(S.cartEmptyHint), findsOneWidget);
+      expect(find.text(S.browseMenu), findsOneWidget);
+      expect(find.text(S.promoCode), findsNothing);
+      expect(find.text(S.signIn), findsNothing);
+      expect(find.text(S.proceedToCheckout), findsNothing);
+      await expectLater(
+        find.byType(CheckoutPage),
+        matchesGoldenFile('screenshots/checkout-empty-state-en.png'),
+      );
+
+      await tester.tap(find.text(S.browseMenu));
+      await tester.pumpAndSettle();
+      expect(find.text('menu destination'), findsOneWidget);
+    },
+  );
+
+  testWidgets('checkout retries a failed server cart read, not an empty cart', (
+    tester,
+  ) async {
+    final repository = _FailingCartRepository();
+    final cart = CartCubit(
+      cartRepository: repository,
+      catalogRepository: const MockProductRepository(),
+      userIdProvider: () => 'customer-fixture',
+      branchId: 'branch-fixture',
+    );
+    final checkout = CheckoutCubit(
+      coupons: _FakeCoupons(),
+      addresses: _FakeAddresses(),
+      paymentMethods: _FakePaymentMethods(),
+      deliveryZoneRepository: _FakeDeliveryZones(),
+      orders: _FakeOrders(),
+      branchId: 'branch-fixture',
+    );
+    addTearDown(cart.close);
+    addTearDown(checkout.close);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: cart),
+          BlocProvider.value(value: checkout),
+        ],
+        child: MaterialApp(
+          theme: ThemeClass.light(),
+          home: const CheckoutPage(),
         ),
       ),
     );
+    await cart.settled;
     await tester.pump();
 
-    expect(find.text(S.checkout), findsOneWidget);
-    expect(find.text(S.signIn), findsOneWidget);
+    expect(find.text(S.cartEmpty), findsNothing);
+    expect(find.text(S.couldNotLoadCart), findsOneWidget);
+    expect(find.text(S.retry), findsOneWidget);
     expect(find.text(S.proceedToCheckout), findsNothing);
+
+    await tester.tap(find.text(S.retry));
+    await cart.settled;
+    await tester.pump();
+    expect(repository.reads, 2);
   });
 }

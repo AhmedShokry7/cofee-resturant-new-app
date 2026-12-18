@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:admin_app/core/services/postgres_changes_feed.dart';
 
 import 'package:admin_app/features/kitchen/domain/entities/admin_kitchen_filters.dart';
 import 'package:admin_app/features/kitchen/domain/entities/admin_kitchen_metrics.dart';
@@ -53,6 +54,9 @@ class AdminKitchenCubit extends Cubit<AdminKitchenState> {
   Timer? _searchTimer;
   int _requestId = 0;
   bool _liveStarted = false;
+  bool _isShown = true;
+  bool _liveRefreshInFlight = false;
+  bool _liveRefreshPending = false;
 
   Future<void> load() async {
     if (state.isLoading) return;
@@ -61,13 +65,38 @@ class AdminKitchenCubit extends Cubit<AdminKitchenState> {
 
   Future<void> refresh() => _fetch(withSummary: true);
 
-  /// A quiet reload used by the live feed and the fallback poll, so the board
-  /// never flashes a spinner while the kitchen is working.
-  Future<void> refreshLive() => _fetch(withSummary: true, silent: true);
+  /// A quiet, coalesced reconciliation after realtime events or reconnects.
+  /// Multiple event bursts during a request produce at most one follow-up read.
+  Future<void> refreshLive() async {
+    if (isClosed) return;
+    if (_liveRefreshInFlight) {
+      _liveRefreshPending = true;
+      return;
+    }
+    _liveRefreshInFlight = true;
+    try {
+      do {
+        _liveRefreshPending = false;
+        await _fetch(withSummary: true, silent: true);
+      } while (_liveRefreshPending && !isClosed);
+    } finally {
+      _liveRefreshInFlight = false;
+    }
+  }
+
+  /// The shell keeps a left page mounted, so the board learns when it is hidden.
+  /// A hidden board keeps its data fresh but stamps nothing; showing it again
+  /// stamps the tickets it already holds, since they are now on screen.
+  void setShown(bool shown) {
+    if (isClosed || shown == _isShown) return;
+    _isShown = shown;
+    if (shown) _stampShownTickets(state.tickets);
+  }
 
   void startLiveUpdates() {
     if (_liveStarted) return;
     _liveStarted = true;
+    _realtimeFeed.onStatusChanged = updateRealtimeStatus;
     _realtimeFeed.start(_onRealtimeChange);
   }
 
@@ -75,6 +104,14 @@ class AdminKitchenCubit extends Cubit<AdminKitchenState> {
     if (isClosed) return;
     refreshLive();
   }
+
+  void updateRealtimeStatus(RealtimeFeedStatus status) {
+    if (isClosed) return;
+    emit(state.copyWith(realtimeStatus: status));
+  }
+
+  /// Reconciles missed changes when the app returns to the foreground.
+  Future<void> reconcileOnResume() => refreshLive();
 
   /// Moves the live elapsed timers forward; the page calls it every 30 s.
   void tick() {
@@ -231,7 +268,7 @@ class AdminKitchenCubit extends Cubit<AdminKitchenState> {
         clearLoadFailure: true,
       ),
     );
-    _stampShownTickets(board.tickets);
+    if (_isShown) _stampShownTickets(board.tickets);
   }
 
   /// The board is the kitchen display: a ticket it renders has been shown, so

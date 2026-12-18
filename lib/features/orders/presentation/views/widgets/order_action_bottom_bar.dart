@@ -1,10 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 class OrderActionBottomBar extends StatelessWidget {
   const OrderActionBottomBar({
@@ -13,19 +12,25 @@ class OrderActionBottomBar extends StatelessWidget {
     required this.onSubmit,
     this.cancelText,
     this.submitText,
+    this.isCancelling = false,
   });
 
-  final VoidCallback onCancel;
-  final VoidCallback onSubmit;
+  /// Null while the write behind it is on its way, or when this screen has no
+  /// second action to offer.
+  final VoidCallback? onCancel;
+  final VoidCallback? onSubmit;
   final String? cancelText;
   final String? submitText;
+
+  /// The left button is the destructive one here, so it shows the wait.
+  final bool isCancelling;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.all(SpacingTokens.lg.w),
-      decoration: const BoxDecoration(
-        color: AppColor.whiteColor,
+      padding: EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColor.cardSurface,
         border: Border(top: BorderSide(color: AppColor.borderColor)),
       ),
       child: Row(
@@ -35,10 +40,11 @@ class OrderActionBottomBar extends StatelessWidget {
               text: cancelText ?? S.cancel,
               variant: BtnVariant.secondary,
               textColor: AppColor.primaryColor,
+              isLoading: isCancelling,
               onPressed: onCancel,
             ),
           ),
-          SizedBox(width: SpacingTokens.md.w),
+          SizedBox(width: AppSpacing.md),
           Expanded(
             child: CustomBtn(text: submitText ?? S.submit, onPressed: onSubmit),
           ),

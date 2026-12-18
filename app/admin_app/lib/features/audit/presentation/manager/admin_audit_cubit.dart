@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/features/audit/data/models/admin_audit_log.dart';
 import 'package:admin_app/features/audit/data/models/admin_audit_metrics.dart';
 import 'package:admin_app/features/audit/di/audit_dependencies.dart';
@@ -124,7 +125,7 @@ class AdminAuditCubit extends Cubit<AdminAuditState> {
               : AdminAuditStatus.failure,
           metrics: metrics,
           isRefreshingRows: false,
-          errorMessage: '$pageFailure',
+          errorMessage: adminErrorMessage(pageFailure),
         ),
       );
       return;

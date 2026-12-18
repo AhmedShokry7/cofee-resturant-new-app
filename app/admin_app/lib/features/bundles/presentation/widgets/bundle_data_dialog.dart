@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
@@ -11,6 +11,8 @@ import 'package:admin_app/core/utils/formatters.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
+import 'package:admin_app/shared/widgets/currency_input_row.dart';
+import 'package:admin_app/shared/widgets/admin_create_button.dart';
 import 'package:admin_app/features/bundles/domain/entities/admin_bundle.dart';
 import 'package:admin_app/features/bundles/presentation/manager/admin_bundle_cubit.dart';
 import 'package:admin_app/core/models/admin_product.dart';
@@ -76,7 +78,7 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
   List<AdminBundleComponent> _components = [];
   String? _error;
   bool _saving = false;
-  double? _lastAutoTotal;
+  bool _priceIsAutomatic = true;
 
   @override
   void initState() {
@@ -100,8 +102,11 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
     _components = List.from(bundle?.components ?? []);
     final initialTotal = _componentsTotal;
     final initialPrice = double.tryParse(_priceController.text.trim());
-    if (initialPrice != null && initialPrice == initialTotal) {
-      _lastAutoTotal = initialTotal;
+    // NULL is the persisted contract for automatic bundle pricing. A stored
+    // value remains manual even when it happens to equal today's component sum.
+    _priceIsAutomatic = initialPrice == null;
+    if (initialPrice == null && _components.isNotEmpty) {
+      _priceController.text = initialTotal.toStringAsFixed(2);
     }
   }
 
@@ -295,9 +300,14 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
   void _applyDiscount() {
     final discount = parseLocalizedNumber(_discountController.text);
     if (discount == null || discount < 0 || discount > 100) {
-      // كان النص غير الرقم يمرّ بلا ردّ، فيظنّ من كتب نسبةً أن الزرّ معطّل.
-      setState(() => _error = S.invalidNumber);
+      if (_discountController.text.trim().isNotEmpty) {
+        // كان النص غير الرقم يمرّ بلا ردّ، فيظنّ من كتب نسبةً أن الزرّ معطّل.
+        setState(() => _error = S.invalidNumber);
+      }
       return;
+    }
+    if (_priceIsAutomatic) {
+      setState(() => _priceIsAutomatic = false);
     }
     final total = _componentsTotal;
     if (total <= 0) return;
@@ -306,19 +316,21 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
   }
 
   void _useTotalAsPrice() {
-    _priceController.text = _componentsTotal.toStringAsFixed(2);
-    _discountController.clear();
-    _lastAutoTotal = _componentsTotal;
+    setState(() {
+      _priceController.text = _componentsTotal.toStringAsFixed(2);
+      _discountController.clear();
+      _priceIsAutomatic = true;
+    });
   }
 
   void _syncPriceWithTotal() {
-    final total = _componentsTotal;
-    final current = parseLocalizedNumber(_priceController.text);
-    if (_priceController.text.trim().isEmpty ||
-        (_lastAutoTotal != null && current == _lastAutoTotal)) {
-      _priceController.text = total.toStringAsFixed(2);
-      _lastAutoTotal = total;
-    }
+    if (!_priceIsAutomatic) return;
+    _priceController.text = _componentsTotal.toStringAsFixed(2);
+  }
+
+  void _onPriceChanged(String _) {
+    if (!_priceIsAutomatic) return;
+    setState(() => _priceIsAutomatic = false);
   }
 
   void _submit() async {
@@ -337,6 +349,10 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
     }
     if (_components.isEmpty) {
       setState(() => _error = S.addAtLeastOneComponent);
+      return;
+    }
+    if (priceText.isEmpty && !_priceIsAutomatic) {
+      setState(() => _error = S.bundlePriceRequired);
       return;
     }
     // حقول تقرأ أرقام اللغتين وترفض ما ليس رقمًا بدل أن تكتب null أو صفرًا لم
@@ -372,7 +388,10 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
               descriptionEn: _descriptionEnController.text.trim().isEmpty
                   ? null
                   : _descriptionEnController.text.trim(),
-              bundlePrice: price,
+              // The database already treats NULL as the component total.
+              // Keep auto/manual mode across edits without another schema flag.
+              bundlePrice: _priceIsAutomatic ? null : price,
+              clearBundlePrice: _priceIsAutomatic,
               sortOrder: sort ?? 0,
               components: _components,
             );
@@ -456,15 +475,20 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      controller: _priceController,
-                      decoration: InputDecoration(
-                        labelText: S.bundlePrice,
-                        hintText: S.bundlePriceHint,
-                        suffixIcon: const CurrencyIcon(size: 15),
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
+                    child: CurrencyInputRow(
+                      child: TextField(
+                        controller: _priceController,
+                        decoration: InputDecoration(
+                          labelText: S.bundlePrice,
+                          hintText: S.bundlePriceHint,
+                          constraints: const BoxConstraints(
+                            minHeight: AppSizes.px48,
+                          ),
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        onChanged: _onPriceChanged,
                       ),
                     ),
                   ),
@@ -482,6 +506,17 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                _priceIsAutomatic
+                    ? S.bundlePriceAutoHint
+                    : S.bundlePriceManualHint,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: _priceIsAutomatic
+                      ? Theme.of(context).colorScheme.primary
+                      : AppColor.greyColor,
+                ),
               ),
               const SizedBox(height: AppSpacing.sm),
               Row(
@@ -517,10 +552,9 @@ class _BundleDataDialogState extends State<BundleDataDialog> {
                     style: Theme.of(context).textTheme.titleSmall
                         ?.copyWith(fontWeight: AppFontWeights.semiBold),
                   ),
-                  TextButton.icon(
+                  AdminCreateButton(
+                    label: S.addComponent,
                     onPressed: _addComponent,
-                    icon: const Icon(AppIcons.add01, size: 16),
-                    label: Text(S.addComponent),
                   ),
                 ],
               ),

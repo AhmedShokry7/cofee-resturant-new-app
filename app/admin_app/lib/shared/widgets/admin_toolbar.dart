@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -23,7 +23,8 @@ class AdminSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
+    // نص البحث وتلميحه وأيقونته رمادي محايد، لا الأخضر المائل للفاتح.
+    final muted = dark ? AppColor.darkTextSecondary : AppColor.greyColor;
     final border = dark ? AppColor.darkBorder : AppColor.adminControlBorder;
     final radius = BorderRadius.circular(AppRadius.md);
     return ValueListenableBuilder<TextEditingValue>(
@@ -35,7 +36,7 @@ class AdminSearchField extends StatelessWidget {
           onChanged: onChanged,
           textInputAction: TextInputAction.search,
           style: TextStyle(
-            color: dark ? AppColor.darkText : AppColor.adminBody,
+            color: muted,
             fontSize: AppFontSizes.size11,
             height: AppTextHeights.line1_5,
           ),
@@ -84,7 +85,7 @@ class AdminSearchField extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: radius,
-              borderSide: BorderSide(color: theme.colorScheme.primary),
+              borderSide: BorderSide(color: muted),
             ),
           ),
         ),

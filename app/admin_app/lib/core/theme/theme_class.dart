@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_color.dart';
+import 'app_theme.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 
@@ -29,7 +30,7 @@ class ThemeClass {
 
     return ThemeData(
       colorScheme: colorScheme,
-      fontFamily: 'IBM Plex Sans Arabic',
+      fontFamily: AppTheme.instance.font.family,
       scaffoldBackgroundColor: AppColor.surfaceColor,
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColor.whiteColor,
@@ -52,12 +53,13 @@ class ThemeClass {
           disabledBackgroundColor: AppColor.lightGreyColor,
           disabledForegroundColor: AppColor.greyColor,
           elevation: 0,
+          minimumSize: const Size(0, 42),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(_radius),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
       ),
@@ -65,13 +67,14 @@ class ThemeClass {
         style: OutlinedButton.styleFrom(
           backgroundColor: AppColor.transparent,
           foregroundColor: AppColor.primaryColor,
-          side: const BorderSide(color: AppColor.primaryColor),
+          side: const BorderSide(color: AppColor.adminControlBorder),
+          minimumSize: const Size(0, 42),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(_radius),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
       ),
@@ -82,6 +85,8 @@ class ThemeClass {
         filled: true,
         fillColor: AppColor.lightGreyColor,
         hintStyle: const TextStyle(color: AppColor.greyColor),
+        labelStyle: const TextStyle(color: AppColor.greyColor),
+        floatingLabelStyle: const TextStyle(color: AppColor.greyColor),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
           vertical: AppSpacing.md,
@@ -97,7 +102,7 @@ class ThemeClass {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(_radius),
           borderSide: const BorderSide(
-            color: AppColor.secondaryStrong,
+            color: AppColor.greyColor,
             width: AppDimensions.borderStrong,
           ),
         ),
@@ -105,6 +110,13 @@ class ThemeClass {
           borderRadius: BorderRadius.circular(_radius),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),
+      ),
+      // نص الحقول رمادي محايد: المؤشر والتحديد والمقابض بلا أخضر العلامة،
+      // في كل حقل خام لا يمرّ بالحقل المشترك أيضًا.
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: AppColor.greyColor,
+        selectionColor: AppColor.greyColor.withAlpha(64),
+        selectionHandleColor: AppColor.greyColor,
       ),
       cardTheme: CardThemeData(
         color: AppColor.whiteColor,
@@ -171,7 +183,7 @@ class ThemeClass {
 
     return ThemeData(
       colorScheme: colorScheme,
-      fontFamily: 'IBM Plex Sans Arabic',
+      fontFamily: AppTheme.instance.font.family,
       scaffoldBackgroundColor: AppColor.darkBackground,
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColor.darkSurface,
@@ -194,12 +206,13 @@ class ThemeClass {
           disabledBackgroundColor: AppColor.darkCard,
           disabledForegroundColor: AppColor.darkTextSecondary,
           elevation: 0,
+          minimumSize: const Size(0, 42),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(_radius),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
       ),
@@ -207,13 +220,14 @@ class ThemeClass {
         style: OutlinedButton.styleFrom(
           backgroundColor: AppColor.transparent,
           foregroundColor: AppColor.primaryColor,
-          side: const BorderSide(color: AppColor.primaryColor),
+          side: const BorderSide(color: AppColor.darkBorder),
+          minimumSize: const Size(0, 42),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(_radius),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
       ),
@@ -224,6 +238,8 @@ class ThemeClass {
         filled: true,
         fillColor: AppColor.darkSurfaceContainer,
         hintStyle: const TextStyle(color: AppColor.darkTextSecondary),
+        labelStyle: const TextStyle(color: AppColor.darkTextSecondary),
+        floatingLabelStyle: const TextStyle(color: AppColor.darkTextSecondary),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
           vertical: AppSpacing.md,
@@ -239,7 +255,7 @@ class ThemeClass {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(_radius),
           borderSide: const BorderSide(
-            color: AppColor.secondaryColor,
+            color: AppColor.darkTextSecondary,
             width: AppDimensions.borderStrong,
           ),
         ),
@@ -247,6 +263,11 @@ class ThemeClass {
           borderRadius: BorderRadius.circular(_radius),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: AppColor.darkTextSecondary,
+        selectionColor: AppColor.darkTextSecondary.withAlpha(64),
+        selectionHandleColor: AppColor.darkTextSecondary,
       ),
       cardTheme: CardThemeData(
         color: AppColor.darkSurface,

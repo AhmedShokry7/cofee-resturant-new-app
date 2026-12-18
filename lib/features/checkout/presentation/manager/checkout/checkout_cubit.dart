@@ -1,50 +1,202 @@
+import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/locale/app_copy.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/features/marketing/data/marketing_event_recorder.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
-import 'package:new_coffee/features/checkout/data/model/address_model.dart';
+import 'package:new_coffee/features/addresses/data/address_book_editor.dart';
+import 'package:new_coffee/features/addresses/data/model/address_model.dart';
 import 'package:new_coffee/features/checkout/data/model/delivery_zone_model.dart';
 import 'package:new_coffee/features/checkout/data/model/order_model.dart';
 import 'package:new_coffee/features/checkout/data/model/payment_method_model.dart';
+import 'package:new_coffee/features/auth/data/repositories/demo_mode_repository.dart';
 import 'package:new_coffee/features/payment/data/model/saved_card_model.dart';
-import 'package:new_coffee/features/checkout/data/repositories/address_repository.dart';
+import 'package:new_coffee/features/payment/data/model/card_brand.dart';
+import 'package:new_coffee/features/addresses/data/repositories/address_repository.dart';
 import 'package:new_coffee/features/checkout/data/repositories/delivery_zone_repository.dart';
+import 'package:new_coffee/features/checkout/data/repositories/pickup_schedule_repository.dart';
 import 'package:new_coffee/features/checkout/data/repositories/payment_method_repository.dart';
 import 'package:new_coffee/features/coupon/data/model/coupon_model.dart';
 import 'package:new_coffee/features/coupon/data/repositories/coupon_repository.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
+import 'package:new_coffee/shared/utils/idempotency_key.dart';
 
 part 'checkout_state.dart';
 
+const _checkoutRequestTimeout = Duration(seconds: 20);
+
+class _CheckoutLoadValue<T> {
+  const _CheckoutLoadValue.success(this.value)
+    : error = null,
+      stackTrace = null;
+  const _CheckoutLoadValue.failure(this.error, this.stackTrace) : value = null;
+
+  final T? value;
+  final Object? error;
+  final StackTrace? stackTrace;
+}
+
+Future<_CheckoutLoadValue<T>> _loadCheckoutValue<T>(
+  Future<T> Function() load,
+) async {
+  try {
+    return _CheckoutLoadValue<T>.success(await load());
+  } catch (error, stackTrace) {
+    return _CheckoutLoadValue<T>.failure(error, stackTrace);
+  }
+}
+
+PaymentMethodModel? _defaultPaymentMethod(List<PaymentMethodModel> methods) {
+  for (final method in methods) {
+    if (method.isOnline && method.canStartNewPayment) return method;
+  }
+  for (final method in methods) {
+    if (method.canStartNewPayment) return method;
+  }
+  return null;
+}
+
 class CheckoutCubit extends Cubit<CheckoutState> {
+  static const _quoteFailureMarker = 'failed';
+
   CheckoutCubit({
     required this._coupons,
     required AddressRepository addresses,
     required this._paymentMethods,
     required this._deliveryZoneRepository,
     required this._orders,
+    this._cartCubit,
+    DemoModeRepository? demoModeRepository,
     this.currentUserIdProvider,
     this.branchId,
+    this.deferInitialLoad = false,
+    MarketingEventRecorder? marketingEventRecorder,
   }) : _addresses = addresses,
+       _demoMode = demoModeRepository ?? DemoModeRepository(),
+       _marketingEvents =
+           marketingEventRecorder ?? const SupabaseMarketingEventRecorder(),
+       _addressBook = AddressBookEditor(repository: addresses),
        super(const CheckoutState()) {
-    load();
+    if (!deferInitialLoad) load();
   }
 
   final CouponRepository _coupons;
   final AddressRepository _addresses;
+  final AddressBookEditor _addressBook;
   final PaymentMethodRepository _paymentMethods;
+  final DemoModeRepository _demoMode;
   final DeliveryZoneRepository _deliveryZoneRepository;
   final OrdersRepository _orders;
+  final CartCubit? _cartCubit;
+  final bool deferInitialLoad;
   final String? Function()? currentUserIdProvider;
+  final MarketingEventRecorder _marketingEvents;
 
   /// Branch used for category-scoped coupon validation and delivery zones.
   String? branchId;
+  final _pickupScheduleRepository = const PickupScheduleRepository();
+  DateTime? _pickupSlotsDate;
+  int _deliveryZonesRequestId = 0;
+  int _checkoutLoadGeneration = 0;
+  bool _loadWasStarted = false;
+
+  /// Starts checkout-only reads when the customer actually opens checkout.
+  /// The app-wide branch/cart synchronizer constructs this cubit on home, so
+  /// doing these reads in the constructor competes with the catalogue at boot.
+  Future<void> ensureLoaded() {
+    if (_loadWasStarted) return Future<void>.value();
+    _loadWasStarted = true;
+    return load();
+  }
+
+  Future<void> loadPickupSlots(DateTime date) async {
+    final branch = branchId?.trim() ?? '';
+    if (branch.isEmpty) return;
+    _pickupSlotsDate = DateTime(date.year, date.month, date.day);
+    emit(
+      state.copyWith(
+        pickupSlotsLoading: true,
+        pickupSlots: const [],
+        clearScheduledPickup: true,
+      ),
+    );
+    try {
+      final slots = await _pickupScheduleRepository.available(branch, date);
+      if (branchId != branch || isClosed) return;
+      emit(
+        state.copyWith(
+          pickupSlots: slots.map((slot) => slot.startsAt).toList(),
+          pickupSlotsLoading: false,
+        ),
+      );
+    } catch (_) {
+      if (!isClosed) {
+        emit(state.copyWith(pickupSlotsLoading: false, pickupSlots: const []));
+      }
+    }
+  }
+
+  Future<void> loadPickupDays() async {
+    final branch = branchId?.trim() ?? '';
+    if (branch.isEmpty) return;
+    emit(
+      state.copyWith(
+        pickupDaysLoading: true,
+        pickupAvailableDays: const [],
+        pickupSlots: const [],
+        clearScheduledPickup: true,
+      ),
+    );
+    try {
+      final days = await _pickupScheduleRepository.availableDays(
+        branch,
+        DateTime.now(),
+      );
+      if (branchId != branch || isClosed) return;
+      emit(state.copyWith(pickupDaysLoading: false, pickupAvailableDays: days));
+      if (days.isNotEmpty) {
+        final currentDay = _pickupSlotsDate;
+        final selected = currentDay != null && days.any((d) => d == currentDay)
+            ? currentDay
+            : days.first;
+        await loadPickupSlots(selected);
+      }
+    } catch (_) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            pickupDaysLoading: false,
+            pickupAvailableDays: const [],
+            pickupSlots: const [],
+          ),
+        );
+      }
+    }
+  }
+
+  void setScheduledPickup(DateTime? value) {
+    if (value != null &&
+        !state.pickupSlots.any((slot) => slot.isAtSameMomentAs(value))) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        scheduledPickup: value,
+        clearScheduledPickup: value == null,
+        pickupScheduleSelected: value != null,
+      ),
+    );
+  }
+
+  void enablePickupScheduling() => emit(
+    state.copyWith(pickupScheduleSelected: true, clearScheduledPickup: true),
+  );
 
   /// Monotonic id of the newest coupon validation.
   ///
@@ -64,14 +216,87 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   String? _pendingOrderIdempotencyKey;
   String? _loadedAttemptUserId;
   bool _orderSubmissionInProgress = false;
+  bool _paymentSelectionLocked = false;
+  String? _pendingDemoSignature;
+  String? _pendingDemoIdempotencyKey;
+  String? _subscriptionRunId;
   int _quoteGeneration = 0;
   String? _requestedQuoteSignature;
 
   /// Refresh the exact cart/zone/coupon quote from the authoritative checkout
   /// transaction. Repeated widget rebuilds with the same inputs do no work.
-  Future<void> refreshCheckoutQuote(List<CartItem> items) async {
+  Future<void> refreshCheckoutQuote(
+    List<CartItem> items, {
+    bool forceRetry = false,
+  }) async {
     final branch = branchId?.trim() ?? '';
     final delivery = state.fulfillment.isDelivery;
+    var signature = _quoteSignature(items);
+    if (!forceRetry &&
+        _requestedQuoteSignature == signature &&
+        (state.quoteLoading ||
+            state.checkoutQuote != null ||
+            state.quoteError != null)) {
+      return;
+    }
+    // Claim the request before awaiting cart synchronization. Cart and checkout
+    // listeners can both emit while a pending cart mutation is being flushed;
+    // without this guard each emission retries the same stale server revision.
+    _requestedQuoteSignature = signature;
+    final generation = ++_quoteGeneration;
+    emit(
+      state.copyWith(
+        clearCheckoutQuote: true,
+        quoteLoading: true,
+        clearQuoteError: true,
+      ),
+    );
+
+    int? cartRevision;
+    final cartCubit = _cartCubit;
+    try {
+      if (cartCubit != null) {
+        if (cartCubit.branchId?.trim() != branch) {
+          throw StateError('The cart branch does not match checkout.');
+        }
+        await cartCubit.flushServerSync().timeout(_checkoutRequestTimeout);
+        if (isClosed || generation != _quoteGeneration) return;
+        if (forceRetry && !cartCubit.hasPendingServerChanges) {
+          await cartCubit.refreshSnapshotForQuote().timeout(
+            _checkoutRequestTimeout,
+          );
+          if (isClosed || generation != _quoteGeneration) return;
+        }
+        if (cartCubit.hasPendingServerChanges ||
+            cartCubit.serverRevision == null) {
+          throw StateError('The cart must sync before checkout can be quoted.');
+        }
+        items = cartCubit.state.items;
+        cartRevision = cartCubit.serverRevision;
+      }
+      if (!state.demoModeAuthorized &&
+          _orders is CheckoutQuoteRepository &&
+          cartCubit == null &&
+          SupabaseService.isReady &&
+          SupabaseService.isSignedIn) {
+        throw StateError('A server cart is required before checkout quoting.');
+      }
+    } catch (error, stackTrace) {
+      if (!isClosed && generation == _quoteGeneration) {
+        emit(
+          state.copyWith(
+            clearCheckoutQuote: true,
+            quoteLoading: false,
+            quoteError: _quoteFailureMarker,
+          ),
+        );
+        addError(error, stackTrace);
+      }
+      return;
+    }
+
+    signature = _quoteSignature(items);
+    _requestedQuoteSignature = signature;
     if (branch.isEmpty ||
         items.isEmpty ||
         state.isResolvingZone ||
@@ -94,37 +319,43 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       }
       return;
     }
-    final signature =
-        '${_cartSignature(items)}|${state.fulfillment.value}|'
-        '${state.selectedDeliveryZone?.id ?? ''}|${state.selectedAddress?.id ?? ''}|'
-        '${state.appliedCoupon?.coupon.code ?? ''}';
-    if (_requestedQuoteSignature == signature &&
-        (state.quoteLoading ||
-            state.checkoutQuote != null ||
-            state.quoteError != null)) {
-      return;
-    }
-    _requestedQuoteSignature = signature;
-    final generation = ++_quoteGeneration;
-    emit(
-      state.copyWith(
-        clearCheckoutQuote: true,
-        quoteLoading: true,
-        clearQuoteError: true,
-      ),
-    );
     try {
-      final quote = _orders is CheckoutQuoteRepository
-          ? await (_orders as CheckoutQuoteRepository).quoteCheckout(
-              branchId: branch,
-              lines: _lines(items),
-              fulfillmentType: state.fulfillment.value,
-              deliveryZoneId: delivery ? state.selectedDeliveryZone!.id : null,
-              addressId: delivery ? state.selectedAddress!.id : null,
-              couponCode: state.appliedCoupon?.coupon.code,
-            )
+      final serverQuoteRepository =
+          !state.demoModeAuthorized &&
+              _currentOrderUserId != null &&
+              cartCubit != null &&
+              _orders is CheckoutQuoteRepository
+          ? _orders as CheckoutQuoteRepository
+          : null;
+      if (serverQuoteRepository != null && cartRevision == null) {
+        throw StateError('A server cart revision is required for checkout.');
+      }
+      final quote = serverQuoteRepository != null
+          ? await serverQuoteRepository
+                .quoteCheckout(
+                  branchId: branch,
+                  lines: _lines(items),
+                  fulfillmentType: state.fulfillment.value,
+                  deliveryZoneId: delivery
+                      ? state.selectedDeliveryZone!.id
+                      : null,
+                  addressId: delivery ? state.selectedAddress!.id : null,
+                  couponCode: state.appliedCoupon?.coupon.code,
+                  expectedCartRevision: cartRevision!,
+                )
+                .timeout(_checkoutRequestTimeout)
           : _localPreviewQuote(items);
+      if (serverQuoteRepository != null &&
+          (quote.cartRevision == null ||
+              quote.cartRevision! < cartRevision! ||
+              cartCubit!.serverRevision != cartRevision ||
+              cartCubit.hasPendingServerChanges)) {
+        throw StateError('A versioned cart quote is required for checkout.');
+      }
       if (isClosed || generation != _quoteGeneration) return;
+      if (serverQuoteRepository != null) {
+        cartCubit!.acceptServerRevision(quote.cartRevision!);
+      }
       emit(
         state.copyWith(
           checkoutQuote: quote,
@@ -138,11 +369,32 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         state.copyWith(
           clearCheckoutQuote: true,
           quoteLoading: false,
-          quoteError: error.toString(),
+          quoteError: _quoteFailureMarker,
         ),
       );
       addError(error, stackTrace);
     }
+  }
+
+  /// Reuse a quote only while it still describes the visible and synchronized
+  /// server cart. Re-fetching an already-current quote at payment time cleared
+  /// the price UI and repeated cart synchronization unnecessarily.
+  bool _hasCurrentCheckoutQuote(List<CartItem> items) {
+    final quote = state.checkoutQuote;
+    if (quote == null ||
+        state.quoteLoading ||
+        state.quoteError != null ||
+        _requestedQuoteSignature != _quoteSignature(items)) {
+      return false;
+    }
+    if (state.demoModeAuthorized || _orders is! CheckoutQuoteRepository) {
+      return true;
+    }
+    final cart = _cartCubit;
+    return cart != null &&
+        !cart.hasPendingServerChanges &&
+        quote.cartRevision != null &&
+        quote.cartRevision == cart.serverRevision;
   }
 
   CheckoutQuote _localPreviewQuote(List<CartItem> items) {
@@ -184,48 +436,81 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   }
 
   Future<void> load() async {
+    _loadWasStarted = true;
+    final generation = ++_checkoutLoadGeneration;
     emit(state.copyWith(isLoading: true, clearError: true));
-    try {
-      final results = await Future.wait([
-        _addresses.listAddresses(),
-        _paymentMethods.activeMethods(),
-        _coupons.activeCoupons(),
-      ]);
-      if (isClosed) return;
-      final addresses = results[0] as List<AddressModel>;
-      final paymentMethods = results[1] as List<PaymentMethodModel>;
-      final coupons = results[2] as List<CouponModel>;
+    final demoAuthorization = _isCurrentDemoCustomerAuthorized();
+    // These reads are independent. A coupons or address schema problem must
+    // never erase the payment methods returned successfully by Supabase.
+    final results = await Future.wait([
+      _loadCheckoutValue(_addresses.listAddresses),
+      _loadCheckoutValue(_paymentMethods.activeMethods),
+      _loadCheckoutValue(_coupons.activeCoupons),
+    ]);
+    final demoModeAuthorized = await demoAuthorization;
+    if (isClosed || generation != _checkoutLoadGeneration) return;
+    final addressResult = results[0] as _CheckoutLoadValue<List<AddressModel>>;
+    final methodResult =
+        results[1] as _CheckoutLoadValue<List<PaymentMethodModel>>;
+    final couponResult = results[2] as _CheckoutLoadValue<List<CouponModel>>;
+    final addresses = addressResult.value ?? const <AddressModel>[];
+    final paymentMethods = demoModeAuthorized
+        ? <PaymentMethodModel>[
+            PaymentMethodModel(
+              id: 'demo-cash',
+              label: 'Simulated cash on delivery',
+              labelAr: 'محاكاة الدفع عند الاستلام',
+              labelEn: 'Simulated cash on delivery',
+              code: 'demo_cash',
+            ),
+            PaymentMethodModel(
+              id: 'demo-sandbox',
+              label: 'Sandbox payment simulation',
+              labelAr: 'محاكاة دفع Sandbox',
+              labelEn: 'Sandbox payment simulation',
+              code: 'demo_sandbox',
+              isOnline: true,
+            ),
+          ]
+        : methodResult.value ?? const <PaymentMethodModel>[];
+    final defaultPaymentMethod = demoModeAuthorized
+        ? (paymentMethods.isEmpty ? null : paymentMethods.first)
+        : _defaultPaymentMethod(paymentMethods);
+    final coupons = couponResult.value ?? const <CouponModel>[];
+    final failures = [
+      addressResult,
+      if (!demoModeAuthorized) methodResult,
+      couponResult,
+    ].where((result) => result.error != null).toList();
 
-      emit(
-        state.copyWith(
-          addresses: addresses,
-          paymentMethods: paymentMethods,
-          availableCoupons: coupons,
-          selectedAddress: addresses.isEmpty
-              ? null
-              : addresses.firstWhere(
-                  (address) => address.isDefault,
-                  orElse: () => addresses.first,
-                ),
-          selectedPaymentMethod: paymentMethods.isEmpty
-              ? null
-              : paymentMethods.firstWhere(
-                  (method) => method.isOnline,
-                  orElse: () => paymentMethods.last,
-                ),
-          isLoading: false,
-        ),
-      );
-      await _loadDeliveryZones();
-      // Zones only tell us what the branch serves; which one covers this
-      // customer's address is a second question, asked once the address is
-      // known.
-      await resolveZoneForSelectedAddress();
-    } catch (error, stackTrace) {
-      if (isClosed) return;
-      emit(state.copyWith(isLoading: false, error: error.toString()));
-      addError(error, stackTrace);
+    emit(
+      state.copyWith(
+        addresses: addresses,
+        paymentMethods: paymentMethods,
+        demoModeAuthorized: demoModeAuthorized,
+        availableCoupons: coupons,
+        selectedAddress: addresses.isEmpty
+            ? null
+            : addresses.firstWhere(
+                (address) => address.isDefault,
+                orElse: () => addresses.first,
+              ),
+        selectedPaymentMethod: defaultPaymentMethod,
+        clearSelectedPaymentMethod: defaultPaymentMethod == null,
+        clearSelectedSavedCard: demoModeAuthorized,
+        isLoading: false,
+        error: failures.isEmpty ? null : AppCopy.couldNotLoadCheckout,
+        clearError: failures.isEmpty,
+      ),
+    );
+    for (final failure in failures) {
+      addError(failure.error!, failure.stackTrace!);
     }
+    await _loadDeliveryZones();
+    // Zones only tell us what the branch serves; which one covers this
+    // customer's address is a second question, asked once the address is
+    // known.
+    await resolveZoneForSelectedAddress();
   }
 
   /// Loads the zones the current branch serves.
@@ -235,10 +520,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// permission error) means we could not tell. Both fall back to pickup, but
   /// the failure is recorded in the state and logged so it is not silent.
   Future<void> _loadDeliveryZones() async {
+    final requestId = ++_deliveryZonesRequestId;
     final branch = branchId?.trim() ?? '';
     emit(state.copyWith(deliveryBlocked: false));
     if (branch.isEmpty) {
-      if (isClosed) return;
+      if (isClosed || requestId != _deliveryZonesRequestId) return;
       emit(
         state.copyWith(
           deliveryZones: const [],
@@ -251,7 +537,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     }
     try {
       final zones = await _deliveryZoneRepository.zonesForBranch(branch);
-      if (isClosed) return;
+      if (isClosed || requestId != _deliveryZonesRequestId) return;
       final hasZones = zones.isNotEmpty;
       emit(
         state.copyWith(
@@ -265,7 +551,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         ),
       );
     } catch (error, stackTrace) {
-      if (isClosed) return;
+      if (isClosed || requestId != _deliveryZonesRequestId) return;
       emit(
         state.copyWith(
           deliveryZones: const [],
@@ -274,11 +560,13 @@ class CheckoutCubit extends Cubit<CheckoutState> {
           clearSelectedDeliveryZone: true,
         ),
       );
-      // Log the non-sensitive category so a missing bridge is distinguishable
-      // from "this branch serves no zones". The raw error stays in addError for
-      // the app's error observer; no credentials or locations are printed.
+      // Keep the operation and failure type in logs without exposing provider
+      // or backend error details. The Bloc error retains the original trace.
       if (kDebugMode) {
-        debugPrint('Delivery zones unavailable: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'checkout.delivery_zones',
+          error: error,
+        );
       }
       addError(error, stackTrace);
     }
@@ -291,7 +579,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       emit(state.copyWith(availableCoupons: coupons, clearCouponError: true));
     } catch (error, stackTrace) {
       if (isClosed) return;
-      emit(state.copyWith(couponError: error.toString()));
+      emit(state.copyWith(couponError: AppCopy.couponCheckFailed));
       addError(error, stackTrace);
     }
   }
@@ -299,6 +587,17 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   void setBranch(String? branchId) {
     if (branchId == this.branchId) return;
     this.branchId = branchId;
+    if (state.pickupScheduleSelected) {
+      loadPickupDays();
+    } else {
+      emit(
+        state.copyWith(
+          pickupSlots: const [],
+          clearScheduledPickup: true,
+          pickupScheduleSelected: false,
+        ),
+      );
+    }
     // A category-scoped coupon can become valid or invalid at another branch,
     // so a stored approval never silently follows a branch change. The same is
     // true for delivery zones, which are branch-specific.
@@ -308,6 +607,51 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     // about the previous branch and must not be carried over.
     emit(state.copyWith(addressOutOfZone: false, isResolvingZone: false));
     resolveZoneForSelectedAddress();
+  }
+
+  /// Prepares the regular checkout screens for one due subscription run.
+  /// The run is linked to the order only when the normal checkout RPC succeeds.
+  Future<void> prepareSubscriptionOrder({
+    required String runId,
+    required String targetBranchId,
+    required String fulfillmentType,
+    String? addressId,
+  }) async {
+    if (state.isLoading) await load();
+    if (isClosed) return;
+
+    final targetBranch = targetBranchId.trim();
+    if (targetBranch.isEmpty) throw StateError('Subscription branch missing');
+    if (branchId != targetBranch) {
+      setBranch(targetBranch);
+      await _loadDeliveryZones();
+    }
+
+    final requestedFulfillment = fulfillmentType == 'delivery'
+        ? FulfillmentType.delivery
+        : FulfillmentType.pickup;
+    if (requestedFulfillment.isDelivery) {
+      if (state.deliveryZones.isEmpty) {
+        await _loadDeliveryZones();
+      }
+      if (!setFulfillment(FulfillmentType.delivery)) {
+        throw StateError('Subscription delivery is unavailable');
+      }
+      final address = state.addresses.where((item) => item.id == addressId);
+      if (address.isEmpty) throw StateError('Subscription address unavailable');
+      selectAddress(address.first);
+      await resolveZoneForSelectedAddress();
+      if (state.addressOutOfZone || state.selectedDeliveryZone == null) {
+        throw StateError('Subscription address is outside delivery zones');
+      }
+    } else {
+      setFulfillment(FulfillmentType.pickup);
+    }
+    _subscriptionRunId = runId;
+  }
+
+  void clearSubscriptionOrder() {
+    _subscriptionRunId = null;
   }
 
   /// Switches between pickup and delivery. Delivery is refused when the branch
@@ -331,8 +675,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         state.copyWith(
           deliveryBlocked: true,
           orderError: state.deliveryZonesLoadFailed
-              ? S.deliveryUnavailableError
-              : S.deliveryUnavailable,
+              ? AppCopy.deliveryUnavailableError
+              : AppCopy.deliveryUnavailable,
         ),
       );
       return false;
@@ -345,6 +689,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         selectedDeliveryZone: fulfillment.isDelivery
             ? (state.selectedDeliveryZone ?? state.deliveryZones.first)
             : null,
+        clearScheduledPickup: fulfillment.isDelivery,
+        pickupScheduleSelected: fulfillment.isDelivery
+            ? false
+            : state.pickupScheduleSelected,
+        pickupSlots: fulfillment.isDelivery ? const [] : state.pickupSlots,
       ),
     );
     return true;
@@ -437,11 +786,20 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// before. Setting a card means the checkout charges it directly, so a
   /// customer who saved a card is never asked to type it again.
   void selectSavedCard(SavedCardModel? card) {
+    if (_paymentSelectionLocked || state.demoModeAuthorized) return;
     if (card == null) {
       emit(state.copyWith(clearSelectedSavedCard: true));
       return;
     }
-    emit(state.copyWith(selectedSavedCard: card));
+    final code = card.brand == CardBrand.mada ? 'mada' : 'card';
+    final method = state.paymentMethods.where((item) => item.code == code);
+    if (method.isEmpty || !method.first.isAvailableOnThisDevice) return;
+    emit(
+      state.copyWith(
+        selectedSavedCard: card,
+        selectedPaymentMethod: method.first,
+      ),
+    );
   }
 
   /// Adopts an address list owned by someone else.
@@ -456,7 +814,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// The same pattern `CartCubit` uses via `onCartChanged`: one writer, the
   /// other side folds the change in rather than keeping its own copy in sync.
   void onAddressesChanged(List<AddressModel> addresses) {
-    final currentId = state.selectedAddress?.id;
+    final current = state.selectedAddress;
+    final currentId = current?.id;
     // The checkout's selection is not the default flag: the customer may have
     // deliberately picked a different address for this order. So the id is
     // matched, and a default change alone must not move the selection.
@@ -478,7 +837,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         clearSelectedAddress: selected == null,
       ),
     );
-    if (selected?.id != currentId) resolveZoneForSelectedAddress();
+    if (selected?.id != currentId ||
+        selected?.latitude != current?.latitude ||
+        selected?.longitude != current?.longitude) {
+      resolveZoneForSelectedAddress();
+    }
   }
 
   /// Prefers the default, else the first — the same choice `load` makes.
@@ -495,70 +858,101 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     resolveZoneForSelectedAddress();
   }
 
-  Future<void> addAddress(AddressModel address) async {
+  /// Adds an address and answers `null` when the server took it, or the
+  /// sentence the editor should show. The address form waits for this before
+  /// closing, so a refused write cannot leave the customer on a checkout that
+  /// never got their address.
+  Future<String?> addAddress(AddressModel address) async {
     try {
-      final saved = await _addresses.addAddress(
+      final change = await _addressBook.add(
+        state.addresses,
         label: address.label,
         details: address.details,
         latitude: address.latitude,
         longitude: address.longitude,
-        isDefault: state.addresses.isEmpty,
       );
-      if (isClosed) return;
+      if (isClosed) return null;
       emit(
         state.copyWith(
-          addresses: [...state.addresses, saved],
-          selectedAddress: saved,
+          addresses: change.addresses,
+          selectedAddress: change.saved,
         ),
       );
       resolveZoneForSelectedAddress();
-    } catch (error, stackTrace) {
-      if (isClosed) return;
-      emit(state.copyWith(error: error.toString()));
-      addError(error, stackTrace);
+      return null;
+    } on AddressBookFailure catch (failure, stackTrace) {
+      _reportAddressFailure(failure, stackTrace);
+      return failure.message;
     }
   }
 
   Future<void> removeAddress(String id) async {
     try {
-      await _addresses.removeAddress(id);
+      final change = await _addressBook.remove(state.addresses, id);
       if (isClosed) return;
-      final remaining = state.addresses.where((a) => a.id != id).toList();
+      // The address being paid for may be the one just deleted: fall back to the
+      // default, and clear the selection when the book is empty, or the
+      // checkout would submit an address the server no longer has.
+      final keep = state.selectedAddress;
+      final selected = change.addresses.any((a) => a.id == keep?.id)
+          ? keep
+          : _pickInitial(change.addresses);
       emit(
         state.copyWith(
-          addresses: remaining,
-          selectedAddress: remaining.isEmpty
-              ? null
-              : remaining.firstWhere(
-                  (address) => address.isDefault,
-                  orElse: () => remaining.first,
-                ),
-          // The last address is gone: the selection must go with it, or the
-          // checkout would submit an address the server no longer has.
-          clearSelectedAddress: remaining.isEmpty,
+          addresses: change.addresses,
+          selectedAddress: selected,
+          clearSelectedAddress: selected == null,
         ),
       );
       resolveZoneForSelectedAddress();
-    } catch (error, stackTrace) {
-      if (isClosed) return;
-      emit(state.copyWith(error: error.toString()));
-      addError(error, stackTrace);
+    } on AddressBookFailure catch (failure, stackTrace) {
+      _reportAddressFailure(failure, stackTrace);
     }
   }
 
   Future<void> setDefaultAddress(String id) async {
     try {
-      await _addresses.setDefaultAddress(id);
+      final change = await _addressBook.setDefault(state.addresses, id);
       if (isClosed) return;
-      final updated = state.addresses
-          .map((address) => address.copyWith(isDefault: address.id == id))
-          .toList();
-      emit(state.copyWith(addresses: updated));
-    } catch (error, stackTrace) {
-      if (isClosed) return;
-      emit(state.copyWith(error: error.toString()));
-      addError(error, stackTrace);
+      // Only the flags change: the checkout's own selection is untouched.
+      emit(state.copyWith(addresses: change.addresses));
+    } on AddressBookFailure catch (failure, stackTrace) {
+      _reportAddressFailure(failure, stackTrace);
     }
+  }
+
+  /// See [addAddress]: the editor awaits this answer before it closes.
+  Future<String?> updateAddress(AddressModel address) async {
+    try {
+      final change = await _addressBook.update(state.addresses, address);
+      if (isClosed) return null;
+      final selected = state.selectedAddress;
+      emit(
+        state.copyWith(
+          addresses: change.addresses,
+          // The address on screen can be the one just edited, and the server
+          // owns the row now: show the saved copy, not the draft.
+          selectedAddress:
+              change.saved != null && selected?.id == change.saved!.id
+              ? change.saved
+              : selected,
+        ),
+      );
+      resolveZoneForSelectedAddress();
+      return null;
+    } on AddressBookFailure catch (failure, stackTrace) {
+      _reportAddressFailure(failure, stackTrace);
+      return failure.message;
+    }
+  }
+
+  void _reportAddressFailure(
+    AddressBookFailure failure,
+    StackTrace stackTrace,
+  ) {
+    if (isClosed) return;
+    emit(state.copyWith(error: failure.reason));
+    addError(failure.cause, stackTrace);
   }
 
   /// Clears a consumed error so a later rebuild cannot resurface it.
@@ -570,49 +964,33 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     emit(state.copyWith(clearError: true));
   }
 
-  Future<void> updateAddress(AddressModel address) async {
-    try {
-      final saved = await _addresses.updateAddress(
-        id: address.id,
-        label: address.label,
-        details: address.details,
-        latitude: address.latitude,
-        longitude: address.longitude,
-      );
-      if (isClosed) return;
-      final updated = state.addresses
-          .map((item) => item.id == saved.id ? saved : item)
-          .toList();
-      emit(state.copyWith(addresses: updated));
-    } catch (error, stackTrace) {
-      if (isClosed) return;
-      emit(state.copyWith(error: error.toString()));
-      addError(error, stackTrace);
-    }
-  }
-
   void selectPaymentMethod(PaymentMethodModel method) {
-    // A saved card can only pay a card method. Keeping the selection while
-    // another method is chosen would silently charge the stored card for an
-    // Apple Pay or cash order.
-    final keepsSavedCard = method.isCardMethod;
+    if (_paymentSelectionLocked || !method.canStartNewPayment) return;
+    // Tapping a payment option means a new payment through that option.
+    // A saved card must be charged only when its own row was selected.
     emit(
       state.copyWith(
         selectedPaymentMethod: method,
-        clearSelectedSavedCard: !keepsSavedCard,
+        clearSelectedSavedCard: true,
       ),
     );
+  }
+
+  void lockPaymentSelectionForConfirmation() {
+    _paymentSelectionLocked = true;
+  }
+
+  void releasePaymentSelectionConfirmation() {
+    _paymentSelectionLocked = false;
   }
 
   /// Validates a coupon code against the server for the current [items].
   /// Returns false when the code is unknown, expired, below minimum spend, over
   /// a usage limit or outside the cart's scope.
   ///
-  /// The device cart is mirrored to the server cart first, because the server
-  /// decides the discount from ITS snapshot of the cart (product/category
-  /// scope). The numeric discount then comes from the response, never from a
-  /// client recomputation, so the shown figure is the amount that will be
-  /// charged.
+  /// Coupon validation requires the current server cart revision and reads
+  /// server-priced lines. The numeric discount comes from the response, never
+  /// from a client recomputation, so the shown figure is the amount charged.
   Future<bool> applyCoupon(String code, {required List<CartItem> items}) async {
     final normalized = code.trim();
     if (normalized.isEmpty || isClosed) return false;
@@ -621,6 +999,18 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     _latestCartSignature = signature;
     final subtotal = items.fold<double>(0, (sum, item) => sum + item.total);
     try {
+      final cartCubit = _cartCubit;
+      int? expectedCartRevision;
+      if (cartCubit != null) {
+        await cartCubit.flushServerSync();
+        if (cartCubit.hasPendingServerChanges ||
+            cartCubit.serverRevision == null) {
+          throw StateError(
+            'Cart must be synchronized before coupon validation.',
+          );
+        }
+        expectedCartRevision = cartCubit.serverRevision;
+      }
       final branch = branchId?.trim() ?? '';
       if (branch.isEmpty) return false;
       final validated = await _coupons.validateForCart(
@@ -628,7 +1018,14 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         subtotal: subtotal,
         branchId: branch,
         lines: _lines(items),
+        expectedCartRevision: expectedCartRevision,
       );
+      if (expectedCartRevision != null && validated.cartRevision == null) {
+        throw StateError('Coupon validation did not return a cart revision.');
+      }
+      if (expectedCartRevision != null && validated.cartRevision != null) {
+        cartCubit!.acceptServerRevision(validated.cartRevision!);
+      }
       if (isClosed || generation != _couponGeneration) return false;
       // The cart changed while the server was answering: the approval is for a
       // cart the shopper no longer has, so it is not applied.
@@ -653,11 +1050,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       return true;
     } on CouponRejectedException catch (error) {
       if (isClosed) return false;
-      emit(state.copyWith(couponError: error.message));
+      emit(state.copyWith(couponRejection: error));
       return false;
     } catch (error, stackTrace) {
       if (isClosed) return false;
-      emit(state.copyWith(couponError: S.couponCheckFailed));
+      emit(state.copyWith(couponError: AppCopy.couponCheckFailed));
       addError(error, stackTrace);
       return false;
     }
@@ -700,6 +1097,16 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     return applied.discount;
   }
 
+  /// The amount loyalty points are earned on. `place_order()` uses the
+  /// subtotal minus the coupon only, so delivery fee and tax are excluded.
+  /// Uses the server quote when there is one, so both sides agree.
+  double pointsBase(double subtotal) {
+    final quote = state.checkoutQuote;
+    if (quote != null) return quote.subtotal - quote.discountTotal;
+    final base = subtotal - discountFor(subtotal);
+    return base < 0 ? 0 : base;
+  }
+
   /// Single source of truth for the payable breakdown.
   CheckoutSummary summary(double subtotal, [List<CartItem> items = const []]) {
     final quote = state.checkoutQuote;
@@ -727,6 +1134,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// Identity of the cart a coupon approval belongs to: the branch plus every
   /// line's product/note/options and quantity. Any difference means a stored
   /// approval was for a different cart.
+  String _quoteSignature(List<CartItem> items) =>
+      '${branchId?.trim() ?? ''}|${_cartSignature(items)}|${state.fulfillment.value}|'
+      '${state.selectedDeliveryZone?.id ?? ''}|${state.selectedAddress?.id ?? ''}|'
+      '${state.appliedCoupon?.coupon.code ?? ''}';
+
   String _cartSignature(List<CartItem> items) {
     final buffer = StringBuffer(branchId?.trim() ?? '');
     for (final item in items) {
@@ -741,27 +1153,19 @@ class CheckoutCubit extends Cubit<CheckoutState> {
 
   /// Maps device cart lines to the price-free lines the server re-prices.
   ///
-  /// A bundle is sold as one device line but persists as its component lines,
-  /// each carrying the bundle id so the server keeps charging the bundle share.
+  /// The expansion itself — a bundle becomes its component lines, each scaled
+  /// by the ordered quantity and carrying the bundle id — is the cart's rule,
+  /// read from [serverLinesForItems], so an order is priced from the same lines
+  /// the cart synced.
   List<PlaceOrderLine> _lines(List<CartItem> items) => [
-    for (final item in items)
-      if (item.isBundle)
-        for (final component in item.bundleComponents)
-          PlaceOrderLine(
-            productId: component.productId,
-            quantity: component.quantity * item.quantity,
-            note: item.note,
-            optionValueIds: item.optionValueIds,
-            bundleId: item.bundleId,
-          )
-      else
-        PlaceOrderLine(
-          productId: item.product.id,
-          quantity: item.quantity,
-          note: item.note,
-          optionValueIds: item.optionValueIds,
-          bundleId: item.bundleId,
-        ),
+    for (final line in serverLinesForItems(items))
+      PlaceOrderLine(
+        productId: line.productId,
+        quantity: line.quantity,
+        note: line.note,
+        optionValueIds: line.optionValueIds,
+        bundleId: line.bundleId,
+      ),
   ];
 
   /// Places the order on the server. Returns true only when the server
@@ -778,35 +1182,53 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     if (state.isPlacingOrder || _orderSubmissionInProgress) return false;
     final branch = branchId?.trim() ?? '';
     if (branch.isEmpty) {
-      emit(state.copyWith(orderError: S.selectBranchBeforePaying));
+      emit(state.copyWith(orderError: AppCopy.selectBranchBeforePaying));
       return false;
     }
     if (items.isEmpty) {
-      emit(state.copyWith(orderError: S.cartEmpty));
+      emit(state.copyWith(orderError: AppCopy.cartEmpty));
       return false;
     }
     // Order creation requires an authenticated customer. The check depends on
     // the resolved user identity, not on whether Supabase has been initialised,
     // so a guest is rejected in production and in tests alike.
     if (_currentOrderUserId == null) {
-      emit(state.copyWith(orderError: S.signIn));
+      emit(state.copyWith(orderError: AppCopy.signIn));
       return false;
     }
+    // Reuse the displayed quote when it still matches the synchronized cart.
+    // Refresh only after a cart change or a stale quote; the order RPC checks
+    // the revision again when it commits.
+    if (!state.demoModeAuthorized &&
+        _cartCubit != null &&
+        _orders is CheckoutQuoteRepository &&
+        !_hasCurrentCheckoutQuote(items)) {
+      _orderSubmissionInProgress = true;
+      try {
+        await refreshCheckoutQuote(items, forceRetry: true);
+        if (isClosed) return false;
+        items = _cartCubit.state.items;
+      } finally {
+        _orderSubmissionInProgress = false;
+      }
+    }
     final expectedQuote = state.checkoutQuote;
-    final quoteSignature =
-        '${_cartSignature(items)}|${state.fulfillment.value}|'
-        '${state.selectedDeliveryZone?.id ?? ''}|${state.selectedAddress?.id ?? ''}|'
-        '${state.appliedCoupon?.coupon.code ?? ''}';
+    final quoteSignature = _quoteSignature(items);
     if (expectedQuote == null && _orders is CheckoutQuoteRepository ||
         expectedQuote != null && _requestedQuoteSignature != quoteSignature) {
-      emit(state.copyWith(orderError: S.orderFailed));
+      emit(state.copyWith(orderError: AppCopy.orderFailed));
+      return false;
+    }
+    if (_orders is CheckoutQuoteRepository &&
+        expectedQuote?.cartRevision == null) {
+      emit(state.copyWith(orderError: AppCopy.orderFailed));
       return false;
     }
     // A shopper who asked for delivery but got "unavailable" must explicitly
     // choose pickup before checkout can proceed, so the order is never silently
     // placed as a pickup they did not pick.
     if (state.deliveryBlocked) {
-      emit(state.copyWith(orderError: S.deliveryChoosePickup));
+      emit(state.copyWith(orderError: AppCopy.deliveryChoosePickup));
       return false;
     }
     final isDelivery = state.fulfillment.isDelivery;
@@ -816,22 +1238,28 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       // refuse this too; refusing here means the customer is told before they
       // reach a payment screen.
       if (state.addressOutOfZone) {
-        emit(state.copyWith(orderError: S.deliveryOutOfZone));
+        emit(state.copyWith(orderError: AppCopy.deliveryOutOfZone));
         return false;
       }
       if (selectedZone == null) {
-        emit(state.copyWith(orderError: S.deliveryZoneRequired));
+        emit(state.copyWith(orderError: AppCopy.deliveryZoneRequired));
         return false;
       }
       if (state.selectedAddress == null) {
-        emit(state.copyWith(orderError: S.deliveryAddressRequired));
+        emit(state.copyWith(orderError: AppCopy.deliveryAddressRequired));
         return false;
       }
       final subtotal = items.fold<double>(0, (sum, item) => sum + item.total);
       if (subtotal < state.minimumOrderAmount) {
-        emit(state.copyWith(orderError: S.deliveryMinimumNotMet));
+        emit(state.copyWith(orderError: AppCopy.deliveryMinimumNotMet));
         return false;
       }
+    }
+    if (!isDelivery &&
+        state.pickupScheduleSelected &&
+        state.scheduledPickup == null) {
+      emit(state.copyWith(orderError: AppCopy.pickupScheduleRequired));
+      return false;
     }
 
     final requestSignature = _orderRequestSignature(
@@ -841,7 +1269,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       deliveryZoneId: isDelivery ? selectedZone!.id : null,
       addressId: isDelivery ? state.selectedAddress!.id : null,
       savedCardId: state.selectedSavedCard?.id,
+      paymentMethodCode:
+          state.selectedPaymentMethod?.code?.trim().toLowerCase() ?? 'cash',
       couponCode: state.appliedCoupon?.coupon.code,
+      scheduledPickupAt: state.scheduledPickup,
+      subscriptionRunId: _subscriptionRunId,
     );
     _orderSubmissionInProgress = true;
     emit(
@@ -854,6 +1286,21 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     );
     try {
       final idempotencyKey = await _orderAttemptFor(requestSignature);
+      unawaited(
+        _marketingEvents.record(
+          eventType: 'checkout_started',
+          branchId: branch,
+          eventId: idempotencyKey,
+          properties: {
+            'item_count': items.length,
+            'fulfillment_type': state.fulfillment.value,
+            'cart_total': items.fold<double>(
+              0,
+              (sum, item) => sum + item.total,
+            ),
+          },
+        ),
+      );
       final quoteAware = _orders;
       final orderArgs = (
         branchId: branch,
@@ -862,6 +1309,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         fulfillmentType: state.fulfillment.value,
         deliveryZoneId: isDelivery ? selectedZone!.id : null,
         addressId: isDelivery ? state.selectedAddress!.id : null,
+        paymentMethodCode:
+            state.selectedPaymentMethod?.code?.trim().toLowerCase() ?? 'cash',
         couponCode: state.appliedCoupon?.coupon.code,
       );
       final placed = quoteAware is CheckoutQuoteRepository
@@ -874,6 +1323,10 @@ class CheckoutCubit extends Cubit<CheckoutState> {
               deliveryZoneId: orderArgs.deliveryZoneId,
               addressId: orderArgs.addressId,
               couponCode: orderArgs.couponCode,
+              scheduledPickupAt: state.scheduledPickup,
+              subscriptionRunId: _subscriptionRunId,
+              expectedCartRevision: expectedQuote.cartRevision!,
+              paymentMethodCode: orderArgs.paymentMethodCode,
             )
           : await _orders.placeOrder(
               branchId: orderArgs.branchId,
@@ -907,9 +1360,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
                 : null,
             discountLines: approvedCoupon?.lines ?? const [],
             productDiscount: placed.productDiscountTotal,
+            pointsEarned: placed.pointsEarned,
           ),
         ),
       );
+      _subscriptionRunId = null;
       // The server has the last word on the discount. If it granted less than
       // the approval the customer saw (the coupon expired, ran out of uses or
       // no longer fits the cart), the coupon is dropped and the difference is
@@ -920,7 +1375,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         emit(
           state.copyWith(
             clearCoupon: true,
-            orderWarning: S.couponNotAppliedAtCheckout,
+            orderWarning: AppCopy.couponNotAppliedAtCheckout,
           ),
         );
       }
@@ -942,19 +1397,300 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     }
   }
 
+  /// Creates a demo-only record through the existing server verification
+  /// policy. The returned reference is not an order or payment identifier.
+  Future<Map<String, dynamic>?> completeDemoCheckout({
+    required List<CartItem> items,
+    required String paymentMethodCode,
+  }) async {
+    if (state.isPlacingOrder || _orderSubmissionInProgress) return null;
+    if (!state.demoModeAuthorized ||
+        !const {'demo_cash', 'demo_sandbox'}.contains(paymentMethodCode) ||
+        state.selectedPaymentMethod?.code != paymentMethodCode) {
+      emit(state.copyWith(orderError: AppCopy.orderFailed));
+      return null;
+    }
+    final branch = branchId?.trim() ?? '';
+    final quote = state.checkoutQuote;
+    if (branch.isEmpty || items.isEmpty || _currentOrderUserId == null) {
+      emit(
+        state.copyWith(
+          orderError: branch.isEmpty
+              ? AppCopy.selectBranchBeforePaying
+              : AppCopy.signIn,
+        ),
+      );
+      return null;
+    }
+    if (quote == null || _requestedQuoteSignature != _quoteSignature(items)) {
+      emit(state.copyWith(orderError: AppCopy.checkoutCartChanged));
+      return null;
+    }
+    if (state.deliveryBlocked || state.addressOutOfZone) {
+      emit(
+        state.copyWith(
+          orderError: state.addressOutOfZone
+              ? AppCopy.deliveryOutOfZone
+              : AppCopy.deliveryChoosePickup,
+        ),
+      );
+      return null;
+    }
+    if (state.fulfillment.isDelivery &&
+        (state.selectedDeliveryZone == null || state.selectedAddress == null)) {
+      emit(
+        state.copyWith(
+          orderError: state.selectedAddress == null
+              ? AppCopy.deliveryAddressRequired
+              : AppCopy.deliveryZoneRequired,
+        ),
+      );
+      return null;
+    }
+
+    final requestSignature = jsonEncode([
+      _orderRequestSignature(
+        branchId: branch,
+        items: items,
+        fulfillmentType: state.fulfillment.value,
+        deliveryZoneId: state.fulfillment.isDelivery
+            ? state.selectedDeliveryZone!.id
+            : null,
+        addressId: state.fulfillment.isDelivery
+            ? state.selectedAddress!.id
+            : null,
+        savedCardId: null,
+        paymentMethodCode:
+            state.selectedPaymentMethod?.code?.trim().toLowerCase() ?? 'card',
+        couponCode: null,
+        subscriptionRunId: null,
+        scheduledPickupAt: null,
+      ),
+      paymentMethodCode,
+    ]);
+    if (_pendingDemoSignature != requestSignature ||
+        _pendingDemoIdempotencyKey == null) {
+      _pendingDemoSignature = requestSignature;
+      _pendingDemoIdempotencyKey = IdempotencyKey.create();
+    }
+    _orderSubmissionInProgress = true;
+    emit(
+      state.copyWith(
+        isPlacingOrder: true,
+        clearOrderError: true,
+        clearOrderWarning: true,
+      ),
+    );
+    try {
+      if (!await _isCurrentDemoCustomerAuthorized()) {
+        throw StateError('Demo Mode authorization is unavailable.');
+      }
+      final response = await _demoMode.createWorkflow(
+        workflowType: 'checkout',
+        idempotencyKey: _pendingDemoIdempotencyKey!,
+        payload: {
+          'branch_id': branch,
+          'fulfillment_type': state.fulfillment.value,
+          'payment_method': paymentMethodCode == 'demo_cash'
+              ? 'cash_on_delivery'
+              : 'sandbox_online',
+          'items': [
+            for (final line in _lines(items))
+              {'product_id': line.productId, 'quantity': line.quantity},
+          ],
+          'display_total': quote.grandTotal,
+          if (state.fulfillment.isDelivery)
+            'address_id': state.selectedAddress!.id,
+          if (state.fulfillment.isDelivery)
+            'delivery_zone_id': state.selectedDeliveryZone!.id,
+        },
+      );
+      if (!isClosed) {
+        emit(state.copyWith(isPlacingOrder: false, clearOrderError: true));
+      }
+      _pendingDemoSignature = null;
+      _pendingDemoIdempotencyKey = null;
+      return response;
+    } catch (error, stackTrace) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            isPlacingOrder: false,
+            orderError: _customerFacingOrderError(error),
+          ),
+        );
+        addError(error, stackTrace);
+      }
+      return null;
+    } finally {
+      _orderSubmissionInProgress = false;
+    }
+  }
+
+  /// Builds the server-validated data needed to start a card payment without
+  /// placing an order. Moyasar returns a captured payment first; the server
+  /// then commits this draft as an order in the same transaction that records
+  /// the verified payment.
+  Future<Map<String, dynamic>> createMoyasarCheckoutDraft(
+    List<CartItem> items,
+  ) async {
+    // Reuse the checkout page's quote while it matches the synchronized cart.
+    // Refetching it on every tap caused a price spinner and duplicate cart
+    // synchronization before payment preparation.
+    if (_cartCubit != null && _orders is CheckoutQuoteRepository) {
+      if (!_hasCurrentCheckoutQuote(items)) {
+        await refreshCheckoutQuote(items, forceRetry: true);
+      }
+      items = _cartCubit.state.items;
+    }
+    final paymentMethod = state.selectedPaymentMethod;
+    if (paymentMethod == null ||
+        !paymentMethod.isOnline ||
+        !paymentMethod.isAvailableOnThisDevice ||
+        (paymentMethod.requiresSavedCard && state.selectedSavedCard == null)) {
+      throw StateError('The selected payment method is unavailable.');
+    }
+    final branch = branchId?.trim() ?? '';
+    final quote = state.checkoutQuote;
+    if (branch.isEmpty || items.isEmpty || _currentOrderUserId == null) {
+      throw StateError('Checkout is not ready.');
+    }
+    if (_orders is! CheckoutQuoteRepository || quote == null) {
+      throw StateError('A server checkout quote is required.');
+    }
+    if (state.deliveryBlocked ||
+        state.addressOutOfZone ||
+        state.isResolvingZone) {
+      throw StateError('Delivery selection is not valid.');
+    }
+    if (state.fulfillment.isDelivery &&
+        (state.selectedDeliveryZone == null || state.selectedAddress == null)) {
+      throw StateError('Delivery address is required.');
+    }
+    if (state.pickupScheduleSelected && state.scheduledPickup == null) {
+      throw StateError('Pickup time is required.');
+    }
+    final signature = _orderRequestSignature(
+      branchId: branch,
+      items: items,
+      fulfillmentType: state.fulfillment.value,
+      deliveryZoneId: state.fulfillment.isDelivery
+          ? state.selectedDeliveryZone!.id
+          : null,
+      addressId: state.fulfillment.isDelivery
+          ? state.selectedAddress!.id
+          : null,
+      savedCardId: null,
+      paymentMethodCode:
+          state.selectedPaymentMethod?.code?.trim().toLowerCase() ?? 'card',
+      couponCode: state.appliedCoupon?.coupon.code,
+      subscriptionRunId: _subscriptionRunId,
+      scheduledPickupAt: state.scheduledPickup,
+    );
+    final requestSignature = _quoteSignature(items);
+    if (_requestedQuoteSignature != requestSignature) {
+      throw StateError('The checkout quote no longer matches this cart.');
+    }
+    final idempotencyKey = await _orderAttemptFor(signature);
+    return <String, dynamic>{
+      'branch_id': branch,
+      'lines': _lines(items).map((line) => line.toJson()).toList(),
+      'idempotency_key': idempotencyKey,
+      'fulfillment_type': state.fulfillment.value,
+      'payment_method_code':
+          state.selectedPaymentMethod?.code?.trim().toLowerCase() ?? 'card',
+      'expected_total': quote.grandTotal,
+      if (quote.cartRevision != null) 'cart_revision': quote.cartRevision,
+      if (state.fulfillment.isDelivery)
+        'delivery_zone_id': state.selectedDeliveryZone!.id,
+      if (state.fulfillment.isDelivery) 'address_id': state.selectedAddress!.id,
+      if (state.appliedCoupon != null)
+        'coupon_code': state.appliedCoupon!.coupon.code,
+      if (state.scheduledPickup != null)
+        'scheduled_pickup_at': state.scheduledPickup!.toUtc().toIso8601String(),
+      if (_subscriptionRunId != null) 'subscription_run_id': _subscriptionRunId,
+    };
+  }
+
+  /// Installs the order returned by the payment verifier so receipt and
+  /// checkout screens only see it after the server has captured the payment.
+  void acceptVerifiedMoyasarOrder({
+    required Map<String, dynamic> order,
+    required List<CartItem> items,
+  }) {
+    final placed = PlacedOrder(
+      orderId: order['order_id']?.toString() ?? '',
+      orderNumber: order['order_number']?.toString() ?? '',
+      subtotal: _number(order['subtotal']),
+      discountTotal: _number(order['discount_total']),
+      deliveryFee: _number(order['delivery_fee']),
+      taxTotal: _number(order['tax_total']),
+      grandTotal: _number(order['grand_total']),
+      pointsEarned: (order['points_earned'] as num?)?.toInt() ?? 0,
+      placedAt:
+          DateTime.tryParse(order['placed_at']?.toString() ?? '') ??
+          DateTime.now(),
+      productDiscountTotal: _number(order['product_discount_total']),
+    );
+    if (placed.orderId.isEmpty || placed.orderNumber.isEmpty) {
+      throw StateError('The paid order could not be confirmed by the server.');
+    }
+    emit(
+      state.copyWith(
+        lastOrder: OrderModel(
+          id: placed.orderNumber,
+          orderId: placed.orderId,
+          date: placed.placedAt,
+          items: items,
+          total: placed.grandTotal,
+          fulfillmentType: state.fulfillment.value,
+          deliveryFee: placed.deliveryFee,
+          deliveryZoneName: state.fulfillment.isDelivery
+              ? state.selectedDeliveryZone?.name
+              : null,
+          deliveryAddress:
+              state.fulfillment.isDelivery && state.selectedAddress != null
+              ? '${state.selectedAddress!.label} - ${state.selectedAddress!.details}'
+              : null,
+          discountLines: state.appliedCoupon?.lines ?? const [],
+          productDiscount: placed.productDiscountTotal,
+          pointsEarned: placed.pointsEarned,
+        ),
+        clearOrderError: true,
+      ),
+    );
+    _subscriptionRunId = null;
+  }
+
+  double _number(dynamic value) => value is num
+      ? value.toDouble()
+      : double.tryParse(value?.toString() ?? '') ?? 0;
+
   /// Maps backend/technical failures to a customer-facing message while the
   /// original error is still reported through [addError] for diagnostics.
-  String _customerFacingOrderError(Object error) {
+  AppCopy _customerFacingOrderError(Object error) {
     final text = error.toString().toLowerCase();
+    if (text.contains('valid contact phone required') ||
+        text.contains('contact phone required')) {
+      return AppCopy.demoContactPhoneRequired;
+    }
+    if (text.contains('verified phone required') ||
+        text.contains('phone verification required')) {
+      return AppCopy.checkoutPhoneUnverified;
+    }
+    if (text.contains('cart_revision_conflict') ||
+        text.contains('checkout_quote_mismatch')) {
+      return AppCopy.checkoutCartChanged;
+    }
     if (text.contains('not authenticated') ||
         text.contains('jwt') ||
         text.contains('sign in')) {
-      return S.signIn;
+      return AppCopy.signIn;
     }
     if (text.contains('delivery') || text.contains('zone')) {
-      return S.deliveryUnavailable;
+      return AppCopy.deliveryUnavailable;
     }
-    return S.orderFailed;
+    return AppCopy.orderFailed;
   }
 
   String? get _currentOrderUserId =>
@@ -962,6 +1698,16 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       (SupabaseService.isReady
           ? SupabaseService.client.auth.currentUser?.id
           : null);
+
+  Future<bool> _isCurrentDemoCustomerAuthorized() async {
+    final customerId = _currentOrderUserId;
+    if (customerId == null || SupabaseService.isPreviewMode) return false;
+    if (SupabaseService.isReady &&
+        SupabaseService.client.auth.currentUser?.id != customerId) {
+      return false;
+    }
+    return _demoMode.isCurrentCustomerAuthorized();
+  }
 
   /// Ends the current checkout attempt so the next purchase is keyed anew.
   ///
@@ -974,6 +1720,9 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   Future<void> settleOrderAttempt() async {
     _pendingOrderSignature = null;
     _pendingOrderIdempotencyKey = null;
+    // A stored card is an explicit choice for one checkout only. Never carry
+    // it into the next purchase after a completed payment.
+    if (!isClosed) emit(state.copyWith(clearSelectedSavedCard: true));
     final userId = _currentOrderUserId;
     if (userId != null) {
       await SharedPref.setValue(
@@ -1017,7 +1766,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     if (_pendingOrderSignature != requestSignature ||
         _pendingOrderIdempotencyKey == null) {
       _pendingOrderSignature = requestSignature;
-      _pendingOrderIdempotencyKey = _newOrderIdempotencyKey();
+      _pendingOrderIdempotencyKey = IdempotencyKey.create();
     }
     final key = _pendingOrderIdempotencyKey!;
     if (userId != null) {
@@ -1036,7 +1785,10 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     required String? deliveryZoneId,
     required String? addressId,
     required String? savedCardId,
+    String? paymentMethodCode,
     required String? couponCode,
+    String? subscriptionRunId,
+    DateTime? scheduledPickupAt,
   }) {
     final canonical = jsonEncode([
       branchId,
@@ -1044,7 +1796,10 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       deliveryZoneId,
       addressId,
       savedCardId,
+      paymentMethodCode?.trim().toLowerCase(),
       couponCode?.trim().toUpperCase(),
+      subscriptionRunId,
+      scheduledPickupAt?.toUtc().toIso8601String(),
       for (final item in items)
         [
           item.product.id,
@@ -1062,14 +1817,5 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       hash = ((hash ^ BigInt.from(unit)) * prime) & mask;
     }
     return hash.toRadixString(16).padLeft(16, '0');
-  }
-
-  String _newOrderIdempotencyKey() {
-    final random = Random.secure();
-    return List<String>.generate(
-      32,
-      (_) => random.nextInt(16).toRadixString(16),
-      growable: false,
-    ).join();
   }
 }

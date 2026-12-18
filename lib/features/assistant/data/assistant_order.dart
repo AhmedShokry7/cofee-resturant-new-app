@@ -16,18 +16,22 @@ class OrderVariants {
     'small': 'small',
     'وسط': 'medium',
     'ميديم': 'medium',
+    'ميديوم': 'medium',
     'متوسط': 'medium',
     'medium': 'medium',
     'ميديام': 'medium',
     'كبير': 'large',
     'كبيره': 'large',
     'جامبو': 'large',
+    'جيمبو': 'large',
     'large': 'large',
     'لارج': 'large',
   };
 
   static const Map<String, String> sugarPhrases = {
-    'من غير سكر': 'none', 'لا سكر': 'none', 'بدون': 'none',
+    'من غير سكر': 'none',
+    'لا سكر': 'none',
+    'بدون': 'none',
     'بدون سكر': 'none',
     'منغير سكر': 'none',
     'no sugar': 'none',
@@ -52,14 +56,27 @@ class OrderVariants {
     'سكر وسط': 'normal',
     'سكر عادي': 'normal',
     'عادي': 'normal',
+    // Saudi / Egyptian sweetness phrasing.
+    'بلا سكر': 'none',
+    'غير ملو': 'none',
+    'بدون تحليه': 'none',
+    'تحليه خفيف': 'less',
+    'محلي زياده': 'extra',
+    'سكر عالي': 'extra',
+    'محلي كويس': 'normal',
   };
 
   static const Map<String, int> numberWords = {
     'واحد': 1,
     'واحده': 1,
+    'وحدة': 1,
     'اتنين': 2,
     'اثنين': 2,
     'ثنين': 2,
+    // Egyptian "two".
+    'تنين': 2,
+    'جوج': 2,
+    'حبتين': 2,
     'تلاته': 3,
     'ثلاثه': 3,
     'اربعه': 4,
@@ -304,9 +321,7 @@ ParsedOrder parseOrderMessage(String query) {
   final items = <OrderDraftItem>[];
   for (var i = 0; i < ordered.length; i++) {
     final start = i == 0 ? 0 : ordered[i - 1].key;
-    final end = i + 1 < ordered.length
-        ? ordered[i + 1].key
-        : normalized.length;
+    final end = i + 1 < ordered.length ? ordered[i + 1].key : normalized.length;
     final window = normalized.substring(start, end);
     items.add(
       OrderDraftItem(
@@ -369,8 +384,14 @@ bool _hasDessertCategory(Iterable<String> ids) {
   final menu = AssistantSnapshot.current.products;
   for (final id in ids) {
     for (final product in menu) {
+      // Compared lower-cased: a category written as "Desserts" — which is what
+      // a row with no slug carries — names the same thing as the slug does, and
+      // treating them as different made the assistant ask "which dessert?" to
+      // a customer who had just named one.
       if (product.id == id &&
-          sweetCats.contains(AssistantSnapshot.categoryKey(product))) {
+          sweetCats.contains(
+            AssistantSnapshot.categoryKey(product).toLowerCase(),
+          )) {
         return true;
       }
     }
@@ -379,8 +400,19 @@ bool _hasDessertCategory(Iterable<String> ids) {
 }
 
 const List<String> _dessertGenerics = [
-  'حلو', 'حلا', 'حلويات', 'ديزيرت', 'كيك', 'cake', 'dessert', 'sweet dish',
-  'سناك', 'تسالي', 'طبق حلو', 'حاجه حلوه', 'حاجة حلوة',
+  'حلو',
+  'حلا',
+  'حلويات',
+  'ديزيرت',
+  'كيك',
+  'cake',
+  'dessert',
+  'sweet dish',
+  'سناك',
+  'تسالي',
+  'طبق حلو',
+  'حاجه حلوه',
+  'حاجة حلوة',
 ];
 
 int _quantityIn(String window, int mentionOffset) {

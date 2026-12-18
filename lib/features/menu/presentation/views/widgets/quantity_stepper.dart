@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 /// Pill quantity stepper shared by the product details content.
 ///
@@ -27,30 +29,30 @@ class QuantityStepper extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: AppColor.borderColor),
-        borderRadius: BorderRadius.circular(100.r),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
+          CustomIconButton(
             onPressed: onDecrement,
-            icon: const Icon(Icons.remove),
+            icon: const Icon(AppIcons.minus),
             color: AppColor.primaryColor,
-            iconSize: 18.w,
-            padding: EdgeInsets.all(SpacingTokens.xs.w),
-            constraints: const BoxConstraints(),
+            iconSize: AppSizes.px18,
+            tooltip: S.quantityDecrease,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           ),
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: SpacingTokens.xs.w),
+            padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
             child: Text('$quantity', style: AppFonts.semiBold16(context)),
           ),
-          IconButton(
+          CustomIconButton(
             onPressed: onIncrement,
-            icon: const Icon(Icons.add),
+            icon: const Icon(AppIcons.add),
             color: AppColor.primaryColor,
-            iconSize: 18.w,
-            padding: EdgeInsets.all(SpacingTokens.xs.w),
-            constraints: const BoxConstraints(),
+            iconSize: AppSizes.px18,
+            tooltip: S.quantityIncrease,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           ),
         ],
       ),

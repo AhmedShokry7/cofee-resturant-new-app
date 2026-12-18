@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
+import 'package:new_coffee/core/theme/motion_tokens.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 class BannerDots extends StatelessWidget {
   const BannerDots({super.key, required this.count, required this.current});
@@ -10,9 +10,13 @@ class BannerDots extends StatelessWidget {
   final int count;
   final int current;
 
-  /// Must finish before the slide does, otherwise the dots are still moving
-  /// when the new banner has already arrived and the two look out of step.
-  static const _transition = Duration(milliseconds: 220);
+  /// نقاط دائرية فاتحة والدائرة النشطة بيضاوية خضراء أطول منها:
+  /// شكل مؤشر موضع البانر المعتمد، ويتحرك النشط بعرضه بحركة الصفحة.
+  /// ارتفاعها أقل بنصف بكسل من مقاس الدائرة القياسي وعرضها أوسع قليلًا
+  /// منه لتأتي بيضاوية مسطحة كالشكل المرجعي.
+  static const double _dotHeight = AppSizes.px7_5;
+  static const double _dotWidth = AppSizes.px10;
+  static const double _activeWidth = AppSizes.px20;
 
   @override
   Widget build(BuildContext context) {
@@ -21,13 +25,13 @@ class BannerDots extends StatelessWidget {
       children: List.generate(count, (index) {
         final isActive = index == current;
         return AnimatedContainer(
-          duration: _transition,
-          curve: Curves.easeOutCubic,
-          margin: EdgeInsets.symmetric(horizontal: SpacingTokens.xs.w),
-          height: isActive ? 10.w : 8.w,
-          width: isActive ? 10.w : 8.w,
+          duration: MotionTokens.contentMorph,
+          curve: MotionTokens.entranceCurve,
+          margin: const EdgeInsets.symmetric(horizontal: AppSizes.px1_5),
+          height: _dotHeight,
+          width: isActive ? _activeWidth : _dotWidth,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
             color: isActive ? AppColor.primaryColor : AppColor.borderColor,
           ),
         );
@@ -35,4 +39,3 @@ class BannerDots extends StatelessWidget {
     );
   }
 }
-

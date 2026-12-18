@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -203,6 +203,9 @@ class _PageHarnessState extends State<_PageHarness> {
         type: NotificationTypeFilter.all,
         readFilter: NotificationReadFilter.all,
         pushFilter: NotificationPushFilter.all,
+        campaignFilter: NotificationCampaignFilter.all,
+        dateFrom: null,
+        dateTo: null,
         isRefreshingRows: false,
         canSend: widget.canSend,
         canManage: widget.canManage,
@@ -210,6 +213,8 @@ class _PageHarnessState extends State<_PageHarness> {
         onTypeChanged: (_) {},
         onReadChanged: (_) {},
         onPushChanged: (_) {},
+        onCampaignChanged: (_) {},
+        onDateChanged: (_, _) {},
         onClearFilters: () {},
         onPageChanged: (page) => setState(() => _page = page),
         onOpen: (_) {},
@@ -257,24 +262,12 @@ void main() {
 
     expect(find.text(S.notificationsPushHealthTitle), findsOneWidget);
     expect(find.text(S.notificationsPushHealthy), findsOneWidget);
-    expect(
-      find.byKey(const Key('notification-health-recheck')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('notification-health-setup')), findsOneWidget);
-
-    expect(
-      find.byKey(const Key('notification-email-channel')),
-      findsOneWidget,
-    );
-    expect(find.text(S.notificationsEmailTitle), findsOneWidget);
-    expect(find.text(S.notificationsEmailNoTarget), findsOneWidget);
 
     expect(find.text(S.notificationsTableNotification), findsOneWidget);
     expect(find.text(S.notificationsTableCustomer), findsOneWidget);
     expect(find.text(S.notificationsTableType), findsOneWidget);
     expect(find.text(S.notificationsTableSource), findsOneWidget);
-    expect(find.text(S.notificationsTableDate), findsOneWidget);
+    expect(find.text(S.notificationsTableDate), findsNWidgets(2));
     expect(find.text(S.notificationsTableRead), findsNWidgets(2));
     expect(find.text(S.notificationsTablePush), findsOneWidget);
 
@@ -291,6 +284,18 @@ void main() {
     expect(find.text(S.notificationsPushSent), findsOneWidget);
     expect(find.text(S.notificationsPushFailed), findsOneWidget);
     expect(find.text(S.notificationsRowsLabel(1, 2, 2)), findsOneWidget);
+
+    // Detailed setup controls live in the channel details dialog.
+    await tester.tap(find.text(S.notificationsPushHealthTitle));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('notification-email-channel')), findsOneWidget);
+    expect(find.text(S.notificationsEmailTitle), findsNWidgets(2));
+    expect(find.text(S.notificationsEmailNoTarget), findsNWidgets(2));
+    expect(
+      find.byKey(const Key('notification-health-recheck')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('notification-health-setup')), findsOneWidget);
   });
 
   testWidgets('the narrow page switches to notification cards', (tester) async {
@@ -413,6 +418,22 @@ void main() {
     expect(find.text(S.notificationsPushHealthTitle), findsOneWidget);
   });
 
+  testWidgets('notification readers cannot open push setup instructions', (
+    tester,
+  ) async {
+    _setViewport(tester, 1400);
+    await _pumpPage(
+      tester,
+      notifications: [_notification(1)],
+      canManage: false,
+    );
+
+    await tester.tap(find.text(S.notificationsPushHealthTitle));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('notification-health-setup')), findsNothing);
+  });
+
   testWidgets('an incomplete push setup lists what is missing', (tester) async {
     _setViewport(tester, 1400);
     await _pumpPage(
@@ -421,8 +442,10 @@ void main() {
       health: _brokenHealth,
     );
 
+    await tester.tap(find.text(S.notificationsPushHealthTitle));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text(S.notificationsPushError), findsOneWidget);
+    expect(find.text(S.notificationsPushError), findsNWidgets(2));
     expect(find.text(S.notificationsPushCheckMissing), findsWidgets);
     expect(find.text(S.notificationsPushSecretHint), findsOneWidget);
     expect(find.byKey(const Key('notification-health-setup')), findsOneWidget);

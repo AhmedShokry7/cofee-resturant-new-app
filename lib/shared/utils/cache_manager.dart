@@ -1,11 +1,14 @@
-/// تخزين مؤقت في ذاكرة الجهاز للبيانات التي لا تتغير كثيراً أثناء جلسة
-/// واحدة (المنتجات، الفئات، البانرات، الكوبونات).
+import 'dart:collection';
+
+/// In-memory cache for data that barely moves during a session: products,
+/// categories, banners, coupons.
 ///
-/// الغرض تجنب إعادة طلب نفس البيانات من Supabase في كل مرة يفتح المستخدم
-/// فيها شاشة، ما يقلل عدد الجولات (round trips) والحمل على قاعدة البيانات
-/// عندما يتزايد عدد المستخدمين المتزامنين.
+/// Its purpose is to avoid asking Supabase for the same rows every time a
+/// screen opens, which cuts the round trips and the load on the database as
+/// concurrent customers grow.
 ///
-/// كل إدخال يحمل وقت انتهاء (ttl) ताकि البيانات لا تبقى قديمة إلى الأبد.
+/// Every entry carries an expiry ([defaultTtl]) so nothing stays served after
+/// the admin changed it.
 class CacheManager {
   CacheManager._();
 
@@ -13,42 +16,50 @@ class CacheManager {
 
   factory CacheManager() => _instance;
 
-  final Map<String, _CacheEntry<dynamic>> _cache = {};
+  final LinkedHashMap<String, _CacheEntry<dynamic>> _cache = LinkedHashMap();
 
-  /// مدة الصلاحية الافتراضية لكل إدخال (5 دقائق).
+  /// How long an entry is served to everyone (5 minutes).
   static const Duration defaultTtl = Duration(minutes: 5);
 
-  /// traz البيانات من الكاش إذا كانت موجودة ولم تنتهِ صلاحيتها.
+  /// Maximum number of in-memory entries retained by this process.
+  static const int maxEntries = 512;
+
+  /// The cached value for [key], or null when it was never stored or has
+  /// expired.
   T? get<T>(String key, {Duration? ttl}) {
-    final entry = _cache[key];
+    _removeExpiredEntries(DateTime.now());
+    final entry = _cache.remove(key);
     if (entry == null) return null;
-    final expiry = entry.expiry;
-    if (expiry.isBefore(DateTime.now())) {
-      _cache.remove(key);
-      return null;
-    }
+    // Reinsertion moves a hit to the newest position for bounded LRU eviction.
+    _cache[key] = entry;
     return entry.value as T?;
   }
 
-  /// يخزن البيانات في الكاش مع مدة صلاحية محددة.
+  /// Stores [value] under [key] with the expiry it is served for.
   void set<T>(String key, T value, {Duration? ttl}) {
+    _removeExpiredEntries(DateTime.now());
+    _cache.remove(key);
     _cache[key] = _CacheEntry(
       value: value,
       expiry: DateTime.now().add(ttl ?? defaultTtl),
     );
+    while (_cache.length > maxEntries) {
+      _cache.remove(_cache.keys.first);
+    }
   }
 
-  /// يزيل إدخالاً معيناً من الكاش.
+  /// Drops one entry.
   void remove(String key) {
     _cache.remove(key);
   }
 
-  /// يزيل جميع البيانات من الكاش (يُستخدم عند تسجيل الخروج أو تغيير اللغة).
+  /// Drops everything (used on sign-out and on a language change, because both
+  /// invalidate what the customer was shown).
   void clear() {
     _cache.clear();
   }
 
-  /// يزيل كل المدخلات التي تبدأ بمفتاح معين (مثل `categories_products_*`).
+  /// Drops every key starting with [prefix], such as `categories_products_*`.
   void removeWhereStartingWith(String prefix) {
     final keys = _cache.keys.where((k) => k.startsWith(prefix)).toList();
     for (final key in keys) {
@@ -56,22 +67,27 @@ class CacheManager {
     }
   }
 
-  /// عدد العناصر المخزنة حالياً (لغرض المراقبة/التصحيح).
-  int get size => _cache.length;
+  /// How many entries are held right now (for diagnostics).
+  int get size {
+    _removeExpiredEntries(DateTime.now());
+    return _cache.length;
+  }
 
-  ///chéck إذا كان المفتاح موجوداً وساري الصلاحية.
+  /// Whether [key] holds a value that has not expired.
   bool contains(String key) {
-    final entry = _cache[key];
+    _removeExpiredEntries(DateTime.now());
+    final entry = _cache.remove(key);
     if (entry == null) return false;
-    if (entry.expiry.isBefore(DateTime.now())) {
-      _cache.remove(key);
-      return false;
-    }
+    _cache[key] = entry;
     return true;
+  }
+
+  void _removeExpiredEntries(DateTime now) {
+    _cache.removeWhere((_, entry) => !entry.expiry.isAfter(now));
   }
 }
 
-/// إدخال واحد في الكاش مع تاريخ انتهاء الصلاحية.
+/// One cached value and the moment it stops being served.
 class _CacheEntry<T> {
   const _CacheEntry({required this.value, required this.expiry});
 

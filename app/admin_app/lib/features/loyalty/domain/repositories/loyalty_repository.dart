@@ -5,6 +5,7 @@ import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_reward_
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_rule_draft.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_target_option.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_transaction.dart';
+import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_tier_threshold.dart';
 
 /// نتيجة حفظ قاعدة الولاء كما تعيدها القاعدة.
 enum LoyaltyRuleSaveOutcome {
@@ -14,6 +15,8 @@ enum LoyaltyRuleSaveOutcome {
   notFound,
   failed,
 }
+
+enum LoyaltyTierSaveOutcome { saved, invalidThresholds, failed }
 
 /// نتيجة حفظ مكافأة ولاء كما تعيدها القاعدة.
 enum LoyaltyRewardSaveOutcome {
@@ -56,6 +59,12 @@ abstract interface class LoyaltyRepository {
 
   /// يقرأ صفحة من حركات الولاء.
   Future<AdminLoyaltyTransactionFeed> loadTransactions({int limit = 300});
+
+  Future<List<AdminLoyaltyTierThreshold>> loadTierThresholds();
+
+  Future<LoyaltyTierSaveOutcome> saveTierThresholds(
+    List<AdminLoyaltyTierThreshold> tiers,
+  );
 
   /// يحفظ قاعدة الولاء ويعيد نتيجة العملية.
   Future<LoyaltyRuleSaveOutcome> saveRule(AdminLoyaltyRuleDraft draft);

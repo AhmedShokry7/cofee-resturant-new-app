@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
@@ -48,10 +48,12 @@ class DashboardSalesOverviewCard extends StatelessWidget {
               : dashboardMonthRangeDays,
         ),
       ),
+      fillChild: metrics.revenueWindow(rangeDays) <= 0,
       child: metrics.revenueWindow(rangeDays) <= 0
           ? AdminEmptyState(
               icon: AppIcons.chartLineData01,
               message: S.dashboardSalesEmpty,
+              compact: true,
             )
           : DashboardSalesFigure(metrics: metrics, rangeDays: rangeDays),
     );

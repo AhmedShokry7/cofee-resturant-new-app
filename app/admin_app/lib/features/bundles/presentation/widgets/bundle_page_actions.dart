@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -43,7 +43,7 @@ void confirmDeleteBundle(
   AdminBundleCubit cubit,
   AdminBundle bundle,
 ) {
-  showConfirmDeleteSnackBar(
+  showConfirmDeleteDialog(
     context,
     message: deleteConfirmationText(bundle.nameAr, bundle.nameEn),
     onConfirm: () async {

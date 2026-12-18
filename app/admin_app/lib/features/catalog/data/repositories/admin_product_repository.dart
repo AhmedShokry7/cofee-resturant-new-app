@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:admin_app/core/config/app_config.dart';
@@ -196,6 +196,14 @@ class AdminProductRepository
   }
 
   @override
+  Future<void> reorderCategories(List<String> categoryIds) async {
+    await _supabase.rpc(
+      'admin_reorder_categories',
+      params: {'p_category_ids': categoryIds},
+    );
+  }
+
+  @override
   Future<void> deleteCategory(String categoryId) async {
     try {
       await _supabase.rpc(
@@ -214,7 +222,7 @@ class AdminProductRepository
     if (error.message.contains('category_not_found')) {
       return S.categoryNotFound;
     }
-    return error.message;
+    return S.actionFailedUnexpectedly;
   }
 
   @override
@@ -344,7 +352,11 @@ class AdminProductRepository
   ) async {
     final rows = await _supabase
         .from('branch_product_pricing')
-        .select('*')
+        .select(
+          'branch_id,product_id,price_override,is_available,is_featured,'
+          'unavailable_reason,updated_at,discount_percentage,'
+          'discount_starts_at,discount_ends_at,use_general_discount',
+        )
         .eq('product_id', productId);
     return (rows as List)
         .whereType<Map>()
@@ -403,12 +415,17 @@ class AdminProductRepository
     // Older product records may have an image_url without a gallery row.
     // Import that image as the primary gallery item so it can be managed here.
     try {
-      await _supabase.from('product_images').insert({
-        'product_id': productId,
-        'image_url': fallbackUrl,
-        'sort_order': 0,
-        'is_primary': true,
-      });
+      final row = await _supabase
+          .from('product_images')
+          .insert({
+            'product_id': productId,
+            'image_url': fallbackUrl,
+            'sort_order': 0,
+            'is_primary': true,
+          })
+          .select()
+          .single();
+      return <AdminProductImage>[AdminProductImage.fromRow(row)];
     } on PostgrestException {
       // A second opener may have imported it first. Return the row if it now
       // exists; otherwise preserve the original permission or database error.
@@ -416,7 +433,6 @@ class AdminProductRepository
       if (refreshed.isNotEmpty) return refreshed;
       rethrow;
     }
-    return _loadProductImageRows(productId);
   }
 
   Future<List<AdminProductImage>> _loadProductImageRows(

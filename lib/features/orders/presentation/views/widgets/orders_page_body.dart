@@ -1,12 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:new_coffee/shared/widgets/refresh_on_return.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:hugeicons/hugeicons.dart';
 
-import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
-import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/auth/presentation/views/auth_page.dart';
 import 'package:new_coffee/features/orders/presentation/manager/orders/orders_cubit.dart';
 import 'package:new_coffee/features/orders/presentation/views/orders_page.dart';
@@ -15,6 +13,7 @@ import 'package:new_coffee/features/orders/presentation/views/widgets/orders_tab
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/empty_state.dart';
 import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 class OrdersPageBody extends StatelessWidget {
   const OrdersPageBody({super.key});
@@ -41,30 +40,35 @@ class OrdersPageBody extends StatelessWidget {
               }
               if (state.error != null && state.orders.isEmpty) {
                 return _OrdersError(
-                  message: state.error!,
                   onRetry: () => context.read<OrdersCubit>().refresh(),
                 );
               }
               final orders = state.grouped;
               if (orders.isEmpty) {
                 return EmptyState(
-                  icon: HugeIcons.strokeRoundedPackage,
+                  icon: AppIcons.package,
                   title: S.noOrders,
                   subtitle: S.ordersEmptyHint,
                 );
               }
-              return RefreshIndicator(
+              return RefreshOnReturn(
                 onRefresh: () => context.read<OrdersCubit>().refresh(),
-                child: ListView.builder(
-                  padding: EdgeInsets.fromLTRB(
-                    SpacingTokens.lg.w,
-                    SpacingTokens.md.h,
-                    SpacingTokens.lg.w,
-                    SpacingTokens.lg.w,
+                child: RefreshIndicator(
+                  onRefresh: () => context.read<OrdersCubit>().refresh(),
+                  child: ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: AppLayout.pageBody,
+                    itemCount: orders.length + (state.error == null ? 0 : 1),
+                    itemBuilder: (context, index) {
+                      if (state.error != null && index == 0) {
+                        return _StaleOrdersNotice(
+                          onRetry: () => context.read<OrdersCubit>().refresh(),
+                        );
+                      }
+                      final orderIndex = index - (state.error == null ? 0 : 1);
+                      return OrderCard(order: orders[orderIndex]);
+                    },
                   ),
-                  itemCount: orders.length,
-                  itemBuilder: (context, index) =>
-                      OrderCard(order: orders[index]),
                 ),
               );
             },
@@ -75,6 +79,37 @@ class OrdersPageBody extends StatelessWidget {
   }
 }
 
+class _StaleOrdersNotice extends StatelessWidget {
+  const _StaleOrdersNotice({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: AppSpacing.md),
+      padding: EdgeInsetsDirectional.only(
+        start: AppSpacing.md,
+        end: AppSpacing.sm,
+        top: AppSpacing.sm,
+        bottom: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: AppColor.errorSurface,
+        borderRadius: BorderRadius.circular(AppRadius.r12),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: Text(S.couldNotLoadOrders)),
+          CustomTextButton(onPressed: onRetry, child: Text(S.tryAgain)),
+        ],
+      ),
+    ),
+  );
+}
+
 class _SignInRequired extends StatelessWidget {
   const _SignInRequired({required this.onSignIn, required this.onRetry});
 
@@ -83,58 +118,41 @@ class _SignInRequired extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(SpacingTokens.xl.w),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            EmptyState(
-              icon: HugeIcons.strokeRoundedPackage,
-              title: S.signInToSeeOrders,
-              subtitle: S.orderHistoryAccount,
-            ),
-            SizedBox(height: SpacingTokens.md.h),
-            CustomBtn(text: S.signIn, onPressed: onSignIn),
-            SizedBox(height: SpacingTokens.sm.h),
-            TextButton(onPressed: onRetry, child: Text(S.retry)),
-          ],
+    // EmptyState already centres itself, so the buttons sit under its text
+    // instead of inside a second frame around it.
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        EmptyState(
+          icon: AppIcons.package,
+          title: S.signInToSeeOrders,
+          subtitle: S.orderHistoryAccount,
         ),
-      ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          child: CustomBtn(text: S.signIn, onPressed: onSignIn),
+        ),
+        SizedBox(height: AppSpacing.sm),
+        CustomTextButton(onPressed: onRetry, child: Text(S.retry)),
+      ],
     );
   }
 }
 
 class _OrdersError extends StatelessWidget {
-  const _OrdersError({required this.message, required this.onRetry});
+  const _OrdersError({required this.onRetry});
 
-  final String message;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(SpacingTokens.xl.w),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            EmptyState(
-              icon: HugeIcons.strokeRoundedPackage,
-              title: S.couldNotLoadOrders,
-            ),
-            SizedBox(height: SpacingTokens.sm.h),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: AppFonts.regular14(context)
-                  .copyWith(color: AppColor.greyColor),
-            ),
-            SizedBox(height: SpacingTokens.md.h),
-            CustomBtn(text: S.tryAgain, onPressed: onRetry),
-          ],
-        ),
-      ),
+    // The state carries a sentence the customer can read; the provider's own
+    // text stays in the log the cubit wrote it to.
+    return EmptyState(
+      icon: AppIcons.package,
+      title: S.couldNotLoadOrders,
+      actionLabel: S.tryAgain,
+      onAction: onRetry,
     );
   }
 }

@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:admin_app/core/catalog/admin_product_exception.dart';
+import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 
 /// SQLSTATE الذي رميته قاعدة البيانات، أو null حين لا يكون الخطأ رفضًا منها.
@@ -16,8 +16,8 @@ String? adminErrorSqlState(Object error) =>
 /// القاعدة ترفض وترمِي شيفرة SQLSTATE مع نصٍّ إنجليزي تقني؛ الأدمن لا يقرأ
 /// ذلك النص، فيُعرض بدلًا منه سبب عربي واحد معروف لكل الشيفرات التي ترميها
 /// هذه القاعدة (انظر `supabase/migrations`)، وما لا شيفرة معروفة له يأخذ
-/// [fallback] إن كان للصفحة سببها العام، أو السبب العام للصفحة. النص الخام
-/// يذهب إلى سجل التطوير وحده، فلا يصل إلى الشاشة ولا إلى سجل الإنتاج.
+/// [fallback] إن كان للصفحة سببها العام، أو السبب العام للصفحة. لا يُسجل
+/// نص قاعدة البيانات الخام؛ يسجل التشخيص المنقح اسم العملية ونوع الخطأ فقط.
 ///
 /// [reasons] كتاب عبارات تملكه الصفحة وحدها: مفتاحه مقطع من نص القاعدة
 /// بحروفه الصغيرة، وقيمته جملة الصفحة في تلك الحالة بعينها، حين يكون للسبب
@@ -36,9 +36,7 @@ String adminErrorMessage(
   final reason =
       _phraseOf(error, reasons) ??
       (code == null ? null : _sqlStateMessage(code));
-  if (kDebugMode) {
-    debugPrint('[AdminError] ${code ?? error.runtimeType}: $error');
-  }
+  logAdminError(operation: 'map_user_error_message', error: error);
   return reason ?? fallback ?? S.actionFailedUnexpectedly;
 }
 

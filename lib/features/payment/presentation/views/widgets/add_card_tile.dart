@@ -1,11 +1,10 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 class AddCardTile extends StatelessWidget {
   const AddCardTile({super.key, required this.onTap});
@@ -14,39 +13,44 @@ class AddCardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: SpacingTokens.md.w,
-          vertical: SpacingTokens.md.h,
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8.r),
-          border: Border.all(color: AppColor.borderColor),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              HugeIcons.strokeRoundedCreditCard,
-              size: 24.w,
-              color: AppColor.greyColor,
-            ),
-            SizedBox(width: SpacingTokens.md.w),
-            Expanded(
-              child: Text(
-                S.addCard,
-                style: AppFonts.regular14(context)
-                    .copyWith(color: AppColor.greyColor),
+    return Semantics(
+      button: true,
+      // No InkWell wash: its ripple read as a stained rectangle under the
+      // tile.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.md,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.r8),
+            border: Border.all(color: AppColor.borderColor),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                AppIcons.creditCard,
+                size: AppSpacing.xl,
+                color: AppColor.greyColor,
               ),
-            ),
-            Icon(
-              HugeIcons.strokeRoundedAdd01,
-              size: 20.w,
-              color: AppColor.greyColor,
-            ),
-          ],
+              SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  S.addCard,
+                  style: AppFonts.regular14(context)
+                      .copyWith(color: AppColor.greyColor),
+                ),
+              ),
+              Icon(
+                AppIcons.add,
+                size: AppSizes.px20,
+                color: AppColor.greyColor,
+              ),
+            ],
+          ),
         ),
       ),
     );

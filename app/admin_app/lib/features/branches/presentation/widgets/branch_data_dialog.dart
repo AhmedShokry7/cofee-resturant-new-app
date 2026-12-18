@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -6,8 +7,8 @@ import 'package:admin_app/core/models/admin_branch.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
-import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/branches/domain/entities/admin_branch_draft.dart';
+import 'package:admin_app/features/branches/domain/vat_number.dart';
 import 'package:admin_app/features/branches/domain/entities/branch_save_outcome.dart';
 import 'package:admin_app/features/branches/presentation/manager/admin_branch_cubit.dart';
 import 'package:admin_app/features/branches/presentation/widgets/branch_location_picker.dart';
@@ -66,6 +67,7 @@ class _BranchDataDialogState extends State<BranchDataDialog> {
   double? _pickedLongitude;
   int _locationKey = 0;
   String? _error;
+  String? _vatInputError;
   bool _saving = false;
 
   @override
@@ -125,8 +127,8 @@ class _BranchDataDialogState extends State<BranchDataDialog> {
       setState(() => _error = S.branchInvalidLegalName);
       return;
     }
-    final vatNumber = normalizeDigits(_vatNumberController.text.trim());
-    if (vatNumber.isNotEmpty && !RegExp(r'^3\d{13}3$').hasMatch(vatNumber)) {
+    final vatNumber = normalizeVatNumberInput(_vatNumberController.text);
+    if (vatNumber.isNotEmpty && !isStructurallyValidSaudiVatNumber(vatNumber)) {
       setState(() => _error = S.branchInvalidVatNumber);
       return;
     }
@@ -199,6 +201,21 @@ class _BranchDataDialogState extends State<BranchDataDialog> {
     if (hour == null || minute == null) return text;
     return '${hour.toString().padLeft(2, '0')}:'
         '${minute.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _pickTime(TextEditingController controller) async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
+    final (parsed, valid) = _parseTime(controller.text);
+    final parts = valid && parsed != null ? parsed.split(':') : null;
+    final initial = parts == null
+        ? TimeOfDay.now()
+        : TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+    final picked = await showTimePicker(context: context, initialTime: initial);
+    if (picked == null || !mounted) return;
+    controller.text =
+        '${picked.hour.toString().padLeft(2, '0')}:'
+        '${picked.minute.toString().padLeft(2, '0')}';
   }
 
   void _clearLocation() {
@@ -337,6 +354,12 @@ class _BranchDataDialogState extends State<BranchDataDialog> {
                             label: S.opensAt,
                             hint: S.branchHoursHint,
                             keyboardType: TextInputType.datetime,
+                            onTap: () => _pickTime(_opensAtController),
+                            suffixIcon: IconButton(
+                              tooltip: S.opensAt,
+                              onPressed: () => _pickTime(_opensAtController),
+                              icon: const Icon(AppIcons.clock01, size: 18),
+                            ),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.md),
@@ -346,6 +369,12 @@ class _BranchDataDialogState extends State<BranchDataDialog> {
                             label: S.closesAt,
                             hint: S.branchHoursHint,
                             keyboardType: TextInputType.datetime,
+                            onTap: () => _pickTime(_closesAtController),
+                            suffixIcon: IconButton(
+                              tooltip: S.closesAt,
+                              onPressed: () => _pickTime(_closesAtController),
+                              icon: const Icon(AppIcons.clock01, size: 18),
+                            ),
                           ),
                         ),
                       ],
@@ -379,6 +408,24 @@ class _BranchDataDialogState extends State<BranchDataDialog> {
                             label: S.branchVatNumber,
                             keyboardType: TextInputType.number,
                             textDirection: TextDirection.ltr,
+                            inputFormatters: const [VatNumberInputFormatter()],
+                            hint: '300000000000003',
+                            errorText: _vatInputError,
+                            onChanged: (value) {
+                              final normalized = normalizeVatNumberInput(value);
+                              final digits = RegExp(r'[0-9]')
+                                  .allMatches(normalized)
+                                  .length;
+                              setState(() {
+                                _vatInputError =
+                                    digits == 15 &&
+                                        !isStructurallyValidSaudiVatNumber(
+                                          normalized,
+                                        )
+                                    ? S.branchInvalidVatNumber
+                                    : null;
+                              });
+                            },
                           ),
                         ];
                         return constraints.maxWidth < 480
@@ -422,24 +469,42 @@ class _BranchField extends StatelessWidget {
     required this.controller,
     required this.label,
     this.hint,
+    this.errorText,
     this.keyboardType,
+    this.inputFormatters = const [],
     this.textDirection,
     this.textCapitalization = TextCapitalization.none,
+    this.onTap,
+    this.onChanged,
+    this.suffixIcon,
   });
 
   final TextEditingController controller;
   final String label;
   final String? hint;
+  final String? errorText;
   final TextInputType? keyboardType;
+  final List<TextInputFormatter> inputFormatters;
   final TextDirection? textDirection;
   final TextCapitalization textCapitalization;
+  final VoidCallback? onTap;
+  final ValueChanged<String>? onChanged;
+  final Widget? suffixIcon;
 
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
     keyboardType: keyboardType,
+    inputFormatters: inputFormatters,
     textDirection: textDirection,
     textCapitalization: textCapitalization,
-    decoration: InputDecoration(labelText: label, hintText: hint),
+    onTap: onTap,
+    onChanged: onChanged,
+    decoration: InputDecoration(
+      labelText: label,
+      hintText: hint,
+      errorText: errorText,
+      suffixIcon: suffixIcon,
+    ),
   );
 }

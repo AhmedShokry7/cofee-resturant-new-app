@@ -8,8 +8,7 @@
 class AssistantComposer {
   const AssistantComposer._();
 
-  static String pick(List<String> pool, int seed) =>
-      pool[seed % pool.length];
+  static String pick(List<String> pool, int seed) => pool[seed % pool.length];
 
   static String fill(String template, Map<String, String> slots) {
     var result = template;
@@ -56,37 +55,34 @@ class AssistantComposer {
   }
 
   static const List<String> usualFound = [
-    'Your usual is {product} — excellent choice! Want it again today?',
-    'Back to {product}? You clearly know what you love. Enjoy!',
-    '{product} it is — your all-time favorite. Shall I keep it coming?',
+    'Your usual is {product}.',
+    '{product} — you know what you like.',
+    '{product} it is, your all-time favorite.',
   ];
 
   static const String usualUnknownLead =
-      "I don't know your usual yet — tell me what you love and I'll remember it. ";
+      "I don't know your usual yet — nothing you ordered repeats often enough "
+      'to be called a habit. ';
 
   static const List<String> affirmSuggest = [
-    'Perfect! Tell me how to fine-tune it — stronger, sweeter, colder, or cheaper?',
-    'Love it! Want me to adjust — maybe stronger or sweeter?',
+    'Perfect — enjoy it.',
+    'Great pick.',
   ];
 
-  static const List<String> affirmGeneral = [
-    'Got it! What next — a drink idea, your order status, or coupons?',
-    'On it! Anything else — suggestions, orders, or offers?',
-  ];
+  static const List<String> affirmGeneral = ['Got it!', 'On it!'];
 
   static const List<String> denySuggest = [
     'No problem at all — tell me the mood and I will re-pick: strong, sweet, cold, or cheap?',
     'All good! Give me a direction — strong, sweet, cold, or cheap — and I will find another one.',
   ];
 
-  static const List<String> denyGeneral = [
-    'No worries! I am here whenever you need a suggestion or an order update.',
-    'Totally fine! Just say the word when you want a drink idea or your order status.',
-  ];
+  static const List<String> denyGeneral = ['No worries!', 'All good!'];
 
   static const List<String> identity = [
-    'I am your coffee assistant here in the app — I suggest drinks, track orders and hunt coupons. How can I help?',
-    'Think of me as your personal barista helper: drink ideas, order tracking and offers, all in one chat.',
+    'I am your coffee assistant here in the app — I suggest drinks, track '
+        'orders and check coupons.',
+    'Think of me as your personal barista helper: drink ideas, order tracking '
+        'and offers, all in one chat.',
   ];
 
   static const List<String> farewell = [
@@ -97,84 +93,93 @@ class AssistantComposer {
   static const List<String> fallback = [
     "I couldn't quite catch that. I can suggest drinks, track your orders, or check coupons — try one of those.",
     "Hmm, I didn't get that. Tell me what you're in the mood for, or ask about your order.",
-    'Not sure I follow. I shine at drink suggestions, order tracking and coupon hunting — pick one below.',
+    'Not sure I follow. I shine at drink suggestions, order tracking and coupon hunting — tell me which one you want.',
     'I want to help, but I need a little more. Are we talking drinks, orders, or offers?',
   ];
 
   // ==================== Egyptian Arabic pools ====================
 
-  static const List<String> quickRepliesAr = [
-    'رشحلي مشروب',
-    'فين الاوردر؟',
-    'في عروض؟',
-  ];
-
-  static const List<String> suggestRepliesAr = [
-    'حاجة أقوى',
-    'حاجة مسكرة',
-    'في عروض؟',
-  ];
-
   static const List<String> suggestLeadsAr = [
-    'دي ترشيحاتي ليك دلوقتي: {names}.',
-    'أحلى ترشيحات ليك: {names}.',
-    'ترشيحات النهاردة ليك: {names}.',
+    'هذي ترشيحاتي لك الحين: {names}.',
+    'أحسن ترشيحات لك: {names}.',
+    'ترشيحات اليوم لك: {names}.',
+    'هذي على ذوقي: {names}.',
+    'لو تسألني أقول لك جرب {names}.',
   ];
 
   static const List<String> suggestPrefLeadsAr = [
-    'دي ترشيحاتي ليك: {names}.',
-    'أحلى ترشيحات ليك: {names}.',
+    'هذي ترشيحاتي لك: {names}.',
+    'أحسن ترشيحات لك: {names}.',
+    'زي ذوقك بالضبط: {names}.',
   ];
 
   static const List<String> usualFoundAr = [
-    'المعتاد بتاعك هو {product} — ذوق عالي! تحبه تاني النهاردة؟',
-    'نرجع لـ {product}؟ انت عارف بتحب إيه. بالهنا!',
+    'المعتاد حقك هو {product}.',
+    '{product} — انت عارف وش تحب.',
     '{product} زي كل مرة — اختيار موفق!',
   ];
 
   static const String usualUnknownLeadAr =
-      'لسه معرفش المعتاد بتاعك — قولي بتحب إيه وأنا هفتكره. ';
+      'ما أعرف المعتاد حقك بعد — ما فيه طلب متكرر يعتبر عادة. ';
 
   static const List<String> affirmSuggestAr = [
-    'تمام! قولي أظبطها إزاي — أقوى، مسكرة، ساقعة، ولا أرخص؟',
-    'حلو! تحب أعدل — أقوى ولا مسكرة؟',
+    'تمام! بالهنا والشفاء.',
+    'اختيار حلو.',
+    'كفو! بالهنا والشفاء.',
+    'حلو! استمتع فيه.',
   ];
 
   static const List<String> affirmGeneralAr = [
-    'تمام! تحب إيه تاني — ترشيح مشروب، حالة طلبك، ولا العروض؟',
-    'معاك! أي حاجة تانية — ترشيحات، طلبات، ولا عروض؟',
+    'تمام!',
+    'معك!',
+    'كفو، يالله!',
+    'ماشي، أمرّك!',
   ];
 
   static const List<String> denySuggestAr = [
-    'ولا يهمك — قولي المود وأنا أختار من جديد: قوي، مسكر، ساقع، ولا رخيص؟',
-    'عادي! اديني اتجاه — قوي، مسكر، ساقع، ولا رخيص — وهلاقيلك غيره.',
+    'عادي — قول لي مزاجك وأختار من جديد: قوي، حلو، بارد، ولا رخيص؟',
+    'عادي تمامًا! أعطني اتجاه — قوي، حلو، بارد، ولا رخيص — وأجيب لك غيره.',
+    'ماشي، نشيله — حار ولا بارد؟ حلو ولا قوي؟ وأجيب لك أحسن منه.',
+    'ولا يهمك يا غالي — قول لي مزاجك وأنا أضبطه.',
   ];
 
   static const List<String> denyGeneralAr = [
-    'ولا يهمك! أنا هنا لو احتجت ترشيح أو متابعة طلب.',
-    'عادي خالص! قولي بس لو عايز ترشيح مشروب أو حالة طلبك.',
+    'ولا يهمك!',
+    'عادي تمامًا!',
+    'تمام، من غيره!',
+    'ولا يهمك يا غالي — تحت أمرك في أي وقت.',
   ];
 
   static const List<String> identityAr = [
-    'أنا مساعد القهوة بتاعك هنا في التطبيق — برشح مشروبات، بتابع الطلبات، وبدور على العروض. أساعدك إزاي؟',
-    'اعتبرني الباريستا المساعد بتاعك: ترشيحات مشروبات، متابعة طلبات وعروض، كل ده في الشات.',
+    'أنا مساعد القهوة حقك هنا في التطبيق — أرشح لك مشروبات، أتابع طلباتك، '
+        'وأبحث لك عن العروض.',
+    'اعتبرني الباريستا المساعد حقك: ترشيحات مشروبات، متابعة طلبات وعروض، '
+        'كل هذا في الشات.',
+    'أنا مساعدك هنا في التطبيق: أرشح لك على مزاجك، أتابع طلبك، وأجيب لك '
+        'أحسن عرض.',
   ];
 
   static const List<String> farewellAr = [
     'أشوفك قريب — استمتع بقهوتك!',
-    'سلام دلوقتي! هكون هنا أول ما نفسك تهفك على قهوة.',
+    'سلام الحين! هكون هنا أول ما تحتاج قهوة.',
+    'مع السلامة! لنا لقاء قريب.',
+    'الله يحفظك — ألقاك قريب!',
   ];
 
   static const List<String> fallbackAr = [
-    'مش قادر ألقطها كده. أقدر أرشحلك مشروبات، أتابع طلباتك، أو أشوفلك العروض — جرب واحدة من دول.',
-    'همم، مفهمتش قصدك. قولي نفسك في إيه، أو اسألني عن طلبك.',
-    'مش متأكد إني فاهم. أنا شاطر في ترشيح المشروبات ومتابعة الطلبات وتدوير العروض — اختار واحدة من تحت.',
-    'عايز أساعدك بس محتاج توضيح. بنتكلم عن مشروبات، طلبات، ولا عروض؟',
+    'ما فهمتك زين. أقدر أرشح لك مشروبات، أتابع طلباتك، أو أشوف لك العروض — جرب واحدة من هذي.',
+    'همم، ما فهمت قصدك. قول لي وش مزاجك اليوم، أو اسألني عن طلبك.',
+    'مو متأكد إني فاهم. أنا مميز في ترشيح المشروبات ومتابعة الطلبات وتدوير العروض — قل لي واحدة من هذي.',
+    'أبغى أساعدك بس أحتاج توضيح. نتكلم عن مشروبات، طلبات، ولا عروض؟',
+    'مو واصل مزاجك زين — تبغاني أرشح لك شي حار ولا بارد، أتابع طلبك، ولا أشوف لك العروض؟',
+    'قل لي كلمة وحدة بس: مشروب، طلب، ولا عرض؟ وأنا أظبطها لك على طول.',
   ];
 
   static const List<String> tasteQuestionsAr = [
-    ' عايزه سخن ولا ساقع — قوي ولا مسكر؟',
-    ' سخن ولا ساقع النهاردة؟ قوي ولا مسكر؟',
-    ' قولي سخن ولا ساقع، قوي ولا مسكر، وهظبطها ليك بعد كده.',
+    ' تبغاها حارة ولا باردة — قوية ولا حلوة؟',
+    ' حارة ولا باردة اليوم؟ قوية ولا حلوة؟',
+    ' قل لي حارة ولا باردة، قوية ولا حلوة، وأضبطها لك بعد كذا.',
+    ' باردة ولا حارة؟ حلوة ولا قوية؟ قل لي وأختار لك الأنسب.',
+    ' حار ولا مثلج؟ وتحب حلاوة ولا قوة؟ قل لي وأنا أضبطها.',
   ];
 }

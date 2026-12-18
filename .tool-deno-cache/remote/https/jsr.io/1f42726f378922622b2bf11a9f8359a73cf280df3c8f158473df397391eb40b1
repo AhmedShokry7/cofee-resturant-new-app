@@ -1,0 +1,32 @@
+// Copyright 2018-2026 the Deno authors. MIT license.
+// This module is browser compatible.
+import { AssertionError } from "./assertion_error.ts";
+
+/**
+ * Make an assertion that `actual` match RegExp `expected`. If not
+ * then throw.
+ *
+ * @example Usage
+ * ```ts ignore
+ * import { assertMatch } from "@std/assert";
+ *
+ * assertMatch("Raptor", /Raptor/); // Doesn't throw
+ * assertMatch("Denosaurus", /Raptor/); // Throws
+ * ```
+ *
+ * @param actual The actual value to be matched.
+ * @param expected The expected pattern to match.
+ * @param msg The optional message to display if the assertion fails.
+ */
+export function assertMatch(
+  actual: string,
+  expected: RegExp,
+  msg?: string,
+) {
+  if (expected.test(actual)) return;
+  const msgSuffix = msg ? `: ${msg}` : ".";
+  msg = `Expected actual: "${actual}" to match: "${expected}"${msgSuffix}`;
+  throw new AssertionError(msg);
+}
+
+// denoCacheMetadata={"headers":{"etag":"\"16e3cb5255234324483f68c70d337446\"","x-jsr-backend":"modules","cross-origin-resource-policy":"cross-origin","access-control-allow-origin":"*","expires":"Tue, 23 Nov 2027 15:46:57 GMT","set-cookie":"__cf_bm=5wK.RH4dk1BD3JF3_Vu67Y6Wjq2mh4W_Pzsc5Mz22Fc-1795448817.2359593-1.0.1.1-RrXtl4IkM9ZnZZa_h08WKDVKvlUpf3PWCEEhAAtvOk6HUlzBEb4.yprkhyXPOzOnw96unXBcKiEMJnsPQtj9rHo.1NikL3In6dtdSdE9tbCZ79ImGPM0jOle6Jk4D64L; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=jsr.io; Expires=Mon, 23 Nov 2026 16:16:57 GMT","server":"cloudflare","content-length":"885","date":"Mon, 23 Nov 2026 15:46:57 GMT","content-type":"text/typescript","cf-ray":"a5f14f43bff4376c-MRS","access-control-expose-headers":"*","vary":"Origin","content-security-policy":"default-src 'none'; script-src 'none'; style-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'; sandbox; form-action 'none';","cache-control":"public, max-age=31536000","cf-cache-status":"HIT","accept-ranges":"bytes","x-content-type-options":"nosniff","x-robots-tag":"noindex","age":"2900615"},"url":"https://jsr.io/@std/assert/1.0.19/match.ts","time":1795448818}

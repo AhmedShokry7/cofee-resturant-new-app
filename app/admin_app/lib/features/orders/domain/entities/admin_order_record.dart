@@ -1,5 +1,6 @@
 import 'admin_order_item.dart';
 import 'admin_order_json.dart';
+import 'admin_subscription_preorder.dart';
 
 class AdminOrder {
   const AdminOrder({
@@ -12,6 +13,9 @@ class AdminOrder {
     this.customerPhone,
     this.branchId,
     this.paymentMethodId,
+    this.paymentMethodLabelAr,
+    this.paymentMethodLabelEn,
+    this.paymentProvider,
     this.branchNameAr,
     this.branchNameEn,
     this.branchLatitude,
@@ -26,19 +30,32 @@ class AdminOrder {
     required this.taxTotal,
     required this.grandTotal,
     this.placedAt,
+    this.scheduledPickupAt,
+    this.subscriptionPreorder,
     this.items = const <AdminOrderItem>[],
   });
 
   final String id, orderNumber;
   final String? userId, customerName, customerEmail, customerAvatarUrl;
   final String? customerPhone, branchId, paymentMethodId, branchNameAr;
+  final String? paymentMethodLabelAr, paymentMethodLabelEn;
+  final String? paymentProvider;
   final String? branchNameEn;
   final double? branchLatitude, branchLongitude;
   final Map<String, dynamic>? deliveryAddressSnapshot;
   final String fulfillmentType, status, paymentStatus;
   final double subtotal, discountTotal, deliveryFee, taxTotal, grandTotal;
   final DateTime? placedAt;
+  final DateTime? scheduledPickupAt;
+  final AdminSubscriptionPreorder? subscriptionPreorder;
   final List<AdminOrderItem> items;
+
+  /// Supported refund paths are intentionally tied to the recorded capture.
+  String? get refundMethod => switch (paymentProvider) {
+    'pos_counter' => 'counter',
+    'moyasar' => 'moyasar',
+    _ => null,
+  };
 
   factory AdminOrder.fromJson(Map<String, dynamic> json) =>
       AdminOrderJson.parse(json);

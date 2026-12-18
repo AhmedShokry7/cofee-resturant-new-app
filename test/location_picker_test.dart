@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hugeicons/hugeicons.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/features/location/data/model/place_suggestion.dart';
 import 'package:new_coffee/features/location/data/repositories/place_search_repository.dart';
@@ -34,6 +36,28 @@ class _FakePlaceSearch implements PlaceSearchRepository {
   }
 }
 
+class _DeferredPlaceSearch implements PlaceSearchRepository {
+  final requests = <Completer<List<PlaceSuggestion>>>[];
+  final reverseRequests = <Completer<PlaceSuggestion?>>[];
+
+  @override
+  Future<List<PlaceSuggestion>> search(String query, {int limit = 8}) {
+    final request = Completer<List<PlaceSuggestion>>();
+    requests.add(request);
+    return request.future;
+  }
+
+  @override
+  Future<PlaceSuggestion?> reverse({
+    required double latitude,
+    required double longitude,
+  }) {
+    final request = Completer<PlaceSuggestion?>();
+    reverseRequests.add(request);
+    return request.future;
+  }
+}
+
 PlaceSuggestion _place(String title, {String? subtitle}) => PlaceSuggestion(
   label: subtitle == null ? title : '$title, $subtitle',
   title: title,
@@ -59,17 +83,13 @@ Future<void> _pumpPicker(
   LatLng? initialPoint = const LatLng(40.712776, -74.005974),
 }) async {
   await tester.pumpWidget(
-    ScreenUtilInit(
-      designSize: const Size(360, 690),
-      minTextAdapt: true,
-      builder: (context, _) => MaterialApp(
-        home: Scaffold(
-          body: LocationPicker(
-            repository: repository,
-            controller: controller,
-            initialPoint: initialPoint,
-            onPicked: onPicked ?? (_) {},
-          ),
+    MaterialApp(
+      home: Scaffold(
+        body: LocationPicker(
+          repository: repository,
+          controller: controller,
+          initialPoint: initialPoint,
+          onPicked: onPicked ?? (_) {},
         ),
       ),
     ),
@@ -105,6 +125,7 @@ void main() {
     expect(repository.queries, ['New Yo']);
     expect(find.text('New York'), findsOneWidget);
     expect(find.text('New York Mills'), findsOneWidget);
+    expect(find.byTooltip('Clear search'), findsOneWidget);
   });
 
   testWidgets('a burst of keystrokes costs one request', (tester) async {
@@ -121,6 +142,76 @@ void main() {
     await tester.pump();
 
     expect(repository.queries, ['New Y']);
+  });
+
+  testWidgets('a slow older search cannot replace the latest suggestions', (
+    tester,
+  ) async {
+    await _setSurface(tester);
+    final repository = _DeferredPlaceSearch();
+    await _pumpPicker(tester, repository, controller: controller);
+
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'Coffee');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Coffee roast');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+
+    expect(repository.requests, hasLength(2));
+    repository.requests[1].complete([_place('Latest roast')]);
+    await tester.pump();
+    repository.requests[0].complete([_place('Stale coffee')]);
+    await tester.pump();
+
+    expect(find.text('Latest roast'), findsOneWidget);
+    expect(find.text('Stale coffee'), findsNothing);
+  });
+
+  testWidgets('clearing then typing invalidates the previous search at once', (
+    tester,
+  ) async {
+    await _setSurface(tester);
+    final repository = _DeferredPlaceSearch();
+    await _pumpPicker(tester, repository, controller: controller);
+
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'Coffee');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Tea');
+    // The old request finishes before the new debounce dispatches.
+    repository.requests.single.complete([_place('Stale coffee')]);
+    await tester.pump();
+
+    expect(find.text('Stale coffee'), findsNothing);
+  });
+
+  testWidgets('typing while a map label is loading keeps the newer text', (
+    tester,
+  ) async {
+    await _setSurface(tester);
+    final repository = _DeferredPlaceSearch();
+    await _pumpPicker(tester, repository, controller: controller);
+
+    final map = find.byType(FlutterMap);
+    final mapBounds = tester.getRect(map);
+    await tester.tapAt(mapBounds.topLeft + const Offset(48, 48));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(repository.reverseRequests, hasLength(1));
+
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'New address');
+    repository.reverseRequests.single.complete(
+      _place('Old map label', subtitle: 'Old street'),
+    );
+    await tester.pump();
+
+    expect(controller.text, 'New address');
   });
 
   testWidgets('a query below the minimum length never reaches the geocoder', (
@@ -199,7 +290,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
 
-    await tester.tap(find.byIcon(HugeIcons.strokeRoundedCancel01));
+    await tester.tap(find.byIcon(AppIcons.close));
     await tester.pump();
 
     expect(controller.text, isEmpty);

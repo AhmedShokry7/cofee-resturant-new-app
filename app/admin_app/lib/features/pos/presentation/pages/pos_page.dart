@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -50,6 +50,15 @@ class _PosPageState extends State<PosPage> {
     _searchText = TextEditingController(text: _cubit.state.search);
     widget.searchController.bind(_onShellSearch);
     if (_ownsCubit) _cubit.load();
+  }
+
+  /// The shell keeps this page alive: when it is shown again it
+  /// receives a fresh widget, so it rebinds the search of the shell
+  /// here instead of on a remount that would refetch everything.
+  @override
+  void didUpdateWidget(PosPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    widget.searchController.bind(_onShellSearch);
   }
 
   @override
@@ -247,8 +256,8 @@ class _PosPageState extends State<PosPage> {
       backgroundColor: AppColor.transparent,
       builder: (sheetContext) {
         return AnimatedPadding(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOut,
+          duration: AppMotion.fast,
+          curve: AppMotion.standard,
           padding: EdgeInsets.only(
             bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
           ),

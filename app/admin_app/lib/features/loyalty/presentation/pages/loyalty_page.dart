@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -7,6 +7,7 @@ import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_reward.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_rule.dart';
+import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_tier_threshold.dart';
 import 'package:admin_app/features/loyalty/domain/repositories/loyalty_repository.dart';
 import 'package:admin_app/features/loyalty/presentation/manager/admin_loyalty_cubit.dart';
 import 'package:admin_app/features/loyalty/presentation/manager/admin_loyalty_state.dart';
@@ -15,6 +16,7 @@ import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_format.d
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_page_body.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_reward_dialog.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_rule_dialog.dart';
+import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_tier_dialog.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 
@@ -51,6 +53,15 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
     widget.searchController.bind(_onSearch);
   }
 
+  /// The shell keeps this page alive: when it is shown again it
+  /// receives a fresh widget, so it rebinds the search of the shell
+  /// here instead of on a remount that would refetch everything.
+  @override
+  void didUpdateWidget(LoyaltyPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    widget.searchController.bind(_onSearch);
+  }
+
   @override
   void dispose() {
     widget.searchController.bind(null);
@@ -72,6 +83,21 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
 
   Future<void> _openRuleDialog(AdminLoyaltyRule? rule) {
     return showLoyaltyRuleDialog(context: context, cubit: _cubit, rule: rule);
+  }
+
+  Future<void> _openTierDialog(List<AdminLoyaltyTierThreshold> tiers) async {
+    final outcome = await showLoyaltyTierDialog(
+      context: context,
+      tiers: tiers,
+      onSave: _cubit.saveTierThresholds,
+    );
+    if (!mounted || outcome == null) return;
+    _showMessage(
+      outcome == LoyaltyTierSaveOutcome.saved
+          ? S.loyaltyTierSaved
+          : S.loyaltyTierSaveFailed,
+      error: outcome != LoyaltyTierSaveOutcome.saved,
+    );
   }
 
   Future<void> _toggleReward(AdminLoyaltyReward reward) async {
@@ -216,6 +242,8 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
             canManage: widget.canManage,
             onAdd: _openRewardDialog,
             onEditRule: () => _openRuleDialog(state.overview.rule),
+            tierThresholds: state.tierThresholds,
+            onEditTiers: () => _openTierDialog(state.tierThresholds),
             errorMessage: state.isFailure ? state.errorMessage : null,
             onRefresh: _cubit.load,
             directory: LoyaltyDirectory(

@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:new_coffee/core/locale/app_copy.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_state.dart';
 
 void main() {
@@ -20,7 +22,9 @@ void main() {
     });
 
     test('cardInputInvalid does not allow submit', () {
-      const state = CardPaymentState(status: CardPaymentStatus.cardInputInvalid);
+      const state = CardPaymentState(
+        status: CardPaymentStatus.cardInputInvalid,
+      );
       expect(state.canSubmit, isFalse);
     });
 
@@ -57,15 +61,16 @@ void main() {
     });
 
     test('copyWith clears error when clearError is true', () {
-      const state = CardPaymentState(errorMessage: 'error');
+      const state = CardPaymentState(errorMessage: AppCopy.saveCardFailed);
       final updated = state.copyWith(clearError: true);
       expect(updated.errorMessage, isNull);
     });
 
     test('copyWith preserves error when clearError is false', () {
-      const state = CardPaymentState(errorMessage: 'error');
+      const state = CardPaymentState(errorMessage: AppCopy.saveCardFailed);
       final updated = state.copyWith(status: CardPaymentStatus.initial);
-      expect(updated.errorMessage, 'error');
+      expect(updated.errorMessage, AppCopy.saveCardFailed);
+      expect(updated.errorMessageCopy, S.saveCardFailed);
     });
 
     test('copyWith clears chargeId when clearChargeId is true', () {
@@ -109,21 +114,25 @@ void main() {
       const tokenizing = CardPaymentState(status: CardPaymentStatus.tokenizing);
       final failed = tokenizing.copyWith(
         status: CardPaymentStatus.tokenizationFailed,
-        errorMessage: 'Tokenization failed',
+        errorMessage: AppCopy.tokenizationFailed,
       );
       expect(failed.status, CardPaymentStatus.tokenizationFailed);
-      expect(failed.errorMessage, 'Tokenization failed');
+      expect(failed.errorMessageCopy, S.tokenizationFailed);
     });
 
     test('tokenizing -> creatingCharge on valid token', () {
       const tokenizing = CardPaymentState(status: CardPaymentStatus.tokenizing);
-      final creating = tokenizing.copyWith(status: CardPaymentStatus.creatingCharge);
+      final creating = tokenizing.copyWith(
+        status: CardPaymentStatus.creatingCharge,
+      );
       expect(creating.status, CardPaymentStatus.creatingCharge);
       expect(creating.isBusy, isTrue);
     });
 
     test('creatingCharge -> chargeCreated on success', () {
-      const creating = CardPaymentState(status: CardPaymentStatus.creatingCharge);
+      const creating = CardPaymentState(
+        status: CardPaymentStatus.creatingCharge,
+      );
       final created = creating.copyWith(
         status: CardPaymentStatus.chargeCreated,
         chargeId: 'ch_123',
@@ -145,14 +154,18 @@ void main() {
 
     test('verifying -> paymentSucceeded on verified', () {
       const verifying = CardPaymentState(status: CardPaymentStatus.verifying);
-      final succeeded = verifying.copyWith(status: CardPaymentStatus.paymentSucceeded);
+      final succeeded = verifying.copyWith(
+        status: CardPaymentStatus.paymentSucceeded,
+      );
       expect(succeeded.status, CardPaymentStatus.paymentSucceeded);
       expect(succeeded.isBusy, isFalse);
     });
 
     test('verifying -> paymentPending on pending', () {
       const verifying = CardPaymentState(status: CardPaymentStatus.verifying);
-      final pending = verifying.copyWith(status: CardPaymentStatus.paymentPending);
+      final pending = verifying.copyWith(
+        status: CardPaymentStatus.paymentPending,
+      );
       expect(pending.status, CardPaymentStatus.paymentPending);
     });
 
@@ -160,10 +173,10 @@ void main() {
       const verifying = CardPaymentState(status: CardPaymentStatus.verifying);
       final failed = verifying.copyWith(
         status: CardPaymentStatus.paymentFailed,
-        errorMessage: 'Payment failed',
+        errorMessage: AppCopy.paymentNotCompleted,
       );
       expect(failed.status, CardPaymentStatus.paymentFailed);
-      expect(failed.errorMessage, 'Payment failed');
+      expect(failed.errorMessageCopy, S.paymentNotCompleted);
     });
   });
 }

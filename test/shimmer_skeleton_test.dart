@@ -1,11 +1,18 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/features/menu/presentation/views/widgets/product_card.dart';
+import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/features/home/presentation/views/widgets/category_circle_item.dart';
+import 'package:new_coffee/features/home/presentation/views/widgets/banner_image.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
+import 'package:new_coffee/shared/widgets/loading/app_skeletonizer.dart';
 import 'package:new_coffee/shared/widgets/shimmer/catalog_skeletons.dart';
 import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
 import 'package:new_coffee/shared/widgets/shimmer/shimmer.dart';
+
+import 'support/pump_harness.dart';
 
 /// Pumps [child] inside a 375x812 ScreenUtil context, matching the app's
 /// responsive setup, so `.w` / `.h` / `.r` extensions resolve 1:1.
@@ -20,12 +27,7 @@ Future<void> pumpSkeleton(
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
-  await tester.pumpWidget(
-    ScreenUtilInit(
-      designSize: const Size(375, 812),
-      builder: (context, _) => MaterialApp(home: Scaffold(body: child)),
-    ),
-  );
+  await tester.pumpWidget(MaterialApp(home: Scaffold(body: child)));
 }
 
 void main() {
@@ -34,13 +36,10 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        ScreenUtilInit(
-          designSize: const Size(375, 812),
-          builder: (context, _) => const MaterialApp(
-            home: MediaQuery(
-              data: MediaQueryData(disableAnimations: true),
-              child: Shimmer(child: ShimmerLine(width: 100, height: 12)),
-            ),
+        const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: true),
+            child: Shimmer(child: ShimmerLine(width: 100, height: 12)),
           ),
         ),
       );
@@ -65,21 +64,20 @@ void main() {
   });
 
   group('Catalog skeletons match real layouts', () {
-    testWidgets('ProductCardSkeleton keeps the taller card aspect ratio', (
+    testWidgets('ProductCardSkeleton uses the real card height', (
       tester,
     ) async {
       await pumpSkeleton(tester, const ProductCardSkeleton(width: 168));
-      expect(find.byType(AspectRatio), findsOneWidget);
-      expect(
-        tester.widget<AspectRatio>(find.byType(AspectRatio)).aspectRatio,
-        0.60,
-      );
-      // Image area, title, description, price row and add button slots.
-      expect(find.byType(ShimmerBox), findsWidgets);
-      expect(find.byType(ShimmerCircle), findsWidgets);
+      final skeletonSize = tester.getSize(find.byType(ProductCardSkeleton));
+      expect(skeletonSize.width, 168);
+      expect(skeletonSize.height, ProductCard.cardHeight);
+      // The presenter must use the production card inside the centralized
+      // Skeletonizer wrapper; tests no longer depend on legacy ShimmerBoxes.
+      expect(find.byType(ProductCard), findsOneWidget);
+      expect(find.byType(AppSkeletonizer), findsOneWidget);
     });
 
-    testWidgets('ProductsGridSkeleton shows six cards in two columns', (
+    testWidgets('ProductsGridSkeleton shows six cards in a phone row', (
       tester,
     ) async {
       await pumpSkeleton(
@@ -89,9 +87,11 @@ void main() {
       expect(find.byType(ProductCardSkeleton), findsNWidgets(6));
       final grid = tester.widget<GridView>(find.byType(GridView));
       final delegate =
-          grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
-      expect(delegate.crossAxisCount, 2);
-      expect(delegate.childAspectRatio, 0.60);
+          grid.gridDelegate as SliverGridDelegateWithMaxCrossAxisExtent;
+      expect(delegate.maxCrossAxisExtent, AppBreakpoints.productCardMaxWidth);
+      expect(delegate.mainAxisExtent, ProductCard.cardHeight);
+      // The same self-counting row the real grid uses: two cards at this width.
+      expect(columnCount(find.byType(ProductCardSkeleton)), 2);
     });
 
     testWidgets('ProductsCarouselSkeleton keeps the derived list height', (
@@ -108,15 +108,17 @@ void main() {
       // The derived-height strip is laid out; only viewport-visible cards are built,
       // exactly like the real horizontal carousel.
       final strip = tester.getSize(find.byType(ListView));
-      expect(strip.height, closeTo(168 / 0.60, 1));
-      expect(find.byType(ProductCardSkeleton), findsWidgets);
-      // Scrolling reveals more skeleton cards, proving all four exist.
-      await tester.drag(find.byType(ListView), const Offset(-400, 0));
-      await tester.pump();
-      expect(find.byType(ProductCardSkeleton), findsWidgets);
+      expect(strip.height, closeTo(ProductCard.stripHeight, 1));
+      expect(find.byType(ProductCard), findsWidgets);
+      // Placeholder content is deliberately non-interactive; verify the
+      // visible production cards keep their normal fixed height.
+      expect(
+        tester.getSize(find.byType(ProductCard).first).height,
+        ProductCard.cardHeight,
+      );
     });
 
-    testWidgets('CategoryTabsSkeleton keeps the 50.h bar height', (
+    testWidgets('CategoryTabsSkeleton keeps the AppSizes.px50 bar height', (
       tester,
     ) async {
       await pumpSkeleton(tester, const CategoryTabsSkeleton());
@@ -124,19 +126,38 @@ void main() {
       expect(box.height, 50);
     });
 
-    testWidgets('HomeCategoriesSkeleton renders eight category cells', (
-      tester,
-    ) async {
-      await pumpSkeleton(
-        tester,
-        const SizedBox(
-          width: 375,
-          height: 400,
-          child: HomeCategoriesSkeleton(),
-        ),
-      );
-      expect(find.byType(CategoryGridItemSkeleton), findsNWidgets(8));
-    });
+    testWidgets(
+      'HomeCategoriesSkeleton mirrors the single walking category row',
+      (tester) async {
+        await pumpSkeleton(
+          tester,
+          const SizedBox(
+            width: 375,
+            height: 400,
+            child: HomeCategoriesSkeleton(),
+          ),
+        );
+        // The horizontal ListView builds only chips in its viewport.
+        expect(
+          find.byType(CategoryCircleItemSkeleton),
+          findsAtLeastNWidgets(5),
+        );
+        expect(
+          tester
+              .widget<ListView>(find.byType(ListView))
+              .childrenDelegate
+              .estimatedChildCount,
+          HomeCategoriesSkeleton.chipCount,
+        );
+        // One row of chips, and as tall as the row it stands in for: the page
+        // must not jump when the real categories land.
+        final strip = find.byType(ListView);
+        expect(
+          tester.getSize(strip).height,
+          CategoryCircleItem.height(tester.element(strip)),
+        );
+      },
+    );
 
     testWidgets('BannerSkeleton defaults to the full-bleed carousel size', (
       tester,
@@ -145,9 +166,28 @@ void main() {
         tester,
         const SizedBox(width: 375, height: 260, child: BannerSkeleton()),
       );
-      final box = tester.getSize(find.byType(ShimmerBox).first);
-      expect(box.height, 164);
+      final box = tester.getSize(find.byType(BannerImage));
+      // The skeleton mirrors the real slide, so it follows the token rather
+      // than repeating its number.
+      expect(box.height, AppDimensions.homeBannerHeight);
       expect(box.width, 375);
+    });
+
+    testWidgets('banner skeleton tracks production carousel dimensions', (
+      tester,
+    ) async {
+      const configuredHeight = 173.0;
+      const radius = 13.0;
+      await pumpSkeleton(
+        tester,
+        const SizedBox(
+          width: 375,
+          child: BannerSkeleton(height: configuredHeight, borderRadius: radius),
+        ),
+      );
+      final skeletonImage = find.byType(BannerImage);
+      expect(tester.getSize(skeletonImage).height, configuredHeight);
+      expect(tester.widget<BannerImage>(skeletonImage).borderRadius, radius);
     });
 
     testWidgets('BundleListSkeleton mirrors bundle rows', (tester) async {
@@ -235,7 +275,7 @@ void main() {
       tester,
     ) async {
       await pumpSkeleton(tester, const DbImage(image: null));
-      expect(find.byIcon(Icons.image_not_supported), findsOneWidget);
+      expect(find.byIcon(AppIcons.imageMissing), findsOneWidget);
       expect(find.byType(Shimmer), findsNothing);
     });
 
@@ -243,7 +283,7 @@ void main() {
       tester,
     ) async {
       await pumpSkeleton(tester, const DbImage(image: '  '));
-      expect(find.byIcon(Icons.image_not_supported), findsOneWidget);
+      expect(find.byIcon(AppIcons.imageMissing), findsOneWidget);
       expect(find.byType(Shimmer), findsNothing);
     });
   });

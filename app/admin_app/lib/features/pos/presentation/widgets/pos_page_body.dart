@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -90,7 +90,12 @@ class PosPageBody extends StatelessWidget {
   /// The reason the last checkout attempt was rejected.
   final String? checkoutError;
 
-  static const double _wideBreakpoint = 960;
+  /// Keep the basket beside the menu on tablets and desktops. The former
+  /// 960px cutoff sent portrait tablets into the phone-style bottom sheet even
+  /// though there was enough room for a compact two-column workspace.
+  // Tablet portrait keeps the catalog roomy with a floating basket bar;
+  // landscape tablets and desktops show the catalog and basket side by side.
+  static const double _wideBreakpoint = 900;
 
   @override
   Widget build(BuildContext context) {
@@ -100,9 +105,13 @@ class PosPageBody extends StatelessWidget {
           final wide = constraints.maxWidth >= _wideBreakpoint;
           final showBar = !wide && (!state.isCartEmpty || state.hasHeldOrders);
           final bottomInset = showBar ? 70.0 : 0.0;
-          final cartWidth = (constraints.maxWidth * .3)
-              .clamp(400.0, 480.0)
-              .toDouble();
+          // A tablet's basket needs enough room for customer, table and note
+          // controls to sit together; desktop keeps the catalog roomier.
+          final cartWidth = constraints.maxWidth >= 1700
+              ? (constraints.maxWidth * .34).clamp(560.0, 620.0).toDouble()
+              : constraints.maxWidth >= 900 && constraints.maxWidth < 1100
+              ? 500.0
+              : (constraints.maxWidth * .34).clamp(320.0, 440.0).toDouble();
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -192,24 +201,43 @@ class PosPageBody extends StatelessWidget {
                         : null,
                   ),
                 )
-              : GridView.builder(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.only(bottom: bottomInset),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 300,
-                    mainAxisExtent: 264,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                  ),
-                  itemCount: visible.length,
-                  itemBuilder: (context, index) {
-                    final product = visible[index];
-                    return PosProductCard(
-                      product: product,
-                      inCart: state.quantityOf(product.id),
-                      remaining: state.remainingFor(product),
-                      onTap: () => onAddProduct(product),
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    // On phones, two compact cards use the screen better than
+                    // a single stretched tile. Keep one column only when the
+                    // actual menu area is too narrow for readable controls.
+                    final columns = constraints.maxWidth >= 1080
+                        ? 4
+                        : constraints.maxWidth >= 540
+                        ? 3
+                        : constraints.maxWidth >= 340
+                        ? 2
+                        : 1;
+                    final cardHeight = constraints.maxWidth < 440
+                        ? 236.0
+                        : constraints.maxWidth < 700
+                        ? 250.0
+                        : 264.0;
+                    return GridView.builder(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.only(bottom: bottomInset),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisExtent: cardHeight,
+                        crossAxisSpacing: AppSizes.px12,
+                        mainAxisSpacing: AppSizes.px12,
+                      ),
+                      itemCount: visible.length,
+                      itemBuilder: (context, index) {
+                        final product = visible[index];
+                        return PosProductCard(
+                          product: product,
+                          inCart: state.quantityOf(product.id),
+                          remaining: state.remainingFor(product),
+                          onTap: () => onAddProduct(product),
+                        );
+                      },
                     );
                   },
                 ),
@@ -417,100 +445,111 @@ class _CartBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final summary = state.cartSummary;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
+    return Material(
+      color: AppColor.transparent,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      child: InkWell(
+        key: const Key('pos-cart-bar'),
+        onTap: state.isPlacingOrder ? null : onOpen,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: adminCardBorderColor(theme)),
-        boxShadow: adminIsDark(theme)
-            ? const []
-            : const [
-                BoxShadow(
-                  color: AppColor.inkWashSoft,
-                  blurRadius: 20,
-                  offset: Offset(0, 6),
-                ),
-              ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: adminFlagBackground(
-                theme,
-                AppColor.adminAccent,
-                AppColor.adminAccentSurface,
-              ),
-              shape: BoxShape.circle,
-            ),
-            child: AppIcon(
-              AppIcons.shoppingBag01,
-              size: 18,
-              color: adminFlagForeground(theme, AppColor.adminAccent),
-            ),
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: adminCardBorderColor(theme)),
+            boxShadow: adminIsDark(theme)
+                ? const []
+                : const [
+                    BoxShadow(
+                      color: AppColor.inkWashSoft,
+                      blurRadius: 20,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
           ),
-          const SizedBox(width: AppSizes.px10),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  S.posCartCount(summary.quantity),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: adminHeadingColor(theme),
-                    fontSize: AppFontSizes.size11,
-                    fontWeight: AppFontWeights.bold,
-                    height: AppTextHeights.line1_4,
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: adminFlagBackground(
+                    theme,
+                    AppColor.adminAccent,
+                    AppColor.adminAccentSurface,
                   ),
+                  shape: BoxShape.circle,
                 ),
-                Row(
+                child: AppIcon(
+                  AppIcons.shoppingBag01,
+                  size: 18,
+                  color: adminFlagForeground(theme, AppColor.adminAccent),
+                ),
+              ),
+              const SizedBox(width: AppSizes.px10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(
-                      child: Text(
-                        posAmount(summary.total),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: adminMutedColor(theme),
-                          fontSize: AppFontSizes.size10,
-                          fontWeight: AppFontWeights.semiBold,
-                          height: AppTextHeights.line1_4,
-                        ),
+                    Text(
+                      S.posCartCount(summary.quantity),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: adminHeadingColor(theme),
+                        fontSize: AppFontSizes.size11,
+                        fontWeight: AppFontWeights.bold,
+                        height: AppTextHeights.line1_4,
                       ),
                     ),
-                    const SizedBox(width: AppSizes.px4),
-                    const CurrencyIcon(size: 12),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            posAmount(summary.total),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: adminMutedColor(theme),
+                              fontSize: AppFontSizes.size10,
+                              fontWeight: AppFontWeights.semiBold,
+                              height: AppTextHeights.line1_4,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSizes.px4),
+                        const CurrencyIcon(size: 12),
+                      ],
+                    ),
                   ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSizes.px8),
-          FilledButton(
-            onPressed: state.isPlacingOrder ? null : onOpen,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 38),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
-            ),
-            child: Text(
-              S.posViewCart,
-              style: const TextStyle(
-                fontSize: AppFontSizes.size10_5,
-                fontWeight: AppFontWeights.semiBold,
+              const SizedBox(width: AppSizes.px8),
+              FilledButton(
+                onPressed: state.isPlacingOrder ? null : onOpen,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 38),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                ),
+                child: Text(
+                  S.posViewCart,
+                  style: const TextStyle(
+                    fontSize: AppFontSizes.size10_5,
+                    fontWeight: AppFontWeights.semiBold,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

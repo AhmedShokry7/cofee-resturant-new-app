@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/payment_method_page.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/shared/widgets/primary_bottom_bar.dart';
@@ -20,9 +22,8 @@ class CheckoutBottomBar extends StatelessWidget {
           previous.quoteError != current.quoteError ||
           previous.deliveryBlocked != current.deliveryBlocked ||
           previous.selectedDeliveryZone != current.selectedDeliveryZone,
-      builder: (context, state) => PrimaryBottomBar(
-        text: S.continueToPayment,
-        enabled:
+      builder: (context, state) {
+        final canContinue =
             !state.addressOutOfZone &&
             !state.isResolvingZone &&
             !state.deliveryBlocked &&
@@ -30,10 +31,56 @@ class CheckoutBottomBar extends StatelessWidget {
             state.checkoutQuote != null &&
             state.quoteError == null &&
             (!state.fulfillment.isDelivery ||
-                state.selectedDeliveryZone != null),
-        onPressed: () =>
-            Navigator.of(context).pushNamed(PaymentMethodPage.routeName),
-      ),
+                state.selectedDeliveryZone != null);
+        final canRetryQuote =
+            state.quoteError != null &&
+            !state.quoteLoading &&
+            !state.isResolvingZone &&
+            !state.addressOutOfZone &&
+            !state.deliveryBlocked &&
+            (!state.fulfillment.isDelivery ||
+                state.selectedDeliveryZone != null) &&
+            (context.read<CartCubit>().state.items.isNotEmpty) &&
+            (context.read<CheckoutCubit>().branchId?.trim().isNotEmpty ??
+                false);
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (state.quoteError != null) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.paymentCompactSectionGap,
+                  AppSpacing.sm,
+                  AppSpacing.paymentCompactSectionGap,
+                  0,
+                ),
+                child: Text(
+                  S.checkoutQuoteUnavailable,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
+            PrimaryBottomBar(
+              text: state.quoteError != null ? S.retry : S.continueToPayment,
+              isLoading: state.quoteLoading || state.isResolvingZone,
+              enabled: canContinue || canRetryQuote,
+              onPressed: () {
+                if (state.quoteError != null) {
+                  context.read<CheckoutCubit>().refreshCheckoutQuote(
+                    context.read<CartCubit>().state.items,
+                    forceRetry: true,
+                  );
+                  return;
+                }
+                Navigator.of(context).pushNamed(PaymentMethodPage.routeName);
+              },
+            ),
+          ],
+        );
+      },
     );
   }
 }

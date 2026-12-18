@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -56,6 +56,22 @@ class _FakeAuthRepository implements AuthRepository {
     required String password,
   }) async {
     accepted.add({'token': token, 'email': email, 'password': password});
+    return acceptOutcome ?? InvitationAcceptOutcome.accepted;
+  }
+
+  @override
+  Future<InvitationAcceptOutcome> confirmEmailAndAccept({
+    required String token,
+    required String email,
+    required String password,
+    required String confirmationCode,
+  }) async {
+    accepted.add({
+      'token': token,
+      'email': email,
+      'password': password,
+      'confirmationCode': confirmationCode,
+    });
     return acceptOutcome ?? InvitationAcceptOutcome.accepted;
   }
 }
@@ -173,8 +189,68 @@ void main() {
       await cubit.check(_token);
 
       expect(cubit.state.status, InvitationAcceptStatus.refused);
-      expect(cubit.state.outcome, InvitationAcceptOutcome.failed);
+      expect(cubit.state.outcome, InvitationAcceptOutcome.serviceFailure);
     });
+
+    test(
+      'email confirmation needed waits without accepting, then completes',
+      () async {
+        final repository = _FakeAuthRepository(
+          lookup: const InvitationLookup.found(_preview),
+          acceptOutcome: InvitationAcceptOutcome.emailConfirmationNeeded,
+        );
+        final cubit = InvitationAcceptCubit(repository: repository);
+        addTearDown(cubit.close);
+
+        await cubit.check(_token);
+        expect(
+          await cubit.accept(token: _token, password: 'secret123'),
+          isNull,
+        );
+        expect(cubit.state.status, InvitationAcceptStatus.awaitingConfirmation);
+
+        repository.acceptOutcome = InvitationAcceptOutcome.accepted;
+        final email = await cubit.confirmEmail(
+          token: _token,
+          confirmationCode: '12345678',
+        );
+        expect(email, _invitedEmail);
+        expect(cubit.state.status, InvitationAcceptStatus.accepted);
+        expect(repository.accepted.last, {
+          'token': _token,
+          'email': _invitedEmail,
+          'password': 'secret123',
+          'confirmationCode': '12345678',
+        });
+      },
+    );
+
+    test(
+      'an invalid confirmation code is named, never a generic failure',
+      () async {
+        final repository = _FakeAuthRepository(
+          lookup: const InvitationLookup.found(_preview),
+          acceptOutcome: InvitationAcceptOutcome.emailConfirmationNeeded,
+        );
+        final cubit = InvitationAcceptCubit(repository: repository);
+        addTearDown(cubit.close);
+
+        await cubit.check(_token);
+        await cubit.accept(token: _token, password: 'secret123');
+        repository.acceptOutcome =
+            InvitationAcceptOutcome.emailConfirmationCodeInvalid;
+        expect(
+          await cubit.confirmEmail(token: _token, confirmationCode: '00000000'),
+          isNull,
+        );
+        // خطأ OTP مؤقت: يبقى المستخدم في خطوة التأكيد ليجرب الرمز الصحيح.
+        expect(cubit.state.status, InvitationAcceptStatus.awaitingConfirmation);
+        expect(
+          cubit.state.outcome,
+          InvitationAcceptOutcome.emailConfirmationCodeInvalid,
+        );
+      },
+    );
   });
 
   group('the repository', () {
@@ -245,7 +321,7 @@ void main() {
         'accepted': InvitationAcceptOutcome.alreadyAccepted,
         'cancelled': InvitationAcceptOutcome.cancelled,
         'expired': InvitationAcceptOutcome.expired,
-        'anything else': InvitationAcceptOutcome.failed,
+        'anything else': InvitationAcceptOutcome.serviceFailure,
       };
       for (final entry in reasons.entries) {
         final answer = await SupabaseAuthRepository(
@@ -275,7 +351,7 @@ void main() {
         ),
       ).lookupInvitation(_token);
 
-      expect(answer.outcome, InvitationAcceptOutcome.failed);
+      expect(answer.outcome, InvitationAcceptOutcome.serviceFailure);
     });
 
     test('a code that is not a uuid never opens an account', () async {
@@ -379,5 +455,13 @@ class _ThrowingRepository implements AuthRepository {
     required String token,
     required String email,
     required String password,
+  }) async => InvitationAcceptOutcome.failed;
+
+  @override
+  Future<InvitationAcceptOutcome> confirmEmailAndAccept({
+    required String token,
+    required String email,
+    required String password,
+    required String confirmationCode,
   }) async => InvitationAcceptOutcome.failed;
 }

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/features/catalog/presentation/manager/admin_product_cubit.dart';
 import 'package:admin_app/features/catalog/presentation/manager/admin_product_excel_controller.dart';
@@ -50,6 +50,15 @@ class _ProductPageState extends State<ProductPage> {
     _cubit = widget.cubit ?? AdminProductCubit();
     if (_ownsCubit) _cubit.load();
     _excel = ProductExcelController(cubit: _cubit, onProgress: _onProgress);
+    widget.searchController.bind(_onSearch);
+  }
+
+  /// The shell keeps this page alive: when it is shown again it
+  /// receives a fresh widget, so it rebinds the search of the shell
+  /// here instead of on a remount that would refetch everything.
+  @override
+  void didUpdateWidget(ProductPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
     widget.searchController.bind(_onSearch);
   }
 

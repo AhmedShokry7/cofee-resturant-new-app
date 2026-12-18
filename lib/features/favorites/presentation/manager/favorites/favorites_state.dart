@@ -16,12 +16,15 @@ class FavoritesState {
   final Map<String, ProductModel> products;
 
   final bool isLoading;
-  final String? error;
+  final AppCopy? error;
+
+  /// [error] as the sentence the customer reads, in their current language.
+  String? get errorCopy => error?.copy;
 
   List<ProductModel> get favoriteProducts => [
-        for (final id in ids)
-          if (products[id] != null) products[id]!,
-      ];
+    for (final id in ids)
+      if (products[id] != null) products[id]!,
+  ];
 
   bool get isEmpty => !isLoading && favoriteProducts.isEmpty;
 
@@ -29,13 +32,12 @@ class FavoritesState {
     Set<String>? ids,
     Map<String, ProductModel>? products,
     bool? isLoading,
-    String? error,
+    AppCopy? error,
     bool clearError = false,
-  }) =>
-      FavoritesState(
-        ids: ids ?? this.ids,
-        products: products ?? this.products,
-        isLoading: isLoading ?? this.isLoading,
-        error: clearError ? null : (error ?? this.error),
-      );
+  }) => FavoritesState(
+    ids: ids ?? this.ids,
+    products: products ?? this.products,
+    isLoading: isLoading ?? this.isLoading,
+    error: clearError ? null : (error ?? this.error),
+  );
 }

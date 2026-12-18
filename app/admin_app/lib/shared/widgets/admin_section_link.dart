@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/navigation/admin_navigator.dart';
@@ -28,7 +28,10 @@ class AdminSectionLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final select = AdminNavigator.maybeOf(context);
-    if (select == null) return const SizedBox.shrink();
+    if (select == null ||
+        AdminNavigator.maybeCanSelect(context, destinationId) == false) {
+      return const SizedBox.shrink();
+    }
     final theme = Theme.of(context);
     return TextButton(
       key: Key('admin-section-link-$destinationId'),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -383,6 +383,28 @@ void main() {
 
       expect(repository.viewedBatches, <List<String>>[
         <String>['t1', 't2'],
+      ]);
+    });
+
+    test('a hidden board stamps nothing until it is shown', () async {
+      final repository = _FakeKitchenRepository()
+        ..tickets = <AdminKitchenTicket>[
+          _ticket('t1', KitchenTicketStatus.queued),
+        ];
+      final cubit = AdminKitchenCubit(
+        repository: repository,
+        realtimeFeed: _SilentKitchenFeed(),
+      );
+      addTearDown(cubit.close);
+
+      cubit.setShown(false);
+      await cubit.load();
+      await cubit.refreshLive();
+      expect(repository.viewedBatches, isEmpty);
+
+      cubit.setShown(true);
+      expect(repository.viewedBatches, <List<String>>[
+        <String>['t1'],
       ]);
     });
 

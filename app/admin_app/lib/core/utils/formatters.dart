@@ -9,10 +9,17 @@ String formatAmount(num value) {
   final parts = fixed.split('.');
   final whole = _groupDigits(parts.first);
   final fraction = parts.length > 1 ? parts[1] : '00';
-  return '$whole.$fraction';
+  return localizeDigits('$whole.$fraction');
 }
 
-String formatCount(int value) => _groupDigits('$value');
+String formatCount(int value) => localizeDigits(_groupDigits('$value'));
+
+/// زيادة أو خصم يُعرض فوق سعر أساس.
+///
+/// الصفر بلا علامة: حجم لا يضيف شيئًا فوق الأساس ليس «مجانًا +٠».
+String formatDelta(num value) => value == 0
+    ? formatAmount(0)
+    : '${value > 0 ? '+' : '-'}${formatAmount(value.abs())}';
 
 /// Percentage points written with the numerals of the active language, so
 /// `4.8` reads `٤٫٨٪` in Arabic. A value within a hair of a whole number
@@ -30,7 +37,7 @@ String formatDateTime(DateTime? value) {
   final local = value.toLocal();
   final date = '${local.year}-${_two(local.month)}-${_two(local.day)}';
   final time = '${_two(local.hour)}:${_two(local.minute)}';
-  return '$date $time';
+  return localizeDigits('$date $time');
 }
 
 String _groupDigits(String digits) {

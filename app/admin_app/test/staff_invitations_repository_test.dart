@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -18,6 +22,26 @@ void main() {
 
   const token = '3f6a2b1e-8c4d-4e5f-9a0b-1c2d3e4f5a6b';
 
+  ({AdminStaffRepository repository, List<http.Request> requests}) edgeRepo({
+    Object? response,
+    int status = 200,
+  }) {
+    final requests = <http.Request>[];
+    final client = SupabaseClient(
+      'https://test-project.supabase.co',
+      'test-publishable-key',
+      httpClient: MockClient((request) async {
+        requests.add(request);
+        return http.Response(
+          jsonEncode(response),
+          status,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    return (repository: AdminStaffRepository(client), requests: requests);
+  }
+
   StaffRepository repository({
     Map<String, Object?> responses = const <String, Object?>{},
     Map<String, Object> errors = const <String, Object>{},
@@ -26,30 +50,38 @@ void main() {
   );
 
   test('a created invitation sends the four named params', () async {
-    final client = StubSupabaseFunctions(
-      responses: <String, Object?>{
-        'admin_invite_staff': <String, dynamic>{
-          'ok': true,
+    final rig = edgeRepo(
+      response: <String, dynamic>{
+        'ok': true,
+        'invitation': <String, dynamic>{
           'invitation_id': 'inv-1',
           'token': token,
           'email': 'chef@example.com',
         },
+        'email_sent': true,
+        'acceptance_url': 'https://admin.example.test/admin/?invite=$token',
       },
     );
 
-    final result = await AdminStaffRepository(client).inviteStaff(
+    final result = await rig.repository.inviteStaff(
       email: 'chef@example.com',
       fullName: 'Chef One',
       roleCode: 'manager',
     );
 
-    expect(client.params['admin_invite_staff'], <String, dynamic>{
-      'p_email': 'chef@example.com',
-      'p_full_name': 'Chef One',
-      'p_role_code': 'manager',
-      // فراغ يعني «دعوة بلا فرع»: الدالة نفسها تقرر من يجوز له ذلك.
-      'p_branch_id': null,
-    });
+    expect(rig.requests, hasLength(1));
+    expect(rig.requests.single.method, 'POST');
+    expect(
+      rig.requests.single.url.path,
+      '/functions/v1/send-email/send-invitation',
+    );
+    final body = jsonDecode(rig.requests.single.body) as Map<String, dynamic>;
+    expect(body['email'], 'chef@example.com');
+    expect(body['full_name'], 'Chef One');
+    expect(body['role_code'], 'manager');
+    // فراغ يعني دعوة بلا فرع؛ القرار النهائي يظل لدى الدالة المحمية.
+    expect(body['branch_id'], isNull);
+    expect(body['application_url'], isA<String>());
     expect(result.isSuccess, isTrue);
     expect(result.invitationId, 'inv-1');
     expect(result.code, token);
@@ -57,26 +89,28 @@ void main() {
   });
 
   test('the code arrives from the write, not from a second read', () async {
-    final client = StubSupabaseFunctions(
-      responses: <String, Object?>{
-        'admin_invite_staff': <String, dynamic>{
-          'ok': true,
+    final rig = edgeRepo(
+      response: <String, dynamic>{
+        'ok': true,
+        'invitation': <String, dynamic>{
           'invitation_id': 'inv-1',
           'token': token,
           'email': 'chef@example.com',
         },
+        'email_sent': true,
       },
     );
 
-    await AdminStaffRepository(client).inviteStaff(
+    await rig.repository.inviteStaff(
       email: 'chef@example.com',
       fullName: 'Chef One',
       roleCode: 'manager',
       branchId: 'branch-1',
     );
 
-    expect(client.events, ['rpc:admin_invite_staff']);
-    expect(client.params['admin_invite_staff']!['p_branch_id'], 'branch-1');
+    expect(rig.requests, hasLength(1));
+    final body = jsonDecode(rig.requests.single.body) as Map<String, dynamic>;
+    expect(body['branch_id'], 'branch-1');
   });
 
   test(
@@ -97,15 +131,13 @@ void main() {
       };
       for (final entry in cases.entries) {
         final result =
-            await repository(
-              responses: {
-                'admin_invite_staff': {'ok': false, 'reason': entry.key},
-              },
-            ).inviteStaff(
-              email: 'a@example.com',
-              fullName: 'A',
-              roleCode: 'cashier',
-            );
+            await edgeRepo(response: {'ok': false, 'reason': entry.key})
+                .repository
+                .inviteStaff(
+                  email: 'a@example.com',
+                  fullName: 'A',
+                  roleCode: 'cashier',
+                );
         expect(result.outcome, entry.value, reason: entry.key);
         expect(result.isSuccess, isFalse, reason: entry.key);
       }
@@ -113,15 +145,18 @@ void main() {
   );
 
   test('a duplicate invitation keeps the row the screen can reopen', () async {
-    final result = await repository(
-      responses: <String, Object?>{
-        'admin_invite_staff': <String, dynamic>{
-          'ok': false,
-          'reason': 'already_invited',
-          'invitation_id': 'inv-9',
-        },
-      },
-    ).inviteStaff(email: 'a@example.com', fullName: 'A', roleCode: 'cashier');
+    final result =
+        await edgeRepo(
+          response: <String, dynamic>{
+            'ok': false,
+            'reason': 'already_invited',
+            'invitation_id': 'inv-9',
+          },
+        ).repository.inviteStaff(
+          email: 'a@example.com',
+          fullName: 'A',
+          roleCode: 'cashier',
+        );
 
     expect(result.outcome, StaffInviteOutcome.alreadyInvited);
     expect(result.invitationId, 'inv-9');
@@ -131,12 +166,14 @@ void main() {
     'the privilege wall is a denial and any other fault is a failure',
     () async {
       expect(
-        (await repository(errors: {'admin_invite_staff': _denied()})
-                .inviteStaff(
-                  email: 'a@example.com',
-                  fullName: 'A',
-                  roleCode: 'cashier',
-                ))
+        (await edgeRepo(
+              response: {'reason': 'permission_denied'},
+              status: 403,
+            ).repository.inviteStaff(
+              email: 'a@example.com',
+              fullName: 'A',
+              roleCode: 'cashier',
+            ))
             .outcome,
         StaffInviteOutcome.permissionDenied,
       );
@@ -152,12 +189,14 @@ void main() {
         StaffInviteOutcome.failed,
       );
       expect(
-        (await repository(errors: {'admin_invite_staff': Exception('offline')})
-                .inviteStaff(
-                  email: 'a@example.com',
-                  fullName: 'A',
-                  roleCode: 'cashier',
-                ))
+        (await edgeRepo(
+              response: {'reason': 'failed'},
+              status: 500,
+            ).repository.inviteStaff(
+              email: 'a@example.com',
+              fullName: 'A',
+              roleCode: 'cashier',
+            ))
             .outcome,
         StaffInviteOutcome.failed,
       );

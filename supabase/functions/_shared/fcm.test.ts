@@ -1,23 +1,27 @@
 // supabase/functions/_shared/fcm.test.ts
 //
-// The FCM client is the part that talks to Google, so it is checked against
-// Google itself: a signature that is built wrong is answered with a clear
-// error, and a request that never arrives is an error of the network.
-import { assertEquals, assertNotEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+// The FCM client talks to Google, but its request contracts are checked with
+// an in-process fetch stub so tests never send generated credentials outside.
+import {
+  assertEquals,
+  assertNotEquals,
+} from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
   createAccessToken,
+  type FcmMessage,
   importPrivateKey,
   parseServiceAccount,
   resetAccessTokenCache,
   sendToToken,
-  type FcmMessage,
 } from "./fcm.ts";
 
 /// A PEM private key, the way Google writes it.
 function toPem(pkcs8: ArrayBuffer): string {
   const base64 = btoa(String.fromCharCode(...new Uint8Array(pkcs8)));
   const lines = base64.match(/.{1,64}/g) ?? [];
-  return `-----BEGIN PRIVATE KEY-----\n${lines.join("\n")}\n-----END PRIVATE KEY-----`;
+  return `-----BEGIN PRIVATE KEY-----\n${
+    lines.join("\n")
+  }\n-----END PRIVATE KEY-----`;
 }
 
 /// A signing key of the shape Google hands out.
@@ -41,8 +45,9 @@ async function withFetchStub<T>(
   body: () => Promise<T>,
 ): Promise<T> {
   const original = globalThis.fetch;
-  globalThis.fetch = ((input: unknown, init?: unknown) =>
-    Promise.resolve(handler(input, init))) as typeof fetch;
+  globalThis.fetch =
+    ((input: unknown, init?: unknown) =>
+      Promise.resolve(handler(input, init))) as typeof fetch;
   try {
     return await body();
   } finally {
@@ -73,7 +78,8 @@ Deno.test("a service account is read out of the secret", () => {
       type: "service_account",
       project_id: "project",
       client_email: "sa@project.iam.gserviceaccount.com",
-      private_key: "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----",
+      private_key:
+        "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----",
     }),
   );
   assertEquals(parsed?.project_id, "project");
@@ -103,7 +109,7 @@ Deno.test("a private key in PEM is imported for signing", async () => {
   assertEquals(key.usages.includes("sign"), true);
 });
 
-Deno.test("the request for an access token reaches Google", async () => {
+Deno.test("the access-token exchange signs and posts a Google JWT assertion", async () => {
   const pair = await crypto.subtle.generateKey(
     {
       name: "RSASSA-PKCS1-v1_5",
@@ -116,54 +122,133 @@ Deno.test("the request for an access token reaches Google", async () => {
   );
   const pem = toPem(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
 
-  let error: string | null = null;
-  try {
-    await createAccessToken({
-      project_id: "new-coffee-4d196",
-      client_email: "not-a-real-account@new-coffee-4d196.iam.gserviceaccount.com",
-      private_key: pem,
+  const captured: { url?: URL; init?: RequestInit } = {};
+  const error = await withFetchStub((input, init) => {
+    captured.url = new URL(String(input));
+    captured.init = init as RequestInit;
+    return new Response(JSON.stringify({ error: "invalid_grant" }), {
+      status: 400,
     });
-  } catch (thrown) {
-    error = thrown instanceof Error ? thrown.message : String(thrown);
-  }
+  }, async () => {
+    try {
+      await createAccessToken({
+        project_id: "new-coffee-4d196",
+        client_email:
+          "not-a-real-account@new-coffee-4d196.iam.gserviceaccount.com",
+        private_key: pem,
+      });
+      return null;
+    } catch (thrown) {
+      return thrown instanceof Error ? thrown.message : String(thrown);
+    }
+  });
 
-  // The key is a real signature, so Google answers about the account and not
-  // about the format of the request. Any other answer would mean that the
-  // signature or the body of the request is wrong.
-  assertNotEquals(error, null);
+  assertEquals(captured.url?.href, "https://oauth2.googleapis.com/token");
+  assertEquals(captured.init?.method, "POST");
+  const body = new URLSearchParams(String(captured.init?.body ?? ""));
   assertEquals(
-    /token endpoint/i.test(error ?? ""),
-    true,
-    `unexpected answer from Google: ${error}`,
+    body.get("grant_type"),
+    "urn:ietf:params:oauth:grant-type:jwt-bearer",
   );
+  const assertion = body.get("assertion");
+  assertNotEquals(assertion, null);
+  const [encodedHeader, encodedClaims, encodedSignature] = assertion!.split(
+    ".",
+  );
+  const decodeSegment = (segment: string): ArrayBuffer => {
+    const standard = segment.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = standard.padEnd(
+      standard.length + ((4 - standard.length % 4) % 4),
+      "=",
+    );
+    const bytes = Uint8Array.from(
+      atob(padded),
+      (character) => character.charCodeAt(0),
+    );
+    return new Uint8Array(bytes).buffer;
+  };
+  const decodeJson = (segment: string) =>
+    JSON.parse(new TextDecoder().decode(decodeSegment(segment)));
+  assertEquals(decodeJson(encodedHeader).alg, "RS256");
+  assertEquals(
+    decodeJson(encodedClaims).aud,
+    "https://oauth2.googleapis.com/token",
+  );
+  assertEquals(
+    decodeJson(encodedClaims).iss,
+    "not-a-real-account@new-coffee-4d196.iam.gserviceaccount.com",
+  );
+  assertEquals(
+    await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      pair.publicKey,
+      decodeSegment(encodedSignature),
+      new TextEncoder().encode(`${encodedHeader}.${encodedClaims}`),
+    ),
+    true,
+  );
+
+  assertNotEquals(error, null);
+  assertEquals(error, "service_account_token_exchange_failed_400");
 });
 
 Deno.test("a dead token is recognised as such", async () => {
-  const result = await sendToToken(
-    "not-a-real-access-token",
-    "new-coffee-4d196",
-    "not-a-real-token",
-    { title: "t", body: "b", data: {} },
-  );
+  const result = await withFetchStub(() =>
+    new Response(
+      JSON.stringify({
+        error: { message: "UNREGISTERED SENTINEL_PRIVATE_PROVIDER_BODY" },
+      }),
+      { status: 404 },
+    ), () =>
+    sendToToken(
+      "not-a-real-access-token",
+      "new-coffee-4d196",
+      "not-a-real-token",
+      { title: "t", body: "b", data: {} },
+    ));
   assertEquals(result.ok, false);
-  assertEquals(result.error !== undefined, true);
+  assertEquals(result.error, "fcm_provider_rejected_404");
+  assertEquals(result.invalidToken, true);
+  assertEquals(result.error?.includes("SENTINEL_PRIVATE_PROVIDER_BODY"), false);
+});
+
+Deno.test("FCM transport failures return a stable safe category", async () => {
+  const result = await withFetchStub(() => {
+    throw new Error("SENTINEL_PRIVATE_TRANSPORT_DETAIL");
+  }, () => sendToToken("token", "project", "device-token", messageWith()));
+  assertEquals(result.ok, false);
+  assertEquals(result.error, "fcm_transport_failure");
 });
 
 Deno.test("the FCM request carries the picture in both places", async () => {
   const image =
     "https://project.supabase.co/storage/v1/object/public/product-images/products/notifications/a.jpg";
   let sentBody: any = null;
-  await withFetchStub((_input, init) => {
-    sentBody = bodyOf(init);
-    return new Response(JSON.stringify({ name: "projects/p/messages/1" }), {
-      status: 200,
-    });
-  }, () => sendToToken("token", "project", "device-token", messageWith({ imageUrl: image })));
+  await withFetchStub(
+    (_input, init) => {
+      sentBody = bodyOf(init);
+      return new Response(JSON.stringify({ name: "projects/p/messages/1" }), {
+        status: 200,
+      });
+    },
+    () =>
+      sendToToken(
+        "token",
+        "project",
+        "device-token",
+        messageWith({ imageUrl: image }),
+      ),
+  );
 
   assertEquals(sentBody.message.notification.image, image);
   assertEquals(sentBody.message.android.notification.image, image);
+  assertEquals(sentBody.message.apns.fcm_options.image, image);
+  assertEquals(sentBody.message.apns.payload.aps["mutable-content"], 1);
   assertEquals(sentBody.message.notification.title, "ترويج");
-  assertEquals(sentBody.message.android.notification.channel_id, "default_notification_channel");
+  assertEquals(
+    sentBody.message.android.notification.channel_id,
+    "default_notification_channel",
+  );
 });
 
 Deno.test("a text message asks FCM for no picture at all", async () => {
@@ -177,16 +262,26 @@ Deno.test("a text message asks FCM for no picture at all", async () => {
 
   assertEquals("image" in sentBody.message.notification, false);
   assertEquals("image" in sentBody.message.android.notification, false);
+  assertEquals("apns" in sentBody.message, false);
 });
 
 Deno.test("a blank picture is dropped before it reaches FCM", async () => {
   let sentBody: any = null;
-  await withFetchStub((_input, init) => {
-    sentBody = bodyOf(init);
-    return new Response(JSON.stringify({ name: "projects/p/messages/3" }), {
-      status: 200,
-    });
-  }, () => sendToToken("token", "project", "device-token", messageWith({ imageUrl: "   " })));
+  await withFetchStub(
+    (_input, init) => {
+      sentBody = bodyOf(init);
+      return new Response(JSON.stringify({ name: "projects/p/messages/3" }), {
+        status: 200,
+      });
+    },
+    () =>
+      sendToToken(
+        "token",
+        "project",
+        "device-token",
+        messageWith({ imageUrl: "   " }),
+      ),
+  );
 
   assertEquals("image" in sentBody.message.notification, false);
 });
@@ -235,7 +330,10 @@ Deno.test("a token close to its expiry is fetched again", async () => {
   await withFetchStub(() => {
     tokenRequests += 1;
     return new Response(
-      JSON.stringify({ access_token: `access-${tokenRequests}`, expires_in: 3600 }),
+      JSON.stringify({
+        access_token: `access-${tokenRequests}`,
+        expires_in: 3600,
+      }),
       { status: 200 },
     );
   }, async () => {

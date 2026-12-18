@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -6,6 +6,7 @@ import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/staff/data/models/admin_staff.dart';
 import 'package:admin_app/features/staff/presentation/models/staff_filter.dart';
 import 'package:admin_app/features/staff/presentation/widgets/staff_page_body.dart';
+import 'package:admin_app/features/hr/presentation/strings/hr_employee_strings.dart';
 
 AdminStaffMember _member(int index) => AdminStaffMember(
   id: 's$index',
@@ -41,9 +42,15 @@ Future<void> _pumpPage(
   WidgetTester tester, {
   required List<AdminStaffMember> staff,
   String search = '',
+  int? total,
+  StaffFilter filter = StaffFilter.all,
+  ValueChanged<StaffFilter>? onFilterChanged,
   bool canManage = false,
   ValueChanged<AdminStaffMember>? onManage,
   ValueChanged<AdminStaffMember>? onEdit,
+  ValueChanged<AdminStaffMember>? onRemove,
+  bool canReadEmployeeFiles = false,
+  ValueChanged<AdminStaffMember>? onEmployeeFile,
   VoidCallback? onInvite,
   VoidCallback? onShowInvitations,
   TextDirection direction = TextDirection.ltr,
@@ -57,9 +64,15 @@ Future<void> _pumpPage(
             staff: staff,
             search: search,
             onSearchChanged: (_) {},
+            total: total ?? staff.length,
+            filter: filter,
+            onFilterChanged: onFilterChanged,
             canManagePermissions: canManage,
             onManage: onManage ?? (_) {},
             onEdit: onEdit ?? (_) {},
+            onRemove: onRemove ?? (_) {},
+            canReadEmployeeFiles: canReadEmployeeFiles,
+            onEmployeeFile: onEmployeeFile,
             onInvite: onInvite ?? () {},
             onShowInvitations: onShowInvitations ?? () {},
           ),
@@ -101,19 +114,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('employee file action appears only with HR read permission', (
+    tester,
+  ) async {
+    _setViewport(tester, 1280, 800);
+    await _pumpPage(tester, staff: [_member(1)]);
+    expect(find.byTooltip(HrEmployeeStrings.fileAction), findsNothing);
+
+    AdminStaffMember? selected;
+    await _pumpPage(
+      tester,
+      staff: [_member(1)],
+      canReadEmployeeFiles: true,
+      onEmployeeFile: (member) => selected = member,
+    );
+    final action = find.byTooltip(HrEmployeeStrings.fileAction);
+    expect(action, findsOneWidget);
+    await tester.tap(action);
+    expect(selected?.id, 's1');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the status filter keeps the active members', (tester) async {
     _setViewport(tester, 1280, 800);
     await _pumpPage(
       tester,
       staff: [for (var index = 1; index <= 4; index++) _member(index)],
+      onFilterChanged: (_) {},
+      filter: StaffFilter.active,
     );
-
-    await tester.tap(find.byTooltip(S.staffFilter));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.widgetWithText(PopupMenuItem<StaffFilter>, S.staffFilterActive),
-    );
-    await tester.pumpAndSettle();
 
     expect(find.text('Staff 1'), findsOneWidget);
     expect(find.text('Staff 2'), findsNothing);

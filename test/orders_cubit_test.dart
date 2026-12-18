@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_coffee/core/constant/app_images.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
@@ -24,16 +25,10 @@ class _FakeOrdersRepository implements OrdersRepository {
   }) async {
     listCalls++;
     lastStatus = status;
-    if (fail) throw StateError('Could not load orders');
+    if (fail) throw StateError('socket hung up');
     if (status == null) return _orders;
     return _orders.where((line) => line.status == status).toList();
   }
-
-  @override
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  }) => throw UnimplementedError();
 
   @override
   Future<PlacedOrder> placeOrder({
@@ -110,40 +105,43 @@ void main() {
       expect(cubit.state.isEmpty, isFalse);
     });
 
-    test('lines of one order group into a single card with real totals', () async {
-      final repository = _FakeOrdersRepository(
-        orders: [
-          _line(
-            id: 'l1',
-            orderId: 'o1',
-            orderNumber: 'ORD-1',
-            status: OrderStatus.active,
-            quantity: 2,
-            unitPrice: 25,
-            grandTotal: 56,
-          ),
-          _line(
-            id: 'l2',
-            orderId: 'o1',
-            orderNumber: 'ORD-1',
-            status: OrderStatus.active,
-            quantity: 1,
-            unitPrice: 10,
-            grandTotal: 56,
-          ),
-        ],
-      );
-      final cubit = OrdersCubit(repository: repository);
-      addTearDown(cubit.close);
+    test(
+      'lines of one order group into a single card with real totals',
+      () async {
+        final repository = _FakeOrdersRepository(
+          orders: [
+            _line(
+              id: 'l1',
+              orderId: 'o1',
+              orderNumber: 'ORD-1',
+              status: OrderStatus.active,
+              quantity: 2,
+              unitPrice: 25,
+              grandTotal: 56,
+            ),
+            _line(
+              id: 'l2',
+              orderId: 'o1',
+              orderNumber: 'ORD-1',
+              status: OrderStatus.active,
+              quantity: 1,
+              unitPrice: 10,
+              grandTotal: 56,
+            ),
+          ],
+        );
+        final cubit = OrdersCubit(repository: repository);
+        addTearDown(cubit.close);
 
-      await cubit.stream.firstWhere((state) => !state.isLoading);
+        await cubit.stream.firstWhere((state) => !state.isLoading);
 
-      final groups = cubit.state.grouped;
-      expect(groups, hasLength(1));
-      expect(groups.single.itemCount, 3);
-      expect(groups.single.displayNumber, 'ORD-1');
-      expect(groups.single.grandTotal, 56);
-    });
+        final groups = cubit.state.grouped;
+        expect(groups, hasLength(1));
+        expect(groups.single.itemCount, 3);
+        expect(groups.single.displayNumber, 'ORD-1');
+        expect(groups.single.grandTotal, 56);
+      },
+    );
 
     test('an empty history is an empty state, not an error', () async {
       final cubit = OrdersCubit(repository: _FakeOrdersRepository());
@@ -156,28 +154,30 @@ void main() {
     });
 
     test('a repository failure surfaces an error state', () async {
-      final cubit = OrdersCubit(
-        repository: _FakeOrdersRepository(fail: true),
-      );
+      final cubit = OrdersCubit(repository: _FakeOrdersRepository(fail: true));
       addTearDown(cubit.close);
 
       await cubit.stream.firstWhere((state) => state.error != null);
 
-      expect(cubit.state.error, contains('Could not load orders'));
+      // The customer sees a localized message, never the exception's text.
+      expect(cubit.state.errorCopy, S.couldNotLoadOrders);
       expect(cubit.state.orders, isEmpty);
     });
 
-    test('a signed-out repository reports signedOut instead of error', () async {
-      final repository = _SignedOutRepository();
-      final cubit = OrdersCubit(repository: repository);
-      addTearDown(cubit.close);
+    test(
+      'a signed-out repository reports signedOut instead of error',
+      () async {
+        final repository = _SignedOutRepository();
+        final cubit = OrdersCubit(repository: repository);
+        addTearDown(cubit.close);
 
-      await cubit.stream.firstWhere((state) => state.signedOut);
+        await cubit.stream.firstWhere((state) => state.signedOut);
 
-      expect(cubit.state.signedOut, isTrue);
-      expect(cubit.state.orders, isEmpty);
-      expect(cubit.state.error, isNull);
-    });
+        expect(cubit.state.signedOut, isTrue);
+        expect(cubit.state.orders, isEmpty);
+        expect(cubit.state.error, isNull);
+      },
+    );
 
     test('switching tabs re-queries with the new status', () async {
       final repository = _FakeOrdersRepository(
@@ -223,12 +223,6 @@ class _SignedOutRepository implements OrdersRepository {
     OrderStatus? status,
     int limit = 100,
   }) async => throw const OrderSignInRequiredException();
-
-  @override
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  }) => throw UnimplementedError();
 
   @override
   Future<PlacedOrder> placeOrder({

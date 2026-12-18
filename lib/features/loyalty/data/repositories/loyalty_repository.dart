@@ -1,33 +1,45 @@
 import 'dart:convert';
 
+import 'package:new_coffee/core/constant/app_constant.dart';
 import 'package:new_coffee/core/data/db_values.dart';
 import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/loyalty/data/model/loyalty_transaction.dart';
+import 'package:new_coffee/features/loyalty/data/model/loyalty_tier_threshold.dart';
 import 'package:new_coffee/features/loyalty/data/model/reward_model.dart';
 import 'package:new_coffee/features/menu/data/repositories/batch_product_repository.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Earn rules in the order `place_order()` picks them: active rules not past
+/// `valid_to`, newest `valid_from` first. The first entry earns the points.
+List<LoyaltyRule> _earnRulesFrom(List<Map<String, dynamic>> rows) {
+  final now = DateTime.now();
+  final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+  final rules = [for (final row in rows) LoyaltyRule.fromDatabase(row)]
+      .where((rule) => rule.isEffectiveAt(now))
+      .toList();
+  rules.sort((a, b) => (b.validFrom ?? epoch).compareTo(a.validFrom ?? epoch));
+  return rules;
+}
 
 /// Public loyalty catalogue: earn rules, redeemable rewards and currency.
 class LoyaltyCatalog {
   const LoyaltyCatalog({
     this.rules = const [],
     this.rewards = const [],
-    this.currencyCode = 'SAR',
+    this.tiers = const [],
+    this.currencyCode = AppConstant.defaultCurrencyCode,
   });
 
   final List<LoyaltyRule> rules;
   final List<RewardModel> rewards;
+  final List<LoyaltyTierThreshold> tiers;
   final String currencyCode;
 
   /// Active rule with the latest validity wins, matching `place_order()`.
-  LoyaltyRule? get activeRule {
-    for (final rule in rules) {
-      if (rule.isActive) return rule;
-    }
-    return null;
-  }
+  /// `rules` is already filtered and ordered that way.
+  LoyaltyRule? get activeRule => rules.isEmpty ? null : rules.first;
 }
 
 /// Server-owned wallet. Null means guest/offline mode, not zero points.
@@ -37,12 +49,14 @@ class LoyaltyWallet {
     this.lifetimePoints = 0,
     this.tier = 'bronze',
     this.transactions = const [],
+    this.hasMoreTransactions = false,
   });
 
   final int balance;
   final int lifetimePoints;
   final String tier;
   final List<LoyaltyTransaction> transactions;
+  final bool hasMoreTransactions;
 }
 
 /// Reads loyalty reference data and, when signed in, the customer's ledger.
@@ -62,7 +76,16 @@ abstract class LoyaltyRepository {
   Future<int> redeemReward({required String rewardId, String? branchId});
 }
 
-class LoyaltyRepositoryImpl implements LoyaltyRepository {
+/// Optional paged history reader for account wallets.
+abstract interface class LoyaltyTransactionHistoryRepository {
+  Future<List<LoyaltyTransaction>> loadTransactions({
+    required int offset,
+    int limit = 50,
+  });
+}
+
+class LoyaltyRepositoryImpl
+    implements LoyaltyRepository, LoyaltyTransactionHistoryRepository {
   const LoyaltyRepositoryImpl({required this._catalog, SupabaseClient? client})
     : _clientOverride = client;
 
@@ -92,10 +115,12 @@ class LoyaltyRepositoryImpl implements LoyaltyRepository {
           .eq('is_active', true)
           .order('points_cost', ascending: true),
       client.from('brand').select('currency_code').limit(1),
+      client.from('loyalty_tier_thresholds').select().order('sort_order'),
     ]);
     final ruleRows = (results[0] as List).cast<Map<String, dynamic>>();
     final rewardRows = (results[1] as List).cast<Map<String, dynamic>>();
     final brandRows = (results[2] as List).cast<Map<String, dynamic>>();
+    final tierRows = (results[3] as List).cast<Map<String, dynamic>>();
 
     final productIds = rewardRows
         .where(
@@ -123,11 +148,17 @@ class LoyaltyRepositoryImpl implements LoyaltyRepository {
     }
 
     return LoyaltyCatalog(
-      rules: [for (final row in ruleRows) LoyaltyRule.fromDatabase(row)],
+      rules: _earnRulesFrom(ruleRows),
       rewards: rewards,
+      tiers: [
+        for (final row in tierRows) LoyaltyTierThreshold.fromDatabase(row),
+      ],
       currencyCode: brandRows.isEmpty
-          ? 'SAR'
-          : Db.text(brandRows.first['currency_code'], 'SAR'),
+          ? AppConstant.defaultCurrencyCode
+          : Db.text(
+              brandRows.first['currency_code'],
+              AppConstant.defaultCurrencyCode,
+            ),
     );
   }
 
@@ -144,19 +175,45 @@ class LoyaltyRepositoryImpl implements LoyaltyRepository {
           .select('id, points, reason, note, balance_after, created_at')
           .eq('user_id', user.id)
           .order('created_at', ascending: false)
-          .limit(50),
+          .limit(51),
     ]);
     final account = results[0] as Map<String, dynamic>?;
-    final transactionRows = (results[1] as List).cast<Map<String, dynamic>>();
+    final allTransactionRows = (results[1] as List)
+        .cast<Map<String, dynamic>>();
+    final hasMoreTransactions = allTransactionRows.length > 50;
+    final transactionRows = allTransactionRows.take(50);
 
     return LoyaltyWallet(
       balance: Db.asInt(account?['points_balance']),
       lifetimePoints: Db.asInt(account?['lifetime_points']),
       tier: Db.text(account?['tier'], 'bronze'),
+      hasMoreTransactions: hasMoreTransactions,
       transactions: [
         for (final row in transactionRows) LoyaltyTransaction.fromDatabase(row),
       ],
     );
+  }
+
+  @override
+  Future<List<LoyaltyTransaction>> loadTransactions({
+    required int offset,
+    int limit = 50,
+  }) async {
+    final client = _client;
+    final user = _user;
+    if (client == null || user == null) return const [];
+    final safeOffset = offset.clamp(0, 1000000);
+    final safeLimit = limit.clamp(1, 200);
+    final rows = await client
+        .from('loyalty_transactions')
+        .select('id, points, reason, note, balance_after, created_at')
+        .eq('user_id', user.id)
+        .order('created_at', ascending: false)
+        .range(safeOffset, safeOffset + safeLimit - 1);
+    return [
+      for (final row in (rows as List).cast<Map<String, dynamic>>())
+        LoyaltyTransaction.fromDatabase(row),
+    ];
   }
 
   @override

@@ -1,15 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/checkout/data/model/delivery_zone_model.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/delivery_zone_status.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 /// Pickup vs delivery, and the delivery zone when delivery is chosen.
 ///
@@ -40,7 +39,7 @@ class DeliveryFulfillmentSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(S.fulfillmentMethod, style: AppFonts.semiBold16(context)),
-            SizedBox(height: SpacingTokens.md.h),
+            SizedBox(height: AppSpacing.md),
             Row(
               children: [
                 Expanded(
@@ -50,7 +49,7 @@ class DeliveryFulfillmentSection extends StatelessWidget {
                     onTap: () => cubit.setFulfillment(FulfillmentType.pickup),
                   ),
                 ),
-                SizedBox(width: SpacingTokens.sm.w),
+                SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: _FulfillmentOption(
                     label: S.deliveryMethod,
@@ -61,40 +60,31 @@ class DeliveryFulfillmentSection extends StatelessWidget {
                 ),
               ],
             ),
+            if (!state.fulfillment.isDelivery && !deliveryUnavailable) ...[
+              SizedBox(height: AppSpacing.sm),
+              Text(
+                S.pickupSelectedFeeHint,
+                style: AppFonts.regular12(context)
+                    .copyWith(color: AppColor.greyColor),
+              ),
+            ],
             if (deliveryUnavailable) ...[
-              SizedBox(height: SpacingTokens.md.h),
+              SizedBox(height: AppSpacing.md),
               Text(
                 unavailableMessage,
                 style: AppFonts.regular14(context)
                     .copyWith(color: AppColor.greyColor),
               ),
             ] else if (state.fulfillment.isDelivery) ...[
-              SizedBox(height: SpacingTokens.md.h),
-              // The address decides the zone. Three distinct answers, in the
-              // order they can occur. Picking a zone by hand clears
-              // addressOutOfZone in the cubit, which is what makes the manual
-              // escape hatch below work without extra state here.
+              SizedBox(height: AppSpacing.md),
               if (state.isResolvingZone)
                 const _ZoneResolvingRow()
               else if (state.addressOutOfZone)
                 OutOfZoneNotice(
                   canChooseManually: state.deliveryZones.length > 1,
-                  onChooseManually: () => _chooseZoneManually(
-                    context,
-                    cubit,
-                    state.deliveryZones,
-                  ),
+                  onChooseManually: () =>
+                      _chooseZoneManually(context, cubit, state.deliveryZones),
                 )
-              else if (state.selectedDeliveryZone != null)
-                ResolvedZoneCard(zone: state.selectedDeliveryZone!),
-              // The dropdown stays available alongside the resolved card so a
-              // customer who believes the area was detected wrongly can correct
-              // it instead of being told they cannot order.
-              if (state.selectedAddress?.latitude != null &&
-                  !state.addressOutOfZone) ...[
-                SizedBox(height: SpacingTokens.sm.h),
-                _DeliveryZoneField(zones: state.deliveryZones),
-              ],
             ],
           ],
         );
@@ -108,7 +98,7 @@ class DeliveryFulfillmentSection extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final applied = cubit.setFulfillment(FulfillmentType.delivery);
     if (applied) return;
-    final message = cubit.state.orderError;
+    final message = cubit.state.orderErrorCopy;
     if (message != null) {
       messenger
         ..hideCurrentSnackBar()
@@ -133,26 +123,25 @@ class DeliveryFulfillmentSection extends StatelessWidget {
         child: ListView(
           shrinkWrap: true,
           padding: EdgeInsets.fromLTRB(
-            SpacingTokens.lg.w,
-            0,
-            SpacingTokens.lg.w,
-            SpacingTokens.lg.h,
+            AppSpacing.lg,
+            AppSpacing.none,
+            AppSpacing.lg,
+            AppSpacing.lg,
           ),
           children: [
             Text(
               S.deliveryChooseZoneManually,
               style: AppFonts.semiBold16(context),
             ),
-            SizedBox(height: SpacingTokens.md.h),
+            SizedBox(height: AppSpacing.md),
             for (final zone in zones)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(zone.name, style: AppFonts.medium14(context)),
                 subtitle: Text(
                   '${deliveryFeeLabel(zone)}  •  ${Formatters.price(zone.deliveryFee)}',
-                  style: AppFonts.regular12(context).copyWith(
-                    color: AppColor.greyColor,
-                  ),
+                  style: AppFonts.regular12(context)
+                      .copyWith(color: AppColor.greyColor),
                 ),
                 onTap: () => Navigator.of(sheetContext).pop(zone),
               ),
@@ -172,17 +161,16 @@ class _ZoneResolvingRow extends StatelessWidget {
     return Row(
       children: [
         const SizedBox(
-          height: 16,
-          width: 16,
-          child: CircularProgressIndicator(strokeWidth: 2),
+          height: AppSizes.px16,
+          width: AppSizes.px16,
+          child: CircularProgressIndicator(strokeWidth: AppSizes.px2),
         ),
-        SizedBox(width: SpacingTokens.sm.w),
+        SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
             S.deliveryZoneFromAddress,
-            style: AppFonts.regular12(context).copyWith(
-              color: AppColor.greyColor,
-            ),
+            style: AppFonts.regular12(context)
+                .copyWith(color: AppColor.greyColor),
           ),
         ),
       ],
@@ -210,14 +198,14 @@ class _FulfillmentOption extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: EdgeInsets.symmetric(vertical: 10.h),
+          padding: EdgeInsets.symmetric(vertical: AppSizes.px10),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? AppColor.primaryColor : AppColor.whiteColor,
+            color: selected ? AppColor.primaryColor : AppColor.cardSurface,
             border: Border.all(
               color: selected ? AppColor.primaryColor : AppColor.borderColor,
             ),
-            borderRadius: BorderRadius.circular(100.r),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
           child: Text(
             label,
@@ -231,50 +219,3 @@ class _FulfillmentOption extends StatelessWidget {
   }
 }
 
-class _DeliveryZoneField extends StatelessWidget {
-  const _DeliveryZoneField({required this.zones});
-
-  final List<DeliveryZone> zones;
-
-  @override
-  Widget build(BuildContext context) {
-    final cubit = context.read<CheckoutCubit>();
-    final selected = context.select<CheckoutCubit, DeliveryZone?>(
-      (value) => value.state.selectedDeliveryZone,
-    );
-    final value = zones.contains(selected) ? selected : zones.first;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(S.deliveryZone, style: AppFonts.regular14(context)),
-        SizedBox(height: SpacingTokens.xs.h),
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: SpacingTokens.md.w),
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColor.borderColor),
-            borderRadius: BorderRadius.circular(12.r),
-          ),
-          child: DropdownButton<DeliveryZone>(
-            value: value,
-            isExpanded: true,
-            underline: const SizedBox.shrink(),
-            hint: Text(S.selectDeliveryZone),
-            items: [
-              for (final zone in zones)
-                DropdownMenuItem<DeliveryZone>(
-                  value: zone,
-                  child: Text(
-                    '${zone.name}  •  ${zone.deliveryFee.toStringAsFixed(2)}',
-                    style: AppFonts.regular14(context),
-                  ),
-                ),
-            ],
-            onChanged: (zone) {
-              if (zone != null) cubit.selectDeliveryZone(zone);
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}

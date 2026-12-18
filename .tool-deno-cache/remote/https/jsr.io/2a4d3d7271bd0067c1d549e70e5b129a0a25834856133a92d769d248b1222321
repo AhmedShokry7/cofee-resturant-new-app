@@ -1,0 +1,38 @@
+// Copyright 2018-2026 the Deno authors. MIT license.
+// This module is browser compatible.
+import { format } from "jsr:@std/internal@^1.0.12/format";
+import { AssertionError } from "./assertion_error.ts";
+
+/**
+ * Make an assertion that `actual` is greater than or equal to `expected`.
+ * If not then throw.
+ *
+ * @example Usage
+ * ```ts ignore
+ * import { assertGreaterOrEqual } from "@std/assert";
+ *
+ * assertGreaterOrEqual(2, 1); // Doesn't throw
+ * assertGreaterOrEqual(1, 1); // Doesn't throw
+ * assertGreaterOrEqual(0, 1); // Throws
+ * ```
+ *
+ * @typeParam T The type of the values to compare.
+ * @param actual The actual value to compare.
+ * @param expected The expected value to compare.
+ * @param msg The optional message to display if the assertion fails.
+ */
+export function assertGreaterOrEqual<T>(
+  actual: T,
+  expected: T,
+  msg?: string,
+) {
+  if (actual >= expected) return;
+
+  const actualString = format(actual);
+  const expectedString = format(expected);
+  throw new AssertionError(
+    msg ?? `Expect ${actualString} >= ${expectedString}`,
+  );
+}
+
+// denoCacheMetadata={"headers":{"cache-control":"public, max-age=31536000","set-cookie":"__cf_bm=IYKyKgbUdfdA4zpq_ptBNTytvQpIPPs.aQFd0jHCz6k-1795448817.2371693-1.0.1.1-ty9WTLT4aH6qVZC4P0V2Kz792frl0NP1XmZ1bw2ea27hy13JZowPzPaDnMHWdCOQuDi5kmyJfWH_vYDE9opLLUFwn2ksTa0GUIJvZ_kO1c8JVyH6Qg2GOe4KgDtJbiFR; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=jsr.io; Expires=Mon, 23 Nov 2026 16:16:57 GMT","server":"cloudflare","x-content-type-options":"nosniff","cross-origin-resource-policy":"cross-origin","content-security-policy":"default-src 'none'; script-src 'none'; style-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'; sandbox; form-action 'none';","content-length":"1070","cf-ray":"a5f14f43bfe1376c-MRS","date":"Mon, 23 Nov 2026 15:46:57 GMT","cf-cache-status":"HIT","age":"7607960","access-control-allow-origin":"*","access-control-expose-headers":"*","etag":"\"b2248d4ab0c438b790baed0e6db03b4e\"","content-type":"text/typescript","x-jsr-backend":"modules","vary":"Origin","expires":"Tue, 23 Nov 2027 15:46:57 GMT","accept-ranges":"bytes","x-robots-tag":"noindex"},"url":"https://jsr.io/@std/assert/1.0.19/greater_or_equal.ts","time":1795448818}

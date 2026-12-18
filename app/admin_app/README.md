@@ -13,12 +13,21 @@ flutter build web
 
 ## Configuration
 
-Supabase URL and publishable key are resolved from `lib/core/config/supabase_public_config.dart`
-and can be overridden at build time:
+From the repository root, prepare the public client configuration from the
+root `.env` and launch the admin app without typing credentials into the
+command line:
 
 ```powershell
-flutter run -d chrome --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+.\tools\run_admin_flutter.ps1 -d chrome
 ```
 
-Only the publishable (anon) key may be used. Never embed a service-role key.
+Build the production web release with:
+
+```powershell
+.\tools\build_admin_web.ps1
 ```
+
+Both commands pass only an explicit public allowlist to Flutter. Server keys,
+management tokens, and PostgreSQL credentials are never written to the
+generated Flutter config.
+Only the publishable (anon) key may be used. Never embed a service-role key.

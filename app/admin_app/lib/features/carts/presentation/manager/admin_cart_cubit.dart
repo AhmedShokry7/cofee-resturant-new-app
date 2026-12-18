@@ -15,11 +15,15 @@ class AdminCartCubit extends Cubit<AdminCartState> {
       super(const AdminCartState());
 
   final LoadCartsUseCase _loadCarts;
+  int _generation = 0;
 
   Future<void> load() async {
+    if (isClosed) return;
+    final generation = ++_generation;
     emit(state.copyWith(status: AdminCartStatus.loading, clearError: true));
     try {
       final carts = await _loadCarts();
+      if (isClosed || generation != _generation) return;
       emit(
         state.copyWith(
           status: AdminCartStatus.ready,
@@ -28,6 +32,7 @@ class AdminCartCubit extends Cubit<AdminCartState> {
         ),
       );
     } catch (error) {
+      if (isClosed || generation != _generation) return;
       emit(
         state.copyWith(
           status: AdminCartStatus.failure,

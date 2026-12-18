@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:new_coffee/core/di/branch_cubit_binding.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:new_coffee/features/search/data/model/search_sort.dart';
-import 'package:new_coffee/shared/utils/rate_limit_client.dart';
 
 part 'search_state.dart';
 
@@ -22,14 +24,17 @@ class SearchCubit extends Cubit<SearchState> {
   SearchCubit({
     required CatalogRepository catalogRepository,
     required this.branchId,
+    BranchCubit? branchCubit,
   }) : _catalog = catalogRepository,
        super(
          const SearchState(query: "", sort: SearchSort.relevance, results: []),
        ) {
+    if (branchCubit != null) _branchBinding.bind(branchCubit, setBranch);
     loadInitial();
   }
 
   final CatalogRepository _catalog;
+  final BranchCubitBinding _branchBinding = BranchCubitBinding();
 
   /// Branch whose prices and availability apply to these results.
   final String? branchId;
@@ -56,11 +61,15 @@ class SearchCubit extends Cubit<SearchState> {
   /// so they never re-run a query the customer has already replaced.
   String _latestQuery = '';
 
-  /// Unfiltered results for the current query and branch. Category, price and
-  /// sort controls operate on this in-memory snapshot, so changing filters does
-  /// not issue another catalogue request.
+  /// Current server page set for the query. Filters and sort are applied to
+  /// this loaded set locally so opening the filter sheet does not repeat the
+  /// same search request.
   List<ProductModel> _queryResults = const [];
   String? _loadedResultKey;
+  DateTime? _queryLoadedAt;
+  int _nextOffset = 0;
+  bool _hasMoreResults = false;
+  final Map<String, Future<List<ProductModel>>> _firstPageInFlight = {};
 
   /// Monotonic id of the newest search. Only the run holding the latest number
   /// may write state.
@@ -114,6 +123,11 @@ class SearchCubit extends Cubit<SearchState> {
     _cancelPendingQuery();
     if (query.trim().isEmpty) {
       _searchGeneration++;
+      _queryResults = const [];
+      _loadedResultKey = null;
+      _queryLoadedAt = null;
+      _nextOffset = 0;
+      _hasMoreResults = false;
       emit(
         SearchState(
           query: '',
@@ -166,9 +180,15 @@ class SearchCubit extends Cubit<SearchState> {
   /// pause is dropped rather than left to fire later, because it would re-run
   /// the same query a second time.
   Future<void> setBranch(String? branchId) {
+    if (branchId == _effectiveBranch) return Future<void>.value();
     _cancelPendingQuery();
     _branchIdOverride = branchId;
-    return _run(query: _latestQuery);
+    _queryResults = const [];
+    _loadedResultKey = null;
+    _queryLoadedAt = null;
+    _nextOffset = 0;
+    _hasMoreResults = false;
+    return _run(query: _latestQuery, clearCurrentResults: true);
   }
 
   /// Price bounds for the filter sheet, taken from what is actually loaded
@@ -179,6 +199,52 @@ class SearchCubit extends Cubit<SearchState> {
     return [prices.first, prices.last];
   }
 
+  /// Fetches the next server page for the current query. The list view calls
+  /// this near its end; results already loaded remain visible while it runs.
+  Future<void> loadMore() async {
+    final current = state;
+    if (isClosed ||
+        current.isLoading ||
+        current.isLoadingMore ||
+        !_hasMoreResults ||
+        current.query.trim().isEmpty) {
+      return;
+    }
+    final generation = _searchGeneration;
+    emit(_copyState(current, isLoadingMore: true));
+    try {
+      final page = await _catalog.search(
+        current.query,
+        branchId: _effectiveBranch,
+        sort: _serverSort(SearchSort.relevance),
+        limit: 100,
+        offset: _nextOffset,
+      );
+      if (isClosed || generation != _searchGeneration) return;
+      _nextOffset += page.length;
+      _hasMoreResults = page.length == 100;
+      _queryResults = [..._queryResults, ...page];
+      emit(
+        _copyState(
+          current,
+          results: _visibleResults(
+            _queryResults,
+            category: current.category,
+            minPrice: current.minPrice,
+            maxPrice: current.maxPrice,
+            sort: current.sort,
+          ),
+          isLoadingMore: false,
+          hasMore: _hasMoreResults,
+        ),
+      );
+    } catch (error, stackTrace) {
+      if (isClosed || generation != _searchGeneration) return;
+      emit(_copyState(current, isLoadingMore: false, error: S.searchFailed));
+      addError(error, stackTrace);
+    }
+  }
+
   Future<void> _run({
     required String query,
     SearchSort? sort,
@@ -186,6 +252,7 @@ class SearchCubit extends Cubit<SearchState> {
     double? minPrice,
     double? maxPrice,
     List<CategoryModel>? categories,
+    bool clearCurrentResults = false,
   }) async {
     final generation = ++_searchGeneration;
     final effectiveSort = sort ?? state.sort;
@@ -197,65 +264,48 @@ class SearchCubit extends Cubit<SearchState> {
         category: category,
         minPrice: minPrice,
         maxPrice: maxPrice,
-        results: state.results,
+        results: clearCurrentResults ? const [] : state.results,
         isLoading: true,
         hasSearched: true,
       ),
     );
 
     try {
-      final key = '${_effectiveBranch ?? ''}|${query.trim().toLowerCase()}';
-      if (_loadedResultKey != key) {
-        final allowed = await RateLimitClient().check('search');
+      final key = [
+        _effectiveBranch ?? '',
+        query.trim().toLowerCase(),
+      ].join('|');
+      final loadedAt = _queryLoadedAt;
+      final canReuse =
+          _loadedResultKey == key &&
+          loadedAt != null &&
+          DateTime.now().difference(loadedAt) <= const Duration(seconds: 30);
+      if (!canReuse) {
+        // Keep a branch/query-scoped base page, independent of transient filter
+        // and sort choices. Applying another filter can then reuse this page
+        // without incorrectly reusing rows the previous server filter removed.
+        final page = await _firstPage(key, query, _effectiveBranch);
         if (isClosed || generation != _searchGeneration) return;
-        if (!allowed) {
-          emit(
-            SearchState(
-              query: query,
-              sort: effectiveSort,
-              categories: categories ?? state.categories,
-              category: category,
-              minPrice: minPrice,
-              maxPrice: maxPrice,
-              results: const [],
-              error: 'search rate limit exceeded',
-              hasSearched: true,
-            ),
-          );
-          return;
-        }
-        _queryResults = await _catalog.search(
-          query,
-          branchId: _effectiveBranch,
-          sort: 'relevance',
-          limit: 100,
-        );
+        _queryResults = page;
+        _nextOffset = page.length;
+        _hasMoreResults = page.length == 100;
         _loadedResultKey = key;
+        _queryLoadedAt = DateTime.now();
       }
       if (isClosed) return;
       // A newer search owns the state now. This answer is discarded rather than
       // cancelling the request that is already on the wire.
       if (generation != _searchGeneration) return;
 
-      // All filters stay local to the loaded result page. The selected category
-      // and sort mode are presentation choices; they do not change the search
-      // document being searched on the server.
-      var results = _queryResults.where((p) {
-        if (category != null && p.categoryId != category) return false;
-        if (minPrice != null && p.price < minPrice) return false;
-        if (maxPrice != null && p.price > maxPrice) return false;
-        return true;
-      }).toList();
-      switch (effectiveSort) {
-        case SearchSort.priceLowHigh:
-          results.sort((a, b) => a.price.compareTo(b.price));
-        case SearchSort.priceHighLow:
-          results.sort((a, b) => b.price.compareTo(a.price));
-        case SearchSort.nameAsc:
-          results.sort((a, b) => a.name.compareTo(b.name));
-        case SearchSort.relevance:
-          break;
-      }
+      // Keep a local guard as well so preview repositories and cached data
+      // still obey the current filter state.
+      final results = _visibleResults(
+        _queryResults,
+        category: category,
+        minPrice: minPrice,
+        maxPrice: maxPrice,
+        sort: effectiveSort,
+      );
       if (isClosed) return;
       if (generation != _searchGeneration) return;
       emit(
@@ -268,6 +318,7 @@ class SearchCubit extends Cubit<SearchState> {
           maxPrice: maxPrice,
           results: results,
           hasSearched: true,
+          hasMore: _hasMoreResults,
         ),
       );
     } catch (error, stackTrace) {
@@ -284,7 +335,7 @@ class SearchCubit extends Cubit<SearchState> {
           minPrice: minPrice,
           maxPrice: maxPrice,
           results: const [],
-          error: error.toString(),
+          error: S.searchFailed,
           hasSearched: true,
         ),
       );
@@ -292,12 +343,96 @@ class SearchCubit extends Cubit<SearchState> {
     }
   }
 
+  Future<List<ProductModel>> _firstPage(
+    String key,
+    String query,
+    String? branch,
+  ) {
+    final pending = _firstPageInFlight[key];
+    if (pending != null) return pending;
+    late final Future<List<ProductModel>> request;
+    request = _catalog
+        .search(
+          query,
+          branchId: branch,
+          // Filtering/sorting is applied to the bounded loaded pages locally.
+          // Fetching an unfiltered first page avoids poisoning the reusable
+          // query cache when the customer changes a filter or sort order.
+          sort: _serverSort(SearchSort.relevance),
+          limit: 100,
+          offset: 0,
+        )
+        .whenComplete(() {
+          if (identical(_firstPageInFlight[key], request)) {
+            _firstPageInFlight.remove(key);
+          }
+        });
+    _firstPageInFlight[key] = request;
+    return request;
+  }
+
+  static String _serverSort(SearchSort sort) => switch (sort) {
+    SearchSort.priceLowHigh => 'priceLowHigh',
+    SearchSort.priceHighLow => 'priceHighLow',
+    SearchSort.nameAsc => 'nameAsc',
+    SearchSort.relevance => 'relevance',
+  };
+
+  static List<ProductModel> _visibleResults(
+    List<ProductModel> source, {
+    required String? category,
+    required double? minPrice,
+    required double? maxPrice,
+    required SearchSort sort,
+  }) {
+    final results = source.where((p) {
+      if (category != null && p.categoryId != category) return false;
+      if (minPrice != null && p.price < minPrice) return false;
+      if (maxPrice != null && p.price > maxPrice) return false;
+      return true;
+    }).toList();
+    switch (sort) {
+      case SearchSort.priceLowHigh:
+        results.sort((a, b) => a.price.compareTo(b.price));
+      case SearchSort.priceHighLow:
+        results.sort((a, b) => b.price.compareTo(a.price));
+      case SearchSort.nameAsc:
+        results.sort((a, b) => a.name.compareTo(b.name));
+      case SearchSort.relevance:
+        break;
+    }
+    return results;
+  }
+
+  SearchState _copyState(
+    SearchState source, {
+    List<ProductModel>? results,
+    bool? isLoadingMore,
+    bool? hasMore,
+    String? error,
+  }) => SearchState(
+    query: source.query,
+    sort: source.sort,
+    categories: source.categories,
+    category: source.category,
+    minPrice: source.minPrice,
+    maxPrice: source.maxPrice,
+    results: results ?? source.results,
+    isLoading: source.isLoading,
+    isLoadingMore: isLoadingMore ?? source.isLoadingMore,
+    hasMore: hasMore ?? source.hasMore,
+    error: error,
+    hasSearched: source.hasSearched,
+  );
+
   @override
-  Future<void> close() {
+  Future<void> close() async {
     // Nothing may fire after the page is gone.
     _debounce?.cancel();
     _debounce = null;
     _queryResults = const [];
-    return super.close();
+    _firstPageInFlight.clear();
+    await _branchBinding.close();
+    await super.close();
   }
 }

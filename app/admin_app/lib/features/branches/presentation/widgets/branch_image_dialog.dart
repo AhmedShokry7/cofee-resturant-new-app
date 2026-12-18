@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
@@ -89,10 +89,10 @@ class _BranchImageDialogState extends State<BranchImageDialog> {
                 borderRadius: BorderRadius.circular(AppRadius.lg),
                 child: SizedBox(
                   width: double.infinity,
-                  height: 260,
+                  height: AppDimensions.imageDialogPreviewHeight,
                   child: CachedNetworkImage(
                     imageUrl: widget.currentImageUrl!,
-                    fit: BoxFit.fill,
+                    fit: BoxFit.cover,
                     errorWidget: (_, _, _) => const ColoredBox(
                       color: AppColor.secondaryColor,
                       child: Center(child: Icon(AppIcons.imageAdd01)),

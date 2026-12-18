@@ -20,19 +20,16 @@
 //   PUSH_WEBHOOK_SECRET     - shared with the database trigger (kept in Vault)
 //   FIREBASE_SERVICE_ACCOUNT - the service account key file of the Firebase project
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import {
   createAccessToken,
-  parseServiceAccount,
-  sendToToken,
   type FcmMessage,
   type FcmSendResult,
+  parseServiceAccount,
+  sendToToken,
   type ServiceAccount,
 } from "../_shared/fcm.ts";
-import {
-  publicImageUrlOf,
-  storageHostOf,
-} from "../_shared/storage_url.ts";
+import { publicImageUrlOf, storageHostOf } from "../_shared/storage_url.ts";
 
 /// The notification as the database hands it over.
 export type PushNotification = {
@@ -97,13 +94,61 @@ export type PushDeps = {
   accessToken: (serviceAccount: ServiceAccount) => Promise<string>;
 };
 
+export type MarketingConsentStatus = "granted" | "revoked" | "missing";
+
+export type MarketingConsentCheck = {
+  status: MarketingConsentStatus;
+};
+
 /// The database side of the handler.
 export type PushStore = {
   readPreferences: (userId: string) => Promise<PushPreferences | null>;
   readTokens: (userId: string) => Promise<DeviceToken[]>;
   recordDelivery: (delivery: DeliveryRecord) => Promise<void>;
   deleteToken: (token: string) => Promise<void>;
+  /// Explicit marketing consent for push. Absent store support means missing.
+  readMarketingConsent?: (
+    userId: string,
+    channel: "push",
+    purpose: "promotions" | "loyalty_marketing",
+  ) => Promise<MarketingConsentCheck>;
+  readMarketingRecipient?: (
+    notificationId: string,
+  ) => Promise<{ channel: string; purpose: string } | null>;
 };
+
+async function marketingChannelSkip(
+  store: PushStore,
+  notificationId: string,
+): Promise<string | null> {
+  if (!store.readMarketingRecipient) return null;
+  const recipient = await store.readMarketingRecipient(notificationId);
+  if (!recipient) return null;
+  return recipient.channel === "push" ? null : "channel_not_targeted";
+}
+
+function marketingPurposeFor(
+  type: string,
+): "promotions" | "loyalty_marketing" | null {
+  if (type === "promo") return "promotions";
+  if (type === "loyalty") return "loyalty_marketing";
+  return null;
+}
+
+async function marketingSkipReason(
+  store: PushStore,
+  userId: string,
+  type: string,
+): Promise<string | null> {
+  const purpose = marketingPurposeFor(type);
+  if (!purpose) return null;
+  if (!store.readMarketingConsent) return "marketing_consent_required";
+  const check = await store.readMarketingConsent(userId, "push", purpose);
+  if (check.status === "granted") return null;
+  return check.status === "revoked"
+    ? "marketing_consent_revoked"
+    : "marketing_consent_required";
+}
 
 export type HandleResult = {
   sent: number;
@@ -113,6 +158,12 @@ export type HandleResult = {
 };
 
 const MAX_TOKENS = 100;
+
+function safeProviderFailure(error: string | undefined): string {
+  return error && /^fcm_provider_rejected_[1-5][0-9]{2}$/.test(error)
+    ? error
+    : "push_provider_failure";
+}
 
 /// The type of the notification decides which switch applies.
 function preferenceKeyFor(type: string): keyof PushPreferences | null {
@@ -166,7 +217,9 @@ export function parseNotification(
   if (!body || typeof body !== "object") return null;
   const notificationId = body.notification_id ?? body.notificationId;
   const userId = body.user_id ?? body.userId;
-  if (typeof notificationId !== "string" || typeof userId !== "string") return null;
+  if (typeof notificationId !== "string" || typeof userId !== "string") {
+    return null;
+  }
   const payload = body.payload && typeof body.payload === "object"
     ? body.payload
     : {};
@@ -178,12 +231,12 @@ export function parseNotification(
     titleEn: typeof body.title_en === "string" ? body.title_en : "",
     bodyAr: typeof body.body_ar === "string" ? body.body_ar : "",
     bodyEn: typeof body.body_en === "string" ? body.body_en : "",
-    relatedEntityType:
-      typeof body.related_entity_type === "string"
-        ? body.related_entity_type
-        : null,
-    relatedEntityId:
-      typeof body.related_entity_id === "string" ? body.related_entity_id : null,
+    relatedEntityType: typeof body.related_entity_type === "string"
+      ? body.related_entity_type
+      : null,
+    relatedEntityId: typeof body.related_entity_id === "string"
+      ? body.related_entity_id
+      : null,
     imageUrl: pushImageUrlOf(payload.image_url, allowedImageHost),
     destination: destinationOf(payload.destination),
   };
@@ -231,23 +284,54 @@ export async function deliver(
   notification: PushNotification,
   deps: PushDeps,
 ): Promise<HandleResult> {
+  const channelSkip = await marketingChannelSkip(
+    deps.store,
+    notification.notificationId,
+  );
+  const consentSkip = channelSkip ??
+    await marketingSkipReason(
+      deps.store,
+      notification.userId,
+      notification.type,
+    );
+  const tokens = await deps.store.readTokens(notification.userId);
   const preferences = await deps.store.readPreferences(notification.userId);
+  if (consentSkip) {
+    for (const device of skipTargets(tokens).slice(0, MAX_TOKENS)) {
+      await deps.store.recordDelivery({
+        notificationId: notification.notificationId,
+        userId: notification.userId,
+        platform: device.platform,
+        status: "skipped",
+        providerMessageId: null,
+        error: consentSkip,
+      });
+    }
+    return { sent: 0, failed: 0, skipped: true, reason: consentSkip };
+  }
+  // A customer who never touched the switches has no row at all, and the app
+  // registers a device only after the operating system granted notifications,
+  // so the token itself is the opt-in. Reading a missing row as "off" is what
+  // kept every message from the admin from ever reaching a phone: the switch
+  // screen had never been opened, so nothing had been switched on.
   const effective: PushPreferences = preferences ?? {
-    pushEnabled: false,
+    pushEnabled: tokens.length > 0,
     orderStatus: true,
     promo: true,
     loyalty: true,
     system: true,
   };
-  const tokens = await deps.store.readTokens(notification.userId);
 
   const preferenceKey = preferenceKeyFor(notification.type);
-  const skipReason = !effective.pushEnabled
+  // The missing device comes first because it is the fact a sender cannot work
+  // around: with no token there is nothing to deliver to, whatever the switches
+  // say, and "no_device_token" tells the admin more than "push_disabled" does.
+  const skipReason = tokens.length === 0
+    ? "no_device_token"
+    : !effective.pushEnabled
     ? "push_disabled"
     : preferenceKey !== null && effective[preferenceKey] === false
     ? "type_disabled"
-    : tokens.length === 0
-    ? "no_device_token"
     : null;
 
   if (skipReason) {
@@ -294,8 +378,8 @@ export async function deliver(
   let accessToken: string;
   try {
     accessToken = await deps.accessToken(serviceAccount);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+  } catch {
+    const message = "service_account_token_exchange_failed";
     for (const device of tokens.slice(0, MAX_TOKENS)) {
       await deps.store.recordDelivery({
         notificationId: notification.notificationId,
@@ -351,7 +435,7 @@ export async function deliver(
       platform: device.platform,
       status: result.invalidToken ? "invalid_token" : "failed",
       providerMessageId: null,
-      error: result.error ?? "unknown_error",
+      error: safeProviderFailure(result.error),
     });
   }
 
@@ -413,7 +497,7 @@ export function createSupabaseStore(
       });
       if (error) {
         // The log is a diagnostic, never a reason to fail the delivery.
-        console.error("push delivery log failed:", error.message);
+        console.error("push delivery log failed");
       }
     },
 
@@ -422,7 +506,32 @@ export function createSupabaseStore(
         .from("device_tokens")
         .delete()
         .eq("token", token);
-      if (error) console.error("stale token delete failed:", error.message);
+      if (error) console.error("stale token delete failed");
+    },
+
+    async readMarketingRecipient(notificationId) {
+      const { data, error } = await (client as any)
+        .schema("marketing")
+        .from("campaign_recipients")
+        .select("channel, purpose")
+        .eq("notification_id", notificationId)
+        .maybeSingle();
+      if (error || !data) return null;
+      return { channel: data.channel, purpose: data.purpose };
+    },
+
+    async readMarketingConsent(userId, channel, purpose) {
+      const { data, error } = await (client as any)
+        .schema("marketing")
+        .from("consent_states")
+        .select("status")
+        .eq("user_id", userId)
+        .eq("channel", channel)
+        .eq("purpose", purpose)
+        .maybeSingle();
+      if (error) return { status: "missing" as const };
+      if (!data) return { status: "missing" as const };
+      return { status: data.status === "granted" ? "granted" : "revoked" };
     },
   };
 }
@@ -471,8 +580,7 @@ export async function handleRequest(
 
   const url = env("SUPABASE_URL") ?? "";
   const serviceRoleKey = env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const store =
-    deps?.store ??
+  const store = deps?.store ??
     createSupabaseStore(url, serviceRoleKey);
 
   const resolved: PushDeps = {
@@ -480,20 +588,19 @@ export async function handleRequest(
     fetch: deps?.fetch ?? fetch,
     store,
     send: deps?.send ?? sendToToken,
-    accessToken:
-      deps?.accessToken ??
+    accessToken: deps?.accessToken ??
       ((serviceAccount) => createAccessToken(serviceAccount)),
   };
 
   try {
     const result = await deliver(notification, resolved);
     console.log(
-      `push ${notification.notificationId} -> sent=${result.sent} failed=${result.failed} skipped=${result.skipped}`,
+      `push delivery completed: sent=${result.sent} failed=${result.failed} skipped=${result.skipped}`,
     );
     return jsonResponse(result);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("push delivery failed:", message);
+  } catch {
+    const message = "push_delivery_internal_failure";
+    console.error("push delivery failed");
     // The notification itself is already stored, so a failure here is not an
     // error of the caller: the database must not retry it forever.
     return jsonResponse({ sent: 0, failed: 0, skipped: true, reason: message });

@@ -1,12 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'dart:async';
 
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/branch/presentation/views/widgets/branch_selector.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
@@ -14,9 +14,16 @@ import 'package:new_coffee/features/checkout/presentation/manager/checkout/check
 import 'package:new_coffee/features/checkout/presentation/views/widgets/delivery_fulfillment_section.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/order_item_card.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/shipping_address_section.dart';
-import 'package:new_coffee/features/cart/presentation/views/widgets/promo_code_field.dart';
-import 'package:new_coffee/features/cart/presentation/views/widgets/coupon_breakdown.dart';
+import 'package:new_coffee/features/checkout/presentation/views/widgets/promo_code_field.dart';
+import 'package:new_coffee/features/checkout/presentation/views/widgets/coupon_breakdown.dart';
 import 'package:new_coffee/shared/widgets/labeled_value_row.dart';
+import 'package:new_coffee/shared/utils/formatters.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/features/main/presentation/views/main_page.dart';
+import 'package:new_coffee/shared/widgets/empty_state.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 class CheckoutPageBody extends StatefulWidget {
   const CheckoutPageBody({super.key});
@@ -29,6 +36,16 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
   StreamSubscription<CartState>? _cartSubscription;
   StreamSubscription<CheckoutState>? _checkoutSubscription;
   bool _quoteScheduled = false;
+  String? _lastCheckoutQuoteInputs;
+
+  bool get _isCurrentRoute => ModalRoute.of(context)?.isCurrent ?? true;
+
+  String _quoteInputs(CheckoutState state) =>
+      '${state.fulfillment.value}|'
+      '${state.selectedDeliveryZone?.id ?? ''}|'
+      '${state.selectedAddress?.id ?? ''}|'
+      '${state.appliedCoupon?.coupon.code ?? ''}|'
+      '${state.demoModeAuthorized}';
 
   @override
   void didChangeDependencies() {
@@ -36,17 +53,26 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
     if (_cartSubscription != null) return;
     final cart = context.read<CartCubit>();
     final checkout = context.read<CheckoutCubit>();
+    _lastCheckoutQuoteInputs = _quoteInputs(checkout.state);
     _cartSubscription = cart.stream.listen((state) => _scheduleQuote());
-    _checkoutSubscription = checkout.stream.listen((state) => _scheduleQuote());
+    // Watch only quote inputs. Listening to the cubit's full state also
+    // observed quoteLoading/quoteResult, feeding each quote response back into
+    // another quote attempt while the cart was synchronizing.
+    _checkoutSubscription = checkout.stream.listen((state) {
+      final inputs = _quoteInputs(state);
+      if (inputs == _lastCheckoutQuoteInputs) return;
+      _lastCheckoutQuoteInputs = inputs;
+      _scheduleQuote();
+    });
     _scheduleQuote();
   }
 
   void _scheduleQuote() {
-    if (_quoteScheduled || !mounted) return;
+    if (_quoteScheduled || !mounted || !_isCurrentRoute) return;
     _quoteScheduled = true;
     scheduleMicrotask(() {
       _quoteScheduled = false;
-      if (!mounted) return;
+      if (!mounted || !_isCurrentRoute) return;
       context.read<CheckoutCubit>().refreshCheckoutQuote(
         context.read<CartCubit>().state.items,
       );
@@ -62,56 +88,157 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        SpacingTokens.lg.w,
-        SpacingTokens.md.h,
-        SpacingTokens.lg.w,
-        SpacingTokens.lg.w,
-      ),
-      children: [
-        Text(S.pickupBranch, style: AppFonts.semiBold16(context)),
-        SizedBox(height: SpacingTokens.md.h),
-        const Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: BranchSelector(),
-        ),
-        SizedBox(height: SpacingTokens.lg.h),
-        const Divider(),
-        SizedBox(height: SpacingTokens.lg.h),
-        const DeliveryFulfillmentSection(),
-        SizedBox(height: SpacingTokens.lg.h),
-        const Divider(),
-        SizedBox(height: SpacingTokens.lg.h),
-        const ShippingAddressSection(),
-        SizedBox(height: SpacingTokens.lg.h),
-        const Divider(),
-        SizedBox(height: SpacingTokens.lg.h),
-        Text(S.orderList, style: AppFonts.semiBold16(context)),
-        SizedBox(height: SpacingTokens.md.h),
-        BlocBuilder<CartCubit, CartState>(
-          builder: (context, state) {
-            return Column(
-              children: state.items
-                  .map(
-                    (item) => OrderItemCard(
-                      product: item.product,
-                      quantity: item.quantity,
-                      note: item.note,
-                      unitPrice: item.unitPrice,
-                    ),
-                  )
-                  .toList(),
+    final modern =
+        context.maybeRead<DesignCubit>()?.state.theme.presetForScreen(
+          'checkout',
+        ) ==
+        DesignPreset.modern;
+    return BlocBuilder<CartCubit, CartState>(
+      builder: (context, cart) {
+        if (cart.items.isEmpty) {
+          if (cart.isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (cart.error != null) {
+            return EmptyState(
+              icon: AppIcons.cart,
+              title: cart.errorCopy!,
+              actionLabel: S.retry,
+              onAction: () => context.read<CartCubit>().load(),
             );
-          },
-        ),
-        SizedBox(height: SpacingTokens.md.h),
-        const _CouponSection(),
-        SizedBox(height: SpacingTokens.md.h),
-        const _OrderSummary(),
-      ],
+          }
+          return EmptyState(
+            icon: AppIcons.cart,
+            title: S.cartEmpty,
+            subtitle: S.cartEmptyHint,
+            actionLabel: S.browseMenu,
+            onAction: () => Navigator.of(context).pushNamedAndRemoveUntil(
+              MainPage.routeName,
+              (_) => false,
+              arguments: 'categories',
+            ),
+          );
+        }
+
+        return BlocBuilder<CheckoutCubit, CheckoutState>(
+          buildWhen: (previous, current) =>
+              previous.demoModeAuthorized != current.demoModeAuthorized,
+          builder: (context, checkout) => ListView(
+            padding: AppLayout.pageBody,
+            children: [
+              if (checkout.demoModeAuthorized)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Text(
+                      S.demoModeNotice,
+                      style: AppFonts.medium14(context)
+                          .copyWith(color: AppColor.primaryColor),
+                    ),
+                  ),
+                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      S.pickupBranch,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.semiBold16(context),
+                    ),
+                  ),
+                  const BranchSelector(),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const _PickupSchedulePicker(),
+              SizedBox(height: AppSpacing.lg),
+              const Divider(),
+              SizedBox(height: AppSpacing.lg),
+              const DeliveryFulfillmentSection(),
+              const _DeliveryAddressSection(),
+              SizedBox(height: AppSpacing.lg),
+              Text(S.orderList, style: AppFonts.semiBold16(context)),
+              SizedBox(height: AppSpacing.md),
+              Column(
+                children: cart.items
+                    .map(
+                      (item) => OrderItemCard(
+                        product: item.product,
+                        quantity: item.quantity,
+                        note: item.note,
+                        unitPrice: item.unitPrice,
+                      ),
+                    )
+                    .toList(),
+              ),
+              SizedBox(height: AppSpacing.md),
+              const _CouponSection(),
+              SizedBox(height: AppSpacing.md),
+              if (modern)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              AppIcons.receipt,
+                              color: AppColor.primaryColor,
+                            ),
+                            SizedBox(width: AppSpacing.sm),
+                            Text(
+                              S.checkoutOrderSummary,
+                              style: AppFonts.semiBold16(context),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: AppSpacing.md),
+                        const Divider(),
+                        SizedBox(height: AppSpacing.sm),
+                        const _OrderSummary(),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                const _OrderSummary(),
+            ],
+          ),
+        );
+      },
     );
   }
+}
+
+/// A saved delivery address should only appear when delivery is the active
+/// fulfillment choice. Showing it during branch pickup makes the zero delivery
+/// fee look like a failed distance calculation.
+class _DeliveryAddressSection extends StatelessWidget {
+  const _DeliveryAddressSection();
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<CheckoutCubit, CheckoutState>(
+        buildWhen: (previous, current) =>
+            previous.fulfillment != current.fulfillment,
+        builder: (context, state) {
+          if (!state.fulfillment.isDelivery) return const SizedBox.shrink();
+          return Column(
+            children: [
+              SizedBox(height: AppSpacing.lg),
+              const Divider(),
+              SizedBox(height: AppSpacing.lg),
+              const ShippingAddressSection(),
+              SizedBox(height: AppSpacing.lg),
+              const Divider(),
+            ],
+          );
+        },
+      );
 }
 
 class _CouponSection extends StatefulWidget {
@@ -141,7 +268,7 @@ class _CouponSectionState extends State<_CouponSection> {
     if (!mounted) return;
     final message = applied
         ? S.couponApplied
-        : checkout.state.couponError ?? S.invalidCouponCode;
+        : checkout.state.couponErrorCopy ?? S.invalidCouponCode;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
     if (applied) _promoController.clear();
@@ -155,7 +282,7 @@ class _CouponSectionState extends State<_CouponSection> {
           return PromoCodeField(
             controller: _promoController,
             onApply: _apply,
-            error: state.couponError,
+            error: state.couponErrorCopy,
             onClear: () => context.read<CheckoutCubit>().removeCoupon(),
           );
         }
@@ -192,12 +319,12 @@ class _AppliedCouponRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: SpacingTokens.md.w,
-        vertical: SpacingTokens.sm.h,
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
         color: AppColor.primaryColor.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(100.r),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         children: [
@@ -210,12 +337,135 @@ class _AppliedCouponRow extends StatelessWidget {
           ),
           GestureDetector(
             onTap: onRemove,
-            child: Icon(Icons.close, size: 20.w, color: AppColor.primaryColor),
+            child: Icon(
+              AppIcons.close,
+              size: AppSizes.px20,
+              color: AppColor.primaryColor,
+            ),
           ),
         ],
       ),
     );
   }
+}
+
+class _PickupSchedulePicker extends StatefulWidget {
+  const _PickupSchedulePicker();
+  @override
+  State<_PickupSchedulePicker> createState() => _PickupSchedulePickerState();
+}
+
+class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
+  DateTime day = DateUtils.dateOnly(DateTime.now());
+  bool showSlots = false;
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<CheckoutCubit, CheckoutState>(
+        builder: (context, state) {
+          if (state.fulfillment != FulfillmentType.pickup) {
+            return const SizedBox.shrink();
+          }
+          final cubit = context.read<CheckoutCubit>();
+          return Card(
+            child: Padding(
+              padding: EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(S.pickupMethod, style: AppFonts.semiBold16(context)),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    children: [
+                      ChoiceChip(
+                        label: Text(
+                          S.pickupImmediate,
+                          style: !showSlots
+                              ? AppFonts.semiBold14(context)
+                                    .copyWith(color: AppColor.whiteColor)
+                              : null,
+                        ),
+                        selected: !showSlots,
+                        onSelected: (_) {
+                          setState(() => showSlots = false);
+                          cubit.setScheduledPickup(null);
+                        },
+                      ),
+                      ChoiceChip(
+                        label: Text(S.pickupSchedule),
+                        selected: showSlots,
+                        onSelected: (_) async {
+                          setState(() => showSlots = true);
+                          cubit.enablePickupScheduling();
+                          await cubit.loadPickupDays();
+                          if (!context.mounted) return;
+                          if (cubit.state.pickupAvailableDays.isNotEmpty) {
+                            setState(
+                              () => day = cubit.state.pickupAvailableDays.first,
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  if (showSlots) ...[
+                    if (state.pickupDaysLoading)
+                      const LinearProgressIndicator()
+                    else if (state.pickupAvailableDays.isEmpty)
+                      Text(S.pickupNoDays)
+                    else
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        children: [
+                          for (final availableDay in state.pickupAvailableDays)
+                            ChoiceChip(
+                              label: Text(
+                                MaterialLocalizations.of(context)
+                                    .formatShortDate(availableDay),
+                              ),
+                              selected: DateUtils.isSameDay(day, availableDay),
+                              onSelected: (_) async {
+                                setState(() => day = availableDay);
+                                await cubit.loadPickupSlots(availableDay);
+                              },
+                            ),
+                        ],
+                      ),
+                    if (state.pickupSlotsLoading)
+                      const LinearProgressIndicator()
+                    else if (state.pickupSlots.isEmpty &&
+                        state.pickupAvailableDays.isNotEmpty)
+                      Text(S.pickupNoSlots)
+                    else
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        children: [
+                          for (final slot in state.pickupSlots)
+                            ChoiceChip(
+                              label: Text(
+                                TimeOfDay.fromDateTime(slot).format(context),
+                              ),
+                              selected:
+                                  state.scheduledPickup?.isAtSameMomentAs(
+                                    slot,
+                                  ) ??
+                                  false,
+                              onSelected: (_) => cubit.setScheduledPickup(slot),
+                            ),
+                        ],
+                      ),
+                    if (state.pickupAvailableDays.isNotEmpty &&
+                        state.pickupSlots.isEmpty)
+                      CustomTextButton(
+                        onPressed: () => cubit.loadPickupSlots(day),
+                        child: Text(S.retry),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      );
 }
 
 class _OrderSummary extends StatelessWidget {
@@ -230,6 +480,13 @@ class _OrderSummary extends StatelessWidget {
             final cubit = context.read<CheckoutCubit>();
             final summary = cubit.summary(cart.total, cart.items);
             final total = summary.total;
+            final freeThreshold =
+                checkout.selectedDeliveryZone?.freeDeliveryOver;
+            final deliveryIsFreeByThreshold =
+                checkout.fulfillment.isDelivery &&
+                summary.deliveryFee == 0 &&
+                freeThreshold != null &&
+                summary.subtotal >= freeThreshold;
             if (checkout.checkoutQuote == null) {
               if (checkout.quoteError == null && !checkout.quoteLoading) {
                 return const SizedBox.shrink();
@@ -251,7 +508,7 @@ class _OrderSummary extends StatelessWidget {
                       Align(
                         alignment: AlignmentDirectional.centerEnd,
                         child: Padding(
-                          padding: EdgeInsets.only(top: SpacingTokens.xs.h),
+                          padding: EdgeInsets.only(top: AppSpacing.xs),
                           child: Text(
                             S.vatIncluded,
                             style: AppFonts.regular12(context)
@@ -262,9 +519,10 @@ class _OrderSummary extends StatelessWidget {
                   ],
                 );
               }
-              return TextButton.icon(
-                onPressed: () => cubit.refreshCheckoutQuote(cart.items),
-                icon: const Icon(Icons.refresh),
+              return CustomTextButton.icon(
+                onPressed: () =>
+                    cubit.refreshCheckoutQuote(cart.items, forceRetry: true),
+                icon: const Icon(AppIcons.refresh),
                 label: Text(S.retry),
               );
             }
@@ -291,10 +549,26 @@ class _OrderSummary extends StatelessWidget {
                     pricePrefix: '-',
                     emphasized: true,
                   ),
-                LabeledValueRow(
-                  label: S.deliveryFee,
-                  priceValue: summary.deliveryFee,
-                ),
+                if (checkout.fulfillment.isDelivery) ...[
+                  LabeledValueRow(
+                    label: S.deliveryFee,
+                    priceValue: summary.deliveryFee,
+                  ),
+                  if (deliveryIsFreeByThreshold)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: AppSpacing.xs),
+                        child: Text(
+                          S.deliveryFreeOverThreshold(
+                            Formatters.price(freeThreshold),
+                          ),
+                          style: AppFonts.regular12(context)
+                              .copyWith(color: AppColor.textSecondary),
+                        ),
+                      ),
+                    ),
+                ],
                 if (summary.tax > 0)
                   LabeledValueRow(label: S.vat, priceValue: summary.tax),
                 LabeledValueRow(
@@ -307,7 +581,7 @@ class _OrderSummary extends StatelessWidget {
                   Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: Padding(
-                      padding: EdgeInsets.only(top: SpacingTokens.xs.h),
+                      padding: EdgeInsets.only(top: AppSpacing.xs),
                       child: Text(
                         S.vatIncluded,
                         style: AppFonts.regular12(context)

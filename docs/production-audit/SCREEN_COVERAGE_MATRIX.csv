@@ -1,0 +1,35 @@
+Application,Screen or flow,Source evidence,Automated coverage status,Manual/runtime status,Result or gap
+Customer,Welcome and onboarding,lib/features onboarding/welcome modules,Included in current full suite,Not manually walked on fresh release,No current device UAT
+Customer,Registration/login/OTP/recovery,lib/features/auth and route generator,Included in current full suite,Not live-auth tested this phase,Auth/RLS gate open
+Customer,Guest mode,lib/features/auth and home modules,Included in current full suite,Not manually tested,Not verified
+Customer,Home/content/banners,lib/features/home,Included in current full suite,Not live content verified,Not verified
+Customer,Categories/product list/search/filter,lib/features/menu,Included in current full suite,Not live catalog verified,Not verified
+Customer,Product details/options/customization,lib/features/menu,Included in current full suite,Not live purchase verified,Not verified
+Customer,Bundles/offers,lib/features/bundles and marketing,Included in current full suite,No live fixtures/purchase,Not verified
+Customer,Favorites/reviews,lib/features/favorites and reviews,Included in current full suite,Not cross-user live tested,Not verified
+Customer,Cart,lib/features/cart,Included in current full suite,No release build checkout,Not verified
+Customer,Checkout and branch/mode selection,lib/features/checkout,Included in current full suite,No current end-to-end run,Not verified
+Customer,Addresses/location/maps,lib/features/address and checkout,Included in current full suite,No device location permission test,Not verified
+Customer,Delivery-zone coverage,lib/features/checkout; delivery zone model,10 polygon/model tests,No live database or checkout test,NO-GO
+Customer,Payment methods/Moyasar result,saved cards/payment modules,Unit/contract tests in repo,No Moyasar TEST payment,NO-GO
+Customer,Order confirmation/history/detail/tracking/cancel,relevant orders routes,Included in current full suite,No fresh release customer journey,Not verified
+Customer,Subscriptions,lib/features/subscriptions,Included in current full suite,No test subscription lifecycle,NO-GO
+Customer,Loyalty/coupons,lib/features/loyalty and coupons,Included in current full suite,No live redemption,Not verified
+Customer,Notifications/inbox/deep links,lib/features/notifications,Included in current full suite,No device delivery test,NO-GO
+Customer,AI assistant,lib/features/assistant,Included in current full suite,No current provider test,NO-GO
+Customer,Profile/settings/privacy/account deletion,lib/features/profile and account lifecycle,Included in current full suite,No deletion executed,Not verified
+Customer,Reservation/event request forms,lib/features/customer_reservations and events,Included in current full suite,No live workflow,Not verified
+Admin,Sign-in/auth gate,app/admin_app/lib/features/auth,Included in full Admin suite,No current role-by-role session,Not verified
+Admin,Dashboard and metrics,app/admin_app/lib/features/dashboard,Included in full Admin suite,Current release not manually launched,Not verified
+Admin,Branch management/hours,app/admin_app/lib/features/branches,Included in full Admin suite,No live CRUD,Not verified
+Admin,Delivery zone branch directory,features/branches/presentation/pages/delivery_zones_page.dart,Focused responsive widget test,No actual browser CRUD,Local test only
+Admin,Delivery zone polygon editor,shared/widgets/delivery_zone_form_dialog.dart,10 polygon/model tests and widget tests,No live SQL persistence/map provider test,NO-GO
+Admin,Catalog/categories/options/images,app/admin_app catalog features,Included in full Admin suite,No live CRUD in this phase,Not verified
+Admin,Orders/payments,app/admin_app order/payment features,Included in full Admin suite,Historical narrow owner UAT only,Not verified
+Admin,Customers/loyalty/subscriptions,app/admin_app corresponding features,Included in full Admin suite,No current role-scoped live CRUD,Not verified
+Admin,POS/tax/invoices,app/admin_app POS/invoice features,Included in full Admin suite,No live transaction,NO-GO
+Admin,Staff/invitations/roles,app/admin_app staff/RBAC features,Included in full Admin suite,No invitation/role matrix this phase,NO-GO
+Admin,Reviews/notifications/marketing,app/admin_app corresponding features,Included in full Admin suite,No external delivery or full CRUD,Not verified
+Admin,Visual editor/app settings,app/admin_app visual editor/settings,Included in full Admin suite,Known golden difference in prior report; no current visual acceptance,Not verified
+Admin,HR/payroll/attendance,app/admin_app HR features,Included in full Admin suite,No live finance role test,Not verified
+Admin,Audit logs,app/admin_app audit feature,Included in full Admin suite,No current live audit verification,Not verified

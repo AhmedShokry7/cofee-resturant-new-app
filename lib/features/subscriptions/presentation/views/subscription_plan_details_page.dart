@@ -1,16 +1,20 @@
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:new_coffee/core/locale/app_locale.dart';
-import 'package:new_coffee/features/payment/data/repositories/tap_payment_repository.dart';
-import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_cubit.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/payment/presentation/views/card_payment_page.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
-import 'package:new_coffee/features/subscriptions/data/model/subscription_plan_product.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
 import 'package:new_coffee/features/subscriptions/presentation/manager/subscription/subscription_cubit.dart';
+import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_detail_row.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_plan_image.dart';
+import 'package:new_coffee/features/subscriptions/presentation/views/subscription_renewal_choice.dart';
+import 'package:new_coffee/shared/utils/formatters.dart';
+import 'package:new_coffee/shared/widgets/db_image.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/app_back_button.dart';
 
 class SubscriptionPlanDetailsPage extends StatelessWidget {
   const SubscriptionPlanDetailsPage({super.key, required this.plan});
@@ -21,76 +25,127 @@ class SubscriptionPlanDetailsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (context) {
+        final cubit = SubscriptionCubit(
+          repository: context.read<SubscriptionRepository>(),
+        );
+        // A plan that covers every product has no list to read, so the page
+        // asks only for the one it can show.
+        if (plan.coversSelectedProducts) cubit.loadPlanProducts(plan.id);
+        return cubit;
+      },
+      child: _PlanDetailsView(plan: plan),
+    );
+  }
+}
+
+class _PlanDetailsView extends StatelessWidget {
+  const _PlanDetailsView({required this.plan});
+
+  final SubscriptionPlan plan;
+
+  /// Starts the plan and pays for it, in that order.
+  ///
+  /// The subscription the payment is opened for is the row this call created.
+  /// Reading it back out of the cubit's state could pick up a subscription the
+  /// customer already had, which would charge this plan's price to that other
+  /// subscription's id.
+  Future<void> _subscribe(BuildContext context) async {
+    final cubit = context.read<SubscriptionCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final autoRenew = await chooseSubscriptionRenewal(context, plan);
+    if (autoRenew == null) return;
+    final subscription = await cubit.subscribe(plan, autoRenew: autoRenew);
+    if (subscription == null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(S.couldNotStartSubscription)),
+      );
+      return;
+    }
+    if (!context.mounted) return;
+    CardPaymentPage.pushForSubscription(
+      context,
+      subscriptionId: subscription.id,
+      amount: plan.price,
+      currency: plan.currencyCode,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_t(plan.nameAr, plan.nameEn, 'Plan details'))),
-      body: FutureBuilder<List<SubscriptionPlanProduct>>(
-        future: context.read<SubscriptionRepository>().planProducts(plan.id),
-        builder: (context, snapshot) {
-          final products = snapshot.data ?? const [];
+      appBar: AppBar(
+        leading: const AppBackButton(),
+        title: Text(plan.name.isEmpty ? S.planDetails : plan.name),
+      ),
+      body: BlocBuilder<SubscriptionCubit, SubscriptionState>(
+        builder: (context, state) {
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.all(AppSpacing.lg),
             children: [
               if (plan.imageUrl != null && plan.imageUrl!.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: EdgeInsets.only(bottom: AppSpacing.md),
                   child: SubscriptionPlanImage(imageUrl: plan.imageUrl!),
                 ),
-              Text(_t(plan.nameAr, plan.nameEn, 'Plan'), style: Theme.of(context).textTheme.titleLarge),
-              if (plan.descriptionAr != null || plan.descriptionEn != null)
-                Text(_t(plan.descriptionAr ?? '', plan.descriptionEn ?? '', '')),
-              const SizedBox(height: 8),
-              Text(_t('السعر', 'Price', 'Price') + ': ${plan.price} ${plan.currencyCode}'),
-              Text(_t('المدة', 'Duration', 'Duration') + ': ${plan.durationDays}'),
-              Text(_t('الأكواب في كل دورة', 'Cups per cycle', 'Cups per cycle') + ': ${plan.cupsPerCycle}'),
-              Text(_t('حد ترحيل الأكواب', 'Rollover cap', 'Rollover cap') + ': ${plan.rolloverCapCups}'),
-              if (plan.bonusType != 'none')
-                Text(_t('رصيد إضافي', 'Extra credit', 'Extra credit') + ': ${plan.bonusValue} (${plan.bonusType})'),
-              Text(_t('التجديد', 'Renewal', 'Renewal') + ': ${plan.renewalPolicy == 'auto' ? _t('تلقائي', 'Automatic', 'Automatic') : _t('يدوي', 'Manual', 'Manual')}'),
-              Text(_t('الفرع', 'Branch', 'Branch') + ': ${plan.allBranches ? _t('جميع الفروع', 'All branches', 'All branches') : _t('فروع محددة', 'Selected branches', 'Selected branches')}'),
-              Text(_t('المنتجات', 'Products', 'Products') + ': ${plan.productScope == 'all' ? _t('جميع المنتجات', 'All products', 'All products') : _t('منتجات محددة', 'Selected products', 'Selected products')}'),
-              if (plan.productScope == 'selected') ...[
-                const SizedBox(height: 8),
-                Text(_t('المنتجات المشمولة', 'Included products', 'Included products'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                if (products.isEmpty)
-                  const Text('...')
-                else
-                  ...products.map((p) => ListTile(
-                        leading: p.imageUrl != null
-                            ? (p.imageUrl!.startsWith('assets/')
-                                ? Image.asset(p.imageUrl!, width: 40, height: 40, fit: BoxFit.cover)
-                                : CachedNetworkImage(imageUrl: p.imageUrl!, width: 40, height: 40, fit: BoxFit.fill))
-                            : null,
-                        title: Text(_t(p.nameAr, p.nameEn, p.nameEn)),
-                        subtitle: Text('${p.price}'),
-                      )),
+              Text(plan.name, style: AppFonts.semiBold20(context)),
+              if (plan.description.isNotEmpty) ...[
+                SizedBox(height: AppSpacing.sm),
+                Text(plan.description, style: AppFonts.regular14(context)),
               ],
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () async {
-                  final cubit = SubscriptionCubit(repository: context.read<SubscriptionRepository>());
-                  await cubit.subscribe(plan);
-                  if (!context.mounted) return;
-                  final subscription = cubit.state.subscription;
-                  if (subscription == null) return;
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => BlocProvider(
-                        create: (_) => CardPaymentCubit(
-                          repository: context.read<TapPaymentRepository>(),
-                        ),
-                        child: CardPaymentPage(
-                          subscriptionId: subscription.id,
-                          idempotencyKey: subscription.id,
-                          amount: plan.price,
-                          currency: plan.currencyCode,
-                          publicKey: const String.fromEnvironment('TAP_PUBLIC_KEY'),
-                          sdkConfiguration: const <String, dynamic>{},
-                        ),
-                      ),
-                    ),
-                  );
-                },
-                child: Text(_t('اشترك الآن', 'Subscribe now', 'Subscribe now')),
+              SizedBox(height: AppSpacing.md),
+              SubscriptionDetailRow(
+                label: S.priceLabel,
+                value: Formatters.price(plan.price, plan.currencyCode),
+              ),
+              SubscriptionDetailRow(
+                label: S.durationLabel,
+                value: plan.durationLabel,
+              ),
+              SubscriptionDetailRow(
+                label: S.cupsPerCycle,
+                value: S.cupsCount(plan.cupsPerCycle),
+              ),
+              SubscriptionDetailRow(
+                label: S.rolloverCap,
+                value: S.cupsCount(plan.rolloverCapCups),
+              ),
+              if (plan.offersBonus)
+                SubscriptionDetailRow(
+                  label: S.extraCredit,
+                  value: Formatters.amount(plan.bonusValue),
+                ),
+              SubscriptionDetailRow(
+                label: S.renewalLabel,
+                value: plan.renewalPolicyLabel,
+              ),
+              SubscriptionDetailRow(
+                label: S.branchLabel,
+                value: plan.allBranches ? S.allBranches : S.selectedBranches,
+              ),
+              SubscriptionDetailRow(
+                label: S.productsLabel,
+                value: plan.productScopeLabel,
+              ),
+              if (plan.coversSelectedProducts) ...[
+                SizedBox(height: AppSpacing.md),
+                Text(S.includedProducts, style: AppFonts.semiBold16(context)),
+                SizedBox(height: AppSpacing.xs),
+                _IncludedProducts(
+                  state: state,
+                  currencyCode: plan.currencyCode,
+                  onRetry: () => context
+                      .read<SubscriptionCubit>()
+                      .loadPlanProducts(plan.id),
+                ),
+              ],
+              SizedBox(height: AppSpacing.lg),
+              CustomFilledButton(
+                // A second tap cannot tell whether the first created a
+                // subscription, and paying twice is the worse answer.
+                onPressed: state.isMutating ? null : () => _subscribe(context),
+                child: Text(S.subscribeNow),
               ),
             ],
           );
@@ -98,9 +153,56 @@ class SubscriptionPlanDetailsPage extends StatelessWidget {
       ),
     );
   }
+}
 
-  String _t(String ar, String en, String fallback) {
-    if (AppLocale.instance.isArabic) return ar.isNotEmpty ? ar : (en.isNotEmpty ? en : fallback);
-    return en.isNotEmpty ? en : (ar.isNotEmpty ? ar : fallback);
+/// The products a "selected products" plan covers.
+///
+/// A read that has not come back yet and one that found nothing are shown
+/// apart, so an empty list never looks like a spinner that never stops.
+class _IncludedProducts extends StatelessWidget {
+  const _IncludedProducts({
+    required this.state,
+    required this.currencyCode,
+    required this.onRetry,
+  });
+
+  final SubscriptionState state;
+  final String currencyCode;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state.planProductsError != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(S.couldNotLoadPlanProducts, style: AppFonts.regular14(context)),
+          CustomTextButton(onPressed: onRetry, child: Text(S.retry)),
+        ],
+      );
+    }
+    final products = state.planProducts;
+    if (products == null) {
+      return Padding(
+        padding: EdgeInsets.all(AppSpacing.sm),
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (products.isEmpty) return Text(S.noProductsYet);
+    return Column(
+      children: [
+        for (final product in products)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: SizedBox(
+              width: AppSizes.px40,
+              height: AppSizes.px40,
+              child: DbImage(image: product.imageUrl),
+            ),
+            title: Text(product.name),
+            subtitle: Text(Formatters.price(product.price, currencyCode)),
+          ),
+      ],
+    );
   }
 }

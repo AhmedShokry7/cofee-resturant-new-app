@@ -1,0 +1,6 @@
+import GoTrueAdminApi from './GoTrueAdminApi.d.ts';
+declare const AuthAdminApi: typeof GoTrueAdminApi;
+export default AuthAdminApi;
+//# sourceMappingURL=AuthAdminApi.d.ts.map
+
+// denoCacheMetadata={"headers":{"age":"440220","access-control-allow-origin":"*","server":"cloudflare","cache-control":"public, max-age=31536000, immutable","cf-cache-status":"HIT","content-type":"application/typescript; charset=utf-8","date":"Tue, 24 Nov 2026 13:11:28 GMT","content-length":"175","cf-ray":"a5f8a8e4b98f7d76-MRS","accept-ranges":"bytes","last-modified":"Thu, 19 Nov 2026 10:54:28 GMT"},"url":"https://esm.sh/@supabase/auth-js@2.119.2/dist/module/AuthAdminApi.d.ts","time":1795525889}

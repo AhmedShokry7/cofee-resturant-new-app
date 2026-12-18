@@ -3,10 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
-import 'package:new_coffee/features/checkout/data/model/address_model.dart';
-import 'package:new_coffee/features/checkout/data/repositories/address_repository.dart';
+import 'package:new_coffee/features/addresses/data/address_book_editor.dart';
+import 'package:new_coffee/features/addresses/data/model/address_model.dart';
+import 'package:new_coffee/features/addresses/data/repositories/address_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthChangeEvent, AuthState;
 
@@ -19,21 +20,25 @@ part 'addresses_state.dart';
 /// boundary: this cubit never queries another customer's rows and never
 /// invents a local fallback that could show fabricated addresses.
 class AddressesCubit extends Cubit<AddressesState> {
-  AddressesCubit({required this._repository})
-    : super(const AddressesState()) {
+  AddressesCubit({required AddressRepository repository})
+    : _repository = repository,
+      _editor = AddressBookEditor(repository: repository),
+      super(const AddressesState()) {
     // Seeded from the same source the repository reads, so restoring the
     // session that is already present is not mistaken for a switch to it.
     _identity = SupabaseService.isReady
         ? SupabaseService.client.auth.currentUser?.id
         : null;
     if (SupabaseService.isReady) {
-      _authSubscription = SupabaseService.client.auth.onAuthStateChange
-          .listen(_onAuthStateChanged);
+      _authSubscription = SupabaseService.client.auth.onAuthStateChange.listen(
+        _onAuthStateChanged,
+      );
     }
     load();
   }
 
   final AddressRepository _repository;
+  final AddressBookEditor _editor;
   StreamSubscription<AuthState>? _authSubscription;
 
   /// Identity whose addresses are currently in state. Null means guest.
@@ -62,11 +67,7 @@ class AddressesCubit extends Cubit<AddressesState> {
     _identity = identity;
     _loadGeneration++;
     emit(
-      state.copyWith(
-        addresses: const [],
-        isLoading: true,
-        clearError: true,
-      ),
+      state.copyWith(addresses: const [], isLoading: true, clearError: true),
     );
     return true;
   }
@@ -96,19 +97,28 @@ class AddressesCubit extends Cubit<AddressesState> {
 
   Future<void> load() async {
     final generation = ++_loadGeneration;
-    emit(state.copyWith(isLoading: true, clearError: true));
+    emit(state.copyWith(isLoading: true, clearError: true, readFailed: false));
     try {
       final addresses = await _repository.listAddresses();
       if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
-          addresses: _sortAddresses(addresses),
+          addresses: AddressBookEditor.sorted(addresses),
           isLoading: false,
         ),
       );
     } catch (error, stackTrace) {
       if (isClosed || generation != _loadGeneration) return;
-      emit(state.copyWith(isLoading: false, error: error.toString()));
+      // The provider's own text names tables and policies; the customer gets
+      // the sentence that says what to do next. `readFailed` is what lets the
+      // screen offer a retry for this rather than for a failed write.
+      emit(
+        state.copyWith(
+          isLoading: false,
+          error: AppCopy.couldNotLoadAddresses,
+          readFailed: true,
+        ),
+      );
       addError(error, stackTrace);
     }
   }
@@ -119,115 +129,76 @@ class AddressesCubit extends Cubit<AddressesState> {
     emit(state.copyWith(clearError: true));
   }
 
-  Future<void> addAddress({
+  /// Adds an address and answers `null` when the server took it, or the
+  /// sentence to show.
+  ///
+  /// The editor awaits this: a screen that closed before the write was answered
+  /// left the customer believing an address they cannot see was saved.
+  Future<String?> addAddress({
     required String label,
     required String details,
     double? latitude,
     double? longitude,
     bool isDefault = false,
+  }) => _write(
+    () => _editor.add(
+      state.addresses,
+      label: label,
+      details: details,
+      latitude: latitude,
+      longitude: longitude,
+      isDefault: isDefault,
+    ),
+  );
+
+  Future<String?> updateAddress(AddressModel address) =>
+      _write(() => _editor.update(state.addresses, address));
+
+  Future<String?> removeAddress(String id) => _write(
+    () => _editor.remove(state.addresses, id),
+    busy: AppCopy.addressDeleteFailed,
+  );
+
+  Future<String?> setDefaultAddress(String id) =>
+      _write(() => _editor.setDefault(state.addresses, id));
+
+  /// Mirrors a successful edit made from checkout into the address book.
+  /// The checkout cubit has already persisted the change through the same
+  /// repository, so this only reconciles the second in-memory view.
+  void adoptCheckoutAddresses(List<AddressModel> addresses) {
+    if (listEquals(state.addresses, addresses)) return;
+    emit(state.copyWith(addresses: addresses));
+  }
+
+  /// Runs one address write, shows its result, and says whether it succeeded.
+  ///
+  /// [busy] is the copy a second, queued write answers with: the editor awaits
+  /// the answer, so a tap that never reached the server must not look like one
+  /// the server accepted.
+  Future<String?> _write(
+    Future<AddressBookChange> Function() write, {
+    AppCopy? busy,
   }) async {
-    final shouldBeDefault = isDefault || state.addresses.isEmpty;
+    if (state.isSaving) return (busy ?? AppCopy.addressSaveFailed).copy;
+    emit(state.copyWith(isSaving: true, clearError: true, readFailed: false));
     try {
-      final saved = await _repository.addAddress(
-        label: label,
-        details: details,
-        latitude: latitude,
-        longitude: longitude,
-        isDefault: shouldBeDefault,
-      );
-      if (isClosed) return;
+      final change = await write();
+      if (isClosed) return null;
+      emit(state.copyWith(isSaving: false, addresses: change.addresses));
+      return null;
+    } on AddressBookFailure catch (failure, stackTrace) {
+      if (isClosed) return failure.message;
       emit(
         state.copyWith(
-          addresses: _insertSorted(state.addresses, saved),
-          clearError: true,
+          isSaving: false,
+          error: failure.reason,
+          readFailed: false,
         ),
       );
-    } catch (error, stackTrace) {
-      if (isClosed) return;
-      emit(state.copyWith(error: S.addressSaveFailed));
-      addError(error, stackTrace);
+      addError(failure.cause, stackTrace);
+      return failure.message;
     }
   }
-
-  Future<void> updateAddress(AddressModel address) async {
-    try {
-      final saved = await _repository.updateAddress(
-        id: address.id,
-        label: address.label,
-        details: address.details,
-        latitude: address.latitude,
-        longitude: address.longitude,
-      );
-      if (isClosed) return;
-      final updated = state.addresses
-          .map((item) => item.id == saved.id ? saved : item)
-          .toList();
-      emit(
-        state.copyWith(addresses: _sortAddresses(updated), clearError: true),
-      );
-    } catch (error, stackTrace) {
-      if (isClosed) return;
-      emit(state.copyWith(error: S.addressSaveFailed));
-      addError(error, stackTrace);
-    }
-  }
-
-  Future<void> removeAddress(String id) async {
-    try {
-      await _repository.removeAddress(id);
-      if (isClosed) return;
-      emit(
-        state.copyWith(
-          addresses: state.addresses.where((a) => a.id != id).toList(),
-          clearError: true,
-        ),
-      );
-    } catch (error, stackTrace) {
-      if (isClosed) return;
-      emit(state.copyWith(error: S.addressDeleteFailed));
-      addError(error, stackTrace);
-    }
-  }
-
-  Future<void> setDefaultAddress(String id) async {
-    try {
-      await _repository.setDefaultAddress(id);
-      if (isClosed) return;
-      emit(state.copyWith(addresses: _applyDefault(state.addresses, id)));
-    } catch (error, stackTrace) {
-      if (isClosed) return;
-      emit(state.copyWith(error: S.addressSaveFailed));
-      addError(error, stackTrace);
-    }
-  }
-
-  /// Default address first, then oldest first — the same order the repository
-  /// returns, kept local so a single default change re-sorts without a reload.
-  static List<AddressModel> _sortAddresses(List<AddressModel> addresses) {
-    final sorted = [...addresses];
-    sorted.sort((a, b) {
-      if (a.isDefault != b.isDefault) return a.isDefault ? -1 : 1;
-      return 0;
-    });
-    return sorted;
-  }
-
-  /// Flags [id] as the only default locally and re-sorts, so the change is
-  /// visible without a reload.
-  static List<AddressModel> _applyDefault(
-    List<AddressModel> addresses,
-    String id,
-  ) =>
-      _sortAddresses([
-        for (final address in addresses)
-          address.copyWith(isDefault: address.id == id),
-      ]);
-
-  static List<AddressModel> _insertSorted(
-    List<AddressModel> addresses,
-    AddressModel saved,
-  ) =>
-      _sortAddresses([...addresses, saved]);
 
   @override
   Future<void> close() {

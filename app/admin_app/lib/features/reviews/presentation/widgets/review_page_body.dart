@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -8,6 +8,7 @@ import 'package:admin_app/features/reviews/presentation/widgets/review_metrics_c
 import 'package:admin_app/features/reviews/presentation/widgets/review_rating_summary.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
+import 'package:admin_app/shared/widgets/admin_directory_page_layout.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
 import 'package:admin_app/shared/widgets/admin_read_only_hint.dart';
 
@@ -35,9 +36,10 @@ class ReviewPageBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return AdminPageFrame(
       child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact =
-              constraints.maxWidth < 840 || constraints.maxHeight < 700;
+        builder: (context, _) {
+          // السكرول على الصفحة كاملة: الترويسة والبطاقات والقائمة تتحرك
+          // معًا، والقائمة تأخذ ارتفاعًا متجاوبًا مع مساحة الشاشة.
+
           final sections = <Widget>[
             AdminPageHeader(
               title: S.reviews,
@@ -58,26 +60,10 @@ class ReviewPageBody extends StatelessWidget {
             ),
             const SizedBox(height: AppSizes.px14),
           ];
-          if (compact) {
-            return SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ...sections,
-                  SizedBox(
-                    height: AppDimensions.directoryCanvasHeightLg,
-                    child: directory,
-                  ),
-                ],
-              ),
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ...sections,
-              Expanded(child: directory),
-            ],
+          return AdminDirectoryPageLayout(
+            sections: sections,
+            directory: directory,
+            scrollOnNarrowWidth: true,
           );
         },
       ),

@@ -1,10 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/features/cart/presentation/views/widgets/coupon_breakdown.dart';
+import 'package:new_coffee/features/checkout/presentation/views/widgets/coupon_breakdown.dart';
 import 'package:new_coffee/features/coupon/data/model/coupon_model.dart';
 
 /// Cover for the per-line coupon breakdown.
@@ -37,10 +36,7 @@ void main() {
     });
 
     test('an untouched line still costs its full amount', () {
-      expect(
-        line(name: 'Cookie', total: 5, discount: 0).payableTotal,
-        5,
-      );
+      expect(line(name: 'Cookie', total: 5, discount: 0).payableTotal, 5);
     });
 
     test('a zero discount on an eligible line differs from an excluded one', () {
@@ -139,11 +135,9 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
-        ScreenUtilInit(
-          designSize: const Size(360, 690),
-          minTextAdapt: true,
-          builder: (context, _) => MaterialApp(
-            home: Scaffold(body: SingleChildScrollView(child: CouponBreakdown(coupon: coupon))),
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(child: CouponBreakdown(coupon: coupon)),
           ),
         ),
       );
@@ -181,12 +175,14 @@ void main() {
         ),
       );
 
-      // "Eligible items in your cart (1/2)" — the count is the whole point.
-      expect(find.textContaining('1/2'), findsOneWidget);
+      // The counts live inside the localized sentence: appending "(1/2)" to an
+      // Arabic label moved the pair to the other end of the line on screen.
+      final caption = S.couponEligibleInCartCount(1, 2);
+      expect(find.text(caption), findsOneWidget);
       // Collapsed by default: a normal coupon costs no extra taps.
       expect(find.text('Latte'), findsNothing);
 
-      await tester.tap(find.textContaining('1/2'));
+      await tester.tap(find.text(caption));
       await tester.pump();
 
       expect(find.text('Latte'), findsOneWidget);
@@ -196,7 +192,9 @@ void main() {
       expect(find.text(S.subTotalDiscounted), findsOneWidget);
     });
 
-    testWidgets('a fully covered discount uses the plain label', (tester) async {
+    testWidgets('a fully covered discount uses the plain label', (
+      tester,
+    ) async {
       await pumpBreakdown(
         tester,
         ValidatedCoupon(

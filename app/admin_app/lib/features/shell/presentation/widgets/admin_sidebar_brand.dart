@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/constants/app_images.dart';
@@ -41,7 +41,9 @@ class AdminSidebarBrand extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleMedium?.copyWith(
-                color: AppColor.whiteColor,
+                color: theme.brightness == Brightness.dark
+                    ? AppColor.darkText
+                    : AppColor.whiteColor,
                 fontWeight: AppFontWeights.medium,
                 height: AppDimensions.textHeightTight,
               ),

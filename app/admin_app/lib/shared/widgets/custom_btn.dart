@@ -1,7 +1,7 @@
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/typography.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum BtnVariant { primary, secondary, outlined, destructive }
 
@@ -75,8 +75,8 @@ class CustomBtn extends StatelessWidget {
         (variant == BtnVariant.primary && backgroundColor == null
             ? primaryGradient
             : null);
-    final radius = borderRadius ?? 14;
-    final btnHeight = height ?? 52;
+    final radius = borderRadius ?? AppRadius.md;
+    final btnHeight = height ?? 42;
     final effectivePadding =
         padding ?? EdgeInsets.symmetric(horizontal: AppSpacing.lg);
 
@@ -87,7 +87,7 @@ class CustomBtn extends StatelessWidget {
         child: GestureDetector(
           onTap: effectiveOnPressed,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: AppMotion.normal,
             decoration: BoxDecoration(
               gradient: isDisabled ? null : effectiveGradient,
               color: isDisabled ? bgColor.withValues(alpha: 0.5) : null,

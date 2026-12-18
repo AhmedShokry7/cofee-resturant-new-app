@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/app_dependencies.dart';
 import 'package:admin_app/core/catalog/catalog_data.dart';
@@ -8,6 +8,7 @@ import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/models/admin_branch.dart';
 import 'package:admin_app/core/models/admin_product.dart';
+import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/utils/formatters.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
@@ -297,6 +298,22 @@ class _BranchProductDiscountDialogState
   String _dateOnly(Object? value) =>
       value == null ? '' : '$value'.split('T').first;
 
+  Future<void> _pickDate(TextEditingController controller) async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.tryParse(controller.text.trim()) ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !mounted) return;
+    controller.text =
+        '${picked.year.toString().padLeft(4, '0')}-'
+        '${picked.month.toString().padLeft(2, '0')}-'
+        '${picked.day.toString().padLeft(2, '0')}';
+  }
+
   Future<void> _save() async {
     final percentageText = _percentage.text.trim();
     final percentage = percentageText.isEmpty
@@ -365,17 +382,29 @@ class _BranchProductDiscountDialogState
                   TextField(
                     controller: _startsAt,
                     keyboardType: TextInputType.datetime,
+                    onTap: () => _pickDate(_startsAt),
                     decoration: InputDecoration(
                       labelText: S.discountStartDate,
                       hintText: 'YYYY-MM-DD',
+                      suffixIcon: IconButton(
+                        tooltip: S.discountStartDate,
+                        onPressed: () => _pickDate(_startsAt),
+                        icon: const Icon(AppIcons.calendar01, size: 18),
+                      ),
                     ),
                   ),
                   TextField(
                     controller: _endsAt,
                     keyboardType: TextInputType.datetime,
+                    onTap: () => _pickDate(_endsAt),
                     decoration: InputDecoration(
                       labelText: S.discountEndDate,
                       hintText: 'YYYY-MM-DD',
+                      suffixIcon: IconButton(
+                        tooltip: S.discountEndDate,
+                        onPressed: () => _pickDate(_endsAt),
+                        icon: const Icon(AppIcons.calendar01, size: 18),
+                      ),
                     ),
                   ),
                   CheckboxListTile(

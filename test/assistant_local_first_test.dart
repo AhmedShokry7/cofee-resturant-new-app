@@ -7,7 +7,6 @@
 //   2. Everyday Arabic is answered by the local engine. A question that
 //      reaches the language model is a question the app could have answered
 //      on its own.
-import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,18 +16,35 @@ import 'package:new_coffee/features/assistant/data/assistant_engine.dart';
 import 'package:new_coffee/features/assistant/data/assistant_intents.dart';
 import 'package:new_coffee/features/assistant/data/assistant_memory.dart';
 import 'package:new_coffee/features/assistant/data/assistant_snapshot.dart';
-import 'package:new_coffee/features/assistant/data/models/chat_message.dart';
+import 'package:new_coffee/features/assistant/data/model/chat_message.dart';
+import 'package:new_coffee/features/assistant/data/llm/llm_client.dart';
 import 'package:new_coffee/features/assistant/presentation/manager/assistant/assistant_cubit.dart';
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 import 'package:new_coffee/features/home/data/model/banner_model.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
-import 'package:new_coffee/features/menu/data/repositories/mock_product_repository.dart';
+
+import 'support/mock_product_repository.dart';
+
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
 import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
+
+class _UnavailableLlmClient implements LlmClient {
+  @override
+  Future<LlmReply?> complete({
+    required String system,
+    required List<Map<String, String>> history,
+    required String query,
+    String questionKey = '',
+    bool learn = true,
+    bool personal = false,
+    bool webSearch = false,
+    bool captureKnowledgeGap = false,
+  }) async => null;
+}
 
 /// A catalogue that takes its time, like a real one on a phone.
 class _SlowCatalog implements CatalogRepository {
@@ -43,6 +59,8 @@ class _SlowCatalog implements CatalogRepository {
   Future<List<ProductModel>> getProducts({
     String? branchId,
     String? categoryId,
+    double? minPrice,
+    double? maxPrice,
     int limit = 100,
     int offset = 0,
   }) async {
@@ -74,6 +92,8 @@ class _SlowCatalog implements CatalogRepository {
     String query, {
     String? branchId,
     String? categoryId,
+    double? minPrice,
+    double? maxPrice,
     String sort = 'relevance',
     int limit = 20,
     int offset = 0,
@@ -81,6 +101,8 @@ class _SlowCatalog implements CatalogRepository {
     query,
     branchId: branchId,
     categoryId: categoryId,
+    minPrice: minPrice,
+    maxPrice: maxPrice,
     sort: sort,
     limit: limit,
     offset: offset,
@@ -97,11 +119,7 @@ class _SlowCatalog implements CatalogRepository {
     String? branchId,
     Duration period = const Duration(days: 30),
     int limit = 10,
-  }) => _inner.getBestSellers(
-    branchId: branchId,
-    period: period,
-    limit: limit,
-  );
+  }) => _inner.getBestSellers(branchId: branchId, period: period, limit: limit);
 
   @override
   Future<ResolvedPrice?> resolvePrice(
@@ -151,12 +169,6 @@ class _NoOrders implements OrdersRepository {
   }) async => const [];
 
   @override
-  Future<void> syncCart({
-    required String branchId,
-    required List<PlaceOrderLine> lines,
-  }) async {}
-
-  @override
   Future<PlacedOrder> placeOrder({
     required String branchId,
     required List<PlaceOrderLine> lines,
@@ -197,10 +209,7 @@ void main() {
         isNotEmpty,
         reason: 'the customer must see the assistant right away',
       );
-      expect(
-        cubit.state.messages.first.role,
-        MessageRole.assistant,
-      );
+      expect(cubit.state.messages.first.role, MessageRole.assistant);
       expect(
         stopwatch.elapsed,
         lessThan(const Duration(seconds: 1)),
@@ -213,28 +222,37 @@ void main() {
       );
     });
 
-    test('the catalogue is still ready when the first question arrives',
-        () async {
-      final catalog = _SlowCatalog(
-        const MockProductRepository(),
-        delay: const Duration(milliseconds: 10),
-      );
-      final cubit = AssistantCubit(catalog: catalog, orders: _NoOrders());
-      addTearDown(cubit.close);
-      await cubit.start();
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+    test(
+      'the catalogue is still ready when the first question arrives',
+      () async {
+        final catalog = _SlowCatalog(
+          const MockProductRepository(),
+          delay: const Duration(milliseconds: 10),
+        );
+        final cubit = AssistantCubit(
+          catalog: catalog,
+          orders: _NoOrders(),
+          llmClient: _UnavailableLlmClient(),
+        );
+        addTearDown(cubit.close);
+        await cubit.start();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
 
-      await cubit.sendMessage('عايز اشرب ايه');
+        await cubit.sendMessage('عايز اشرب ايه');
+        for (var attempt = 0; attempt < 100 && cubit.state.typing; attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
 
-      final answer = cubit.state.messages.last;
-      expect(answer.role, MessageRole.assistant);
-      expect(answer.text, isNotEmpty);
-      expect(
-        cubit.state.products,
-        isNotEmpty,
-        reason: 'the local engine must be able to suggest real products',
-      );
-    });
+        final answer = cubit.state.messages.last;
+        expect(answer.role, MessageRole.assistant);
+        expect(answer.text, isNotEmpty);
+        expect(
+          cubit.state.products,
+          isNotEmpty,
+          reason: 'the local engine must be able to suggest real products',
+        );
+      },
+    );
   });
 
   group('answering locally', () {
@@ -363,6 +381,18 @@ void main() {
       // A short "yes" still is a yes.
       expect(detectIntent('ايه'), AssistantIntent.affirm);
       expect(detectIntent('ايه تمام'), AssistantIntent.affirm);
+    });
+
+    test('a question about the customer own memory is its own intent', () {
+      expect(detectIntent('اعرض ذاكرتي'), AssistantIntent.memory);
+      // "امسح" is also the cancel-order word. The customer named their memory,
+      // not an order, so memory has to outrank it.
+      expect(detectIntent('امسح ذاكرتي'), AssistantIntent.memory);
+      expect(
+        detectIntent('what do you remember about me'),
+        AssistantIntent.memory,
+      );
+      expect(detectIntent('ذاكرتك'), AssistantIntent.memory);
     });
   });
 }

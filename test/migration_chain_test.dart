@@ -34,6 +34,72 @@ const Map<String, String> knownSkippedFiles = <String, String>{
       '189_replay_catchup_for_cli_skipped_files.sql',
   '012b_inventory_02_variant_key_validation.sql':
       '189_replay_catchup_for_cli_skipped_files.sql',
+  'legacy_222_admin_notification_campaign_directory.sql':
+      '20261207192000_admin_notification_campaign_directory_reconciled.sql',
+  'legacy_223_admin_notification_campaign_filters.sql':
+      '20261207192100_admin_notification_campaign_filters_reconciled.sql',
+  'legacy_263_admin_delete_staff_invitation.sql':
+      '20261207192200_admin_delete_staff_invitation_reconciled.sql',
+  'legacy_20261130160000_admin_assistant_abandoned_cart_metrics.sql':
+      '20261207192300_admin_assistant_abandoned_cart_metrics_reconciled.sql',
+  'legacy_20261130170000_admin_assistant_subscription_metrics.sql':
+      '20261207192400_admin_assistant_subscription_metrics_reconciled.sql',
+  'legacy_262_financial_vat_invoice_refund_foundation.sql':
+      '20261124085115_262_financial_vat_invoice_refund_foundation.sql',
+  'legacy_264_private_invoice_documents.sql':
+      '20261124085601_264_private_invoice_documents.sql',
+  'legacy_278_customer_event_quote_notifications.sql':
+      '20261125143129_customer_event_quote_notifications.sql',
+  'legacy_279_customer_event_confirmation_notifications.sql':
+      '20261125143332_customer_event_confirmation_notifications.sql',
+  'legacy_280_customer_event_names_and_space_images.sql':
+      '20261125144747_customer_event_names_and_space_images.sql',
+  'legacy_281_customer_event_reminders.sql':
+      '20261125145028_customer_event_reminders.sql',
+  'legacy_282_backfill_customer_event_reminders.sql':
+      '20261125145148_backfill_customer_event_reminders.sql',
+  'legacy_283_seed_dining_space_photos.sql':
+      '20261125150038_seed_dining_space_photos.sql',
+  'legacy_284_customer_reservation_event_labels.sql':
+      '20261125151216_customer_reservation_event_labels.sql',
+  'legacy_285_customer_event_quote_space_photos.sql':
+      '20261125152613_customer_event_quote_space_photos.sql',
+  'legacy_286_customer_event_space_options.sql':
+      '20261125153422_customer_event_space_options.sql',
+  'legacy_287_dining_floor_layout_and_images.sql':
+      '20261125162649_dining_floor_layout_and_images.sql',
+  'legacy_288_admin_delete_customer_event_request.sql':
+      '20261125164122_admin_delete_customer_event_request.sql',
+  'legacy_20261108110113_232_ai_conversation_training.sql':
+      '232_ai_conversation_training.sql',
+  'legacy_20261126161000_mandatory_verified_customer_phone.sql':
+      '20261208141126_enforce_verified_auth_phone_for_checkout.sql',
+  'legacy_20261130280000_admin_assistant_delivery_zone_update.sql':
+      '20261130280000_admin_assistant_delivery_zone_update.sql',
+  'legacy_20261201050000_admin_ai_execution_receipts.sql':
+      '20261201050000_admin_ai_execution_receipts.sql',
+  'legacy_20261201060000_admin_ai_provider_latency.sql':
+      '20261202092327_admin_ai_provider_latency.sql',
+};
+
+const Set<String> byteIdenticalLegacyCopies = <String>{
+  'legacy_262_financial_vat_invoice_refund_foundation.sql',
+  'legacy_264_private_invoice_documents.sql',
+  'legacy_278_customer_event_quote_notifications.sql',
+  'legacy_279_customer_event_confirmation_notifications.sql',
+  'legacy_280_customer_event_names_and_space_images.sql',
+  'legacy_281_customer_event_reminders.sql',
+  'legacy_282_backfill_customer_event_reminders.sql',
+  'legacy_283_seed_dining_space_photos.sql',
+  'legacy_284_customer_reservation_event_labels.sql',
+  'legacy_285_customer_event_quote_space_photos.sql',
+  'legacy_286_customer_event_space_options.sql',
+  'legacy_287_dining_floor_layout_and_images.sql',
+  'legacy_288_admin_delete_customer_event_request.sql',
+};
+
+const Set<String> whitespaceEquivalentLegacyCopies = <String>{
+  'legacy_20261108110113_232_ai_conversation_training.sql',
 };
 
 void main() {
@@ -81,13 +147,35 @@ void main() {
             '${entry.key} is only inert because ${entry.value} carries '
             'its effect',
       );
-      expect(
-        owner.readAsStringSync(),
-        contains(entry.key),
-        reason:
-            '${entry.value} has to carry the effect of ${entry.key} and '
-            'say so',
-      );
+      if (byteIdenticalLegacyCopies.contains(entry.key)) {
+        final legacy = File(
+          '${directory.path}${Platform.pathSeparator}${entry.key}',
+        );
+        expect(
+          owner.readAsBytesSync(),
+          equals(legacy.readAsBytesSync()),
+          reason:
+              '${entry.value} must preserve the verified historical SQL body of ${entry.key}',
+        );
+      } else if (whitespaceEquivalentLegacyCopies.contains(entry.key)) {
+        final legacy = File(
+          '${directory.path}${Platform.pathSeparator}${entry.key}',
+        );
+        expect(
+          owner.readAsStringSync().trimRight(),
+          equals(legacy.readAsStringSync().trimRight()),
+          reason:
+              '${entry.value} must preserve the verified historical SQL body of ${entry.key}',
+        );
+      } else {
+        expect(
+          owner.readAsStringSync(),
+          contains(entry.key),
+          reason:
+              '${entry.value} has to carry the effect of ${entry.key} and '
+              'say so',
+        );
+      }
     }
   });
 

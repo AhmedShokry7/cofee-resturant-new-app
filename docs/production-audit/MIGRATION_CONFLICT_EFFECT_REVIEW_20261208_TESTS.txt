@@ -1,0 +1,43 @@
+PASS review local source exists: 20261124093858
+PASS review snapshot hash matches: 20261124093858
+PASS reviewed source hash matches: 20261124093858
+PASS review local source exists: 20261202090443
+PASS review snapshot hash matches: 20261202090443
+PASS reviewed source hash matches: 20261202090443
+PASS review local source exists: 20261202090552
+PASS review snapshot hash matches: 20261202090552
+PASS reviewed source hash matches: 20261202090552
+PASS review local source exists: 20261202090637
+PASS review snapshot hash matches: 20261202090637
+PASS reviewed source hash matches: 20261202090637
+PASS review local source exists: 301
+PASS review snapshot hash matches: 301
+PASS reviewed source hash matches: 301
+PASS review local source exists: 20261130160000
+PASS review snapshot hash matches: 20261130160000
+PASS reviewed source hash matches: 20261130160000
+PASS financial migration contains six API-role revocations
+PASS all six financial helper signatures exist in snapshot
+PASS all six financial helpers revoke PUBLIC execute in snapshot
+PASS no direct anon/authenticated ALL grants on financial helpers
+PASS assistant access routine body matches local migration
+PASS assistant access routine revokes PUBLIC
+PASS assistant access routine grants authenticated execution
+PASS conversation table exists with RLS enabled
+PASS conversation table has four expected constraints
+PASS conversation table has primary and owner-update indexes
+PASS conversation table has no direct row policies
+PASS conversation base table has no anon/authenticated grants
+PASS conversation list function body matches local migration
+PASS conversation save final body matches task-trace migration
+PASS conversation save function body was superseded after initial migration
+PASS conversation list function grants authenticated execution
+PASS conversation save function grants authenticated execution
+PASS delivery catalog retains legacy six-state status constraint
+PASS delivery catalog retains old two-argument SECURITY DEFINER RPC
+PASS legacy delivery RPC remains executable by authenticated and service_role
+PASS local delivery migration adds reason-aware overload and revokes legacy overload
+PASS marketing profile-registration and coupon-redemption capture functions absent
+PASS marketing profile-registration and coupon-redemption triggers absent
+PASS marketing completed-order purchase capture is present as a control
+Catalog conflict review complete. Results are snapshot-based and do not reconcile ledger names or authorize migration writes.

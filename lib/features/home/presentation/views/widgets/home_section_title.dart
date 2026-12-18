@@ -1,30 +1,44 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
+import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 class HomeSectionTitle extends StatelessWidget {
-  const HomeSectionTitle({super.key, required this.title, this.trailing});
+  const HomeSectionTitle({
+    super.key,
+    required this.title,
+    this.trailing,
+    this.titleStyle,
+  });
 
   final String title;
   final Widget? trailing;
 
+  /// The heading's own style. Sections share the row, not the size: the
+  /// catalogue heading still reads one step heavier than the strips below it,
+  /// and settling the scale is the page-by-page pass's job, not this row's.
+  final TextStyle? titleStyle;
+
   @override
   Widget build(BuildContext context) {
+    final style = titleStyle ?? AppFonts.semiBold16(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Expanded(
           child: Text(
             title,
-            style: AppFonts.semiBold16(context),
+            style: style.copyWith(
+              color: AppColor.greyColor,
+              fontSize: (style.fontSize ?? AppFontSizes.size16) - AppSizes.px2,
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
         ),
         if (trailing != null) ...[
-          SizedBox(width: SpacingTokens.sm.w),
+          SizedBox(width: AppSpacing.sm),
           Flexible(child: trailing!),
         ],
       ],

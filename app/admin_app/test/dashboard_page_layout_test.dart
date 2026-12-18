@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -227,6 +227,28 @@ void main() {
       // ثلاثة صفوف: كل رقم يُطبع مرّة في اللوحة، وعشر بطاقات في عمود تُقرأ
       // قائمةً لا لوحة.
       expect(find.byType(AdminPanelRow), findsNWidgets(3));
+    });
+
+    testWidgets('the KPI row leads with sales and orders', (tester) async {
+      _setViewport(tester, 1500);
+      await _pumpBody(tester);
+
+      final cards = tester
+          .widgetList<AdminMetricCard>(
+            find.descendant(
+              of: find.byType(DashboardMetricsCards),
+              matching: find.byType(AdminMetricCard),
+            ),
+          )
+          .map((card) => card.label)
+          .toList();
+
+      expect(cards, <String>[
+        S.dashboardTotalSales,
+        S.dashboardNewOrders,
+        S.customersLabel,
+        S.dashboardAverageOrderValue,
+      ]);
     });
 
     testWidgets('the four tiles read the month numbers the database returned', (

@@ -1,33 +1,34 @@
-import 'dart:convert';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/features/payment/data/repositories/tap_payment_repository.dart';
+import 'package:new_coffee/core/locale/app_copy.dart';
+import 'package:new_coffee/features/payment/data/repositories/payment_repository.dart';
+import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
+import 'package:new_coffee/features/payment/data/repositories/moyasar_payment_repository.dart';
 
 import 'card_payment_state.dart';
 
 class CardPaymentCubit extends Cubit<CardPaymentState> {
-  CardPaymentCubit({
-    required this.repository,
-    this.sourceTokenProvider,
-  }) : super(const CardPaymentState());
+  CardPaymentCubit({required this.repository})
+    : super(const CardPaymentState());
 
-  final TapPaymentRepository repository;
-
-  /// Provides a one-time token from the hosted card form. Null when the cubit
-  /// was built to charge a saved card instead.
-  final Future<String?> Function()? sourceTokenProvider;
+  final PaymentRepository repository;
 
   /// The order or subscription being paid. Set once it has been created.
   String? _orderId;
   String? _subscriptionId;
 
-  /// When set, [createCharge] charges this saved card instead of asking for a
-  /// token -- the server mints a single-use token from the card id, so no card
-  /// number crosses the client a second time.
+  /// When set, [chargeSavedCard] charges this card instead of asking the
+  /// customer for a number again.
   String? _savedCardId;
+  Map<String, dynamic>? _checkoutDraft;
+  String? _checkoutDraftKey;
 
-  /// Binds the cubit to an order/subscription and, optionally, a saved card to charge.
+  /// Guards a second charge while one is already on its way, whichever of the
+  /// two entry points asked for it.
+  bool _chargeStarted = false;
+  int _attempt = 0;
+
+  /// Binds the cubit to an order/subscription and, optionally, a saved card to
+  /// charge.
   ///
   /// [reset] clears the state of a previous attempt. It is false when the
   /// charge for this very order already exists (the saved-card flow creates
@@ -37,13 +38,96 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
     String? orderId,
     String? subscriptionId,
     String? savedCardId,
+    Map<String, dynamic>? checkoutDraft,
     bool reset = true,
   }) {
+    if (reset) {
+      _attempt++;
+      _chargeStarted = false;
+    }
     _orderId = orderId;
     _subscriptionId = subscriptionId;
     _savedCardId = savedCardId;
+    _checkoutDraft = checkoutDraft;
+    _checkoutDraftKey = checkoutDraft?['idempotency_key']?.toString();
     if (reset && !isClosed) {
       emit(const CardPaymentState());
+    }
+  }
+
+  /// Whether a charge created before the payment page opened belongs to this
+  /// exact saved-card checkout. The app-wide cubit can still hold a charge
+  /// from an earlier order, so status and charge ID alone are not sufficient.
+  bool hasChargeCreatedFor({
+    required String? orderId,
+    required String? subscriptionId,
+    required String? savedCardId,
+    required String? checkoutKey,
+  }) {
+    return state.status == CardPaymentStatus.chargeCreated &&
+        (state.chargeId ?? '').isNotEmpty &&
+        _orderId == orderId &&
+        _subscriptionId == subscriptionId &&
+        _savedCardId == savedCardId &&
+        _checkoutDraftKey == checkoutKey;
+  }
+
+  /// Prices the payment on Supabase before the Moyasar SDK opens its form.
+  /// The returned ID is also sent as Moyasar's `givenID`, binding verification
+  /// to this user-owned order and preventing a client supplied price from
+  /// being accepted as proof of payment.
+  Future<void> prepareMoyasarPayment() async {
+    if (!MoyasarCheckoutConfig.isConfigured || state.isBusy) return;
+    final repository = this.repository;
+    if (repository is! MoyasarPaymentOperations) {
+      emit(
+        state.copyWith(
+          status: CardPaymentStatus.paymentFailed,
+          errorMessage: AppCopy.paymentRetryLater,
+        ),
+      );
+      return;
+    }
+    final moyasarRepository = repository as MoyasarPaymentOperations;
+    final attempt = _attempt;
+    emit(
+      state.copyWith(
+        status: CardPaymentStatus.creatingCharge,
+        clearError: true,
+        clearChargeId: true,
+        clearTransactionUrl: true,
+      ),
+    );
+    try {
+      final intent = await moyasarRepository.preparePayment(
+        orderId: _orderId,
+        subscriptionId: _subscriptionId,
+        checkoutDraft: _checkoutDraft,
+      );
+      if (isClosed || attempt != _attempt) return;
+      if (intent.paymentId.isEmpty || intent.amount < 100) {
+        throw StateError('Invalid payment intent');
+      }
+      emit(
+        state.copyWith(
+          status: CardPaymentStatus.chargeCreated,
+          chargeId: intent.paymentId,
+          paymentAmountMinor: intent.amount,
+          paymentCurrency: intent.currency,
+        ),
+      );
+      // A reserved intent is not proof that the provider ever received a
+      // payment request. Reopen the provider form with the same server-minted
+      // givenID so Moyasar's idempotency protects retries after a cancelled or
+      // interrupted attempt. Verification still runs after provider submission.
+    } catch (_) {
+      if (isClosed || attempt != _attempt) return;
+      emit(
+        state.copyWith(
+          status: CardPaymentStatus.paymentFailed,
+          errorMessage: AppCopy.paymentRetryLater,
+        ),
+      );
     }
   }
 
@@ -51,130 +135,57 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
     if (state.isBusy) return;
     if (isValid) {
       if (state.status != CardPaymentStatus.cardInputValid) {
-        emit(state.copyWith(status: CardPaymentStatus.cardInputValid, clearError: true));
+        emit(
+          state.copyWith(
+            status: CardPaymentStatus.cardInputValid,
+            clearError: true,
+          ),
+        );
       }
     } else {
       if (state.status != CardPaymentStatus.cardInputInvalid) {
-        emit(state.copyWith(status: CardPaymentStatus.cardInputInvalid, clearError: true));
+        emit(
+          state.copyWith(
+            status: CardPaymentStatus.cardInputInvalid,
+            clearError: true,
+          ),
+        );
       }
     }
   }
 
-  /// Creates the charge for the order or subscription this cubit is bound to.
+  /// Charges the saved card [start] named, without the hosted form.
   ///
-  /// [sourceToken] is the token the hosted card form produced. It is passed
-  /// in by the caller that owns the form, because the token only exists there;
-  /// [sourceTokenProvider] stays available for callers that fetch the token
-  /// themselves. Without either, the attempt fails as a tokenization failure
-  /// instead of leaving the screen stuck in "tokenizing".
-  Future<void> createCharge({String? sourceToken}) async {
-    if (state.isBusy) return;
-    final orderId = _orderId;
-    final subscriptionId = _subscriptionId;
-    final targetId = subscriptionId ?? orderId;
-    if (targetId == null || targetId.isEmpty) return;
-
-    // A saved card needs no token: the server mints one from the card id.
-    final savedCard = _savedCardId;
-    if (savedCard != null && savedCard.isNotEmpty) {
-      return createChargeFromSavedCard(savedCard);
-    }
-
-    if (state.status != CardPaymentStatus.cardInputValid) {
-      emit(state.copyWith(
-        status: CardPaymentStatus.cardInputInvalid,
-        errorMessage: S.invalidCardDetails,
-      ));
-      return;
-    }
-
-    emit(state.copyWith(status: CardPaymentStatus.tokenizing, clearError: true));
-
-    final provider = sourceTokenProvider;
-    final token = sourceToken ?? (provider == null ? null : await provider());
-    if (isClosed) return;
-
-    if (token == null || token.isEmpty) {
-      emit(state.copyWith(
-        status: CardPaymentStatus.tokenizationFailed,
-        errorMessage: S.tokenizationFailed,
-      ));
-      return;
-    }
-
-    emit(state.copyWith(status: CardPaymentStatus.creatingCharge));
-
-    try {
-      final result = subscriptionId != null
-          ? await repository.createSubscriptionCharge(
-              subscriptionId: subscriptionId,
-              idempotencyKey: subscriptionId,
-              sourceToken: token,
-            )
-          : await repository.createCharge(
-              orderId: orderId!,
-              idempotencyKey: orderId,
-              sourceToken: token,
-            );
-      if (isClosed) return;
-
-      emit(state.copyWith(
-        status: CardPaymentStatus.chargeCreated,
-        chargeId: result.chargeId,
-        transactionUrl: result.transactionUrl,
-      ));
-    } catch (error) {
-      if (isClosed) return;
-      emit(state.copyWith(
-        status: CardPaymentStatus.paymentFailed,
-        errorMessage: S.paymentRetryLater,
-      ));
-    }
-  }
-
-  Future<String?> verifyCharge() async {
-    final id = state.chargeId;
-    if (id == null || id.isEmpty) return null;
-
-    emit(state.copyWith(status: CardPaymentStatus.verifying, clearError: true));
-
-    try {
-      final result = await repository.verifyCharge(id);
-      if (isClosed) return null;
-
-      if (result.verified) {
-        emit(state.copyWith(status: CardPaymentStatus.paymentSucceeded));
-        return 'succeeded';
-      } else if (result.orderPaymentStatus == 'pending') {
-        emit(state.copyWith(status: CardPaymentStatus.paymentPending));
-        return 'pending';
-      } else {
-        emit(state.copyWith(
+  /// The server mints a single-use token from the card id, so no card number
+  /// crosses the client a second time.
+  Future<void> chargeSavedCard() async {
+    final savedCardId = _savedCardId;
+    if (savedCardId == null || savedCardId.isEmpty) return;
+    final paymentRepository = repository;
+    if (paymentRepository is! MoyasarPaymentOperations ||
+        !MoyasarCheckoutConfig.isConfigured) {
+      emit(
+        state.copyWith(
           status: CardPaymentStatus.paymentFailed,
-          errorMessage: S.paymentNotCompleted,
-        ));
-        return 'failed';
-      }
-    } catch (error) {
-      if (isClosed) return null;
-      emit(state.copyWith(
-        status: CardPaymentStatus.paymentFailed,
-        errorMessage: S.paymentVerificationFailed,
-      ));
-      return 'failed';
+          errorMessage: AppCopy.paymentRetryLater,
+        ),
+      );
+      return;
     }
+    await _createMoyasarSavedCardCharge(savedCardId);
   }
 
-/// Charges a card the customer already saved, without opening the hosted form.
-  ///
-  /// The server mints a single-use token from the saved card id and charges that,
-  /// so no card number ever crosses the client a second time.
-  Future<void> createChargeFromSavedCard(String savedCardId) async {
-    if (state.isBusy) return;
+  Future<void> _createMoyasarSavedCardCharge(String savedCardId) async {
+    final attempt = _attempt;
+    if (_chargeStarted) return;
     final orderId = _orderId;
     final subscriptionId = _subscriptionId;
-    final targetId = subscriptionId ?? orderId;
-    if (targetId == null || targetId.isEmpty) return;
+    if ((orderId == null || orderId.isEmpty) &&
+        (subscriptionId == null || subscriptionId.isEmpty) &&
+        _checkoutDraft == null) {
+      return;
+    }
+    _chargeStarted = true;
     emit(
       state.copyWith(
         status: CardPaymentStatus.creatingCharge,
@@ -182,18 +193,14 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
       ),
     );
     try {
-      final result = subscriptionId != null
-          ? await repository.createSubscriptionCharge(
-              subscriptionId: subscriptionId,
-              idempotencyKey: subscriptionId,
-              savedCardId: savedCardId,
-            )
-          : await repository.createCharge(
-              orderId: orderId!,
-              idempotencyKey: orderId,
-              savedCardId: savedCardId,
-            );
-      if (isClosed) return;
+      final result = await (repository as MoyasarPaymentOperations)
+          .createSavedCardCharge(
+            orderId: orderId,
+            subscriptionId: subscriptionId,
+            checkoutDraft: _checkoutDraft,
+            savedCardId: savedCardId,
+          );
+      if (isClosed || attempt != _attempt) return;
       emit(
         state.copyWith(
           status: CardPaymentStatus.chargeCreated,
@@ -201,25 +208,78 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
           transactionUrl: result.transactionUrl,
         ),
       );
-    } catch (error) {
-      if (isClosed) return;
+    } catch (_) {
+      if (isClosed || attempt != _attempt) return;
       emit(
         state.copyWith(
           status: CardPaymentStatus.paymentFailed,
-          errorMessage: S.paymentRetryLater,
+          errorMessage: AppCopy.paymentRetryLater,
         ),
       );
+    } finally {
+      if (attempt == _attempt) _chargeStarted = false;
     }
   }
 
-  String extractTokenId(String successResponse) {
+  /// Verifies the charge after the customer came back from the bank.
+  ///
+  /// Null means there was nothing to verify: no charge, or this cubit was
+  /// closed while the check was running.
+  Future<PaymentOutcome?> verifyCharge() async {
+    final attempt = _attempt;
+    final id = state.chargeId;
+    if (id == null ||
+        id.isEmpty ||
+        state.status == CardPaymentStatus.verifying) {
+      return null;
+    }
+
+    emit(state.copyWith(status: CardPaymentStatus.verifying, clearError: true));
+
     try {
-      final map = jsonDecode(successResponse);
-      if (map is Map) {
-        final id = map['id'];
-        if (id is String && id.isNotEmpty) return id;
+      final result = await repository.verifyCharge(id);
+      if (isClosed || attempt != _attempt || state.chargeId != id) return null;
+
+      if (result.chargeId != id) {
+        throw StateError('Verification returned another payment');
       }
-    } catch (_) {}
-    return '';
+      if (result.verified &&
+          result.orderPaymentStatus == 'paid' &&
+          const {'paid', 'captured'}.contains(result.status.toLowerCase())) {
+        emit(
+          state.copyWith(
+            status: CardPaymentStatus.paymentSucceeded,
+            savedCardStatus: result.savedCardStatus,
+            finalizedOrder: result.finalizedOrder,
+          ),
+        );
+        return PaymentOutcome.succeeded;
+      } else if (result.orderPaymentStatus == 'pending') {
+        emit(
+          state.copyWith(
+            status: CardPaymentStatus.paymentPending,
+            transactionUrl: result.transactionUrl,
+          ),
+        );
+        return PaymentOutcome.pending;
+      } else {
+        emit(
+          state.copyWith(
+            status: CardPaymentStatus.paymentFailed,
+            errorMessage: AppCopy.paymentNotCompleted,
+          ),
+        );
+        return PaymentOutcome.failed;
+      }
+    } catch (_) {
+      if (isClosed || attempt != _attempt || state.chargeId != id) return null;
+      emit(
+        state.copyWith(
+          status: CardPaymentStatus.paymentPending,
+          errorMessage: AppCopy.paymentVerificationFailed,
+        ),
+      );
+      return PaymentOutcome.pending;
+    }
   }
 }

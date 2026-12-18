@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
@@ -37,9 +37,14 @@ class DashboardTopProductsPanel extends StatelessWidget {
       label: S.dashboardViewAllProducts,
       icon: AppIcons.arrowLeft01,
     ),
+    fillChild: products.isEmpty,
     // بلا شارة عدد: أرقام الصفوف نفسها تنتهي بعدّهم، فشارة «٥» فوق خمسة مزدحمة.
     child: products.isEmpty
-        ? AdminEmptyState(icon: AppIcons.coffee01, message: emptyMessage)
+        ? AdminEmptyState(
+            icon: AppIcons.coffee01,
+            message: emptyMessage,
+            compact: true,
+          )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

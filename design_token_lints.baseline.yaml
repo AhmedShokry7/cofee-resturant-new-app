@@ -1,0 +1,5 @@
+# Findings accepted with "design_token_lints baseline". They
+# are not reported; new ones are. Run the command again after
+# fixing some to shrink this file.
+version: 1
+files: {}

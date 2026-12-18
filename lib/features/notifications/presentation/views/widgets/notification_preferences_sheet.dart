@@ -1,13 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_preferences.dart';
 import 'package:new_coffee/features/notifications/presentation/manager/notifications/notifications_cubit.dart';
+import 'package:new_coffee/features/notifications/presentation/views/widgets/notification_push_switch.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 /// Opens the switches of the signed-in customer: the mail channel and the four
 /// kinds.
@@ -19,55 +19,48 @@ Future<void> showNotificationPreferencesSheet(BuildContext context) {
   final cubit = context.read<NotificationsCubit>();
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: AppColor.whiteColor,
+    backgroundColor: AppColor.cardSurface,
     isScrollControlled: true,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(32.r)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.r32)),
     ),
-    builder: (sheetContext) =>
-        BlocProvider.value(value: cubit, child: const _PreferencesSheet()),
+    builder: (sheetContext) => BlocProvider.value(
+      value: cubit,
+      child: const NotificationPreferencesPanel(),
+    ),
   );
 }
 
-class _PreferencesSheet extends StatelessWidget {
-  const _PreferencesSheet();
+class NotificationPreferencesPanel extends StatelessWidget {
+  const NotificationPreferencesPanel({super.key});
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.all(SpacingTokens.lg.w),
+        padding: EdgeInsets.all(AppSpacing.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                height: 4.h,
-                width: 100.w,
-                decoration: BoxDecoration(
-                  color: AppColor.borderColor,
-                  borderRadius: BorderRadius.circular(100),
-                ),
-              ),
-            ),
-            SizedBox(height: SpacingTokens.lg.h),
             Text(
               S.notificationPreferences,
               style: AppFonts.semiBold18(context),
             ),
-            SizedBox(height: SpacingTokens.sm.h),
+            SizedBox(height: AppSpacing.sm),
             Text(
               S.notificationPreferencesHint,
               style: AppFonts.regular16(context)
                   .copyWith(color: AppColor.greyColor),
             ),
-            SizedBox(height: SpacingTokens.lg.h),
+            SizedBox(height: AppSpacing.lg),
             BlocBuilder<NotificationsCubit, NotificationsState>(
               buildWhen: (previous, current) =>
-                  previous.preferences != current.preferences,
+                  previous.preferences != current.preferences ||
+                  previous.pushEnabled != current.pushEnabled,
               builder: (context, state) => Column(
                 children: [
+                  const _PushSwitchRow(),
                   _EmailSwitchRow(value: state.preferences.emailEnabled),
                   for (final preference in NotificationPreferenceKey.values)
                     _PreferenceRow(
@@ -82,6 +75,23 @@ class _PreferencesSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PushSwitchRow extends StatelessWidget {
+  const _PushSwitchRow();
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<NotificationsCubit, NotificationsState>(
+        buildWhen: (previous, current) =>
+            previous.pushEnabled != current.pushEnabled,
+        builder: (context, state) => SwitchListTile(
+          value: state.pushEnabled,
+          onChanged: (enabled) => setPushAndReport(context, enabled),
+          title: Text(S.notifications, style: AppFonts.semiBold16(context)),
+          contentPadding: EdgeInsets.zero,
+        ),
+      );
 }
 
 /// The mail channel of the customer, one switch of the server row.
@@ -99,9 +109,9 @@ class _EmailSwitchRow extends StatelessWidget {
     return SwitchListTile(
       value: value,
       onChanged: (requested) async {
-        final saved = await context
-            .read<NotificationsCubit>()
-            .setEmailEnabled(requested);
+        final saved = await context.read<NotificationsCubit>().setEmailEnabled(
+          requested,
+        );
         if (saved || !context.mounted) return;
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(S.preferenceNotSaved)));

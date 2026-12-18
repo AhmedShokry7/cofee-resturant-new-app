@@ -1,0 +1,82 @@
+[
+  {
+    "file": "assets/fonts/IBMPlexSansArabic-Bold.ttf",
+    "extension": ".ttf",
+    "bytes": 246992
+  },
+  {
+    "file": "assets/fonts/IBMPlexSansArabic-Medium.ttf",
+    "extension": ".ttf",
+    "bytes": 242100
+  },
+  {
+    "file": "assets/fonts/IBMPlexSansArabic-Regular.ttf",
+    "extension": ".ttf",
+    "bytes": 235924
+  },
+  {
+    "file": "assets/fonts/IBMPlexSansArabic-SemiBold.ttf",
+    "extension": ".ttf",
+    "bytes": 244616
+  },
+  {
+    "file": "assets/fonts/OFL-IBMPlexSansArabic.txt",
+    "extension": ".txt",
+    "bytes": 4456
+  },
+  {
+    "file": "assets/icons/ai_bot.png",
+    "extension": ".png",
+    "bytes": 268727
+  },
+  {
+    "file": "assets/icons/discount.png",
+    "extension": ".png",
+    "bytes": 531377
+  },
+  {
+    "file": "assets/icons/sar_currency.svg",
+    "extension": ".svg",
+    "bytes": 1015
+  },
+  {
+    "file": "assets/images/banar.png",
+    "extension": ".png",
+    "bytes": 690896
+  },
+  {
+    "file": "assets/images/logo.png",
+    "extension": ".png",
+    "bytes": 130366
+  },
+  {
+    "file": "assets/images/moon.png",
+    "extension": ".png",
+    "bytes": 12816
+  },
+  {
+    "file": "assets/images/onboarding_1.png",
+    "extension": ".png",
+    "bytes": 722103
+  },
+  {
+    "file": "assets/images/onboarding_2.png",
+    "extension": ".png",
+    "bytes": 209697
+  },
+  {
+    "file": "assets/images/product.png",
+    "extension": ".png",
+    "bytes": 39568
+  },
+  {
+    "file": "assets/images/sun.png",
+    "extension": ".png",
+    "bytes": 21752
+  },
+  {
+    "file": "assets/images/welcome_page.png",
+    "extension": ".png",
+    "bytes": 326960
+  }
+]

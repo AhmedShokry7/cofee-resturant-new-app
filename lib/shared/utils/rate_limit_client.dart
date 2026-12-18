@@ -1,13 +1,14 @@
 import 'dart:convert';
 
+import 'package:functions_client/functions_client.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 
-/// عميل لاستدعاء Edge Function لتقليل المعدل (Rate Limiting) قبل العمليات
-/// الحساسة (إرسال طلب، استبدال سلة، بحث).
+/// عميل لاستدعاء Edge Function لتقليل المعدل (Rate Limiting) قبل عمليات
+/// الكتابة الحساسة. البحث يطبّق حدّه داخل `catalog-search` حتى لا يكون
+/// الفحص السابق للطلب قابلاً للتجاوز.
 ///
-/// يتم استدعاء الدالة عبر Supabase Edge Functions. إذا تعطلت البنية التحتية
-/// أو لم تُنشر الدالة بعد، تُفشل العملية abierta (fail open) بحيث يظل التطبيق
-/// قابلاً للاستخدام.
+/// يتم استدعاء الدالة عبر Supabase Edge Functions كفحص مبكر لتحسين تجربة
+/// المستخدم. تظل قاعدة البيانات هي حد الإنفاذ الموثوق عند عمليات الكتابة.
 class RateLimitClient {
   RateLimitClient._();
 
@@ -17,11 +18,28 @@ class RateLimitClient {
 
   /// التحقق من إمكانية تنفيذ [endpoint] للمستخدم الحالي.
   ///
-  /// يعيد [true] إذا كان مسموحاً، [false] إذا تجاوز الحد. في حالة تعطل
-  /// البنية التحتية أو عدم تهيئة Supabase، يعيد [true] (fail open) حتى لا
-  /// يتعطل التطبيق في بيئة التطوير أو الاختبار.
+  /// يعيد [true] إذا كان مسموحاً، [false] إذا تجاوز الحد أو تعذر التحقق منه.
+  /// إذا لم يكن Supabase مهيأً محلياً، لا يوجد مسار خادمي يمكن فحصه.
   Future<bool> check(String endpoint) async {
     if (!SupabaseService.isReady) return true;
+
+    final result = await checkForDatabaseEnforcedEndpoint(endpoint);
+    // Public catalogue routes intentionally allow guests: they have no
+    // authenticated quota identity for this preflight. Protected mutations
+    // remain safe because their authoritative database RPC checks auth and
+    // applies its own quota.
+    return result == RateLimitCheckResult.allowed ||
+        result == RateLimitCheckResult.unauthenticated;
+  }
+
+  /// Checks an Edge preflight whose authoritative limit is also enforced by
+  /// the database transaction. Only an explicit quota denial should stop the
+  /// operation; an unavailable preflight falls through to the database RPC,
+  /// which applies the trusted limit atomically with the write.
+  Future<RateLimitCheckResult> checkForDatabaseEnforcedEndpoint(
+    String endpoint,
+  ) async {
+    if (!SupabaseService.isReady) return RateLimitCheckResult.unavailable;
 
     final client = SupabaseService.client;
 
@@ -36,20 +54,22 @@ class RateLimitClient {
           'endpoint': endpoint,
           'cost': 1,
         },
-        // أن الوصول到这里 يتطلب مصادقة؛ Supabase يرفق JWT تلقائياً.
+        // أن الوصول إلى هذا المسار يتطلب مصادقة؛ Supabase يرفق JWT تلقائيًا.
       );
 
       final data = _asJsonMap(response.data);
-      if (data == null) return true;
-      return data['allowed'] == true;
+      if (data == null) return RateLimitCheckResult.unavailable;
+      if (data['allowed'] == true) return RateLimitCheckResult.allowed;
+      if (response.status == 429 || data['error'] == 'Too many requests') {
+        return RateLimitCheckResult.denied;
+      }
+      return RateLimitCheckResult.unavailable;
+    } on FunctionException catch (error) {
+      if (error.status == 429) return RateLimitCheckResult.denied;
+      if (error.status == 401) return RateLimitCheckResult.unauthenticated;
+      return RateLimitCheckResult.unavailable;
     } catch (_) {
-      // fail open: إذا تعطلت دالة المعدل أو رجعت برد غير متوقع، اسمح بالطلب حتى
-      // لا يتعطل التطبيق.
-      //
-      // The catch is deliberately not `on Exception`: a `TypeError` is an
-      // `Error`, not an `Exception`, so it used to escape this method and
-      // abort whatever the caller was doing.
-      return true;
+      return RateLimitCheckResult.unavailable;
     }
   }
 
@@ -82,3 +102,5 @@ class RateLimitClient {
     return null;
   }
 }
+
+enum RateLimitCheckResult { allowed, denied, unauthenticated, unavailable }

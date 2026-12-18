@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -20,7 +20,6 @@ import 'package:admin_app/features/coupons/presentation/widgets/coupon_scope_pic
 import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 import 'package:admin_app/shared/widgets/custom_text_form_field.dart';
-import 'package:admin_app/shared/widgets/currency_icon.dart';
 
 /// Creates or edits a coupon. Returns `true` when the coupon was saved.
 Future<bool?> showCouponEditorDialog({
@@ -428,9 +427,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
                           decimal: true,
                         ),
                         validator: _validateDiscountValue,
-                        suffixIcon: _valueIsMoney
-                            ? const CurrencyIcon(size: 15)
-                            : null,
+                        currencyIconOutside: _valueIsMoney,
                         bottomPadding: 4,
                       ),
                     ),
@@ -447,7 +444,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
                             decimal: true,
                           ),
                           validator: _validateMaxDiscount,
-                          suffixIcon: const CurrencyIcon(size: 15),
+                          currencyIconOutside: true,
                           bottomPadding: 4,
                         ),
                       ),
@@ -464,9 +461,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
                     decimal: true,
                   ),
                   validator: _validateDiscountValue,
-                  suffixIcon: _valueIsMoney
-                      ? const CurrencyIcon(size: 15)
-                      : null,
+                  currencyIconOutside: _valueIsMoney,
                   bottomPadding: 4,
                 ),
                 if (_discountType == AdminCouponDiscountType.percentage)
@@ -479,7 +474,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
                       decimal: true,
                     ),
                     validator: _validateMaxDiscount,
-                    suffixIcon: const CurrencyIcon(size: 15),
+                    currencyIconOutside: true,
                     bottomPadding: 4,
                   ),
               ],
@@ -494,7 +489,7 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
                   decimal: true,
                 ),
                 validator: _validateMinOrder,
-                suffixIcon: const CurrencyIcon(size: 15),
+                currencyIconOutside: true,
                 bottomPadding: 4,
               ),
               _helper(S.couponsMinOrderHelp),
@@ -1228,8 +1223,8 @@ class _CouponEditorDialogState extends State<CouponEditorDialog> {
       if (!mounted || !_formScroll.hasClients) return;
       _formScroll.animateTo(
         0,
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOut,
+        duration: AppMotion.normal,
+        curve: AppMotion.standard,
       );
     });
   }

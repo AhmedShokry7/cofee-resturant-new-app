@@ -1,4 +1,6 @@
 import 'package:new_coffee/core/data/db_values.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 
 class CustomerSubscription {
   const CustomerSubscription({
@@ -11,6 +13,7 @@ class CustomerSubscription {
     this.endsAt,
     this.cupsEntitled = 0,
     this.cupsUsed = 0,
+    this.cupsReserved = 0,
     this.cupsCarriedOver = 0,
     this.bonusBalance = 0,
     this.bonusExpiresAt,
@@ -27,6 +30,7 @@ class CustomerSubscription {
   final DateTime? endsAt;
   final int cupsEntitled;
   final int cupsUsed;
+  final int cupsReserved;
   final int cupsCarriedOver;
   final double bonusBalance;
   final DateTime? bonusExpiresAt;
@@ -38,6 +42,7 @@ class CustomerSubscription {
     DateTime? endsAt,
     int? cupsEntitled,
     int? cupsUsed,
+    int? cupsReserved,
     int? cupsCarriedOver,
     double? bonusBalance,
     DateTime? bonusExpiresAt,
@@ -53,6 +58,7 @@ class CustomerSubscription {
       endsAt: endsAt ?? this.endsAt,
       cupsEntitled: cupsEntitled ?? this.cupsEntitled,
       cupsUsed: cupsUsed ?? this.cupsUsed,
+      cupsReserved: cupsReserved ?? this.cupsReserved,
       cupsCarriedOver: cupsCarriedOver ?? this.cupsCarriedOver,
       bonusBalance: bonusBalance ?? this.bonusBalance,
       bonusExpiresAt: bonusExpiresAt ?? this.bonusExpiresAt,
@@ -61,11 +67,35 @@ class CustomerSubscription {
     );
   }
 
-  int get availableCups => cupsEntitled + cupsCarriedOver - cupsUsed;
+  /// Cups that can still be taken out, and never fewer than none.
+  ///
+  /// The arithmetic runs below zero when a cycle closes with more spent than it
+  /// granted, and a negative "available cups" on the screen is not something the
+  /// customer can act on — the pass simply has nothing left.
+  int get availableCups {
+    final left = cupsEntitled + cupsCarriedOver - cupsUsed - cupsReserved;
+    return left < 0 ? 0 : left;
+  }
 
-  bool get isActive => status == 'active' && (endsAt == null || endsAt!.isAfter(DateTime.now()));
+  bool get isActive =>
+      status == 'active' && (endsAt == null || endsAt!.isAfter(DateTime.now()));
 
-  String get planName => planNameAr.isNotEmpty ? planNameAr : planNameEn;
+  bool get isPendingPayment => status == 'pending_payment';
+
+  String get planName => pickText((
+    ar: planNameAr,
+    en: planNameEn,
+  ), isArabic: AppLocale.instance.isArabic);
+
+  /// The status in the language the customer reads the app in; a status the
+  /// app has never seen is shown as it arrived rather than renamed wrongly.
+  String get statusLabel => switch (status) {
+    'pending_payment' => S.subscriptionPendingPayment,
+    'active' => S.subscriptionActive,
+    'expired' => S.subscriptionExpired,
+    'cancelled' => S.subscriptionCancelled,
+    _ => status,
+  };
 
   factory CustomerSubscription.fromDatabase(Map<String, dynamic> row) {
     final map = Db.asMap(row);
@@ -84,6 +114,7 @@ class CustomerSubscription {
       endsAt: parse('ends_at'),
       cupsEntitled: Db.asInt(map['cups_entitled']),
       cupsUsed: Db.asInt(map['cups_used']),
+      cupsReserved: Db.asInt(map['cups_reserved']),
       cupsCarriedOver: Db.asInt(map['cups_carried_over']),
       bonusBalance: Db.asDouble(map['bonus_balance']),
       bonusExpiresAt: parse('bonus_expires_at'),

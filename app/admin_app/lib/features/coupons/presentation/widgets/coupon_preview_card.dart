@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -135,7 +135,7 @@ class CouponPreviewCard extends StatelessWidget {
                     text: '%',
                     style: TextStyle(
                       color: AppColor.whiteColor.withValues(alpha: .9),
-                      fontSize: 22,
+                      fontSize: AppFontSizes.size22,
                       fontWeight: AppFontWeights.bold,
                       height: AppTextHeights.line1_2,
                     ),

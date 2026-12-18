@@ -1,12 +1,10 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:admin_app/shared/widgets/app_icon.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/models/admin_branch.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
-import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
 import 'package:admin_app/features/orders/domain/entities/order_status_rules.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_directory_list.dart';
@@ -15,6 +13,7 @@ import 'package:admin_app/features/orders/presentation/widgets/order_filter_cont
 import 'package:admin_app/features/orders/presentation/widgets/order_filter_values.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_filtering.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_status_tabs.dart';
+import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 
 class OrderDirectory extends StatefulWidget {
   const OrderDirectory({
@@ -26,11 +25,13 @@ class OrderDirectory extends StatefulWidget {
     required this.filters,
     required this.onFiltersChanged,
     required this.onChangeStatus,
+    this.onRefundAndCancel,
     required this.onOpen,
     this.onExport,
     this.exporting,
     this.canManage = true,
     this.statusRules,
+    this.scrollablePage = false,
   });
 
   final List<AdminOrder> orders;
@@ -40,6 +41,7 @@ class OrderDirectory extends StatefulWidget {
   final OrderFilterValues filters;
   final ValueChanged<OrderFilterValues> onFiltersChanged;
   final void Function(AdminOrder order, String status) onChangeStatus;
+  final ValueChanged<AdminOrder>? onRefundAndCancel;
   final ValueChanged<AdminOrder> onOpen;
   final ValueChanged<List<AdminOrder>>? onExport;
   final ValueListenable<bool>? exporting;
@@ -49,6 +51,9 @@ class OrderDirectory extends StatefulWidget {
 
   /// الانتقالات المسموحة كما قرأتها القاعدة؛ `null` قبل القراءة.
   final OrderStatusRules? statusRules;
+
+  /// Lets the tablet page own vertical scrolling instead of this directory.
+  final bool scrollablePage;
 
   @override
   State<OrderDirectory> createState() => _OrderDirectoryState();
@@ -146,6 +151,9 @@ class _OrderDirectoryState extends State<OrderDirectory> {
         vertical: AppSpacing.lg,
       ),
       child: Column(
+        mainAxisSize: widget.scrollablePage
+            ? MainAxisSize.min
+            : MainAxisSize.max,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           OrderDirectoryToolbar(
@@ -179,23 +187,44 @@ class _OrderDirectoryState extends State<OrderDirectory> {
             ),
           ],
           const SizedBox(height: AppSizes.px12),
-          Expanded(
-            child: filtered.isEmpty
-                ? _EmptyState(
-                    hasOrders: widget.orders.isNotEmpty,
-                    canClear: canClear,
-                    onClear: _clearFilters,
-                  )
-                : OrderDirectoryList(
-                    orders: filtered,
-                    page: _page,
-                    onPageChanged: (value) => setState(() => _page = value),
-                    canManage: widget.canManage,
-                    onChangeStatus: widget.onChangeStatus,
-                    statusRules: widget.statusRules,
-                    onOpen: widget.onOpen,
-                  ),
-          ),
+          if (widget.scrollablePage)
+            if (filtered.isEmpty)
+              _EmptyState(
+                hasOrders: widget.orders.isNotEmpty,
+                canClear: canClear,
+                onClear: _clearFilters,
+              )
+            else
+              OrderDirectoryList(
+                orders: filtered,
+                page: _page,
+                onPageChanged: (value) => setState(() => _page = value),
+                canManage: widget.canManage,
+                onChangeStatus: widget.onChangeStatus,
+                onRefundAndCancel: widget.onRefundAndCancel,
+                statusRules: widget.statusRules,
+                onOpen: widget.onOpen,
+                shrinkWrap: true,
+              )
+          else
+            Expanded(
+              child: filtered.isEmpty
+                  ? _EmptyState(
+                      hasOrders: widget.orders.isNotEmpty,
+                      canClear: canClear,
+                      onClear: _clearFilters,
+                    )
+                  : OrderDirectoryList(
+                      orders: filtered,
+                      page: _page,
+                      onPageChanged: (value) => setState(() => _page = value),
+                      canManage: widget.canManage,
+                      onChangeStatus: widget.onChangeStatus,
+                      onRefundAndCancel: widget.onRefundAndCancel,
+                      statusRules: widget.statusRules,
+                      onOpen: widget.onOpen,
+                    ),
+            ),
         ],
       ),
     );
@@ -215,33 +244,12 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
-    return Center(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon(
-              AppIcons.shoppingBag01,
-              size: 38,
-              color: muted.withValues(alpha: .6),
-            ),
-            const SizedBox(height: AppSizes.px10),
-            Text(
-              hasOrders ? S.noOrdersForFilter : S.noOrdersFound,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: muted,
-                fontSize: AppFontSizes.size12,
-                height: AppTextHeights.line1_5,
-              ),
-            ),
-            if (canClear)
-              TextButton(onPressed: onClear, child: Text(S.clearFilters)),
-          ],
-        ),
-      ),
+    return AdminEmptyState(
+      icon: AppIcons.shoppingBag01,
+      message: hasOrders ? S.noOrdersForFilter : S.noOrdersFound,
+      action: canClear
+          ? TextButton(onPressed: onClear, child: Text(S.clearFilters))
+          : null,
     );
   }
 }

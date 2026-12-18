@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -47,6 +47,15 @@ class _ReviewsPageState extends State<ReviewsPage> {
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? AdminReviewsCubit();
     if (_ownsCubit) _load();
+    widget.searchController.bind(_onSearch);
+  }
+
+  /// The shell keeps this page alive: when it is shown again it
+  /// receives a fresh widget, so it rebinds the search of the shell
+  /// here instead of on a remount that would refetch everything.
+  @override
+  void didUpdateWidget(ReviewsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
     widget.searchController.bind(_onSearch);
   }
 

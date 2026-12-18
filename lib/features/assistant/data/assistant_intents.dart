@@ -1,3 +1,4 @@
+import 'package:new_coffee/features/assistant/data/assistant_examples.dart';
 import 'package:new_coffee/features/assistant/data/assistant_language.dart';
 import 'package:new_coffee/features/assistant/data/assistant_phrases.dart';
 
@@ -19,6 +20,9 @@ enum AssistantIntent {
   payNow,
   payCash,
   selectOrdinal,
+
+  /// "What do you remember about me?" / "امسح ذاكرتي".
+  memory,
   unknown,
 }
 
@@ -80,8 +84,7 @@ AssistantIntent detectIntent(
   const weak = {AssistantIntent.affirm, AssistantIntent.deny};
   if (weak.contains(best) && bestScore > 0) {
     for (final entry in scores.entries) {
-      if (entry.key == AssistantIntent.unknown ||
-          weak.contains(entry.key)) {
+      if (entry.key == AssistantIntent.unknown || weak.contains(entry.key)) {
         continue;
       }
       if (entry.value >= bestScore) {
@@ -89,6 +92,20 @@ AssistantIntent detectIntent(
         bestScore = entry.value;
         break;
       }
+    }
+  }
+
+  // Few-shot fallback: when the keyword table scored the sentence weakly or
+  // not at all, the whole sentence is compared against the example bank —
+  // real-shaped sentences per intent across the dialects — so a paraphrase
+  // or a typo-ridden sentence still lands on the intent of the example it
+  // resembles. Only a clearly resembling example wins; a vague half-match
+  // stays unknown rather than becoming a confident wrong answer.
+  if (bestScore < 2.0) {
+    final byExample = intentByExample(normalized, tokens);
+    if (byExample != null) {
+      best = byExample;
+      bestScore = 2.0;
     }
   }
 
@@ -146,8 +163,8 @@ Map<AssistantIntent, double> scoreIntents(
     var score = 0.0;
     final effectiveTokens = _tokensFor(intent, tokens, normalizedQuery);
     final keywords = [
-      for (final raw in AssistantPhrases.intentKeywords[intent] ??
-          const <String>[])
+      for (final raw
+          in AssistantPhrases.intentKeywords[intent] ?? const <String>[])
         normalizeText(raw),
     ].where((keyword) => keyword.isNotEmpty).toList();
     // Pass 1 — exact hits claim their token (one token scores once, so
@@ -174,17 +191,60 @@ Map<AssistantIntent, double> scoreIntents(
         }
       }
     }
-    for (final rawPhrase in AssistantPhrases.intentPhrases[intent] ??
-        const <String>[]) {
+    for (final rawPhrase
+        in AssistantPhrases.intentPhrases[intent] ?? const <String>[]) {
       final phrase = normalizeText(rawPhrase);
-      // Full phrases outrank single keywords: they are more specific.
-      if (phrase.length > 3 && normalizedQuery.contains(phrase)) {
-        score += 2;
+      if (phrase.length <= 3) continue;
+      if (phrase.contains(' ')) {
+        // A phrase is as specific as the whole question: it outranks a single
+        // keyword.
+        if (normalizedQuery.contains(phrase)) score += 2;
+        continue;
       }
+      // A single word counts on a word boundary only. "ساعد" (help) lives
+      // inside "المساعدة" (the help), and that substring outscored the exact
+      // "شكرا" — so "شكرا على المساعدة" was read as a hello.
+      if (effectiveTokens.contains(phrase)) score += 2;
     }
     scores[intent] = score;
   }
   return scores;
+}
+
+/// The intent of the example sentence the input resembles most, or null when
+/// nothing resembles it enough to be trusted.
+///
+/// Two signals are combined:
+/// - token overlap: how much of the example's words the sentence already
+///   carries (a paraphrase shares most of its content words);
+/// - whole-sentence similarity: how close the normalized sentences are as
+///   strings, which is what catches a typo-ridden sentence against its clean
+///   example.
+/// The bar is deliberately high — only a sentence that clearly resembles one
+/// example is allowed to change the answer.
+AssistantIntent? intentByExample(String normalized, Set<String> tokens) {
+  if (normalized.length < 6 || tokens.length < 2) return null;
+  AssistantIntent? best;
+  var bestScore = 0.0;
+  AssistantExamples.byIntent.forEach((intent, examples) {
+    for (final raw in examples) {
+      final example = normalizeText(raw);
+      if (example.isEmpty) continue;
+      final exampleTokens = example.split(' ').toSet();
+      final overlap =
+          tokens.intersection(exampleTokens).length / exampleTokens.length;
+      final sim = similarity(normalized, example);
+      var score = overlap;
+      if (sim > 0.8) score += (sim - 0.8) * 3;
+      if (score > bestScore) {
+        bestScore = score;
+        best = intent;
+      }
+    }
+  });
+  // 0.55 overlap or a near-identical sentence must stand behind the match.
+  const threshold = 0.55;
+  return bestScore >= threshold ? best : null;
 }
 
 /// Last-resort recovery: the single closest known word/phrase to anything
@@ -227,7 +287,10 @@ Map<AssistantIntent, double> scoreIntents(
   // be almost identical before they are allowed to pick an intent.
   final shortest = tokens
       .map((token) => token.length)
-      .fold<int>(99, (shortest, length) => length < shortest ? length : shortest);
+      .fold<int>(
+        99,
+        (shortest, length) => length < shortest ? length : shortest,
+      );
   final threshold = shortest <= 4 ? 0.8 : 0.6;
   return bestScore >= threshold ? (best, bestScore) : null;
 }
@@ -255,8 +318,20 @@ bool isFollowUpMessage(String query) {
 
 bool _mentionsDrink(String normalizedContext) {
   const drinkWords = [
-    'drink', 'coffee', 'suggest', 'recommend', 'tea', 'latte', 'mocha',
-    'espresso', 'cappuccino', 'مشروب', 'قهوه', 'شاي', 'اقترح', 'رشح',
+    'drink',
+    'coffee',
+    'suggest',
+    'recommend',
+    'tea',
+    'latte',
+    'mocha',
+    'espresso',
+    'cappuccino',
+    'مشروب',
+    'قهوه',
+    'شاي',
+    'اقترح',
+    'رشح',
   ];
   for (final word in drinkWords) {
     if (normalizedContext.contains(normalizeText(word))) return true;

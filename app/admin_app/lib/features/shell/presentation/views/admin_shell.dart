@@ -1,38 +1,57 @@
+import 'dart:math' as math;
+
 import 'package:admin_app/core/auth/admin_session.dart';
+import 'package:admin_app/core/services/supabase_service.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/models/admin_product.dart';
 import 'package:admin_app/core/navigation/admin_destination.dart';
 import 'package:admin_app/core/navigation/admin_navigator.dart';
+import 'package:admin_app/core/navigation/admin_product_options_host.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/features/appearance/presentation/pages/appearance_page.dart';
 import 'package:admin_app/features/audit/presentation/pages/audit_log_page.dart';
+import 'package:admin_app/features/ai_knowledge/presentation/pages/ai_knowledge_page.dart';
+import 'package:admin_app/features/admin_assistant/presentation/manager/admin_assistant_cubit.dart';
+import 'package:admin_app/features/admin_assistant/presentation/widgets/admin_assistant_panel.dart';
+import 'package:admin_app/features/admin_assistant/presentation/widgets/assistant_launcher_button.dart';
 import 'package:admin_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:admin_app/features/auth/presentation/bloc/auth_event.dart';
 import 'package:admin_app/features/banners/presentation/pages/banner_page.dart';
 import 'package:admin_app/features/branches/presentation/pages/branch_page.dart';
+import 'package:admin_app/features/branches/presentation/pages/delivery_zones_page.dart';
 import 'package:admin_app/features/bundles/presentation/pages/bundle_page.dart';
 import 'package:admin_app/features/carts/presentation/pages/cart_page.dart';
 import 'package:admin_app/features/catalog/presentation/pages/category_page.dart';
 import 'package:admin_app/features/catalog/presentation/pages/product_page.dart';
 import 'package:admin_app/features/coupons/presentation/pages/coupons_page.dart';
-import 'package:admin_app/features/customer_preview/presentation/pages/customer_preview_page.dart';
+import 'package:admin_app/features/content/presentation/pages/admin_content_page.dart';
+import 'package:admin_app/features/websites/presentation/pages/customer_websites_page.dart';
+
 import 'package:admin_app/features/customers/presentation/pages/customer_page.dart';
+import 'package:admin_app/features/visual_editor/presentation/pages/visual_editor_page.dart';
 import 'package:admin_app/features/dashboard/presentation/pages/dashboard_page.dart';
-import 'package:admin_app/features/hr/presentation/pages/hr_advances_page.dart';
-import 'package:admin_app/features/hr/presentation/pages/hr_attendance_page.dart';
-import 'package:admin_app/features/hr/presentation/pages/hr_dashboard_page.dart';
-import 'package:admin_app/features/hr/presentation/pages/hr_discrepancies_page.dart';
-import 'package:admin_app/features/hr/presentation/pages/hr_employees_page.dart';
-import 'package:admin_app/features/hr/presentation/pages/hr_leave_page.dart';
-import 'package:admin_app/features/hr/presentation/pages/hr_my_day_page.dart';
-import 'package:admin_app/features/hr/presentation/pages/hr_payroll_page.dart';
-import 'package:admin_app/features/hr/presentation/pages/hr_schedules_page.dart';
-import 'package:admin_app/features/hr/presentation/pages/hr_settings_page.dart';
+import 'package:admin_app/features/delivery/presentation/delivery_management_page.dart';
 import 'package:admin_app/features/inventory/presentation/pages/inventory_page.dart';
 import 'package:admin_app/features/inventory/presentation/pages/stock_movements_page.dart';
+import 'package:admin_app/features/hr/attendance/presentation/hr_attendance_page.dart';
+import 'package:admin_app/features/hr/schedules/presentation/hr_schedules_page.dart';
+import 'package:admin_app/features/hr/leave/presentation/pages/hr_leave_page.dart';
+import 'package:admin_app/features/hr/payroll/presentation/hr_payroll_page.dart';
+import 'package:admin_app/features/hr/dashboard/hr_dashboard_page.dart';
+import 'package:admin_app/features/hr/offboarding/presentation/hr_offboarding_page.dart';
+import 'package:admin_app/features/hr/finance/presentation/pages/hr_finance_page.dart';
+import 'package:admin_app/features/hr/compensation/presentation/hr_compensation_page.dart';
+import 'package:admin_app/features/hr/settings/hr_settings_page.dart';
+import 'package:admin_app/features/identity/presentation/customer_identity_page.dart';
 import 'package:admin_app/features/kitchen/presentation/pages/kitchen_page.dart';
 import 'package:admin_app/features/loyalty/presentation/pages/loyalty_page.dart';
 import 'package:admin_app/features/notifications/presentation/pages/notifications_page.dart';
+import 'package:admin_app/features/email_design/presentation/email_design_page.dart';
+import 'package:admin_app/features/option_groups/presentation/pages/option_group_page.dart';
+import 'package:admin_app/features/option_groups/presentation/widgets/product_option_dialog.dart';
 import 'package:admin_app/features/orders/presentation/pages/order_page.dart';
 import 'package:admin_app/features/payments/presentation/pages/payment_page.dart';
 import 'package:admin_app/features/pos/presentation/pages/pos_page.dart';
@@ -44,15 +63,17 @@ import 'package:admin_app/features/shell/presentation/models/admin_destinations.
 import 'package:admin_app/features/shell/presentation/models/admin_shell_layout_data.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_desktop_layout.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_mobile_layout.dart';
+import 'package:admin_app/features/shell/presentation/widgets/admin_more_page.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_sign_out_dialog.dart';
 import 'package:admin_app/features/staff/presentation/pages/staff_page.dart';
 import 'package:admin_app/features/subscription_plans_admin/presentation/pages/subscription_plan_page.dart';
 import 'package:admin_app/features/subscriptions_admin/presentation/pages/subscription_admin_page.dart';
 import 'package:admin_app/features/tables/presentation/pages/tables_page.dart';
+import 'package:admin_app/features/tables/presentation/pages/event_requests_page.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_feature_placeholder.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// The frame around every admin page.
@@ -70,8 +91,7 @@ class AdminShell extends StatefulWidget {
 }
 
 class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
-  /// Below this width a workspace page keeps its full width and moves the
-  /// navigation into a drawer.
+  /// Below this width an immersive page moves navigation into a drawer.
   static const double _immersiveMinWidth = 1380;
 
   String _selectedId = 'dashboard';
@@ -79,16 +99,46 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   final TextEditingController _searchTextController = TextEditingController();
   final AdminSearchController _searchController = AdminSearchController();
   late final AdminNavCubit _navCubit;
+  late final AdminAssistantCubit _assistantCubit;
+
+  /// The destinations a visit built already, in the order they were opened.
+  ///
+  /// A page that was opened once stays mounted behind an `Offstage`: going
+  /// back to it is a paint switch, not a network round trip. Its cubit keeps
+  /// the data, its live feed keeps it fresh, and the shell hands it a fresh
+  /// widget only when it becomes the visible one again.
+  final Set<String> _visitedIds = <String>{};
+
+  bool _assistantOpen = false;
+  bool _assistantExpanded = false;
+
+  /// The page a destination built last, and the locale it was built under.
+  /// A cached page is reused untouched while its locale stands, so counter
+  /// updates and language-independent shell rebuilds never re-walk a page.
+  final Map<String, (Widget, Locale)> _pageCache = <String, (Widget, Locale)>{};
 
   @override
   void initState() {
     super.initState();
     _navCubit = AdminNavCubit();
+    final availableDestinations = _destinations;
+    if (availableDestinations.isNotEmpty &&
+        !availableDestinations.any(
+          (destination) => destination.id == _selectedId,
+        )) {
+      _selectedId = availableDestinations.first.id;
+    }
+    _assistantCubit = AdminAssistantCubit(session: widget.session);
+    _assistantCubit.setPageContext(_selectedId);
     WidgetsBinding.instance.addObserver(this);
     _navCubit.start(
       watchOrders: widget.session.hasPermission('orders.read'),
       watchKitchen: widget.session.hasPermission('kitchen.read'),
       watchNotifications: widget.session.hasPermission('notifications.read'),
+      watchEventRequests:
+          widget.session.hasPermission('tables.read') ||
+          widget.session.hasPermission('tables.manage') ||
+          widget.session.isOwner,
     );
   }
 
@@ -96,6 +146,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _navCubit.close();
+    _assistantCubit.close();
     _searchTextController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -106,13 +157,28 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) _navCubit.refresh();
   }
 
-  List<AdminDestination> get _destinations => adminDestinations
-      .where(
-        (destination) =>
+  List<AdminDestination> get _destinations =>
+      adminDestinations.where((destination) {
+        final hasPrimary =
             destination.permission == null ||
-            widget.session.hasPermission(destination.permission!),
-      )
-      .toList();
+            widget.session.hasPermission(destination.permission!);
+        final hasAny =
+            destination.anyPermissions.isEmpty ||
+            destination.anyPermissions.any(widget.session.hasPermission);
+        // `anyPermissions` are alternatives to a primary read permission when
+        // the same page supports either read or manage access. When no primary
+        // permission exists (for example, a combined overview), at least one
+        // alternate permission is still required.
+        final hasPermission = destination.permission == null
+            ? hasAny
+            : destination.anyPermissions.isEmpty
+            ? hasPrimary
+            : hasPrimary || hasAny;
+        final hasAll = destination.requiredPermissions.every(
+          widget.session.hasPermission,
+        );
+        return hasPermission && hasAll;
+      }).toList();
 
   /// القسم المعروض، ولا شيء حين لا يملك الحساب قسمًا واحدًا.
   ///
@@ -128,14 +194,51 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   }
 
   void _select(String id) {
+    if (!_canSelect(id)) return;
     setState(() {
-      _selectedId = id;
-      _searchController.bind(null);
+      if (id != _selectedId) {
+        // The page that is leaving is rebuilt too, so it learns it is hidden.
+        _pageCache.remove(_selectedId);
+        _selectedId = id;
+        // The kept-alive page shows again: its state survives, and the fresh
+        // widget makes it rebind the search of the shell inside
+        // `didUpdateWidget` — no remount, no refetch.
+        _pageCache.remove(id);
+      }
+      // The page that is leaving receives the empty query while it is still
+      // bound, so its own filter state matches the cleared app bar.
       _searchController.clear();
       _searchTextController.clear();
     });
+    _assistantCubit.setPageContext(id);
     _navCubit.refresh();
   }
+
+  /// يختار قسمًا بعد التأكد أن المستخدم مخوّل لرؤيته.
+  bool _canSelect(String id) => _destinations.any((item) => item.id == id);
+
+  /// يفتح قسم الطلبات مفلترًا بالطلب الذي اختاره المشرف من لوحة التحكم.
+  void _openDashboardOrder(String orderNumber) {
+    if (!_canSelect('orders')) return;
+    _select('orders');
+    _searchController.update(orderNumber);
+    _assistantCubit.setPageContext('orders', selectedRecord: orderNumber);
+  }
+
+  /// يفتح قسم المنتجات مفلترًا باسم المنتج الذي اختاره المشرف من لوحة التحكم.
+  void _openDashboardProduct(String query) {
+    if (!_canSelect('products')) return;
+    _select('products');
+    _searchController.update(query);
+    _assistantCubit.setPageContext('products', selectedRecord: query);
+  }
+
+  /// يفتح حوار أحجام مشروب واحد وإضافاته من أي بطاقة منتج.
+  ///
+  /// هنا لا في شاشة المنتجات: القشرة وحدها تعرف الفيتشرين، والكتابة تقرر
+  /// القاعدة بها سياسةً لكل صفّ.
+  Future<void> _openProductOptions(AdminProduct product) =>
+      showProductOptionsDialog(context: context, product: product);
 
   Future<void> _confirmSignOut() async {
     final shouldSignOut = await showAdminSignOutDialog(context);
@@ -145,14 +248,53 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
     }
   }
 
+  /// Every visited page, one on top of the other, only the selected one
+  /// visible.
+  ///
+  /// The stack keeps the element tree of each visited page alive: switching
+  /// destinations is instant, and the identical cached widget lets a shell
+  /// rebuild — a new badge count, a theme flip — skip the hidden pages and
+  /// the visible one entirely.
   Widget _buildContent() {
     // Every feature is listed from the database. The ones that are built show
     // their page, the rest show the shared placeholder with their tables.
     final destination = _selected;
     if (destination == null) return const _NoAccessPage();
-    final page = _pageFor(destination);
+    _visitedIds.add(destination.id);
+    final locale = AppLocale.instance.locale;
 
-    return KeyedSubtree(key: ValueKey(destination.id), child: page);
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        for (final id in _visitedIds)
+          Offstage(
+            offstage: id != _selectedId,
+            child: KeyedSubtree(
+              key: ValueKey(id),
+              child: _cachedPage(id, locale),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// The page of a visited destination, rebuilt only when it has to be.
+  ///
+  /// A fresh widget is made when the destination is opened for the first
+  /// time, when the panel language changed since it was built, or when the
+  /// destination becomes the visible one again — the last one lets the page
+  /// rebind the search in `didUpdateWidget` without refetching its data.
+  Widget _cachedPage(String id, Locale locale) {
+    final cached = _pageCache[id];
+    if (cached != null && cached.$2 == locale) return cached.$1;
+    final destinations = _destinations;
+    final destination = destinations.firstWhere(
+      (candidate) => candidate.id == id,
+      orElse: () => destinations.first,
+    );
+    final page = _pageFor(destination);
+    _pageCache[id] = (page, locale);
+    return page;
   }
 
   /// The page of a destination.
@@ -161,6 +303,31 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   /// page keeps showing the placeholder.
   Widget _pageFor(AdminDestination destination) {
     switch (destination.id) {
+      case 'more':
+        return AdminMorePage(
+          destinations: _destinations,
+          selectedId: destination.id,
+          onSelect: _select,
+        );
+      case 'customerIdentity':
+        return CustomerIdentityPage(
+          canManage: widget.session.hasPermission('settings.write'),
+          client: SupabaseService.isReady ? SupabaseService.client : null,
+        );
+      case 'visualEditor':
+        return VisualEditorPage(
+          canPublish: widget.session.hasPermission('design.publish'),
+          imagePermissions: widget.session.permissions,
+        );
+      case 'content':
+        return AdminContentPage(
+          searchController: _searchController,
+          canManage: widget.session.hasPermission('settings.write'),
+        );
+      case 'websites':
+        return CustomerWebsitesPage(
+          canRead: widget.session.hasPermission('customer_websites.read'),
+        );
       case 'dashboard':
         return DashboardPage(
           searchController: _searchController,
@@ -184,6 +351,10 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         );
       case 'categories':
         return CategoryPage(searchController: _searchController);
+      case 'deliveryZones':
+        return DeliveryZonesPage(searchController: _searchController);
+      case 'delivery':
+        return DeliveryManagementPage(searchController: _searchController);
       case 'branches':
         return BranchPage(
           searchController: _searchController,
@@ -201,8 +372,18 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           searchController: _searchController,
           canManage: widget.session.hasPermission('catalog.product.write'),
         );
+      case 'optionGroups':
+        return OptionGroupPage(
+          searchController: _searchController,
+          // 020 و224 تطلبان catalog.product.write لكل كتابة على المجموعات
+          // وقيمها ونطاقها، فلا أدوات كتابة لمن يُرفض حفظه دائمًا.
+          canManage: widget.session.hasPermission('catalog.product.write'),
+        );
       case 'payments':
-        return PaymentPage(searchController: _searchController);
+        return PaymentPage(
+          searchController: _searchController,
+          canConfigureTax: widget.session.hasPermission('settings.write'),
+        );
       case 'pos':
         return PosPage(searchController: _searchController);
       case 'orders':
@@ -211,6 +392,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           // كل كتابة على الطلب تطلبها القاعدة بصلاحية orders.status.update،
           // فتُعرض أدوات التغيير لمن يملكها فقط بدل أزرار تُرفض دائمًا.
           canManage: widget.session.hasPermission('orders.status.update'),
+          canManageDelivery: widget.session.hasPermission('delivery.manage'),
         );
       case 'banners':
         return BannerPage(
@@ -221,8 +403,6 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         );
       case 'carts':
         return CartPage(searchController: _searchController);
-      case 'customerPreview':
-        return const CustomerPreviewPage();
       case 'customers':
         return CustomerPage(
           searchController: _searchController,
@@ -232,6 +412,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         );
       case 'kitchen':
         return KitchenPage(
+          isShown: destination.id == _selectedId,
           searchController: _searchController,
           canManage:
               widget.session.hasPermission('kitchen.manage') ||
@@ -239,6 +420,12 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         );
       case 'tables':
         return TablesPage(
+          canManage:
+              widget.session.hasPermission('tables.manage') ||
+              widget.session.isOwner,
+        );
+      case 'eventRequests':
+        return EventRequestsPage(
           canManage:
               widget.session.hasPermission('tables.manage') ||
               widget.session.isOwner,
@@ -262,7 +449,59 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           canManagePermissions:
               widget.session.hasPermission('admin.staff.write') ||
               widget.session.isOwner,
+          canReadEmployeeFiles: widget.session.hasPermission(
+            'hr.employee.read',
+          ),
+          canWriteEmployeeFiles: widget.session.hasPermission(
+            'hr.employee.write',
+          ),
         );
+      case 'hrAttendance':
+        return HrAttendancePage(
+          searchController: _searchController,
+          canReview: widget.session.hasPermission('hr.attendance.manage'),
+        );
+      case 'hrDashboard':
+        return const HrDashboardPage();
+      case 'hrSchedules':
+        return HrSchedulesPage(
+          canManage: widget.session.hasPermission('hr.schedule.manage'),
+          canReadEmployees: widget.session.hasPermission('hr.employee.read'),
+        );
+      case 'hrLeave':
+        return HrLeavePage(
+          canReview: widget.session.hasPermission('hr.leave.review'),
+          canManageTypes: widget.session.hasPermission('hr.settings.manage'),
+        );
+      case 'hrPayroll':
+        return HrPayrollPage(
+          canRead: widget.session.hasPermission('hr.payroll.read'),
+          canPrepare: widget.session.hasPermission('hr.payroll.manage'),
+          canApprove: widget.session.hasPermission('hr.payroll.approve'),
+          canPay: widget.session.hasPermission('hr.payroll.pay'),
+        );
+      case 'hrOffboarding':
+        return HrOffboardingPage(
+          canRead: widget.session.hasPermission('hr.employee.read'),
+          canWrite: widget.session.hasPermission('hr.employee.write'),
+        );
+      case 'hrFinance':
+        return HrFinancePage(
+          canManage: widget.session.hasPermission('hr.finance.adjust'),
+          canReadEmployees: widget.session.hasPermission('hr.employee.read'),
+        );
+      case 'hrCompensation':
+        return HrCompensationPage(
+          canManage:
+              widget.session.hasPermission('hr.employee.read') &&
+              widget.session.hasPermission('hr.compensation.manage'),
+        );
+      case 'hrSettings':
+        return HrSettingsPage(
+          canManage: widget.session.hasPermission('hr.settings.manage'),
+        );
+      case 'appearance':
+        return const AppearancePage();
       case 'roles':
         return RolePage(
           searchController: _searchController,
@@ -305,57 +544,16 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
               widget.session.hasPermission('notifications.manage') ||
               widget.session.isOwner,
         );
-      case 'hrMyDay':
-        // البصمة وقسيممة الأجر وطلب الإجازة حقٌّ لكل موظف، فلا إذن هنا:
-        // تعرف القاعدة من أنت من الجلسة نفسها.
-        return HrMyDayPage(searchController: _searchController);
-      case 'hrDashboard':
-        return const HrDashboardPage();
-      case 'hrEmployees':
-        return HrEmployeesPage(
-          searchController: _searchController,
-          canManage: widget.session.hasPermission('hr.employee.write'),
-          // الأجر صلاحية مستقلة في 212، فلا تُوهَب لمن يعدّل العقد.
-          canManageCompensation: widget.session.hasPermission(
-            'hr.compensation.manage',
-          ),
+      case 'emailDesign':
+        return EmailDesignPage(
+          canManage: widget.session.hasPermission('notifications.manage'),
         );
-      case 'hrAttendance':
-        // مراجعة التصحيح في `hr.attendance.manage` لا في قراءة السطور.
-        return HrAttendancePage(
+      case 'aiKnowledge':
+        return AiKnowledgePage(
           searchController: _searchController,
-          canReview: widget.session.hasPermission('hr.attendance.manage'),
+          canManage: widget.session.hasPermission('settings.write'),
+          session: widget.session,
         );
-      case 'hrSchedules':
-        return HrSchedulesPage(
-          searchController: _searchController,
-          canManage: widget.session.hasPermission('hr.schedule.manage'),
-        );
-      case 'hrLeave':
-        return HrLeavePage(
-          searchController: _searchController,
-          canReview: widget.session.hasPermission('hr.leave.review'),
-        );
-      case 'hrPayroll':
-        // ثلاثة أدوار لثلاثة أزرار: من يولّد لا يعتمد، ومن يعتمد لا يصرف.
-        return HrPayrollPage(
-          searchController: _searchController,
-          canManage: widget.session.hasPermission('hr.payroll.manage'),
-          canApprove: widget.session.hasPermission('hr.payroll.approve'),
-          canPay: widget.session.hasPermission('hr.payroll.pay'),
-        );
-      case 'hrAdvances':
-        return HrAdvancesPage(
-          searchController: _searchController,
-          canReview: widget.session.hasPermission('hr.finance.adjust'),
-        );
-      case 'hrDiscrepancies':
-        return HrDiscrepanciesPage(
-          searchController: _searchController,
-          canReview: widget.session.hasPermission('hr.finance.adjust'),
-        );
-      case 'hrSettings':
-        return const HrSettingsPage();
       default:
         return AdminFeaturePlaceholder(destination: destination);
     }
@@ -371,14 +569,19 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       onSignOut: _confirmSignOut,
       searchController: _searchController,
       searchTextController: _searchTextController,
-      title: destination?.label ?? S.noAccessTitle,
+      // HR pages render their own descriptive page header; repeating the same
+      // title in the toolbar made the screens feel crowded and ambiguous.
+      title: destination?.id.startsWith('hr') == true
+          ? ''
+          : destination?.label ?? S.noAccessTitle,
       // بلا قسم لا شيء يُبحث، فيتراجع شريط الأدوات عن حقل البحث.
-      searchHint: destination?.searchHint ?? '',
+      searchHint: destination?.section == null ? '' : destination!.searchHint,
       badges: <String, int>{
         if (counts.unreadOrders > 0) 'orders': counts.unreadOrders,
         if (counts.unreadKitchen > 0) 'kitchen': counts.unreadKitchen,
         if (counts.unreadNotifications > 0)
           'notifications': counts.unreadNotifications,
+        if (counts.eventRequests > 0) 'eventRequests': counts.eventRequests,
       },
     );
   }
@@ -401,22 +604,93 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
 
   Widget _buildShell(BuildContext context, AdminNavCounts counts) {
     final width = MediaQuery.sizeOf(context).width;
-    final isWide = width >= 900;
+    final isWide = width >= AppBreakpoints.adminDesktopShell;
     final data = _buildLayoutData(counts);
     // الصفحات تُبنى تحت اليد نفسها: رابط «كل الطلبات» داخل بطاقة ينادي
     // `_select` هنا، فلا صفحة تملك قرارًا هو للقشرة.
-    final content = AdminNavigator(onSelect: _select, child: _buildContent());
+    //
+    // ويد الحوار ملكها هي الأخرى: شاشة المنتجات في `catalog` وحوار الأحجام في
+    // `option_groups`، وفيتشر لا يستورد فيتشرًا — فتعير القشرة يدها لمن يملك
+    // `catalog.product.write`، ولا يعرض المنتج عنايته بلا يد.
+    final canPriceProducts = widget.session.hasPermission(
+      'catalog.product.write',
+    );
+    final content = AdminProductOptionsHost(
+      onOpen: canPriceProducts ? _openProductOptions : null,
+      child: AdminNavigator(
+        onSelect: _select,
+        canSelect: _canSelect,
+        onOpenOrder: _openDashboardOrder,
+        onOpenProduct: _openDashboardProduct,
+        child: _buildContent(),
+      ),
+    );
 
+    final Widget layout;
     if (isWide) {
-      return AdminDesktopLayout(
+      layout = AdminDesktopLayout(
         data: data,
         content: content,
         collapseSidebar:
             _selected?.immersive == true && width < _immersiveMinWidth,
+        fullWidthContent: _selected?.immersive == true,
       );
+    } else {
+      layout = AdminMobileLayout(data: data, content: content);
     }
 
-    return AdminMobileLayout(data: data, content: content);
+    final size = MediaQuery.sizeOf(context);
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final panelWidth = math
+        .min(size.width - 24, 420.0)
+        .clamp(0.0, 420.0)
+        .toDouble();
+    final panelHeight = math
+        .min(size.height - keyboardInset - 112, 620.0)
+        .clamp(120.0, 620.0)
+        .toDouble();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        layout,
+        if (_assistantOpen)
+          PositionedDirectional(
+            start: _assistantExpanded ? 16 : null,
+            end: 16,
+            top: _assistantExpanded ? 16 : null,
+            bottom: _assistantExpanded ? 16 : 78 + keyboardInset,
+            child: SizedBox(
+              width: _assistantExpanded ? null : panelWidth,
+              height: _assistantExpanded ? null : panelHeight,
+              child: BlocProvider.value(
+                value: _assistantCubit,
+                child: AdminAssistantPanel(
+                  session: widget.session,
+                  isExpanded: _assistantExpanded,
+                  onExpand: () =>
+                      setState(() => _assistantExpanded = !_assistantExpanded),
+                  onClose: () => setState(() {
+                    _assistantOpen = false;
+                    _assistantExpanded = false;
+                  }),
+                ),
+              ),
+            ),
+          ),
+        PositionedDirectional(
+          end: 20,
+          bottom: 20,
+          child: AssistantLauncherButton(
+            tooltip: S.adminAssistantOpen,
+            hints: S.adminAssistantHints,
+            onPressed: () => setState(() {
+              _assistantOpen = !_assistantOpen;
+              if (!_assistantOpen) _assistantExpanded = false;
+            }),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -427,9 +701,19 @@ class _NoAccessPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPageFrame(
-      child: AdminEmptyState(
-        icon: AppIcons.blocked,
-        message: S.noAccessMessage,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              S.noAccessTitle,
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AdminEmptyState(icon: AppIcons.blocked, message: S.noAccessMessage),
+          ],
+        ),
       ),
     );
   }

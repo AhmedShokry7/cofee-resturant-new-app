@@ -4,6 +4,9 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
+import 'package:new_coffee/core/app_version.dart';
+import 'package:new_coffee/core/navigation/notification_routes.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/notifications/data/repositories/push_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -60,21 +63,43 @@ class PushService {
   /// the signed-in customer.
   static String? _enabledUserId;
 
-  /// The route a tapped notification asks for, waiting for the app to be
+  /// The destination a tapped notification asked for, waiting for the app to be
   /// ready to show it.
   ///
   /// A tap that opens the app from a cold start arrives before the first
   /// frame is drawn, so there is no navigator to push a route on yet. The
-  /// route waits here until the main page takes it.
-  static String? _pendingRoute;
+  /// destination waits here until the main page takes it, and it keeps the
+  /// record the message names so the wait does not cost the customer the order
+  /// they were sent to.
+  static NotificationOpen? _pendingRoute;
 
-  /// Remembers the route of a tapped notification.
-  static void setPendingRoute(String route) {
+  /// Remembers the destination of a tapped notification.
+  static void setPendingRoute(NotificationOpen route) {
     _pendingRoute = route;
   }
 
-  /// The route of a tapped notification, and forgets it.
-  static String? takePendingRoute() {
+  static Object? _activeMainShellOwner;
+
+  /// Whether the authenticated customer shell is mounted and can open pushes.
+  static bool get hasActiveMainShell => _activeMainShellOwner != null;
+
+  /// Marks the shell that currently owns immediate push navigation.
+  ///
+  /// The owner identity prevents an older shell's disposal from clearing the
+  /// readiness of a replacement shell mounted during a route transition.
+  static void activateMainShell(Object owner) {
+    _activeMainShellOwner = owner;
+  }
+
+  /// Clears readiness only when [owner] is still the active shell.
+  static void deactivateMainShell(Object owner) {
+    if (identical(_activeMainShellOwner, owner)) {
+      _activeMainShellOwner = null;
+    }
+  }
+
+  /// The destination of a tapped notification, and forgets it.
+  static NotificationOpen? takePendingRoute() {
     final route = _pendingRoute;
     _pendingRoute = null;
     return route;
@@ -101,19 +126,26 @@ class PushService {
       final granted =
           settings.authorizationStatus == AuthorizationStatus.authorized ||
           settings.authorizationStatus == AuthorizationStatus.provisional;
-      if (!granted) return false;
+      if (!granted) {
+        // The OS permission may have been revoked outside the app after the
+        // server switch was enabled. Keep the server from treating this device
+        // as push-ready until the customer grants permission again.
+        await pushRepository.setPushEnabled(false);
+        return false;
+      }
 
       // ignore: deprecated_member_use
       final token = await FirebaseMessaging.instance.getToken();
-      if (token != null && token.isNotEmpty) {
-        _token = token;
-        await _registerToken(token, pushRepository);
-      }
-      await pushRepository.setPushEnabled(true);
-      return true;
+      if (token == null || token.isEmpty) return false;
+      _token = token;
+      if (!await _registerToken(token, pushRepository)) return false;
+      return await pushRepository.setPushEnabled(true);
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PushService] setEnabled failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'push.set_enabled',
+          error: error,
+        );
       }
       return false;
     }
@@ -176,7 +208,7 @@ class PushService {
       _tokenSubscription = FirebaseMessaging.instance.onTokenRefresh.listen((
         token,
       ) {
-        unawaited(_registerToken(token, pushRepository));
+        unawaited(handleTokenRefresh(token, repository: pushRepository));
       });
 
       // A message that opened the app from a cold start.
@@ -197,7 +229,7 @@ class PushService {
       }
     } catch (error, stackTrace) {
       if (kDebugMode) {
-        debugPrint('[PushService] start failed: $error');
+        SafeDiagnostics.recordFailure(operation: 'push.start', error: error);
         debugPrintStack(stackTrace: stackTrace, maxFrames: 8);
       }
     }
@@ -232,7 +264,10 @@ class PushService {
       await (repository ?? const PushRepositoryImpl()).unregisterToken(token);
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PushService] unregister failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'push.unregister',
+          error: error,
+        );
       }
     }
   }
@@ -251,31 +286,93 @@ class PushService {
     await _enable(const PushRepositoryImpl());
   }
 
+  /// Keeps a refreshed device token locally while the app is a guest. Device
+  /// tokens are owned by a customer row on the server, so registration waits
+  /// until authentication is available. The auth-state listener calls
+  /// [_enable] after sign-in and registers this same token then.
+  @visibleForTesting
+  static Future<void> handleTokenRefresh(
+    String token, {
+    PushRepository? repository,
+  }) async {
+    _token = token;
+    if (!SupabaseService.isSignedIn) return;
+    await _registerToken(token, repository ?? const PushRepositoryImpl());
+  }
+
   /// Registers an already-authorized device without prompting on sign-in.
   /// The customer explicitly grants notification permission from the settings
   /// screen; logging in must never unexpectedly open an OS permission dialog.
   static Future<void> _enable(PushRepository repository) async {
+    await syncGrantedPermission(repository);
+  }
+
+  /// Reconciles the in-app switch with a permission the customer has already
+  /// granted in Android or iOS settings. Call before showing the saved switch,
+  /// so an accepted system permission is reflected immediately in the app.
+  /// A previous in-app choice to turn notifications off is always respected.
+  static Future<void> syncGrantedPermission(PushRepository repository) async {
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) {
+      return;
+    }
     try {
+      final preferences = await repository.preferences();
       final settings = await FirebaseMessaging.instance
           .getNotificationSettings();
       final granted =
           settings.authorizationStatus == AuthorizationStatus.authorized ||
           settings.authorizationStatus == AuthorizationStatus.provisional;
-      if (!granted) return;
+      if (!granted) {
+        // Reconcile a previously enabled channel if Android/iOS permission was
+        // revoked. Do not create a "chosen" row for a customer who never opted
+        // in, so the app can still offer its in-app permission switch.
+        if (preferences.pushEnabled) {
+          await repository.setPushEnabled(false);
+        }
+        return;
+      }
 
       // ignore: deprecated_member_use
       final token = await FirebaseMessaging.instance.getToken();
       if (token == null || token.isEmpty) return;
       _token = token;
-      await _registerToken(token, repository);
+      if (!await _registerToken(token, repository)) return;
+      await adoptGrantedPush(repository);
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PushService] enable failed: $error');
+        SafeDiagnostics.recordFailure(operation: 'push.enable', error: error);
       }
     }
   }
 
-  static Future<void> _registerToken(
+  /// Opens the server switch of a customer who already allowed notifications on
+  /// the phone and has never been asked.
+  ///
+  /// The database stops every message of a customer whose preferences row is
+  /// missing, and this app only wrote that row when the customer pressed the
+  /// switch in the app. A device that granted the system permission and never
+  /// reached the switch therefore received nothing. `updated_at` comes back null
+  /// only in the answer the server synthesises for a customer who has never
+  /// chosen, so a switch the customer turned off is respected and never opened
+  /// again from here.
+  @visibleForTesting
+  static Future<void> adoptGrantedPush(PushRepository repository) async {
+    try {
+      final switches = await repository.preferences();
+      if (switches.chosen || switches.pushEnabled) return;
+      await repository.setPreferences(pushEnabled: true);
+    } catch (error) {
+      if (kDebugMode) {
+        SafeDiagnostics.recordFailure(
+          operation: 'push.adopt_permission',
+          error: error,
+        );
+      }
+    }
+  }
+
+  static Future<bool> _registerToken(
     String token,
     PushRepository repository,
   ) async {
@@ -286,21 +383,15 @@ class PushService {
         appVersion: AppVersion.current,
         locale: AppLocale.instance.isArabic ? 'ar' : 'en',
       );
+      return true;
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PushService] register failed: $error');
+        SafeDiagnostics.recordFailure(
+          operation: 'push.register_token',
+          error: error,
+        );
       }
+      return false;
     }
   }
-}
-
-/// The version of the build, sent with the token.
-///
-/// It answers the question "which build registered this token", which is the
-/// first question when a customer says the notifications do not arrive. Keep
-/// it in step with the version in pubspec.yaml.
-class AppVersion {
-  AppVersion._();
-
-  static const String current = '1.0.0';
 }

@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
-import 'package:new_coffee/features/menu/data/repositories/mock_product_repository.dart';
+
+import 'support/mock_product_repository.dart';
+
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_price.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/currency_icon.dart';
@@ -17,12 +18,7 @@ Future<void> _pump(WidgetTester tester, Widget child) {
   tester.view.devicePixelRatio = 3.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  return tester.pumpWidget(
-    ScreenUtilInit(
-      designSize: const Size(360, 690),
-      builder: (context, _) => MaterialApp(home: Scaffold(body: child)),
-    ),
-  );
+  return tester.pumpWidget(MaterialApp(home: Scaffold(body: child)));
 }
 
 void main() {
@@ -30,10 +26,7 @@ void main() {
     testWidgets('renders the SAR asset tinted as one monochrome symbol', (
       tester,
     ) async {
-      await _pump(
-        tester,
-        CurrencyIcon(size: 16, color: AppColor.primaryColor),
-      );
+      await _pump(tester, CurrencyIcon(size: 16, color: AppColor.primaryColor));
 
       final picture = tester.widget<SvgPicture>(find.byType(SvgPicture));
       expect(picture.fit, BoxFit.contain);
@@ -67,7 +60,7 @@ void main() {
         ),
       );
 
-      expect(find.text('25.00'), findsOneWidget);
+      expect(find.text('25'), findsOneWidget);
       expect(find.textContaining('SAR'), findsNothing);
       expect(find.byType(CurrencyIcon), findsOneWidget);
     });
@@ -93,32 +86,33 @@ void main() {
         ),
       );
 
-      expect(find.text('-5.00'), findsOneWidget);
-      expect(find.text('+3.00'), findsOneWidget);
+      expect(find.text('-5'), findsOneWidget);
+      expect(find.text('+3'), findsOneWidget);
       expect(find.byType(CurrencyIcon), findsNWidgets(2));
     });
   });
 
   group('shared price components', () {
-    testWidgets('ProductPrice shows the current price with an icon and the struck old price without one', (
-      tester,
-    ) async {
-      final products = await MockProductRepository().getProducts();
-      final discounted = products.firstWhere((p) => p.hasDiscount);
+    testWidgets(
+      'ProductPrice shows the current price with an icon and the struck old price without one',
+      (tester) async {
+        final products = await MockProductRepository().getProducts();
+        final discounted = products.firstWhere((p) => p.hasDiscount);
 
-      await _pump(tester, ProductPrice(product: discounted));
+        await _pump(tester, ProductPrice(product: discounted));
 
-      // Only the price the customer actually pays carries the currency
-      // symbol; the pre-discount price is plain struck text.
-      expect(find.byType(PriceLabel), findsOneWidget);
-      expect(find.byType(CurrencyIcon), findsOneWidget);
+        // Only the price the customer actually pays carries the currency
+        // symbol; the pre-discount price is plain struck text.
+        expect(find.byType(PriceLabel), findsOneWidget);
+        expect(find.byType(CurrencyIcon), findsOneWidget);
 
-      final old = tester.widget<Text>(
-        find.text(Formatters.amount(discounted.oldPrice!)),
-      );
-      expect(old.style?.decoration, TextDecoration.lineThrough);
-      expect(find.textContaining('SAR'), findsNothing);
-    });
+        final old = tester.widget<Text>(
+          find.text(Formatters.amount(discounted.oldPrice!)),
+        );
+        expect(old.style?.decoration, TextDecoration.lineThrough);
+        expect(find.textContaining('SAR'), findsNothing);
+      },
+    );
 
     testWidgets('LabeledValueRow priceValue renders an icon row', (
       tester,
@@ -143,8 +137,9 @@ void main() {
     test('price keeps a currency suffix for prose and slider labels', () {
       // Suffix follows the active locale (SAR in English, ر.س in Arabic);
       // visual labels use the icon instead.
-      expect(Formatters.price(25), startsWith('25.00'));
-      expect(Formatters.amount(25), '25.00');
+      expect(Formatters.price(25), startsWith('25'));
+      expect(Formatters.amount(25), '25');
+      expect(Formatters.amount(24.65), '24.65');
     });
   });
 }

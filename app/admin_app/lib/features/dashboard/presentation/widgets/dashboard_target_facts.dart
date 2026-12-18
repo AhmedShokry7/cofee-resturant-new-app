@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -34,28 +34,34 @@ class DashboardTargetFacts extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
+            Flexible(
               child: AdminLabeledValue(
                 label: S.dashboardTargetTitle,
                 child: _amount(theme, target),
               ),
             ),
-            Expanded(
+            const SizedBox(width: AppSizes.px12),
+            // المبيعات الحالية تلتصق بالحافة اليسرى للبطاقة (نهاية السطر في العربية)،
+            // فيقرأ الأدمن الرقمين كل واحد على طرف: الهدف يمينًا والمُحقَّق يسارًا.
+            Flexible(
               child: AdminLabeledValue(
                 label: S.dashboardCurrentSales,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 child: _amount(theme, metrics.monthRevenue),
               ),
             ),
           ],
         ),
-        const SizedBox(height: AppSizes.px14),
+        const SizedBox(height: AppSizes.px18),
         AdminProgressBar(
           value: progress,
-          height: AppSizes.px6,
+          height: AppSizes.px8,
           color: reached ? AppColor.trendPositive : AppColor.adminAccent,
         ),
-        const SizedBox(height: AppSizes.px10),
+        const SizedBox(height: AppSizes.px12),
         DashboardTargetGap(
           reached: reached,
           remaining: target - metrics.monthRevenue,
@@ -76,14 +82,14 @@ class DashboardTargetFacts extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: color,
-              fontSize: AppFontSizes.size10,
+              fontSize: AppFontSizes.size13,
               fontWeight: AppFontWeights.semiBold,
               height: AppTextHeights.line1_4,
             ),
           ),
         ),
-        const SizedBox(width: AppSizes.px4),
-        CurrencyIcon(size: 13, color: color),
+        const SizedBox(width: AppSizes.px6),
+        CurrencyIcon(size: 15, color: color),
       ],
     );
   }

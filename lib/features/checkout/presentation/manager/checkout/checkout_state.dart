@@ -50,8 +50,10 @@ class CheckoutState {
     this.appliedCoupon,
     this.availableCoupons = const [],
     this.couponError,
+    this.couponRejection,
     this.isLoading = true,
     this.isPlacingOrder = false,
+    this.demoModeAuthorized = false,
     this.orderError,
     this.orderWarning,
     this.addressOutOfZone = false,
@@ -66,6 +68,12 @@ class CheckoutState {
     this.checkoutQuote,
     this.quoteLoading = false,
     this.quoteError,
+    this.pickupSlots = const [],
+    this.pickupAvailableDays = const [],
+    this.pickupDaysLoading = false,
+    this.scheduledPickup,
+    this.pickupScheduleSelected = false,
+    this.pickupSlotsLoading = false,
   });
 
   final List<AddressModel> addresses;
@@ -85,7 +93,17 @@ class CheckoutState {
   final List<CouponModel> availableCoupons;
 
   /// Last coupon validation failure, if any.
-  final String? couponError;
+  final AppCopy? couponError;
+
+  /// The coupon the server refused, when the refusal names a scope.
+  ///
+  /// Its sentence quotes the reason code and the thing the coupon would have
+  /// applied to, so the refusal itself is kept rather than the words: the
+  /// sentence is read from the current language every time the field is shown.
+  final CouponRejectedException? couponRejection;
+
+  /// [couponError] as the sentence the customer reads, in their current language.
+  String? get couponErrorCopy => couponRejection?.message ?? couponError?.copy;
 
   final bool isLoading;
 
@@ -93,16 +111,29 @@ class CheckoutState {
   /// show progress and cannot be double-submitted.
   final bool isPlacingOrder;
 
+  /// Server-derived authorization for the isolated demo workflows only.
+  /// Every demo write validates policy and ownership again on the server.
+  final bool demoModeAuthorized;
+
   /// Last placement failure. Never null together with a fresh [lastOrder]:
   /// success clears it before setting [lastOrder].
-  final String? orderError;
+  final AppCopy? orderError;
+
+  /// [orderError] as the sentence the customer reads, in their current language.
+  String? get orderErrorCopy => orderError?.copy;
 
   /// Something the customer must know about an order that was placed, e.g. a
   /// coupon the server did not grant. It is not a failure: the order exists
   /// and its total is the server's.
-  final String? orderWarning;
+  final AppCopy? orderWarning;
 
-  final String? error;
+  /// [orderWarning] as the sentence the customer reads, in their current language.
+  String? get orderWarningCopy => orderWarning?.copy;
+
+  final AppCopy? error;
+
+  /// [error] as the sentence the customer reads, in their current language.
+  String? get errorCopy => error?.copy;
 
   /// Whether the order is collected at the branch or delivered.
   final FulfillmentType fulfillment;
@@ -133,6 +164,12 @@ class CheckoutState {
   final CheckoutQuote? checkoutQuote;
   final bool quoteLoading;
   final String? quoteError;
+  final List<DateTime> pickupSlots;
+  final List<DateTime> pickupAvailableDays;
+  final bool pickupDaysLoading;
+  final DateTime? scheduledPickup;
+  final bool pickupScheduleSelected;
+  final bool pickupSlotsLoading;
 
   /// True when the selected address has coordinates and none of the branch's
   /// zones covers it.
@@ -166,20 +203,23 @@ class CheckoutState {
     bool clearSelectedAddress = false,
     List<PaymentMethodModel>? paymentMethods,
     PaymentMethodModel? selectedPaymentMethod,
+    bool clearSelectedPaymentMethod = false,
     OrderModel? lastOrder,
     bool clearLastOrder = false,
     ValidatedCoupon? appliedCoupon,
     List<CouponModel>? availableCoupons,
-    String? couponError,
+    AppCopy? couponError,
+    CouponRejectedException? couponRejection,
     bool clearCoupon = false,
     bool clearCouponError = false,
     bool? isLoading,
     bool? isPlacingOrder,
-    String? orderError,
+    bool? demoModeAuthorized,
+    AppCopy? orderError,
     bool clearOrderError = false,
-    String? orderWarning,
+    AppCopy? orderWarning,
     bool clearOrderWarning = false,
-    String? error,
+    AppCopy? error,
     bool clearError = false,
     FulfillmentType? fulfillment,
     List<DeliveryZone>? deliveryZones,
@@ -196,6 +236,13 @@ class CheckoutState {
     bool? quoteLoading,
     String? quoteError,
     bool clearQuoteError = false,
+    List<DateTime>? pickupSlots,
+    List<DateTime>? pickupAvailableDays,
+    bool? pickupDaysLoading,
+    DateTime? scheduledPickup,
+    bool clearScheduledPickup = false,
+    bool? pickupScheduleSelected,
+    bool? pickupSlotsLoading,
   }) {
     return CheckoutState(
       addresses: addresses ?? this.addresses,
@@ -203,14 +250,19 @@ class CheckoutState {
           ? null
           : selectedAddress ?? this.selectedAddress,
       paymentMethods: paymentMethods ?? this.paymentMethods,
-      selectedPaymentMethod:
-          selectedPaymentMethod ?? this.selectedPaymentMethod,
+      selectedPaymentMethod: clearSelectedPaymentMethod
+          ? null
+          : selectedPaymentMethod ?? this.selectedPaymentMethod,
       lastOrder: clearLastOrder ? null : lastOrder ?? this.lastOrder,
       appliedCoupon: clearCoupon ? null : appliedCoupon ?? this.appliedCoupon,
       availableCoupons: availableCoupons ?? this.availableCoupons,
       couponError: clearCouponError ? null : (couponError ?? this.couponError),
+      couponRejection: clearCouponError
+          ? null
+          : (couponRejection ?? this.couponRejection),
       isLoading: isLoading ?? this.isLoading,
       isPlacingOrder: isPlacingOrder ?? this.isPlacingOrder,
+      demoModeAuthorized: demoModeAuthorized ?? this.demoModeAuthorized,
       orderError: clearOrderError ? null : (orderError ?? this.orderError),
       orderWarning: clearOrderWarning
           ? null
@@ -234,6 +286,15 @@ class CheckoutState {
           : checkoutQuote ?? this.checkoutQuote,
       quoteLoading: quoteLoading ?? this.quoteLoading,
       quoteError: clearQuoteError ? null : quoteError ?? this.quoteError,
+      pickupSlots: pickupSlots ?? this.pickupSlots,
+      pickupAvailableDays: pickupAvailableDays ?? this.pickupAvailableDays,
+      pickupDaysLoading: pickupDaysLoading ?? this.pickupDaysLoading,
+      scheduledPickup: clearScheduledPickup
+          ? null
+          : scheduledPickup ?? this.scheduledPickup,
+      pickupScheduleSelected:
+          pickupScheduleSelected ?? this.pickupScheduleSelected,
+      pickupSlotsLoading: pickupSlotsLoading ?? this.pickupSlotsLoading,
     );
   }
 }

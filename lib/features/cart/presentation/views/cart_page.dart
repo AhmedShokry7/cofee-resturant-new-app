@@ -1,16 +1,17 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:hugeicons/hugeicons.dart';
 
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
+import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/bundles/presentation/views/bundle_details_page.dart';
+import 'package:new_coffee/features/customer_bundles/data/repositories/customer_bundle_repository.dart';
+import 'package:new_coffee/features/customer_bundles/presentation/views/customer_bundle_editor_page.dart';
 import 'package:new_coffee/features/checkout/presentation/views/checkout_page.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_card.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
@@ -18,6 +19,11 @@ import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/empty_state.dart';
 import 'package:new_coffee/shared/widgets/page_title.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
+import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
+import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 class CartPage extends StatelessWidget {
   const CartPage({super.key});
@@ -34,11 +40,21 @@ class CartPage extends StatelessWidget {
     final snackBarController = ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(S.removedFromCart(item.product.name)),
-        duration: const Duration(seconds: 3),
+        duration: MotionTokens.messageHold,
+        persist: false,
         action: SnackBarAction(
           label: S.undo,
           onPressed: () {
-            if (item.isBundle) {
+            if (item.customerBundleId != null) {
+              cart.addPersonalBundle(
+                customerBundleId: item.customerBundleId!,
+                title: item.product.name,
+                image: item.product.image,
+                price: item.product.price,
+                components: item.bundleComponents,
+                quantity: item.quantity,
+              );
+            } else if (item.isBundle) {
               cart.addBundle(
                 bundleId: item.bundleId!,
                 title: item.product.name,
@@ -64,8 +80,9 @@ class CartPage extends StatelessWidget {
       ),
     );
     // Snackbars with actions may remain visible indefinitely when accessibility
-    // navigation is enabled; close this specific undo snackbar after 3 seconds.
-    Timer(const Duration(seconds: 3), snackBarController.close);
+    // navigation is enabled; close this undo snackbar on the same length the
+    // snackbar was given, so the two never disagree about when it is over.
+    Timer(MotionTokens.messageHold, snackBarController.close);
   }
 
   @override
@@ -80,18 +97,29 @@ class CartPage extends StatelessWidget {
               current.error != null && current.error != previous.error,
           listener: (context, state) {
             ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(state.error!)));
+                .showSnackBar(SnackBar(content: Text(state.errorCopy!)));
           },
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PageTitle(title: S.cart),
+              PageTitle(title: S.cart, page: 'cart', label: 'cart'),
               Expanded(
                 child: BlocBuilder<CartCubit, CartState>(
                   builder: (context, state) {
+                    if (state.isLoading && state.items.isEmpty) {
+                      return const CartLinesSkeleton();
+                    }
                     if (state.isEmpty) {
+                      if (state.error != null) {
+                        return EmptyState(
+                          icon: AppIcons.cart,
+                          title: state.errorCopy!,
+                          actionLabel: S.retry,
+                          onAction: () => context.read<CartCubit>().load(),
+                        );
+                      }
                       return EmptyState(
-                        icon: HugeIcons.strokeRoundedShoppingCart01,
+                        icon: AppIcons.cart,
                         title: S.cartEmpty,
                         subtitle: S.cartEmptyHint,
                       );
@@ -100,23 +128,24 @@ class CartPage extends StatelessWidget {
                       children: [
                         Expanded(
                           child: ListView.builder(
-                            padding: EdgeInsets.fromLTRB(
-                              SpacingTokens.lg.w,
-                              SpacingTokens.md.h,
-                              SpacingTokens.lg.w,
-                              SpacingTokens.lg.w,
-                            ),
+                            padding: AppLayout.pageBody,
                             itemCount: state.items.length,
                             itemBuilder: (context, index) {
                               final item = state.items[index];
                               return ProductCard(
                                 product: item.product,
+                                designScreenKey: 'cart',
                                 quantity: item.quantity,
                                 showFavorite: false,
                                 note: item.note,
                                 lineId: item.lineId,
                                 unitPrice: item.unitPrice,
-                                onTap: item.isBundle
+                                onTap: item.customerBundleId != null
+                                    ? () => _openPersonalBundle(
+                                        context,
+                                        item.customerBundleId!,
+                                      )
+                                    : item.isBundle
                                     ? () => _openBundle(context, item.bundleId!)
                                     : null,
                                 onIncrement: () => context
@@ -154,6 +183,24 @@ class CartPage extends StatelessWidget {
       // added; opening details is best-effort and must not mutate the cart.
     }
   }
+
+  Future<void> _openPersonalBundle(
+    BuildContext context,
+    String customerBundleId,
+  ) async {
+    try {
+      final bundle = await CustomerBundleRepository().getBundle(
+        customerBundleId,
+      );
+      if (!context.mounted || bundle == null) return;
+      await Navigator.of(context)
+          .pushNamed(CustomerBundleEditorPage.routeName, arguments: bundle);
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(S.couldNotLoadBundles)));
+    }
+  }
 }
 
 class _CartSummary extends StatefulWidget {
@@ -169,29 +216,53 @@ class _CartSummaryState extends State<_CartSummary> {
     return BlocBuilder<CartCubit, CartState>(
       builder: (context, cart) {
         final total = cart.total;
+        final designTheme = context.maybeRead<DesignCubit>()?.state.theme;
+        final modern =
+            designTheme?.presetForScreen('cart') == DesignPreset.modern;
+        final spacingFactor = designTheme?.spacingScale.factor ?? 1;
+        final radiusFactor = designTheme?.radiusScale.factor ?? 1;
+        final content = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _SummaryRow(label: S.total, priceValue: total, total: true),
+            SizedBox(height: AppSpacing.md * (modern ? spacingFactor : 1)),
+            CustomBtn(
+              text: S.proceedToCheckout,
+              borderRadius: AppRadius.r32,
+              onPressed: () =>
+                  Navigator.of(context).pushNamed(CheckoutPage.routeName),
+            ),
+          ],
+        );
+        if (modern) {
+          return Card(
+            margin: EdgeInsets.fromLTRB(
+              AppSpacing.lg * spacingFactor,
+              AppSpacing.sm * spacingFactor,
+              AppSpacing.lg * spacingFactor,
+              AppSpacing.lg * spacingFactor,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.r24 * radiusFactor),
+              side: BorderSide(color: AppColor.borderColor),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(AppSpacing.lg * spacingFactor),
+              child: content,
+            ),
+          );
+        }
         return Container(
-          padding: EdgeInsets.all(SpacingTokens.lg.w),
+          padding: EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
-            color: AppColor.whiteColor,
+            color: AppColor.cardSurface,
             border: Border.all(color: AppColor.borderColor),
             borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(16.r),
-              topRight: Radius.circular(16.r),
+              topLeft: Radius.circular(AppRadius.r16),
+              topRight: Radius.circular(AppRadius.r16),
             ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _SummaryRow(label: S.total, priceValue: total, total: true),
-              SizedBox(height: SpacingTokens.md.h),
-              CustomBtn(
-                text: S.proceedToCheckout,
-                borderRadius: 32.r,
-                onPressed: () =>
-                    Navigator.of(context).pushNamed(CheckoutPage.routeName),
-              ),
-            ],
-          ),
+          child: content,
         );
       },
     );

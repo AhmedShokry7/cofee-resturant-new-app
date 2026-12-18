@@ -55,7 +55,7 @@ if (-not $SkipBuild) {
   # exit code decides.
   $previous = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
-  & (Join-Path $PSScriptRoot 'build_apk.ps1') --release 2>&1 |
+  & (Join-Path $PSScriptRoot 'build_apk.ps1') 2>&1 |
     ForEach-Object { "$_" } |
     Where-Object { $_ -notmatch 'System\.Management\.Automation\.RemoteException' } |
     Select-Object -Last 4 |

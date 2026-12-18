@@ -59,8 +59,8 @@ class AdminNotificationMetrics {
   final int emailFailed;
   final int emailSkipped;
 
-  /// The provider's own words about the last failed delivery, or null when no
-  /// delivery has failed. It is what tells the admin why nothing arrived.
+  /// A stable marker for a recent failed delivery; provider response text is
+  /// never exposed in the Admin model.
   final String? emailLastError;
 
   /// The share of mail attempts that reached the provider in the last 30 days,
@@ -105,7 +105,7 @@ class AdminNotificationMetrics {
       emailSent: notificationInt(rawEmail?['sent']),
       emailFailed: notificationInt(rawEmail?['failed']),
       emailSkipped: notificationInt(rawEmail?['skipped']),
-      emailLastError: notificationText(rawEmail?['last_error']),
+      emailLastError: notificationErrorCode(rawEmail?['last_error']),
       emailSuccessRate: json['email_success_rate'] == null
           ? null
           : notificationDouble(json['email_success_rate']),

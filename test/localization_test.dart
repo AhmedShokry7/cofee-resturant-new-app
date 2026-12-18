@@ -23,8 +23,50 @@ void main() {
     final source = File('lib/core/locale/app_strings.dart').readAsStringSync();
     final pairs = _translationPairs(source);
 
-    test('the file really was parsed (guards against a silent regex break)', () {
-      expect(pairs.length, greaterThan(150));
+    test('payment availability and STC Pay recovery copy is bilingual', () {
+      AppLocale.instance.debugSet(AppLanguage.arabic);
+      expect(S.onlinePaymentUnavailable, contains('الدفع الإلكتروني'));
+      expect(S.stcOtpInstruction, contains('رمز التحقق'));
+      expect(S.confirmStcPayment('10.00 ر.س'), contains('ر.س'));
+      AppLocale.instance.debugSet(AppLanguage.english);
+      expect(S.onlinePaymentUnavailable, contains('unavailable'));
+      expect(S.stcOtpInstruction, contains('verification code'));
+      expect(S.confirmStcPayment('10.00 SAR'), contains('SAR'));
+    });
+
+    test(
+      'the file really was parsed (guards against a silent regex break)',
+      () {
+        expect(pairs.length, greaterThan(150));
+      },
+    );
+
+    test('a value written over several lines is parsed, not skipped', () {
+      // The rule below only catches a leak in a value it can read, and a
+      // pattern that accepted one literal per branch silently dropped every
+      // wrapped value in the file - two of them, in this file's own count.
+      const wrappedSource = '''
+class S {
+  static String get mixed => _ar
+      ? 'نصف أول من الجملة '
+            'ونصف ثانٍ يحمل Google تسرّب'
+      : 'an english value';
+}
+''';
+      final parsed = _translationPairs(wrappedSource);
+      expect(parsed, hasLength(1));
+      expect(parsed.single.arabic, contains('ونصف ثانٍ'));
+      expect(parsed.single.english, 'an english value');
+      final latin = parsed.single.arabic
+          .replaceAll(_arabicLetters, '')
+          .replaceAll(RegExp(r'[\s\d\p{P}]', unicode: true), '');
+      expect(
+        latin,
+        'Google',
+        reason:
+            'the leak in the second half has to reach the rule that '
+            'reports it',
+      );
     });
 
     test('every Arabic value contains Arabic', () {
@@ -53,7 +95,9 @@ void main() {
       final problems = [
         for (final pair in pairs)
           if (_hasArabic(pair.arabic) &&
-              _withoutInterpolation(pair.arabic).replaceAll(_arabicLetters, '').trim() ==
+              _withoutInterpolation(pair.arabic)
+                      .replaceAll(_arabicLetters, '')
+                      .trim() ==
                   _withoutInterpolation(pair.english).trim())
             pair.name,
       ];
@@ -66,7 +110,8 @@ void main() {
       final problems = <String>[];
       for (final pair in pairs) {
         if (!_hasArabic(_withoutInterpolation(pair.arabic))) continue;
-        final latin = _withoutInterpolation(pair.arabic).replaceAll(_arabicLetters, '');
+        final latin = _withoutInterpolation(pair.arabic)
+            .replaceAll(_arabicLetters, '');
         // Allow digits, punctuation and spaces; a run of letters is a leak.
         if (RegExp('[A-Za-z]{3,}').hasMatch(latin)) {
           problems.add('${pair.name}: "${pair.arabic}"');
@@ -79,7 +124,7 @@ void main() {
       final problems = [
         for (final pair in pairs)
           if (RegExp('[\uFFFD\u4E00-\u9FFF\uAC00-\uD7AF]')
-              .hasMatch(pair.arabic) ||
+                  .hasMatch(pair.arabic) ||
               RegExp('[\uFFFD\u4E00-\u9FFF\uAC00-\uD7AF]')
                   .hasMatch(pair.english))
             pair.name,
@@ -102,6 +147,39 @@ void main() {
       AppLocale.instance.debugSet(AppLanguage.arabic);
       expect(row.title, S.orderPurchaseLabel);
       expect(row.title, isNot(contains('Order')));
+    });
+
+    test('a guest row read back from the device relabels too', () {
+      AppLocale.instance.debugSet(AppLanguage.english);
+      final written = LoyaltyTransaction(
+        id: 'tx-3',
+        reason: 'redeem_reward',
+        rewardNameAr: 'قهوة',
+        rewardNameEn: 'Coffee',
+        title: S.redeemedReward('Coffee'),
+        points: -50,
+        date: DateTime(2026, 10, 1),
+      );
+      // The store keeps the JSON of the row, which includes the English
+      // sentence resolved at the moment of the tap.
+      final stored = LoyaltyTransaction.fromJson(
+        Map<String, dynamic>.from(written.toJson()),
+      )!;
+
+      expect(stored.title, S.redeemedReward('Coffee'));
+      AppLocale.instance.debugSet(AppLanguage.arabic);
+      expect(stored.title, S.redeemedReward('قهوة'));
+    });
+
+    test('the oldest device rows still show the sentence they stored', () {
+      final legacy = LoyaltyTransaction.fromJson(const {
+        'id': 'tx-4',
+        'title': 'Order purchase',
+        'points': 10,
+        'date': '2026-10-01T10:00:00',
+      })!;
+
+      expect(legacy.title, 'Order purchase');
     });
 
     test('an operator note is shown as written, not translated', () {
@@ -152,23 +230,40 @@ String _withoutInterpolation(String value) =>
 /// Finds every `_ar ? '…' : '…'` pair in the strings file, together with the
 /// getter it belongs to. Covers both the single-line and the wrapped layout.
 List<_Pair> _translationPairs(String source) {
+  // A branch may be written as several adjacent literals, which Dart joins at
+  // compile time. A pattern that accepted only one literal skipped every
+  // wrapped value, and that is how an Arabic string carrying the Latin word
+  // "Google" passed this file unnoticed.
   final pair = RegExp(
-    r"_ar\s*\?\s*'((?:[^'\\\n]|\\.)*)'\s*:\s*'((?:[^'\\\n]|\\.)*)'",
+    r"_ar\s*\?\s*((?:'(?:[^'\\\n]|\\.)*'\s*)+):"
+    r"\s*((?:'(?:[^'\\\n]|\\.)*'\s*)+)",
     dotAll: true,
   );
   final pairs = <_Pair>[];
   for (final match in pair.allMatches(source)) {
     final before = source.substring(0, match.start);
     final name = _lastGetterName(before);
-    pairs.add(_Pair(name, match.group(1)!, match.group(2)!));
+    pairs.add(
+      _Pair(
+        name,
+        _joinedLiterals(match.group(1)!),
+        _joinedLiterals(match.group(2)!),
+      ),
+    );
   }
   return pairs;
 }
 
+/// The text of every adjacent literal in one branch, concatenated.
+String _joinedLiterals(String branch) =>
+    RegExp(r"'((?:[^'\\\n]|\\.)*)'")
+        .allMatches(branch)
+        .map((literal) => literal.group(1)!)
+        .join();
+
 /// The identifier the pair belongs to, so a failure names the offending getter.
 String _lastGetterName(String before) {
-  final matches = RegExp(
-    r'String(?: get)? ([A-Za-z_][A-Za-z0-9_]*)',
-  ).allMatches(before);
+  final matches = RegExp(r'String(?: get)? ([A-Za-z_][A-Za-z0-9_]*)')
+      .allMatches(before);
   return matches.isEmpty ? '(unknown)' : matches.last.group(1)!;
 }

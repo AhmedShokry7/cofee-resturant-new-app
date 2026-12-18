@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/bundles/data/bundle_pricing.dart'
     as pricing;
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
@@ -27,8 +28,30 @@ class BundleDetailsCubit extends Cubit<BundleDetailsState> {
   final CatalogRepository _repository;
   final BundleModel bundle;
   String? branchId;
+  int _loadGeneration = 0;
+  Future<void>? _loadInFlight;
+  String? _loadInFlightScope;
 
-  Future<void> load() async {
+  Future<void> load() {
+    if (isClosed) return Future<void>.value();
+    final branch = branchId;
+    final scope = '${branch ?? 'base'}|${bundle.id}';
+    final pending = _loadInFlight;
+    if (pending != null && _loadInFlightScope == scope) return pending;
+    final generation = ++_loadGeneration;
+    late final Future<void> request;
+    request = _load(branch: branch, generation: generation).whenComplete(() {
+      if (identical(_loadInFlight, request)) {
+        _loadInFlight = null;
+        _loadInFlightScope = null;
+      }
+    });
+    _loadInFlight = request;
+    _loadInFlightScope = scope;
+    return request;
+  }
+
+  Future<void> _load({required String? branch, required int generation}) async {
     emit(state.copyWith(isLoading: true, clearError: true));
     try {
       // Resolve only this bundle's products through the bulk endpoint instead
@@ -36,10 +59,10 @@ class BundleDetailsCubit extends Cubit<BundleDetailsState> {
       final products = await getProductsByIds(
         _repository,
         bundle.productIds,
-        branchId: branchId,
+        branchId: branch,
       );
       final productsById = {for (final p in products) p.id: p};
-      if (isClosed) return;
+      if (isClosed || generation != _loadGeneration) return;
       final members = pricing.bundleProducts(bundle, productsById);
       emit(
         state.copyWith(
@@ -50,10 +73,10 @@ class BundleDetailsCubit extends Cubit<BundleDetailsState> {
       );
       // Second emit: the carousel is decorative, so it arrives after the
       // price breakdown is already on screen rather than delaying it.
-      await _loadPairs(members);
+      await _loadPairs(members, branch: branch, generation: generation);
     } catch (error, stackTrace) {
-      if (isClosed) return;
-      emit(state.copyWith(isLoading: false, error: error.toString()));
+      if (isClosed || generation != _loadGeneration) return;
+      emit(state.copyWith(isLoading: false, error: S.bundleLoadFailed));
       addError(error, stackTrace);
     }
   }
@@ -61,6 +84,15 @@ class BundleDetailsCubit extends Cubit<BundleDetailsState> {
   Future<void> setBranch(String? branchId) {
     if (branchId == this.branchId) return Future.value();
     this.branchId = branchId;
+    emit(
+      state.copyWith(
+        products: const [],
+        productsById: const {},
+        pairs: const [],
+        isLoading: true,
+        clearError: true,
+      ),
+    );
     return load();
   }
 
@@ -70,7 +102,11 @@ class BundleDetailsCubit extends Cubit<BundleDetailsState> {
   /// first component is the only relation available, and one bounded page of
   /// it is enough — the whole menu would rebuild the page the bulk read
   /// deliberately avoided.
-  Future<void> _loadPairs(List<ProductModel> members) async {
+  Future<void> _loadPairs(
+    List<ProductModel> members, {
+    required String? branch,
+    required int generation,
+  }) async {
     if (members.isEmpty) return;
     final hero = members.first;
     final categoryKey = hero.categoryId?.isNotEmpty == true
@@ -79,11 +115,11 @@ class BundleDetailsCubit extends Cubit<BundleDetailsState> {
     if (categoryKey.isEmpty) return;
     try {
       final rows = await _repository.getProducts(
-        branchId: branchId,
+        branchId: branch,
         categoryId: categoryKey,
         limit: 10,
       );
-      if (isClosed) return;
+      if (isClosed || generation != _loadGeneration) return;
       final memberIds = bundle.productIds.toSet();
       emit(
         state.copyWith(
@@ -97,6 +133,9 @@ class BundleDetailsCubit extends Cubit<BundleDetailsState> {
 
   double originalTotalFor() =>
       pricing.bundleOriginalTotal(bundle, state.productsById);
+
+  double effectivePriceFor() =>
+      pricing.bundleEffectivePrice(bundle, state.productsById);
 
   double savingsFor() => pricing.bundleSavings(bundle, state.productsById);
 

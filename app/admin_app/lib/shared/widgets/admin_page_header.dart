@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/theme/app_color.dart';
@@ -96,7 +96,12 @@ class AdminPageHeader extends StatelessWidget {
             return Row(
               children: [
                 Expanded(child: heading),
-                actionRow,
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * .6,
+                  ),
+                  child: actionRow,
+                ),
               ],
             );
           },

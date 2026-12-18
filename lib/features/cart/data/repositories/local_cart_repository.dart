@@ -1,4 +1,5 @@
 import 'package:new_coffee/features/cart/data/model/cart_line.dart';
+import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
 import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
 
 /// The offline stand-in for [SupabaseCartRepository].
@@ -14,11 +15,15 @@ class LocalCartRepository implements CartRepository {
   const LocalCartRepository();
 
   @override
-  Future<List<CartLine>?> fetchLines({String? branchId}) async => null;
+  Future<CartSnapshot?> fetchSnapshot({required String branchId}) async => null;
 
   @override
-  Future<void> saveLines({
-    String? branchId,
+  Future<CartSnapshot> replaceSnapshot({
+    required String branchId,
+    required int expectedRevision,
+    required String operationId,
     required List<CartLine> lines,
-  }) async {}
+  }) => Future.error(
+    UnsupportedError('A cart backend is not configured.'),
+  );
 }

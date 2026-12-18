@@ -1,0 +1,63 @@
+{
+  "meta": {
+    "audit": "independent-performance-audit",
+    "status": "partial",
+    "readOnly": true,
+    "legend": {
+      "measured": "[M] taken in this audit",
+      "confirmed": "[C] confirmed by source or configuration",
+      "estimate": "[E] derived from measurements"
+    },
+    "caveats": [
+      "Emulator results (Android 17 API 37, x86_64) are not production-device results.",
+      "Profile APK built from a working tree with 26 uncommitted modifications under lib and pubspec.yaml.",
+      "UI-dump timings have roughly 5 s resolution and perturb the device; treat as upper bounds.",
+      "curl opens a new connection per request; in-app connection reuse was not measured."
+    ]
+  },
+  "startup": {
+    "device": "emulator-5554 (sdk gphone16k x86_64, Android 17 API 37)",
+    "build": "flutter build apk --profile --dart-define-from-file=.env.flutter.json",
+    "method": "am start -W -S, process absence confirmed before each run",
+    "firstFrameMs": { "samples": [1873, 1617, 1570, 4514, 1690], "median": 1690, "min": 1570, "max": 4514, "tag": "M" },
+    "tabBarVisibleMs": { "samples": [8037, 6894, 7213], "tag": "M", "note": "upper bound, UI-dump polling" },
+    "firstProductVisibleMs": { "samples": [8037, 11868, 11096], "tag": "M", "note": "upper bound, UI-dump polling" },
+    "excludedRuns": "first batch: TotalTime 0 (already running); 6726 and 2610 ms right after install"
+  },
+  "network": {
+    "host": "Windows test host to hosted Supabase (project reference omitted)",
+    "endpoints": [
+      { "path": "/rest/v1/", "status": 401, "ttfbS": { "samples": [0.349468, 0.365510, 0.367034, 0.364833, 0.372038], "median": 0.365510 }, "tag": "M" },
+      { "path": "/rest/v1/no_such_table_x", "status": 404, "ttfbS": { "samples": [0.737804, 0.599007, 0.588257, 0.578813, 0.626844], "median": 0.599007 }, "tag": "M" },
+      { "path": "/rest/v1/categories?select=id&limit=1", "status": 200, "ttfbS": { "samples": [0.676565, 1.336248, 1.296439, 0.734389, 0.639881], "median": 0.734389 }, "tag": "M" },
+      { "path": "/rest/v1/categories?select=*&is_active=eq.true", "status": 200, "bytes": 4161, "ttfbS": { "samples": [1.372679, 0.738807, 0.798933], "median": 0.798933 }, "tag": "M" },
+      { "path": "/auth/v1/health", "status": 200, "ttfbS": { "samples": [0.723804, 0.657141, 0.643294, 0.582764, 0.724178], "median": 0.657141 }, "tag": "M" }
+    ],
+    "tcpConnectS": { "samples": [0.152509, 0.184520, 0.135859], "tag": "M" },
+    "cache": { "cfCacheStatus": "DYNAMIC", "cacheControl": null, "tag": "M" }
+  },
+  "database": {
+    "measured": false,
+    "dbExecutionTimeMs": null,
+    "queryStatistics": null,
+    "unresolved": "Cart-conflict statistics (57,496 conflicts) not verified."
+  },
+  "screens": {
+    "Home": { "runtime": "partial", "tag": "M" },
+    "Categories": { "runtime": "not measured" },
+    "Products": { "runtime": "not measured" },
+    "Cart": { "runtime": "not measured" },
+    "Checkout": { "runtime": "not measured" },
+    "Orders": { "runtime": "not measured" },
+    "AdminWeb": { "runtime": "not measured" }
+  },
+  "unmeasured": [
+    "frame times", "rebuild counts", "raster and UI thread timings", "memory", "GC",
+    "image decode and sizes", "JSON decode time", "Edge Function latency", "Storage latency",
+    "Realtime overhead", "database CPU and locks", "pg_stat statistics", "physical device results"
+  ],
+  "targets": {
+    "coldFirstContentS": { "current": "about 7-12 (upper bound, emulator)", "target": "2-3", "tag": "E" },
+    "warmFirstContentS": { "target": "under 1", "tag": "E" }
+  }
+}

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -9,9 +9,20 @@ import 'package:admin_app/features/staff/presentation/widgets/staff_format.dart'
 import 'package:admin_app/shared/widgets/admin_metric_card.dart';
 
 class StaffMetricsCards extends StatelessWidget {
-  const StaffMetricsCards({super.key, required this.staff});
+  const StaffMetricsCards({
+    super.key,
+    required this.staff,
+    this.total,
+    this.activeCount,
+    this.invitedCount,
+    this.suspendedCount,
+  });
 
   final List<AdminStaffMember> staff;
+  final int? total;
+  final int? activeCount;
+  final int? invitedCount;
+  final int? suspendedCount;
 
   @override
   Widget build(BuildContext context) {
@@ -20,28 +31,28 @@ class StaffMetricsCards extends StatelessWidget {
     final cards = <_MetricData>[
       _MetricData(
         label: S.staffMetricTotal,
-        value: staffMembersCount(staff.length),
+        value: staffMembersCount(total ?? staff.length),
         icon: AppIcons.userMultiple,
         iconBackground: AppColor.tintGreenSurface,
         iconColor: AppColor.trendPositive,
       ),
       _MetricData(
         label: S.staffMetricActive,
-        value: staffMembersCount(countOf('active')),
+        value: staffMembersCount(activeCount ?? countOf('active')),
         icon: AppIcons.userCheck01,
         iconBackground: AppColor.adminInfoSurface,
         iconColor: AppColor.adminInfo,
       ),
       _MetricData(
         label: S.staffMetricInvited,
-        value: staffMembersCount(countOf('invited')),
+        value: staffMembersCount(invitedCount ?? countOf('invited')),
         icon: AppIcons.userAdd01,
         iconBackground: AppColor.adminWarningSurface,
         iconColor: AppColor.adminWarning,
       ),
       _MetricData(
         label: S.staffMetricSuspended,
-        value: staffMembersCount(countOf('suspended')),
+        value: staffMembersCount(suspendedCount ?? countOf('suspended')),
         icon: AppIcons.userBlock01,
         iconBackground: AppColor.tintRoseSurface,
         iconColor: AppColor.tintRoseInk,

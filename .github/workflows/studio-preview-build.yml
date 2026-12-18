@@ -1,0 +1,70 @@
+name: Publish Customer App Studio Preview
+
+on:
+  push:
+    branches: [refactor/code-audit]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: customer-app-studio-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: gh-pages
+          path: current-site
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          cache: true
+      - name: Install customer dependencies
+        working-directory: source
+        run: flutter pub get --enforce-lockfile
+      - name: Build customer preview
+        working-directory: source
+        run: flutter build web --target=lib/main_preview.dart --base-href=/cofee-resturant-new-app/preview/ --output=build/studio-preview-package/preview --no-pub
+      - name: Install admin dependencies
+        working-directory: source/app/admin_app
+        run: flutter pub get
+      - name: Build current admin app
+        working-directory: source/app/admin_app
+        run: flutter build web --base-href=/cofee-resturant-new-app/admin/ --output=build/studio-admin-package/admin --no-pub
+      - name: Verify both builds
+        shell: bash
+        run: |
+          test -s source/build/studio-preview-package/preview/main.dart.js
+          test -s source/app/admin_app/build/studio-admin-package/admin/main.dart.js
+          grep -F '<base href="/cofee-resturant-new-app/preview/">' source/build/studio-preview-package/preview/index.html
+          grep -F '<base href="/cofee-resturant-new-app/admin/">' source/app/admin_app/build/studio-admin-package/admin/index.html
+      - name: Prepare complete Pages site
+        shell: bash
+        run: |
+          mkdir -p site
+          cp -a source/app/admin_app/build/studio-admin-package/admin site/admin
+          if [ -f current-site/index.html ]; then cp current-site/index.html site/index.html; fi
+          cp -a source/build/studio-preview-package/preview site/preview
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: github-pages
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

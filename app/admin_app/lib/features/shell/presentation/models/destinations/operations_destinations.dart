@@ -30,6 +30,19 @@ List<AdminDestination> get operationsDestinations => <AdminDestination>[
     tables: <String>['kitchen.tickets', 'kitchen.ticket_items'],
   ),
   AdminDestination(
+    id: 'delivery',
+    label: S.deliveryCenter,
+    icon: AppIcons.deliveryTruck01,
+    searchHint: S.searchOrdersHint,
+    permission: 'delivery.manage',
+    section: S.sectionOperations,
+    tables: <String>[
+      'orders.delivery_representatives',
+      'orders.delivery_assignments',
+      'orders.orders',
+    ],
+  ),
+  AdminDestination(
     id: 'tables',
     label: S.tables,
     icon: AppIcons.restaurantTable,
@@ -37,6 +50,16 @@ List<AdminDestination> get operationsDestinations => <AdminDestination>[
     permission: 'tables.read',
     section: S.sectionOperations,
     tables: <String>['floor.tables', 'floor.reservations'],
+  ),
+  AdminDestination(
+    id: 'eventRequests',
+    label: S.eventRequests,
+    icon: AppIcons.gift,
+    // This page has no search, so an empty hint hides the search field.
+    searchHint: '',
+    anyPermissions: <String>['tables.read', 'tables.manage'],
+    section: S.sectionOperations,
+    tables: <String>['floor.customer_event_requests'],
   ),
   AdminDestination(
     id: 'inventory',

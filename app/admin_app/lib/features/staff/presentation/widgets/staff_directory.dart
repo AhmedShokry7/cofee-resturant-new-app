@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -18,17 +18,33 @@ class StaffDirectory extends StatefulWidget {
     required this.staff,
     required this.search,
     required this.onSearchChanged,
+    required this.total,
+    required this.page,
+    required this.filter,
+    required this.onFilterChanged,
+    required this.onPageChanged,
     required this.canManagePermissions,
     required this.onManage,
     required this.onEdit,
+    required this.onRemove,
+    this.canReadEmployeeFiles = false,
+    this.onEmployeeFile,
   });
 
   final List<AdminStaffMember> staff;
   final String search;
   final ValueChanged<String> onSearchChanged;
+  final int total;
+  final int page;
+  final StaffFilter filter;
+  final ValueChanged<StaffFilter> onFilterChanged;
+  final ValueChanged<int> onPageChanged;
   final bool canManagePermissions;
   final ValueChanged<AdminStaffMember> onManage;
   final ValueChanged<AdminStaffMember> onEdit;
+  final ValueChanged<AdminStaffMember> onRemove;
+  final bool canReadEmployeeFiles;
+  final ValueChanged<AdminStaffMember>? onEmployeeFile;
 
   @override
   State<StaffDirectory> createState() => _StaffDirectoryState();
@@ -38,8 +54,6 @@ class _StaffDirectoryState extends State<StaffDirectory> {
   static const _pageSize = 8;
 
   late final TextEditingController _searchController;
-  StaffFilter _filter = StaffFilter.all;
-  int _page = 0;
 
   @override
   void initState() {
@@ -51,7 +65,6 @@ class _StaffDirectoryState extends State<StaffDirectory> {
   void didUpdateWidget(StaffDirectory oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.search != widget.search) {
-      _page = 0;
       if (_searchController.text.trim() != widget.search) {
         _searchController.value = TextEditingValue(
           text: widget.search,
@@ -68,49 +81,36 @@ class _StaffDirectoryState extends State<StaffDirectory> {
   }
 
   List<AdminStaffMember> get _filtered =>
-      filterStaff(widget.staff, search: widget.search, filter: _filter);
+      filterStaff(widget.staff, search: widget.search, filter: widget.filter);
 
   void _onSearchChanged(String value) {
-    if (_page != 0) setState(() => _page = 0);
     widget.onSearchChanged(value);
   }
 
   void _setFilter(StaffFilter filter) {
-    if (_filter == filter) return;
-    setState(() {
-      _filter = filter;
-      _page = 0;
-    });
+    if (widget.filter == filter) return;
+    widget.onFilterChanged(filter);
   }
 
   void _clearFilter() {
-    if (_filter == StaffFilter.all) return;
-    setState(() {
-      _filter = StaffFilter.all;
-      _page = 0;
-    });
+    if (widget.filter == StaffFilter.all) return;
+    widget.onFilterChanged(StaffFilter.all);
   }
 
   void _clearAll() {
     _searchController.clear();
     widget.onSearchChanged('');
-    setState(() {
-      _filter = StaffFilter.all;
-      _page = 0;
-    });
+    widget.onFilterChanged(StaffFilter.all);
   }
 
   @override
   Widget build(BuildContext context) {
     final filtered = _filtered;
-    final pages = filtered.isEmpty ? 0 : (filtered.length / _pageSize).ceil();
-    final page = pages == 0 ? 0 : _page.clamp(0, pages - 1);
-    final visible = filtered
-        .skip(page * _pageSize)
-        .take(_pageSize)
-        .toList(growable: false);
+    final pages = widget.total == 0 ? 0 : (widget.total / _pageSize).ceil();
+    final page = pages == 0 ? 0 : widget.page.clamp(0, pages - 1).toInt();
+    final visible = filtered;
     final searching = widget.search.trim().isNotEmpty;
-    final hasFilter = _filter != StaffFilter.all;
+    final hasFilter = widget.filter != StaffFilter.all;
 
     return AdminDirectoryPanel(
       padding: const EdgeInsets.symmetric(
@@ -124,7 +124,7 @@ class _StaffDirectoryState extends State<StaffDirectory> {
             searchController: _searchController,
             onSearchChanged: _onSearchChanged,
             searchHint: S.searchStaffHint,
-            filter: _filter,
+            filter: widget.filter,
             allLabel: S.filters,
             options: StaffFilter.values,
             optionLabel: (filter) => filter.label,
@@ -160,6 +160,9 @@ class _StaffDirectoryState extends State<StaffDirectory> {
                           canManagePermissions: widget.canManagePermissions,
                           onManage: widget.onManage,
                           onEdit: widget.onEdit,
+                          onRemove: widget.onRemove,
+                          canReadEmployeeFiles: widget.canReadEmployeeFiles,
+                          onEmployeeFile: widget.onEmployeeFile,
                         );
                       }
                       return StaffTable(
@@ -167,19 +170,22 @@ class _StaffDirectoryState extends State<StaffDirectory> {
                         canManagePermissions: widget.canManagePermissions,
                         onManage: widget.onManage,
                         onEdit: widget.onEdit,
+                        onRemove: widget.onRemove,
+                        canReadEmployeeFiles: widget.canReadEmployeeFiles,
+                        onEmployeeFile: widget.onEmployeeFile,
                       );
                     },
                   ),
           ),
-          if (filtered.isNotEmpty)
+          if (widget.total > 0)
             AdminPagination(
               page: page,
               pages: pages,
-              count: filtered.length,
+              count: widget.total,
               pageSize: _pageSize,
               labelBuilder: (first, last, count) =>
                   S.staffRowsLabel(first, last, count),
-              onChanged: (value) => setState(() => _page = value),
+              onChanged: widget.onPageChanged,
             ),
         ],
       ),

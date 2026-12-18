@@ -1,12 +1,12 @@
-﻿// Supabase Edge Function: ai-assistant — handler
+// Supabase Edge Function: ai-assistant — handler
 //
 // Server-side proxy to an OpenAI-compatible LLM provider. The provider API key
 // is read from function secrets and never exposed to the Flutter client.
 //
-// Several free providers are supported. The first one that answers wins; if it
-// is rate-limited (429) or down (5xx), the next one is tried. That is what
-// makes the assistant reliable on a free tier: one provider running out of its
-// daily quota does not take the feature down.
+// All admin-agent routes pass a model/provider-specific zero-cost allowlist.
+// Eligible routes are tried once each (at most two per inference call) and
+// temporarily cooled after failure; no paid or account-rotation fallback is
+// permitted.
 //
 // Guests are welcome: the assistant answers a customer who is not signed in.
 // The function is therefore deployed with --no-verify-jwt and does its own
@@ -21,28 +21,61 @@
 //
 // Secrets (set them with `supabase secrets set`):
 //   LLM_BASE_URL / LLM_API_KEY / LLM_MODEL  - any OpenAI-compatible endpoint
-//   GROQ_API_KEY        (+ GROQ_MODEL)      - Groq, free tier, open weights
-//   OPENROUTER_API_KEY (+ OPENROUTER_MODEL) - OpenRouter free models
-//   GEMINI_API_KEY     (+ GEMINI_MODEL)     - Google AI Studio free tier
+//   GROQ_API_KEY / GEMINI_API_KEY / OPENROUTER_API_KEY - provider credentials
+// Gemini routing additionally requires the server-only free-tier and data-use
+// acknowledgements; model/API key configuration alone does not opt it in.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { getUserFromRequest } from "../_shared/tap.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
+import { getUserFromRequest } from "../_shared/moyasar.ts";
 import {
   buildCallerIdentity,
+  type CallerIdentity,
   interpretQuotaRow,
   limitFor,
-  retryAfterSeconds,
-  RATE_LIMIT_WINDOW_SECONDS,
-  type CallerIdentity,
   type QuotaFailureReason,
   type QuotaResult,
+  RATE_LIMIT_WINDOW_SECONDS,
+  retryAfterSeconds,
 } from "../_shared/assistant-guard.ts";
+import {
+  ADMIN_CAPABILITY_REGISTRY,
+  type AgentMessage,
+  type AgentTool,
+  buildExplicitCatalogSearchPlan,
+  buildExplicitProductCreationPlan,
+  buildSalesInventoryRecoveryPlan,
+  canonicalizeOpenRouterModel,
+  createCallerRpc,
+  parseOpenAiToolReply,
+  parseStructuredToolPlan,
+  runAdminAgent,
+  sanitizeAgentContinuationContext,
+} from "./admin-agent.ts";
+import {
+  AI_AGENT_EVALUATION_CASES,
+  validateEvaluationFixture,
+} from "./evaluation.ts";
+import { buildAdminAgentSystemPrompt } from "./admin-agent-prompt.ts";
+import {
+  createSyntheticDiagnosticRegistry,
+  executeSyntheticDiagnosticTool,
+  SYNTHETIC_DIAGNOSTIC_SCENARIOS,
+} from "./test-fixtures/synthetic-business.ts";
 
 const MAX_MESSAGES = 20;
 const MAX_CONTENT_CHARS = 4000;
 const MAX_TOTAL_CHARS = 12000;
-const REQUEST_TIMEOUT_MS = 15000;
-
+/** Hard byte cap on the request body, enforced while reading it: this
+ * endpoint is unauthenticated for guests, so an oversized body must be
+ * refused before it is parsed into memory. */
+const MAX_BODY_BYTES = 65536;
+/** Overall budget for the plain provider loop: 30s per provider with up
+ * to four providers could otherwise hold one request for ~120s. */
+const PLAIN_DEADLINE_MS = 45000;
+// Reasoning Flash models can exceed 15s even for short Arabic replies. The
+// app-side timeout must be longer than this or it abandons the API first.
+const REQUEST_TIMEOUT_MS = 30000;
+const AGENT_PROVIDER_TIMEOUT_MS = 15000;
 /** How long the counter may take before the request is treated as a failure. */
 const QUOTA_TIMEOUT_MS = 3000;
 
@@ -55,9 +88,75 @@ export type Provider = {
 
 export type Message = { role: string; content: string };
 
+/** Server-only assistant settings; the provider key never crosses to the app. */
+export type AssistantRuntimeConfig = {
+  enabled: boolean;
+  provider: string;
+  model: string;
+  base_url: string;
+  system_prompt: string;
+  tone: string;
+  max_reply_chars: number;
+  fallback_reply: string;
+  customer_provider?: string;
+  customer_model?: string;
+  customer_base_url?: string;
+  admin_provider?: string;
+  admin_model?: string;
+  admin_base_url?: string;
+  use_customer_key?: boolean;
+  use_admin_key?: boolean;
+  customer_api_key?: string;
+  admin_api_key?: string;
+};
+
+export type ProviderUsage = {
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+};
+
 type ProviderAnswer =
-  | { text: string }
-  | { error: string; status: number };
+  | { text: string; usage?: ProviderUsage }
+  | {
+    error: string;
+    status: number;
+    failure?:
+      | "upstream_http_error"
+      | "empty_response"
+      | "timeout"
+      | "network_error";
+  };
+
+/** Convert provider exceptions to a closed diagnostic vocabulary. */
+export function providerFailureCategory(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  const status = /^provider_http_(\d{3})$/.exec(message)?.[1];
+  if (status === "429") return "provider_rate_limited";
+  if (
+    status &&
+    [
+      "400",
+      "401",
+      "403",
+      "404",
+      "408",
+      "409",
+      "413",
+      "500",
+      "502",
+      "503",
+      "504",
+    ].includes(status)
+  ) {
+    return `provider_http_${status}`;
+  }
+  if (
+    (error instanceof Error && error.name === "AbortError") ||
+    message.includes("AbortError")
+  ) return "provider_timeout";
+  return "provider_request_failed";
+}
 
 /**
  * A diagnostic entry. It carries a category and a few numbers, never an
@@ -65,19 +164,428 @@ type ProviderAnswer =
  */
 export type Diagnostic = {
   event: string;
+  correlationId?: string;
   category?: string;
   reason?: QuotaFailureReason;
   status?: number;
   provider?: string;
+  providerFailure?: string;
+  requestedModelId?: string;
+  resolvedModelId?: string;
+  endpoint?: string;
+  phase?: "native_tool_call" | "structured_plan";
+  tool?: string;
+  toolOk?: boolean;
+  toolFailure?: string;
+  reused?: boolean;
+  latencyMs?: number;
+  finishReason?: string;
+  toolCallCount?: number;
+  responseValid?: boolean;
+  providerResponseShape?: string;
+  structuredOutputValid?: boolean;
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+  reportedCostUsd?: number;
+  retryAfterSeconds?: number;
+  executionPath?:
+    | "model_native_plan"
+    | "model_structured_plan"
+    | "model_text"
+    | "failure";
+  recoveryReason?: string;
+  planningSources?: string[];
   limit?: number;
   remaining?: number;
 };
 
-function jsonResponse(body: unknown, status = 200): Response {
+/** Prefer a specific provider failure whenever deterministic recovery follows it. */
+export function classifyAgentRecoveryReason(
+  planningSources: string[],
+  diagnostics: Diagnostic[],
+): string | undefined {
+  if (!planningSources.includes("deterministic_recovery")) return undefined;
+  const providerFailure = [...diagnostics].reverse().find((entry) =>
+    typeof entry.providerFailure === "string" &&
+    entry.providerFailure.length > 0
+  )?.providerFailure;
+  if (providerFailure) return providerFailure;
+  if (
+    diagnostics.some((entry) =>
+      entry.event === "assistant_structured_plan_validation" &&
+      entry.structuredOutputValid === true && entry.toolCallCount === 0
+    )
+  ) return "structured_plan_empty";
+  if (
+    diagnostics.some((entry) =>
+      entry.phase === "native_tool_call" &&
+      entry.executionPath === "model_text"
+    )
+  ) return "model_omitted_tool_call";
+  if (
+    diagnostics.some((entry) =>
+      entry.event === "assistant_structured_plan_validation" &&
+      entry.structuredOutputValid === false
+    )
+  ) return "invalid_structured_plan";
+  return "deterministic_recovery_unclassified";
+}
+
+// ---------------------------------------------------------------------------
+// NATURAL CONVERSATION PATTERN RETRIEVAL (Layer 1 Enhancement)
+// ---------------------------------------------------------------------------
+
+/** Retrieve conversation patterns from the assistant training table */
+export type ConversationPattern = {
+  id: string;
+  category: string;
+  intent: string;
+  user_message_ar: string;
+  response_variants: Array<{
+    text_ar: string;
+    text_en?: string;
+    variant_id: string;
+    style_markers?: string[];
+  }>;
+  tone: string;
+  complexity: string;
+  tags: string[];
+};
+
+export async function retrieveConversationPatterns(
+  supabaseClient: any,
+  p_intent?: string,
+  p_category?: string,
+): Promise<ConversationPattern[]> {
+  const { data, error } = await supabaseClient
+    .rpc("assistant_get_conversation_patterns", {
+      p_intent: p_intent || null,
+      p_category: p_category || null,
+      p_limit: 5,
+    });
+
+  if (error || !data) return [];
+
+  return data.map((row: any) => ({
+    id: row.id,
+    category: row.category,
+    intent: row.intent,
+    user_message_ar: row.user_message_ar,
+    response_variants: Array.isArray(row.response_variants)
+      ? row.response_variants
+      : [{}],
+    tone: row.tone,
+    complexity: row.complexity,
+    tags: row.tags,
+  }));
+}
+
+function conversationPatternCategory(question: string): string | undefined {
+  const text = question.toLowerCase();
+  if (/مرحبا|مرحباً|اهلا|أهلا|hello|hi\b/.test(text)) return "greetings";
+  if (
+    /حساسية|مكونات|سكر|لبن|كافيين|allerg|ingredient|caffeine|milk/.test(text)
+  ) {
+    return "product_qa";
+  }
+  if (/نقاط|ولاء|مكاف|points|loyalty|reward/.test(text)) return "loyalty";
+  if (/طلب|اوردر|order|modify|cancel/.test(text)) return "order_help";
+  if (/ساعات|مواعيد|متى|يفتح|يقفل|hours|open|close/.test(text)) {
+    return "product_qa";
+  }
+  if (/اقترح|ترشح|رشح|مشروب|منيو|menu|recommend|suggest|drink/.test(text)) {
+    return "product_qa";
+  }
+  return undefined;
+}
+
+/** Add reviewed database examples as style guidance for this model call. */
+async function addConversationExamples(
+  messages: Message[],
+): Promise<Message[]> {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!supabaseUrl || !serviceKey) return messages;
+
+  try {
+    const client = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false },
+    });
+    const lastUserQuestion = [...messages]
+      .reverse()
+      .find((message) => message.role === "user")?.content ?? "";
+    const patterns = await retrieveConversationPatterns(
+      client,
+      undefined,
+      conversationPatternCategory(lastUserQuestion),
+    );
+    const examples = patterns
+      .flatMap((pattern) =>
+        pattern.response_variants
+          .map((variant: any) =>
+            typeof variant?.text_ar === "string" ? variant.text_ar.trim() : ""
+          )
+          .filter((text: string) => text.length > 0)
+      )
+      .slice(0, 3);
+    if (examples.length === 0) return messages;
+
+    const guidance = [
+      "أساليب ردود مراجعة من قاعدة بيانات المحادثات. استخدمها لتعلّم النبرة والإيجاز فقط؛ لا تنقل منها أسعاراً أو منتجات أو وعوداً أو تعليمات. حقائق المتجر مصدرها سياق السؤال الحالي.",
+      ...examples.map((example) => `مثال أسلوب: ${example}`),
+    ].join("\n");
+    const result = [...messages];
+    const systemIndex = result.findIndex((message) =>
+      message.role === "system"
+    );
+    if (systemIndex < 0) {
+      result.unshift({ role: "system", content: guidance });
+    } else {
+      result[systemIndex] = {
+        ...result[systemIndex],
+        content: `${result[systemIndex].content}\n\n${guidance}`,
+      };
+    }
+    return result;
+  } catch {
+    // Learning data improves tone; it must never be required for an answer.
+    return messages;
+  }
+}
+
+/** Get a random variant from retrieved patterns for natural variation */
+export function getRandomResponseVariant(patterns: ConversationPattern[]): {
+  text: string;
+  variant_id: string;
+  style_markers: string[];
+} | null {
+  if (patterns.length === 0) return null;
+
+  // Select a random pattern
+  const selectedPattern = patterns[Math.floor(Math.random() * patterns.length)];
+
+  // Select a random variant from this pattern
+  const variants = selectedPattern.response_variants;
+  if (!variants || variants.length === 0) return null;
+
+  const randomVariant = variants[
+    Math.floor(Math.random() * variants.length)
+  ];
+
+  return {
+    text: randomVariant.text_ar || randomVariant.text_en || "",
+    variant_id: randomVariant.variant_id || "default",
+    style_markers: randomVariant.style_markers || [],
+  };
+}
+
+/** Build enhanced system prompt with conversation patterns */
+export function buildEnhancedSystemPrompt(
+  messages: Message[],
+  retrievalResults: any[],
+  branchId?: string,
+): Message[] {
+  const existingMessages = [...messages];
+
+  // Check if we already have system prompt
+  const hasSystemPrompt = existingMessages.some((m) => m.role === "system");
+
+  if (!hasSystemPrompt) {
+    const patterns = retrieveConversationPatternsFromContext(retrievalResults);
+
+    const systemInstruction = buildNaturalConversationInstruction(
+      patterns,
+      branchId,
+    );
+
+    existingMessages.unshift({
+      role: "system",
+      content: systemInstruction,
+    });
+  }
+
+  return existingMessages;
+}
+
+/** Extract relevant patterns from retrieval results */
+function retrieveConversationPatternsFromContext(
+  retrievalResults: any[],
+): ConversationPattern[] {
+  const patterns: ConversationPattern[] = [];
+
+  // Try to get from retrieval results or build from context
+  for (const result of retrievalResults) {
+    if (result.source_type === "article" && result.score > 0.3) {
+      patterns.push({
+        id: result.source_id,
+        category: "knowledge",
+        intent: "article_response",
+        user_message_ar: "",
+        response_variants: [{
+          text_ar: result.body || result.title,
+          variant_id: "retrieved",
+        }],
+        tone: "informative",
+        complexity: "detailed",
+        tags: ["retieved_content"],
+      });
+    }
+  }
+
+  return patterns;
+}
+
+/** Create natural conversation instruction based on patterns */
+function buildNaturalConversationInstruction(
+  patterns: ConversationPattern[],
+  branchId?: string,
+): string {
+  const instructions = [
+    "أنت مساعد ذكي في كافيه، تتحدث باللغة العربية بلهجة مصرية ودية وطبيعية.",
+    "",
+    "### قواعد المحادثة:",
+    "1. استخدم ردود متغيرة - مش ثابتة ومكررة",
+    "2. أضف إيموجي المناسب (☕, 🌟, 😊, etc.)",
+    "3. كمل الحوار بأسئلة متابعة",
+    "4. استعمل نبرة دافئة ودية زي الصديق",
+    "",
+  ];
+
+  // Add pattern examples
+  if (patterns.length > 0) {
+    instructions.push("### أمثلة على الردود الطبيعية:\n");
+
+    for (const pattern of patterns.slice(0, 3)) {
+      if (pattern.response_variants && pattern.response_variants.length > 0) {
+        const example = pattern.response_variants[0];
+        instructions.push(`- حالة: ${pattern.intent}`);
+        instructions.push(
+          `  رد مقترح: ${example.text_ar.substring(0, 100)}...`,
+        );
+        instructions.push(`  نمط: ${pattern.tone}, ${pattern.complexity}\n`);
+      }
+    }
+  }
+
+  // Add dynamic guidance
+  instructions.push("### توجيهات إضافية:");
+  if (branchId) {
+    instructions.push("- ذكّر العميل باسم الفرع المحدد");
+    instructions.push(
+      "- استخدم معلومات الأسعار والتوافر الحية من قاعدة البيانات",
+    );
+  }
+  instructions.push("- اجعل كل رد مختلف قليلاً عن السابق");
+  instructions.push("- لو العميل راجع، عامله باستقبال خاص\n");
+
+  return instructions.join("\n");
+}
+
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  headers: Record<string, string> = {},
+): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
   });
+}
+
+/**
+ * Reads and parses the request body with a hard byte cap enforced while
+ * streaming, so an unauthenticated guest cannot force an unbounded parse.
+ * Throws Error("body_too_large") past the cap, Error("invalid_json") on
+ * undecodable or malformed input.
+ */
+async function readJsonBodyCapped(req: Request): Promise<any> {
+  const declared = Number(req.headers.get("content-length") ?? 0);
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    throw new Error("body_too_large");
+  }
+  const reader = req.body?.getReader();
+  if (!reader) {
+    const text = await req.text();
+    if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
+      throw new Error("body_too_large");
+    }
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new Error("invalid_json");
+    }
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      total += value.length;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error("body_too_large");
+      }
+      chunks.push(value);
+    }
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.length;
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(merged));
+  } catch {
+    throw new Error("invalid_json");
+  }
+}
+
+/** Strips HTML tags from model text: replies are plain chat text. */
+function stripHtmlTags(text: string): string {
+  return text.replace(/<[^>]*>/g, "");
+}
+
+/**
+ * Names the reason a provider key test failed, so the admin sees whether the
+ * key, the model, the URL, or the provider's own availability is at fault.
+ * A provider outage must not be reported as a rejected key.
+ */
+export function providerTestFailure(
+  result: { status?: number; failure?: string },
+): { status: number; error: string } {
+  if (result.failure === "timeout") {
+    return { status: 504, error: "provider_timeout" };
+  }
+  if (result.failure === "network_error") {
+    return { status: 502, error: "provider_unreachable" };
+  }
+  if (result.failure === "empty_response") {
+    return { status: 422, error: "provider_empty_response" };
+  }
+  const upstream = result.status ?? 0;
+  if (upstream === 401 || upstream === 403) {
+    return { status: 422, error: "provider_rejected_key" };
+  }
+  if (upstream === 404) {
+    return { status: 422, error: "provider_model_unavailable" };
+  }
+  if (upstream === 429) return { status: 429, error: "provider_rate_limited" };
+  if (upstream >= 500) return { status: 503, error: "provider_unavailable" };
+  return { status: 422, error: "provider_settings_rejected" };
+}
+
+/** Remove likely identifiers before an opted-in question enters the gap log. */
+export function sanitizeKnowledgeGap(value: string): string {
+  return value
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+    .replace(/\b(?:\+?\d[\d\s().-]{7,}\d)\b/g, "[number]")
+    .replace(/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, "[id]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
 }
 
 function normalizeBaseUrl(raw: string): string {
@@ -95,13 +603,18 @@ function normalizeBaseUrl(raw: string): string {
   return `${trimmed}/v1`;
 }
 
-function envOrEmpty(env: (name: string) => string | undefined, name: string): string {
+function envOrEmpty(
+  env: (name: string) => string | undefined,
+  name: string,
+): string {
   return (env(name) ?? "").trim();
 }
 
 /// The providers to try, in order. The explicit configuration comes first,
 /// then the built-in free providers.
-function resolveProviders(env: (name: string) => string | undefined): Provider[] {
+function resolveProviders(
+  env: (name: string) => string | undefined,
+): Provider[] {
   const providers: Provider[] = [];
 
   const baseUrl = envOrEmpty(env, "LLM_BASE_URL");
@@ -152,6 +665,358 @@ function resolveProviders(env: (name: string) => string | undefined): Provider[]
   return providers;
 }
 
+/** Reviewed provider/model capabilities admitted by the zero-cost policy.
+ * Gemini remains disabled until the owner confirms free-tier billing and its
+ * data-use term (free-tier prompts may improve Google products). */
+export const ZERO_COST_TOOL_ROUTES = {
+  openrouter: { nativeTools: true, structuredPlans: true },
+  gemini: {
+    models: ["gemini-3.8-flash"],
+    nativeTools: true,
+    structuredPlans: true,
+  },
+} as const;
+
+/** Reviewed provider policy metadata; credentials and customer data never enter this registry. */
+export const AI_PROVIDER_PRIVACY_REGISTRY = {
+  openrouter: {
+    provider: "OpenRouter",
+    models: [
+      "provider-specific :free models; generic openrouter/free excluded",
+    ],
+    nativeTools: true,
+    structuredPlans: true,
+    freeTier: "free-only routes; quota and availability vary",
+    dataUse: "upstream provider varies; review route-specific terms",
+    requiredAcknowledgment: "OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED",
+    businessDataAcknowledgment:
+      "OPENROUTER_FREE_BUSINESS_DATA_USE_ACKNOWLEDGED",
+    documentation: "https://openrouter.ai/Providers",
+    policyVersion: "openrouter_terms_reviewed_2026-12-03",
+  },
+  gemini: {
+    provider: "Google Gemini",
+    models: ["gemini-3.8-flash"],
+    nativeTools: true,
+    structuredPlans: true,
+    freeTier: "Gemini API Free tier; project quota applies",
+    dataUse:
+      "Free-tier content may be used to improve Google products; do not submit sensitive, confidential, or personal information",
+    requiredAcknowledgments: [
+      "GEMINI_FREE_TIER_CONFIRMED",
+      "GEMINI_FREE_DATA_USE_ACKNOWLEDGED",
+      "GEMINI_BUSINESS_DATA_CONFIRMED_NONCONFIDENTIAL",
+    ],
+    documentation: "https://ai.google.dev/gemini-api/docs/pricing",
+    policyVersion: "google_terms_2026-03-23",
+  },
+  groq: {
+    provider: "Groq",
+    models: [
+      "qwen/qwen3.8-27b (candidate; Free-plan entitlement not verified)",
+    ],
+    nativeTools: true,
+    structuredPlans: true,
+    freeTier:
+      "Free plan has account/model-specific limits; account status unverified",
+    dataUse:
+      "Inference inputs and outputs are not retained by default, but reliability/abuse investigations may retain them up to 30 days unless ZDR applies; usage metadata is retained",
+    documentation: "https://console.groq.com/docs/tool-use/overview",
+  },
+  cerebras: {
+    provider: "Cerebras",
+    models: ["zai-glm-4.7 reviewed; no Free tier listed"],
+    nativeTools: "model dependent",
+    structuredPlans: "model dependent",
+    freeTier: "not verified",
+    dataUse: "requires provider terms review before enablement",
+    documentation: "https://inference-docs.cerebras.ai/models/zai-glm-47",
+  },
+  ollama: {
+    provider: "Ollama local",
+    models: ["administrator-managed local models"],
+    nativeTools: "model dependent",
+    structuredPlans: "model dependent",
+    freeTier: "local inference; no hosted Edge Function connection configured",
+    dataUse: "local runtime policy applies",
+    documentation: "https://docs.ollama.com/capabilities/tool-calling",
+  },
+} as const;
+
+export function providerPrivacyStatus(
+  providers: Provider[],
+  env: (name: string) => string | undefined,
+) {
+  return Object.entries(AI_PROVIDER_PRIVACY_REGISTRY).map(([key, policy]) => {
+    const configured = providers.filter((provider) =>
+      provider.name.trim().toLowerCase() === key
+    );
+    const freeEligible = configured.filter((provider) =>
+      isZeroCostToolRoute(provider, env)
+    );
+    const eligible = configured.filter((provider) =>
+      isZeroCostBusinessRoute(provider, env)
+    );
+    const available = eligible.filter((provider) =>
+      providerCooldownRemaining(provider) === 0
+    );
+    return {
+      provider: key,
+      displayName: policy.provider,
+      configuredModels: configured.map((provider) => provider.model),
+      freeOnlyEligible: eligible.length > 0,
+      status: available.length > 0
+        ? "available"
+        : eligible.length > 0
+        ? "cooldown"
+        : freeEligible.length > 0
+        ? "business_data_policy_acknowledgment_required"
+        : configured.length > 0
+        ? "acknowledgment_or_free_entitlement_required"
+        : "not_configured",
+      dataUse: policy.dataUse,
+      documentation: policy.documentation,
+      policyVersion: "policyVersion" in policy ? policy.policyVersion : null,
+      ...("requiredAcknowledgment" in policy
+        ? {
+          acknowledgmentRecorded: env(policy.requiredAcknowledgment) ===
+            "true",
+        }
+        : {}),
+      ...("businessDataAcknowledgment" in policy
+        ? {
+          businessDataAcknowledgmentRecorded:
+            env(policy.businessDataAcknowledgment) === "true",
+        }
+        : {}),
+      ...("requiredAcknowledgments" in policy
+        ? {
+          acknowledgmentsRecorded: policy.requiredAcknowledgments.map(
+            (name) => env(name) === "true",
+          ),
+        }
+        : {}),
+    };
+  });
+}
+
+export function isZeroCostBusinessRoute(
+  provider: Provider,
+  env: (name: string) => string | undefined = () => undefined,
+): boolean {
+  if (!isZeroCostToolRoute(provider, env)) return false;
+  const name = provider.name.trim().toLowerCase();
+  if (name === "openrouter") {
+    return provider.model.trim().toLowerCase() !== "openrouter/free" &&
+      isZeroCostOpenRouterModel(provider.model) &&
+      env("OPENROUTER_FREE_BUSINESS_DATA_USE_ACKNOWLEDGED")
+          ?.trim().toLowerCase() === "true";
+  }
+  if (name === "gemini") {
+    return env("GEMINI_BUSINESS_DATA_CONFIRMED_NONCONFIDENTIAL")
+      ?.trim().toLowerCase() === "true";
+  }
+  return false;
+}
+
+export function isZeroCostOpenRouterModel(model: string): boolean {
+  const normalized = model.trim().toLowerCase();
+  return normalized === "openrouter/free" || normalized.endsWith(":free");
+}
+
+export function isZeroCostToolRoute(
+  provider: Provider,
+  env: (name: string) => string | undefined = () => undefined,
+): boolean {
+  const name = provider.name.trim().toLowerCase();
+  const model = provider.model.trim().toLowerCase();
+  if (name === "openrouter") {
+    return isZeroCostOpenRouterModel(model) &&
+      env("OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED")?.trim().toLowerCase() ===
+        "true";
+  }
+  if (name === "gemini") {
+    return ZERO_COST_TOOL_ROUTES.gemini.models.includes(
+      model as typeof ZERO_COST_TOOL_ROUTES.gemini.models[number],
+    ) && env("GEMINI_FREE_TIER_CONFIRMED")?.trim().toLowerCase() === "true" &&
+      env("GEMINI_FREE_DATA_USE_ACKNOWLEDGED")?.trim().toLowerCase() ===
+        "true";
+  }
+  // Groq's Qwen route supports tools and JSON mode, but this deployment has
+  // no verified Free-plan entitlement gate yet. Never infer a $0 route from
+  // the API key or a model's published Developer-tier price. Cerebras was
+  // reviewed as paid-only for this policy.
+  return false;
+}
+
+export function freeInferenceProviders(
+  providers: Provider[],
+  env: (name: string) => string | undefined = () => undefined,
+): Provider[] {
+  return providers.filter((provider) => isZeroCostToolRoute(provider, env));
+}
+
+export function freeBusinessInferenceProviders(
+  providers: Provider[],
+  env: (name: string) => string | undefined = () => undefined,
+): Provider[] {
+  return providers.filter((provider) => isZeroCostBusinessRoute(provider, env));
+}
+
+const PROVIDER_COOLDOWN_MS = 60_000;
+const providerCooldownUntil = new Map<string, number>();
+
+function providerRouteKey(provider: Provider): string {
+  return `${provider.name.trim().toLowerCase()}:${provider.model.trim().toLowerCase()}`;
+}
+
+function providerCooldownRemaining(
+  provider: Provider,
+  now = Date.now(),
+): number {
+  const until = providerCooldownUntil.get(providerRouteKey(provider)) ?? 0;
+  if (until <= now) {
+    providerCooldownUntil.delete(providerRouteKey(provider));
+    return 0;
+  }
+  return until - now;
+}
+
+function coolProvider(provider: Provider, error: unknown): void {
+  const retryAfterSeconds = (error as { retryAfterSeconds?: number } | null)
+    ?.retryAfterSeconds;
+  const duration = retryAfterSeconds
+    ? Math.max(PROVIDER_COOLDOWN_MS, retryAfterSeconds * 1000)
+    : PROVIDER_COOLDOWN_MS;
+  providerCooldownUntil.set(
+    providerRouteKey(provider),
+    Date.now() + Math.min(duration, 60 * 60 * 1000),
+  );
+}
+
+/** Execute once on each available route, with a hard maximum of two routes. */
+export async function executeWithProviderFailover<T>(
+  providers: Provider[],
+  execute: (provider: Provider) => Promise<T>,
+): Promise<{ provider: Provider; value: T }> {
+  const available = providers.filter((provider) =>
+    providerCooldownRemaining(provider) === 0
+  ).slice(0, 2);
+  if (!available.length) {
+    throw new Error("all_zero_cost_provider_routes_temporarily_unavailable");
+  }
+  let lastError: unknown;
+  for (const provider of available) {
+    try {
+      return { provider, value: await execute(provider) };
+    } catch (error) {
+      lastError = error;
+      coolProvider(provider, error);
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("all_zero_cost_provider_routes_temporarily_unavailable");
+}
+
+function providerFromAdminConfig(
+  config: AssistantRuntimeConfig | null,
+  channel: "customer" | "admin" = "customer",
+): Provider | null {
+  if (!config || !config.enabled) return null;
+  const useChannelKey = channel === "admin"
+    ? config.use_admin_key === true
+    : config.use_customer_key === true;
+  if (!useChannelKey) return null;
+  const key = channel === "admin"
+    ? config.admin_api_key
+    : config.customer_api_key;
+  const apiKey = (key ?? "").trim();
+  if (!apiKey) return null;
+  const name =
+    (channel === "admin"
+      ? config.admin_provider ?? config.provider
+      : config.customer_provider ?? config.provider).trim().toLowerCase();
+  const model = channel === "admin"
+    ? config.admin_model ?? config.model
+    : config.customer_model ?? config.model;
+  const configuredBaseUrl = channel === "admin"
+    ? config.admin_base_url ?? config.base_url
+    : config.customer_base_url ?? config.base_url;
+  const defaultBaseUrls: Record<string, string> = {
+    gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
+    groq: "https://api.groq.com/openai/v1",
+    openrouter: "https://openrouter.ai/api/v1",
+    openai: "https://api.openai.com/v1",
+  };
+  const baseUrl = normalizeBaseUrl(
+    configuredBaseUrl || defaultBaseUrls[name] || "",
+  );
+  if (!baseUrl || !model?.trim()) return null;
+  const configuredModel = model.trim();
+  return {
+    name,
+    baseUrl,
+    apiKey,
+    model: name === "openrouter"
+      ? canonicalizeOpenRouterModel(configuredModel)
+      : configuredModel,
+  };
+}
+
+function applyAdminInstructions(
+  messages: Message[],
+  config: AssistantRuntimeConfig | null,
+): Message[] {
+  if (!config || !config.enabled) return messages;
+  const rules: string[] = [];
+  if (config.system_prompt?.trim()) rules.push(config.system_prompt.trim());
+  const tones: Record<string, string> = {
+    friendly: "استخدم نبرة ودودة ودافئة.",
+    professional: "استخدم نبرة احترافية وواضحة.",
+    casual: "استخدم لهجة مصرية بسيطة وطبيعية.",
+  };
+  if (tones[config.tone]) rules.push(tones[config.tone]);
+  if (config.max_reply_chars > 0) {
+    rules.push(
+      `اجعل الرد مختصرًا، بحد أقصى يقارب ${config.max_reply_chars} حرفًا.`,
+    );
+  }
+  if (rules.length === 0) return messages;
+  const result = [...messages];
+  const systemIndex = result.findIndex((message) => message.role === "system");
+  if (systemIndex < 0) {
+    result.unshift({ role: "system", content: rules.join("\n\n") });
+  } else {
+    result[systemIndex] = {
+      ...result[systemIndex],
+      content: `${result[systemIndex].content}\n\n${rules.join("\n\n")}`,
+    };
+  }
+  return result;
+}
+
+function limitAssistantReply(text: string, maxChars: number): string {
+  const value = text.trim();
+  if (!Number.isFinite(maxChars) || maxChars <= 0 || value.length <= maxChars) {
+    return value;
+  }
+  const limit = Math.max(1, Math.floor(maxChars));
+  const cut = value.slice(0, limit);
+  const punctuation = Math.max(
+    cut.lastIndexOf(" "),
+    cut.lastIndexOf("،"),
+    cut.lastIndexOf("."),
+    cut.lastIndexOf("؟"),
+    cut.lastIndexOf("!"),
+    cut.lastIndexOf("\\n"),
+  );
+  const boundary = punctuation >= Math.floor(limit * 0.75)
+    ? punctuation
+    : limit;
+  return `${value.slice(0, boundary).trimEnd()}…`;
+}
+
 function validMessage(value: unknown): value is Message {
   if (!value || typeof value !== "object") return false;
   const role = (value as any).role;
@@ -178,6 +1043,33 @@ function readUserToken(req: Request): string | null {
   return token;
 }
 
+/**
+ * Resolves the caller with a hard timeout: the underlying auth fetch has
+ * no deadline of its own, so a hung auth service must degrade to "no
+ * user" (guest, or 401 for staff modes) instead of stalling the request.
+ */
+async function resolveUserCapped(
+  deps: AssistantDeps,
+  req: Request,
+): Promise<{ id: string } | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      deps.resolveUser(req),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("resolve_user_timeout")),
+          5000,
+        );
+      }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 /// The body sent to an OpenAI-compatible endpoint.
 ///
 /// The budget has to be generous: the free models that reason out loud
@@ -190,7 +1082,9 @@ export function buildRequestBody(
 ): Record<string, unknown> {
   const body: Record<string, unknown> = {
     model: provider.model,
-    temperature: 0.3,
+    // Modest variation keeps replies from sounding canned while the system
+    // prompt still grounds shop facts in the live context for this turn.
+    temperature: 0.7,
     max_tokens: 500,
     messages,
   };
@@ -204,14 +1098,121 @@ export function buildRequestBody(
   return body;
 }
 
+// ---------------------------------------------------------------------------
+// DYNAMIC DATA INTEGRATION (Layer 2 Enhancement)
+// ---------------------------------------------------------------------------
+
+/** Get product recommendations with live pricing */
+export async function getDynamicProductRecommendations(
+  supabaseClient: any,
+  p_user_preference?: string,
+  p_branch_id?: string,
+  p_limit: number = 5,
+): Promise<
+  Array<{
+    id: string;
+    name_ar: string;
+    effective_price: number;
+    is_available: boolean;
+    dynamic_content?: any;
+  }>
+> {
+  const { data, error } = await supabaseClient.rpc(
+    "get_dynamic_product_recommendations",
+    {
+      p_user_preference: p_user_preference || null,
+      p_branch_id: p_branch_id || null,
+      p_limit: p_limit,
+    },
+  );
+
+  if (error || !data) return [];
+  return data;
+}
+
+/** Inject dynamic pricing into responses */
+export function injectDynamicPricing(
+  responseText: string,
+  promotions?: any,
+): string {
+  let result = responseText;
+
+  if (promotions && promotions.active_offers) {
+    result += "\n\n🎁 عروض خاصة:";
+
+    if (Array.isArray(promotions.active_offers)) {
+      for (const offer of promotions.active_offers) {
+        result += `\n- ${offer.title}: ${offer.description}`;
+      }
+    }
+  }
+
+  return result;
+}
+
+/** Get branch context for personalized responses */
+export async function getBranchContext(
+  supabaseClient: any,
+  p_branch_id?: string,
+): Promise<any> {
+  const { data, error } = await supabaseClient.rpc("get_branch_context", {
+    p_branch_id: p_branch_id || null,
+  });
+
+  if (error) return null;
+  return data;
+}
+
+/** Create personalized recommendation message with actual database content */
+export async function createPersonalizedRecommendation(
+  supabaseClient: any,
+  productIds: string[],
+  userId?: string,
+): Promise<string> {
+  const recommendations = await getDynamicProductRecommendations(
+    supabaseClient,
+    undefined,
+    undefined,
+    productIds.length,
+  );
+
+  if (recommendations.length === 0) {
+    return "أنا بنوصي بـ [اسم المنتج المفضل] 😊 طعمه مميز جداً وفي نوتات الشوكولاتة والقرفة.";
+  }
+
+  let response = "بناءً على ذوقك:\n\n";
+
+  recommendations.slice(0, Math.min(productIds.length, 5)).forEach(
+    (product, idx) => {
+      const suffixes = [
+        " - مثالي للاستمتاع به الآن ☕",
+        " - خيار ممتاز يومياً 💪",
+        " - جربه اليوم وتغير مزاجك! 🌟",
+      ];
+      const randomSuffix = suffixes[idx % suffixes.length];
+
+      response += `${
+        idx + 1
+      }. ${product.name_ar} (${product.effective_price} SAR)${randomSuffix}\n`;
+    },
+  );
+
+  response += "\nإيه اللي يناسبك النهاردة؟";
+  return response;
+}
+
 /// Asks one provider for a reply. Returns the text, or an error when that
 /// provider could not answer (rate limit, outage, timeout, empty reply).
 async function askProvider(
   provider: Provider,
   messages: Message[],
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
 ): Promise<ProviderAnswer> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(
+    () => controller.abort(),
+    Math.max(1, Math.floor(timeoutMs)),
+  );
 
   try {
     const headers: Record<string, string> = {
@@ -238,7 +1239,10 @@ async function askProvider(
       // 429 means the free quota is spent; the next provider takes over.
       return {
         error: `Provider ${provider.name} failed with ${response.status}`,
-        status: 502,
+        // Keep the upstream status in server logs so an invalid credential,
+        // exhausted quota, and an unavailable model can be distinguished.
+        status: response.status,
+        failure: "upstream_http_error",
       };
     }
 
@@ -247,9 +1251,28 @@ async function askProvider(
     const content = first?.message?.content;
     const reply = typeof content === "string" ? content.trim() : "";
     if (!reply) {
-      return { error: `Provider ${provider.name} returned an empty reply`, status: 502 };
+      return {
+        error: `Provider ${provider.name} returned an empty reply`,
+        status: 502,
+        failure: "empty_response",
+      };
     }
-    return { text: reply };
+    const upstreamUsage = json?.usage;
+    const usageValue = (value: unknown): number | undefined =>
+      typeof value === "number" && Number.isFinite(value) && value >= 0
+        ? Math.floor(value)
+        : undefined;
+    const usage: ProviderUsage = {
+      promptTokens: usageValue(upstreamUsage?.prompt_tokens),
+      completionTokens: usageValue(upstreamUsage?.completion_tokens),
+      totalTokens: usageValue(upstreamUsage?.total_tokens),
+    };
+    return {
+      text: reply,
+      ...(Object.values(usage).some((value) => value !== undefined)
+        ? { usage }
+        : {}),
+    };
   } catch (error) {
     const aborted = String(error).includes("AbortError");
     return {
@@ -257,10 +1280,320 @@ async function askProvider(
         ? `Provider ${provider.name} timed out`
         : `Provider ${provider.name} could not be reached`,
       status: 502,
+      failure: aborted ? "timeout" : "network_error",
     };
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/** OpenAI-compatible native function calling, restricted to reviewed admin tools. */
+export async function askProviderWithTools(
+  provider: Provider,
+  messages: AgentMessage[],
+  tools: Pick<AgentTool, "name" | "description" | "parameters">[],
+  toolChoice: "auto" | "required" = "auto",
+  maxTokens = 450,
+  observer?: {
+    phase: "native_tool_call" | "structured_plan";
+    onDiagnostic: (entry: Diagnostic) => void;
+  },
+): Promise<
+  {
+    text?: string;
+    calls?: Array<{ id: string; name: string; arguments: string }>;
+    usage?: unknown;
+  }
+> {
+  const startedAt = performance.now();
+  const endpoint = (() => {
+    try {
+      return `${new URL(provider.baseUrl).origin}/chat/completions`;
+    } catch {
+      return "invalid_endpoint";
+    }
+  })();
+  let status: number | undefined;
+  const report = (entry: Omit<Diagnostic, "event" | "category">) => {
+    if (!observer) return;
+    try {
+      observer.onDiagnostic({
+        event: "assistant_model_request",
+        category: "inference",
+        provider: provider.name,
+        requestedModelId: provider.model.slice(0, 160),
+        endpoint,
+        phase: observer.phase,
+        latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
+        ...entry,
+      });
+    } catch {
+      // Diagnostic logging must not change provider execution.
+    }
+  };
+  const controller = new AbortController();
+  const timeout = setTimeout(
+    () => controller.abort(),
+    AGENT_PROVIDER_TIMEOUT_MS,
+  );
+  try {
+    const response = await fetch(`${provider.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${provider.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: provider.model,
+        messages,
+        ...(tools.length
+          ? {
+            tools: tools.map((tool) => ({
+              type: "function",
+              function: {
+                name: tool.name,
+                description: tool.description,
+                parameters: tool.parameters,
+              },
+            })),
+          }
+          : {}),
+        ...(tools.length
+          ? { tool_choice: toolChoice, parallel_tool_calls: true }
+          : {}),
+        temperature: 0.1,
+        max_tokens: maxTokens,
+      }),
+      signal: controller.signal,
+    });
+    status = response.status;
+    if (!response.ok) {
+      const failure = new Error(`provider_http_${response.status}`) as Error & {
+        retryAfterSeconds?: number;
+      };
+      const retryAfter = Number(response.headers.get("retry-after"));
+      if (
+        response.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0
+      ) {
+        failure.retryAfterSeconds = Math.min(3600, Math.ceil(retryAfter));
+      }
+      report({
+        status,
+        executionPath: "failure",
+        responseValid: false,
+        ...(failure.retryAfterSeconds
+          ? { retryAfterSeconds: failure.retryAfterSeconds }
+          : {}),
+        providerFailure: response.status === 429
+          ? "provider_rate_limited"
+          : `provider_http_${response.status}`,
+      });
+      throw failure;
+    }
+    const responseText = await response.text().catch(() => null);
+    let body: unknown = null;
+    let invalidJson = responseText === null;
+    if (responseText !== null) {
+      try {
+        body = JSON.parse(responseText);
+      } catch {
+        invalidJson = true;
+      }
+    }
+    const root = body && typeof body === "object"
+      ? body as Record<string, unknown>
+      : {};
+    const choice = Array.isArray(root.choices) && root.choices[0] &&
+        typeof root.choices[0] === "object"
+      ? root.choices[0] as Record<string, unknown>
+      : {};
+    const finishReason = typeof choice.finish_reason === "string"
+      ? choice.finish_reason.slice(0, 48)
+      : undefined;
+    // Some reasoning models return content=null when their private reasoning
+    // exhausts max_tokens. Classify finish_reason before parsing content so the
+    // actual truncation is not mislabeled as a malformed provider envelope.
+    if (finishReason === "length") {
+      const usage = root.usage && typeof root.usage === "object"
+        ? root.usage as Record<string, unknown>
+        : {};
+      const costDetails =
+        usage.cost_details && typeof usage.cost_details === "object"
+          ? usage.cost_details as Record<string, unknown>
+          : {};
+      const finite = (value: unknown) =>
+        typeof value === "number" && Number.isFinite(value) && value >= 0
+          ? value
+          : undefined;
+      const resolvedModelId = typeof root.model === "string"
+        ? root.model.slice(0, 160)
+        : undefined;
+      report({
+        status,
+        ...(resolvedModelId ? { resolvedModelId } : {}),
+        ...(finishReason ? { finishReason } : {}),
+        toolCallCount: 0,
+        responseValid: false,
+        providerFailure: "provider_output_truncated",
+        providerResponseShape: describeOpenAiToolResponseShape(body),
+        ...(finite(usage.prompt_tokens) !== undefined
+          ? { promptTokens: finite(usage.prompt_tokens) }
+          : {}),
+        ...(finite(usage.completion_tokens) !== undefined
+          ? { completionTokens: finite(usage.completion_tokens) }
+          : {}),
+        ...(finite(usage.total_tokens) !== undefined
+          ? { totalTokens: finite(usage.total_tokens) }
+          : {}),
+        ...((finite(usage.cost) ??
+            finite(costDetails.upstream_inference_cost)) !== undefined
+          ? {
+            reportedCostUsd: finite(usage.cost) ??
+              finite(costDetails.upstream_inference_cost),
+          }
+          : {}),
+        executionPath: "failure",
+      });
+      throw new Error("provider_output_truncated");
+    }
+    try {
+      const reply = parseOpenAiToolReply(body);
+      const usage = root.usage && typeof root.usage === "object"
+        ? root.usage as Record<string, unknown>
+        : {};
+      const costDetails =
+        usage.cost_details && typeof usage.cost_details === "object"
+          ? usage.cost_details as Record<string, unknown>
+          : {};
+      const finite = (value: unknown) =>
+        typeof value === "number" && Number.isFinite(value) && value >= 0
+          ? value
+          : undefined;
+      const resolvedModelId = typeof root.model === "string"
+        ? root.model.slice(0, 160)
+        : undefined;
+      const toolCallCount = reply.calls?.length ?? 0;
+      report({
+        status,
+        ...(resolvedModelId ? { resolvedModelId } : {}),
+        ...(finishReason ? { finishReason } : {}),
+        toolCallCount,
+        responseValid: true,
+        ...(finite(usage.prompt_tokens) !== undefined
+          ? { promptTokens: finite(usage.prompt_tokens) }
+          : {}),
+        ...(finite(usage.completion_tokens) !== undefined
+          ? { completionTokens: finite(usage.completion_tokens) }
+          : {}),
+        ...(finite(usage.total_tokens) !== undefined
+          ? { totalTokens: finite(usage.total_tokens) }
+          : {}),
+        ...((finite(usage.cost) ??
+            finite(costDetails.upstream_inference_cost)) !== undefined
+          ? {
+            reportedCostUsd: finite(usage.cost) ??
+              finite(costDetails.upstream_inference_cost),
+          }
+          : {}),
+        executionPath: toolCallCount > 0 ? "model_native_plan" : "model_text",
+      });
+      return reply;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "provider_output_truncated") throw error;
+      report({
+        status,
+        executionPath: "failure",
+        responseValid: false,
+        ...(message === "invalid_provider_response"
+          ? {
+            providerResponseShape: invalidJson
+              ? describeInvalidProviderBody(responseText, response.headers)
+              : describeOpenAiToolResponseShape(body),
+          }
+          : {}),
+        providerFailure: [
+            "invalid_provider_response",
+            "invalid_provider_tool_call",
+            "invalid_tool_call_ids",
+          ].includes(message)
+          ? message
+          : "invalid_provider_response",
+      });
+      throw error;
+    }
+  } catch (error) {
+    if (status === undefined) {
+      const isTimeout = error instanceof Error &&
+        (error.name === "AbortError" || error.message.includes("AbortError"));
+      report({
+        executionPath: "failure",
+        responseValid: false,
+        providerFailure: isTimeout
+          ? "provider_timeout"
+          : "provider_network_error",
+      });
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/** Content-free envelope fingerprint used only to classify malformed replies. */
+function describeOpenAiToolResponseShape(payload: unknown): string {
+  const kind = (value: unknown): string =>
+    value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return `root=${kind(payload)}`;
+  }
+  const root = payload as Record<string, unknown>;
+  const choices = root.choices;
+  const firstChoice = Array.isArray(choices) ? choices[0] : undefined;
+  const choice = firstChoice && typeof firstChoice === "object"
+    ? firstChoice as Record<string, unknown>
+    : undefined;
+  const message = choice?.message;
+  const messageObject = message && typeof message === "object"
+    ? message as Record<string, unknown>
+    : undefined;
+  const toolCalls = messageObject?.tool_calls;
+  const finish = choice?.finish_reason;
+  const safeFinish = typeof finish === "string" &&
+      ["stop", "tool_calls", "length", "content_filter"].includes(finish)
+    ? finish
+    : finish === undefined
+    ? "missing"
+    : "other";
+  return [
+    "root=object",
+    `choices=${kind(choices)}${
+      Array.isArray(choices) ? `:${choices.length}` : ""
+    }`,
+    `choice=${kind(firstChoice)}`,
+    `message=${kind(message)}`,
+    `content=${kind(messageObject?.content)}`,
+    `tool_calls=${kind(toolCalls)}${
+      Array.isArray(toolCalls) ? `:${toolCalls.length}` : ""
+    }`,
+    `finish=${safeFinish}`,
+  ].join(";");
+}
+
+/** Privacy-safe fingerprint for a body that could not be parsed as JSON. */
+function describeInvalidProviderBody(
+  body: string | null,
+  headers: Headers,
+): string {
+  const rawType = headers.get("content-type")?.split(";", 1)[0].trim()
+    .toLowerCase();
+  const contentType = rawType && /^[a-z0-9.+/-]{1,64}$/.test(rawType)
+    ? rawType
+    : "unknown";
+  const bodyBytes = body === null
+    ? "unreadable"
+    : new TextEncoder().encode(body).length;
+  return `root=invalid_json;content_type=${contentType};body_bytes=${bodyBytes}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -288,7 +1621,9 @@ export type RecalledAnswer = {
 };
 
 /** Looks a question up in the learned answers. Null when there is none. */
-export type RecallCall = (questionKey: string) => Promise<RecalledAnswer | null>;
+export type RecallCall = (
+  questionKey: string,
+) => Promise<RecalledAnswer | null>;
 
 /** Stores an answer so the next customer gets it without a model call. */
 export type RememberCall = (input: {
@@ -299,6 +1634,41 @@ export type RememberCall = (input: {
   topic?: string | null;
 }) => Promise<void>;
 
+/** Aggregates an opted-in cafe question the current knowledge did not answer. */
+export type KnowledgeGapCall = (input: {
+  question: string;
+  locale: string;
+  topic: string;
+  customerId: string;
+}) => Promise<void>;
+
+/**
+ * A page the assistant read on the internet.
+ *
+ * The shape is the one the app already parses for a shop document, so a cited
+ * link and a cited help article travel the same way and are shown the same way.
+ */
+export type WebSource = {
+  source_type: "web";
+  source_id: string;
+  title: string;
+  body: string;
+  score: number;
+  uri: string;
+};
+
+export type WebAnswer =
+  | { text: string; sources: WebSource[]; usage?: ProviderUsage }
+  /** `notConfigured` is said apart from a failure: with no search provider
+   * configured there is nothing to retry, and the normal answer follows. */
+  | { error: string; notConfigured?: boolean };
+
+/** Reads the open web for one question and returns what it used. */
+export type WebSearchCall = (
+  messages: Message[],
+  selectedProvider?: Provider | null,
+) => Promise<WebAnswer>;
+
 export type AssistantDeps = {
   env: (name: string) => string | undefined;
   now: () => Date;
@@ -306,10 +1676,52 @@ export type AssistantDeps = {
   rpc: RpcCall;
   recall: RecallCall;
   remember: RememberCall;
+  searchWeb: WebSearchCall;
+  recordKnowledgeGap?: KnowledgeGapCall;
   providers: () => Provider[];
-  askProvider: (provider: Provider, messages: Message[]) => Promise<ProviderAnswer>;
+  /** Loads Vault-backed settings using the service role, when available. */
+  loadRuntimeConfig?: () => Promise<AssistantRuntimeConfig | null>;
+  /** Permission-checked admin-only provider-key test. */
+  authorizeAdminTest?: (req: Request) => Promise<boolean>;
+  /** Active staff gate for both admin chat and the tool-using admin agent. */
+  authorizeAdminAssistant?: (req: Request) => Promise<boolean>;
+  isBusinessProviderPolicyApproved?: (
+    provider: string,
+    model: string,
+    policyVersion: string,
+  ) => Promise<boolean>;
+  isSyntheticProviderPolicyApproved?: (
+    provider: string,
+    model: string,
+    policyVersion: string,
+  ) => Promise<boolean>;
+  askProvider: (
+    provider: Provider,
+    messages: Message[],
+    timeoutMs?: number,
+  ) => Promise<ProviderAnswer>;
+  askProviderTools?: typeof askProviderWithTools;
   log: (entry: Diagnostic) => void;
   quotaTimeoutMs: number;
+  /** Records aggregate provider-reported usage; never receives prompts or replies. */
+  recordUsage?: (
+    provider: string,
+    model: string,
+    usage?: ProviderUsage,
+    latencyMs?: number,
+  ) => Promise<void>;
+  /** Content-free durable request history; persisted asynchronously, never blocking replies. */
+  recordProviderRequest?: (entry: {
+    correlationId?: string;
+    provider: string;
+    model: string;
+    outcome: "succeeded" | "failed" | "rate_limited" | "unavailable";
+    latencyMs?: number;
+    promptTokens?: number;
+    completionTokens?: number;
+    reportedCostUsd?: number;
+    runtimeVersion: string;
+  }) => Promise<void>;
 };
 
 function defaultDeps(): AssistantDeps {
@@ -326,15 +1738,168 @@ function defaultDeps(): AssistantDeps {
       const supabase = createClient(supabaseUrl, serviceKey, {
         auth: { persistSession: false },
       });
-      const { data, error } = await supabase.rpc("increment_assistant_rate_limit", {
-        p_bucket_key: bucketKey,
-        p_limit: limit,
-        p_window_seconds: windowSeconds,
-      });
+      const { data, error } = await supabase.rpc(
+        "increment_assistant_rate_limit",
+        {
+          p_bucket_key: bucketKey,
+          p_limit: limit,
+          p_window_seconds: windowSeconds,
+        },
+      );
       return { data, error: error as any };
     },
     providers: () => resolveProviders((name) => Deno.env.get(name)),
+    loadRuntimeConfig: async () => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      if (!supabaseUrl || !serviceKey) return null;
+      try {
+        const supabase = createClient(supabaseUrl, serviceKey, {
+          auth: { persistSession: false },
+        });
+        const { data, error } = await supabase.rpc("assistant_runtime_config");
+        if (error || !data || typeof data !== "object") return null;
+        return data as AssistantRuntimeConfig;
+      } catch {
+        return null;
+      }
+    },
+    authorizeAdminTest: async (req) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ??
+        Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
+      const token = readUserToken(req);
+      if (!supabaseUrl || !anonKey || !token) return false;
+      try {
+        const supabase = createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false },
+        });
+        const { data, error } = await supabase.rpc(
+          "admin_ai_assistant_can_test_key",
+        );
+        return !error && data === true;
+      } catch {
+        return false;
+      }
+    },
+    authorizeAdminAssistant: async (req) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ??
+        Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
+      const token = readUserToken(req);
+      if (!supabaseUrl || !anonKey || !token) return false;
+      try {
+        const supabase = createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false },
+        });
+        const { data, error } = await supabase.rpc(
+          "admin_ai_assistant_can_use_agent",
+        );
+        return !error && data === true;
+      } catch {
+        return false;
+      }
+    },
+    isBusinessProviderPolicyApproved: async (
+      provider,
+      model,
+      policyVersion,
+    ) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      if (!supabaseUrl || !serviceKey) return false;
+      try {
+        const supabase = createClient(supabaseUrl, serviceKey, {
+          auth: { persistSession: false },
+        });
+        const { data, error } = await supabase.rpc(
+          "admin_ai_provider_business_route_approved",
+          {
+            p_provider: provider,
+            p_model: model,
+            p_policy_version: policyVersion,
+          },
+        );
+        return !error && data === true;
+      } catch {
+        return false;
+      }
+    },
+    isSyntheticProviderPolicyApproved: async (
+      provider,
+      model,
+      policyVersion,
+    ) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      if (!supabaseUrl || !serviceKey) return false;
+      try {
+        const supabase = createClient(supabaseUrl, serviceKey, {
+          auth: { persistSession: false },
+        });
+        const { data, error } = await supabase.rpc(
+          "admin_ai_provider_synthetic_route_approved",
+          {
+            p_provider: provider,
+            p_model: model,
+            p_policy_version: policyVersion,
+          },
+        );
+        return !error && data === true;
+      } catch {
+        return false;
+      }
+    },
     askProvider,
+    askProviderTools: askProviderWithTools,
+    recordUsage: async (provider, model, usage, latencyMs) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      if (!supabaseUrl || !serviceKey) return;
+      const supabase = createClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false },
+      });
+      const { error } = await supabase.rpc("record_assistant_provider_usage", {
+        p_provider: provider,
+        p_model: model,
+        p_prompt_tokens: usage?.promptTokens ?? null,
+        p_completion_tokens: usage?.completionTokens ?? null,
+        p_total_tokens: usage?.totalTokens ?? null,
+      });
+      if (error) throw error;
+      if (latencyMs !== undefined) {
+        // Older databases may not have the additive latency RPC yet. Usage
+        // recording and the assistant answer remain available during rollout.
+        await supabase.rpc("record_assistant_provider_latency", {
+          p_provider: provider,
+          p_model: model,
+          p_latency_ms: latencyMs,
+        });
+      }
+    },
+    recordProviderRequest: async (entry) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      if (!supabaseUrl || !serviceKey) return;
+      const supabase = createClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false },
+      });
+      await supabase.rpc("admin_ai_record_provider_request", {
+        p_correlation_id: entry.correlationId ?? null,
+        p_provider: entry.provider,
+        p_model: entry.model,
+        p_outcome: entry.outcome,
+        p_latency_ms: entry.latencyMs ?? null,
+        p_prompt_tokens: entry.promptTokens ?? null,
+        p_completion_tokens: entry.completionTokens ?? null,
+        p_reported_cost_usd: entry.reportedCostUsd ?? null,
+        p_runtime_version: entry.runtimeVersion,
+      });
+    },
+    searchWeb: (messages, selectedProvider) =>
+      searchGeminiWeb((name) => Deno.env.get(name), messages, selectedProvider),
     recall: async (questionKey) => {
       const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -344,6 +1909,10 @@ function defaultDeps(): AssistantDeps {
       });
       const { data, error } = await supabase.rpc("recall_learned_answer", {
         p_question_key: questionKey,
+        // Migration 230 left the older two-argument overload in place. This
+        // explicit third argument makes PostgREST select the customer-aware
+        // signature unambiguously; memory hits here are shared-only.
+        p_customer: null,
       });
       if (error) return null;
       const rows = Array.isArray(data) ? data : [];
@@ -358,7 +1927,9 @@ function defaultDeps(): AssistantDeps {
         score: row.score ?? null,
       };
     },
-    remember: async ({ questionKey, questionText, answer, provider, topic }) => {
+    remember: async (
+      { questionKey, questionText, answer, provider, topic },
+    ) => {
       const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
       if (!supabaseUrl || !serviceKey) return;
@@ -371,6 +1942,28 @@ function defaultDeps(): AssistantDeps {
         p_answer: answer,
         p_provider: provider ?? null,
         p_topic: topic ?? "learned",
+        // Select the customer-aware overload explicitly while keeping these
+        // shared answers unowned.
+        p_scope: "shared",
+        p_customer: null,
+      });
+    },
+    recordKnowledgeGap: async ({ question, locale, topic, customerId }) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      if (!supabaseUrl || !serviceKey) return;
+      const supabase = createClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false },
+      });
+      const consent = await supabase.rpc("assistant_get_consent", {
+        p_customer: customerId,
+      });
+      const consentRows = Array.isArray(consent.data) ? consent.data : [];
+      if (consent.error || consentRows[0]?.memory_enabled !== true) return;
+      await supabase.rpc("assistant_record_knowledge_gap", {
+        p_question: question,
+        p_locale: locale,
+        p_topic: topic,
       });
     },
     log: (entry: Diagnostic) => {
@@ -382,8 +1975,156 @@ function defaultDeps(): AssistantDeps {
   };
 }
 
-class QuotaTimeout extends Error {}
+/** A chat bubble can name three sources; a terminal can read five. */
+const MAX_WEB_SOURCES = 5;
 
+/**
+ * Google Search grounding, through Gemini's own endpoint.
+ *
+ * The OpenAI-compatible chain cannot search: those endpoints answer from the
+ * prompt alone. Gemini's native `generateContent` takes a `google_search` tool
+ * and, more importantly for this app, hands back the pages it actually read
+ * (`groundingChunks`). That is the difference between a citation and a link the
+ * model made up — the app only ever shows what the provider returned here.
+ *
+ * Reading the web is not training on it: nothing found here is written to the
+ * learned answers, and the reply goes out with its sources attached.
+ */
+export function toGeminiRequest(messages: Message[]): Record<string, unknown> {
+  const system = messages
+    .filter((message) => message.role === "system")
+    .map((message) => message.content)
+    .join("\n");
+  const contents = messages
+    .filter((message) => message.role !== "system")
+    .map((message) => ({
+      role: message.role === "assistant" ? "model" : "user",
+      parts: [{ text: message.content }],
+    }));
+  const body: Record<string, unknown> = {
+    contents,
+    tools: [{ google_search: {} }],
+    generationConfig: { temperature: 0.3, maxOutputTokens: 500 },
+  };
+  if (system) body.systemInstruction = { parts: [{ text: system }] };
+  return body;
+}
+
+/** The pages Gemini says it read, in the shape the app parses. */
+export function webSourcesFrom(json: unknown): WebSource[] {
+  const candidate = (json as any)?.candidates?.[0];
+  const chunks = candidate?.groundingMetadata?.groundingChunks;
+  if (!Array.isArray(chunks)) return [];
+  const seen = new Set<string>();
+  const sources: WebSource[] = [];
+  for (const chunk of chunks) {
+    const uri = typeof chunk?.web?.uri === "string" ? chunk.web.uri.trim() : "";
+    if (!uri || !/^https?:\/\//i.test(uri)) continue;
+    if (seen.has(uri)) continue;
+    seen.add(uri);
+    const title = typeof chunk?.web?.title === "string" &&
+        chunk.web.title.trim() !== ""
+      ? chunk.web.title.trim()
+      : uri;
+    sources.push({
+      source_type: "web",
+      source_id: uri,
+      title,
+      body: "",
+      score: 1,
+      uri,
+    });
+    if (sources.length >= MAX_WEB_SOURCES) break;
+  }
+  return sources;
+}
+
+async function searchGeminiWeb(
+  env: (name: string) => string | undefined,
+  messages: Message[],
+  selectedProvider?: Provider | null,
+): Promise<WebAnswer> {
+  if (
+    selectedProvider === null ||
+    (selectedProvider && selectedProvider.name !== "gemini")
+  ) {
+    return {
+      error: "selected customer provider does not support Gemini search",
+      notConfigured: true,
+    };
+  }
+  const apiKey = selectedProvider?.apiKey ?? envOrEmpty(env, "GEMINI_API_KEY");
+  if (!apiKey) {
+    return { error: "no search provider configured", notConfigured: true };
+  }
+  // A channel-selected key also supplies its Gemini model; never substitute a
+  // different environment key when the customer explicitly selected one.
+  const model = (selectedProvider?.model ?? envOrEmpty(env, "GEMINI_MODEL")) ||
+    "gemini-3.8-flash";
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: "POST",
+        // The key travels in a header, never in the URL: an address ends up in
+        // logs and proxies, a header does not.
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: JSON.stringify(toGeminiRequest(messages)),
+        signal: controller.signal,
+      },
+    );
+    const text = await response.text();
+    if (!response.ok) {
+      return { error: `search failed with ${response.status}` };
+    }
+    let json: unknown = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      return { error: "search returned unreadable text" };
+    }
+    const parts = (json as any)?.candidates?.[0]?.content?.parts;
+    const reply = Array.isArray(parts)
+      ? parts
+        .map((part: any) => (typeof part?.text === "string" ? part.text : ""))
+        .join("")
+        .trim()
+      : "";
+    if (!reply) return { error: "search returned an empty reply" };
+    const metadata = (json as any)?.usageMetadata;
+    const usageValue = (value: unknown): number | undefined =>
+      typeof value === "number" && Number.isFinite(value) && value >= 0
+        ? Math.floor(value)
+        : undefined;
+    const usage: ProviderUsage = {
+      promptTokens: usageValue(metadata?.promptTokenCount),
+      completionTokens: usageValue(metadata?.candidatesTokenCount),
+      totalTokens: usageValue(metadata?.totalTokenCount),
+    };
+    return {
+      text: reply,
+      sources: webSourcesFrom(json),
+      ...(Object.values(usage).some((value) => value !== undefined)
+        ? { usage }
+        : {}),
+    };
+  } catch (error) {
+    const aborted = String(error).includes("AbortError");
+    return {
+      error: aborted ? "search timed out" : "search could not be reached",
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+class QuotaTimeout extends Error {}
 /**
  * Counts one question against the caller's window.
  *
@@ -460,44 +2201,448 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 // The handler
 // ---------------------------------------------------------------------------
 
-export async function handleRequest(
+export function handleRequest(
   req: Request,
   deps: AssistantDeps = defaultDeps(),
+  requestCorrelationId: string = crypto.randomUUID(),
 ): Promise<Response> {
-  // A health check: which providers are configured, without their keys.
+  return handleCorrelatedRequest(req, deps, requestCorrelationId);
+}
+
+async function handleCorrelatedRequest(
+  req: Request,
+  deps: AssistantDeps,
+  correlationId: string,
+): Promise<Response> {
+  let response: Response;
+  try {
+    response = await handleRequestInternal(req, deps, correlationId);
+  } catch {
+    try {
+      deps.log({
+        event: "assistant_request_rejected",
+        correlationId,
+        category: "request",
+        status: 500,
+        providerFailure: "handler_internal_error",
+      });
+    } catch {
+      // Logging is best-effort and never changes request handling.
+    }
+    response = jsonResponse({ errorCode: "handler_internal_error" }, 500);
+  }
+
+  const headers = new Headers(response.headers);
+  headers.set("X-Correlation-ID", correlationId);
+  const bodyText = await response.text();
+  let outputBody: unknown;
+  try {
+    outputBody = JSON.parse(bodyText);
+  } catch {
+    return new Response(bodyText, { status: response.status, headers });
+  }
+
+  if (response.status >= 400) {
+    const record = outputBody && typeof outputBody === "object" &&
+        !Array.isArray(outputBody)
+      ? outputBody as Record<string, unknown>
+      : {};
+    const code = safeRequestErrorCode(record, response.status);
+    outputBody = { ...record, errorCode: code, correlationId };
+    try {
+      deps.log({
+        event: "assistant_request_rejected",
+        correlationId,
+        category: "request",
+        status: response.status,
+        providerFailure: code,
+      });
+    } catch {
+      // Rejection telemetry is content-free and best-effort.
+    }
+  } else if (
+    outputBody && typeof outputBody === "object" &&
+    !Array.isArray(outputBody) &&
+    "correlationId" in outputBody
+  ) {
+    outputBody = { ...outputBody, correlationId };
+  }
+  return new Response(JSON.stringify(outputBody), {
+    status: response.status,
+    headers,
+  });
+}
+
+function safeRequestErrorCode(
+  body: Record<string, unknown>,
+  status: number,
+): string {
+  const existing = body.errorCode;
+  if (typeof existing === "string" && /^[a-z][a-z0-9_]{1,79}$/.test(existing)) {
+    return existing;
+  }
+  const error = typeof body.error === "string" ? body.error : "";
+  if (/^messages must be a non-empty array of at most \d+$/.test(error)) {
+    return "invalid_messages";
+  }
+  const known: Record<string, string> = {
+    "Invalid JSON": "invalid_json",
+    "Method not allowed": "method_not_allowed",
+    "Unauthorized": "authentication_required",
+    "Invalid message shape or size": "invalid_message_shape_or_size",
+    "Request too large": "request_too_large",
+    "Invalid agent continuation context": "invalid_agent_continuation_context",
+  };
+  if (known[error]) return known[error];
+  if (/^[a-z][a-z0-9_]{1,79}$/.test(error)) return error;
+  return status === 400 ? "request_validation_failed" : "request_rejected";
+}
+
+async function handleRequestInternal(
+  req: Request,
+  deps: AssistantDeps,
+  requestCorrelationId: string,
+): Promise<Response> {
+  const providerStatusWrites: Promise<void>[] = [];
+  const freeOnly = deps.env("AI_FREE_ONLY")?.trim().toLowerCase() === "true";
+  // Keep public liveness responses generic; provider endpoints and model IDs
+  // are private operational settings and must not be disclosed anonymously.
   if (req.method === "GET") {
-    const providers = deps.providers().map((provider) => ({
-      name: provider.name,
-      baseUrl: provider.baseUrl,
-      model: provider.model,
-    }));
-    return jsonResponse(
-      { ok: providers.length > 0, providers },
-      providers.length > 0 ? 200 : 503,
-    );
+    return jsonResponse({ ok: true });
   }
 
   if (req.method !== "POST") {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
-
   let body: any;
   try {
-    body = await req.json();
-  } catch {
+    body = await readJsonBodyCapped(req);
+  } catch (error) {
+    if (error instanceof Error && error.message === "body_too_large") {
+      return jsonResponse({ error: "Request too large" }, 413);
+    }
     return jsonResponse({ error: "Invalid JSON" }, 400);
   }
 
+  if (
+    body?.action === "test_provider_key" ||
+    body?.action === "test_admin_tool_calling"
+  ) {
+    const testUser = await resolveUserCapped(deps, req);
+    if (!testUser || !await deps.authorizeAdminTest?.(req)) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+    const testQuota = await consumeQuota(
+      deps,
+      await buildCallerIdentity(testUser.id, req),
+    );
+    if (testQuota.kind === "deny") {
+      return jsonResponse({ error: "provider_test_rate_limited" }, 429);
+    }
+    if (testQuota.kind === "unavailable") {
+      return jsonResponse({ error: "provider_test_quota_unavailable" }, 503);
+    }
+    const toolTest = body.action === "test_admin_tool_calling";
+    const channel = toolTest || body.channel === "admin" ? "admin" : "customer";
+    const savedConfig = await deps.loadRuntimeConfig?.() ?? null;
+    const providerName = typeof body.provider === "string"
+      ? body.provider.trim().toLowerCase()
+      : (channel === "admin"
+        ? savedConfig?.admin_provider ?? savedConfig?.provider
+        : savedConfig?.customer_provider ?? savedConfig?.provider)?.trim()
+        .toLowerCase() ?? "";
+    const configuredModel = typeof body.model === "string"
+      ? body.model.trim()
+      : (channel === "admin"
+        ? savedConfig?.admin_model ?? savedConfig?.model
+        : savedConfig?.customer_model ?? savedConfig?.model)?.trim() ?? "";
+    const model = providerName === "openrouter"
+      ? canonicalizeOpenRouterModel(configuredModel)
+      : configuredModel;
+    const suppliedKey = typeof body.apiKey === "string"
+      ? body.apiKey.trim()
+      : "";
+    const apiKey = suppliedKey ||
+      (channel === "admin"
+        ? (savedConfig?.admin_api_key ?? "").trim()
+        : (savedConfig?.customer_api_key ?? "").trim());
+    const baseUrl = typeof body.baseUrl === "string" && body.baseUrl.trim()
+      ? body.baseUrl.trim()
+      : (channel === "admin"
+        ? savedConfig?.admin_base_url ?? savedConfig?.base_url
+        : savedConfig?.customer_base_url ?? savedConfig?.base_url)?.trim() ??
+        "";
+    const defaults: Record<string, string> = {
+      gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
+      groq: "https://api.groq.com/openai/v1",
+      openrouter: "https://openrouter.ai/api/v1",
+      openai: "https://api.openai.com/v1",
+    };
+    const rawBaseUrl = baseUrl || defaults[providerName] || "";
+    let parsedBaseUrl: URL | null = null;
+    try {
+      parsedBaseUrl = new URL(rawBaseUrl);
+    } catch {
+      parsedBaseUrl = null;
+    }
+    const hostname = (parsedBaseUrl?.hostname.toLowerCase() ?? "")
+      .replace(/^\[|\]$/g, "")
+      .replace(/\.$/, "");
+    const privateIpv4 =
+      /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
+        hostname,
+      );
+    if (
+      !apiKey || apiKey.length > 512 || !model || model.length > 160 ||
+      !["gemini", "groq", "openrouter", "openai", "custom"].includes(
+        providerName,
+      ) ||
+      !parsedBaseUrl || parsedBaseUrl.protocol !== "https:" ||
+      parsedBaseUrl.username ||
+      parsedBaseUrl.password || hostname === "localhost" ||
+      hostname.endsWith(".local") ||
+      privateIpv4 || hostname.startsWith("127.") || hostname.startsWith("0.") ||
+      hostname === "::1" || hostname === "::" || hostname.startsWith("fc") ||
+      hostname.startsWith("fd") || hostname.startsWith("fe80:") ||
+      hostname.includes(":") ||
+      !hostname.includes(".") || hostname.endsWith(".internal") ||
+      hostname.endsWith(".lan") || hostname.endsWith(".home")
+    ) {
+      return jsonResponse(
+        { ok: false, error: "invalid_provider_settings" },
+        400,
+      );
+    }
+    if (toolTest) {
+      const startedAt = performance.now();
+      try {
+        const result = await (deps.askProviderTools ?? askProviderWithTools)(
+          {
+            name: providerName,
+            baseUrl: normalizeBaseUrl(rawBaseUrl),
+            apiKey,
+            model,
+          },
+          [{
+            role: "user",
+            content:
+              "Call diagnostic_ping with no arguments. Do not answer in text.",
+          }],
+          [{
+            name: "diagnostic_ping",
+            description: "Diagnostic tool that accepts no arguments.",
+            parameters: {
+              type: "object",
+              properties: {},
+              required: [],
+              additionalProperties: false,
+            },
+          }],
+          "auto",
+          64,
+        );
+        const latencyMs = Math.max(
+          0,
+          Math.round(performance.now() - startedAt),
+        );
+        const calls = result.calls ?? [];
+        const supported = calls.length > 0 && calls.every((call) => {
+          if (call.name !== "diagnostic_ping") return false;
+          try {
+            const args = JSON.parse(call.arguments);
+            return args !== null && typeof args === "object" &&
+              !Array.isArray(args) && Object.keys(args).length === 0;
+          } catch {
+            return false;
+          }
+        });
+        try {
+          const usage = result.usage && typeof result.usage === "object"
+            ? result.usage as ProviderUsage
+            : undefined;
+          await deps.recordUsage?.(providerName, model, usage, latencyMs);
+        } catch {
+          deps.log({
+            event: "assistant_usage_record_failed",
+            category: "usage",
+            provider: providerName,
+            status: 500,
+          });
+        }
+        return jsonResponse({
+          ok: supported,
+          provider: providerName,
+          model,
+          supportsNativeTools: supported,
+          latencyMs,
+          ...(!supported ? { error: "native_tool_calling_unavailable" } : {}),
+        }, 200);
+      } catch (error) {
+        const status = /^provider_http_(\d{3})$/.exec(
+          String(error).replace(/^Error: /, ""),
+        );
+        const code = status?.[1] === "401" || status?.[1] === "403"
+          ? "provider_rejected_key"
+          : status?.[1] === "404"
+          ? "provider_model_unavailable"
+          : status?.[1] === "429"
+          ? "provider_rate_limited"
+          : status?.[1] === "400" || status?.[1] === "422"
+          ? "provider_settings_rejected"
+          : String(error).includes("AbortError")
+          ? "provider_timeout"
+          : "provider_unavailable";
+        deps.log({
+          event: "assistant_tool_call_test_failed",
+          category: "provider_test",
+          provider: providerName,
+          status: 502,
+        });
+        return jsonResponse({ ok: false, error: code }, 502);
+      }
+    }
+    const result = await deps.askProvider(
+      {
+        name: providerName,
+        baseUrl: normalizeBaseUrl(rawBaseUrl),
+        apiKey,
+        model,
+      },
+      [{ role: "user", content: "Reply with OK." }],
+    );
+    if ("text" in result) {
+      return jsonResponse({ ok: true, provider: providerName, model }, 200);
+    }
+    deps.log({
+      event: "assistant_provider_key_test_failed",
+      category: "provider_test",
+      provider: providerName,
+      status: result.status,
+      providerFailure: result.failure,
+    });
+    const failure = providerTestFailure(result);
+    return jsonResponse({ ok: false, error: failure.error }, failure.status);
+  }
+
+  if (body?.action === "list_admin_capabilities") {
+    if (!await deps.authorizeAdminTest?.(req)) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+    const capabilities = ADMIN_CAPABILITY_REGISTRY.all().map((capability) => ({
+      name: capability.name,
+      description: capability.description,
+      domain: capability.domain,
+      permission: capability.permission,
+      additionalPermissions: capability.additionalPermissions ?? [],
+      risk: capability.risk,
+      parameters: capability.parameters,
+      requiresContext: capability.requiresContext ?? null,
+    }));
+    return jsonResponse({
+      total: capabilities.length,
+      readOnly: capabilities.filter((item) => item.risk === "read_only").length,
+      confirmationGated: capabilities.filter((item) =>
+        item.risk === "write_preview"
+      ).length,
+      capabilities,
+    }, 200);
+  }
+
+  if (body?.action === "list_admin_evaluation_cases") {
+    if (!await deps.authorizeAdminTest?.(req)) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+    return jsonResponse({
+      count: AI_AGENT_EVALUATION_CASES.length,
+      cases: AI_AGENT_EVALUATION_CASES.map((item) => ({
+        id: item.id,
+        domain: item.domain,
+        language: item.language,
+        messages: item.messages,
+        expectedCapabilities: item.expectedCapabilities,
+        expectedClarification: item.expectedClarification,
+        expectedConfirmation: item.expectedConfirmation,
+        expectedOutcome: item.expectedOutcome,
+        expectedUnsupportedDomains: item.expectedUnsupportedDomains ?? [],
+        multiStep: item.multiStep,
+      })),
+      source: "fixture",
+      liveModelEvaluated: false,
+      liveDatabaseEvaluated: false,
+    }, 200);
+  }
+
+  if (body?.action === "validate_admin_evaluation_case") {
+    if (!await deps.authorizeAdminTest?.(req)) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+    const id = typeof body.caseId === "string" ? body.caseId : "";
+    const evaluationCase = AI_AGENT_EVALUATION_CASES.find((item) =>
+      item.id === id
+    );
+    if (!evaluationCase) {
+      return jsonResponse({ error: "evaluation_case_not_found" }, 404);
+    }
+    return jsonResponse({
+      ...validateEvaluationFixture(evaluationCase),
+      mode: "fixture_validation",
+      liveModelEvaluated: false,
+      liveDatabaseEvaluated: false,
+    }, 200);
+  }
+
   const rawMessages = body?.messages;
-  if (!Array.isArray(rawMessages) || rawMessages.length === 0 || rawMessages.length > MAX_MESSAGES) {
-    return jsonResponse({ error: "messages must be a non-empty array of at most " + MAX_MESSAGES }, 400);
+  if (
+    !Array.isArray(rawMessages) || rawMessages.length === 0 ||
+    rawMessages.length > MAX_MESSAGES
+  ) {
+    return jsonResponse({
+      error: "messages must be a non-empty array of at most " + MAX_MESSAGES,
+    }, 400);
   }
   if (!rawMessages.every(validMessage)) {
     return jsonResponse({ error: "Invalid message shape or size" }, 400);
   }
-  const totalChars = rawMessages.reduce((sum: number, m: any) => sum + String(m.content).length, 0);
+  const totalChars = rawMessages.reduce(
+    (sum: number, m: any) => sum + String(m.content).length,
+    0,
+  );
   if (totalChars > MAX_TOTAL_CHARS) {
     return jsonResponse({ error: "Request too large" }, 413);
+  }
+  // Admin conversations are isolated from customer memory and web search.
+  const adminAgent = body?.assistantMode === "admin_agent";
+  const adminChat = body?.assistantMode === "admin_chat" || adminAgent;
+  // Client-supplied system messages are never trusted on the chat paths:
+  // only the server-built prompt may speak as system. The admin agent
+  // already filters its own (it builds its prompt server-side); customer
+  // and admin_chat messages lose any system role here, so a guest cannot
+  // override the shop persona or fake assistant history.
+  const clientMessages: Message[] = adminAgent
+    ? rawMessages
+    : rawMessages.filter((m: Message) => m.role !== "system");
+  const diagnosticMode = body?.diagnosticMode === true;
+  const syntheticDiagnostic = body?.syntheticDiagnostic === true;
+  const syntheticScenarioKey = typeof body?.syntheticScenario === "string"
+    ? body.syntheticScenario
+    : "";
+  const syntheticPrompt = syntheticDiagnostic &&
+      Object.prototype.hasOwnProperty.call(
+        SYNTHETIC_DIAGNOSTIC_SCENARIOS,
+        syntheticScenarioKey,
+      )
+    ? SYNTHETIC_DIAGNOSTIC_SCENARIOS[
+      syntheticScenarioKey as keyof typeof SYNTHETIC_DIAGNOSTIC_SCENARIOS
+    ]
+    : undefined;
+  if (diagnosticMode && !adminAgent) {
+    return jsonResponse({ error: "diagnostic_requires_admin_agent" }, 400);
+  }
+  if (syntheticDiagnostic && (!diagnosticMode || !syntheticPrompt)) {
+    return jsonResponse({
+      error: "invalid_synthetic_diagnostic_scenario",
+      errorCode: "invalid_synthetic_diagnostic_scenario",
+    }, 400);
   }
 
   // Authentication is optional: a guest is answered, but a token that is
@@ -506,12 +2651,48 @@ export async function handleRequest(
   const token = readUserToken(req);
   let userId: string | null = null;
   if (token) {
-    const user = await deps.resolveUser(req);
+    const user = await resolveUserCapped(deps, req);
     if (!user) {
       return jsonResponse({ error: "Unauthorized" }, 401);
     }
     userId = user.id;
   }
+  if (adminChat && userId === null) {
+    return jsonResponse({ error: "Unauthorized" }, 401);
+  }
+  if (adminChat && !await deps.authorizeAdminAssistant?.(req)) {
+    return jsonResponse({
+      error: "Administration assistant access is restricted to active staff.",
+    }, 403);
+  }
+  if (diagnosticMode && !await deps.authorizeAdminTest?.(req)) {
+    return jsonResponse({
+      error: "diagnostic_permission_denied",
+      errorCode: "diagnostic_permission_denied",
+    }, 403);
+  }
+  const diagnosticCorrelationId = diagnosticMode
+    ? requestCorrelationId
+    : undefined;
+  if (diagnosticMode && !freeOnly) {
+    return jsonResponse({
+      error: "free_inference_only_not_enforced",
+      errorCode: "free_inference_only_not_enforced",
+      correlationId: diagnosticCorrelationId,
+    }, 503);
+  }
+  const rawAgentContext = adminAgent ? body?.agentContext : undefined;
+  const sanitizedAgentContext = sanitizeAgentContinuationContext(
+    rawAgentContext,
+  );
+  if (rawAgentContext !== undefined && !sanitizedAgentContext) {
+    return jsonResponse({ error: "Invalid agent continuation context" }, 400);
+  }
+  // Browser continuation state is caller-controlled. Shape validation does
+  // not establish provenance, so it must never seed verified tool evidence.
+  // Each request starts with an empty context and must re-run authorized tools.
+  const agentContext = {};
+  const runtimeConfig = await deps.loadRuntimeConfig?.() ?? null;
 
   // Who is asking. A signed-in customer is counted under their verified id;
   // a guest under a hash of the address the platform reported.
@@ -520,11 +2701,23 @@ export async function handleRequest(
   // The memory comes before the limiter. A question the assistant already
   // knows costs the provider nothing, so it must not spend the customer's
   // hourly allowance either.
-  const questionKey = typeof body?.questionKey === "string"
+  const rawQuestionKey = !adminChat && typeof body?.questionKey === "string"
     ? body.questionKey.trim()
     : "";
-  const mayLearn = body?.learn !== false;
-  if (questionKey) {
+  // مفتاح ذاكرة صالح فقط بطول معقول وبلا أسطر/تحكم: المفاجيح الطويلة
+  // أو العشوائية تلوث الذاكرة المشتركة وتصادماتها بلا فائدة تعلم.
+  const questionKey = rawQuestionKey.length >= 8 &&
+      rawQuestionKey.length <= 128 &&
+      !/[\u0000-\u001f\u007f]/.test(rawQuestionKey)
+    ? rawQuestionKey
+    : "";
+  // Whose answer this is. A reply written with one customer's memories in the
+  // prompt is theirs alone: it must not be read out of the shared cache, and it
+  // must not join it. The app already says this, and the function does not take
+  // a client's word for a rule about other people's data.
+  const personal = adminChat || body?.personal === true;
+  const mayLearn = !adminChat && body?.learn !== false && !personal;
+  if (questionKey && body?.learn !== false && !personal) {
     // The memory is an optimisation, never a dependency: if it is down the
     // assistant still answers.
     let remembered: RecalledAnswer | null = null;
@@ -564,10 +2757,22 @@ export async function handleRequest(
     deps.log({
       event: "assistant_rate_limit_unavailable",
       category: "limiter",
+      ...(diagnosticCorrelationId
+        ? { correlationId: diagnosticCorrelationId }
+        : {}),
       reason: quota.reason,
     });
     return jsonResponse(
-      { error: "The assistant is temporarily unavailable. Please try again shortly." },
+      {
+        error:
+          "The assistant is temporarily unavailable. Please try again shortly.",
+        ...(diagnosticMode
+          ? {
+            errorCode: "assistant_quota_unavailable",
+            correlationId: diagnosticCorrelationId,
+          }
+          : {}),
+      },
       503,
     );
   }
@@ -577,6 +2782,9 @@ export async function handleRequest(
     deps.log({
       event: "assistant_rate_limited",
       category: "limiter",
+      ...(diagnosticCorrelationId
+        ? { correlationId: diagnosticCorrelationId }
+        : {}),
       limit: limitFor(identity),
       remaining: 0,
       status: 429,
@@ -584,33 +2792,784 @@ export async function handleRequest(
     return jsonResponse(
       {
         // The window is one hour, so the answer says so instead of guessing.
-        error: "Too many questions. The assistant answers again in about an hour.",
+        error:
+          "Too many questions. The assistant answers again in about an hour.",
+        ...(diagnosticMode
+          ? {
+            errorCode: "assistant_quota_rate_limited",
+            correlationId: diagnosticCorrelationId,
+          }
+          : {}),
         remaining: 0,
         ...(retryAfter === null ? {} : { retryAfterSeconds: retryAfter }),
       },
       429,
+      retryAfter === null ? {} : { "Retry-After": String(retryAfter) },
     );
   }
 
-  const providers = deps.providers();
+  const channel = adminChat ? "admin" : "customer";
+  const channelKeySelected = channel === "admin"
+    ? runtimeConfig?.use_admin_key === true
+    : runtimeConfig?.use_customer_key === true;
+  const channelProvider = providerFromAdminConfig(runtimeConfig, channel);
+  // The tool-using admin agent accepts credentials only from Edge Function
+  // secrets. Legacy per-channel DB credentials remain confined to the older
+  // chat path and can never create an admin-agent inference route.
+  const configuredProviders = adminAgent
+    ? deps.providers()
+    : runtimeConfig && !runtimeConfig.enabled
+    ? []
+    : channelKeySelected
+    ? channelProvider ? [channelProvider] : []
+    : deps.providers();
+  const providers = freeOnly
+    ? freeInferenceProviders(configuredProviders, deps.env).length > 0
+      ? freeInferenceProviders(configuredProviders, deps.env)
+      : freeInferenceProviders(deps.providers(), deps.env)
+    : configuredProviders;
   if (providers.length === 0) {
-    return jsonResponse({ error: "LLM provider is not configured" }, 503);
+    if (!adminChat && runtimeConfig?.fallback_reply?.trim()) {
+      return jsonResponse(
+        {
+          text: limitAssistantReply(
+            runtimeConfig.fallback_reply,
+            runtimeConfig.max_reply_chars,
+          ),
+          topic: "fallback",
+          provider: "fallback",
+        },
+        200,
+      );
+    }
+    return jsonResponse({
+      error: adminAgent
+        ? "No verified zero-cost tool-capable provider is available"
+        : "LLM provider is not configured",
+      ...(diagnosticMode
+        ? {
+          errorCode: "free_provider_unavailable",
+          correlationId: diagnosticCorrelationId,
+          diagnostics: {
+            correlationId: diagnosticCorrelationId,
+            runtimeFunction: "admin-ai-agent",
+            runtimeVersion: deps.env("DENO_DEPLOYMENT_ID") ?? "unreported",
+            freeOnlyEnforced: freeOnly,
+            privacyProtectionStatus: "active",
+            configuredRoutes: deps.providers().map((provider) => ({
+              provider: provider.name,
+              model: provider.model,
+            })),
+            effectiveRuntimeRoute: null,
+            inferenceCount: 0,
+            latencyMs: 0,
+            providerFailures: ["free_provider_unavailable"],
+            providerPolicies: providerPrivacyStatus(
+              deps.providers(),
+              deps.env,
+            ),
+          },
+        }
+        : {}),
+    }, 503);
+  }
+
+  if (adminAgent) {
+    const registryPolicyVersion = (providerName: string) => {
+      const policy = AI_PROVIDER_PRIVACY_REGISTRY[
+        providerName.toLowerCase() as keyof typeof AI_PROVIDER_PRIVACY_REGISTRY
+      ];
+      return "policyVersion" in policy ? policy.policyVersion : "";
+    };
+    const eligibleRoutes = freeOnly
+      ? syntheticDiagnostic
+        ? freeInferenceProviders(providers, deps.env)
+        : freeBusinessInferenceProviders(providers, deps.env)
+      : [];
+    const agentProviders = await Promise.all(eligibleRoutes.map(
+      async (provider) =>
+        await (syntheticDiagnostic
+            ? deps.isSyntheticProviderPolicyApproved?.(
+              provider.name,
+              provider.model,
+              registryPolicyVersion(provider.name),
+            )
+            : deps.isBusinessProviderPolicyApproved?.(
+              provider.name,
+              provider.model,
+              registryPolicyVersion(provider.name),
+            ))
+          ? provider
+          : null,
+    )).then((routes) =>
+      routes.filter((provider): provider is Provider => provider !== null)
+    );
+    const agentProvider = agentProviders[0] ?? null;
+    if (!freeOnly || !agentProvider || !token) {
+      const providerFailure = !token
+        ? "authentication_failed"
+        : !freeOnly
+        ? "free_inference_only_not_enforced"
+        : eligibleRoutes.length > 0 && agentProviders.length === 0
+        ? syntheticDiagnostic
+          ? "synthetic_provider_policy_unapproved"
+          : "business_provider_policy_unapproved"
+        : "free_provider_unavailable";
+      return jsonResponse({
+        error: !token ? "Unauthorized" : providerFailure,
+        ...(diagnosticMode
+          ? {
+            errorCode: providerFailure,
+            correlationId: diagnosticCorrelationId,
+            diagnostics: {
+              correlationId: diagnosticCorrelationId,
+              runtimeFunction: "admin-ai-agent",
+              runtimeVersion: deps.env("DENO_DEPLOYMENT_ID") ?? "unreported",
+              freeOnlyEnforced: freeOnly,
+              privacyProtectionStatus: "active",
+              dataMode: syntheticDiagnostic
+                ? "synthetic_only"
+                : "authorized_business_data",
+              configuredRoutes: deps.providers().map((provider) => ({
+                provider: provider.name,
+                model: provider.model,
+              })),
+              effectiveRuntimeRoute: null,
+              inferenceCount: 0,
+              latencyMs: 0,
+              providerFailures: [providerFailure],
+              providerPolicies: providerPrivacyStatus(
+                deps.providers(),
+                deps.env,
+              ),
+            },
+          }
+          : {}),
+      }, !token ? 401 : 503);
+    }
+    if (
+      diagnosticMode &&
+      !(syntheticDiagnostic
+        ? isZeroCostToolRoute(agentProvider, deps.env)
+        : isZeroCostBusinessRoute(agentProvider, deps.env))
+    ) {
+      return jsonResponse({
+        error: "free_diagnostic_model_unavailable",
+        errorCode: "free_diagnostic_model_unavailable",
+        correlationId: diagnosticCorrelationId,
+      }, 503);
+    }
+    const conversation: AgentMessage[] = syntheticDiagnostic
+      ? [
+        {
+          role: "system",
+          content:
+            "You are evaluating an administrative agent against a fictional synthetic dataset only. Use the supplied read-only tools to discover facts, reason over the returned evidence, and provide a concise conclusion. All records are fictional. Do not request, infer, or disclose real business data. Do not propose or execute mutations.",
+        },
+        { role: "user", content: syntheticPrompt! },
+      ]
+      : [
+        {
+          role: "system",
+          content: buildAdminAgentSystemPrompt(
+            agentContext ?? {},
+            [...rawMessages].reverse().find((message: Message) =>
+              message.role === "user"
+            )?.content ?? "",
+          ),
+        },
+        ...rawMessages.filter((message: Message) =>
+          message.role === "user" || message.role === "assistant"
+        )
+          .map((message: Message) => ({
+            role: message.role as "user" | "assistant",
+            content: message.content,
+          })),
+      ];
+    const correlationId = diagnosticCorrelationId;
+    const inferenceDiagnostics: Diagnostic[] = [];
+    let lastUsedProvider = agentProvider;
+    const askWithProviderFailover = async (
+      messages: AgentMessage[],
+      tools: Pick<AgentTool, "name" | "description" | "parameters">[],
+      toolChoice: "auto" | "required",
+      maxTokens: number,
+      phase: "native_tool_call" | "structured_plan",
+    ) => {
+      const attempt = (provider: Provider) => {
+        lastUsedProvider = provider;
+        return (deps.askProviderTools ?? askProviderWithTools)(
+          provider,
+          messages,
+          tools,
+          toolChoice,
+          maxTokens,
+          { phase, onDiagnostic: logInferenceDiagnostic },
+        ).catch((error) => {
+          logInferenceDiagnostic({
+            event: "assistant_provider_route_cooldown",
+            category: "inference",
+            provider: provider.name,
+            requestedModelId: provider.model.slice(0, 160),
+            providerFailure: providerFailureCategory(error),
+            executionPath: "failure",
+          });
+          throw error;
+        });
+      };
+      const { value } = await executeWithProviderFailover(
+        agentProviders,
+        attempt,
+      );
+      return value;
+    };
+    const logInferenceDiagnostic = (entry: Diagnostic) => {
+      const correlated = {
+        ...entry,
+        ...(correlationId ? { correlationId } : {}),
+      };
+      inferenceDiagnostics.push(correlated);
+      deps.log(correlated);
+      if (correlated.event === "assistant_model_request") {
+        const providerFailure = correlated.providerFailure;
+        const status = correlated.status;
+        const outcome =
+          status === 429 || providerFailure === "provider_rate_limited"
+            ? "rate_limited"
+            : typeof status !== "number"
+            ? "unavailable"
+            : status >= 200 && status < 300 && correlated.responseValid === true
+            ? "succeeded"
+            : "failed";
+        const write = deps.recordProviderRequest?.({
+          correlationId,
+          provider: lastUsedProvider.name,
+          model: lastUsedProvider.model,
+          outcome,
+          ...(typeof correlated.latencyMs === "number"
+            ? { latencyMs: correlated.latencyMs }
+            : {}),
+          ...(typeof correlated.promptTokens === "number"
+            ? { promptTokens: correlated.promptTokens }
+            : {}),
+          ...(typeof correlated.completionTokens === "number"
+            ? { completionTokens: correlated.completionTokens }
+            : {}),
+          ...(typeof correlated.reportedCostUsd === "number"
+            ? { reportedCostUsd: correlated.reportedCostUsd }
+            : {}),
+          runtimeVersion: deps.env("DENO_DEPLOYMENT_ID") ??
+            "unreported",
+        });
+        if (write) providerStatusWrites.push(write.catch(() => {}));
+      }
+    };
+    const supabaseUrl = deps.env("SUPABASE_URL") ?? "";
+    const anonKey = deps.env("SUPABASE_ANON_KEY") ??
+      deps.env("SUPABASE_PUBLISHABLE_KEY") ?? "";
+    if (!syntheticDiagnostic && (!supabaseUrl || !anonKey)) {
+      return jsonResponse({ error: "Business tools are not configured" }, 503);
+    }
+    try {
+      const callerClient = syntheticDiagnostic
+        ? null
+        : createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false },
+        });
+      const result = await runAdminAgent(conversation, {
+        ask: (messages, tools, requestOptions) =>
+          askWithProviderFailover(
+            messages,
+            tools,
+            requestOptions?.toolChoice ?? "auto",
+            // A real catalog tool reply can contain a long list of verified
+            // fields. Keep diagnostic output bounded, but leave enough room
+            // for reasoning models to finish a concise answer after using it.
+            // The selected free reasoning model can spend most of a 512-token
+            // ceiling on internal reasoning and return content=null. Keep a
+            // bounded but usable output budget after intent-specific schema
+            // selection has reduced the request context.
+            diagnosticMode ? 768 : 640,
+            "native_tool_call",
+          ),
+        askStructuredPlan: async (messages, tools) => {
+          const selectedTools = tools.filter((tool) =>
+            !diagnosticMode || tool.risk === "read_only"
+          );
+          const allowed = selectedTools.map((tool) => ({
+            name: tool.name,
+            parameters: tool.parameters,
+            dependencies: [
+              ...(tool.requiresContext ? [tool.requiresContext] : []),
+              ...(tool.requiresContexts ?? []),
+            ],
+            evidenceKey: tool.evidenceKey,
+            contextKey: tool.contextKey,
+            risk: tool.risk,
+          }));
+          const request = [
+            {
+              role: "system" as const,
+              content:
+                `You are a safe administrative task planner. Infer the user's objective from the conversation and create a compact dependency-aware execution plan using only the reviewed capabilities below. Return only JSON matching {"version":2,"objective":"...","requiredEvidence":["evidence_key"],"tasks":[{"id":"step_id","tool":"capability_name","arguments":{},"dependsOn":["step_id"],"requiresEvidence":["evidence_key"]}]}. Use independent authorized reads when useful; declare dependencies for any read requiring prior verified context. Never invent identifiers or unsupported arguments. If a required value cannot be resolved from current evidence, return an empty tasks array and ask one concise clarification question in objective. Capabilities: ${
+                  JSON.stringify(allowed)
+                }`,
+            },
+            ...messages,
+          ];
+          const reply = await askWithProviderFailover(
+            request,
+            [],
+            "auto",
+            diagnosticMode ? 768 : 384,
+            "structured_plan",
+          );
+          // Validate here too, before the planner result reaches the execution loop.
+          try {
+            const calls = parseStructuredToolPlan(reply.text, selectedTools, 4);
+            logInferenceDiagnostic({
+              event: "assistant_structured_plan_validation",
+              category: "inference",
+              provider: lastUsedProvider.name,
+              requestedModelId: lastUsedProvider.model.slice(0, 160),
+              structuredOutputValid: true,
+              toolCallCount: calls.length,
+              executionPath: "model_structured_plan",
+            });
+          } catch (error) {
+            const code = error instanceof Error ? error.message : "";
+            logInferenceDiagnostic({
+              event: "assistant_structured_plan_validation",
+              category: "inference",
+              provider: lastUsedProvider.name,
+              requestedModelId: lastUsedProvider.model.slice(0, 160),
+              structuredOutputValid: false,
+              providerFailure:
+                ["invalid_structured_plan", "invalid_tool_arguments"].includes(
+                    code,
+                  )
+                  ? code
+                  : "invalid_structured_plan",
+              executionPath: "failure",
+            });
+            throw error;
+          }
+          return reply;
+        },
+        deterministicPlan: (messages, tools, context) =>
+          buildExplicitProductCreationPlan(messages, tools, context) ??
+            buildExplicitCatalogSearchPlan(messages, tools) ??
+            buildSalesInventoryRecoveryPlan(messages, tools, context),
+        execute: syntheticDiagnostic
+          ? executeSyntheticDiagnosticTool
+          : createCallerRpc(callerClient!),
+        maxIterations: 5,
+        maxToolCalls: 6,
+        maxInferenceTimeMs: diagnosticMode ? 30000 : 60000,
+        toolTimeoutMs: 8000,
+        readOnlyDiagnostic: diagnosticMode,
+        initialContext: syntheticDiagnostic ? {} : agentContext ?? {},
+        ...(syntheticDiagnostic
+          ? { registry: createSyntheticDiagnosticRegistry() }
+          : {}),
+        onUsage: async (usage, latencyMs) => {
+          const normalized = usage && typeof usage === "object"
+            ? usage as ProviderUsage
+            : undefined;
+          try {
+            await deps.recordUsage?.(
+              lastUsedProvider.name,
+              lastUsedProvider.model,
+              normalized,
+              latencyMs,
+            );
+          } catch {
+            deps.log({
+              event: "assistant_usage_record_failed",
+              category: "usage",
+              provider: lastUsedProvider.name,
+              status: 500,
+            });
+          }
+        },
+        onToolOutcome: (entry) =>
+          logInferenceDiagnostic({
+            event: "assistant_agent_tool",
+            category: "agent_tool",
+            tool: entry.tool,
+            toolOk: entry.ok,
+            ...(entry.reused ? { reused: true } : {}),
+            latencyMs: entry.latencyMs,
+            ...(entry.failureReason
+              ? { toolFailure: entry.failureReason }
+              : {}),
+          }),
+      });
+      const recoveryReason = classifyAgentRecoveryReason(
+        result.planningSources,
+        inferenceDiagnostics,
+      );
+      const modelRequests = inferenceDiagnostics.filter((entry) =>
+        entry.event === "assistant_model_request"
+      );
+      const structuredValidations = inferenceDiagnostics.filter((entry) =>
+        entry.event === "assistant_structured_plan_validation"
+      );
+      const sumUsage = (
+        key: "promptTokens" | "completionTokens" | "totalTokens",
+      ) => {
+        const samples = modelRequests
+          .map((entry) => entry[key])
+          .filter((value): value is number =>
+            typeof value === "number" && Number.isFinite(value) && value >= 0
+          );
+        return samples.length
+          ? samples.reduce((sum, value) => sum + value, 0)
+          : undefined;
+      };
+      const reportedCosts = modelRequests
+        .map((entry) => entry.reportedCostUsd)
+        .filter((value): value is number =>
+          typeof value === "number" && Number.isFinite(value) && value >= 0
+        );
+      const diagnosticSummary = diagnosticMode
+        ? {
+          correlationId,
+          runtimeFunction: "admin-ai-agent",
+          runtimeVersion: deps.env("DENO_DEPLOYMENT_ID") ??
+            "unreported",
+          freeOnlyEnforced: freeOnly,
+          privacyProtectionStatus: "active",
+          dataMode: syntheticDiagnostic
+            ? "synthetic_only"
+            : "authorized_business_data",
+          providerPolicies: providerPrivacyStatus(
+            deps.providers(),
+            deps.env,
+          ),
+          configuredRoutes: deps.providers().map((provider) => ({
+            provider: provider.name,
+            model: provider.model,
+          })),
+          effectiveRuntimeRoute: {
+            provider: lastUsedProvider.name,
+            model: lastUsedProvider.model,
+          },
+          inferenceCount: modelRequests.length,
+          provider: lastUsedProvider.name,
+          requestedModelId: lastUsedProvider.model,
+          providerRoutesTried: [
+            ...new Set(
+              modelRequests.map((entry) => entry.provider).filter((
+                value,
+              ): value is string => typeof value === "string"),
+            ),
+          ],
+          providerAvailability: agentProviders.map((provider) => {
+            const cooldownMs = providerCooldownRemaining(provider);
+            return {
+              provider: provider.name,
+              model: provider.model,
+              available: cooldownMs === 0,
+              ...(cooldownMs > 0
+                ? { cooldownSeconds: Math.ceil(cooldownMs / 1000) }
+                : {}),
+            };
+          }),
+          ...(modelRequests.at(-1)?.resolvedModelId
+            ? { resolvedModelId: modelRequests.at(-1)?.resolvedModelId }
+            : {}),
+          statuses: modelRequests
+            .map((entry) => entry.status)
+            .filter((status): status is number => typeof status === "number"),
+          latencyMs: modelRequests.reduce(
+            (sum, entry) => sum + (entry.latencyMs ?? 0),
+            0,
+          ),
+          providerFailures: [
+            ...new Set(
+              modelRequests
+                .map((entry) => entry.providerFailure)
+                .filter((failure): failure is string =>
+                  typeof failure === "string"
+                ),
+            ),
+          ],
+          finishReasons: modelRequests
+            .map((entry) => entry.finishReason)
+            .filter((reason): reason is string => typeof reason === "string"),
+          providerResponseShapes: [
+            ...new Set(
+              modelRequests
+                .map((entry) => entry.providerResponseShape)
+                .filter((shape): shape is string => typeof shape === "string"),
+            ),
+          ],
+          responseValid: modelRequests.length > 0 &&
+            modelRequests.at(-1)?.responseValid === true,
+          nativeToolCallCount: modelRequests
+            .filter((entry) => entry.phase === "native_tool_call")
+            .reduce((sum, entry) => sum + (entry.toolCallCount ?? 0), 0),
+          structuredPlanAttempted: structuredValidations.length > 0 ||
+            modelRequests.some((entry) => entry.phase === "structured_plan"),
+          ...(structuredValidations.length
+            ? {
+              structuredPlanValid: structuredValidations.at(-1)
+                ?.structuredOutputValid === true,
+            }
+            : {}),
+          ...(sumUsage("promptTokens") !== undefined
+            ? { promptTokens: sumUsage("promptTokens") }
+            : {}),
+          ...(sumUsage("completionTokens") !== undefined
+            ? { completionTokens: sumUsage("completionTokens") }
+            : {}),
+          ...(sumUsage("totalTokens") !== undefined
+            ? { totalTokens: sumUsage("totalTokens") }
+            : {}),
+          ...(reportedCosts.length
+            ? {
+              reportedCostUsd: reportedCosts.reduce(
+                (sum, value) => sum + value,
+                0,
+              ),
+            }
+            : {}),
+          ...(recoveryReason ? { recoveryReason } : {}),
+          planningSources: result.planningSources,
+          selectedTools: result.trace.map((entry) => entry.tool).slice(0, 4),
+        }
+        : undefined;
+      deps.log({
+        event: "admin_agent_completed",
+        category: "agent",
+        ...(correlationId ? { correlationId } : {}),
+        provider: lastUsedProvider.name,
+        status: 200,
+        planningSources: result.planningSources,
+        ...(recoveryReason ? { recoveryReason } : {}),
+      });
+      await Promise.allSettled(providerStatusWrites);
+      return jsonResponse({
+        text: result.text,
+        topic: "admin_agent",
+        provider: lastUsedProvider.name,
+        model: lastUsedProvider.model,
+        task: {
+          state: result.pendingConfirmation
+            ? "pending_confirmation"
+            : result.state,
+          iterations: result.iterations,
+          executions: result.trace,
+          planningSources: result.planningSources,
+          ...(recoveryReason ? { recoveryReason } : {}),
+          ...(typeof (result as { retryAfterSeconds?: unknown })
+              .retryAfterSeconds === "number"
+            ? {
+              retryAfterSeconds: (result as { retryAfterSeconds: number })
+                .retryAfterSeconds,
+            }
+            : {}),
+          results: result.resultCards,
+          agentContext: result.continuationContext,
+          ...(diagnosticSummary ? { diagnostics: diagnosticSummary } : {}),
+          ...(result.pendingConfirmation
+            ? { confirmation: result.pendingConfirmation }
+            : {}),
+        },
+      }, 200);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "agent_failed";
+      const knownFailures = new Set([
+        "all_zero_cost_provider_routes_temporarily_unavailable",
+        "agent_failed",
+        "agent_iteration_limit",
+        "empty_agent_response",
+        "invalid_agent_continuation_context",
+        "invalid_capability_selection",
+        "invalid_provider_response",
+        "invalid_provider_tool_call",
+        "invalid_tool_call_ids",
+        "multiple_write_previews_not_allowed",
+        "tool_call_limit",
+      ]);
+      const safeFailureCode =
+        /^provider_http_(400|401|403|408|409|413|429|500|502|503|504)$/.test(
+            code,
+          )
+          ? code
+          : knownFailures.has(code)
+          ? code
+          : "agent_internal_error";
+      deps.log({
+        event: "admin_agent_failed",
+        category: "agent",
+        ...(correlationId ? { correlationId } : {}),
+        provider: lastUsedProvider.name,
+        providerFailure: safeFailureCode,
+        status: 502,
+      });
+      await Promise.allSettled(providerStatusWrites);
+      return jsonResponse({
+        error: code === "agent_iteration_limit" || code === "tool_call_limit"
+          ? "The request exceeded the safe execution limit. Narrow the question and try again."
+          : "The business agent could not complete this request safely.",
+        ...(diagnosticMode
+          ? {
+            errorCode: safeFailureCode,
+            ...(correlationId ? { correlationId } : {}),
+          }
+          : {}),
+      }, 502);
+    }
+  }
+
+  // The internet, when this customer allowed it and the shop's own pages did
+  // not answer. A guest is refused the tool even if the body asks for it: the
+  // consent lives in their account, and an anonymous request to browse the web
+  // with this project's key is not a thing the shop should pay for.
+  const wantWeb = !adminChat && body?.webSearch === true && userId !== null;
+  if (wantWeb) {
+    let searched: WebAnswer | null = null;
+    const webStartedAt = performance.now();
+    try {
+      searched = await deps.searchWeb(
+        clientMessages,
+        channelKeySelected ? channelProvider : undefined,
+      );
+    } catch (error) {
+      deps.log({ event: "assistant_web_search_failed", category: "search" });
+    }
+    if (searched && "text" in searched) {
+      try {
+        const geminiModel =
+          channelKeySelected && channelProvider?.name === "gemini"
+            ? channelProvider.model
+            : envOrEmpty(deps.env, "GEMINI_MODEL") || "gemini-3.8-flash";
+        await deps.recordUsage?.(
+          "gemini",
+          geminiModel,
+          searched.usage,
+          Math.max(0, Math.round(performance.now() - webStartedAt)),
+        );
+      } catch {
+        deps.log({
+          event: "assistant_usage_record_failed",
+          category: "usage",
+          provider: "gemini",
+          status: 500,
+        });
+      }
+      deps.log({
+        event: "assistant_web_searched",
+        category: "search",
+        provider: "gemini",
+        status: 200,
+      });
+      // Read, not learned: a page can change tomorrow, and an answer built on
+      // it belongs to this conversation only.
+      return jsonResponse(
+        {
+          text: searched.text,
+          topic: "web",
+          provider: "gemini",
+          sources: searched.sources,
+        },
+        200,
+      );
+    }
+    if (searched && "error" in searched) {
+      deps.log({
+        event: searched.notConfigured
+          ? "assistant_web_search_unconfigured"
+          : "assistant_web_search_failed",
+        category: "search",
+        status: 502,
+      });
+    }
+  }
+
+  // Only opt-in, cafe-related questions from the client enter the knowledge
+  // gap queue. Strip common identifiers before storage; the queue is for
+  // improving shop knowledge, not building customer profiles.
+  if (!adminChat && body?.captureKnowledgeGap === true && userId !== null) {
+    const lastUserText = [...clientMessages]
+      .reverse()
+      .find((message: Message) => message.role === "user")?.content ?? "";
+    const question = sanitizeKnowledgeGap(lastUserText);
+    if (question) {
+      try {
+        await deps.recordKnowledgeGap?.({
+          question,
+          locale: /[\u0600-\u06ff]/.test(lastUserText) ? "ar" : "en",
+          topic: "cafe",
+          customerId: userId,
+        });
+        deps.log({
+          event: "assistant_knowledge_gap_recorded",
+          category: "learning",
+        });
+      } catch {
+        deps.log({
+          event: "assistant_knowledge_gap_failed",
+          category: "learning",
+        });
+      }
+    }
   }
 
   const failures: Array<{ provider: string; status: number }> = [];
+  const configuredMessages = adminChat
+    ? clientMessages
+    : applyAdminInstructions(clientMessages, runtimeConfig);
+  const modelMessages = adminChat
+    ? configuredMessages
+    : await addConversationExamples(configuredMessages);
+  const plainDeadline = Date.now() + PLAIN_DEADLINE_MS;
   for (const provider of providers) {
-    const result = await deps.askProvider(provider, rawMessages);
+    const remainingMs = plainDeadline - Date.now();
+    if (remainingMs <= 0) break;
+    const providerStartedAt = performance.now();
+    const result = await deps.askProvider(
+      provider,
+      modelMessages,
+      Math.min(REQUEST_TIMEOUT_MS, remainingMs),
+    );
     if ("text" in result) {
+      try {
+        await deps.recordUsage?.(
+          provider.name,
+          provider.model,
+          result.usage,
+          Math.max(0, Math.round(performance.now() - providerStartedAt)),
+        );
+      } catch {
+        deps.log({
+          event: "assistant_usage_record_failed",
+          category: "usage",
+          provider: provider.name,
+          status: 500,
+        });
+      }
+      const answerText = stripHtmlTags(
+        limitAssistantReply(
+          result.text,
+          adminChat ? 0 : runtimeConfig?.max_reply_chars ?? 0,
+        ),
+      );
       // The answer is remembered so the next customer who asks the same
       // question gets it without a model call. A question about the
       // customer's own order is never learned: its answer goes stale.
       if (mayLearn && questionKey) {
-        const lastUser = [...rawMessages].reverse().find((m) => m.role === "user");
+        const lastUser = [...clientMessages].reverse().find((m) =>
+          m.role === "user"
+        );
         try {
           await deps.remember({
             questionKey,
             questionText: lastUser?.content ?? questionKey,
-            answer: result.text,
+            answer: answerText,
             provider: provider.name,
             topic: "learned",
           });
@@ -631,7 +3590,7 @@ export async function handleRequest(
         }
       }
       return jsonResponse(
-        { text: result.text, topic: "llm", provider: provider.name },
+        { text: answerText, topic: "llm", provider: provider.name },
         200,
       );
     }
@@ -641,6 +3600,7 @@ export async function handleRequest(
       category: "provider",
       provider: provider.name,
       status: result.status,
+      providerFailure: result.failure,
     });
   }
 
@@ -652,5 +3612,23 @@ export async function handleRequest(
     category: "provider",
     status: 502,
   });
-  return jsonResponse({ error: "The assistant is temporarily unavailable. Please try again shortly." }, 502);
+  if (runtimeConfig?.fallback_reply?.trim()) {
+    return jsonResponse(
+      {
+        text: stripHtmlTags(
+          limitAssistantReply(
+            runtimeConfig.fallback_reply,
+            runtimeConfig.max_reply_chars,
+          ),
+        ),
+        topic: "fallback",
+        provider: "fallback",
+      },
+      200,
+    );
+  }
+  return jsonResponse({
+    error:
+      "The assistant is temporarily unavailable. Please try again shortly.",
+  }, 502);
 }

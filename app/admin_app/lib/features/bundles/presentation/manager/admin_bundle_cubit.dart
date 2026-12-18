@@ -52,10 +52,13 @@ class AdminBundleCubit extends Cubit<AdminBundleState> {
   final CatalogData _productRepository;
 
   Future<void> load() async {
+    if (isClosed) return;
     emit(state.copyWith(status: AdminBundleStatus.loading, clearError: true));
     try {
       final bundles = await _loadBundles();
+      if (isClosed) return;
       final snapshot = await _productRepository.loadCatalog();
+      if (isClosed) return;
       emit(
         state.copyWith(
           status: AdminBundleStatus.ready,
@@ -66,6 +69,7 @@ class AdminBundleCubit extends Cubit<AdminBundleState> {
         ),
       );
     } catch (error) {
+      if (isClosed) return;
       emit(
         state.copyWith(
           status: AdminBundleStatus.failure,
@@ -76,7 +80,9 @@ class AdminBundleCubit extends Cubit<AdminBundleState> {
   }
 
   Future<AdminBundle> createBundle(AdminBundle bundle) async {
+    if (isClosed) return bundle;
     final created = await _createBundle(bundle);
+    if (isClosed) return created;
     emit(
       state.copyWith(
         bundles: <AdminBundle>[...state.bundles, created],
@@ -87,7 +93,9 @@ class AdminBundleCubit extends Cubit<AdminBundleState> {
   }
 
   Future<void> updateBundle(AdminBundle bundle) async {
+    if (isClosed) return;
     final updated = await _updateBundle(bundle);
+    if (isClosed) return;
     emit(
       state.copyWith(
         bundles: state.bundles
@@ -99,7 +107,9 @@ class AdminBundleCubit extends Cubit<AdminBundleState> {
   }
 
   Future<void> deleteBundle(String bundleId) async {
+    if (isClosed) return;
     await _deleteBundle(bundleId);
+    if (isClosed) return;
     emit(
       state.copyWith(
         bundles: state.bundles
@@ -113,6 +123,7 @@ class AdminBundleCubit extends Cubit<AdminBundleState> {
 
   /// Picks the bundle for a bulk action, or drops it from the selection.
   void toggleSelection(String bundleId) {
+    if (isClosed) return;
     final selected = <String>{...state.selectedIds};
     if (!selected.remove(bundleId)) selected.add(bundleId);
     emit(state.copyWith(selectedIds: selected));
@@ -120,17 +131,20 @@ class AdminBundleCubit extends Cubit<AdminBundleState> {
 
   /// Drops every bundle from the selection.
   void clearSelection() {
+    if (isClosed) return;
     emit(state.copyWith(selectedIds: const <String>{}));
   }
 
   /// Selects every bundle whose id is in [ids], keeping the current picks.
   void selectMany(Iterable<String> ids) {
+    if (isClosed) return;
     emit(state.copyWith(selectedIds: <String>{...state.selectedIds, ...ids}));
   }
 
   /// Deletes the selected bundles one by one, keeping the failed ones
   /// selected so the admin can retry without repeating the successful ones.
   Future<({int deleted, int failed})> deleteSelected() async {
+    if (isClosed) return (deleted: 0, failed: 0);
     if (state.isDeletingSelected || state.selectedIds.isEmpty) {
       return (deleted: 0, failed: 0);
     }
@@ -141,6 +155,7 @@ class AdminBundleCubit extends Cubit<AdminBundleState> {
     emit(state.copyWith(isDeletingSelected: true, clearError: true));
 
     for (final bundleId in requested) {
+      if (isClosed) return (deleted: deleted.length, failed: failures);
       try {
         await _deleteBundle(bundleId);
         deleted.add(bundleId);
@@ -164,8 +179,10 @@ class AdminBundleCubit extends Cubit<AdminBundleState> {
   }
 
   Future<void> toggleActive(AdminBundle bundle) async {
+    if (isClosed) return;
     final next = !bundle.isActive;
     await _setBundleActive(bundle.id, next);
+    if (isClosed) return;
     emit(
       state.copyWith(
         bundles: state.bundles
@@ -177,7 +194,9 @@ class AdminBundleCubit extends Cubit<AdminBundleState> {
   }
 
   Future<String?> updateBundleImage(String bundleId, String? imageUrl) async {
+    if (isClosed) return null;
     await _updateBundleImage(bundleId, imageUrl);
+    if (isClosed) return imageUrl;
     emit(
       state.copyWith(
         bundles: state.bundles
@@ -202,17 +221,19 @@ class AdminBundleCubit extends Cubit<AdminBundleState> {
     required String fileName,
     required String contentType,
   }) async {
+    if (isClosed) return '';
     final url = await _uploadBundleImage(
       bundleId: bundleId,
       bytes: bytes,
       fileName: fileName,
       contentType: contentType,
     );
-    await updateBundleImage(bundleId, url);
+    if (!isClosed) await updateBundleImage(bundleId, url);
     return url;
   }
 
   Future<void> deleteBundleImageFile(String? imageUrl) async {
+    if (isClosed) return;
     await _deleteBundleImageFile(imageUrl);
   }
 }

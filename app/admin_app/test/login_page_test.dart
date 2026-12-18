@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -68,6 +68,14 @@ class _FakeAuthRepository implements AuthRepository {
     required String token,
     required String email,
     required String password,
+  }) async => InvitationAcceptOutcome.unknown;
+
+  @override
+  Future<InvitationAcceptOutcome> confirmEmailAndAccept({
+    required String token,
+    required String email,
+    required String password,
+    required String confirmationCode,
   }) async => InvitationAcceptOutcome.unknown;
 }
 

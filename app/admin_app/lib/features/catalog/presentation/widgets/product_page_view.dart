@@ -1,15 +1,139 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/models/admin_category.dart';
+import 'package:admin_app/core/models/admin_product.dart';
+import 'package:admin_app/core/navigation/admin_product_options_host.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/features/catalog/presentation/manager/admin_product_cubit.dart';
 import 'package:admin_app/features/catalog/presentation/manager/admin_product_excel_controller.dart';
 import 'package:admin_app/features/catalog/presentation/manager/admin_product_state.dart';
-import 'package:admin_app/features/catalog/presentation/pages/product_page_body.dart';
 import 'package:admin_app/features/catalog/presentation/widgets/product_excel_actions.dart';
 import 'package:admin_app/features/catalog/presentation/widgets/product_page_actions.dart';
 import 'package:admin_app/features/catalog/presentation/widgets/product_page_footer.dart';
+import 'package:admin_app/features/catalog/presentation/widgets/product_page_header.dart';
+import 'package:admin_app/features/catalog/presentation/widgets/product_records.dart';
+import 'package:admin_app/shared/widgets/admin_page_frame.dart';
+
+/// The products grid, its header and the messages of the cubit.
+class ProductPageBody extends StatelessWidget {
+  const ProductPageBody({
+    super.key,
+    required this.products,
+    this.onAdd,
+    this.total,
+    this.categories = const <AdminCategory>[],
+    this.onPickFile,
+    this.onDownloadSample,
+    this.onExport,
+    this.onToggleFeatured,
+    this.onDelete,
+    this.onSave,
+    this.onOpenImages,
+    this.onOpenOptions,
+    this.onSelect,
+    this.selectedIds = const <String>{},
+    this.onSelectAll,
+    this.onClearSelection,
+    this.onDeleteSelected,
+    this.isSelectingAll = false,
+    this.isDeletingSelected = false,
+    this.onCreateCategory,
+    this.savingProductId,
+    this.importProgress,
+    this.exportProgress,
+    this.footer,
+  });
+
+  final List<AdminProduct> products;
+  final VoidCallback? onAdd;
+  final int? total;
+  final List<AdminCategory> categories;
+  final VoidCallback? onPickFile;
+  final VoidCallback? onDownloadSample;
+  final VoidCallback? onExport;
+  final ValueChanged<AdminProduct>? onToggleFeatured;
+  final ValueChanged<AdminProduct>? onDelete;
+  final ValueChanged<AdminProduct>? onSave;
+  final ValueChanged<AdminProduct>? onOpenImages;
+  final ValueChanged<AdminProduct>? onOpenOptions;
+  final ValueChanged<AdminProduct>? onSelect;
+  final Set<String> selectedIds;
+  final VoidCallback? onSelectAll;
+  final VoidCallback? onClearSelection;
+  final VoidCallback? onDeleteSelected;
+  final bool isSelectingAll;
+  final bool isDeletingSelected;
+  final Future<AdminCategory?> Function(
+    String nameAr,
+    String nameEn, [
+    String? descriptionAr,
+    String? descriptionEn,
+  ])?
+  onCreateCategory;
+  final String? savingProductId;
+  final double? importProgress;
+  final double? exportProgress;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final header = ProductPageHeader(
+      count: total ?? products.length,
+      selectedCount: selectedIds.length,
+      isSelectingAll: isSelectingAll,
+      isDeletingSelected: isDeletingSelected,
+      onSelectAll: onSelectAll,
+      onClearSelection: onClearSelection,
+      onDeleteSelected: onDeleteSelected,
+      onAdd: onAdd,
+      onPickFile: onPickFile,
+      onDownloadSample: onDownloadSample,
+      onExport: onExport,
+      importProgress: importProgress,
+      exportProgress: exportProgress,
+    );
+    return AdminPageFrame(
+      child: products.isEmpty
+          // بلا منتجات لا شيء يُمرَّر: الرأس يبقى أعلى الصفحة والفراغ يأخذ
+          // ما بقي من ارتفاعها ويتمركز وسطه، بدل أن يجلس تحت الرأس مباشرة
+          // ويترك أسفل الشاشة مساحة فارغة يوهم أنها جزء من الصفحة.
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                const SizedBox(height: AppSpacing.lg),
+                Expanded(child: footer ?? const SizedBox.shrink()),
+              ],
+            )
+          : SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  const SizedBox(height: AppSpacing.lg),
+                  ProductRecords(
+                    products: products,
+                    categories: categories,
+                    savingProductId: savingProductId,
+                    onCreateCategory: onCreateCategory,
+                    onToggleFeatured: onToggleFeatured,
+                    onDelete: onDelete,
+                    onSave: onSave,
+                    onOpenImages: onOpenImages,
+                    onOpenOptions: onOpenOptions,
+                    onSelect: onSelect,
+                    selectedIds: selectedIds,
+                    footer: footer,
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
 
 /// The products grid, its header and the messages of the cubit.
 ///
@@ -40,6 +164,9 @@ class ProductPageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // حوار الأحجام ملك فيتشر المجموعات، فلا تفتحه الشاشة بنفسها: القشرة
+    // تعير يدها، ومن لا قشرة فوقه لا يعرض العنصر.
+    final openOptions = AdminProductOptionsHost.maybeOf(context);
     return BlocProvider<AdminProductCubit>.value(
       value: cubit,
       child: BlocConsumer<AdminProductCubit, AdminProductState>(
@@ -85,6 +212,7 @@ class ProductPageView extends StatelessWidget {
                       product: product,
                     )
                   : null,
+              onOpenOptions: canManage ? openOptions : null,
               onSelect: canManage
                   ? (product) => cubit.toggleSelection(product.id)
                   : null,

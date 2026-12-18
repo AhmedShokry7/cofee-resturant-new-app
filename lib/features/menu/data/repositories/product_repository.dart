@@ -10,6 +10,20 @@ import 'package:new_coffee/features/menu/data/model/product_model.dart';
 /// only on this, so the data source can be swapped without touching a widget.
 /// Two implementations ship: one that reads the database, one that reads the
 /// old Dart constants so the app stays runnable when Supabase is not configured.
+/// How many rows a catalogue read returns when the caller does not say.
+///
+/// The interface and each implementation used to repeat these numbers, so a
+/// default could drift between the database reader and a test double without
+/// anything noticing.
+abstract final class CatalogLimits {
+  static const int products = 100;
+  static const int search = 20;
+  static const int featured = 10;
+  static const int bestSellers = 10;
+  static const int banners = 20;
+  static const int bundles = 20;
+}
+
 abstract class ProductRepository {
   /// The catalogue for a branch, with branch pricing already applied.
   ///
@@ -18,7 +32,7 @@ abstract class ProductRepository {
   Future<List<ProductModel>> getProducts({
     String? branchId,
     String? categoryId,
-    int limit = 100,
+    int limit = CatalogLimits.products,
     int offset = 0,
   });
 
@@ -47,24 +61,33 @@ abstract class ProductRepository {
     String query, {
     String? branchId,
     String? categoryId,
+    double? minPrice,
+    double? maxPrice,
     String sort = 'relevance',
-    int limit = 20,
+    int limit = CatalogLimits.search,
     int offset = 0,
   });
 
   /// Manual is_featured first, then best sellers. Each row carries a `source`
   /// so the UI can explain why a product is shown.
-  Future<List<FeaturedProduct>> getFeatured({String? branchId, int limit = 10});
+  Future<List<FeaturedProduct>> getFeatured({
+    String? branchId,
+    int limit = CatalogLimits.featured,
+  });
 
   /// Ranked from completed orders inside a period. Returns an empty list while
   /// there is no sales history, which is a valid answer rather than an error.
   Future<List<BestSeller>> getBestSellers({
     String? branchId,
     Duration period = const Duration(days: 30),
-    int limit = 10,
+    int limit = CatalogLimits.bestSellers,
   });
 
   /// Branch-specific price for one product, resolved on the server.
+  ///
+  /// Null when the server has no price to give - the product was deleted, or the
+  /// branch does not carry it. Callers keep their local estimate in that case;
+  /// a missing product is a normal state, not an exception.
   Future<ResolvedPrice?> resolvePrice(
     String productId, {
     String? branchId,
@@ -73,12 +96,17 @@ abstract class ProductRepository {
 
   /// Published home banners, already inside their display window.
   ///
-  /// The window filter runs on the server so an expired banner never reaches
-  /// the client at all.
-  Future<List<BannerModel>> getBanners({int limit = 20});
+  /// The window is applied by the reader, never by the caller, so an expired or
+  /// not-yet-started banner never reaches a screen. The database reader filters
+  /// it in Dart rather than in a PostgREST `or` date expression, which is
+  /// version-sensitive and would empty the section on a 400.
+  Future<List<BannerModel>> getBanners({int limit = CatalogLimits.banners});
 
   /// Active bundles with their components and quantities resolved.
-  Future<List<BundleModel>> getBundles({String? branchId, int limit = 20});
+  Future<List<BundleModel>> getBundles({
+    String? branchId,
+    int limit = CatalogLimits.bundles,
+  });
 
   /// One bundle by id, with components resolved. Null when not found.
   Future<BundleModel?> getBundleById(String id);
@@ -319,7 +347,6 @@ class ResolvedPrice {
     required this.isAvailable,
     this.unavailableReason,
     this.regularPrice,
-    this.discountPercentage = 0,
   });
 
   final double unitPrice;
@@ -327,18 +354,15 @@ class ResolvedPrice {
   /// The price before the discount, when one applies.
   final double? regularPrice;
 
-  /// The discount the server applied, in percent. Zero when there is none.
-  final double discountPercentage;
-
   final String currencyCode;
   final bool isAvailable;
   final String? unavailableReason;
 
-  /// Whether a discount really applies to this price.
-  bool get hasDiscount =>
-      discountPercentage > 0 &&
-      regularPrice != null &&
-      regularPrice! > unitPrice;
+  /// Whether the customer is being charged less than the price before the
+  /// discount. The two numbers are the whole answer - the screen that shows
+  /// them asks nothing else, so a discount the server priced but did not
+  /// report a rate for still shows both prices.
+  bool get hasDiscount => regularPrice != null && regularPrice! > unitPrice;
 }
 
 /// Category reads, kept separate so a category listing never has to pull the

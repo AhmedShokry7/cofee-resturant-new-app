@@ -23,6 +23,7 @@ class NotificationPreferences {
     this.promo = true,
     this.loyalty = true,
     this.system = true,
+    this.chosen = false,
   });
 
   final bool pushEnabled;
@@ -32,6 +33,14 @@ class NotificationPreferences {
   final bool loyalty;
   final bool system;
 
+  /// Whether the customer has ever chosen, as the server records it.
+  ///
+  /// Newer server responses provide `push_choice_set`, which distinguishes a
+  /// push decision from email/category preference changes. Older local
+  /// schemas omit it; for those responses, a stored `updated_at` remains the
+  /// best available legacy signal.
+  final bool chosen;
+
   factory NotificationPreferences.fromJson(Map<String, dynamic> json) =>
       NotificationPreferences(
         pushEnabled: Db.asBool(json['push_enabled']),
@@ -40,6 +49,9 @@ class NotificationPreferences {
         promo: Db.asBool(json['promo'], fallback: true),
         loyalty: Db.asBool(json['loyalty'], fallback: true),
         system: Db.asBool(json['system'], fallback: true),
+        chosen: json['push_choice_set'] is bool
+            ? json['push_choice_set'] as bool
+            : Db.textOrNull(json['updated_at']) != null,
       );
 
   NotificationPreferences copyWith({
@@ -49,6 +61,7 @@ class NotificationPreferences {
     bool? promo,
     bool? loyalty,
     bool? system,
+    bool? chosen,
   }) => NotificationPreferences(
     pushEnabled: pushEnabled ?? this.pushEnabled,
     emailEnabled: emailEnabled ?? this.emailEnabled,
@@ -56,6 +69,7 @@ class NotificationPreferences {
     promo: promo ?? this.promo,
     loyalty: loyalty ?? this.loyalty,
     system: system ?? this.system,
+    chosen: chosen ?? this.chosen,
   );
 
   bool valueOf(NotificationPreferenceKey key) => switch (key) {
@@ -73,7 +87,8 @@ class NotificationPreferences {
       other.orderStatus == orderStatus &&
       other.promo == promo &&
       other.loyalty == loyalty &&
-      other.system == system;
+      other.system == system &&
+      other.chosen == chosen;
 
   @override
   int get hashCode => Object.hash(
@@ -83,6 +98,7 @@ class NotificationPreferences {
     promo,
     loyalty,
     system,
+    chosen,
   );
 }
 

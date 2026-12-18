@@ -48,12 +48,16 @@ select identity.provision_staff(
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
 );
 
+-- Inspect the RPC postcondition as the fixture owner. authenticated is not
+-- meant to query identity.staff_members directly.
+reset role;
 do $$
 begin
   if not exists (select 1 from identity.staff_members where user_id = '22222222-2222-4222-8222-222222222222'::uuid and status = 'invited') then
     raise exception 'FAIL: provisioned staff not created';
   end if;
 end $$;
+set local role authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 2. Manager cannot provision an owner

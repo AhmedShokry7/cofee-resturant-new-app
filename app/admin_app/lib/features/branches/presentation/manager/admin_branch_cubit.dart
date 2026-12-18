@@ -46,6 +46,7 @@ class AdminBranchCubit extends Cubit<AdminBranchState> {
   int _requestId = 0;
 
   Future<void> load() async {
+    if (isClosed) return;
     emit(state.copyWith(status: AdminBranchStatus.loading, clearError: true));
     await _fetch();
   }
@@ -54,6 +55,7 @@ class AdminBranchCubit extends Cubit<AdminBranchState> {
   Future<void> refresh() => _fetch();
 
   Future<void> _fetch() async {
+    if (isClosed) return;
     final request = ++_requestId;
     try {
       final branches = await _loadBranches();

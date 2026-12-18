@@ -72,6 +72,7 @@ String posCheckoutMessage(PosCheckoutOutcome outcome) => switch (outcome) {
   PosCheckoutOutcome.shiftRequired => S.posShiftRequiredMessage,
   PosCheckoutOutcome.paymentMissing => S.posPaymentRequired,
   PosCheckoutOutcome.paymentInvalid => S.posSplitInvalidMessage,
+  PosCheckoutOutcome.cashShort => S.posCashShortMessage,
   PosCheckoutOutcome.tableUnavailable => S.posTableUnavailableCheckout,
   PosCheckoutOutcome.permissionDenied => S.posPermissionDenied,
   PosCheckoutOutcome.stockUnavailable => S.posStockUnavailable,
@@ -91,6 +92,7 @@ String posCheckoutBlockerMessage(PosCheckoutBlocker blocker) =>
       PosCheckoutBlocker.shiftMissing => S.posShiftRequiredMessage,
       PosCheckoutBlocker.paymentMissing => S.posPaymentRequired,
       PosCheckoutBlocker.paymentInvalid => S.posSplitInvalidMessage,
+      PosCheckoutBlocker.cashShort => S.posCashShortMessage,
       PosCheckoutBlocker.tableUnavailable => S.posTableUnavailableCheckout,
     };
 

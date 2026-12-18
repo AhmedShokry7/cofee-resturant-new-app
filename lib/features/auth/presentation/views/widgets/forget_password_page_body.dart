@@ -1,19 +1,22 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/features/auth/presentation/manager/password_reset/password_reset_cubit.dart';
 import 'package:new_coffee/features/auth/presentation/views/auth_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/reset_password_page.dart';
+import 'package:new_coffee/features/auth/presentation/views/widgets/auth_design.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_spacings.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_switch_prompt.dart';
+import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/shared/widgets/auth_message_dialog.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 class ForgetPasswordPageBody extends StatefulWidget {
   const ForgetPasswordPageBody({super.key});
@@ -45,7 +48,7 @@ class _ForgetPasswordPageBodyState extends State<ForgetPasswordPageBody> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: SpacingTokens.xl.w),
+        padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),
         child: BlocConsumer<PasswordResetCubit, PasswordResetState>(
           listener: (context, state) {
             if (state is PasswordResetFailure) {
@@ -59,58 +62,68 @@ class _ForgetPasswordPageBodyState extends State<ForgetPasswordPageBody> {
                 context,
                 type: AuthMessageType.info,
                 message: S.passwordResetEmailSent,
-                onAction: () => Navigator.of(context).pushNamed(
-                  ResetPasswordPage.routeName,
-                ),
+                onAction: () =>
+                    Navigator.of(context)
+                        .pushNamed(ResetPasswordPage.routeName),
               );
             }
           },
           builder: (context, state) {
             final isLoading = state is PasswordResetLoading;
+            final title = AuthNative.title(context, 'forget_password');
+            final subtitle = AuthNative.subtitle(context, 'forget_password');
+            final switchPrompt = AuthNative.of(
+              context,
+              'forget_password',
+              DesignWidgetTypes.authSwitchPrompt,
+            );
             return Form(
               key: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(height: AuthSpacings.top.h),
-                  Text(
-                    S.forgetPassword,
-                    textAlign: TextAlign.center,
-                    style: AppFonts.semiBold24(context),
-                  ),
-                  SizedBox(height: AuthSpacings.titleGap.h),
-                  Text(
-                    S.forgotPasswordSubtitle,
-                    textAlign: TextAlign.center,
-                    style: AppFonts.regular14(context)
-                        .copyWith(color: AppColor.greyColor),
-                  ),
-                  SizedBox(height: AuthSpacings.headerGap.h),
+                  SizedBox(height: AuthSpacings.top),
+                  if (title?.visible ?? true)
+                    Text(
+                      title?.text ?? S.forgetPassword,
+                      textAlign: TextAlign.center,
+                      style: AppFonts.semiBold24(context),
+                    ),
+                  SizedBox(height: AuthSpacings.titleGap),
+                  if (subtitle?.visible ?? true)
+                    Text(
+                      subtitle?.text ?? S.forgotPasswordSubtitle,
+                      textAlign: TextAlign.center,
+                      style: AppFonts.regular14(context)
+                          .copyWith(color: AppColor.greyColor),
+                    ),
+                  SizedBox(height: AuthSpacings.headerGap),
                   CustomTextFormField(
+                        showFocusTint: false,
                     controller: _emailController,
                     hint: S.emailHint,
+                    icon: AppIcons.mail,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.done,
-                    validator: (value) => (value == null || value.isEmpty)
-                        ? S.emailRequired
-                        : null,
+                    validator: AuthFormRules.emailForDelivery,
                   ),
-                  SizedBox(height: AuthSpacings.fieldsGap.h),
+                  SizedBox(height: AuthSpacings.fieldsGap),
                   CustomBtn(
                     text: S.sendResetLink,
                     isLoading: isLoading,
                     onPressed: _submit,
                   ),
-                  SizedBox(height: AuthSpacings.buttonGap.h),
-                  AuthSwitchPrompt(
-                    question: S.rememberPasswordQ,
-                    actionText: S.signIn,
-                    onTap: () => Navigator.of(context).pushNamedAndRemoveUntil(
-                      AuthPage.routeName,
-                      (route) => false,
+                  SizedBox(height: AuthSpacings.buttonGap),
+                  if (switchPrompt?.visible ?? true)
+                    AuthSwitchPrompt(
+                      question: S.rememberPasswordQ,
+                      actionText: S.signIn,
+                      onTap: () => Navigator.of(context).pushNamedAndRemoveUntil(
+                        AuthPage.routeName,
+                        (route) => false,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: AuthSpacings.bottom.h),
+                  SizedBox(height: AuthSpacings.bottom),
                 ],
               ),
             );

@@ -1,17 +1,19 @@
-import 'package:flutter/material.dart';
+import 'package:new_coffee/shared/widgets/design_text.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:hugeicons/hugeicons.dart';
 
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
-import 'package:new_coffee/core/theme/spacing_tokens.dart';
-import 'package:new_coffee/core/theme/typography.dart';
+import 'package:new_coffee/features/addresses/data/model/address_model.dart';
 import 'package:new_coffee/features/addresses/presentation/manager/addresses/addresses_cubit.dart';
 import 'package:new_coffee/features/addresses/presentation/views/address_form_page.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/address_tile.dart';
 import 'package:new_coffee/shared/widgets/empty_state.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/app_back_button.dart';
 
 /// Standalone address book reachable from Settings.
 ///
@@ -26,7 +28,14 @@ class AddressesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return AuthGuard(
       child: Scaffold(
-        appBar: AppBar(title: Text(S.myAddresses)),
+        appBar: AppBar(
+          leading: const AppBackButton(),
+          title: DesignText(
+            S.myAddresses,
+            page: 'addresses',
+            label: 'myAddresses',
+          ),
+        ),
         body: const _AddressesView(),
       ),
     );
@@ -44,138 +53,114 @@ class _AddressesView extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(S.deleteAddress),
-        content: Text(S.deleteAddressConfirm),
+        title: DesignText(
+          S.deleteAddress,
+          page: 'addresses',
+          label: 'deleteAddress',
+        ),
+        content: DesignText(
+          S.deleteAddressConfirm,
+          page: 'addresses',
+          label: 'deleteAddressConfirm',
+        ),
         actions: [
-          TextButton(
+          CustomTextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(S.cancel),
+            child: DesignText(S.cancel, page: 'addresses', label: 'cancel'),
           ),
-          TextButton(
+          CustomTextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(S.delete),
+            child: DesignText(S.delete, page: 'addresses', label: 'delete'),
           ),
         ],
       ),
     );
-    if (confirmed == true) {
-      await cubit.removeAddress(addressId);
-    }
+    if (confirmed != true) return;
+    // The answer goes to the state, and the listener above shows it: a delete
+    // the server refused leaves the row on screen, which is the truth.
+    await cubit.removeAddress(addressId);
   }
+
+  void _openEditor(BuildContext context, [AddressModel? address]) =>
+      Navigator.of(context)
+          .pushNamed(AddressFormPage.routeName, arguments: address);
 
   @override
   Widget build(BuildContext context) {
     return BlocListener<AddressesCubit, AddressesState>(
-      // Only failures on a non-empty list need a snackbar: the empty-list
-      // case already shows an inline error with a retry button. The error is
-      // cleared right after the snackbar is queued, so rebuilds cannot
-      // resurface the same message.
+      // A failed read already has its own inline state with a retry; only a
+      // failed write needs a message over the list. The error is cleared right
+      // after the snackbar is queued, so rebuilds cannot resurface it.
       listenWhen: (previous, current) =>
-          current.error != null && current.addresses.isNotEmpty,
+          current.error != null && !current.readFailed,
       listener: (context, state) {
-        final message = state.error;
+        final message = state.errorCopy;
         if (message == null) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
         context.read<AddressesCubit>().clearError();
       },
       child: BlocBuilder<AddressesCubit, AddressesState>(
         builder: (context, state) {
-        if (state.isLoading && state.addresses.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (state.error != null && state.addresses.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: EdgeInsets.all(SpacingTokens.xl.w),
+          if (state.isLoading && state.addresses.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (state.readFailed) {
+            // A failed read, not an empty book: the retry re-reads, because
+            // telling the customer they have no addresses is the wrong answer
+            // to a request that never arrived.
+            return EmptyState(
+              icon: AppIcons.location,
+              title: S.couldNotLoadAddresses,
+              actionLabel: S.retry,
+              onAction: () => context.read<AddressesCubit>().load(),
+            );
+          }
+          if (state.addresses.isEmpty) {
+            return Padding(
+              padding: AppLayout.pageBody,
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  EmptyState(
-                    icon: HugeIcons.strokeRoundedLocation01,
-                    title: S.myAddresses,
+                  Expanded(
+                    child: EmptyState(
+                      icon: AppIcons.location,
+                      title: S.noAddresses,
+                      subtitle: S.addressesHint,
+                    ),
                   ),
-                  SizedBox(height: SpacingTokens.sm.h),
-                  Text(
-                    state.error!,
-                    textAlign: TextAlign.center,
-                    style: AppFonts.regular14(
-                      context,
-                    ).copyWith(color: AppColor.greyColor),
-                  ),
-                  SizedBox(height: SpacingTokens.md.h),
-                  TextButton(
-                    onPressed: () => context.read<AddressesCubit>().load(),
-                    child: Text(S.retry),
+                  _AddAddressButton(
+                    onTap: () =>
+                        Navigator.of(context)
+                            .pushNamed(AddressFormPage.routeName),
                   ),
                 ],
               ),
-            ),
-          );
-        }
-        if (state.addresses.isEmpty) {
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              SpacingTokens.lg.w,
-              SpacingTokens.md.h,
-              SpacingTokens.lg.w,
-              SpacingTokens.lg.w,
-            ),
-            child: Column(
-              children: [
-                Expanded(
-                  child: EmptyState(
-                    icon: HugeIcons.strokeRoundedLocation01,
-                    title: S.noAddresses,
-                    subtitle: S.addressesHint,
-                  ),
+            );
+          }
+          return ListView(
+            padding: AppLayout.pageBody,
+            children: [
+              for (final address in state.addresses)
+                AddressTile(
+                  address: address,
+                  selected: address.isDefault,
+                  // The row opens the editor: this screen has no address to
+                  // select, so a tap here means "change this one". No radio:
+                  // it would promise a selection this page never makes.
+                  showSelector: false,
+                  onTap: () => _openEditor(context, address),
+                  onSetDefault: () => context
+                      .read<AddressesCubit>()
+                      .setDefaultAddress(address.id),
+                  onDelete: () =>
+                      _confirmDelete(context, addressId: address.id),
                 ),
-                _AddAddressButton(
-                  onTap: () =>
-                      Navigator.of(context).pushNamed(
-                        AddressFormPage.routeName,
-                      ),
-                ),
-              ],
-            ),
-          );
-        }
-        return ListView(
-          padding: EdgeInsets.fromLTRB(
-            SpacingTokens.lg.w,
-            SpacingTokens.md.h,
-            SpacingTokens.lg.w,
-            SpacingTokens.lg.w,
-          ),
-          children: [
-            for (var index = 0; index < state.addresses.length; index++) ...[
-              AddressTile(
-                address: state.addresses[index],
-                selected: state.addresses[index].isDefault,
-                onTap: () => context
-                    .read<AddressesCubit>()
-                    .setDefaultAddress(state.addresses[index].id),
-                onSetDefault: () => context
-                    .read<AddressesCubit>()
-                    .setDefaultAddress(state.addresses[index].id),
-                onEdit: () => Navigator.of(context).pushNamed(
-                  AddressFormPage.routeName,
-                  arguments: state.addresses[index],
-                ),
-                onDelete: () => _confirmDelete(
-                  context,
-                  addressId: state.addresses[index].id,
-                ),
+              SizedBox(height: AppSpacing.xl),
+              _AddAddressButton(
+                onTap: () =>
+                    Navigator.of(context).pushNamed(AddressFormPage.routeName),
               ),
-              if (index != state.addresses.length - 1) const Divider(),
             ],
-            SizedBox(height: SpacingTokens.xl.h),
-            _AddAddressButton(
-              onTap: () =>
-                  Navigator.of(context).pushNamed(AddressFormPage.routeName),
-            ),
-          ],
           );
         },
       ),
@@ -190,22 +175,11 @@ class _AddAddressButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 52.h,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          border: Border.all(color: AppColor.primaryColor),
-          borderRadius: BorderRadius.circular(8.r),
-        ),
-        child: Text(
-          '+ ${S.enterLocation}',
-          style: AppFonts.medium12(context).copyWith(
-            color: AppColor.primaryColor,
-          ),
-        ),
-      ),
+    return CustomBtn(
+      text: S.enterLocation,
+      leadingIcon: Icon(AppIcons.add, color: AppColor.primaryColor),
+      variant: BtnVariant.outlined,
+      onPressed: onTap,
     );
   }
 }

@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/motion_tokens.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 
 /// Central configuration for every skeleton/shimmer loading widget.
 ///
@@ -13,12 +15,12 @@ class ShimmerColors {
   static Color baseOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
       ? AppColor.darkCard
-      : const Color(0xFFE9E9E9);
+      : AppColor.skeletonBase;
 
   static Color highlightOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
       ? AppColor.darkBorder
-      : const Color(0xFFF7F7F7);
+      : AppColor.skeletonHighlight;
 }
 
 /// Subtle sliding-highlight wrapper for skeleton content.
@@ -36,7 +38,7 @@ class Shimmer extends StatefulWidget {
   const Shimmer({
     super.key,
     required this.child,
-    this.period = const Duration(milliseconds: 1500),
+    this.period = MotionTokens.shimmerCycle,
     this.enabled = true,
   });
 
@@ -195,3 +197,27 @@ class ShimmerCircle extends StatelessWidget {
     );
   }
 }
+
+/// The card a skeleton row sits in: a surface that follows the theme, the
+/// shared hairline border and one radius.
+///
+/// Every skeleton used to copy this decoration out and hardcode a white
+/// surface, so a loading screen in dark mode kept painting white cards.
+BoxDecoration skeletonCardDecoration(
+  BuildContext context, {
+  double radius = AppDimensions.cardRadius,
+}) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return BoxDecoration(
+    color: dark ? AppColor.darkCard : AppColor.whiteColor,
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(
+      color: dark ? AppColor.darkBorder : AppColor.borderColor,
+    ),
+  );
+}
+
+/// The padding around a list of skeleton cards - the same [AppLayout.pageBody]
+/// the loaded page uses, so the two cannot drift.
+EdgeInsetsGeometry skeletonListPadding(BuildContext context) =>
+    AppLayout.pageBody;

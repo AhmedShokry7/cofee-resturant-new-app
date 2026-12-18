@@ -37,6 +37,11 @@
 -- ---------------------------------------------------------------------------
 -- catalog
 -- ---------------------------------------------------------------------------
+-- The category slug is backfilled and constrained by migration 189. Create
+-- the nullable column before this view references it on a clean installation.
+alter table catalog.categories
+  add column if not exists slug text;
+
 create or replace view public.categories with (security_invoker = true) as
   select * from catalog.categories;
 
