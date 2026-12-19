@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/services/product_excel_service.dart';
 
-/// Reads and writes member point adjustments in a standard .xlsx workbook.
+/// Reads and writes loyalty member balances in a standard .xlsx workbook.
 class LoyaltyPointsExcelService {
   LoyaltyPointsExcelService._();
 
@@ -16,7 +16,6 @@ class LoyaltyPointsExcelService {
           'رصيد النقاط الحالي',
           'إجمالي النقاط المكتسبة',
           'مستوى العضوية',
-          'تعديل النقاط',
           'ملاحظة',
         ]
       : const <String>[
@@ -27,7 +26,6 @@ class LoyaltyPointsExcelService {
           'Current Points Balance',
           'Lifetime Points Earned',
           'Membership Tier',
-          'Points Adjustment',
           'Note',
         ];
 

@@ -307,6 +307,11 @@ double _gapBetween(Widget previous, Widget current) {
     return AppSpacing.sm;
   }
   if (previousKind == _GreenKind.banner) return AppSpacing.md;
+  // Keep an inline banner close to the category strip directly above it.
+  if (previousKind == _GreenKind.categories &&
+      currentKind == _GreenKind.banner) {
+    return AppSpacing.md;
+  }
   // فوق «الأكثر طلبًا» نفس فراغ ما فوق «ترشيحات لك» (تحت البانر):
   // مسافتان متساويتان على توكن واحد.
   if (currentKind == _GreenKind.popular) return AppSpacing.md;
@@ -322,6 +327,7 @@ _GreenKind _greenKind(Widget widget) {
     if (current is HomeHeader) return _GreenKind.header;
     if (current is HomeSearchBar) return _GreenKind.search;
     if (current is HomeBannerSection) return _GreenKind.banner;
+    if (current is HomeCategoriesSection) return _GreenKind.categories;
     if (current is HomePopularSection) return _GreenKind.popular;
     if (current is PreviewSectionTap) {
       current = current.child;
@@ -335,7 +341,7 @@ _GreenKind _greenKind(Widget widget) {
   }
 }
 
-enum _GreenKind { header, search, banner, popular, other }
+enum _GreenKind { header, search, banner, categories, popular, other }
 
 class _HomeCatalogEmptyState extends StatelessWidget {
   const _HomeCatalogEmptyState({required this.onRetry});

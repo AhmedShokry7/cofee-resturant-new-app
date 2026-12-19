@@ -30,4 +30,8 @@ abstract interface class RoleRepository {
     required String description,
     required List<String> permissionCodes,
   });
+
+  /// Deletes an unused custom role. The database rejects system roles and
+  /// roles that are still assigned to staff members.
+  Future<void> deleteRole(String roleId);
 }

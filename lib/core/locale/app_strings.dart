@@ -1221,6 +1221,8 @@ class S {
       _ar ? 'تأكيد كلمة المرور' : 'Confirm Password';
   static String get newPasswordHint => _ar ? 'كلمة مرور جديدة' : 'New Password';
   static String get phoneHint => _ar ? 'رقم الهاتف' : 'Phone number';
+  static String get localPhoneExample =>
+      _ar ? 'مثال: 0560463149' : 'e.g. 0560463149';
   static String get alreadyHaveAccount =>
       _ar ? 'لديك حساب بالفعل؟ ' : 'Already have an account? ';
   static String get enterNewPassword => _ar

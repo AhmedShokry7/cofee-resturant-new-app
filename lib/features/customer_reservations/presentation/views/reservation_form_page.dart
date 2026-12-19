@@ -47,8 +47,9 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
   @override
   void initState() {
     super.initState();
-    _contactPhone.text =
-        context.maybeRead<CurrentUserCubit>()?.state.user?.contactPhone ?? '';
+    _contactPhone.text = AuthFormRules.localInputOf(
+      context.maybeRead<CurrentUserCubit>()?.state.user?.contactPhone,
+    );
     _loadBranches();
   }
 
@@ -428,7 +429,10 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                     TextFormField(
                       controller: _contactPhone,
                       keyboardType: TextInputType.phone,
-                      decoration: InputDecoration(labelText: S.phoneHint),
+                      decoration: InputDecoration(
+                        labelText: S.phoneHint,
+                        hintText: S.localPhoneExample,
+                      ),
                       validator: AuthFormRules.phone,
                     ),
                     const SizedBox(height: AppSpacing.md),

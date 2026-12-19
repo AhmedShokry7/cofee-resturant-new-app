@@ -136,8 +136,9 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
   @override
   void initState() {
     super.initState();
-    _contactPhone.text =
-        context.maybeRead<CurrentUserCubit>()?.state.user?.contactPhone ?? '';
+    _contactPhone.text = AuthFormRules.localInputOf(
+      context.maybeRead<CurrentUserCubit>()?.state.user?.contactPhone,
+    );
     _initialize();
     for (final controller in [_note, _services, _occasionName]) {
       controller.addListener(_changed);
@@ -329,7 +330,10 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
                   maxLength: 20,
-                  decoration: InputDecoration(labelText: S.phoneHint),
+                  decoration: InputDecoration(
+                    labelText: S.phoneHint,
+                    hintText: S.localPhoneExample,
+                  ),
                 ),
                 const SizedBox(height: AppSizes.px12),
                 DropdownButtonFormField<String>(

@@ -19,6 +19,7 @@ class RoleDirectory extends StatefulWidget {
     required this.search,
     required this.onSearchChanged,
     required this.onManage,
+    this.onDelete,
     required this.canManage,
   });
 
@@ -26,6 +27,7 @@ class RoleDirectory extends StatefulWidget {
   final String search;
   final ValueChanged<String> onSearchChanged;
   final ValueChanged<AdminRole>? onManage;
+  final ValueChanged<AdminRole>? onDelete;
   final bool canManage;
 
   @override
@@ -156,12 +158,14 @@ class _RoleDirectoryState extends State<RoleDirectory> {
                         return RoleCards(
                           roles: visible,
                           onManage: widget.onManage,
+                          onDelete: widget.onDelete,
                           canManage: widget.canManage,
                         );
                       }
                       return RoleTable(
                         roles: visible,
                         onManage: widget.onManage,
+                        onDelete: widget.onDelete,
                         canManage: widget.canManage,
                       );
                     },

@@ -1528,6 +1528,37 @@ class S {
   static String get hrAttendanceSubtitle => _ar
       ? 'سجلات الدوام وطلبات تصحيح الحضور ضمن نطاق صلاحيتك.'
       : 'Attendance sessions and correction requests within your scope.';
+  static String get hrMissingClockOut =>
+      _ar ? 'لم يسجل الانصراف' : 'Clock-out missing';
+  static String get hrAttendanceDate => _ar ? 'التاريخ' : 'Date';
+  static String get hrAttendanceRange =>
+      _ar ? 'فترة الحضور' : 'Attendance period';
+  static String get hrCurrentValue => _ar ? 'القيمة الحالية' : 'Current value';
+  static String get hrProposedValue => _ar ? 'المقترح' : 'Proposed';
+  static String get hrCorrectionUnchanged => _ar ? 'بدون تغيير' : 'No change';
+  static String get hrNotRecorded => _ar ? 'لم يُسجل' : 'Not recorded';
+  static String get hrNoExistingSession =>
+      _ar ? 'لا يوجد سجل سابق' : 'No existing record';
+  static String get hrNotProvided => _ar ? 'لم يُحدد' : 'Not provided';
+  static String get hrAttendanceLoading => _ar
+      ? 'جارٍ تحميل سجلات الفترة المحددة…'
+      : 'Loading attendance for this period…';
+  static String get hrCorrectionRequestedBy =>
+      _ar ? 'مقدم الطلب' : 'Requested by';
+  static String get hrReviewing => _ar ? 'جارٍ تنفيذ المراجعة' : 'Reviewing';
+  static String get hrNoAttendanceMatches => _ar
+      ? 'لا توجد سجلات حضور مطابقة للبحث.'
+      : 'No attendance sessions match your search.';
+  static String get hrCorrectionsScopeHint => _ar
+      ? 'طلبات التصحيح المعلقة ضمن نطاق صلاحيتك، ولا تتغير مع فترة سجلات الحضور.'
+      : 'Pending corrections in your access scope. The attendance date filter does not affect this queue.';
+  static String hrCorrectionReviewPrompt(String employee, bool approve) => _ar
+      ? approve
+            ? 'سيُعتمد التعديل المقترح لسجل $employee.'
+            : 'سيُرفض طلب تصحيح الدوام المقدم من $employee.'
+      : approve
+      ? 'The proposed change to $employee’s attendance record will be applied.'
+      : 'The attendance correction request from $employee will be rejected.';
   static String get hrSchedules => _ar ? 'الجداول والورديات' : 'Schedules';
   static String get hrSchedulesSubtitle => _ar
       ? 'عرض وإدارة الورديات المنشورة والمسودات ضمن نطاق الفروع.'
@@ -1569,14 +1600,23 @@ class S {
       : 'HR metrics and pending work within your permissions.';
   static String get hrPeopleOverview =>
       _ar ? 'ملخص الموظفين' : 'People overview';
+  static String get hrPeopleStatusChartSubtitle => _ar
+      ? 'توزيع الموظفين حسب الحالة الوظيفية.'
+      : 'Employees grouped by employment status.';
   static String get hrAttendanceOverview =>
       _ar ? 'ملخص الحضور اليوم' : 'Today’s attendance';
+  static String get hrAttendanceChartSubtitle => _ar
+      ? 'مقارنة أعداد الحضور والورديات لهذا اليوم.'
+      : 'Compare today’s attendance and shift counts.';
   static String get hrPendingOverview => _ar ? 'مهام معلقة' : 'Pending work';
+  static String get hrPendingChartSubtitle => _ar
+      ? 'الأعداد الحالية للطلبات والسجلات التي تحتاج إلى مراجعة.'
+      : 'Current counts of requests and records that need review.';
   static String get hrFinanceOverview =>
       _ar ? 'الملخص المالي' : 'Finance overview';
   static String get hrAttendanceOverviewSubtitle => _ar
-      ? 'تابع سجلات الدوام وحالات التأخير والتصحيحات المعلقة للفترة المحددة.'
-      : 'Track attendance sessions, late arrivals, and pending corrections for the selected period.';
+      ? 'راجع سجلات الدوام حسب الفترة والفرع، وتابع طلبات التصحيح المعلقة.'
+      : 'Review attendance by date and branch, and follow pending correction requests.';
   static String get hrDashboardBranchHint => _ar
       ? 'اختر الفرع لعرض مؤشرات فريقه.'
       : 'Choose a branch to view its team metrics.';
@@ -2674,14 +2714,14 @@ class S {
   static String get loyaltyActivitySearchHint =>
       _ar ? 'ابحث في حركات النقاط...' : 'Search points movements...';
   static String get loyaltyExcelImportHint => _ar
-      ? 'ارفع ملف الأعضاء بعد تعبئة عمود «تعديل النقاط». الرقم الموجب يضيف نقاطًا والسالب يخصمها. عرّف العميل بالمعرّف أو رقم الهاتف أو البريد الإلكتروني. إعادة رفع الملف نفسه تكرر التعديلات.'
-      : 'Fill in “Points Adjustment” before uploading. Positive values add points and negative values deduct them. Identify each member by ID, phone number or email. Uploading the same file again repeats its adjustments.';
+      ? 'صدّر قائمة الأعضاء، وعدّل عمود «رصيد النقاط الحالي» ثم ارفع الملف. سيضبط النظام الرصيد ويسجّل فرق التغيير. إعادة رفع الملف نفسه لا تكرر التعديل. عرّف العميل بالمعرّف أو الهاتف أو البريد الإلكتروني.'
+      : 'Export the members, edit “Current Points Balance”, then upload the file. The system sets each balance and records the difference. Uploading the same file again will not repeat the change. Identify each member by ID, phone or email.';
   static String get loyaltyExcelIdentifierRequired => _ar
       ? 'أضف عمود معرّف العميل أو رقم الهاتف أو البريد الإلكتروني.'
       : 'Include a Customer ID, Phone Number or Email column.';
-  static String get loyaltyExcelInvalidAdjustment => _ar
-      ? 'أدخل عدد نقاط صحيحًا بين -١٬٠٠٠٬٠٠٠ و١٬٠٠٠٬٠٠٠.'
-      : 'Enter a whole point adjustment between -1,000,000 and 1,000,000.';
+  static String get loyaltyExcelInvalidBalance => _ar
+      ? 'أدخل رصيد نقاط صحيحًا من صفر إلى ١٬٠٠٠٬٠٠٠.'
+      : 'Enter a whole points balance from 0 to 1,000,000.';
   static String get loyaltyExcelMemberNotFound => _ar
       ? 'لم يتم العثور على عضو الولاء المطابق.'
       : 'No matching loyalty member was found.';
@@ -2692,24 +2732,22 @@ class S {
       ? 'معرّف العميل ورقم الهاتف أو البريد لا تخص العضو نفسه.'
       : 'The ID, phone number or email do not belong to the same member.';
   static String get loyaltyExcelDuplicateMember => _ar
-      ? 'العضو مكرر في الملف؛ ادمج تعديلاته في صف واحد.'
-      : 'This member appears more than once. Combine the adjustments into one row.';
+      ? 'العضو مكرر في الملف؛ اترك له صفًا واحدًا فقط.'
+      : 'This member appears more than once. Keep only one row for this member.';
   static String get loyaltyExcelNoteTooLong => _ar
       ? 'الملاحظة يجب ألا تتجاوز ٥٠٠ حرف.'
       : 'The note must be no longer than 500 characters.';
-  static String get loyaltyExcelInsufficientPoints => _ar
-      ? 'لا يمكن خصم نقاط أكثر من الرصيد الحالي للعميل.'
-      : 'The adjustment cannot deduct more points than the member’s current balance.';
   static String get loyaltyExcelAdjustmentFailed => _ar
-      ? 'تعذر تسجيل تعديل النقاط.'
-      : 'The points adjustment could not be recorded.';
-  static String get loyaltyExcelAppliedCount =>
-      _ar ? 'تعديلات تم حفظها' : 'Adjustments applied';
+      ? 'تعذر تحديث رصيد النقاط.'
+      : 'The points balance could not be updated.';
+  static String get loyaltyExcelUpdatedCount =>
+      _ar ? 'أرصدة تم تحديثها' : 'Balances updated';
+  static String get loyaltyExcelUnchangedCount =>
+      _ar ? 'أرصدة كما هي' : 'Balances unchanged';
   static String get loyaltyExcelFailedCount =>
       _ar ? 'صفوف لم تُحفظ' : 'Rows not applied';
-  static String get loyaltyExcelImportNote => _ar
-      ? 'استيراد تعديل نقاط من Excel'
-      : 'Points adjustment imported from Excel';
+  static String get loyaltyExcelImportNote =>
+      _ar ? 'تحديث رصيد من Excel' : 'Points balance imported from Excel';
   static String get loyaltyRewardFilter =>
       _ar ? 'تصفية المكافآت' : 'Filter rewards';
   static String get loyaltyRewardFilterAll =>
@@ -4019,6 +4057,16 @@ class S {
       : 'The owner role implicitly holds every permission and cannot be edited.';
   static String get roleCreated => _ar ? 'تم إنشاء الدور.' : 'Role created.';
   static String get roleUpdated => _ar ? 'تم تحديث الدور.' : 'Role updated.';
+  static String get deleteRole => _ar ? 'حذف الدور' : 'Delete role';
+  static String get roleDeleted => _ar ? 'تم حذف الدور.' : 'Role deleted.';
+  static String get roleDeleteFailed => _ar
+      ? 'تعذر حذف الدور. حاول مرة أخرى.'
+      : 'The role could not be deleted. Try again.';
+  static String get roleSystemDeleteBlocked =>
+      _ar ? 'لا يمكن حذف أدوار النظام.' : 'System roles cannot be deleted.';
+  static String get roleAssignedDeleteBlocked => _ar
+      ? 'لا يمكن حذف هذا الدور لأنه معيّن لموظف. غيّر دور الموظف أولاً.'
+      : 'This role is assigned to a staff member. Reassign the staff member first.';
   static String get roleSaveFailed => _ar
       ? 'تعذر حفظ الدور. راجع البيانات وحاول مرة أخرى.'
       : 'The role could not be saved. Review the details and try again.';
@@ -5543,7 +5591,8 @@ class S {
   static String get reservationGuestNameRequired =>
       _ar ? 'اسم الضيف مطلوب.' : 'The guest name is required.';
   static String get reservationPhone => _ar ? 'رقم الهاتف' : 'Phone number';
-  static String get reservationPhoneHint => _ar ? 'اختياري' : 'Optional';
+  static String get reservationPhoneHint =>
+      _ar ? 'اختياري، مثال: 0560463149' : 'Optional, e.g. 0560463149';
   static String get reservationParty => _ar ? 'عدد الضيوف' : 'Guests';
   static String get reservationPartyRange =>
       _ar ? 'من 1 إلى 40 ضيفًا.' : 'Between 1 and 40 guests.';
@@ -5981,9 +6030,10 @@ class S {
   static String get posCustomerNameHint =>
       _ar ? 'مثال: أحمد محمد' : 'e.g. Ahmed Mohamed';
   static String get posCustomerPhone => _ar ? 'رقم الهاتف' : 'Phone number';
-  static String get posCustomerPhoneHint => _ar
-      ? 'اختياري، للتعرف على العميل'
-      : 'Optional, helps identify the customer';
+  static String get posCustomerPhoneHint =>
+      _ar ? 'اختياري، مثال: 0560463149' : 'Optional, e.g. 0560463149';
+  static String get localSaudiPhoneExample =>
+      _ar ? 'مثال: 0560463149' : 'e.g. 0560463149';
   static String get posCustomerEmail =>
       _ar ? 'البريد الإلكتروني' : 'Email address';
   static String get posCustomerEmailHint => _ar ? 'اختياري' : 'Optional';

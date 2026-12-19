@@ -42,6 +42,9 @@ class _DeferredRoleRepository implements RoleRepository {
     required String description,
     required List<String> permissionCodes,
   }) async {}
+
+  @override
+  Future<void> deleteRole(String roleId) async {}
 }
 
 AdminRole _role(String id) => AdminRole(id: id, code: 'custom_$id');

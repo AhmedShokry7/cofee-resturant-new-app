@@ -89,4 +89,9 @@ class AdminRoleRepository implements RoleRepository {
       },
     );
   }
+
+  @override
+  Future<void> deleteRole(String roleId) async {
+    await _supabase.rpc('admin_delete_role', params: {'p_role_id': roleId});
+  }
 }

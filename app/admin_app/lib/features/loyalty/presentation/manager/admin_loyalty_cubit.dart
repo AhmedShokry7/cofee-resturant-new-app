@@ -131,20 +131,22 @@ class AdminLoyaltyCubit extends Cubit<AdminLoyaltyState> {
     return outcome;
   }
 
-  Future<LoyaltyPointsAdjustmentOutcome> adjustMemberPoints({
+  Future<LoyaltyPointsBalanceImportOutcome> setMemberPointsBalance({
     required String userId,
-    required int pointsDelta,
+    required int pointsBalance,
     String? note,
     bool reload = true,
   }) async {
-    if (isClosed) return LoyaltyPointsAdjustmentOutcome.failed;
-    final outcome = await _repository.adjustMemberPoints(
+    if (isClosed) return LoyaltyPointsBalanceImportOutcome.failed;
+    final outcome = await _repository.setMemberPointsBalance(
       userId: userId,
-      pointsDelta: pointsDelta,
+      pointsBalance: pointsBalance,
       note: note,
     );
     if (isClosed) return outcome;
-    if (reload && outcome == LoyaltyPointsAdjustmentOutcome.saved) await load();
+    if (reload && outcome == LoyaltyPointsBalanceImportOutcome.updated) {
+      await load();
+    }
     return outcome;
   }
 

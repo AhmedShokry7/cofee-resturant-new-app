@@ -186,7 +186,7 @@ class _SignUpPageBodyState extends State<SignUpPageBody> {
                       CustomTextFormField(
                         showFocusTint: false,
                         controller: _phoneController,
-                        hint: S.phoneHint,
+                        hint: S.localPhoneExample,
                         icon: AppIcons.smartphone,
                         keyboardType: TextInputType.phone,
                         textInputAction: TextInputAction.next,

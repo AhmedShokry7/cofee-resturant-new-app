@@ -15,7 +15,8 @@ class HrAttendanceState {
     this.sessions = const [],
     this.corrections = const [],
     this.error,
-    this.reviewing = false,
+    this.reviewingCorrectionId,
+    this.hasLoaded = false,
   });
 
   final HrAttendanceStatus status;
@@ -26,7 +27,10 @@ class HrAttendanceState {
   final List<Map<String, dynamic>> sessions;
   final List<Map<String, dynamic>> corrections;
   final String? error;
-  final bool reviewing;
+  final String? reviewingCorrectionId;
+  final bool hasLoaded;
+
+  bool get reviewing => reviewingCorrectionId != null;
 
   HrAttendanceState copyWith({
     HrAttendanceStatus? status,
@@ -39,7 +43,9 @@ class HrAttendanceState {
     List<Map<String, dynamic>>? corrections,
     String? error,
     bool clearError = false,
-    bool? reviewing,
+    String? reviewingCorrectionId,
+    bool clearReviewing = false,
+    bool? hasLoaded,
   }) => HrAttendanceState(
     status: status ?? this.status,
     from: from ?? this.from,
@@ -49,7 +55,10 @@ class HrAttendanceState {
     sessions: sessions ?? this.sessions,
     corrections: corrections ?? this.corrections,
     error: clearError ? null : error ?? this.error,
-    reviewing: reviewing ?? this.reviewing,
+    reviewingCorrectionId: clearReviewing
+        ? null
+        : reviewingCorrectionId ?? this.reviewingCorrectionId,
+    hasLoaded: hasLoaded ?? this.hasLoaded,
   );
 }
 
@@ -75,6 +84,7 @@ class HrAttendanceCubit extends Cubit<HrAttendanceState> {
     String? branchId,
     bool clearBranch = false,
   }) async {
+    if (isClosed) return;
     final start = from ?? state.from!;
     final end = to ?? state.to!;
     if (end.isBefore(start) || end.difference(start).inDays > 92) {
@@ -93,22 +103,28 @@ class HrAttendanceCubit extends Cubit<HrAttendanceState> {
       ),
     );
     try {
-      final branches = await _repository.loadBranches();
-      final sessions = await _repository.loadAttendance(
+      final branchesFuture = _repository.loadBranches();
+      final sessionsFuture = _repository.loadAttendance(
         from: start,
         to: end,
         branchId: clearBranch ? null : branchId ?? state.branchId,
       );
-      final corrections = canReview
-          ? await _repository.loadCorrections()
-          : const <Map<String, dynamic>>[];
+      final correctionsFuture = canReview
+          ? _repository.loadCorrections()
+          : Future.value(const <Map<String, dynamic>>[]);
+      final results = await Future.wait<List<Map<String, dynamic>>>([
+        branchesFuture,
+        sessionsFuture,
+        correctionsFuture,
+      ]);
       if (!isClosed && request == _request) {
         emit(
           state.copyWith(
             status: HrAttendanceStatus.ready,
-            branches: branches,
-            sessions: sessions,
-            corrections: corrections,
+            branches: results[0],
+            sessions: results[1],
+            corrections: results[2],
+            hasLoaded: true,
             clearError: true,
           ),
         );
@@ -128,24 +144,30 @@ class HrAttendanceCubit extends Cubit<HrAttendanceState> {
   Future<void> setBranch(String? id) =>
       load(branchId: id, clearBranch: id == null);
 
-  Future<void> review({
+  Future<bool> review({
     required String correctionId,
     required bool approve,
     required String note,
   }) async {
-    emit(state.copyWith(reviewing: true, clearError: true));
+    if (isClosed) return false;
+    emit(state.copyWith(reviewingCorrectionId: correctionId, clearError: true));
     try {
       await _repository.reviewCorrection(
         correctionId: correctionId,
         approve: approve,
         note: note,
       );
+      if (isClosed) return true;
       await load();
-      if (!isClosed) emit(state.copyWith(reviewing: false));
+      if (!isClosed) emit(state.copyWith(clearReviewing: true));
+      return true;
     } catch (error) {
       if (!isClosed) {
-        emit(state.copyWith(reviewing: false, error: adminErrorMessage(error)));
+        emit(
+          state.copyWith(clearReviewing: true, error: adminErrorMessage(error)),
+        );
       }
+      return false;
     }
   }
 }

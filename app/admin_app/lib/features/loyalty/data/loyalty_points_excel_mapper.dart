@@ -3,17 +3,17 @@ import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/loyalty/data/loyalty_points_excel_service.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_member.dart';
 
-class LoyaltyPointsAdjustmentDraft {
-  const LoyaltyPointsAdjustmentDraft({
+class LoyaltyPointsBalanceDraft {
+  const LoyaltyPointsBalanceDraft({
     required this.rowNumber,
     required this.member,
-    required this.pointsDelta,
+    required this.pointsBalance,
     this.note,
   });
 
   final int rowNumber;
   final AdminLoyaltyMember member;
-  final int pointsDelta;
+  final int pointsBalance;
   final String? note;
 }
 
@@ -32,16 +32,16 @@ class LoyaltyPointsExcelRowError {
 class LoyaltyPointsExcelImport {
   const LoyaltyPointsExcelImport({
     required this.rowCount,
-    required this.adjustments,
+    required this.balances,
     required this.errors,
   });
 
   final int rowCount;
-  final List<LoyaltyPointsAdjustmentDraft> adjustments;
+  final List<LoyaltyPointsBalanceDraft> balances;
   final List<LoyaltyPointsExcelRowError> errors;
 }
 
-/// Maps existing loyalty members to and from a points-adjustment workbook.
+/// Maps existing loyalty members to and from a points-balance workbook.
 class LoyaltyPointsExcelMapper {
   LoyaltyPointsExcelMapper._();
 
@@ -57,7 +57,6 @@ class LoyaltyPointsExcelMapper {
         '${member.lifetimePoints}',
         _tierLabel(member.tier),
         '',
-        '',
       ],
   ];
 
@@ -68,7 +67,7 @@ class LoyaltyPointsExcelMapper {
     if (rows.isEmpty) {
       return const LoyaltyPointsExcelImport(
         rowCount: 0,
-        adjustments: <LoyaltyPointsAdjustmentDraft>[],
+        balances: <LoyaltyPointsBalanceDraft>[],
         errors: <LoyaltyPointsExcelRowError>[],
       );
     }
@@ -79,9 +78,9 @@ class LoyaltyPointsExcelMapper {
       final key = _canonicalHeader(header[index]);
       if (key != null) columns[key] = index;
     }
-    if (!columns.containsKey('points adjustment')) {
+    if (!columns.containsKey('current points balance')) {
       throw FormatException(
-        S.missingExcelColumn(_headerLabel('points adjustment')),
+        S.missingExcelColumn(_headerLabel('current points balance')),
       );
     }
     if (!columns.containsKey('customer id') &&
@@ -106,7 +105,7 @@ class LoyaltyPointsExcelMapper {
       }
     }
 
-    final adjustments = <LoyaltyPointsAdjustmentDraft>[];
+    final balances = <LoyaltyPointsBalanceDraft>[];
     final errors = <LoyaltyPointsExcelRowError>[];
     final seenMemberIds = <String>{};
     var rowCount = 0;
@@ -116,30 +115,28 @@ class LoyaltyPointsExcelMapper {
       if (row.every((value) => value.trim().isEmpty)) continue;
       rowCount++;
       final rowNumber = index + 1;
-      final rawDelta = _value(row, columns, 'points adjustment').trim();
-      if (rawDelta.isEmpty) continue;
+      final rawBalance = _value(row, columns, 'current points balance').trim();
+      if (rawBalance.isEmpty) continue;
 
-      final pointsDelta = _parseDelta(rawDelta);
+      final pointsBalance = _parseBalance(rawBalance);
       final customer = _firstNonEmpty([
         _value(row, columns, 'customer name'),
         _value(row, columns, 'phone number'),
         _value(row, columns, 'email'),
         _value(row, columns, 'customer id'),
       ]);
-      if (pointsDelta == null ||
-          pointsDelta < -1000000 ||
-          pointsDelta > 1000000) {
+      if (pointsBalance == null ||
+          pointsBalance < 0 ||
+          pointsBalance > 1000000) {
         errors.add(
           LoyaltyPointsExcelRowError(
             rowNumber: rowNumber,
             customer: customer,
-            reason: S.loyaltyExcelInvalidAdjustment,
+            reason: S.loyaltyExcelInvalidBalance,
           ),
         );
         continue;
       }
-      if (pointsDelta == 0) continue;
-
       final identity = _resolveMember(
         row,
         columns,
@@ -181,11 +178,11 @@ class LoyaltyPointsExcelMapper {
         );
         continue;
       }
-      adjustments.add(
-        LoyaltyPointsAdjustmentDraft(
+      balances.add(
+        LoyaltyPointsBalanceDraft(
           rowNumber: rowNumber,
           member: member,
-          pointsDelta: pointsDelta,
+          pointsBalance: pointsBalance,
           note: note.isEmpty ? null : note,
         ),
       );
@@ -193,7 +190,7 @@ class LoyaltyPointsExcelMapper {
 
     return LoyaltyPointsExcelImport(
       rowCount: rowCount,
-      adjustments: adjustments,
+      balances: balances,
       errors: errors,
     );
   }
@@ -275,8 +272,8 @@ class LoyaltyPointsExcelMapper {
       'lifetime points': 'lifetime points',
       'membership tier': 'tier',
       'tier': 'tier',
-      'points adjustment': 'points adjustment',
-      'adjustment': 'points adjustment',
+      'balance': 'current points balance',
+      'points': 'current points balance',
       'note': 'note',
       'المعرّف': 'customer id',
       'معرّف العميل': 'customer id',
@@ -291,18 +288,18 @@ class LoyaltyPointsExcelMapper {
       'إجمالي النقاط المكتسبة': 'lifetime points',
       'اجمالي النقاط المكتسبة': 'lifetime points',
       'مستوى العضوية': 'tier',
-      'تعديل النقاط': 'points adjustment',
-      'فرق النقاط': 'points adjustment',
+      'رصيد العميل': 'current points balance',
       'ملاحظة': 'note',
     }[value];
   }
 
-  static String _headerLabel(String key) =>
-      key == 'points adjustment' ? (LoyaltyPointsExcelService.headers[7]) : key;
+  static String _headerLabel(String key) => key == 'current points balance'
+      ? LoyaltyPointsExcelService.headers[4]
+      : key;
 
-  static int? _parseDelta(String value) {
+  static int? _parseBalance(String value) {
     final normalized = normalizeDigits(
-      value.trim().replaceAll(',', '').replaceAll('٬', '').replaceAll('−', '-'),
+      value.trim().replaceAll(',', '').replaceAll('٬', ''),
     );
     return int.tryParse(normalized);
   }

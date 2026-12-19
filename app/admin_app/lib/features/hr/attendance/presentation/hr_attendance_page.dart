@@ -24,6 +24,7 @@ import '../../../../shared/widgets/admin_page_frame.dart';
 import '../../../../shared/widgets/admin_page_header.dart';
 import '../../../../shared/widgets/admin_status_badge.dart';
 import '../../../../shared/widgets/admin_state_view.dart';
+import '../../../../shared/widgets/admin_surface.dart';
 import '../../../../shared/widgets/admin_toolbar.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../manager/hr_attendance_cubit.dart';
@@ -85,12 +86,10 @@ class _HrAttendancePageState extends State<HrAttendancePage> {
     value: _cubit,
     child: BlocBuilder<HrAttendanceCubit, HrAttendanceState>(
       builder: (context, state) {
-        if (state.status == HrAttendanceStatus.loading &&
-            state.sessions.isEmpty) {
+        if (state.status == HrAttendanceStatus.loading && !state.hasLoaded) {
           return const AdminLoadingView();
         }
-        if (state.status == HrAttendanceStatus.failure &&
-            state.sessions.isEmpty) {
+        if (state.status == HrAttendanceStatus.failure && !state.hasLoaded) {
           return AdminFailureView(
             message: state.error ?? '',
             onRetry: _cubit.load,
@@ -104,30 +103,6 @@ class _HrAttendancePageState extends State<HrAttendancePage> {
                 title: S.hrAttendance,
                 subtitle: S.hrAttendanceOverviewSubtitle,
                 actions: [
-                  _dateFilter(
-                    S.hrFromDate,
-                    state.from!,
-                    (value) => _cubit.load(from: value),
-                  ),
-                  _dateFilter(
-                    S.hrToDate,
-                    state.to!,
-                    (value) => _cubit.load(to: value),
-                  ),
-                  AdminFilterButton<String?>(
-                    filter: state.branchId,
-                    allLabel: S.hrAllBranches,
-                    allValue: null,
-                    options: <String?>[
-                      for (final branch in state.branches)
-                        branch['id']?.toString(),
-                    ],
-                    optionLabel: (id) => _branchNameById(state.branches, id),
-                    onFilterChanged: _cubit.setBranch,
-                    filterLabel: S.filterAction,
-                    hasActiveFilter: state.branchId != null,
-                    onClearFilter: () => _cubit.setBranch(null),
-                  ),
                   AdminRefreshAction(
                     busy: state.status == HrAttendanceStatus.loading,
                     onRefresh: _cubit.load,
@@ -139,9 +114,10 @@ class _HrAttendancePageState extends State<HrAttendancePage> {
                   message: state.error == 'hr_date_range_invalid'
                       ? S.hrDateRangeInvalid
                       : state.error!,
+                  onRetry: state.status == HrAttendanceStatus.failure
+                      ? _cubit.load
+                      : null,
                 ),
-              const SizedBox(height: AppSpacing.md),
-              _AttendanceSummary(state: state, canReview: widget.canReview),
               const SizedBox(height: AppSpacing.md),
               Expanded(
                 child: _AttendanceContent(
@@ -149,6 +125,9 @@ class _HrAttendancePageState extends State<HrAttendancePage> {
                   cubit: _cubit,
                   canReview: widget.canReview,
                   search: _search,
+                  onPickDateRange: () => _pickDateRange(state),
+                  onBranchChanged: _cubit.setBranch,
+                  branchNameById: (id) => _branchNameById(state.branches, id),
                 ),
               ),
             ],
@@ -158,25 +137,20 @@ class _HrAttendancePageState extends State<HrAttendancePage> {
     ),
   );
 
-  /// أدوات التصفية تجاور العنوان: نطاق التاريخ واختيار الفرع بأزرار
-  /// شريط الأدوات الموحّدة.
-  Widget _dateFilter(
-    String label,
-    DateTime value,
-    ValueChanged<DateTime> changed,
-  ) => AdminToolbarButton(
-    label: '$label: ${_date(value)}',
-    icon: AppIcons.calendar01,
-    onPressed: () async {
-      final picked = await showDatePicker(
-        context: context,
-        initialDate: value,
-        firstDate: DateTime(2020),
-        lastDate: DateTime(2100),
-      );
-      if (picked != null) changed(picked);
-    },
-  );
+  Future<void> _pickDateRange(HrAttendanceState state) async {
+    final today = DateTime.now();
+    final start = state.from ?? today.subtract(const Duration(days: 6));
+    final end = state.to ?? today;
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100, 12, 31),
+      initialDateRange: DateTimeRange(start: start, end: end),
+      helpText: S.hrAttendanceRange,
+    );
+    if (picked == null || !mounted) return;
+    await _cubit.load(from: picked.start, to: picked.end);
+  }
 
   String _branchName(Map<String, dynamic> branch) {
     final isArabic = AppLocale.instance.isArabic;
@@ -199,19 +173,31 @@ class _AttendanceContent extends StatelessWidget {
     required this.cubit,
     required this.canReview,
     required this.search,
+    required this.onPickDateRange,
+    required this.onBranchChanged,
+    required this.branchNameById,
   });
 
   final HrAttendanceState state;
   final HrAttendanceCubit cubit;
   final bool canReview;
   final String search;
+  final VoidCallback onPickDateRange;
+  final ValueChanged<String?> onBranchChanged;
+  final String Function(String?) branchNameById;
 
   @override
   Widget build(BuildContext context) {
     final tabs = <Widget>[
-      Tab(text: '${S.hrAttendanceSessions} (${state.sessions.length})'),
+      Tab(
+        text:
+            '${S.hrAttendanceSessions} (${localizeDigits('${state.sessions.length}')})',
+      ),
       if (canReview)
-        Tab(text: '${S.hrAttendanceCorrections} (${state.corrections.length})'),
+        Tab(
+          text:
+              '${S.hrAttendanceCorrections} (${localizeDigits('${state.corrections.length}')})',
+        ),
     ];
     return DefaultTabController(
       length: tabs.length,
@@ -223,12 +209,21 @@ class _AttendanceContent extends StatelessWidget {
           Expanded(
             child: TabBarView(
               children: [
-                _SessionList(sessions: _filtered(state.sessions, search)),
+                _SessionTab(
+                  state: state,
+                  sessions: _filtered(state.sessions, search),
+                  hasSearch: search.isNotEmpty,
+                  canReview: canReview,
+                  onPickDateRange: onPickDateRange,
+                  onBranchChanged: onBranchChanged,
+                  branchNameById: branchNameById,
+                ),
                 if (canReview)
-                  _CorrectionList(
+                  _CorrectionTab(
+                    state: state,
                     corrections: _filtered(state.corrections, search),
                     cubit: cubit,
-                    reviewing: state.reviewing,
+                    hasSearch: search.isNotEmpty,
                   ),
               ],
             ),
@@ -239,6 +234,150 @@ class _AttendanceContent extends StatelessWidget {
   }
 }
 
+class _SessionTab extends StatelessWidget {
+  const _SessionTab({
+    required this.state,
+    required this.sessions,
+    required this.hasSearch,
+    required this.canReview,
+    required this.onPickDateRange,
+    required this.onBranchChanged,
+    required this.branchNameById,
+  });
+
+  final HrAttendanceState state;
+  final List<Map<String, dynamic>> sessions;
+  final bool hasSearch;
+  final bool canReview;
+  final VoidCallback onPickDateRange;
+  final ValueChanged<String?> onBranchChanged;
+  final String Function(String?) branchNameById;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _SessionFilters(
+        state: state,
+        onPickDateRange: onPickDateRange,
+        onBranchChanged: onBranchChanged,
+        branchNameById: branchNameById,
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      if (state.status == HrAttendanceStatus.loading && state.hasLoaded)
+        Expanded(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(
+                  width: AppSizes.px24,
+                  height: AppSizes.px24,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(S.hrAttendanceLoading),
+              ],
+            ),
+          ),
+        )
+      else ...[
+        _AttendanceSummary(state: state, canReview: canReview),
+        const SizedBox(height: AppSpacing.sm),
+        Expanded(
+          child: _SessionList(sessions: sessions, hasSearch: hasSearch),
+        ),
+      ],
+    ],
+  );
+}
+
+class _SessionFilters extends StatelessWidget {
+  const _SessionFilters({
+    required this.state,
+    required this.onPickDateRange,
+    required this.onBranchChanged,
+    required this.branchNameById,
+  });
+
+  final HrAttendanceState state;
+  final VoidCallback onPickDateRange;
+  final ValueChanged<String?> onBranchChanged;
+  final String Function(String?) branchNameById;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateTime.now();
+    final from = state.from ?? today;
+    final to = state.to ?? today;
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        AdminToolbarButton(
+          label:
+              '${S.hrAttendanceRange}: ${localizeDigits(_date(from))} – ${localizeDigits(_date(to))}',
+          icon: AppIcons.calendar01,
+          onPressed: onPickDateRange,
+        ),
+        if (state.branches.isNotEmpty)
+          AdminFilterButton<String?>(
+            filter: state.branchId,
+            allLabel: S.hrAllBranches,
+            allValue: null,
+            options: <String?>[
+              for (final branch in state.branches) branch['id']?.toString(),
+            ],
+            optionLabel: branchNameById,
+            onFilterChanged: onBranchChanged,
+            filterLabel: S.filterAction,
+            buttonLabel: branchNameById(state.branchId),
+            hasActiveFilter: state.branchId != null,
+            onClearFilter: () => onBranchChanged(null),
+          ),
+      ],
+    );
+  }
+}
+
+class _CorrectionTab extends StatelessWidget {
+  const _CorrectionTab({
+    required this.state,
+    required this.corrections,
+    required this.cubit,
+    required this.hasSearch,
+  });
+
+  final HrAttendanceState state;
+  final List<Map<String, dynamic>> corrections;
+  final HrAttendanceCubit cubit;
+  final bool hasSearch;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: Text(
+          S.hrCorrectionsScopeHint,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: AppColor.adminMuted),
+        ),
+      ),
+      Expanded(
+        child: _CorrectionList(
+          corrections: corrections,
+          cubit: cubit,
+          reviewingCorrectionId: state.reviewingCorrectionId,
+          emptyMessage: hasSearch ? S.hrNoCorrectionHistory : S.hrNoCorrections,
+        ),
+      ),
+    ],
+  );
+}
+
 class _AttendanceSummary extends StatelessWidget {
   const _AttendanceSummary({required this.state, required this.canReview});
   final HrAttendanceState state;
@@ -247,25 +386,28 @@ class _AttendanceSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final open = state.sessions.where(_sessionIsOpen).length;
+    final missingClockOut = state.sessions
+        .where(_sessionIsMissingClockOut)
+        .length;
     final late = state.sessions
         .where((row) => _asInt(row['late_minutes']) > 0)
         .length;
     return AdminMetricGrid(
       children: [
         AdminMetricCard(
-          label: S.hrAttendanceSessions,
-          value: localizeDigits('${state.sessions.length}'),
-          icon: AppIcons.calendar01,
-          iconBackground: AppColor.adminAccentSurface,
-          iconColor: AppColor.adminAccent,
-          compact: true,
-        ),
-        AdminMetricCard(
           label: S.hrOpenAttendance,
           value: localizeDigits('$open'),
           icon: AppIcons.alarmClock,
           iconBackground: AppColor.adminWarningSurface,
           iconColor: AppColor.adminWarning,
+          compact: true,
+        ),
+        AdminMetricCard(
+          label: S.hrMissingClockOut,
+          value: localizeDigits('$missingClockOut'),
+          icon: AppIcons.alert,
+          iconBackground: AppColor.trendNegativeSurface,
+          iconColor: AppColor.trendNegative,
           compact: true,
         ),
         AdminMetricCard(
@@ -309,20 +451,41 @@ bool _sessionIsOpen(Map<String, dynamic> row) =>
     row['clock_out_local'] == null ||
     row['clock_out_local'].toString().trim().isEmpty;
 
+bool _sessionIsMissingClockOut(Map<String, dynamic> row) =>
+    row['is_missing_clock_out'] == true;
+
+String _sessionStatusLabel(Map<String, dynamic> row) =>
+    _sessionIsMissingClockOut(row)
+    ? S.hrMissingClockOut
+    : _sessionIsOpen(row)
+    ? S.hrOpenAttendance
+    : S.hrAttendanceClosed;
+
+Color _sessionStatusColor(Map<String, dynamic> row) =>
+    _sessionIsMissingClockOut(row)
+    ? AppColor.trendNegative
+    : _sessionIsOpen(row)
+    ? AppColor.adminWarning
+    : AppColor.trendPositive;
+
 int _asInt(Object? value) =>
     value is num ? value.toInt() : int.tryParse('$value') ?? 0;
 
 /// جدول جلسات الحضور: رأس ملوّن بسيط وصفوف بارتفاع ثابت كما في جدول
 /// الطلبات، مع تمرير أفقي داخل اللوحة على الشاشات الضيقة والبطاقات تحتها.
 class _SessionList extends StatelessWidget {
-  const _SessionList({required this.sessions});
+  const _SessionList({required this.sessions, required this.hasSearch});
   final List<Map<String, dynamic>> sessions;
+  final bool hasSearch;
 
   static const double _tableWidth = 1060;
 
   @override
   Widget build(BuildContext context) => sessions.isEmpty
-      ? AdminEmptyState(icon: AppIcons.calendar01, message: S.hrNoAttendance)
+      ? AdminEmptyState(
+          icon: AppIcons.calendar01,
+          message: hasSearch ? S.hrNoAttendanceMatches : S.hrNoAttendance,
+        )
       : LayoutBuilder(
           builder: (context, constraints) => constraints.maxWidth < 760
               ? ListView.separated(
@@ -383,7 +546,7 @@ class _SessionTableHeader extends StatelessWidget {
         children: [
           Expanded(flex: 3, child: _cell(context, S.hrEmployeeName, dark)),
           Expanded(flex: 2, child: _cell(context, S.hrBranch, dark)),
-          Expanded(flex: 2, child: _cell(context, S.hrFromDate, dark)),
+          Expanded(flex: 2, child: _cell(context, S.hrAttendanceDate, dark)),
           Expanded(flex: 2, child: _cell(context, S.hrClockIn, dark)),
           Expanded(flex: 2, child: _cell(context, S.hrClockOut, dark)),
           Expanded(flex: 2, child: _cell(context, S.hrWorkedHours, dark)),
@@ -419,7 +582,6 @@ class _SessionRow extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final body = dark ? AppColor.darkText : AppColor.adminBody;
     final subtle = dark ? AppColor.darkTextSecondary : AppColor.adminSubtle;
-    final open = _sessionIsOpen(row);
     final lateMinutes = _asInt(row['late_minutes']);
     final earlyMinutes = _asInt(row['early_minutes']);
     return Container(
@@ -432,39 +594,22 @@ class _SessionRow extends StatelessWidget {
         children: [
           Expanded(
             flex: 3,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  row['staff_name']?.toString() ?? '—',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: dark ? AppColor.darkText : AppColor.adminHeading,
-                    fontSize: AppFontSizes.size12,
-                    fontWeight: AppFontWeights.semiBold,
-                    height: AppTextHeights.line1_5,
-                  ),
-                ),
-                Text(
-                  _branchName(row),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: subtle,
-                    fontSize: AppFontSizes.size9_5,
-                    height: AppTextHeights.line1_5,
-                  ),
-                ),
-              ],
+            child: _text(
+              context,
+              row['staff_name']?.toString() ?? '—',
+              color: dark ? AppColor.darkText : AppColor.adminHeading,
+              bold: true,
             ),
+          ),
+          Expanded(
+            flex: 2,
+            child: _text(context, _branchName(row), color: subtle),
           ),
           Expanded(
             flex: 2,
             child: _text(
               context,
-              row['date_local']?.toString() ?? '—',
+              _displayValue(row['date_local']),
               color: subtle,
             ),
           ),
@@ -472,7 +617,7 @@ class _SessionRow extends StatelessWidget {
             flex: 2,
             child: _text(
               context,
-              row['clock_in_local']?.toString() ?? '—',
+              _displayValue(row['clock_in_local']),
               color: body,
             ),
           ),
@@ -480,7 +625,7 @@ class _SessionRow extends StatelessWidget {
             flex: 2,
             child: _text(
               context,
-              row['clock_out_local']?.toString() ?? '—',
+              _displayValue(row['clock_out_local']),
               color: body,
             ),
           ),
@@ -514,8 +659,8 @@ class _SessionRow extends StatelessWidget {
           Expanded(
             flex: 2,
             child: AdminStatusBadge(
-              label: open ? S.hrOpenAttendance : S.hrAttendanceClosed,
-              color: open ? AppColor.adminWarning : AppColor.trendPositive,
+              label: _sessionStatusLabel(row),
+              color: _sessionStatusColor(row),
             ),
           ),
         ],
@@ -547,7 +692,6 @@ class _SessionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final open = _sessionIsOpen(row);
     final lateMinutes = _asInt(row['late_minutes']);
     final earlyMinutes = _asInt(row['early_minutes']);
     return AdminDirectoryPanel(
@@ -567,7 +711,7 @@ class _SessionCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     Text(
-                      '${_branchName(row)} · ${row['date_local'] ?? ''}',
+                      '${_branchName(row)} · ${_displayValue(row['date_local'])}',
                       style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: AppColor.adminMuted),
                     ),
@@ -576,8 +720,8 @@ class _SessionCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.sm),
               AdminStatusBadge(
-                label: open ? S.hrOpenAttendance : S.hrAttendanceClosed,
-                color: open ? AppColor.adminWarning : AppColor.trendPositive,
+                label: _sessionStatusLabel(row),
+                color: _sessionStatusColor(row),
               ),
             ],
           ),
@@ -588,11 +732,11 @@ class _SessionCard extends StatelessWidget {
             children: [
               AdminLabeledValue(
                 label: S.hrClockIn,
-                child: Text(row['clock_in_local']?.toString() ?? '—'),
+                child: Text(_displayValue(row['clock_in_local'])),
               ),
               AdminLabeledValue(
                 label: S.hrClockOut,
-                child: Text(row['clock_out_local']?.toString() ?? '—'),
+                child: Text(_displayValue(row['clock_out_local'])),
               ),
               AdminLabeledValue(
                 label: S.hrWorkedHours,
@@ -634,25 +778,26 @@ class _CorrectionList extends StatelessWidget {
   const _CorrectionList({
     required this.corrections,
     required this.cubit,
-    required this.reviewing,
+    required this.reviewingCorrectionId,
+    required this.emptyMessage,
   });
   final List<Map<String, dynamic>> corrections;
   final HrAttendanceCubit cubit;
-  final bool reviewing;
+  final String? reviewingCorrectionId;
+  final String emptyMessage;
 
   @override
   Widget build(BuildContext context) => corrections.isEmpty
-      ? AdminEmptyState(
-          icon: AppIcons.checkmarkCircle01,
-          message: S.hrNoCorrections,
-        )
+      ? AdminEmptyState(icon: AppIcons.checkmarkCircle01, message: emptyMessage)
       : ListView.separated(
           itemCount: corrections.length,
           separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
           itemBuilder: (context, index) => _CorrectionCard(
             row: corrections[index],
             cubit: cubit,
-            reviewing: reviewing,
+            reviewing: reviewingCorrectionId != null,
+            isReviewing:
+                reviewingCorrectionId == corrections[index]['id']?.toString(),
           ),
         );
 }
@@ -662,87 +807,101 @@ class _CorrectionCard extends StatelessWidget {
     required this.row,
     required this.cubit,
     required this.reviewing,
+    required this.isReviewing,
   });
   final Map<String, dynamic> row;
   final HrAttendanceCubit cubit;
   final bool reviewing;
+  final bool isReviewing;
 
   @override
-  Widget build(BuildContext context) => AdminDirectoryPanel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    row['staff_name']?.toString() ?? '—',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  Text(
-                    '${_branchName(row)} · ${row['created_at_local'] ?? ''}',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: AppColor.adminMuted),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            AdminStatusBadge(
-              label: S.hrPendingCorrections,
-              color: AppColor.adminWarning,
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AdminLabeledValue(
-          label: S.hrCorrectionReason,
-          child: Text(row['reason']?.toString() ?? '—'),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.lg,
-          runSpacing: AppSpacing.sm,
-          children: [
-            AdminLabeledValue(
-              label: S.hrClockIn,
-              child: Text(
-                '${row['proposed_clock_in_local'] ?? row['current_clock_in_local'] ?? '—'}',
-              ),
-            ),
-            AdminLabeledValue(
-              label: S.hrClockOut,
-              child: Text(
-                '${row['proposed_clock_out_local'] ?? row['current_clock_out_local'] ?? '—'}',
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: Wrap(
-            spacing: AppSpacing.xs,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final requestedBy = row['requested_by_name']?.toString().trim();
+    return AdminDirectoryPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              TextButton.icon(
-                onPressed: reviewing ? null : () => _review(context, false),
-                icon: const AppIcon(AppIcons.cancel01, size: 16),
-                label: Text(S.hrReject),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      row['staff_name']?.toString() ?? '—',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        Text(
+                          '${_branchName(row)} · ${_displayValue(row['created_at_local'])}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColor.adminMuted,
+                          ),
+                        ),
+                        if (requestedBy?.isNotEmpty == true)
+                          Text(
+                            '${S.hrCorrectionRequestedBy}: $requestedBy',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColor.adminMuted,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              FilledButton.icon(
-                onPressed: reviewing ? null : () => _review(context, true),
-                icon: const AppIcon(AppIcons.checkmarkCircle01, size: 16),
-                label: Text(S.hrApprove),
+              const SizedBox(width: AppSpacing.sm),
+              AdminStatusBadge(
+                label: S.hrPendingStatus,
+                color: AppColor.adminWarning,
               ),
             ],
           ),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: AppSpacing.md),
+          AdminLabeledValue(
+            label: S.hrCorrectionReason,
+            child: Text(row['reason']?.toString() ?? '—'),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _CorrectionTimeComparison(row: row),
+          const SizedBox(height: AppSpacing.md),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Wrap(
+              spacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton.icon(
+                  onPressed: reviewing ? null : () => _review(context, false),
+                  icon: const AppIcon(AppIcons.cancel01, size: 16),
+                  label: Text(S.hrReject),
+                ),
+                FilledButton.icon(
+                  onPressed: reviewing ? null : () => _review(context, true),
+                  icon: isReviewing
+                      ? SizedBox(
+                          width: AppSizes.px16,
+                          height: AppSizes.px16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: theme.colorScheme.onPrimary,
+                          ),
+                        )
+                      : const AppIcon(AppIcons.checkmarkCircle01, size: 16),
+                  label: Text(isReviewing ? S.hrReviewing : S.hrApprove),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _review(BuildContext context, bool approve) async {
     final note = TextEditingController();
@@ -751,11 +910,24 @@ class _CorrectionCard extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: Text(approve ? S.hrApprove : S.hrReject),
         content: adminDialogFormContent(
-          child: TextField(
-            controller: note,
-            maxLength: 500,
-            maxLines: 3,
-            decoration: InputDecoration(labelText: S.hrReviewNote),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                S.hrCorrectionReviewPrompt(
+                  row['staff_name']?.toString() ?? '—',
+                  approve,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: note,
+                maxLength: 500,
+                maxLines: 3,
+                decoration: InputDecoration(labelText: S.hrReviewNote),
+              ),
+            ],
           ),
         ),
         actions: [
@@ -765,32 +937,182 @@ class _CorrectionCard extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
+            style: approve
+                ? null
+                : FilledButton.styleFrom(
+                    backgroundColor: AppColor.errorColor,
+                    foregroundColor: AppColor.whiteColor,
+                  ),
             child: Text(approve ? S.hrApprove : S.hrReject),
           ),
         ],
       ),
     );
-    if (confirmed == true) {
-      await cubit.review(
-        correctionId: row['id'].toString(),
-        approve: approve,
-        note: note.text,
-      );
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.hrCorrectionReviewed)));
-      }
-    }
+    final reviewNote = note.text;
     note.dispose();
+    if (confirmed != true || !context.mounted) return;
+    final reviewed = await cubit.review(
+      correctionId: row['id'].toString(),
+      approve: approve,
+      note: reviewNote,
+    );
+    if (!reviewed || !context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(S.hrCorrectionReviewed)));
   }
+}
+
+class _CorrectionTimeComparison extends StatelessWidget {
+  const _CorrectionTimeComparison({required this.row});
+
+  final Map<String, dynamic> row;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasSession = row['session_id'] != null;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: adminTintedSurfaceColor(theme),
+        border: Border.all(color: adminCardBorderColor(theme)),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Expanded(flex: 2, child: SizedBox.shrink()),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  S.hrCurrentValue,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: adminMutedColor(theme),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  S.hrProposedValue,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: adminMutedColor(theme),
+                    fontWeight: AppFontWeights.semiBold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: AppSizes.px20),
+          _CorrectionTimeRow(
+            label: S.hrClockIn,
+            current: _correctionCurrentValue(
+              row['current_clock_in_local'],
+              hasSession: hasSession,
+            ),
+            proposed: _correctionProposedValue(
+              row['proposed_clock_in_local'],
+              hasSession: hasSession,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _CorrectionTimeRow(
+            label: S.hrClockOut,
+            current: _correctionCurrentValue(
+              row['current_clock_out_local'],
+              hasSession: hasSession,
+            ),
+            proposed: _correctionProposedValue(
+              row['proposed_clock_out_local'],
+              hasSession: hasSession,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CorrectionTimeRow extends StatelessWidget {
+  const _CorrectionTimeRow({
+    required this.label,
+    required this.current,
+    required this.proposed,
+  });
+
+  final String label;
+  final String current;
+  final String proposed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(
+          flex: 2,
+          child: Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: adminMutedColor(theme),
+            ),
+          ),
+        ),
+        Expanded(
+          flex: 3,
+          child: Text(
+            current,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          flex: 3,
+          child: Text(
+            proposed,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: adminHeadingColor(theme),
+              fontWeight: AppFontWeights.semiBold,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String _correctionCurrentValue(Object? value, {required bool hasSession}) {
+  final text = value?.toString().trim();
+  if (text?.isNotEmpty == true) return localizeDigits(text!);
+  return hasSession ? S.hrNotRecorded : S.hrNoExistingSession;
+}
+
+String _correctionProposedValue(Object? value, {required bool hasSession}) {
+  final text = value?.toString().trim();
+  if (text?.isNotEmpty == true) return localizeDigits(text!);
+  return hasSession ? S.hrCorrectionUnchanged : S.hrNotProvided;
 }
 
 String _date(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
+String _displayValue(Object? raw) {
+  final text = raw?.toString().trim();
+  return text?.isNotEmpty == true ? localizeDigits(text!) : '—';
+}
+
 String _minutes(Object? raw) {
   final minutes = int.tryParse(raw?.toString() ?? '') ?? 0;
-  return '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}';
+  return localizeDigits(
+    '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}',
+  );
 }
 
 String _branchName(Map<String, dynamic> row) {

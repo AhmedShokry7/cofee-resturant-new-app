@@ -1,30 +1,34 @@
-import 'package:admin_app/core/theme/typography.dart';
-import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'dart:math' as math;
 
-import '../../../core/constants/app_dimensions.dart';
-import '../../../core/locale/app_locale.dart';
-import '../../../core/locale/app_strings.dart';
-import '../../../core/theme/app_color.dart';
-import '../../../core/theme/app_icons.dart';
-import '../../../core/utils/formatters.dart';
-import '../../../core/utils/localized_digits.dart';
-import '../../../shared/widgets/admin_directory_panel.dart';
-import '../../../shared/widgets/admin_dialog_chrome.dart';
-import '../../../shared/widgets/admin_empty_state.dart';
-import '../../../shared/widgets/admin_filter_button.dart';
-import '../../../shared/widgets/admin_icon_badge.dart';
-import '../../../shared/widgets/app_icon.dart';
-import '../../../shared/widgets/admin_metric_card.dart';
-import '../../../shared/widgets/admin_metric_grid.dart';
-import '../../../shared/widgets/admin_page_frame.dart';
-import '../../../shared/widgets/admin_page_header.dart';
-import '../../../shared/widgets/admin_state_view.dart';
-import '../../../shared/widgets/admin_status_badge.dart';
-import '../../../shared/widgets/admin_surface.dart';
-import '../../../shared/widgets/currency_icon.dart';
-import 'hr_dashboard_cubit.dart';
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/theme/app_color.dart';
+import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/core/theme/typography.dart';
+import 'package:admin_app/core/utils/formatters.dart';
+import 'package:admin_app/core/utils/localized_digits.dart';
+import 'package:admin_app/features/hr/dashboard/hr_dashboard_cubit.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
+import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
+import 'package:admin_app/shared/widgets/admin_empty_state.dart';
+import 'package:admin_app/shared/widgets/admin_filter_button.dart';
+import 'package:admin_app/shared/widgets/admin_icon_badge.dart';
+import 'package:admin_app/shared/widgets/admin_inline_error.dart';
+import 'package:admin_app/shared/widgets/admin_metric_card.dart';
+import 'package:admin_app/shared/widgets/admin_metric_grid.dart';
+import 'package:admin_app/shared/widgets/admin_page_frame.dart';
+import 'package:admin_app/shared/widgets/admin_page_header.dart';
+import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
+import 'package:admin_app/shared/widgets/admin_state_view.dart';
+import 'package:admin_app/shared/widgets/admin_status_badge.dart';
+import 'package:admin_app/shared/widgets/admin_surface.dart';
+import 'package:admin_app/shared/widgets/app_icon.dart';
+import 'package:admin_app/shared/widgets/currency_icon.dart';
 
 class HrDashboardPage extends StatefulWidget {
   const HrDashboardPage({super.key, this.cubit});
@@ -74,26 +78,33 @@ class _HrDashboardPageState extends State<HrDashboardPage> {
                 title: S.hrDashboard,
                 subtitle: S.hrDashboardSubtitle,
                 actions: [
-                  AdminFilterButton<String?>(
-                    filter: state.branchId,
-                    allLabel: S.hrAllBranches,
-                    allValue: null,
-                    options: <String?>[
-                      for (final branch in state.branches)
-                        branch['id']?.toString(),
-                    ],
-                    optionLabel: (id) => _branchNameById(state.branches, id),
-                    onFilterChanged: _cubit.setBranch,
-                    filterLabel: S.filterAction,
-                    hasActiveFilter: state.branchId != null,
-                    onClearFilter: () => _cubit.setBranch(null),
-                  ),
+                  if (state.branches.isNotEmpty)
+                    AdminFilterButton<String?>(
+                      filter: state.branchId,
+                      allLabel: S.hrAllBranches,
+                      allValue: null,
+                      options: <String?>[
+                        for (final branch in state.branches)
+                          branch['id']?.toString(),
+                      ],
+                      optionLabel: (id) => _branchNameById(state.branches, id),
+                      onFilterChanged: _cubit.setBranch,
+                      filterLabel: S.filterAction,
+                      hasActiveFilter: state.branchId != null,
+                      onClearFilter: () => _cubit.setBranch(null),
+                    ),
                   AdminRefreshAction(
                     busy: state.status == HrDashboardStatus.loading,
                     onRefresh: _cubit.load,
                   ),
                 ],
               ),
+              if (state.status == HrDashboardStatus.failure &&
+                  state.data.isNotEmpty)
+                AdminInlineError(
+                  message: state.error ?? S.actionFailedUnexpectedly,
+                  onRetry: _cubit.load,
+                ),
               const SizedBox(height: AppSpacing.md),
               Expanded(child: _DashboardContent(data: state.data)),
             ],
@@ -143,6 +154,19 @@ class _Stat {
   final IconData icon;
 }
 
+class _ChartMetric {
+  const _ChartMetric(this.label, this.value, this.color);
+  final String label;
+  final int value;
+  final Color color;
+}
+
+int? _count(Object? value) {
+  if (value == null) return null;
+  final raw = value.toString();
+  return int.tryParse(raw) ?? num.tryParse(raw)?.toInt();
+}
+
 class _DashboardContent extends StatelessWidget {
   const _DashboardContent({required this.data});
   final Map<String, dynamic> data;
@@ -155,72 +179,59 @@ class _DashboardContent extends StatelessWidget {
     final finance = _map(data['finance']);
     final payroll = _map(data['payroll']);
     final run = _map(payroll['run']);
-    final sections = <Widget>[
-      if (headcount.isNotEmpty)
-        _metricSection(
-          context,
-          title: S.hrPeopleOverview,
-          icon: AppIcons.userMultiple,
-          tone: _peopleTone,
-          source: headcount,
-          stats: [
-            _Stat(S.hrTotalEmployees, 'total', AppIcons.userMultiple),
-            _Stat(S.hrActiveEmployees, 'active', AppIcons.userCheck01),
-            _Stat(S.hrProbationEmployees, 'probation', AppIcons.time01),
-            _Stat(S.hrOnLeaveEmployees, 'on_leave', AppIcons.calendar01),
-          ],
-        ),
-      if (attendance.isNotEmpty)
-        _metricSection(
-          context,
-          title: S.hrAttendanceOverview,
-          icon: AppIcons.alarmClock,
-          tone: _attendanceTone,
-          source: attendance,
-          stats: [
-            _Stat(S.hrScheduledToday, 'scheduled', AppIcons.calendarAdd01),
-            _Stat(S.hrPresentToday, 'present', AppIcons.userCheck01),
-            _Stat(S.hrOpenAttendance, 'open', AppIcons.alarmClock),
-            _Stat(S.hrLateToday, 'late', AppIcons.time01),
-          ],
-        ),
-      if (pending.isNotEmpty)
-        _metricSection(
-          context,
-          title: S.hrPendingOverview,
-          icon: AppIcons.alert,
-          tone: _pendingTone,
-          source: pending,
-          stats: [
-            _Stat(S.hrPendingLeave, 'leave_requests', AppIcons.calendar01),
-            _Stat(
-              S.hrPendingCorrections,
-              'attendance_corrections',
-              AppIcons.edit01,
-            ),
-            _Stat(S.hrPendingAdvances, 'advances', AppIcons.wallet01),
-            _Stat(S.hrPendingAdjustments, 'adjustments', AppIcons.money01),
-            _Stat(S.hrPendingDiscrepancies, 'discrepancies', AppIcons.alert),
-          ],
-        ),
-      if (finance.isNotEmpty)
-        _metricSection(
-          context,
-          title: S.hrFinanceOverview,
-          icon: AppIcons.wallet01,
-          tone: _financeTone,
-          source: finance,
-          stats: [
-            _Stat(
-              S.hrOutstandingAdvances,
-              'advances_outstanding',
-              AppIcons.wallet01,
-            ),
-            _Stat(S.hrOpenDiscrepancies, 'open_discrepancies', AppIcons.alert),
-          ],
-        ),
+    final peopleStatuses = _chartMetrics(
+      headcount,
+      [
+        _Stat(S.hrActiveEmployees, 'active', AppIcons.userCheck01),
+        _Stat(S.hrProbationEmployees, 'probation', AppIcons.time01),
+        _Stat(S.hrOnLeaveEmployees, 'on_leave', AppIcons.calendar01),
+        _Stat(S.hrTerminatedEmployees, 'terminated', AppIcons.userBlock01),
+      ],
+      colors: const [
+        AppColor.trendPositive,
+        AppColor.adminInfo,
+        AppColor.adminWarning,
+        AppColor.trendNegative,
+      ],
+    );
+    final attendanceMetrics = _chartMetrics(
+      attendance,
+      [
+        _Stat(S.hrScheduledToday, 'scheduled', AppIcons.calendarAdd01),
+        _Stat(S.hrPresentToday, 'present', AppIcons.userCheck01),
+        _Stat(S.hrOpenAttendance, 'open', AppIcons.alarmClock),
+        _Stat(S.hrLateToday, 'late', AppIcons.time01),
+        _Stat(S.hrOnLeaveEmployees, 'on_leave', AppIcons.calendar01),
+      ],
+      colors: const [
+        AppColor.adminInfo,
+        AppColor.trendPositive,
+        AppColor.adminAccent,
+        AppColor.trendNegative,
+        AppColor.adminWarning,
+      ],
+    );
+    final pendingMetrics = _chartMetrics(pending, [
+      _Stat(S.hrPendingLeave, 'leave_requests', AppIcons.calendar01),
+      _Stat(S.hrPendingCorrections, 'attendance_corrections', AppIcons.edit01),
+      _Stat(S.hrPendingAdvances, 'advances', AppIcons.wallet01),
+      _Stat(S.hrPendingAdjustments, 'adjustments', AppIcons.money01),
+      _Stat(S.hrPendingDiscrepancies, 'discrepancies', AppIcons.alert),
+    ], colors: List<Color>.filled(5, _pendingTone.color));
+    final financeStats = [
+      _Stat(S.hrOutstandingAdvances, 'advances_outstanding', AppIcons.wallet01),
+      _Stat(S.hrOpenDiscrepancies, 'open_discrepancies', AppIcons.alert),
     ];
-    if (sections.isEmpty && payroll.isEmpty) {
+    final hasPeopleData = headcount['total'] != null;
+    final hasFinanceData = financeStats.any(
+      (stat) => finance[stat.key] != null,
+    );
+
+    if (!hasPeopleData &&
+        attendanceMetrics.isEmpty &&
+        pendingMetrics.isEmpty &&
+        !hasFinanceData &&
+        payroll.isEmpty) {
       return AdminEmptyState(
         icon: AppIcons.chartLineData01,
         message: S.hrDashboardNoMetrics,
@@ -229,7 +240,69 @@ class _DashboardContent extends StatelessWidget {
 
     return ListView(
       children: [
-        ...sections,
+        if (hasPeopleData || attendanceMetrics.isNotEmpty)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final showSideBySide =
+                  hasPeopleData &&
+                  attendanceMetrics.isNotEmpty &&
+                  constraints.maxWidth >= 900;
+              final panelWidth = showSideBySide
+                  ? (constraints.maxWidth - AppSpacing.lg) / 2
+                  : constraints.maxWidth;
+              return Wrap(
+                spacing: AppSpacing.lg,
+                runSpacing: AppSpacing.lg,
+                children: [
+                  if (hasPeopleData)
+                    SizedBox(
+                      width: panelWidth,
+                      child: _peopleChartCard(
+                        context,
+                        headcount,
+                        peopleStatuses,
+                      ),
+                    ),
+                  if (attendanceMetrics.isNotEmpty)
+                    SizedBox(
+                      width: panelWidth,
+                      child: _barChartCard(
+                        context,
+                        title: S.hrAttendanceOverview,
+                        subtitle: S.hrAttendanceChartSubtitle,
+                        icon: AppIcons.alarmClock,
+                        tone: _attendanceTone,
+                        metrics: attendanceMetrics,
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        if (pendingMetrics.isNotEmpty) ...[
+          if (hasPeopleData || attendanceMetrics.isNotEmpty)
+            const SizedBox(height: AppSpacing.lg),
+          _barChartCard(
+            context,
+            title: S.hrPendingOverview,
+            subtitle: S.hrPendingChartSubtitle,
+            icon: AppIcons.alert,
+            tone: _pendingTone,
+            metrics: pendingMetrics,
+          ),
+        ],
+        if (hasFinanceData) ...[
+          const SizedBox(height: AppSpacing.lg),
+          _metricSection(
+            context,
+            title: S.hrFinanceOverview,
+            icon: AppIcons.wallet01,
+            tone: _financeTone,
+            source: finance,
+            stats: financeStats,
+          ),
+        ],
+        if (payroll.isNotEmpty) const SizedBox(height: AppSpacing.lg),
         if (payroll.isNotEmpty)
           _section(
             context,
@@ -239,6 +312,281 @@ class _DashboardContent extends StatelessWidget {
             body: _payrollPanel(context, payroll, run),
           ),
       ],
+    );
+  }
+
+  List<_ChartMetric> _chartMetrics(
+    Map<String, dynamic> source,
+    List<_Stat> stats, {
+    required List<Color> colors,
+  }) => [
+    for (var i = 0; i < stats.length; i++)
+      if (_count(source[stats[i].key]) != null)
+        _ChartMetric(stats[i].label, _count(source[stats[i].key])!, colors[i]),
+  ];
+
+  Widget _peopleChartCard(
+    BuildContext context,
+    Map<String, dynamic> source,
+    List<_ChartMetric> statuses,
+  ) {
+    final theme = Theme.of(context);
+    final total = _count(source['total']) ?? 0;
+    final visibleStatuses = statuses
+        .where((metric) => metric.value > 0)
+        .toList();
+    final sections = visibleStatuses.isEmpty
+        ? [
+            PieChartSectionData(
+              value: 1,
+              color: adminCardBorderColor(theme),
+              radius: 20,
+              showTitle: false,
+            ),
+          ]
+        : [
+            for (final metric in visibleStatuses)
+              PieChartSectionData(
+                value: metric.value.toDouble(),
+                color: metric.color,
+                radius: 20,
+                showTitle: false,
+              ),
+          ];
+
+    return AdminSectionCard(
+      title: S.hrPeopleOverview,
+      subtitle: S.hrPeopleStatusChartSubtitle,
+      leading: AdminIconBadge(
+        icon: AppIcons.userMultiple,
+        color: _peopleTone.color,
+        surface: adminFlagBackground(
+          theme,
+          _peopleTone.color,
+          _peopleTone.surface,
+        ),
+      ),
+      child: SizedBox(
+        height: 156,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 136,
+              height: 136,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  PieChart(
+                    PieChartData(
+                      sections: sections,
+                      centerSpaceRadius: 42,
+                      sectionsSpace: 2,
+                      startDegreeOffset: -90,
+                      pieTouchData: PieTouchData(enabled: false),
+                    ),
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        localizeDigits(total.toString()),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: adminHeadingColor(theme),
+                          fontWeight: AppFontWeights.bold,
+                        ),
+                      ),
+                      Text(
+                        S.hrTotalEmployees,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: adminMutedColor(theme),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final metric in statuses)
+                    _chartLegendRow(
+                      context,
+                      metric,
+                      onTap: () => _showDetails(
+                        context,
+                        S.hrPeopleOverview,
+                        metric.label,
+                        localizeDigits(metric.value.toString()),
+                        [
+                          MapEntry(
+                            S.hrTotalEmployees,
+                            localizeDigits(total.toString()),
+                          ),
+                          for (final status in statuses)
+                            MapEntry(
+                              status.label,
+                              localizeDigits(status.value.toString()),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _barChartCard(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required _Tone tone,
+    required List<_ChartMetric> metrics,
+  }) {
+    final theme = Theme.of(context);
+    final maximum = metrics.fold<int>(
+      0,
+      (current, metric) => math.max(current, metric.value),
+    );
+    final scale = maximum == 0 ? 1.0 : maximum.toDouble();
+    return AdminSectionCard(
+      title: title,
+      subtitle: subtitle,
+      leading: AdminIconBadge(
+        icon: icon,
+        color: tone.color,
+        surface: adminFlagBackground(theme, tone.color, tone.surface),
+      ),
+      child: Column(
+        children: [
+          for (final metric in metrics)
+            _horizontalBarRow(
+              context,
+              metric,
+              scale,
+              groupTitle: title,
+              allMetrics: metrics,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chartLegendRow(
+    BuildContext context,
+    _ChartMetric metric, {
+    required VoidCallback onTap,
+  }) => InkWell(
+    borderRadius: BorderRadius.circular(AppRadius.sm),
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          Container(
+            width: AppSizes.px8,
+            height: AppSizes.px8,
+            decoration: BoxDecoration(
+              color: metric.color,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              metric.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: adminBodyColor(Theme.of(context))),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            localizeDigits(metric.value.toString()),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: adminHeadingColor(Theme.of(context)),
+              fontWeight: AppFontWeights.bold,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _horizontalBarRow(
+    BuildContext context,
+    _ChartMetric metric,
+    double maximum, {
+    required String groupTitle,
+    required List<_ChartMetric> allMetrics,
+  }) {
+    final theme = Theme.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      onTap: () => _showDetails(
+        context,
+        groupTitle,
+        metric.label,
+        localizeDigits(metric.value.toString()),
+        [
+          for (final entry in allMetrics)
+            MapEntry(entry.label, localizeDigits(entry.value.toString())),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: Text(
+                metric.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: adminBodyColor(theme),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              flex: 5,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                child: LinearProgressIndicator(
+                  value: (metric.value / maximum).clamp(0.0, 1.0),
+                  minHeight: AppSizes.px8,
+                  backgroundColor: adminTintedSurfaceColor(theme),
+                  valueColor: AlwaysStoppedAnimation<Color>(metric.color),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            SizedBox(
+              width: 42,
+              child: Text(
+                localizeDigits(metric.value.toString()),
+                textAlign: TextAlign.end,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: adminHeadingColor(theme),
+                  fontWeight: AppFontWeights.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

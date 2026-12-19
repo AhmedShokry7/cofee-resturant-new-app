@@ -4,6 +4,7 @@ import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/features/roles/di/roles_dependencies.dart';
 import 'package:admin_app/features/roles/domain/repositories/role_repository.dart';
 import 'package:admin_app/features/roles/domain/usecases/create_role.dart';
+import 'package:admin_app/features/roles/domain/usecases/delete_role.dart';
 import 'package:admin_app/features/roles/domain/usecases/load_permissions.dart';
 import 'package:admin_app/features/roles/domain/usecases/load_roles.dart';
 import 'package:admin_app/features/roles/domain/usecases/set_role_permission.dart';
@@ -19,6 +20,7 @@ class AdminRoleCubit extends Cubit<AdminRoleState> {
       _loadPermissions = LoadPermissionsUseCase(repository),
       _setRolePermission = SetRolePermissionUseCase(repository),
       _createRole = CreateRoleUseCase(repository),
+      _deleteRole = DeleteRoleUseCase(repository),
       _updateRole = UpdateRoleUseCase(repository),
       super(const AdminRoleState());
 
@@ -26,6 +28,7 @@ class AdminRoleCubit extends Cubit<AdminRoleState> {
   final LoadPermissionsUseCase _loadPermissions;
   final SetRolePermissionUseCase _setRolePermission;
   final CreateRoleUseCase _createRole;
+  final DeleteRoleUseCase _deleteRole;
   final UpdateRoleUseCase _updateRole;
 
   int _loadGeneration = 0;
@@ -85,4 +88,6 @@ class AdminRoleCubit extends Cubit<AdminRoleState> {
     description: description,
     permissionCodes: permissionCodes,
   );
+
+  Future<void> deleteRole(String roleId) => _deleteRole(roleId);
 }

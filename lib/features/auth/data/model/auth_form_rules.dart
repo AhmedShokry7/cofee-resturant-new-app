@@ -72,6 +72,36 @@ abstract final class AuthFormRules {
   /// asking the customer to remember a `+`.
   static const String _countryCode = '966';
 
+  /// Displays Saudi mobiles in the local form people type, even if storage
+  /// keeps them in E.164. International numbers stay as entered.
+  static String localInputOf(String? raw) {
+    final text = (raw ?? '').trim();
+    if (text.isEmpty) return '';
+    final asciiText = text.replaceAllMapped(RegExp('[٠-٩۰-۹]'), (match) {
+      final code = match.group(0)!.codeUnitAt(0);
+      final base = code >= 0x06f0 && code <= 0x06f9 ? 0x06f0 : 0x0660;
+      return String.fromCharCode(0x30 + code - base);
+    });
+    final digits = asciiText.replaceAll(RegExp(r'[^0-9]'), '');
+    String? national;
+    if (digits.startsWith('00966')) {
+      national = digits.substring(5);
+    } else if (digits.startsWith(_countryCode)) {
+      national = digits.substring(_countryCode.length);
+    } else if (digits.startsWith('05') && digits.length == 10) {
+      return digits;
+    } else if (digits.startsWith('5') && digits.length == 9) {
+      return '0$digits';
+    }
+    if (national?.startsWith('0') == true) {
+      national = national!.substring(1);
+    }
+    if (national?.startsWith('5') == true && national!.length == 9) {
+      return '0$national';
+    }
+    return text;
+  }
+
   /// The only phone shape Supabase accepts: `+`, then 8 to 15 digits.
   ///
   /// The provider is not forgiving here — a number typed as `050 123 4567`

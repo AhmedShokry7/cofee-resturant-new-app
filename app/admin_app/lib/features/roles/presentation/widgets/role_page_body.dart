@@ -18,6 +18,7 @@ class RolePageBody extends StatelessWidget {
     required this.search,
     required this.onSearchChanged,
     required this.onManage,
+    this.onDelete,
     required this.canManage,
     this.onCreate,
     this.errorMessage,
@@ -28,6 +29,7 @@ class RolePageBody extends StatelessWidget {
   final String search;
   final ValueChanged<String> onSearchChanged;
   final ValueChanged<AdminRole>? onManage;
+  final ValueChanged<AdminRole>? onDelete;
   final bool canManage;
   final VoidCallback? onCreate;
   final String? errorMessage;
@@ -58,6 +60,7 @@ class RolePageBody extends StatelessWidget {
               search: search,
               onSearchChanged: onSearchChanged,
               onManage: onManage,
+              onDelete: onDelete,
               canManage: canManage,
             ),
           ),

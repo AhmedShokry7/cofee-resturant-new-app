@@ -1,8 +1,8 @@
 begin;
 
-create or replace function public.admin_adjust_loyalty_points(
+create or replace function public.admin_set_loyalty_points_balance(
   p_user_id uuid,
-  p_points integer,
+  p_points_balance integer,
   p_note text default null
 )
 returns jsonb
@@ -13,6 +13,7 @@ as $fn$
 declare
   v_balance_before integer;
   v_balance_after integer;
+  v_points_delta integer;
   v_note text;
 begin
   if not identity.is_staff() then
@@ -22,11 +23,10 @@ begin
     raise exception 'missing permission: loyalty.write' using errcode = '42501';
   end if;
   if p_user_id is null
-     or p_points is null
-     or p_points = 0
-     or p_points < -1000000
-     or p_points > 1000000 then
-    return jsonb_build_object('ok', false, 'reason', 'invalid_adjustment');
+     or p_points_balance is null
+     or p_points_balance < 0
+     or p_points_balance > 1000000 then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_balance');
   end if;
 
   select a.points_balance
@@ -39,13 +39,22 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'member_not_found');
   end if;
 
-  v_note := coalesce(nullif(btrim(p_note), ''), 'Excel points adjustment');
+  if v_balance_before = p_points_balance then
+    return jsonb_build_object(
+      'ok', true,
+      'changed', false,
+      'balance_after', v_balance_before
+    );
+  end if;
+
+  v_points_delta := p_points_balance - v_balance_before;
+  v_note := coalesce(nullif(btrim(p_note), ''), 'Excel points balance import');
   v_note := left(v_note, 500);
 
   begin
     v_balance_after := loyalty.apply_points(
       p_user_id,
-      p_points,
+      v_points_delta,
       'adjustment',
       null,
       null,
@@ -53,34 +62,35 @@ begin
     );
   exception
     when check_violation then
-      return jsonb_build_object('ok', false, 'reason', 'insufficient_points');
+      return jsonb_build_object('ok', false, 'reason', 'invalid_balance');
   end;
 
   perform identity.audit(
-    'loyalty.points.adjust',
+    'loyalty.points.balance_import',
     'loyalty_account',
     p_user_id,
     jsonb_build_object('points_balance', v_balance_before),
     jsonb_build_object(
-      'points_delta', p_points,
       'points_balance', v_balance_after,
+      'points_delta', v_points_delta,
       'note', v_note
     )
   );
 
   return jsonb_build_object(
     'ok', true,
+    'changed', true,
     'balance_after', v_balance_after
   );
 end;
 $fn$;
 
-comment on function public.admin_adjust_loyalty_points(uuid, integer, text) is
-  'Apply a signed admin points adjustment through the loyalty ledger.';
+comment on function public.admin_set_loyalty_points_balance(uuid, integer, text) is
+  'Set an admin-selected loyalty balance through the append-only points ledger.';
 
-revoke all on function public.admin_adjust_loyalty_points(uuid, integer, text)
+revoke all on function public.admin_set_loyalty_points_balance(uuid, integer, text)
   from public, anon;
-grant execute on function public.admin_adjust_loyalty_points(uuid, integer, text)
+grant execute on function public.admin_set_loyalty_points_balance(uuid, integer, text)
   to authenticated;
 
 commit;

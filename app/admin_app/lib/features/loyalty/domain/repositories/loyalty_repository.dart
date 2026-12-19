@@ -40,11 +40,11 @@ enum LoyaltyRewardMutationOutcome {
   failed,
 }
 
-enum LoyaltyPointsAdjustmentOutcome {
-  saved,
+enum LoyaltyPointsBalanceImportOutcome {
+  updated,
+  unchanged,
   memberNotFound,
-  insufficientPoints,
-  invalidAdjustment,
+  invalidBalance,
   failed,
 }
 
@@ -65,10 +65,10 @@ abstract interface class LoyaltyRepository {
   /// يقرأ أعضاء الولاء.
   Future<List<AdminLoyaltyMember>> loadMembers();
 
-  /// Applies a signed points adjustment through the append-only ledger.
-  Future<LoyaltyPointsAdjustmentOutcome> adjustMemberPoints({
+  /// Sets a member's balance through the append-only points ledger.
+  Future<LoyaltyPointsBalanceImportOutcome> setMemberPointsBalance({
     required String userId,
-    required int pointsDelta,
+    required int pointsBalance,
     String? note,
   });
 

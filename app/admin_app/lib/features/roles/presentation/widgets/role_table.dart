@@ -18,14 +18,16 @@ class RoleTable extends StatelessWidget {
     super.key,
     required this.roles,
     required this.onManage,
+    required this.onDelete,
     required this.canManage,
   });
 
   final List<AdminRole> roles;
   final ValueChanged<AdminRole>? onManage;
+  final ValueChanged<AdminRole>? onDelete;
   final bool canManage;
 
-  static const _actionWidth = 44.0;
+  static const _actionWidth = 76.0;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -46,6 +48,13 @@ class RoleTable extends StatelessWidget {
                     role: role,
                     canManage: canManage && !role.isOwner,
                     onManage: onManage == null ? null : () => onManage!(role),
+                    onDelete:
+                        canManage &&
+                            !role.isSystem &&
+                            !role.isOwner &&
+                            onDelete != null
+                        ? () => onDelete!(role)
+                        : null,
                   ),
               ],
             ),
@@ -97,11 +106,17 @@ class _Header extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.role, required this.canManage, this.onManage});
+  const _Row({
+    required this.role,
+    required this.canManage,
+    this.onManage,
+    this.onDelete,
+  });
 
   final AdminRole role;
   final bool canManage;
   final VoidCallback? onManage;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -206,9 +221,31 @@ class _Row extends StatelessWidget {
                     ? null
                     : Align(
                         alignment: AlignmentDirectional.centerEnd,
-                        child: _RoleActionButton(
-                          onPressed: onManage!,
-                          canManage: canManage,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            _RoleActionButton(
+                              onPressed: onManage!,
+                              canManage: canManage,
+                            ),
+                            if (onDelete != null)
+                              IconButton(
+                                tooltip: S.deleteRole,
+                                onPressed: onDelete,
+                                style: IconButton.styleFrom(
+                                  fixedSize: const Size(30, 30),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  padding: EdgeInsets.zero,
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                icon: AppIcon(
+                                  AppIcons.delete01,
+                                  size: 16,
+                                  color: AppColor.errorColor,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
               ),

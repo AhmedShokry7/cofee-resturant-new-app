@@ -15,6 +15,7 @@ import 'package:admin_app/features/bundles/data/repositories/admin_bundle_reposi
 import 'package:admin_app/features/bundles/domain/entities/admin_bundle.dart';
 import 'package:admin_app/features/banners/presentation/manager/admin_banner_cubit.dart';
 import 'package:admin_app/features/banners/presentation/widgets/banner_format.dart';
+import 'package:admin_app/features/banners/presentation/widgets/banner_product_target_picker.dart';
 import 'package:admin_app/core/image_compression/image_compression_policy.dart';
 import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/app_dependencies.dart';
@@ -203,6 +204,16 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
     _displayLocationController.dispose();
     _sortOrderController.dispose();
     super.dispose();
+  }
+
+  Future<void> _chooseProductTarget() async {
+    final selectedId = await showBannerProductTargetPicker(
+      context: context,
+      products: _products,
+      selectedId: _targetIdController.text,
+    );
+    if (selectedId == null || !mounted) return;
+    setState(() => _targetIdController.text = selectedId);
   }
 
   void _changeImage() {
@@ -557,21 +568,7 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
                 },
               ),
               const SizedBox(height: AppSpacing.md),
-              if (_targetTypeController.text == 'product')
-                _targetPicker(
-                  label: S.targetProduct,
-                  emptyLabel: S.noProductsFound,
-                  failedLabel: S.couldNotLoadProducts,
-                  items: [
-                    for (final product in _products)
-                      DropdownMenuItem(
-                        value: product.id,
-                        child: Text(
-                          product.nameFor(AppLocale.instance.language),
-                        ),
-                      ),
-                  ],
-                ),
+              if (_targetTypeController.text == 'product') _productPicker(),
               if (_targetTypeController.text == 'category')
                 _targetPicker(
                   label: S.targetCategory,
@@ -693,6 +690,51 @@ class _BannerDataDialogState extends State<BannerDataDialog> {
             child: Text(bundle.nameFor(AppLocale.instance.language)),
           ),
       ],
+    );
+  }
+
+  Widget _productPicker() {
+    if (_loadingTargets || _targetsFailed || _products.isEmpty) {
+      return _targetPicker(
+        label: S.targetProduct,
+        emptyLabel: S.noProductsFound,
+        failedLabel: S.couldNotLoadProducts,
+        items: const <DropdownMenuItem<String>>[],
+      );
+    }
+
+    AdminProduct? selectedProduct;
+    for (final product in _products) {
+      if (product.id == _targetIdController.text) {
+        selectedProduct = product;
+        break;
+      }
+    }
+
+    return Semantics(
+      button: true,
+      label: selectedProduct == null
+          ? '${S.targetProduct}: ${S.searchProductsHint}'
+          : '${S.targetProduct}: ${selectedProduct.nameFor(AppLocale.instance.language)}',
+      child: InkWell(
+        key: const Key('banner-product-target-picker'),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: _chooseProductTarget,
+        child: InputDecorator(
+          isEmpty: selectedProduct == null,
+          decoration: InputDecoration(
+            labelText: S.targetProduct,
+            hintText: S.searchProductsHint,
+            prefixIcon: const Icon(AppIcons.package),
+            suffixIcon: const Icon(AppIcons.search01),
+          ),
+          child: Text(
+            selectedProduct?.nameFor(AppLocale.instance.language) ?? '',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
     );
   }
 

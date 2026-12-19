@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/core/utils/saudi_phone.dart';
 import 'package:admin_app/features/hr/domain/entities/hr_employment_draft.dart';
 import 'package:admin_app/features/hr/presentation/strings/hr_employee_strings.dart';
 import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
@@ -54,9 +56,11 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
     _terminationDate = TextEditingController(
       text: _formatDate(value.terminatedOn),
     );
-    _phone = TextEditingController(text: value.phone);
+    _phone = TextEditingController(text: saudiPhoneForInput(value.phone));
     _emergencyName = TextEditingController(text: value.emergencyContactName);
-    _emergencyPhone = TextEditingController(text: value.emergencyContactPhone);
+    _emergencyPhone = TextEditingController(
+      text: saudiPhoneForInput(value.emergencyContactPhone),
+    );
     _notes = TextEditingController(text: value.notes);
     _type = value.employmentType;
     _status = value.employmentStatus;
@@ -133,9 +137,9 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
         employmentStatus: _status,
         hiredOn: _parsedDate(_hireDate.text),
         terminatedOn: _parsedDate(_terminationDate.text),
-        phone: _phone.text.trim(),
+        phone: saudiPhoneForStorage(_phone.text),
         emergencyContactName: _emergencyName.text.trim(),
-        emergencyContactPhone: _emergencyPhone.text.trim(),
+        emergencyContactPhone: saudiPhoneForStorage(_emergencyPhone.text),
         notes: _notes.text.trim(),
       ),
     );
@@ -231,7 +235,13 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
                           _terminationDate,
                           _terminationValidator,
                         ),
-                        _field(HrEmployeeStrings.phone, _phone, maxLength: 40),
+                        _field(
+                          HrEmployeeStrings.phone,
+                          _phone,
+                          maxLength: 40,
+                          keyboardType: TextInputType.phone,
+                          hint: S.localSaudiPhoneExample,
+                        ),
                         _field(
                           HrEmployeeStrings.emergencyName,
                           _emergencyName,
@@ -241,6 +251,8 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
                           HrEmployeeStrings.emergencyPhone,
                           _emergencyPhone,
                           maxLength: 40,
+                          keyboardType: TextInputType.phone,
+                          hint: S.localSaudiPhoneExample,
                         ),
                       ],
                     );
@@ -278,13 +290,20 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
     String label,
     TextEditingController controller, {
     int? maxLength,
+    TextInputType? keyboardType,
+    String? hint,
   }) => TextFormField(
     controller: controller,
     maxLength: maxLength,
+    keyboardType: keyboardType,
     inputFormatters: maxLength == null
         ? const <TextInputFormatter>[]
         : <TextInputFormatter>[LengthLimitingTextInputFormatter(maxLength)],
-    decoration: adminDialogFieldDecoration(context, label: label, hint: label),
+    decoration: adminDialogFieldDecoration(
+      context,
+      label: label,
+      hint: hint ?? label,
+    ),
   );
 
   Widget _dateField(

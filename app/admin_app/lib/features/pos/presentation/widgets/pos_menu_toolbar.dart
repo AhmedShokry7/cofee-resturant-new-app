@@ -235,10 +235,48 @@ class _CategoryCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                AdminNetworkThumb(
-                  imageUrl: imageUrl,
-                  size: 46,
-                  icon: icon ?? AppIcons.coffee01,
+                ExcludeSemantics(
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AdminNetworkThumb(
+                        imageUrl: imageUrl,
+                        size: 46,
+                        icon: icon ?? AppIcons.coffee01,
+                      ),
+                      PositionedDirectional(
+                        end: -2,
+                        bottom: -2,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minHeight: AppSizes.px18,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSizes.px4,
+                            vertical: AppSizes.px2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surface,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: adminCardBorderColor(theme),
+                            ),
+                          ),
+                          child: Text(
+                            localizeDigits('$count'),
+                            style: TextStyle(
+                              color: selected
+                                  ? AppColor.adminAccent
+                                  : adminMutedColor(theme),
+                              fontSize: AppFontSizes.size8_5,
+                              fontWeight: AppFontWeights.semiBold,
+                              height: AppTextHeights.line1_2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(width: AppSizes.px8),
                 Expanded(
@@ -257,18 +295,6 @@ class _CategoryCard extends StatelessWidget {
                               ? AppFontWeights.bold
                               : AppFontWeights.semiBold,
                           height: AppTextHeights.line1_35,
-                        ),
-                      ),
-                      const SizedBox(height: AppSizes.px4),
-                      Text(
-                        localizeDigits('$count'),
-                        style: TextStyle(
-                          color: selected
-                              ? foreground.withValues(alpha: .8)
-                              : adminMutedColor(theme),
-                          fontSize: AppFontSizes.size9,
-                          fontWeight: AppFontWeights.semiBold,
-                          height: AppTextHeights.line1_3,
                         ),
                       ),
                     ],

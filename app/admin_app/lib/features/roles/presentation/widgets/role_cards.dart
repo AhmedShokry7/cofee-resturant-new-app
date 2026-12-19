@@ -17,11 +17,13 @@ class RoleCards extends StatelessWidget {
     super.key,
     required this.roles,
     required this.onManage,
+    required this.onDelete,
     required this.canManage,
   });
 
   final List<AdminRole> roles;
   final ValueChanged<AdminRole>? onManage;
+  final ValueChanged<AdminRole>? onDelete;
   final bool canManage;
 
   @override
@@ -35,17 +37,27 @@ class RoleCards extends StatelessWidget {
         role: role,
         canManage: canManage && !role.isOwner,
         onManage: onManage == null ? null : () => onManage!(role),
+        onDelete:
+            canManage && !role.isSystem && !role.isOwner && onDelete != null
+            ? () => onDelete!(role)
+            : null,
       );
     },
   );
 }
 
 class _RoleCard extends StatelessWidget {
-  const _RoleCard({required this.role, required this.canManage, this.onManage});
+  const _RoleCard({
+    required this.role,
+    required this.canManage,
+    this.onManage,
+    this.onDelete,
+  });
 
   final AdminRole role;
   final bool canManage;
   final VoidCallback? onManage;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -142,29 +154,44 @@ class _RoleCard extends StatelessWidget {
               ),
               if (onManage != null) ...[
                 const SizedBox(height: AppSizes.px4),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton.icon(
-                    onPressed: onManage,
-                    style: TextButton.styleFrom(
-                      foregroundColor: accent,
-                      minimumSize: const Size(0, 30),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton.icon(
+                      onPressed: onManage,
+                      style: TextButton.styleFrom(
+                        foregroundColor: accent,
+                        minimumSize: const Size(0, 30),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: const TextStyle(
+                          fontSize: AppFontSizes.size10_5,
+                          fontWeight: AppFontWeights.semiBold,
+                        ),
                       ),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: const TextStyle(
-                        fontSize: AppFontSizes.size10_5,
-                        fontWeight: AppFontWeights.semiBold,
+                      icon: AppIcon(
+                        canManage ? AppIcons.userSettings01 : AppIcons.eyeIcon,
+                        size: 15,
+                        color: accent,
+                      ),
+                      label: Text(
+                        canManage ? S.editRole : S.roleViewPermissions,
                       ),
                     ),
-                    icon: AppIcon(
-                      canManage ? AppIcons.userSettings01 : AppIcons.eyeIcon,
-                      size: 15,
-                      color: accent,
-                    ),
-                    label: Text(canManage ? S.editRole : S.roleViewPermissions),
-                  ),
+                    if (onDelete != null)
+                      IconButton(
+                        tooltip: S.deleteRole,
+                        onPressed: onDelete,
+                        visualDensity: VisualDensity.compact,
+                        icon: AppIcon(
+                          AppIcons.delete01,
+                          size: 16,
+                          color: AppColor.errorColor,
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ],

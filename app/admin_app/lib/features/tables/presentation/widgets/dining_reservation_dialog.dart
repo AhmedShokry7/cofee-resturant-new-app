@@ -12,6 +12,7 @@ import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/utils/dining_format.dart';
 import 'package:admin_app/core/utils/localized_date.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
+import 'package:admin_app/core/utils/saudi_phone.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_reservation_draft.dart';
 import 'package:admin_app/features/tables/domain/repositories/dining_table_repository.dart';
 import 'package:admin_app/features/tables/presentation/manager/dining_tables_cubit.dart';
@@ -131,7 +132,9 @@ class _DiningReservationDialogState extends State<_DiningReservationDialog> {
     super.initState();
     final reservation = widget.reservation;
     _name = TextEditingController(text: reservation?.customerName ?? '');
-    _phone = TextEditingController(text: reservation?.customerPhone ?? '');
+    _phone = TextEditingController(
+      text: saudiPhoneForInput(reservation?.customerPhone),
+    );
     _party = TextEditingController(text: '${reservation?.partySize ?? 2}');
     _note = TextEditingController(text: reservation?.note ?? '');
     _duration = reservation?.durationMinutes ?? 90;
@@ -241,7 +244,7 @@ class _DiningReservationDialogState extends State<_DiningReservationDialog> {
         id: widget.reservation?.id,
         tableId: table.id,
         customerName: _name.text.trim(),
-        customerPhone: _phone.text.trim(),
+        customerPhone: saudiPhoneForStorage(_phone.text),
         partySize: parseLocalizedInt(_party.text) ?? 1,
         reservedFor: _startsAt,
         durationMinutes: _duration,

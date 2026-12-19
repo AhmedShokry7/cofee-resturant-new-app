@@ -50,22 +50,28 @@ class AdminLoyaltyRepository implements LoyaltyRepository {
   }
 
   @override
-  Future<LoyaltyPointsAdjustmentOutcome> adjustMemberPoints({
+  Future<LoyaltyPointsBalanceImportOutcome> setMemberPointsBalance({
     required String userId,
-    required int pointsDelta,
+    required int pointsBalance,
     String? note,
   }) async {
     final response = await _supabase.rpc(
-      'admin_adjust_loyalty_points',
-      params: {'p_user_id': userId, 'p_points': pointsDelta, 'p_note': note},
+      'admin_set_loyalty_points_balance',
+      params: {
+        'p_user_id': userId,
+        'p_points_balance': pointsBalance,
+        'p_note': note,
+      },
     );
-    if (_isOk(response)) return LoyaltyPointsAdjustmentOutcome.saved;
+    if (response is Map && response['ok'] == true) {
+      return response['changed'] == false
+          ? LoyaltyPointsBalanceImportOutcome.unchanged
+          : LoyaltyPointsBalanceImportOutcome.updated;
+    }
     return switch (_reason(response)) {
-      'member_not_found' => LoyaltyPointsAdjustmentOutcome.memberNotFound,
-      'insufficient_points' =>
-        LoyaltyPointsAdjustmentOutcome.insufficientPoints,
-      'invalid_adjustment' => LoyaltyPointsAdjustmentOutcome.invalidAdjustment,
-      _ => LoyaltyPointsAdjustmentOutcome.failed,
+      'member_not_found' => LoyaltyPointsBalanceImportOutcome.memberNotFound,
+      'invalid_balance' => LoyaltyPointsBalanceImportOutcome.invalidBalance,
+      _ => LoyaltyPointsBalanceImportOutcome.failed,
     };
   }
 

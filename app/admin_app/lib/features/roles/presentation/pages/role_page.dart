@@ -1,13 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:admin_app/core/error/admin_error_message.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/search/admin_search_controller.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/features/roles/data/models/admin_role.dart';
 import 'package:admin_app/features/roles/presentation/manager/admin_role_cubit.dart';
 import 'package:admin_app/features/roles/presentation/manager/admin_role_state.dart';
 import 'package:admin_app/features/roles/presentation/widgets/role_editor_dialog.dart';
 import 'package:admin_app/features/roles/presentation/widgets/role_permissions_dialog.dart';
 import 'package:admin_app/features/roles/presentation/widgets/role_page_body.dart';
-import 'package:admin_app/core/search/admin_search_controller.dart';
+import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 
 class RolePage extends StatefulWidget {
@@ -81,6 +85,58 @@ class _RolePageState extends State<RolePage> {
   Future<void> _createRole(BuildContext context) =>
       showRoleEditorDialog(context: context, cubit: _cubit);
 
+  Future<void> _deleteRole(BuildContext context, AdminRole role) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(S.confirmDeletionTitle),
+        content: Text(
+          deleteConfirmationText(
+            role.nameAr ?? role.nameEn ?? role.code,
+            role.nameEn ?? role.nameAr ?? role.code,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(S.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColor.errorColor,
+              foregroundColor: AppColor.whiteColor,
+            ),
+            child: Text(S.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await _cubit.deleteRole(role.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(S.roleDeleted)));
+      await _cubit.load();
+    } catch (error) {
+      if (!context.mounted) return;
+      showErrorSnackBar(
+        context,
+        adminErrorMessage(
+          error,
+          fallback: S.roleDeleteFailed,
+          reasons: {
+            'system role cannot be deleted': S.roleSystemDeleteBlocked,
+            'role is assigned to staff members': S.roleAssignedDeleteBlocked,
+          },
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider<AdminRoleCubit>.value(
@@ -101,6 +157,9 @@ class _RolePageState extends State<RolePage> {
             search: _searchQuery,
             onSearchChanged: widget.searchController.update,
             onManage: (role) => _manageRole(context, role),
+            onDelete: widget.canManage
+                ? (role) => _deleteRole(context, role)
+                : null,
             onCreate: widget.canManage ? () => _createRole(context) : null,
             canManage: widget.canManage,
             errorMessage: state.status == AdminRoleStatus.failure

@@ -204,6 +204,10 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         // widget makes it rebind the search of the shell inside
         // `didUpdateWidget` — no remount, no refetch.
         _pageCache.remove(id);
+        if (id != 'dashboard') {
+          _assistantOpen = false;
+          _assistantExpanded = false;
+        }
       }
       // The page that is leaving receives the empty query while it is still
       // bound, so its own filter state matches the cleared app bar.
@@ -653,7 +657,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       fit: StackFit.expand,
       children: [
         layout,
-        if (_assistantOpen)
+        if (_assistantOpen && _selectedId == 'dashboard')
           PositionedDirectional(
             start: _assistantExpanded ? 16 : null,
             end: 16,
@@ -677,18 +681,19 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
               ),
             ),
           ),
-        PositionedDirectional(
-          end: 20,
-          bottom: 20,
-          child: AssistantLauncherButton(
-            tooltip: S.adminAssistantOpen,
-            hints: S.adminAssistantHints,
-            onPressed: () => setState(() {
-              _assistantOpen = !_assistantOpen;
-              if (!_assistantOpen) _assistantExpanded = false;
-            }),
+        if (_selectedId == 'dashboard')
+          PositionedDirectional(
+            end: 20,
+            bottom: 20,
+            child: AssistantLauncherButton(
+              tooltip: S.adminAssistantOpen,
+              hints: S.adminAssistantHints,
+              onPressed: () => setState(() {
+                _assistantOpen = !_assistantOpen;
+                if (!_assistantOpen) _assistantExpanded = false;
+              }),
+            ),
           ),
-        ),
       ],
     );
   }

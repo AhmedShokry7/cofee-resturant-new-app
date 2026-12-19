@@ -48,10 +48,18 @@ class LoyaltyPointsImportReportDialog extends StatelessWidget {
                   const SizedBox(height: AppSpacing.xs),
                   _summaryRow(
                     context,
-                    S.loyaltyExcelAppliedCount,
-                    report.applied,
+                    S.loyaltyExcelUpdatedCount,
+                    report.updated,
                     color: AppColor.adminAccent,
                   ),
+                  if (report.unchanged > 0) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    _summaryRow(
+                      context,
+                      S.loyaltyExcelUnchangedCount,
+                      report.unchanged,
+                    ),
+                  ],
                   if (hasErrors) ...[
                     const SizedBox(height: AppSpacing.xs),
                     _summaryRow(

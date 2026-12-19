@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:admin_app/core/services/admin_avatar_links.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
+import 'package:admin_app/core/utils/saudi_phone.dart';
 import 'package:admin_app/features/pos/domain/entities/pos_cashier.dart';
 import 'package:admin_app/features/pos/domain/entities/pos_catalog.dart';
 import 'package:admin_app/features/pos/domain/entities/pos_customer.dart';
@@ -268,7 +269,7 @@ class AdminPosRepository implements PosRepository {
         'admin_pos_customer_create',
         params: {
           'p_full_name': fullName.trim(),
-          'p_phone': _blankToNull(phone),
+          'p_phone': _blankToNull(saudiPhoneForStorage(phone)),
           'p_email': _blankToNull(email),
           'p_note': _blankToNull(note),
         },

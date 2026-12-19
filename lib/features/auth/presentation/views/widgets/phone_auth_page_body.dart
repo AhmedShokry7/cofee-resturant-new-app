@@ -75,7 +75,7 @@ class _PhoneAuthPageBodyState extends State<PhoneAuthPageBody> {
     if (!phoneOtpEnabled && widget.footerBuilder == null) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           child: Text(S.authPhoneOtpUnavailable, textAlign: TextAlign.center),
         ),
       );
@@ -132,7 +132,7 @@ class _PhoneAuthPageBodyState extends State<PhoneAuthPageBody> {
                   CustomTextFormField(
                     showFocusTint: false,
                     controller: _phoneController,
-                    hint: S.phoneHint,
+                    hint: S.localPhoneExample,
                     icon: AppIcons.smartphone,
                     keyboardType: TextInputType.phone,
                     textInputAction: TextInputAction.done,

@@ -49,7 +49,7 @@ class _ProgressiveProfileSheetState extends State<_ProgressiveProfileSheet> {
     text: widget.user.name ?? '',
   );
   late final TextEditingController _phone = TextEditingController(
-    text: widget.user.contactPhone ?? '',
+    text: AuthFormRules.localInputOf(widget.user.contactPhone),
   );
   bool _saving = false;
   String? _error;
@@ -136,7 +136,10 @@ class _ProgressiveProfileSheetState extends State<_ProgressiveProfileSheet> {
             TextField(
               controller: _phone,
               keyboardType: TextInputType.phone,
-              decoration: InputDecoration(labelText: S.phoneHint),
+              decoration: InputDecoration(
+                labelText: S.phoneHint,
+                hintText: S.localPhoneExample,
+              ),
             ),
             SizedBox(height: AppSpacing.px6),
             Text(

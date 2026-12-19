@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/utils/saudi_phone.dart';
 import 'package:admin_app/core/models/admin_branch.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
@@ -77,7 +78,9 @@ class _BranchDataDialogState extends State<BranchDataDialog> {
     _codeController = TextEditingController(text: branch?.code ?? '');
     _nameArController = TextEditingController(text: branch?.nameAr ?? '');
     _nameEnController = TextEditingController(text: branch?.nameEn ?? '');
-    _phoneController = TextEditingController(text: branch?.phone ?? '');
+    _phoneController = TextEditingController(
+      text: saudiPhoneForInput(branch?.phone),
+    );
     _legalNameController = TextEditingController(text: branch?.legalName ?? '');
     _vatNumberController = TextEditingController(text: branch?.vatNumber ?? '');
     _address = branch?.address ?? '';
@@ -144,7 +147,7 @@ class _BranchDataDialogState extends State<BranchDataDialog> {
     }
 
     final nameEn = _nameEnController.text.trim();
-    final phone = _phoneController.text.trim();
+    final phone = saudiPhoneForStorage(_phoneController.text);
     final draft = AdminBranchDraft(
       id: widget.initialBranch?.id,
       code: code,
@@ -277,6 +280,7 @@ class _BranchDataDialogState extends State<BranchDataDialog> {
                           _BranchField(
                             controller: _phoneController,
                             label: S.branchPhone,
+                            hint: S.localSaudiPhoneExample,
                             keyboardType: TextInputType.phone,
                           ),
                         ];

@@ -50,7 +50,7 @@ class _EditProfileViewState extends State<EditProfileView> {
     _firstNameController.text = state.firstName;
     _lastNameController.text = state.lastName;
     _emailController.text = state.email ?? '';
-    _phoneController.text = state.phone;
+    _phoneController.text = AuthFormRules.localInputOf(state.phone);
   }
 
   Future<void> _save() async {

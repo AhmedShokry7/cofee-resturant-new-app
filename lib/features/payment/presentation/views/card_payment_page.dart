@@ -1320,7 +1320,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
             },
             decoration: InputDecoration(
               labelText: S.phoneNumberHint,
-              hintText: '05x xxx xxxx',
+              hintText: S.localPhoneExample,
               counterText: '',
               prefixIcon: const Icon(Icons.phone_iphone_rounded),
               filled: true,
