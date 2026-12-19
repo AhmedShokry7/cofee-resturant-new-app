@@ -30,6 +30,7 @@ abstract class DbNetworkImage extends StatelessWidget {
     this.memCacheWidth,
     this.memCacheHeight,
     required this.iconSize,
+    this.fallbackBuilder,
   });
 
   final String url;
@@ -40,4 +41,5 @@ abstract class DbNetworkImage extends StatelessWidget {
   final int? memCacheWidth;
   final int? memCacheHeight;
   final double iconSize;
+  final WidgetBuilder? fallbackBuilder;
 }

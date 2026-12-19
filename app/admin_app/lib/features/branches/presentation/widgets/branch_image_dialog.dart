@@ -12,6 +12,7 @@ import 'package:admin_app/features/branches/domain/entities/admin_branch_excepti
 import 'package:admin_app/features/branches/domain/entities/branch_mutation_outcome.dart';
 import 'package:admin_app/features/branches/presentation/manager/admin_branch_cubit.dart';
 import 'package:admin_app/features/branches/presentation/widgets/branch_messages.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 /// Opens the dialog that replaces or removes the picture of a branch.
 Future<bool?> showBranchImageDialog({
@@ -191,10 +192,12 @@ class _BranchImageDialogState extends State<BranchImageDialog> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(S.useImageLink),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: S.imageUrl),
+        content: adminDialogFormContent(
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(hintText: S.imageUrl),
+          ),
         ),
         actions: [
           TextButton(

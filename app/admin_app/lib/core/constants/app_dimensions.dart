@@ -184,6 +184,10 @@ abstract final class AppDimensions {
   /// ورقة عمل داخل حوار (محرّر محتوى أو جدول مضمن).
   static const double dialogSheetWidth = 760.0;
 
+  /// مساحة نافذة إعداد جدول الاستلام، التي تعرض جدول الأيام والاستثناءات جنبًا إلى جنب.
+  static const double pickupScheduleDialogWidth = 920.0;
+  static const double pickupScheduleDialogHeight = 760.0;
+
   /// سجل تدقيق تشغيلي يحتاج مساحة لعرض بيانات الحدث كاملة.
   static const double dialogAuditWidth = 680.0;
 

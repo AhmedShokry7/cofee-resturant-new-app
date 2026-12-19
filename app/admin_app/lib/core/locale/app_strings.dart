@@ -294,6 +294,49 @@ class S {
   };
   static String get pickupScheduleTitle =>
       _ar ? 'جدولة الاستلام' : 'Pickup schedule';
+  static String get pickupChooseBranch => _ar
+      ? 'اختر الفرع لعرض أيام وأوقات الاستلام المتاحة.'
+      : 'Choose a branch to view its pickup days and times.';
+  static String get pickupScheduleIntro => _ar
+      ? 'حدد أيام وأوقات الاستلام المتاحة للعملاء، مع مدة الموعد والسعة ووقت التجهيز.'
+      : 'Set the days and pickup times customers can book, along with slot length, capacity, and preparation time.';
+  static String pickupBranchHours(String opens, String closes) => _ar
+      ? 'ساعات الفرع المسجلة: $opens – $closes'
+      : 'Branch hours on record: $opens – $closes';
+  static String get pickupBranchHoursNotSet => _ar
+      ? 'لم تُسجل ساعات عمل للفرع بعد.'
+      : 'No branch opening hours are recorded yet.';
+  static String get pickupBranchHoursHelp => _ar
+      ? 'ستظهر ساعات الفرع هنا كمرجع عند إضافة فترات الاستلام.'
+      : 'Branch hours appear here as a reference when you add pickup windows.';
+  static String get pickupTimeZoneHelp => _ar
+      ? 'تُحسب المواعيد وتُعرض للعميل حسب توقيت هذا الفرع.'
+      : 'Pickup times are calculated and shown to customers in this branch’s time zone.';
+  static String get pickupWindowHelp => _ar
+      ? 'اختر أيام الاستلام. يمكنك تطبيق الفترة نفسها على عدة أيام، وتُستخدم ساعات الفرع كبداية للأوقات.'
+      : 'Choose pickup days. Apply the same window to several days, using the branch hours as starting times.';
+  static String get pickupSameWindowDaysHelp => _ar
+      ? 'حدد كل الأيام التي ينطبق عليها نفس وقت الاستلام والسعة.'
+      : 'Select every day that shares these pickup times and capacity.';
+  static String get pickupChooseAtLeastOneDay => _ar
+      ? 'اختر يوم استلام واحدًا على الأقل.'
+      : 'Select at least one pickup day.';
+  static String get pickupWindowOverlap => _ar
+      ? 'توجد فترة متداخلة في أحد الأيام المختارة. عدّل الأيام أو الأوقات ثم حاول مجددًا.'
+      : 'A saved window overlaps on one of the selected days. Change the days or times and try again.';
+  static String get pickupWindowEmptyTitle =>
+      _ar ? 'لم تُضف فترات استلام بعد' : 'No pickup windows yet';
+  static String get pickupWindowEmptyBody => _ar
+      ? 'اختر يومًا أو عدة أيام وحدد وقت البداية والنهاية. ستظهر المواعيد للعملاء بعد الحفظ.'
+      : 'Choose one or more days and set the opening and closing times. Customers can book once saved.';
+  static String get pickupExceptionsHelp => _ar
+      ? 'سجّل إغلاقًا في يوم محدد أو ساعات تختلف عن الجدول الأسبوعي.'
+      : 'Record a one-day closure or hours that differ from the weekly schedule.';
+  static String get pickupExceptionEmptyTitle =>
+      _ar ? 'لا توجد إجازات أو استثناءات' : 'No closures or exceptions';
+  static String get pickupExceptionEmptyBody => _ar
+      ? 'استخدم هذا القسم لتغيير الاستلام في تاريخ محدد فقط.'
+      : 'Use this section to change pickup availability for a specific date.';
   static String get reservationCancellationPolicy =>
       _ar ? 'مهلة إلغاء الحجوزات' : 'Reservation cancellation cutoff';
   static String get tableCancellationCutoffHours => _ar
@@ -317,11 +360,38 @@ class S {
       ? 'ليس لديك صلاحية لتعديل هذا الإعداد'
       : 'You cannot change this setting';
   static String get pickupAddWindow => _ar ? 'إضافة فترة' : 'Add window';
-  static String get pickupWindows => _ar ? 'فترات العمل' : 'Working windows';
+  static String get pickupWindows =>
+      _ar ? 'فترات الاستلام الأسبوعية' : 'Weekly pickup windows';
   static String get pickupExceptions =>
       _ar ? 'الإجازات والاستثناءات' : 'Closures and exceptions';
   static String get pickupNoSchedule =>
       _ar ? 'لا توجد فترات معرفة' : 'No windows configured';
+  static String get pickupEditWindow => _ar ? 'تعديل فترة' : 'Edit window';
+  static String get pickupWeekdayField => _ar ? 'يوم الاستلام' : 'Pickup day';
+  static String get pickupOpensAt => _ar ? 'وقت البداية' : 'Starts at';
+  static String get pickupClosesAt => _ar ? 'وقت النهاية' : 'Ends at';
+  static String get pickupSlotDuration =>
+      _ar ? 'مدة الموعد (دقيقة)' : 'Slot length (minutes)';
+  static String get pickupCapacityPerSlot =>
+      _ar ? 'السعة لكل موعد' : 'Capacity per slot';
+  static String get pickupPreparationTime =>
+      _ar ? 'وقت التجهيز (دقيقة)' : 'Preparation time (minutes)';
+  static String get pickupWindowActiveHelp => _ar
+      ? 'الفترة المفعلة فقط تظهر للعملاء.'
+      : 'Only active windows are shown to customers.';
+  static String pickupWindowSummary(int slot, int capacity, int prep) => _ar
+      ? 'الموعد $slot دقيقة • حتى $capacity طلبات • تجهيز $prep دقيقة'
+      : '$slot min per slot • up to $capacity orders • $prep min prep';
+  static String pickupExceptionSummary(int slot, int capacity) => _ar
+      ? '$slot دقيقة لكل موعد • حتى $capacity طلبات'
+      : '$slot min per slot • up to $capacity orders';
+  static String get pickupExceptionDate =>
+      _ar ? 'تاريخ الاستثناء' : 'Exception date';
+  static String get pickupCloseForDate =>
+      _ar ? 'إغلاق الاستلام في هذا اليوم' : 'Close pickup for this date';
+  static String get pickupInvalidWindow => _ar
+      ? 'راجع اليوم والأوقات والسعة، ثم حاول الحفظ مرة أخرى.'
+      : 'Check the day, times, and capacity, then try saving again.';
   static String get pickupSave => _ar ? 'حفظ' : 'Save';
   static String get pickupSaveFailed =>
       _ar ? 'تعذر حفظ إعدادات الاستلام' : 'Could not save pickup settings';
@@ -990,8 +1060,8 @@ class S {
       : '$count products';
 
   static String deleteCategoryConfirm(String name) => _ar
-      ? 'هل أنت متأكد أنك تريد حذف التصنيف "$name"؟'
-      : 'Are you sure you want to delete the category "$name"?';
+      ? 'هل أنت متأكد أنك تريد حذف التصنيف "$name"؟ ستصبح المنتجات المرتبطة به بلا تصنيف.'
+      : 'Are you sure you want to delete the category "$name"? Its products will become uncategorized.';
 
   static String deleteProductConfirm(String name) => _ar
       ? 'هل أنت متأكد أنك تريد حذف المنتج "$name"؟'
@@ -1397,6 +1467,8 @@ class S {
   static String get sectionOperations => _ar ? 'العمليات' : 'Operations';
   static String get sectionPeople =>
       _ar ? 'الأشخاص والفروع' : 'People and branches';
+  static String get sectionBranchesDelivery =>
+      _ar ? 'الفروع والتوصيل' : 'Branches & delivery';
   static String get sectionHr => _ar ? 'الموارد البشرية' : 'Human resources';
   static String get hrWorkspaceOverview => _ar ? 'نظرة عامة' : 'Overview';
   static String get hrWorkspaceEmployees => _ar ? 'الموظفون' : 'Employees';
@@ -2601,6 +2673,42 @@ class S {
       : 'Search by name, email or phone...';
   static String get loyaltyActivitySearchHint =>
       _ar ? 'ابحث في حركات النقاط...' : 'Search points movements...';
+  static String get loyaltyExcelImportHint => _ar
+      ? 'ارفع ملف الأعضاء بعد تعبئة عمود «تعديل النقاط». الرقم الموجب يضيف نقاطًا والسالب يخصمها. عرّف العميل بالمعرّف أو رقم الهاتف أو البريد الإلكتروني. إعادة رفع الملف نفسه تكرر التعديلات.'
+      : 'Fill in “Points Adjustment” before uploading. Positive values add points and negative values deduct them. Identify each member by ID, phone number or email. Uploading the same file again repeats its adjustments.';
+  static String get loyaltyExcelIdentifierRequired => _ar
+      ? 'أضف عمود معرّف العميل أو رقم الهاتف أو البريد الإلكتروني.'
+      : 'Include a Customer ID, Phone Number or Email column.';
+  static String get loyaltyExcelInvalidAdjustment => _ar
+      ? 'أدخل عدد نقاط صحيحًا بين -١٬٠٠٠٬٠٠٠ و١٬٠٠٠٬٠٠٠.'
+      : 'Enter a whole point adjustment between -1,000,000 and 1,000,000.';
+  static String get loyaltyExcelMemberNotFound => _ar
+      ? 'لم يتم العثور على عضو الولاء المطابق.'
+      : 'No matching loyalty member was found.';
+  static String get loyaltyExcelAmbiguousMember => _ar
+      ? 'بيانات العميل تطابق أكثر من عضو.'
+      : 'The customer details match more than one member.';
+  static String get loyaltyExcelIdentityMismatch => _ar
+      ? 'معرّف العميل ورقم الهاتف أو البريد لا تخص العضو نفسه.'
+      : 'The ID, phone number or email do not belong to the same member.';
+  static String get loyaltyExcelDuplicateMember => _ar
+      ? 'العضو مكرر في الملف؛ ادمج تعديلاته في صف واحد.'
+      : 'This member appears more than once. Combine the adjustments into one row.';
+  static String get loyaltyExcelNoteTooLong => _ar
+      ? 'الملاحظة يجب ألا تتجاوز ٥٠٠ حرف.'
+      : 'The note must be no longer than 500 characters.';
+  static String get loyaltyExcelInsufficientPoints => _ar
+      ? 'لا يمكن خصم نقاط أكثر من الرصيد الحالي للعميل.'
+      : 'The adjustment cannot deduct more points than the member’s current balance.';
+  static String get loyaltyExcelAdjustmentFailed => _ar
+      ? 'تعذر تسجيل تعديل النقاط.'
+      : 'The points adjustment could not be recorded.';
+  static String get loyaltyExcelAppliedCount =>
+      _ar ? 'تعديلات تم حفظها' : 'Adjustments applied';
+  static String get loyaltyExcelFailedCount =>
+      _ar ? 'صفوف لم تُحفظ' : 'Rows not applied';
+  static String get loyaltyExcelImportNote =>
+      _ar ? 'استيراد تعديل نقاط من Excel' : 'Points adjustment imported from Excel';
   static String get loyaltyRewardFilter =>
       _ar ? 'تصفية المكافآت' : 'Filter rewards';
   static String get loyaltyRewardFilterAll =>
@@ -6121,6 +6229,24 @@ class S {
   static String get customerSubscriptionsLabel =>
       _ar ? 'اشتراكات العميل' : 'Customer subscriptions';
   static String get branchAddress => _ar ? 'عنوان الفرع' : 'Branch address';
+  static String get mapPlaceSearchTitle =>
+      _ar ? 'ابحث عن مكان' : 'Find a place';
+  static String get mapPlaceSearchHint =>
+      _ar ? 'اكتب اسم المكان أو العنوان' : 'Type a place name or address';
+  static String get mapPlaceSearchAction => _ar ? 'بحث' : 'Search';
+  static String get mapPlaceSearchHelp => _ar
+      ? 'اكتب المكان واضغط بحث، ثم اختر نتيجة لوضع العلامة على الخريطة.'
+      : 'Enter a place and press Search, then choose a result to place the marker.';
+  static String get mapPlaceSearchPolygonHelp => _ar
+      ? 'ابحث عن المكان لتوسيط الخريطة عليه، ثم اضغط عليها لإضافة نقطة للمنطقة.'
+      : 'Search to center the map on a place, then tap the map to add a zone point.';
+  static String get mapPlaceSearchEmptyQuery =>
+      _ar ? 'اكتب اسم المكان أولًا.' : 'Enter a place name first.';
+  static String get mapPlaceSearchNoResults =>
+      _ar ? 'لم نعثر على مكان بهذا الاسم.' : 'No places found for this search.';
+  static String get mapPlaceSearchFailed => _ar
+      ? 'تعذر البحث عن المكان. تحقق من الاتصال وحاول مجددًا.'
+      : 'Could not search for that place. Check your connection and try again.';
   static String get branchCode => _ar ? 'رمز الفرع' : 'Branch code';
   static String get branchDeliveryDescription =>
       _ar ? 'إعدادات توصيل الفرع' : 'Branch delivery settings';
@@ -7155,8 +7281,8 @@ class S {
   static String get deleteSelectedBundles =>
       _ar ? 'حذف الباقات المحددة' : 'Delete selected bundles';
   static String deleteCategoriesConfirm(int count) => _ar
-      ? 'سيتم حذف $count تصنيفًا نهائيًا. هل تريد المتابعة؟'
-      : 'This will permanently delete $count categories. Continue?';
+      ? 'سيتم حذف $count تصنيفًا نهائيًا، وستصبح المنتجات المرتبطة بها بلا تصنيف. هل تريد المتابعة؟'
+      : 'This will permanently delete $count categories and leave their products uncategorized. Continue?';
   static String deleteBundlesConfirm(int count) => _ar
       ? 'سيتم حذف $count باقة نهائيًا. هل تريد المتابعة؟'
       : 'This will permanently delete $count bundles. Continue?';

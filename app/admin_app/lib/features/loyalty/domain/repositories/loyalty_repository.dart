@@ -40,6 +40,14 @@ enum LoyaltyRewardMutationOutcome {
   failed,
 }
 
+enum LoyaltyPointsAdjustmentOutcome {
+  saved,
+  memberNotFound,
+  insufficientPoints,
+  invalidAdjustment,
+  failed,
+}
+
 /// عقد قراءة ملخص الولاء والمكافآت والأعضاء والحركات وكتابة المكافآت والقواعد.
 ///
 /// التنفيذ الفعلي (Supabase) في `data/repositories`، فلا يعرف المجال شيئًا عن
@@ -56,6 +64,13 @@ abstract interface class LoyaltyRepository {
 
   /// يقرأ أعضاء الولاء.
   Future<List<AdminLoyaltyMember>> loadMembers();
+
+  /// Applies a signed points adjustment through the append-only ledger.
+  Future<LoyaltyPointsAdjustmentOutcome> adjustMemberPoints({
+    required String userId,
+    required int pointsDelta,
+    String? note,
+  });
 
   /// يقرأ صفحة من حركات الولاء.
   Future<AdminLoyaltyTransactionFeed> loadTransactions({int limit = 300});

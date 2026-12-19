@@ -179,10 +179,7 @@ class _CreateSubscriptionDialogState extends State<_CreateSubscriptionDialog> {
     return PopScope(
       canPop: !_saving,
       child: Dialog(
-        insetPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.xxl,
-        ),
+        insetPadding: adminDialogInsetPadding(context),
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.xl),

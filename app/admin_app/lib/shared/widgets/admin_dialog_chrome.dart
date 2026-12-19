@@ -7,6 +7,24 @@ import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 
+/// Gives compact data-entry dialogs the same standard body width on desktop,
+/// while allowing the surrounding dialog route to constrain it on phones.
+Widget adminDialogFormContent({
+  required Widget child,
+  double width = AppDimensions.dialogFormWidth,
+}) => SizedBox(width: width, child: child);
+
+/// Keeps editor dialogs close to the viewport on phones and centred with
+/// consistent breathing room on larger screens.
+EdgeInsets adminDialogInsetPadding(BuildContext context) {
+  final isNarrow =
+      MediaQuery.sizeOf(context).width < AppBreakpoints.dialogPadding;
+  return EdgeInsets.symmetric(
+    horizontal: isNarrow ? AppSpacing.md : AppSpacing.xxxl,
+    vertical: AppSpacing.lg,
+  );
+}
+
 /// Header shared by the admin editor dialogs.
 class AdminDialogHeader extends StatelessWidget {
   const AdminDialogHeader({

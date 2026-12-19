@@ -26,6 +26,7 @@ class DbCachedNetworkImage extends DbNetworkImage {
     super.memCacheWidth,
     super.memCacheHeight,
     required super.iconSize,
+    super.fallbackBuilder,
   });
 
   @override
@@ -68,6 +69,7 @@ class DbCachedNetworkImage extends DbNetworkImage {
         child: ShimmerBox(width: width, height: height),
       ),
       errorWidget: (context, url, error) =>
+          fallbackBuilder?.call(context) ??
           _UnavailableDbImage(iconSize: iconSize),
     );
   }

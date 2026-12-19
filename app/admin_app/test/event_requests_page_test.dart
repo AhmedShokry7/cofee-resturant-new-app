@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_overview.dart';
+import 'package:admin_app/features/tables/domain/entities/dining_floor_element_position.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_reservation_draft.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_table_draft.dart';
 import 'package:admin_app/features/tables/domain/repositories/dining_table_repository.dart';
@@ -23,6 +24,13 @@ class _EventRequestsRepository implements DiningTableRepository {
     String tableId,
     double x,
     double y,
+  ) async => DiningTableMutationOutcome.success;
+
+  @override
+  Future<DiningTableMutationOutcome> saveDiningFloorLayout(
+    String branchId,
+    Map<String, DiningFloorElementPosition> tablePositions,
+    Map<String, DiningFloorElementPosition> elementPositions,
   ) async => DiningTableMutationOutcome.success;
 
   @override

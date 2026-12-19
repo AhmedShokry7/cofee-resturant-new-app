@@ -11,7 +11,9 @@ import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/utils/dining_format.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
+import 'package:admin_app/features/tables/domain/entities/dining_floor_element_position.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_overview.dart';
+import 'package:admin_app/features/tables/domain/repositories/dining_table_repository.dart';
 import 'package:admin_app/features/tables/presentation/manager/dining_tables_state.dart';
 import 'package:admin_app/features/tables/presentation/widgets/dining_reservation_panel.dart';
 import 'package:admin_app/features/tables/presentation/widgets/dining_table_card.dart';
@@ -51,7 +53,8 @@ class DiningDirectory extends StatefulWidget {
     required this.onOpenReservation,
     required this.onToggleTable,
     required this.onDeleteTable,
-    required this.onMoveTable,
+    required this.onSaveFloorLayout,
+    required this.floorElementPositions,
     required this.onEditReservation,
     required this.onSeatReservation,
     required this.onCompleteReservation,
@@ -84,8 +87,12 @@ class DiningDirectory extends StatefulWidget {
   final ValueChanged<DiningTable> onOpenReservation;
   final ValueChanged<DiningTable> onToggleTable;
   final ValueChanged<DiningTable> onDeleteTable;
-  final Future<void> Function(DiningTable table, double x, double y)
-  onMoveTable;
+  final Map<String, DiningFloorElementPosition> floorElementPositions;
+  final Future<DiningTableMutationOutcome> Function(
+    Map<String, DiningFloorElementPosition> tablePositions,
+    Map<String, DiningFloorElementPosition> elementPositions,
+  )
+  onSaveFloorLayout;
   final ValueChanged<DiningReservation> onEditReservation;
   final ValueChanged<DiningReservation> onSeatReservation;
   final ValueChanged<DiningReservation> onCompleteReservation;
@@ -99,6 +106,7 @@ class DiningDirectory extends StatefulWidget {
 class _DiningDirectoryState extends State<DiningDirectory> {
   static const double _splitBreakpoint = 980;
   bool _showFloorPlan = false;
+  bool _floorLayoutHasChanges = false;
 
   late final TextEditingController _searchController;
 
@@ -124,6 +132,36 @@ class _DiningDirectoryState extends State<DiningDirectory> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _showUnsavedLayoutNotice() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocale.instance.isArabic
+                ? 'احفظ تغييرات المخطط أو تراجع عنها قبل مغادرته.'
+                : 'Save or discard the floor plan changes before leaving.',
+          ),
+        ),
+      );
+  }
+
+  void _setFloorPlanView(bool value) {
+    if (!value && _floorLayoutHasChanges) {
+      _showUnsavedLayoutNotice();
+      return;
+    }
+    setState(() => _showFloorPlan = value);
+  }
+
+  void _changeDiningView(DiningView view) {
+    if (view != DiningView.tables && _floorLayoutHasChanges) {
+      _showUnsavedLayoutNotice();
+      return;
+    }
+    widget.onViewChanged(view);
   }
 
   @override
@@ -183,7 +221,7 @@ class _DiningDirectoryState extends State<DiningDirectory> {
                   widget.allTables.length,
                   widget.openReservations.length,
                 ],
-                onChanged: widget.onViewChanged,
+                onChanged: _changeDiningView,
               ),
               const SizedBox(height: AppSizes.px10),
               Expanded(
@@ -222,7 +260,13 @@ class _DiningDirectoryState extends State<DiningDirectory> {
                 branches: widget.branches,
                 selectedId: widget.branchId,
                 enabled: widget.branches.length > 1,
-                onChanged: widget.onBranchChanged,
+                onChanged: (branchId) {
+                  if (_floorLayoutHasChanges) {
+                    _showUnsavedLayoutNotice();
+                    return;
+                  }
+                  widget.onBranchChanged(branchId);
+                },
               ),
             ],
             const SizedBox(width: AppSizes.px8),
@@ -257,8 +301,7 @@ class _DiningDirectoryState extends State<DiningDirectory> {
               ],
               selected: {_showFloorPlan},
               showSelectedIcon: false,
-              onSelectionChanged: (value) =>
-                  setState(() => _showFloorPlan = value.first),
+              onSelectionChanged: (value) => _setFloorPlanView(value.first),
             ),
           ),
         ],
@@ -302,7 +345,8 @@ class _DiningDirectoryState extends State<DiningDirectory> {
 
   Widget _tablesContent() {
     if (_showFloorPlan) {
-      if (widget.tables.isEmpty) {
+      final floorTables = widget.canManage ? widget.allTables : widget.tables;
+      if (floorTables.isEmpty) {
         return AdminEmptyState(
           icon: AppIcons.search01,
           message: S.tablesNoMatches,
@@ -314,9 +358,16 @@ class _DiningDirectoryState extends State<DiningDirectory> {
         );
       }
       return _DiningFloorPlan(
-        tables: widget.tables,
+        key: ValueKey(widget.branchId),
+        tables: floorTables,
         canManage: widget.canManage,
-        onMove: widget.onMoveTable,
+        elementPositions: widget.floorElementPositions,
+        onSaveLayout: widget.onSaveFloorLayout,
+        onDraftChanged: (hasChanges) {
+          if (_floorLayoutHasChanges != hasChanges) {
+            setState(() => _floorLayoutHasChanges = hasChanges);
+          }
+        },
         onEdit: widget.onEditTable,
       );
     }
@@ -400,15 +451,24 @@ class _DiningDirectoryState extends State<DiningDirectory> {
 
 class _DiningFloorPlan extends StatefulWidget {
   const _DiningFloorPlan({
+    super.key,
     required this.tables,
     required this.canManage,
-    required this.onMove,
+    required this.elementPositions,
+    required this.onSaveLayout,
+    required this.onDraftChanged,
     required this.onEdit,
   });
 
   final List<DiningTable> tables;
   final bool canManage;
-  final Future<void> Function(DiningTable, double, double) onMove;
+  final Map<String, DiningFloorElementPosition> elementPositions;
+  final Future<DiningTableMutationOutcome> Function(
+    Map<String, DiningFloorElementPosition>,
+    Map<String, DiningFloorElementPosition>,
+  )
+  onSaveLayout;
+  final ValueChanged<bool> onDraftChanged;
   final ValueChanged<DiningTable> onEdit;
 
   @override
@@ -416,18 +476,78 @@ class _DiningFloorPlan extends StatefulWidget {
 }
 
 class _DiningFloorPlanState extends State<_DiningFloorPlan> {
+  static const _elements = <_FloorElementSpec>[
+    _FloorElementSpec(
+      id: 'prep_area',
+      arabicName: 'منطقة التحضير',
+      englishName: 'Preparation area',
+      icon: AppIcons.chefHat,
+      width: 164,
+      height: 58,
+      defaultPosition: Offset(.02, .04),
+    ),
+    _FloorElementSpec(
+      id: 'cashier',
+      arabicName: 'طاولة الكاشير',
+      englishName: 'Cashier counter',
+      icon: AppIcons.cashier,
+      width: 142,
+      height: 58,
+      defaultPosition: Offset(.76, .04),
+    ),
+    _FloorElementSpec(
+      id: 'entrance',
+      arabicName: 'المدخل',
+      englishName: 'Entrance',
+      icon: AppIcons.door01,
+      width: 112,
+      height: 52,
+      defaultPosition: Offset(.46, .88),
+    ),
+  ];
+
   final Map<String, Offset> _positions = {};
+  final Map<String, Offset> _elementPositions = {};
+  final Set<String> _dirtyTableIds = <String>{};
+  final Set<String> _dirtyElementIds = <String>{};
+  bool _savingLayout = false;
+
+  bool get _hasLayoutChanges =>
+      _dirtyTableIds.isNotEmpty || _dirtyElementIds.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncElementPositions();
+  }
 
   @override
   void didUpdateWidget(covariant _DiningFloorPlan oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.elementPositions, widget.elementPositions)) {
+      _syncElementPositions();
+    }
     for (final table in widget.tables) {
-      if (table.layoutX != null && table.layoutY != null) {
+      if (!_dirtyTableIds.contains(table.id) &&
+          table.layoutX != null &&
+          table.layoutY != null) {
         _positions[table.id] = Offset(table.layoutX!, table.layoutY!);
       }
     }
     final ids = widget.tables.map((table) => table.id).toSet();
-    _positions.removeWhere((id, _) => !ids.contains(id));
+    _positions.removeWhere(
+      (id, _) => !ids.contains(id) && !_dirtyTableIds.contains(id),
+    );
+  }
+
+  void _syncElementPositions() {
+    for (final element in _elements) {
+      if (_dirtyElementIds.contains(element.id)) continue;
+      final saved = widget.elementPositions[element.id];
+      _elementPositions[element.id] = saved == null
+          ? element.defaultPosition
+          : Offset(saved.x, saved.y);
+    }
   }
 
   Offset _position(DiningTable table, int index) =>
@@ -438,6 +558,7 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
       );
 
   void _move(DiningTable table, Offset delta, double maxLeft, double maxTop) {
+    final wasClean = !_hasLayoutChanges;
     final index = widget.tables.indexWhere((item) => item.id == table.id);
     final current = _position(table, index < 0 ? 0 : index);
     setState(() {
@@ -445,7 +566,83 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
         (current.dx + delta.dx / maxLeft).clamp(0, 1).toDouble(),
         (current.dy + delta.dy / maxTop).clamp(0, 1).toDouble(),
       );
+      _dirtyTableIds.add(table.id);
     });
+    if (wasClean) widget.onDraftChanged(true);
+  }
+
+  void _moveElement(
+    _FloorElementSpec element,
+    Offset delta,
+    double maxLeft,
+    double maxTop,
+  ) {
+    final wasClean = !_hasLayoutChanges;
+    final current = _elementPositions[element.id] ?? element.defaultPosition;
+    setState(() {
+      _elementPositions[element.id] = Offset(
+        (current.dx + delta.dx / maxLeft).clamp(0, 1).toDouble(),
+        (current.dy + delta.dy / maxTop).clamp(0, 1).toDouble(),
+      );
+      _dirtyElementIds.add(element.id);
+    });
+    if (wasClean) widget.onDraftChanged(true);
+  }
+
+  Future<void> _saveLayout() async {
+    if (!_hasLayoutChanges || _savingLayout) return;
+    final tablePositions = <String, DiningFloorElementPosition>{
+      for (final id in _dirtyTableIds)
+        if (_positions[id] case final position?)
+          id: DiningFloorElementPosition(x: position.dx, y: position.dy),
+    };
+    final elementPositions = <String, DiningFloorElementPosition>{
+      for (final id in _dirtyElementIds)
+        if (_elementPositions[id] case final position?)
+          id: DiningFloorElementPosition(x: position.dx, y: position.dy),
+    };
+    setState(() => _savingLayout = true);
+    final outcome = await widget.onSaveLayout(tablePositions, elementPositions);
+    if (!mounted) return;
+    setState(() {
+      _savingLayout = false;
+      if (outcome == DiningTableMutationOutcome.success) {
+        _dirtyTableIds.clear();
+        _dirtyElementIds.clear();
+      }
+    });
+    if (outcome == DiningTableMutationOutcome.success) {
+      widget.onDraftChanged(false);
+    }
+  }
+
+  void _discardLayout() {
+    if (!_hasLayoutChanges || _savingLayout) return;
+    setState(() {
+      for (final id in _dirtyTableIds) {
+        final index = widget.tables.indexWhere((table) => table.id == id);
+        if (index < 0) {
+          _positions.remove(id);
+          continue;
+        }
+        final table = widget.tables[index];
+        if (table.layoutX != null && table.layoutY != null) {
+          _positions[id] = Offset(table.layoutX!, table.layoutY!);
+        } else {
+          _positions.remove(id);
+        }
+      }
+      for (final id in _dirtyElementIds) {
+        final saved = widget.elementPositions[id];
+        final spec = _elements.firstWhere((element) => element.id == id);
+        _elementPositions[id] = saved == null
+            ? spec.defaultPosition
+            : Offset(saved.x, saved.y);
+      }
+      _dirtyTableIds.clear();
+      _dirtyElementIds.clear();
+    });
+    widget.onDraftChanged(false);
   }
 
   @override
@@ -453,14 +650,21 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
     final theme = Theme.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        const mapHeight = 480.0;
+        final toolbarHeight = widget.canManage ? 72.0 : 56.0;
+        final mapHeight = constraints.hasBoundedHeight
+            ? (constraints.maxHeight - toolbarHeight)
+                  .clamp(180.0, 480.0)
+                  .toDouble()
+            : 480.0;
         const nodeWidth = 126.0;
         const nodeHeight = 78.0;
         final width = constraints.maxWidth;
         final maxLeft = (width - nodeWidth)
             .clamp(1, double.infinity)
             .toDouble();
-        const maxTop = mapHeight - nodeHeight;
+        final maxTop = (mapHeight - nodeHeight)
+            .clamp(1.0, double.infinity)
+            .toDouble();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -473,7 +677,7 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
                   Expanded(
                     child: Text(
                       widget.canManage
-                          ? 'اسحب كل مكان لتحديد موقعه على مخطط المقهى.'
+                          ? 'اسحب الطاولات وعناصر الصالة، ثم اضغط حفظ التغييرات.'
                           : 'مخطط أماكن الجلوس في المقهى.',
                       style: TextStyle(
                         color: adminMutedColor(theme),
@@ -481,10 +685,74 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
                       ),
                     ),
                   ),
-                  Text('${widget.tables.length} مكان'),
                 ],
               ),
             ),
+            if (widget.canManage)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(4, 0, 4, 8),
+                child: Row(
+                  children: [
+                    Text('${widget.tables.length} مكان'),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: _hasLayoutChanges && !_savingLayout
+                          ? _discardLayout
+                          : null,
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const AppIcon(AppIcons.cancel01, size: 14),
+                      label: Text(
+                        AppLocale.instance.isArabic ? 'تراجع' : 'Discard',
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    FilledButton.icon(
+                      onPressed: _hasLayoutChanges && !_savingLayout
+                          ? _saveLayout
+                          : null,
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: _savingLayout
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const AppIcon(AppIcons.checkmarkCircle02, size: 15),
+                      label: Text(
+                        _savingLayout
+                            ? (AppLocale.instance.isArabic
+                                  ? 'جارٍ الحفظ…'
+                                  : 'Saving…')
+                            : (AppLocale.instance.isArabic
+                                  ? 'حفظ التغييرات'
+                                  : 'Save changes'),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(4, 0, 4, 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text('${widget.tables.length} مكان'),
+                ),
+              ),
             Container(
               height: mapHeight,
               decoration: BoxDecoration(
@@ -504,39 +772,13 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
                       ),
                     ),
                   ),
-                  PositionedDirectional(
-                    top: 16,
-                    start: 18,
-                    end: 18,
-                    child: Container(
-                      height: 54,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: adminTintedSurfaceColor(theme),
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                        border: Border.all(
-                          color: adminControlBorderColor(theme),
-                        ),
-                      ),
-                      child: const Text('منطقة التحضير والكاشير'),
+                  for (final element in _elements)
+                    _floorElementNode(
+                      context,
+                      element,
+                      width: width,
+                      height: mapHeight,
                     ),
-                  ),
-                  PositionedDirectional(
-                    bottom: 8,
-                    start: 16,
-                    end: 16,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const AppIcon(AppIcons.door01, size: 15),
-                        const SizedBox(width: 6),
-                        Text(
-                          'المدخل',
-                          style: TextStyle(color: adminMutedColor(theme)),
-                        ),
-                      ],
-                    ),
-                  ),
                   for (var index = 0; index < widget.tables.length; index++)
                     _tableNode(
                       context,
@@ -553,6 +795,82 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
           ],
         );
       },
+    );
+  }
+
+  Widget _floorElementNode(
+    BuildContext context,
+    _FloorElementSpec element, {
+    required double width,
+    required double height,
+  }) {
+    final theme = Theme.of(context);
+    final position = _elementPositions[element.id] ?? element.defaultPosition;
+    final maxLeft = (width - element.width).clamp(1.0, double.infinity);
+    final maxTop = (height - element.height).clamp(1.0, double.infinity);
+    final isArabic = AppLocale.instance.isArabic;
+    final label = isArabic ? element.arabicName : element.englishName;
+
+    return Positioned(
+      left: position.dx * maxLeft,
+      top: position.dy * maxTop,
+      child: Tooltip(
+        message: widget.canManage
+            ? (isArabic ? 'اسحب لتحريك $label' : 'Drag to move $label')
+            : label,
+        child: MouseRegion(
+          cursor: widget.canManage && !_savingLayout
+              ? SystemMouseCursors.grab
+              : SystemMouseCursors.basic,
+          child: GestureDetector(
+            onPanUpdate: widget.canManage && !_savingLayout
+                ? (details) =>
+                      _moveElement(element, details.delta, maxLeft, maxTop)
+                : null,
+            child: Material(
+              color: adminTintedSurfaceColor(theme),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              elevation: 2,
+              child: Container(
+                width: element.width,
+                height: element.height,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: adminControlBorderColor(theme)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    AppIcon(
+                      element.icon,
+                      size: 17,
+                      color: AppColor.adminAccent,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: adminHeadingColor(theme),
+                          fontSize: AppFontSizes.size9_5,
+                          fontWeight: AppFontWeights.semiBold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -574,14 +892,8 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
       left: position.dx * maxLeft,
       top: position.dy * maxTop,
       child: GestureDetector(
-        onPanUpdate: widget.canManage
+        onPanUpdate: widget.canManage && !_savingLayout
             ? (details) => _move(table, details.delta, maxLeft, maxTop)
-            : null,
-        onPanEnd: widget.canManage
-            ? (_) {
-                final saved = _position(table, index);
-                widget.onMove(table, saved.dx, saved.dy);
-              }
             : null,
         child: Material(
           color: theme.colorScheme.surface,
@@ -590,7 +902,9 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
           ),
           elevation: 2,
           child: InkWell(
-            onTap: widget.canManage ? () => widget.onEdit(table) : null,
+            onTap: widget.canManage && !_savingLayout
+                ? () => widget.onEdit(table)
+                : null,
             borderRadius: BorderRadius.circular(
               table.area == DiningArea.privateRoom ? 14 : 28,
             ),
@@ -643,6 +957,26 @@ class _DiningFloorPlanState extends State<_DiningFloorPlan> {
       ),
     );
   }
+}
+
+class _FloorElementSpec {
+  const _FloorElementSpec({
+    required this.id,
+    required this.arabicName,
+    required this.englishName,
+    required this.icon,
+    required this.width,
+    required this.height,
+    required this.defaultPosition,
+  });
+
+  final String id;
+  final String arabicName;
+  final String englishName;
+  final IconData icon;
+  final double width;
+  final double height;
+  final Offset defaultPosition;
 }
 
 class _FloorGridPainter extends CustomPainter {
@@ -859,10 +1193,9 @@ class _AreaChip extends StatelessWidget {
         onTap: selected ? null : onTap,
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xs,
-          ),
+          height: 34,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.md),
             border: Border.all(
@@ -873,6 +1206,7 @@ class _AreaChip extends StatelessWidget {
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               AppIcon(
                 icon,

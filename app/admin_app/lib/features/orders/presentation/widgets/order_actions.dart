@@ -14,6 +14,7 @@ import 'package:admin_app/features/orders/presentation/order_refusal_reasons.dar
 import 'package:admin_app/features/orders/presentation/order_refund_errors.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_product_picker.dart';
 import 'package:admin_app/shared/widgets/admin_feedback.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 String _refundRequestId() {
   final bytes = List<int>.generate(16, (_) => Random.secure().nextInt(256));
@@ -524,18 +525,24 @@ Future<void> partialRefundOrder(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(S.orderPartialRefund),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(S.orderPartialRefundConfirm),
-          const SizedBox(height: 12),
-          TextField(
-            controller: amountController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: S.orderPartialRefundAmount),
-          ),
-        ],
+      content: adminDialogFormContent(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(S.orderPartialRefundConfirm),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: amountController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: S.orderPartialRefundAmount,
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(

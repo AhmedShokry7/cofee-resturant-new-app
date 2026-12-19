@@ -155,10 +155,7 @@ class _AdminRoleEditorDialogState extends State<AdminRoleEditorDialog> {
 
     return Dialog(
       clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.xxl,
-      ),
+      insetPadding: adminDialogInsetPadding(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),

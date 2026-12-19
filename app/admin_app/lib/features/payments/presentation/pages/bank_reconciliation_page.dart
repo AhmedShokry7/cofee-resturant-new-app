@@ -10,6 +10,7 @@ import 'package:admin_app/features/payments/data/repositories/bank_reconciliatio
 import 'package:admin_app/features/payments/data/repositories/moyasar_reliability_repository.dart';
 import 'package:admin_app/features/payments/data/settlement_csv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 String _bankText(String en, String ar) => AppLocale.instance.isArabic ? ar : en;
 
@@ -549,19 +550,21 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
         context: context,
         builder: (context) => AlertDialog(
           title: Text(title),
-          content: StatefulBuilder(
-            builder: (context, setDialogState) => TextField(
-              controller: controller,
-              minLines: 2,
-              maxLines: 4,
-              maxLength: 500,
-              decoration: InputDecoration(
-                labelText: _bankText(
-                  'Reason (10–500 characters)',
-                  'السبب (10 إلى 500 حرف)',
+          content: adminDialogFormContent(
+            child: StatefulBuilder(
+              builder: (context, setDialogState) => TextField(
+                controller: controller,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  labelText: _bankText(
+                    'Reason (10–500 characters)',
+                    'السبب (10 إلى 500 حرف)',
+                  ),
                 ),
+                onChanged: (_) => setDialogState(() {}),
               ),
-              onChanged: (_) => setDialogState(() {}),
             ),
           ),
           actions: [

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/orders/data/repositories/order_issue_repository.dart';
 
@@ -41,17 +42,19 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
       builder: (dialog) => StatefulBuilder(
         builder: (dialog, update) => AlertDialog(
           title: Text(S.issueReply),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  maxLength: 1000,
-                  maxLines: 3,
-                  decoration: InputDecoration(labelText: S.issueReply),
-                  onChanged: (v) => update(() => message = v.trim()),
-                ),
-              ],
+          content: adminDialogFormContent(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    maxLength: 1000,
+                    maxLines: 3,
+                    decoration: InputDecoration(labelText: S.issueReply),
+                    onChanged: (v) => update(() => message = v.trim()),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -109,8 +112,7 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
                           Image.memory(
                             base64Decode(i['photo'] as String),
                             height: 100,
-                            errorBuilder: (_, _, _) =>
-                                const SizedBox.shrink(),
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
                           ),
                         Text(
                           i['reply'] == null

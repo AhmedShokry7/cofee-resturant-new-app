@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:admin_app/core/models/dining_reservation.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_overview.dart';
+import 'package:admin_app/features/tables/domain/entities/dining_floor_element_position.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_reservation_draft.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_table_draft.dart';
 import 'package:admin_app/features/tables/domain/repositories/dining_table_repository.dart';
@@ -39,6 +40,29 @@ class DiningTablesRepository implements DiningTableRepository {
           'admin_list_dining_table_layout',
           params: {'p_branch_id': overview.branchId},
         );
+        final floorElementPositions = <String, DiningFloorElementPosition>{};
+        try {
+          final floorElementsResponse = await _supabase.rpc(
+            'admin_list_dining_floor_elements',
+            params: {'p_branch_id': overview.branchId},
+          );
+          final rawFloorPositions = floorElementsResponse is Map
+              ? floorElementsResponse['positions']
+              : null;
+          if (rawFloorPositions is Map) {
+            for (final entry in rawFloorPositions.entries) {
+              if (entry.value is Map) {
+                floorElementPositions['${entry.key}'] =
+                    DiningFloorElementPosition.fromJson(
+                      Map<String, dynamic>.from(entry.value as Map),
+                    );
+              }
+            }
+          }
+        } catch (_) {
+          // Fixture positions are optional until the matching database
+          // migration is installed. Keep the rest of the floor available.
+        }
         final imageUrls = <String, String>{
           for (final row in (imageRows as List? ?? const []).whereType<Map>())
             if (row['image_url'] is String &&
@@ -81,6 +105,7 @@ class DiningTablesRepository implements DiningTableRepository {
               .toList(growable: false),
           reservations: reservations,
           metrics: overview.metrics,
+          floorElementPositions: floorElementPositions,
         );
       }
       throw const DiningLoadException(DiningLoadFailure.failed);
@@ -142,6 +167,41 @@ class DiningTablesRepository implements DiningTableRepository {
       final response = await _supabase.rpc(
         'admin_set_dining_table_layout_position',
         params: {'p_table_id': tableId, 'p_layout_x': x, 'p_layout_y': y},
+      );
+      if (_isOk(response)) return DiningTableMutationOutcome.success;
+      return switch (_reason(response)) {
+        'not_found' => DiningTableMutationOutcome.notFound,
+        _ => DiningTableMutationOutcome.failed,
+      };
+    } on PostgrestException catch (error) {
+      return error.code == '42501'
+          ? DiningTableMutationOutcome.permissionDenied
+          : DiningTableMutationOutcome.failed;
+    } catch (_) {
+      return DiningTableMutationOutcome.failed;
+    }
+  }
+
+  @override
+  Future<DiningTableMutationOutcome> saveDiningFloorLayout(
+    String branchId,
+    Map<String, DiningFloorElementPosition> tablePositions,
+    Map<String, DiningFloorElementPosition> elementPositions,
+  ) async {
+    try {
+      final response = await _supabase.rpc(
+        'admin_save_dining_floor_layout',
+        params: {
+          'p_branch_id': branchId,
+          'p_table_positions': <String, Map<String, double>>{
+            for (final entry in tablePositions.entries)
+              entry.key: entry.value.toJson(),
+          },
+          'p_element_positions': <String, Map<String, double>>{
+            for (final entry in elementPositions.entries)
+              entry.key: entry.value.toJson(),
+          },
+        },
       );
       if (_isOk(response)) return DiningTableMutationOutcome.success;
       return switch (_reason(response)) {

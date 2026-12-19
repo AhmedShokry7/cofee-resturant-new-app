@@ -19,6 +19,7 @@ class AdminDirectoryToolbar<T> extends StatelessWidget {
     required this.onClearFilter,
     required this.filterLabel,
     this.hasActiveFilter = false,
+    this.trailingActions = const <Widget>[],
   });
 
   final TextEditingController searchController;
@@ -36,6 +37,7 @@ class AdminDirectoryToolbar<T> extends StatelessWidget {
   final String filterLabel;
 
   final bool hasActiveFilter;
+  final List<Widget> trailingActions;
 
   @override
   Widget build(BuildContext context) {
@@ -77,13 +79,21 @@ class AdminDirectoryToolbar<T> extends StatelessWidget {
     );
   }
 
-  Widget _actions() => AdminFilterButton<T>(
-    filter: filter,
-    options: options,
-    optionLabel: optionLabel,
-    onFilterChanged: onFilterChanged,
-    filterLabel: filterLabel,
-    hasActiveFilter: hasActiveFilter,
-    onClearFilter: onClearFilter,
+  Widget _actions() => Wrap(
+    spacing: AppSpacing.sm,
+    runSpacing: AppSpacing.sm,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      AdminFilterButton<T>(
+        filter: filter,
+        options: options,
+        optionLabel: optionLabel,
+        onFilterChanged: onFilterChanged,
+        filterLabel: filterLabel,
+        hasActiveFilter: hasActiveFilter,
+        onClearFilter: onClearFilter,
+      ),
+      ...trailingActions,
+    ],
   );
 }

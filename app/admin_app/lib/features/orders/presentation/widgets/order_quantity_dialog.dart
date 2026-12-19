@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 class QuantityDialog extends StatefulWidget {
   const QuantityDialog({super.key, this.initial = 1});
@@ -43,27 +44,29 @@ class _OrderQuantityDialogState extends State<QuantityDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(S.quantity),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        TextField(
-          controller: _controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩]')),
-          ],
-          onSubmitted: (_) => _accept(),
-        ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+    content: adminDialogFormContent(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩]')),
+            ],
+            onSubmitted: (_) => _accept(),
           ),
-      ],
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ],
+      ),
     ),
     actions: [
       TextButton(

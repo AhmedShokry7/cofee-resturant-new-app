@@ -15,6 +15,7 @@ import 'package:admin_app/shared/widgets/admin_labeled_value.dart';
 import 'package:admin_app/shared/widgets/admin_status_badge.dart';
 import 'package:admin_app/shared/widgets/admin_metric_card.dart';
 import 'package:admin_app/shared/widgets/admin_metric_grid.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
 import 'package:admin_app/shared/widgets/admin_filter_button.dart';
@@ -909,12 +910,14 @@ class _TextActionDialogState extends State<_TextActionDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(widget.title),
-    content: TextField(
-      controller: _controller,
-      maxLines: 3,
-      decoration: InputDecoration(
-        labelText: HrFinanceStrings.note,
-        errorText: _error,
+    content: adminDialogFormContent(
+      child: TextField(
+        controller: _controller,
+        maxLines: 3,
+        decoration: InputDecoration(
+          labelText: HrFinanceStrings.note,
+          errorText: _error,
+        ),
       ),
     ),
     actions: [

@@ -129,10 +129,7 @@ class _PosOptionsDialogState extends State<_PosOptionsDialog> {
     return Dialog(
       backgroundColor: theme.colorScheme.surface,
       clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xl,
-        vertical: AppSpacing.xxl,
-      ),
+      insetPadding: adminDialogInsetPadding(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),

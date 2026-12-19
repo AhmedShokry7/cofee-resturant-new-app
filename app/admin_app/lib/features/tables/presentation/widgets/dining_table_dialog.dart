@@ -188,299 +188,302 @@ class _DiningTableDialogState extends State<_DiningTableDialog> {
       canPop: !_saving && !_uploadingImage,
       child: Dialog(
         backgroundColor: theme.colorScheme.surface,
-        insetPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.xxl,
-        ),
+        insetPadding: adminDialogInsetPadding(context),
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.xl),
         ),
-        child: SizedBox(
-          width: width,
-          height: height,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AdminDialogHeader(
-                title: _editing ? S.editTable : S.addTable,
-                subtitle: S.tableEditorSubtitle,
-                onClose: _saving || _uploadingImage
-                    ? null
-                    : () => Navigator.of(context).maybePop(),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.md,
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                  ),
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TextFormField(
-                          controller: _name,
-                          enabled: !_saving,
-                          maxLength: 20,
-                          textInputAction: TextInputAction.next,
-                          textCapitalization: TextCapitalization.words,
-                          validator: (value) => (value ?? '').trim().isEmpty
-                              ? S.tableNameRequired
-                              : null,
-                          style: TextStyle(
-                            color: adminBodyColor(theme),
-                            fontSize: AppFontSizes.size11_5,
-                          ),
-                          decoration: adminDialogFieldDecoration(
-                            context,
-                            label: S.tableName,
-                            hint: S.tableNameHint,
-                            required: true,
-                          ),
-                        ),
-                        const SizedBox(height: AppSizes.px12),
-                        Text(
-                          S.tableArea,
-                          style: TextStyle(
-                            color: adminMutedColor(theme),
-                            fontSize: AppFontSizes.size10_5,
-                            fontWeight: AppFontWeights.semiBold,
-                          ),
-                        ),
-                        const SizedBox(height: AppSizes.px8),
-                        _AreaPicker(
-                          value: _area,
-                          enabled: !_saving,
-                          onChanged: (value) => setState(() => _area = value),
-                        ),
-                        const SizedBox(height: AppSizes.px14),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: TextFormField(
-                                controller: _capacity,
-                                enabled: !_saving,
-                                maxLength: 2,
-                                keyboardType: TextInputType.number,
-                                textInputAction: TextInputAction.next,
-                                validator: (value) {
-                                  final count = parseLocalizedInt(value ?? '');
-                                  return count == null ||
-                                          count < 1 ||
-                                          count > 40
-                                      ? S.tableCapacityRange
-                                      : null;
-                                },
-                                style: TextStyle(
-                                  color: adminBodyColor(theme),
-                                  fontSize: AppFontSizes.size11_5,
-                                ),
-                                decoration: adminDialogFieldDecoration(
-                                  context,
-                                  label: S.tableCapacityField,
-                                  hint: '2',
-                                ),
-                              ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: height),
+          child: SizedBox(
+            width: width,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AdminDialogHeader(
+                  title: _editing ? S.editTable : S.addTable,
+                  subtitle: S.tableEditorSubtitle,
+                  onClose: _saving || _uploadingImage
+                      ? null
+                      : () => Navigator.of(context).maybePop(),
+                ),
+                Flexible(
+                  fit: FlexFit.loose,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.lg,
+                    ),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TextFormField(
+                            controller: _name,
+                            enabled: !_saving,
+                            maxLength: 20,
+                            textInputAction: TextInputAction.next,
+                            textCapitalization: TextCapitalization.words,
+                            validator: (value) => (value ?? '').trim().isEmpty
+                                ? S.tableNameRequired
+                                : null,
+                            style: TextStyle(
+                              color: adminBodyColor(theme),
+                              fontSize: AppFontSizes.size11_5,
                             ),
-                            const SizedBox(width: AppSizes.px10),
-                            Expanded(
-                              child: TextFormField(
-                                controller: _sort,
-                                enabled: !_saving,
-                                maxLength: 3,
-                                keyboardType: TextInputType.number,
-                                textInputAction: TextInputAction.next,
-                                // بلا هذا الفحص كان النص غير الرقمي يمرّ ترتيبًا صفرًا:
-                                // الترتيب الذي كتبه المدير يختفي ولا أحد يُنبَّه.
-                                validator: (value) {
-                                  final text = (value ?? '').trim();
-                                  if (text.isEmpty) return null;
-                                  return parseLocalizedInt(text) == null
-                                      ? S.invalidNumber
-                                      : null;
-                                },
-                                style: TextStyle(
-                                  color: adminBodyColor(theme),
-                                  fontSize: AppFontSizes.size11_5,
-                                ),
-                                decoration: adminDialogFieldDecoration(
-                                  context,
-                                  label: S.tableSortOrder,
-                                  hint: '0',
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSizes.px2),
-                        TextFormField(
-                          controller: _note,
-                          enabled: !_saving,
-                          maxLength: 240,
-                          maxLines: 2,
-                          minLines: 1,
-                          textInputAction: TextInputAction.newline,
-                          style: TextStyle(
-                            color: adminBodyColor(theme),
-                            fontSize: AppFontSizes.size11_5,
-                          ),
-                          decoration: adminDialogFieldDecoration(
-                            context,
-                            label: S.tableNote,
-                            hint: S.tableNoteHint,
-                          ),
-                        ),
-                        const SizedBox(height: AppSizes.px8),
-                        TextFormField(
-                          controller: _imageUrl,
-                          enabled: !_saving,
-                          keyboardType: TextInputType.url,
-                          textInputAction: TextInputAction.next,
-                          validator: (value) {
-                            final text = (value ?? '').trim();
-                            if (text.isEmpty) return null;
-                            final uri = Uri.tryParse(text);
-                            return uri != null &&
-                                    (uri.scheme == 'http' ||
-                                        uri.scheme == 'https') &&
-                                    uri.host.isNotEmpty
-                                ? null
-                                : 'أدخل رابط صورة صحيحًا يبدأ بـ https://';
-                          },
-                          style: TextStyle(
-                            color: adminBodyColor(theme),
-                            fontSize: AppFontSizes.size11_5,
-                          ),
-                          decoration: adminDialogFieldDecoration(
-                            context,
-                            label: 'رابط صورة المكان (اختياري)',
-                            hint: 'https://...',
-                          ),
-                        ),
-                        const SizedBox(height: AppSizes.px8),
-                        ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _imageUrl,
-                          builder: (context, value, _) {
-                            final imageUrl = value.text.trim();
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (imageUrl.isNotEmpty)
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.md,
-                                    ),
-                                    child: Image.network(
-                                      imageUrl,
-                                      height: 160,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => Container(
-                                        height: 90,
-                                        alignment: Alignment.center,
-                                        color: adminTintedSurfaceColor(theme),
-                                        child: const Text(
-                                          'تعذر تحميل معاينة الصورة',
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                const SizedBox(height: AppSizes.px8),
-                                OutlinedButton.icon(
-                                  onPressed: _uploadingImage
-                                      ? null
-                                      : _uploadImage,
-                                  icon: _uploadingImage
-                                      ? const SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : const AppIcon(
-                                          AppIcons.imageAdd01,
-                                          size: 17,
-                                        ),
-                                  label: Text(
-                                    _uploadingImage
-                                        ? 'جارٍ رفع الصورة…'
-                                        : imageUrl.isEmpty
-                                        ? 'رفع صورة من الجهاز'
-                                        : 'استبدال الصورة من الجهاز',
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                        const SizedBox(height: AppSizes.px8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.sm,
-                          ),
-                          decoration: BoxDecoration(
-                            color: adminTintedSurfaceColor(theme),
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            border: Border.all(
-                              color: adminControlBorderColor(theme),
+                            decoration: adminDialogFieldDecoration(
+                              context,
+                              label: S.tableName,
+                              hint: S.tableNameHint,
+                              required: true,
                             ),
                           ),
-                          child: Row(
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            S.tableArea,
+                            style: TextStyle(
+                              color: adminMutedColor(theme),
+                              fontSize: AppFontSizes.size10_5,
+                              fontWeight: AppFontWeights.semiBold,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          _AreaPicker(
+                            value: _area,
+                            enabled: !_saving,
+                            onChanged: (value) => setState(() => _area = value),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              AppIcon(
-                                AppIcons.checkmarkCircle02,
-                                size: 16,
-                                color: _active
-                                    ? AppColor.trendPositive
-                                    : adminMutedColor(theme),
-                              ),
-                              const SizedBox(width: AppSizes.px8),
                               Expanded(
-                                child: Text(
-                                  S.tableActiveLabel,
+                                child: TextFormField(
+                                  controller: _capacity,
+                                  enabled: !_saving,
+                                  maxLength: 2,
+                                  keyboardType: TextInputType.number,
+                                  textInputAction: TextInputAction.next,
+                                  validator: (value) {
+                                    final count = parseLocalizedInt(
+                                      value ?? '',
+                                    );
+                                    return count == null ||
+                                            count < 1 ||
+                                            count > 40
+                                        ? S.tableCapacityRange
+                                        : null;
+                                  },
                                   style: TextStyle(
                                     color: adminBodyColor(theme),
-                                    fontSize: AppFontSizes.size10_5,
-                                    height: AppTextHeights.line1_5,
+                                    fontSize: AppFontSizes.size11_5,
+                                  ),
+                                  decoration: adminDialogFieldDecoration(
+                                    context,
+                                    label: S.tableCapacityField,
+                                    hint: '2',
                                   ),
                                 ),
                               ),
-                              Switch(
-                                value: _active,
-                                onChanged: _saving
-                                    ? null
-                                    : (value) =>
-                                          setState(() => _active = value),
+                              const SizedBox(width: AppSizes.px10),
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _sort,
+                                  enabled: !_saving,
+                                  maxLength: 3,
+                                  keyboardType: TextInputType.number,
+                                  textInputAction: TextInputAction.next,
+                                  // بلا هذا الفحص كان النص غير الرقمي يمرّ ترتيبًا صفرًا:
+                                  // الترتيب الذي كتبه المدير يختفي ولا أحد يُنبَّه.
+                                  validator: (value) {
+                                    final text = (value ?? '').trim();
+                                    if (text.isEmpty) return null;
+                                    return parseLocalizedInt(text) == null
+                                        ? S.invalidNumber
+                                        : null;
+                                  },
+                                  style: TextStyle(
+                                    color: adminBodyColor(theme),
+                                    fontSize: AppFontSizes.size11_5,
+                                  ),
+                                  decoration: adminDialogFieldDecoration(
+                                    context,
+                                    label: S.tableSortOrder,
+                                    hint: '0',
+                                  ),
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                        if (_error != null) ...[
-                          const SizedBox(height: AppSizes.px12),
-                          AdminErrorBanner(message: _error!),
+                          const SizedBox(height: AppSpacing.md),
+                          TextFormField(
+                            controller: _note,
+                            enabled: !_saving,
+                            maxLength: 240,
+                            maxLines: 2,
+                            minLines: 1,
+                            textInputAction: TextInputAction.newline,
+                            style: TextStyle(
+                              color: adminBodyColor(theme),
+                              fontSize: AppFontSizes.size11_5,
+                            ),
+                            decoration: adminDialogFieldDecoration(
+                              context,
+                              label: S.tableNote,
+                              hint: S.tableNoteHint,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          TextFormField(
+                            controller: _imageUrl,
+                            enabled: !_saving,
+                            keyboardType: TextInputType.url,
+                            textInputAction: TextInputAction.next,
+                            validator: (value) {
+                              final text = (value ?? '').trim();
+                              if (text.isEmpty) return null;
+                              final uri = Uri.tryParse(text);
+                              return uri != null &&
+                                      (uri.scheme == 'http' ||
+                                          uri.scheme == 'https') &&
+                                      uri.host.isNotEmpty
+                                  ? null
+                                  : 'أدخل رابط صورة صحيحًا يبدأ بـ https://';
+                            },
+                            style: TextStyle(
+                              color: adminBodyColor(theme),
+                              fontSize: AppFontSizes.size11_5,
+                            ),
+                            decoration: adminDialogFieldDecoration(
+                              context,
+                              label: 'رابط صورة المكان (اختياري)',
+                              hint: 'https://...',
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: _imageUrl,
+                            builder: (context, value, _) {
+                              final imageUrl = value.text.trim();
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (imageUrl.isNotEmpty)
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.md,
+                                      ),
+                                      child: Image.network(
+                                        imageUrl,
+                                        height: 160,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => Container(
+                                          height: 90,
+                                          alignment: Alignment.center,
+                                          color: adminTintedSurfaceColor(theme),
+                                          child: const Text(
+                                            'تعذر تحميل معاينة الصورة',
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                  OutlinedButton.icon(
+                                    onPressed: _uploadingImage
+                                        ? null
+                                        : _uploadImage,
+                                    icon: _uploadingImage
+                                        ? const SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const AppIcon(
+                                            AppIcons.imageAdd01,
+                                            size: 17,
+                                          ),
+                                    label: Text(
+                                      _uploadingImage
+                                          ? 'جارٍ رفع الصورة…'
+                                          : imageUrl.isEmpty
+                                          ? 'رفع صورة من الجهاز'
+                                          : 'استبدال الصورة من الجهاز',
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.sm,
+                            ),
+                            decoration: BoxDecoration(
+                              color: adminTintedSurfaceColor(theme),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: Border.all(
+                                color: adminControlBorderColor(theme),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                AppIcon(
+                                  AppIcons.checkmarkCircle02,
+                                  size: 16,
+                                  color: _active
+                                      ? AppColor.trendPositive
+                                      : adminMutedColor(theme),
+                                ),
+                                const SizedBox(width: AppSizes.px8),
+                                Expanded(
+                                  child: Text(
+                                    S.tableActiveLabel,
+                                    style: TextStyle(
+                                      color: adminBodyColor(theme),
+                                      fontSize: AppFontSizes.size10_5,
+                                      height: AppTextHeights.line1_5,
+                                    ),
+                                  ),
+                                ),
+                                Switch(
+                                  value: _active,
+                                  onChanged: _saving
+                                      ? null
+                                      : (value) =>
+                                            setState(() => _active = value),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_error != null) ...[
+                            const SizedBox(height: AppSizes.px12),
+                            AdminErrorBanner(message: _error!),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              AdminDialogFooter(
-                saving: _saving,
-                onCancel: () => Navigator.of(context).maybePop(),
-                onSave: _save,
-                saveKey: const Key('dining-table-save'),
-                saveLabel: S.save,
-                savingLabel: S.saving,
-              ),
-            ],
+                AdminDialogFooter(
+                  saving: _saving,
+                  onCancel: () => Navigator.of(context).maybePop(),
+                  onSave: _save,
+                  saveKey: const Key('dining-table-save'),
+                  saveLabel: S.save,
+                  savingLabel: S.saving,
+                ),
+              ],
+            ),
           ),
         ),
       ),

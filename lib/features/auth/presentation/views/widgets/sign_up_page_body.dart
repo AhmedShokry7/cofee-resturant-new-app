@@ -13,8 +13,10 @@ import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
 import 'package:new_coffee/features/auth/presentation/views/email_otp_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/auth_page.dart';
+import 'package:new_coffee/features/auth/presentation/views/phone_signup_entry_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_design.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_social_login.dart';
+import 'package:new_coffee/features/auth/presentation/views/widgets/auth_top_actions.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/progressive_profile_prompt.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_spacings.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_switch_prompt.dart';
@@ -23,11 +25,12 @@ import 'package:new_coffee/features/main/presentation/views/main_page.dart';
 import 'package:new_coffee/shared/widgets/auth_message_dialog.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
-import 'package:new_coffee/shared/widgets/skip_btn.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
 class SignUpPageBody extends StatefulWidget {
-  const SignUpPageBody({super.key});
+  const SignUpPageBody({super.key, this.showPhoneSignupBack = false});
+
+  final bool showPhoneSignupBack;
 
   @override
   State<SignUpPageBody> createState() => _SignUpPageBodyState();
@@ -221,6 +224,7 @@ class _SignUpPageBodyState extends State<SignUpPageBody> {
                         AuthSocialLogin(
                           label: S.orSignUpWith,
                           isLoading: isLoading,
+                          includePhone: false,
                         ),
                         SizedBox(height: AuthSpacings.sectionGap),
                       ],
@@ -248,7 +252,14 @@ class _SignUpPageBodyState extends State<SignUpPageBody> {
           // The way out of the flow is pinned over the scroller, not inside it:
           // a skip control that scrolls off the top of a long form is no longer
           // a way out.
-          SkipBtn(onTap: () => context.read<AuthCubit>().skipAuthentication()),
+          AuthTopActions(
+            onBack: widget.showPhoneSignupBack
+                ? () =>
+                      Navigator.of(context)
+                          .pushReplacementNamed(PhoneSignupEntryPage.routeName)
+                : null,
+            onSkip: () => context.read<AuthCubit>().skipAuthentication(),
+          ),
         ],
       ),
     );

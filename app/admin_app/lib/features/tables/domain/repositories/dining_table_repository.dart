@@ -1,4 +1,5 @@
 import 'package:admin_app/features/tables/domain/entities/dining_overview.dart';
+import 'package:admin_app/features/tables/domain/entities/dining_floor_element_position.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_reservation_draft.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_table_draft.dart';
 
@@ -80,6 +81,12 @@ abstract interface class DiningTableRepository {
     String tableId,
     double x,
     double y,
+  );
+
+  Future<DiningTableMutationOutcome> saveDiningFloorLayout(
+    String branchId,
+    Map<String, DiningFloorElementPosition> tablePositions,
+    Map<String, DiningFloorElementPosition> elementPositions,
   );
 
   /// يفعّل الطاولة أو يعطّلها بعد فحص القاعدة.

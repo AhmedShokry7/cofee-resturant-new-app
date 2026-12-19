@@ -25,6 +25,7 @@ import 'package:admin_app/shared/widgets/admin_filter_button.dart';
 import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:admin_app/shared/widgets/admin_status_badge.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 /// Key of the page-level scroll view; tests and integrations address it directly.
 const deliveryPageScrollKey = ValueKey<String>('delivery-page-scroll');
@@ -1552,33 +1553,36 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialog) => AlertDialog(
           title: Text(order.assigned ? S.deliveryReassign : S.deliveryAssign),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                initialValue: selected,
-                isExpanded: true,
-                items: eligible.map((c) {
-                  final rep = _representativeFor(c)!;
-                  return DropdownMenuItem(
-                    value: c.staffId,
-                    child: Text(
-                      '${c.name} · ${c.phone.isEmpty ? (AppLocale.instance.isArabic ? 'لا يوجد هاتف' : 'No phone') : c.phone} · ${_availabilityLabel(rep.availability)} · ${S.deliveryWorkloadCount(rep.workload, rep.capacity)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  );
-                }).toList(),
-                onChanged: (value) => setDialog(() => selected = value),
-              ),
-              if (order.assigned)
-                TextField(
-                  onChanged: (value) => reason = value,
-                  decoration: InputDecoration(
-                    labelText: S.deliveryReassignmentReason,
-                  ),
+          content: adminDialogFormContent(
+            width: AppDimensions.dialogPanelWidth,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selected,
+                  isExpanded: true,
+                  items: eligible.map((c) {
+                    final rep = _representativeFor(c)!;
+                    return DropdownMenuItem(
+                      value: c.staffId,
+                      child: Text(
+                        '${c.name} · ${c.phone.isEmpty ? (AppLocale.instance.isArabic ? 'لا يوجد هاتف' : 'No phone') : c.phone} · ${_availabilityLabel(rep.availability)} · ${S.deliveryWorkloadCount(rep.workload, rep.capacity)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (value) => setDialog(() => selected = value),
                 ),
-            ],
+                if (order.assigned)
+                  TextField(
+                    onChanged: (value) => reason = value,
+                    decoration: InputDecoration(
+                      labelText: S.deliveryReassignmentReason,
+                    ),
+                  ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -1646,29 +1650,31 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
             context: context,
             builder: (dialogContext) => AlertDialog(
               title: Text(_deliveryStatusLabel(status)),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (needsConfirmation)
-                    Text(
-                      status == 'delivered'
-                          ? S.deliveryCashExplicitOnly
-                          : (AppLocale.instance.isArabic
-                                ? 'أكد استلام المرتجع في الفرع.'
-                                : 'Confirm the returned order reached the branch.'),
-                    ),
-                  if (needsReason)
-                    TextField(
-                      onChanged: (value) => reason = value,
-                      autofocus: true,
-                      maxLines: 3,
-                      decoration: InputDecoration(
-                        labelText: AppLocale.instance.isArabic
-                            ? 'السبب (مطلوب)'
-                            : 'Reason (required)',
+              content: adminDialogFormContent(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (needsConfirmation)
+                      Text(
+                        status == 'delivered'
+                            ? S.deliveryCashExplicitOnly
+                            : (AppLocale.instance.isArabic
+                                  ? 'أكد استلام المرتجع في الفرع.'
+                                  : 'Confirm the returned order reached the branch.'),
                       ),
-                    ),
-                ],
+                    if (needsReason)
+                      TextField(
+                        onChanged: (value) => reason = value,
+                        autofocus: true,
+                        maxLines: 3,
+                        decoration: InputDecoration(
+                          labelText: AppLocale.instance.isArabic
+                              ? 'السبب (مطلوب)'
+                              : 'Reason (required)',
+                        ),
+                      ),
+                  ],
+                ),
               ),
               actions: [
                 TextButton(

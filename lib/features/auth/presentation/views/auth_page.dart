@@ -14,6 +14,9 @@ class AuthPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final arguments = ModalRoute.of(context)?.settings.arguments;
+    final cameFromPhoneSignup =
+        arguments is AuthPageRouteArgs && arguments.returnToPhoneSignup;
     return Scaffold(
       body: DesignPageSectionsAbove(
         pageId: 'auth',
@@ -23,9 +26,15 @@ class AuthPage extends StatelessWidget {
             unawaited(cubit.restoreCurrentSession());
             return cubit;
           },
-          child: const LoginPageBody(),
+          child: LoginPageBody(showPhoneSignupBack: cameFromPhoneSignup),
         ),
       ),
     );
   }
+}
+
+class AuthPageRouteArgs {
+  const AuthPageRouteArgs.phoneSignup() : returnToPhoneSignup = true;
+
+  final bool returnToPhoneSignup;
 }

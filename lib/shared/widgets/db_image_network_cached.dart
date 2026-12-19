@@ -14,5 +14,6 @@ class DbNetworkImageImpl extends DbCachedNetworkImage {
     super.memCacheWidth,
     super.memCacheHeight,
     required super.iconSize,
+    super.fallbackBuilder,
   });
 }

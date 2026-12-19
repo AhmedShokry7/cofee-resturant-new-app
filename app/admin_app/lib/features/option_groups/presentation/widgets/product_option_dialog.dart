@@ -57,7 +57,7 @@ class _ProductOptionsDialogState extends State<ProductOptionsDialog> {
     return BlocConsumer<AdminProductOptionCubit, AdminProductOptionState>(
       listener: (context, state) => _draft.ensure(state.groups),
       builder: (context, state) => Dialog(
-        insetPadding: const EdgeInsets.all(AppSpacing.lg),
+        insetPadding: adminDialogInsetPadding(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.xl),
         ),

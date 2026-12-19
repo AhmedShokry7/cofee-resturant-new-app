@@ -12,6 +12,7 @@ import 'package:admin_app/features/staff/presentation/widgets/staff_messages.dar
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 import 'package:admin_app/shared/widgets/custom_text_form_field.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 /// يفتح نموذج دعوة موظف جديد.
 ///
@@ -101,97 +102,104 @@ class _StaffInviteDialogState extends State<StaffInviteDialog> {
     final options = _options;
     return AlertDialog(
       title: Text(S.staffInviteTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              S.staffInviteDescription,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: adminMutedColor(theme),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            if (options == null && _error == null)
-              _LoadingRow(label: S.staffInviteLoadingOptions)
-            else if (options != null &&
-                options.roles.isEmpty &&
-                options.branches.isEmpty)
-              AdminInlineError(message: S.staffInviteNoOptions)
-            else ...[
-              CustomTextFormField(
-                label: S.staffInviteName,
-                hint: S.staffInviteName,
-                controller: _name,
-                bottomPadding: AppSizes.px8,
-              ),
-              CustomTextFormField(
-                label: S.staffInviteEmail,
-                hint: S.staffInviteEmail,
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                bottomPadding: AppSizes.px8,
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: DropdownButtonFormField<String>(
-                  initialValue: _roleCode,
-                  decoration: InputDecoration(labelText: S.staffInviteRole),
-                  items: [
-                    for (final role
-                        in options?.roles ?? const <AdminInviteChoice>[])
-                      DropdownMenuItem(
-                        value: role.id,
-                        child: Text(role.name()),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) setState(() => _roleCode = value);
-                  },
+      content: adminDialogFormContent(
+        width: AppDimensions.dialogPanelWidth,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                S.staffInviteDescription,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: adminMutedColor(theme),
                 ),
               ),
-              if (options?.canOfferAnyBranch ?? false)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                  child: DropdownButtonFormField<String?>(
-                    initialValue: _branchId,
-                    decoration: InputDecoration(labelText: S.staffInviteBranch),
-                    items: [
-                      DropdownMenuItem(
-                        value: null,
-                        child: Text(S.staffInviteAllBranches),
-                      ),
-                      for (final branch
-                          in options?.branches ?? const <AdminInviteChoice>[])
-                        DropdownMenuItem(
-                          value: branch.id,
-                          child: Text(branch.name()),
-                        ),
-                    ],
-                    onChanged: (value) => setState(() => _branchId = value),
-                  ),
-                )
-              else if (options != null)
+              const SizedBox(height: AppSpacing.lg),
+              if (options == null && _error == null)
+                _LoadingRow(label: S.staffInviteLoadingOptions)
+              else if (options != null &&
+                  options.roles.isEmpty &&
+                  options.branches.isEmpty)
+                AdminInlineError(message: S.staffInviteNoOptions)
+              else ...[
+                CustomTextFormField(
+                  label: S.staffInviteName,
+                  hint: S.staffInviteName,
+                  controller: _name,
+                  bottomPadding: AppSizes.px8,
+                ),
+                CustomTextFormField(
+                  label: S.staffInviteEmail,
+                  hint: S.staffInviteEmail,
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  bottomPadding: AppSizes.px8,
+                ),
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.md),
                   child: DropdownButtonFormField<String>(
-                    initialValue: _branchId,
-                    decoration: InputDecoration(labelText: S.staffInviteBranch),
+                    initialValue: _roleCode,
+                    decoration: InputDecoration(labelText: S.staffInviteRole),
                     items: [
-                      for (final branch in options.branches)
+                      for (final role
+                          in options?.roles ?? const <AdminInviteChoice>[])
                         DropdownMenuItem(
-                          value: branch.id,
-                          child: Text(branch.name()),
+                          value: role.id,
+                          child: Text(role.name()),
                         ),
                     ],
                     onChanged: (value) {
-                      if (value != null) setState(() => _branchId = value);
+                      if (value != null) setState(() => _roleCode = value);
                     },
                   ),
                 ),
+                if (options?.canOfferAnyBranch ?? false)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: DropdownButtonFormField<String?>(
+                      initialValue: _branchId,
+                      decoration: InputDecoration(
+                        labelText: S.staffInviteBranch,
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: null,
+                          child: Text(S.staffInviteAllBranches),
+                        ),
+                        for (final branch
+                            in options?.branches ?? const <AdminInviteChoice>[])
+                          DropdownMenuItem(
+                            value: branch.id,
+                            child: Text(branch.name()),
+                          ),
+                      ],
+                      onChanged: (value) => setState(() => _branchId = value),
+                    ),
+                  )
+                else if (options != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _branchId,
+                      decoration: InputDecoration(
+                        labelText: S.staffInviteBranch,
+                      ),
+                      items: [
+                        for (final branch in options.branches)
+                          DropdownMenuItem(
+                            value: branch.id,
+                            child: Text(branch.name()),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) setState(() => _branchId = value);
+                      },
+                    ),
+                  ),
+              ],
+              if (_error != null) AdminInlineError(message: _error!),
             ],
-            if (_error != null) AdminInlineError(message: _error!),
-          ],
+          ),
         ),
       ),
       actions: [
@@ -211,37 +219,40 @@ class _StaffInviteDialogState extends State<StaffInviteDialog> {
   Widget _buildCodeShown(ThemeData theme) {
     return AlertDialog(
       title: Text(S.staffInviteCodeTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              _issuedEmail ?? '',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: AppFontWeights.bold,
+      content: adminDialogFormContent(
+        width: AppDimensions.dialogPanelWidth,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                _issuedEmail ?? '',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: AppFontWeights.bold,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              S.staffInviteCodeHint,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: adminMutedColor(theme),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                S.staffInviteCodeHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: adminMutedColor(theme),
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              _emailSent
-                  ? S.staffInviteEmailSent
-                  : S.staffInviteEmailDeliveryFailed,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: _emailSent
-                    ? adminMutedColor(theme)
-                    : Theme.of(context).colorScheme.error,
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                _emailSent
+                    ? S.staffInviteEmailSent
+                    : S.staffInviteEmailDeliveryFailed,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: _emailSent
+                      ? adminMutedColor(theme)
+                      : Theme.of(context).colorScheme.error,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            StaffCodeBlock(code: _issuedCode!, acceptanceUrl: _acceptanceUrl),
-          ],
+              const SizedBox(height: AppSpacing.md),
+              StaffCodeBlock(code: _issuedCode!, acceptanceUrl: _acceptanceUrl),
+            ],
+          ),
         ),
       ),
       actions: [

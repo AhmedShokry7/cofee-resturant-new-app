@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 
 /// A compact, keyboard- and screen-reader-accessible help affordance for
@@ -34,7 +35,10 @@ class AdminHelpButton extends StatelessWidget {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(title),
-          content: SingleChildScrollView(child: SelectableText(message)),
+          content: adminDialogFormContent(
+            width: AppDimensions.dialogPanelWidth,
+            child: SingleChildScrollView(child: SelectableText(message)),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),

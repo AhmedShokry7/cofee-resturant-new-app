@@ -9,6 +9,7 @@ import 'package:new_coffee/features/auth/presentation/views/email_auth_page.dart
 import 'package:new_coffee/features/auth/presentation/views/email_otp_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/forget_password_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/phone_auth_page.dart';
+import 'package:new_coffee/features/auth/presentation/views/phone_signup_entry_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/reset_password_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/sign_up_page.dart';
 import 'package:new_coffee/features/checkout/presentation/views/add_address_page.dart';
@@ -57,6 +58,7 @@ class AppRoutes {
     ForgetPasswordPage.routeName: (context) => const ForgetPasswordPage(),
     ResetPasswordPage.routeName: (context) => const ResetPasswordPage(),
     PhoneAuthPage.routeName: (context) => const PhoneAuthPage(),
+    PhoneSignupEntryPage.routeName: (context) => const PhoneSignupEntryPage(),
     EmailAuthPage.routeName: (context) => const EmailAuthPage(),
     EmailOtpPage.routeName: (context) {
       final args = ModalRoute.of(context)?.settings.arguments;
@@ -171,11 +173,13 @@ class AppRoutes {
       case AppConstant.homeRoute:
         return MainPage.routeName;
       case AppConstant.authRoute:
-        return AuthPage.routeName;
+        return PhoneSignupEntryPage.routeName;
       case AppConstant.onBoardingRoute:
         return OnBoardingView.routeName;
       default:
-        return onboardingDone ? AuthPage.routeName : WelcomePage.routeName;
+        return onboardingDone
+            ? PhoneSignupEntryPage.routeName
+            : WelcomePage.routeName;
     }
   }
 }

@@ -11,6 +11,7 @@ import 'package:admin_app/features/auth/presentation/widgets/login_password_fiel
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 import 'package:admin_app/shared/widgets/custom_text_form_field.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 /// ما يرجع به الحوار حين تقبل القاعدة الدعوة: بريد الدعوة وكلمة المرور التي
 /// اختار صاحبها، ليُفتح بها باب الدخول نفسه الذي يعرفه التطبيق.
@@ -102,70 +103,73 @@ class _InvitationAcceptDialogState extends State<_InvitationAcceptDialog> {
         final refused = state.status == InvitationAcceptStatus.refused;
         return AlertDialog(
           title: Text(S.invitationAcceptTitle),
-          content: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: CustomTextFormField(
-                    label: S.invitationCodeLabel,
-                    hint: S.invitationCodeHint,
-                    controller: _code,
-                    bottomPadding: AppSizes.px8,
-                    onFieldSubmitted: (_) {
-                      if (preview == null) _check(cubit);
-                    },
-                  ),
-                ),
-                if (preview != null) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  _PreviewCard(preview: preview),
-                  const SizedBox(height: AppSpacing.md),
-                  if (awaitingConfirmation)
-                    Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: CustomTextFormField(
-                        label: S.invitationConfirmationCodeLabel,
-                        hint: S.invitationConfirmationCodeHint,
-                        controller: _confirmationCode,
-                        bottomPadding: AppSizes.px8,
-                        onChanged: (_) => setState(() {}),
-                        onFieldSubmitted: (_) => _confirm(cubit),
-                      ),
-                    )
-                  else
-                    LoginPasswordField(
-                      controller: _password,
-                      obscurePassword: _obscure,
-                      onToggleVisibility: () =>
-                          setState(() => _obscure = !_obscure),
-                      onSubmitted: () => _accept(cubit),
+          content: adminDialogFormContent(
+            width: AppDimensions.dialogPanelWidth,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: CustomTextFormField(
+                      label: S.invitationCodeLabel,
+                      hint: S.invitationCodeHint,
+                      controller: _code,
+                      bottomPadding: AppSizes.px8,
+                      onFieldSubmitted: (_) {
+                        if (preview == null) _check(cubit);
+                      },
                     ),
-                ],
-                if (_error != null) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  AdminInlineError(message: _error!),
-                ] else if (refused && state.outcome != null) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  AdminInlineError(
-                    message: invitationAcceptMessage(state.outcome!),
                   ),
-                ] else if (awaitingConfirmation &&
-                    state.outcome != null &&
-                    state.outcome !=
-                        InvitationAcceptOutcome.emailConfirmationNeeded) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  AdminInlineError(
-                    message: invitationAcceptMessage(state.outcome!),
-                  ),
-                ] else if (state.status == InvitationAcceptStatus.initial &&
-                    widget.invalidLink &&
-                    widget.initialToken == null) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  AdminInlineError(message: S.invitationInvalidLink),
+                  if (preview != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _PreviewCard(preview: preview),
+                    const SizedBox(height: AppSpacing.md),
+                    if (awaitingConfirmation)
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: CustomTextFormField(
+                          label: S.invitationConfirmationCodeLabel,
+                          hint: S.invitationConfirmationCodeHint,
+                          controller: _confirmationCode,
+                          bottomPadding: AppSizes.px8,
+                          onChanged: (_) => setState(() {}),
+                          onFieldSubmitted: (_) => _confirm(cubit),
+                        ),
+                      )
+                    else
+                      LoginPasswordField(
+                        controller: _password,
+                        obscurePassword: _obscure,
+                        onToggleVisibility: () =>
+                            setState(() => _obscure = !_obscure),
+                        onSubmitted: () => _accept(cubit),
+                      ),
+                  ],
+                  if (_error != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    AdminInlineError(message: _error!),
+                  ] else if (refused && state.outcome != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    AdminInlineError(
+                      message: invitationAcceptMessage(state.outcome!),
+                    ),
+                  ] else if (awaitingConfirmation &&
+                      state.outcome != null &&
+                      state.outcome !=
+                          InvitationAcceptOutcome.emailConfirmationNeeded) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    AdminInlineError(
+                      message: invitationAcceptMessage(state.outcome!),
+                    ),
+                  ] else if (state.status == InvitationAcceptStatus.initial &&
+                      widget.invalidLink &&
+                      widget.initialToken == null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    AdminInlineError(message: S.invitationInvalidLink),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           actions: [

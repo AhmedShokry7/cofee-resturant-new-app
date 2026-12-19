@@ -32,7 +32,7 @@ class _CampaignSummaryDialog extends StatelessWidget {
     final screen = MediaQuery.sizeOf(context);
     return Dialog(
       clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.all(AppSpacing.lg),
+      insetPadding: adminDialogInsetPadding(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),

@@ -490,7 +490,7 @@ class _DashboardContent extends StatelessWidget {
       context: context,
       builder: (dialogContext) => Dialog(
         clipBehavior: Clip.antiAlias,
-        insetPadding: const EdgeInsets.all(AppSpacing.lg),
+        insetPadding: adminDialogInsetPadding(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.xl),
         ),

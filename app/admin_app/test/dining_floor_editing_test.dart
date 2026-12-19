@@ -9,6 +9,7 @@ import 'package:admin_app/core/models/dining_table.dart';
 import 'package:admin_app/core/utils/localized_date.dart';
 import 'package:admin_app/features/tables/data/repositories/dining_tables_repository.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_overview.dart';
+import 'package:admin_app/features/tables/domain/entities/dining_floor_element_position.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_reservation_draft.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_table_draft.dart';
 import 'package:admin_app/features/tables/domain/repositories/dining_table_repository.dart';
@@ -74,6 +75,13 @@ class _FakeFloorRepository implements DiningTableRepository {
     String tableId,
     double x,
     double y,
+  ) async => DiningTableMutationOutcome.success;
+
+  @override
+  Future<DiningTableMutationOutcome> saveDiningFloorLayout(
+    String branchId,
+    Map<String, DiningFloorElementPosition> tablePositions,
+    Map<String, DiningFloorElementPosition> elementPositions,
   ) async => DiningTableMutationOutcome.success;
 
   @override

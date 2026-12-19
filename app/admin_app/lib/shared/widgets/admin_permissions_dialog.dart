@@ -12,6 +12,7 @@ import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 import 'package:admin_app/shared/widgets/admin_toolbar.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 /// Opens the permission editor of a role or a staff member.
 Future<void> showAdminPermissionsDialog({
@@ -157,10 +158,7 @@ class _AdminPermissionsDialogState extends State<AdminPermissionsDialog> {
     final height = math.min(680.0, size.height - 48);
     return Dialog(
       clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.xxl,
-      ),
+      insetPadding: adminDialogInsetPadding(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),

@@ -325,13 +325,15 @@ class _InventoryCategoryNameDialogState
           ? S.inventoryCategoryAdd
           : S.inventoryCategoryEdit,
     ),
-    content: TextField(
-      key: const Key('inventory-category-name'),
-      controller: _controller,
-      autofocus: true,
-      maxLength: 80,
-      decoration: InputDecoration(labelText: S.inventoryCategoryName),
-      onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+    content: adminDialogFormContent(
+      child: TextField(
+        key: const Key('inventory-category-name'),
+        controller: _controller,
+        autofocus: true,
+        maxLength: 80,
+        decoration: InputDecoration(labelText: S.inventoryCategoryName),
+        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+      ),
     ),
     actions: [
       TextButton(
@@ -378,22 +380,24 @@ class _ReassignCategoryDialogState extends State<_ReassignCategoryDialog> {
     ];
     return AlertDialog(
       title: Text(S.inventoryCategoryDelete),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(S.inventoryCategoryDeleteConfirm),
-          const SizedBox(height: AppSpacing.md),
-          DropdownButtonFormField<String>(
-            key: const Key('inventory-category-reassign'),
-            initialValue: _target,
-            decoration: InputDecoration(
-              labelText: S.inventoryCategoryReassignTo,
+      content: adminDialogFormContent(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(S.inventoryCategoryDeleteConfirm),
+            const SizedBox(height: AppSpacing.md),
+            DropdownButtonFormField<String>(
+              key: const Key('inventory-category-reassign'),
+              initialValue: _target,
+              decoration: InputDecoration(
+                labelText: S.inventoryCategoryReassignTo,
+              ),
+              items: choices,
+              onChanged: (value) => setState(() => _target = value),
             ),
-            items: choices,
-            onChanged: (value) => setState(() => _target = value),
-          ),
-        ],
+          ],
+        ),
       ),
       actions: [
         TextButton(

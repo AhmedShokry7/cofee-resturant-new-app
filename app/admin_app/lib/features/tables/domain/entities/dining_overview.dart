@@ -1,6 +1,7 @@
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/models/dining_reservation.dart';
 import 'package:admin_app/core/models/dining_table.dart';
+import 'package:admin_app/features/tables/domain/entities/dining_floor_element_position.dart';
 
 class DiningBranch {
   const DiningBranch({
@@ -74,6 +75,7 @@ class DiningOverview {
     this.tables = const <DiningTable>[],
     this.reservations = const <DiningReservation>[],
     this.metrics = const DiningMetrics(),
+    this.floorElementPositions = const <String, DiningFloorElementPosition>{},
   });
 
   final String? branchId;
@@ -81,6 +83,7 @@ class DiningOverview {
   final List<DiningTable> tables;
   final List<DiningReservation> reservations;
   final DiningMetrics metrics;
+  final Map<String, DiningFloorElementPosition> floorElementPositions;
 
   bool get hasBranches => branches.isNotEmpty;
 

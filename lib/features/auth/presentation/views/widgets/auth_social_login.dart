@@ -13,10 +13,16 @@ import 'package:new_coffee/features/auth/presentation/views/phone_auth_page.dart
 
 /// The sign-in provider choices shared by sign-in and sign-up.
 class AuthSocialLogin extends StatelessWidget {
-  const AuthSocialLogin({super.key, this.label, this.isLoading = false});
+  const AuthSocialLogin({
+    super.key,
+    this.label,
+    this.isLoading = false,
+    this.includePhone = true,
+  });
 
   final String? label;
   final bool isLoading;
+  final bool includePhone;
 
   @override
   Widget build(BuildContext context) {
@@ -61,28 +67,30 @@ class AuthSocialLogin extends StatelessWidget {
             ),
           ],
         ),
-        SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: _ChoiceTile(
-                imageAsset: 'assets/icons/phone.png',
-                label: S.continueWithPhone,
-                isLoading: isLoading,
-                onTap: () =>
-                    Navigator.of(context).pushNamed(PhoneAuthPage.routeName),
+        if (includePhone) ...[
+          SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: _ChoiceTile(
+                  imageAsset: 'assets/icons/phone.png',
+                  label: S.continueWithPhone,
+                  isLoading: isLoading,
+                  onTap: () =>
+                      Navigator.of(context).pushNamed(PhoneAuthPage.routeName),
+                ),
               ),
+            ],
+          ),
+          if (!AppConfig.phoneOtpEnabled) ...[
+            SizedBox(height: AppSpacing.xs / 2),
+            Text(
+              S.authPhoneOtpUnavailable,
+              textAlign: TextAlign.center,
+              style: AppFonts.regular14(context)
+                  .copyWith(color: AppColor.greyColor, fontSize: 12),
             ),
           ],
-        ),
-        if (!AppConfig.phoneOtpEnabled) ...[
-          SizedBox(height: AppSpacing.xs / 2),
-          Text(
-            S.authPhoneOtpUnavailable,
-            textAlign: TextAlign.center,
-            style: AppFonts.regular14(context)
-                .copyWith(color: AppColor.greyColor, fontSize: 12),
-          ),
         ],
       ],
     );

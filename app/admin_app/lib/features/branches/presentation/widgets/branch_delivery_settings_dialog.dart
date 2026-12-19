@@ -15,6 +15,7 @@ import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
 import 'package:admin_app/shared/widgets/delivery_zone_form_dialog.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 Future<void> showBranchDeliverySettingsDialog({
   required BuildContext context,
@@ -186,7 +187,7 @@ class _BranchDeliverySettingsDialogState
     final activeCount = zones.where((zone) => zone.isActive).length;
 
     return Dialog(
-      insetPadding: const EdgeInsets.all(AppSpacing.lg),
+      insetPadding: adminDialogInsetPadding(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),

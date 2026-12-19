@@ -8,6 +8,7 @@ import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 typedef OfferEvent = Future<bool> Function({
   required String id,
@@ -962,25 +963,28 @@ class _RejectEventDialogState extends State<_RejectEventDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(S.eventRejectTitle),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(S.eventRejectBody),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _controller,
-          autofocus: true,
-          maxLength: 1000,
-          maxLines: 4,
-          decoration: InputDecoration(
-            labelText: S.eventRejectionReason,
-            hintText: S.eventRejectionReasonHint,
-            border: const OutlineInputBorder(),
+    content: adminDialogFormContent(
+      width: AppDimensions.dialogPanelWidth,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(S.eventRejectBody),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            maxLength: 1000,
+            maxLines: 4,
+            decoration: InputDecoration(
+              labelText: S.eventRejectionReason,
+              hintText: S.eventRejectionReasonHint,
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: (_) => setState(() {}),
           ),
-          onChanged: (_) => setState(() {}),
-        ),
-      ],
+        ],
+      ),
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: Text(S.back)),
@@ -1022,7 +1026,7 @@ class _EventRequestDetailsDialog extends StatelessWidget {
     final customerName = _text(row['customer_name']) ?? '—';
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: adminDialogInsetPadding(context),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.xxxl),

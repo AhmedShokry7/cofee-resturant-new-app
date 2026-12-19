@@ -27,13 +27,16 @@ class WelcomeHeroImage extends StatelessWidget {
       node?.property('alignment') ?? 'topCenter',
     );
     final imageUrl = node?.property('imageUrl')?.trim() ?? '';
-    final Widget image = imageUrl.isEmpty
-        ? Image(
-            image: const AssetImage(AppImages.welcomeImage),
-            fit: fit,
-            alignment: alignment,
-          )
-        : DbImage(image: imageUrl, fit: fit, alignment: alignment);
+    final Widget image = DbImage(
+      image: imageUrl,
+      fit: fit,
+      alignment: alignment,
+      fallbackBuilder: (_) => Image(
+        image: const AssetImage(AppImages.welcomeImage),
+        fit: fit,
+        alignment: alignment,
+      ),
+    );
     return Opacity(opacity: opacity, child: image);
   }
 }

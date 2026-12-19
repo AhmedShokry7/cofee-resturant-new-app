@@ -27,6 +27,7 @@ class DbImage extends StatelessWidget {
     this.borderRadius,
     this.iconSize = 24,
     this.respectFit = true,
+    this.fallbackBuilder,
   }) : fit = respectFit ? fit : BoxFit.fill;
 
   /// Honors the caller's [fit]. Set to false only for legacy callers that
@@ -50,6 +51,7 @@ class DbImage extends StatelessWidget {
   final int? memCacheHeight;
   final BorderRadiusGeometry? borderRadius;
   final double iconSize;
+  final WidgetBuilder? fallbackBuilder;
 
   /// Resolves persisted image presentation names and falls back safely.
   static BoxFit fitFromName(String? name) => switch (name?.trim()) {
@@ -136,7 +138,9 @@ class DbImage extends StatelessWidget {
       final displayFit = fit;
       Widget content;
       if (url.isEmpty) {
-        content = _UnavailableDbImage(iconSize: iconSize);
+        content =
+            fallbackBuilder?.call(context) ??
+            _UnavailableDbImage(iconSize: iconSize);
       } else if (_isNetwork) {
         // The platform decides how the bytes are fetched: the device caches
         // them on disk; the web build composites an `<img>` element for hosts
@@ -154,6 +158,7 @@ class DbImage extends StatelessWidget {
                 memCacheWidth: decodeWidth,
                 memCacheHeight: decodeHeight,
                 iconSize: iconSize,
+                fallbackBuilder: fallbackBuilder,
               )
             : DbNetworkImageImpl(
                 url: url,
@@ -164,6 +169,7 @@ class DbImage extends StatelessWidget {
                 memCacheWidth: decodeWidth,
                 memCacheHeight: decodeHeight,
                 iconSize: iconSize,
+                fallbackBuilder: fallbackBuilder,
               );
       } else {
         content = Image.asset(
@@ -174,6 +180,7 @@ class DbImage extends StatelessWidget {
           cacheWidth: decodeWidth,
           cacheHeight: decodeHeight,
           errorBuilder: (context, error, stackTrace) =>
+              fallbackBuilder?.call(context) ??
               _UnavailableDbImage(iconSize: iconSize),
         );
       }

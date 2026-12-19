@@ -156,10 +156,7 @@ class _PosTableDialogState extends State<_PosTableDialog> {
         return Dialog(
           key: const Key('pos-table-dialog'),
           backgroundColor: theme.colorScheme.surface,
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.xxl,
-          ),
+          insetPadding: adminDialogInsetPadding(context),
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.xl),

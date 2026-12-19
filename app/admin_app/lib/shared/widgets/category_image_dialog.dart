@@ -9,6 +9,7 @@ import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/core/services/admin_image_picker.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 /// The dialog that changes the picture of a category.
 ///
@@ -198,15 +199,17 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(S.useImageLink),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: TextStyle(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? AppColor.darkTextSecondary
-                : AppColor.greyColor,
+        content: adminDialogFormContent(
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? AppColor.darkTextSecondary
+                  : AppColor.greyColor,
+            ),
+            decoration: InputDecoration(hintText: S.imageUrl),
           ),
-          decoration: InputDecoration(hintText: S.imageUrl),
         ),
         actions: [
           TextButton(

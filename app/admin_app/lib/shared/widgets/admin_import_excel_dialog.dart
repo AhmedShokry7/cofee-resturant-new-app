@@ -12,15 +12,17 @@ class AdminImportExcelDialog extends StatelessWidget {
     super.key,
     required this.onPickFile,
     required this.onDownloadSample,
+    this.hint,
   });
 
   final VoidCallback onPickFile;
   final VoidCallback onDownloadSample;
+  final String? hint;
 
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(S.importExcel),
-    content: Text(S.downloadSampleFileHint),
+    content: Text(hint ?? S.downloadSampleFileHint),
     actions: [
       TextButton(
         onPressed: () => Navigator.of(context).pop(),

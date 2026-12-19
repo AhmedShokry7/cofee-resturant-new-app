@@ -10,6 +10,7 @@ import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/typography.dart';
 
 import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 import '../../../../core/utils/localized_digits.dart';
 import '../../../../shared/widgets/admin_directory_panel.dart';
@@ -749,11 +750,13 @@ class _CorrectionCard extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(approve ? S.hrApprove : S.hrReject),
-        content: TextField(
-          controller: note,
-          maxLength: 500,
-          maxLines: 3,
-          decoration: InputDecoration(labelText: S.hrReviewNote),
+        content: adminDialogFormContent(
+          child: TextField(
+            controller: note,
+            maxLength: 500,
+            maxLines: 3,
+            decoration: InputDecoration(labelText: S.hrReviewNote),
+          ),
         ),
         actions: [
           TextButton(

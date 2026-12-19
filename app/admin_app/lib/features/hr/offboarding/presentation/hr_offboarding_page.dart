@@ -15,6 +15,9 @@ import '../../../../shared/widgets/admin_metric_grid.dart';
 import '../../../../shared/widgets/admin_inline_error.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/admin_create_button.dart';
+
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
+
 import '../../../../shared/widgets/admin_empty_state.dart';
 import '../../../../shared/widgets/admin_state_view.dart';
 import '../domain/offboarding_models.dart';
@@ -790,10 +793,12 @@ Future<String?> _noteDialog(BuildContext context, String title) async {
     context: context,
     builder: (context) => AlertDialog(
       title: Text(title),
-      content: TextField(
-        controller: controller,
-        maxLines: 3,
-        decoration: InputDecoration(labelText: HrOffboardingStrings.note),
+      content: adminDialogFormContent(
+        child: TextField(
+          controller: controller,
+          maxLines: 3,
+          decoration: InputDecoration(labelText: HrOffboardingStrings.note),
+        ),
       ),
       actions: [
         TextButton(

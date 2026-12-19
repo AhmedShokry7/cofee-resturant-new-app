@@ -12,6 +12,7 @@ import 'package:new_coffee/features/auth/presentation/views/auth_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/email_auth_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/forget_password_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/phone_auth_page.dart';
+import 'package:new_coffee/features/auth/presentation/views/phone_signup_entry_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/reset_password_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/sign_up_page.dart';
 import 'package:new_coffee/features/checkout/presentation/views/add_address_page.dart';
@@ -53,6 +54,7 @@ const Map<String, String> previewPageRoutes = {
   'forget_password': ForgetPasswordPage.routeName,
   'reset_password': ResetPasswordPage.routeName,
   'phone_auth': PhoneAuthPage.routeName,
+  'phone_signup_entry': PhoneSignupEntryPage.routeName,
   'email_auth': EmailAuthPage.routeName,
   'home': MainPage.routeName,
   'categories': MainPage.routeName,

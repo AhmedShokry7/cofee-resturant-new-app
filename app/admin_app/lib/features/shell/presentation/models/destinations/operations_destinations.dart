@@ -48,6 +48,7 @@ List<AdminDestination> get operationsDestinations => <AdminDestination>[
     icon: AppIcons.restaurantTable,
     searchHint: S.tablesSearchHint,
     permission: 'tables.read',
+    anyPermissions: <String>['tables.read', 'tables.manage'],
     section: S.sectionOperations,
     tables: <String>['floor.tables', 'floor.reservations'],
   ),

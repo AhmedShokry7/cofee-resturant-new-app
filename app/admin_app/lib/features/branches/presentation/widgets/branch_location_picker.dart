@@ -1,18 +1,16 @@
-import 'package:admin_app/core/theme/typography.dart';
-
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
+import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/core/services/admin_place_search_service.dart';
+import 'package:admin_app/shared/widgets/admin_map_place_search.dart';
 
 /// A simplified location picker for the admin: a map with a draggable pin
 /// and a search field. Returns a `PickedLocation` with the point and label.
@@ -40,7 +38,6 @@ class AdminLocationPicker extends StatefulWidget {
 
 class _AdminLocationPickerState extends State<AdminLocationPicker> {
   final MapController _mapController = MapController();
-  final TextEditingController _searchController = TextEditingController();
   final TextEditingController _addressController = TextEditingController();
 
   LatLng? _point;
@@ -58,7 +55,6 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
   @override
   void dispose() {
     _mapController.dispose();
-    _searchController.dispose();
     _addressController.dispose();
     super.dispose();
   }
@@ -73,11 +69,9 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
       }
       if (perm == LocationPermission.denied ||
           perm == LocationPermission.deniedForever) {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(S.locationPermissionDenied)));
-        }
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(S.locationPermissionDenied)));
         setState(() => _isLocating = false);
         return;
       }
@@ -104,10 +98,9 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
         operation: 'admin.branch_location.current_position',
         error: error,
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.couldNotGetLocation)));
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(S.couldNotGetLocation)));
       setState(() => _isLocating = false);
     }
   }
@@ -123,23 +116,20 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
     widget.onPicked?.call(point, address);
   }
 
+  void _selectPlace(AdminPlaceSuggestion place) {
+    setState(() => _point = place.point);
+    _mapController.move(place.point, 16);
+    _addressController.text = place.label;
+    widget.onAddressChanged?.call(place.label);
+    widget.onPicked?.call(place.point, place.label);
+  }
+
   /// يعيد العنوان، أو `null` إن لم يجلبه. والحالة بلا عنوان لا تُترك صامتة:
   /// الخانة تبقى كما كتبها الأدمن، ومن يقرأ السكون يظن أن العنوان جُلب.
   Future<String?> _reverseGeocode(LatLng point) async {
     String? address;
     try {
-      final url = Uri.parse(
-        'https://nominatim.openstreetmap.org/reverse?format=json&lat=${point.latitude}&lon=${point.longitude}&accept-language=ar',
-      );
-      final response = await http
-          .get(url, headers: const {'User-Agent': 'admin_app/1.0'})
-          // بلا مهلة يعلق النداء على شبكةٍ صامتة والخرجة تنتظره بلا نهاية.
-          .timeout(const Duration(seconds: 8));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final text = (data['display_name'] as String?)?.trim() ?? '';
-        if (text.isNotEmpty) address = text;
-      }
+      address = await AdminPlaceSearchService.instance.reverse(point);
     } catch (_) {
       // الرفض أو انتهاء المهلة سيّان: لا عنوان، والسطر أدناه يقوله.
     }
@@ -158,6 +148,8 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        AdminMapPlaceSearch(onPlaceSelected: _selectPlace),
+        const SizedBox(height: AppSpacing.md),
         Row(
           children: [
             Expanded(

@@ -4,6 +4,7 @@ import 'package:admin_app/core/services/supabase_service.dart';
 import 'package:admin_app/core/models/dining_enums.dart';
 import 'package:admin_app/features/tables/di/tables_dependencies.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_reservation_draft.dart';
+import 'package:admin_app/features/tables/domain/entities/dining_floor_element_position.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_table_draft.dart';
 import 'package:admin_app/features/tables/domain/repositories/dining_table_repository.dart';
 import 'package:admin_app/features/tables/domain/usecases/delete_table.dart';
@@ -92,6 +93,39 @@ class DiningTablesCubit extends Cubit<DiningTablesState> {
     return outcome;
   }
 
+  Future<DiningTableMutationOutcome> saveDiningFloorLayout(
+    String branchId,
+    Map<String, DiningFloorElementPosition> tablePositions,
+    Map<String, DiningFloorElementPosition> elementPositions,
+  ) async {
+    final outcome = await _repository.saveDiningFloorLayout(
+      branchId,
+      tablePositions,
+      elementPositions,
+    );
+    if (outcome == DiningTableMutationOutcome.success &&
+        branchId == state.branchId) {
+      final updatedTables = state.tables
+          .map((table) {
+            final position = tablePositions[table.id];
+            return position == null
+                ? table
+                : table.copyWith(layoutX: position.x, layoutY: position.y);
+          })
+          .toList(growable: false);
+      final updatedElements = Map<String, DiningFloorElementPosition>.of(
+        state.floorElementPositions,
+      )..addAll(elementPositions);
+      emit(
+        state.copyWith(
+          tables: updatedTables,
+          floorElementPositions: updatedElements,
+        ),
+      );
+    }
+    return outcome;
+  }
+
   Future<DiningTableMutationOutcome> setTableActive(
     String tableId,
     bool active,
@@ -165,6 +199,7 @@ class DiningTablesCubit extends Cubit<DiningTablesState> {
           tables: overview.tables,
           reservations: overview.reservations,
           eventRequests: eventRequests,
+          floorElementPositions: overview.floorElementPositions,
           branches: overview.branches,
           metrics: overview.metrics,
           branchId: overview.branchId,

@@ -75,7 +75,7 @@ class _HrEmployeeFileDialogState extends State<HrEmployeeFileDialog> {
   Widget build(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height * .88;
     return Dialog(
-      insetPadding: const EdgeInsets.all(AppSpacing.md),
+      insetPadding: adminDialogInsetPadding(context),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: 940, maxHeight: height),

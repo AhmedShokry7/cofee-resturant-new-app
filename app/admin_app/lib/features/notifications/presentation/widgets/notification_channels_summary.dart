@@ -84,7 +84,7 @@ class NotificationChannelsSummary extends StatelessWidget {
     context: context,
     builder: (context) => Dialog(
       clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.all(AppSpacing.lg),
+      insetPadding: adminDialogInsetPadding(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),

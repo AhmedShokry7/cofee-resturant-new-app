@@ -19,11 +19,15 @@ class LoyaltyProgramCard extends StatelessWidget {
     required this.rule,
     this.canManage = false,
     this.onEdit,
+    this.compactHeader = false,
+    this.stackStats = false,
   });
 
   final AdminLoyaltyRule? rule;
   final bool canManage;
   final VoidCallback? onEdit;
+  final bool compactHeader;
+  final bool stackStats;
 
   @override
   Widget build(BuildContext context) {
@@ -48,44 +52,64 @@ class LoyaltyProgramCard extends StatelessWidget {
                 ),
               ],
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final header = _Header(
-            rule: current,
-            canManage: canManage,
-            onEdit: onEdit,
-            compact: constraints.maxWidth < 560,
-          );
-          if (current == null) return header;
-          final stats = Wrap(
-            spacing: 26,
-            runSpacing: 6,
-            alignment: WrapAlignment.spaceBetween,
-            children: _stats(current),
-          );
-          if (constraints.maxWidth < 640) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                header,
-                const SizedBox(height: AppSizes.px10),
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 49),
-                  child: stats,
+      child: _buildContent(context, current),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, AdminLoyaltyRule? current) {
+    final theme = Theme.of(context);
+    final header = _Header(
+      rule: current,
+      canManage: canManage,
+      onEdit: onEdit,
+      compact: compactHeader,
+    );
+    if (current == null) return header;
+    final stats = Wrap(
+      spacing: AppSpacing.xl,
+      runSpacing: AppSpacing.sm,
+      children: _stats(current),
+    );
+    if (stackStats) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          header,
+          const SizedBox(height: AppSpacing.md),
+          Container(height: AppSizes.px1, color: adminCardBorderColor(theme)),
+          const SizedBox(height: AppSpacing.md),
+          stats,
+        ],
+      );
+    }
+    final values = _stats(current);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        const SizedBox(height: AppSpacing.md),
+        Container(height: AppSizes.px1, color: adminCardBorderColor(theme)),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var index = 0; index < values.length; index++) ...[
+              if (index > 0) ...[
+                const SizedBox(width: AppSpacing.md),
+                Container(
+                  width: AppSizes.px1,
+                  height: AppSizes.px28,
+                  color: adminCardBorderColor(theme),
                 ),
+                const SizedBox(width: AppSpacing.md),
               ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(flex: 2, child: header),
-              const SizedBox(width: AppSizes.px16),
-              Expanded(flex: 3, child: stats),
+              Expanded(child: values[index]),
             ],
-          );
-        },
-      ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -211,10 +235,13 @@ class _Header extends StatelessWidget {
               key: const Key('loyalty-program-edit'),
               onPressed: onEdit,
               style: TextButton.styleFrom(
-                minimumSize: const Size(0, 34),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                shape: const StadiumBorder(),
+                visualDensity: VisualDensity.compact,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
                 backgroundColor: adminFlagBackground(
                   theme,
                   AppColor.adminAccent,
@@ -241,10 +268,7 @@ class _Header extends StatelessWidget {
   }
 
   String _ruleCaption(AdminLoyaltyRule rule) {
-    final name = rule.nameFor(AppLocale.instance.language);
-    final code = rule.code.trim();
-    if (code.isEmpty || code == name) return name;
-    return '$name  •  $code';
+    return rule.nameFor(AppLocale.instance.language);
   }
 
   Color _statusColor(AdminLoyaltyRule rule) {
@@ -274,7 +298,7 @@ class _ProgramStat extends StatelessWidget {
       children: [
         Text(
           label,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: adminMutedColor(theme),

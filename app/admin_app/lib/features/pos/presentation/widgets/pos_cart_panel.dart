@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -533,18 +534,20 @@ class _OrderNoteDialogState extends State<_OrderNoteDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(S.posOrderNote),
-    content: TextField(
-      key: const Key('pos-order-note-dialog-field'),
-      controller: _controller,
-      maxLength: 500,
-      maxLines: 3,
-      minLines: 2,
-      autofocus: true,
-      textInputAction: TextInputAction.newline,
-      decoration: _posFieldDecoration(
-        context,
-        label: S.posOrderNote,
-        hint: S.posOrderNoteHint,
+    content: adminDialogFormContent(
+      child: TextField(
+        key: const Key('pos-order-note-dialog-field'),
+        controller: _controller,
+        maxLength: 500,
+        maxLines: 3,
+        minLines: 2,
+        autofocus: true,
+        textInputAction: TextInputAction.newline,
+        decoration: _posFieldDecoration(
+          context,
+          label: S.posOrderNote,
+          hint: S.posOrderNoteHint,
+        ),
       ),
     ),
     actions: [

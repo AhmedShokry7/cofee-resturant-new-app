@@ -15,6 +15,7 @@ import 'package:admin_app/shared/widgets/admin_labeled_value.dart';
 import 'package:admin_app/shared/widgets/admin_status_badge.dart';
 import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
 import 'package:admin_app/shared/widgets/admin_filter_button.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
@@ -400,12 +401,14 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     title: Text(
       widget.approve ? HrLeaveStrings.approve : HrLeaveStrings.reject,
     ),
-    content: TextField(
-      controller: _controller,
-      maxLines: 3,
-      decoration: InputDecoration(
-        labelText: HrLeaveStrings.reviewNote,
-        errorText: _error,
+    content: adminDialogFormContent(
+      child: TextField(
+        controller: _controller,
+        maxLines: 3,
+        decoration: InputDecoration(
+          labelText: HrLeaveStrings.reviewNote,
+          errorText: _error,
+        ),
       ),
     ),
     actions: [

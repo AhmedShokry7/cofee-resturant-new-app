@@ -1,4 +1,5 @@
 import 'package:admin_app/core/models/dining_enums.dart';
+import 'package:admin_app/features/tables/domain/entities/dining_floor_element_position.dart';
 import 'package:admin_app/features/tables/domain/entities/dining_overview.dart';
 import 'package:admin_app/features/tables/domain/repositories/dining_table_repository.dart';
 import 'package:admin_app/core/models/dining_reservation.dart';
@@ -22,6 +23,7 @@ class DiningTablesState {
     this.isRefreshing = false,
     this.loadFailure,
     this.eventRequests = const <Map<String, dynamic>>[],
+    this.floorElementPositions = const <String, DiningFloorElementPosition>{},
   });
 
   final DiningStatus status;
@@ -40,6 +42,7 @@ class DiningTablesState {
   /// Why the last load failed; the page turns it into localized copy.
   final DiningLoadFailure? loadFailure;
   final List<Map<String, dynamic>> eventRequests;
+  final Map<String, DiningFloorElementPosition> floorElementPositions;
 
   bool get isLoading => status == DiningStatus.loading;
   bool get isFailure => status == DiningStatus.failure;
@@ -158,6 +161,7 @@ class DiningTablesState {
     DiningLoadFailure? loadFailure,
     bool clearLoadFailure = false,
     List<Map<String, dynamic>>? eventRequests,
+    Map<String, DiningFloorElementPosition>? floorElementPositions,
   }) {
     return DiningTablesState(
       status: status ?? this.status,
@@ -172,6 +176,8 @@ class DiningTablesState {
       isRefreshing: isRefreshing ?? this.isRefreshing,
       loadFailure: clearLoadFailure ? null : (loadFailure ?? this.loadFailure),
       eventRequests: eventRequests ?? this.eventRequests,
+      floorElementPositions:
+          floorElementPositions ?? this.floorElementPositions,
     );
   }
 }

@@ -19,6 +19,8 @@ import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_reward_c
 import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
 import 'package:admin_app/shared/widgets/admin_directory_toolbar.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
+import 'package:admin_app/shared/widgets/admin_excel_button.dart';
+import 'package:admin_app/shared/widgets/admin_import_excel_dialog.dart';
 import 'package:admin_app/shared/widgets/admin_pagination.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
@@ -37,6 +39,11 @@ class LoyaltyDirectory extends StatefulWidget {
     required this.onEdit,
     required this.onToggle,
     required this.onDelete,
+    this.onImportMembers,
+    this.onDownloadMembersSample,
+    this.onExportMembers,
+    this.pointsImportBusy = false,
+    this.memberExportBusy = false,
   });
 
   final List<AdminLoyaltyReward> rewards;
@@ -50,6 +57,11 @@ class LoyaltyDirectory extends StatefulWidget {
   final ValueChanged<AdminLoyaltyReward> onEdit;
   final ValueChanged<AdminLoyaltyReward> onToggle;
   final ValueChanged<AdminLoyaltyReward> onDelete;
+  final VoidCallback? onImportMembers;
+  final VoidCallback? onDownloadMembersSample;
+  final ValueChanged<List<AdminLoyaltyMember>>? onExportMembers;
+  final bool pointsImportBusy;
+  final bool memberExportBusy;
 
   @override
   State<LoyaltyDirectory> createState() => _LoyaltyDirectoryState();
@@ -274,6 +286,25 @@ class _LoyaltyDirectoryState extends State<LoyaltyDirectory> {
       onClearFilter: _clearFilters,
       filterLabel: S.loyaltyMemberFilter,
       hasActiveFilter: _memberFilter != LoyaltyMemberFilter.all,
+      trailingActions: [
+        if (widget.onImportMembers != null &&
+            widget.onDownloadMembersSample != null)
+          AdminExcelButton(
+            action: ExcelAction.import,
+            busy: widget.pointsImportBusy,
+            onPressed: widget.pointsImportBusy || widget.memberExportBusy
+                ? null
+                : () => _showPointsImportDialog(context),
+          ),
+        if (widget.onExportMembers != null)
+          AdminExcelButton(
+            action: ExcelAction.export,
+            busy: widget.memberExportBusy,
+            onPressed: widget.memberExportBusy || widget.pointsImportBusy
+                ? null
+                : () => widget.onExportMembers?.call(_filteredMembers),
+          ),
+      ],
     ),
     LoyaltyTab.activity => AdminDirectoryToolbar<LoyaltyActivityFilter>(
       searchController: _searchController,
@@ -289,6 +320,23 @@ class _LoyaltyDirectoryState extends State<LoyaltyDirectory> {
       hasActiveFilter: _activityFilter != LoyaltyActivityFilter.all,
     ),
   };
+
+  void _showPointsImportDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AdminImportExcelDialog(
+        hint: S.loyaltyExcelImportHint,
+        onPickFile: () {
+          Navigator.of(context).pop();
+          widget.onImportMembers?.call();
+        },
+        onDownloadSample: () {
+          Navigator.of(context).pop();
+          widget.onDownloadMembersSample?.call();
+        },
+      ),
+    );
+  }
 
   void _onSearch(String value) {
     widget.onSearchChanged(value);

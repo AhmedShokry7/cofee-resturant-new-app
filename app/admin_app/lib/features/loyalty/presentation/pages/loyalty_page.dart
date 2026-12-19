@@ -5,15 +5,18 @@ import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/typography.dart';
+import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_member.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_reward.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_rule.dart';
 import 'package:admin_app/features/loyalty/domain/entities/admin_loyalty_tier_threshold.dart';
 import 'package:admin_app/features/loyalty/domain/repositories/loyalty_repository.dart';
 import 'package:admin_app/features/loyalty/presentation/manager/admin_loyalty_cubit.dart';
+import 'package:admin_app/features/loyalty/presentation/manager/admin_loyalty_excel_controller.dart';
 import 'package:admin_app/features/loyalty/presentation/manager/admin_loyalty_state.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_directory.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_format.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_page_body.dart';
+import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_points_import_report_dialog.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_reward_dialog.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_rule_dialog.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_tier_dialog.dart';
@@ -43,6 +46,8 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
   late final bool _ownsCubit;
   String _searchQuery = '';
   final Set<String> _pendingRewards = <String>{};
+  late final AdminLoyaltyExcelController _excel;
+  double? _excelProgress;
 
   @override
   void initState() {
@@ -50,6 +55,10 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? AdminLoyaltyCubit();
     if (_ownsCubit) _cubit.load();
+    _excel = AdminLoyaltyExcelController(
+      cubit: _cubit,
+      onProgress: _onExcelProgress,
+    );
     widget.searchController.bind(_onSearch);
   }
 
@@ -71,6 +80,42 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
 
   void _onSearch(String query) {
     setState(() => _searchQuery = query.trim());
+  }
+
+  void _onExcelProgress(double? progress) {
+    if (!mounted) return;
+    setState(() => _excelProgress = progress);
+  }
+
+  Future<void> _importMembers(List<AdminLoyaltyMember> members) async {
+    final report = await _excel.importFile(members: members);
+    if (!mounted) return;
+    if (report == null) {
+      final error = _excel.lastError;
+      if (error != null) _showMessage(error, error: true);
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (context) => LoyaltyPointsImportReportDialog(report: report),
+    );
+  }
+
+  Future<void> _exportMembers(List<AdminLoyaltyMember> members) async {
+    final saved = await _excel.exportFile(members);
+    if (!mounted) return;
+    if (saved) {
+      _showMessage(S.exportSuccess);
+      return;
+    }
+    final error = _excel.lastError;
+    if (error != null) _showMessage(error, error: true);
+  }
+
+  Future<void> _downloadMembersSample() async {
+    final saved = await _excel.downloadSample();
+    if (!mounted || !saved) return;
+    _showMessage(S.exportSuccess);
   }
 
   Future<void> _openRewardDialog([AdminLoyaltyReward? reward]) {
@@ -244,6 +289,8 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
             onEditRule: () => _openRuleDialog(state.overview.rule),
             tierThresholds: state.tierThresholds,
             onEditTiers: () => _openTierDialog(state.tierThresholds),
+            importProgress: _excel.importing ? _excelProgress : null,
+            exportProgress: _excel.exporting ? _excelProgress : null,
             errorMessage: state.isFailure ? state.errorMessage : null,
             onRefresh: _cubit.load,
             directory: LoyaltyDirectory(
@@ -258,6 +305,15 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
               onEdit: _openRewardDialog,
               onToggle: _toggleReward,
               onDelete: _deleteReward,
+              onImportMembers: widget.canManage
+                  ? () => _importMembers(state.members)
+                  : null,
+              onDownloadMembersSample: widget.canManage
+                  ? _downloadMembersSample
+                  : null,
+              onExportMembers: _exportMembers,
+              pointsImportBusy: _excel.importing,
+              memberExportBusy: _excel.exporting,
             ),
           );
         },

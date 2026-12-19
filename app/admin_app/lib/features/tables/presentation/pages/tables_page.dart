@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/models/dining_enums.dart';
 import 'package:admin_app/core/models/dining_reservation.dart';
 import 'package:admin_app/core/models/dining_table.dart';
+import 'package:admin_app/features/tables/domain/entities/dining_floor_element_position.dart';
 import 'package:admin_app/features/tables/domain/repositories/dining_table_repository.dart';
 import 'package:admin_app/features/tables/presentation/manager/dining_tables_cubit.dart';
 import 'package:admin_app/features/tables/presentation/manager/dining_tables_state.dart';
@@ -165,11 +167,30 @@ class _TablesPageState extends State<TablesPage> {
     }
   }
 
-  Future<void> _moveTableOnPlan(DiningTable table, double x, double y) async {
-    if (!widget.canManage) return;
-    final outcome = await _cubit.setTableLayoutPosition(table.id, x, y);
-    if (!mounted || outcome == DiningTableMutationOutcome.success) return;
-    _showMessage(diningTableMutationErrorMessage(outcome), error: true);
+  Future<DiningTableMutationOutcome> _saveFloorLayout(
+    Map<String, DiningFloorElementPosition> tablePositions,
+    Map<String, DiningFloorElementPosition> elementPositions,
+  ) async {
+    final branchId = _cubit.state.branchId;
+    if (!widget.canManage || branchId == null) {
+      return DiningTableMutationOutcome.permissionDenied;
+    }
+    final outcome = await _cubit.saveDiningFloorLayout(
+      branchId,
+      tablePositions,
+      elementPositions,
+    );
+    if (!mounted) return outcome;
+    if (outcome == DiningTableMutationOutcome.success) {
+      _showMessage(
+        AppLocale.instance.isArabic
+            ? 'تم حفظ مخطط الصالة.'
+            : 'Floor plan saved.',
+      );
+    } else {
+      _showMessage(diningTableMutationErrorMessage(outcome), error: true);
+    }
+    return outcome;
   }
 
   Future<void> _setReservationStatus(
@@ -269,7 +290,7 @@ class _TablesPageState extends State<TablesPage> {
             onOpenReservation: _openReservation,
             onToggleTable: _toggleTable,
             onDeleteTable: _deleteTable,
-            onMoveTable: _moveTableOnPlan,
+            onSaveFloorLayout: _saveFloorLayout,
             onEditReservation: _editReservation,
             onSeatReservation: (reservation) => _setReservationStatus(
               reservation,

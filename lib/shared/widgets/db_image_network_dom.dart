@@ -28,6 +28,7 @@ class DbNetworkImageImpl extends DbNetworkImage {
     super.memCacheWidth,
     super.memCacheHeight,
     required super.iconSize,
+    super.fallbackBuilder,
   });
 
   @override
@@ -37,7 +38,12 @@ class DbNetworkImageImpl extends DbNetworkImage {
       height: height,
       child: ColoredBox(
         color: AppColor.surfaceColor,
-        child: _RegisteredDomImage(url: url, fit: fit, alignment: alignment),
+        child: _RegisteredDomImage(
+          url: url,
+          fit: fit,
+          alignment: alignment,
+          fallbackBuilder: fallbackBuilder,
+        ),
       ),
     );
   }
@@ -48,11 +54,13 @@ class _RegisteredDomImage extends StatefulWidget {
     required this.url,
     required this.fit,
     required this.alignment,
+    required this.fallbackBuilder,
   });
 
   final String url;
   final BoxFit fit;
   final Alignment alignment;
+  final WidgetBuilder? fallbackBuilder;
 
   @override
   State<_RegisteredDomImage> createState() => _RegisteredDomImageState();
@@ -61,6 +69,13 @@ class _RegisteredDomImage extends StatefulWidget {
 class _RegisteredDomImageState extends State<_RegisteredDomImage> {
   static const String _viewType = 'db-network-image';
   static bool _factoryRegistered = false;
+  bool _failed = false;
+
+  @override
+  void didUpdateWidget(covariant _RegisteredDomImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) _failed = false;
+  }
 
   @override
   void initState() {
@@ -92,14 +107,36 @@ class _RegisteredDomImageState extends State<_RegisteredDomImage> {
       ..display = 'block';
     image.onerror = ((JSObject? _) {
       style.display = 'none';
+      image.setAttribute('data-load-failed', 'true');
     }).toJS;
     return image;
   }
 
+  void _onPlatformViewCreated(int viewId) {
+    final image = web.document.getElementById('db-network-image-$viewId');
+    if (image == null) return;
+    if (image.getAttribute('data-load-failed') == 'true') {
+      if (mounted && widget.fallbackBuilder != null) {
+        setState(() => _failed = true);
+      }
+      return;
+    }
+    image.addEventListener(
+      'error',
+      ((web.Event _) {
+        if (mounted && widget.fallbackBuilder != null) {
+          setState(() => _failed = true);
+        }
+      }).toJS,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_failed) return widget.fallbackBuilder!(context);
     return HtmlElementView(
       viewType: _viewType,
+      onPlatformViewCreated: _onPlatformViewCreated,
       creationParams: <String, Object?>{
         'url': widget.url,
         'objectFit': _cssObjectFit(widget.fit),

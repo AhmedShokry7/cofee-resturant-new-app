@@ -6,6 +6,8 @@ import 'package:admin_app/core/models/dining_enums.dart';
 import 'package:admin_app/core/models/dining_reservation.dart';
 import 'package:admin_app/core/models/dining_table.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/features/tables/domain/entities/dining_floor_element_position.dart';
+import 'package:admin_app/features/tables/domain/repositories/dining_table_repository.dart';
 import 'package:admin_app/features/tables/presentation/manager/dining_tables_state.dart';
 import 'package:admin_app/features/tables/presentation/widgets/dining_directory.dart';
 import 'package:admin_app/features/tables/presentation/widgets/dining_metrics_cards.dart';
@@ -35,7 +37,7 @@ class TablesPageBody extends StatelessWidget {
     required this.onOpenReservation,
     required this.onToggleTable,
     required this.onDeleteTable,
-    required this.onMoveTable,
+    required this.onSaveFloorLayout,
     required this.onEditReservation,
     required this.onSeatReservation,
     required this.onCompleteReservation,
@@ -59,8 +61,11 @@ class TablesPageBody extends StatelessWidget {
   final ValueChanged<DiningTable> onOpenReservation;
   final ValueChanged<DiningTable> onToggleTable;
   final ValueChanged<DiningTable> onDeleteTable;
-  final Future<void> Function(DiningTable table, double x, double y)
-  onMoveTable;
+  final Future<DiningTableMutationOutcome> Function(
+    Map<String, DiningFloorElementPosition> tablePositions,
+    Map<String, DiningFloorElementPosition> elementPositions,
+  )
+  onSaveFloorLayout;
   final ValueChanged<DiningReservation> onEditReservation;
   final ValueChanged<DiningReservation> onSeatReservation;
   final ValueChanged<DiningReservation> onCompleteReservation;
@@ -102,7 +107,8 @@ class TablesPageBody extends StatelessWidget {
             onOpenReservation: onOpenReservation,
             onToggleTable: onToggleTable,
             onDeleteTable: onDeleteTable,
-            onMoveTable: onMoveTable,
+            floorElementPositions: state.floorElementPositions,
+            onSaveFloorLayout: onSaveFloorLayout,
             onEditReservation: onEditReservation,
             onSeatReservation: onSeatReservation,
             onCompleteReservation: onCompleteReservation,

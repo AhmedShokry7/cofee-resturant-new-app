@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 const refundReviewEnabled = bool.fromEnvironment('MOYASAR_REFUND_REVIEW');
 const refundAllocationUiEnabled = bool.fromEnvironment(
@@ -340,53 +341,56 @@ Future<void> editRefundPolicy(BuildContext context, String branch) async {
       builder: (d) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
           title: Text(_label('Branch refund policy', 'سياسة استرداد الفرع')),
-          content: SingleChildScrollView(
-            child: Form(
-              key: form,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _label(
-                      'Changing this branch policy invalidates previous approvals.',
-                      'تغيير سياسة هذا الفرع يلغي صلاحية الاعتمادات السابقة.',
+          content: adminDialogFormContent(
+            width: AppDimensions.dialogPanelWidth,
+            child: SingleChildScrollView(
+              child: Form(
+                key: form,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _label(
+                        'Changing this branch policy invalidates previous approvals.',
+                        'تغيير سياسة هذا الفرع يلغي صلاحية الاعتمادات السابقة.',
+                      ),
                     ),
-                  ),
-                  SwitchListTile(
-                    title: Text(_label('Full balance', 'كامل الرصيد')),
-                    value: full,
-                    onChanged: (v) => update(() => full = v),
-                  ),
-                  SwitchListTile(
-                    title: Text(_label('Partial refund', 'استرداد جزئي')),
-                    value: partial,
-                    onChanged: (v) => update(() => partial = v),
-                  ),
-                  amount(
-                    _label(
-                      'Maximum per refund (halalas)',
-                      'الحد لكل عملية بالهللة',
+                    SwitchListTile(
+                      title: Text(_label('Full balance', 'كامل الرصيد')),
+                      value: full,
+                      onChanged: (v) => update(() => full = v),
                     ),
-                    limit,
-                    (v) => limit = v,
-                    1,
-                  ),
-                  amount(
-                    _label(
-                      'Approval from (halalas)',
-                      'الاعتماد ابتداءً من (هللة)',
+                    SwitchListTile(
+                      title: Text(_label('Partial refund', 'استرداد جزئي')),
+                      value: partial,
+                      onChanged: (v) => update(() => partial = v),
                     ),
-                    threshold,
-                    (v) => threshold = v,
-                    0,
-                  ),
-                  Text(
-                    _label(
-                      'Blank maximum means remaining balance. Blank approval means no second reviewer. Zero requires approval for every amount.',
-                      'ترك الحد فارغًا يعني الرصيد المتبقي. ترك الاعتماد فارغًا يعني عدم اشتراط مراجع ثانٍ. الصفر يفرض اعتماد كل مبلغ.',
+                    amount(
+                      _label(
+                        'Maximum per refund (halalas)',
+                        'الحد لكل عملية بالهللة',
+                      ),
+                      limit,
+                      (v) => limit = v,
+                      1,
                     ),
-                  ),
-                ],
+                    amount(
+                      _label(
+                        'Approval from (halalas)',
+                        'الاعتماد ابتداءً من (هللة)',
+                      ),
+                      threshold,
+                      (v) => threshold = v,
+                      0,
+                    ),
+                    Text(
+                      _label(
+                        'Blank maximum means remaining balance. Blank approval means no second reviewer. Zero requires approval for every amount.',
+                        'ترك الحد فارغًا يعني الرصيد المتبقي. ترك الاعتماد فارغًا يعني عدم اشتراط مراجع ثانٍ. الصفر يفرض اعتماد كل مبلغ.',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -453,12 +457,14 @@ Future<String?> requestRefundReview(
     context: context,
     builder: (dialog) => AlertDialog(
       title: Text(refundReviewTitle),
-      content: TextField(
-        maxLength: 500,
-        decoration: InputDecoration(
-          labelText: _label('Reason (required)', 'السبب (مطلوب)'),
+      content: adminDialogFormContent(
+        child: TextField(
+          maxLength: 500,
+          decoration: InputDecoration(
+            labelText: _label('Reason (required)', 'السبب (مطلوب)'),
+          ),
+          onChanged: (value) => reason = value.trim(),
         ),
-        onChanged: (value) => reason = value.trim(),
       ),
       actions: [
         TextButton(

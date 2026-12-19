@@ -134,6 +134,7 @@ class _LoyaltyRewardDialogState extends State<LoyaltyRewardDialog> {
                     children: [
                       _section(S.loyaltyRewardTargetSection),
                       _typeSelector(),
+                      const SizedBox(height: AppSpacing.sm),
                       _targetSelector(state),
                       _section(
                         S.loyaltyRewardPointsSection,
@@ -161,6 +162,7 @@ class _LoyaltyRewardDialogState extends State<LoyaltyRewardDialog> {
                           helpMessage: S.loyaltyRewardStockTooltip,
                         ),
                       ]),
+                      const SizedBox(height: AppSpacing.xs),
                       _switchTile(
                         title: S.loyaltyRewardActiveTitle,
                         subtitle: S.loyaltyRewardActiveHelp,
@@ -193,7 +195,7 @@ class _LoyaltyRewardDialogState extends State<LoyaltyRewardDialog> {
   Widget _section(String title, {String? helpMessage}) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.sm),
+      padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm),
       child: Row(
         children: [
           Container(

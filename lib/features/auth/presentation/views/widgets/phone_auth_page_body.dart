@@ -19,11 +19,24 @@ import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 
 class PhoneAuthPageBody extends StatefulWidget {
-  const PhoneAuthPageBody({super.key, this.enabled});
+  const PhoneAuthPageBody({
+    super.key,
+    this.enabled,
+    this.titleText,
+    this.subtitleText,
+    this.nativePageId = 'phone_auth',
+    this.topInset = AuthSpacings.top,
+    this.footerBuilder,
+  });
 
   /// Test seam for an isolated provider-enabled acceptance path. Production
   /// callers leave this unset and obey the build-time provider gate.
   final bool? enabled;
+  final String? titleText;
+  final String? subtitleText;
+  final String nativePageId;
+  final double topInset;
+  final Widget Function(bool isLoading)? footerBuilder;
 
   @override
   State<PhoneAuthPageBody> createState() => _PhoneAuthPageBodyState();
@@ -58,7 +71,8 @@ class _PhoneAuthPageBodyState extends State<PhoneAuthPageBody> {
 
   @override
   Widget build(BuildContext context) {
-    if (!(widget.enabled ?? AppConfig.phoneOtpEnabled)) {
+    final phoneOtpEnabled = widget.enabled ?? AppConfig.phoneOtpEnabled;
+    if (!phoneOtpEnabled && widget.footerBuilder == null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -90,24 +104,26 @@ class _PhoneAuthPageBodyState extends State<PhoneAuthPageBody> {
           builder: (context, state) {
             final isLoading = state is PhoneAuthLoading;
             // الطبقة المنشورة فوق أصل الشاشة، كما في شاشة الدخول.
-            final title = AuthNative.title(context, 'phone_auth');
-            final subtitle = AuthNative.subtitle(context, 'phone_auth');
+            final title = AuthNative.title(context, widget.nativePageId);
+            final subtitle = AuthNative.subtitle(context, widget.nativePageId);
             return Form(
               key: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(height: AuthSpacings.top),
+                  SizedBox(height: widget.topInset),
                   if (title?.visible ?? true)
                     Text(
-                      title?.text ?? S.signInWithPhone,
+                      title?.text ?? widget.titleText ?? S.signInWithPhone,
                       textAlign: TextAlign.center,
                       style: AppFonts.semiBold24(context),
                     ),
                   SizedBox(height: AuthSpacings.titleGap),
                   if (subtitle?.visible ?? true)
                     Text(
-                      subtitle?.text ?? S.phoneAuthSubtitle,
+                      subtitle?.text ??
+                          widget.subtitleText ??
+                          S.phoneAuthSubtitle,
                       textAlign: TextAlign.center,
                       style: AppFonts.regular14(context)
                           .copyWith(color: AppColor.greyColor),
@@ -125,12 +141,26 @@ class _PhoneAuthPageBodyState extends State<PhoneAuthPageBody> {
                     ],
                     validator: AuthFormRules.phone,
                   ),
+                  if (!phoneOtpEnabled) ...[
+                    SizedBox(height: AuthSpacings.fieldsGap),
+                    Text(
+                      S.authPhoneOtpUnavailable,
+                      textAlign: TextAlign.center,
+                      style: AppFonts.regular14(context)
+                          .copyWith(color: AppColor.greyColor),
+                    ),
+                  ],
                   SizedBox(height: AuthSpacings.fieldsGap),
                   CustomBtn(
                     text: S.sendCode,
                     isLoading: isLoading,
+                    enabled: phoneOtpEnabled,
                     onPressed: _submit,
                   ),
+                  if (widget.footerBuilder != null) ...[
+                    SizedBox(height: AuthSpacings.sectionGap),
+                    widget.footerBuilder!(isLoading),
+                  ],
                   SizedBox(height: AuthSpacings.bottom),
                 ],
               ),

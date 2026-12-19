@@ -6,10 +6,12 @@ import 'package:latlong2/latlong.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/models/admin_delivery_zone.dart';
+import 'package:admin_app/core/services/admin_place_search_service.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/utils/delivery_zone_polygon.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/shared/widgets/currency_input_row.dart';
+import 'package:admin_app/shared/widgets/admin_map_place_search.dart';
 
 /// The form of a delivery zone: its names, its fees and its centre.
 class DeliveryZoneFormDialog extends StatefulWidget {
@@ -51,6 +53,7 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
   late bool _centerChosen;
   late bool _drawn;
   late final List<LatLng> _corners;
+  LatLng? _searchPoint;
   String? _validationError;
 
   @override
@@ -235,6 +238,7 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
   void _addCorner(LatLng point) {
     setState(() {
       _corners.add(point);
+      _searchPoint = null;
       _validationError = null;
     });
   }
@@ -253,6 +257,18 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
       _lat.text = point.latitude.toStringAsFixed(6);
       _lng.text = point.longitude.toStringAsFixed(6);
     });
+  }
+
+  void _onPlaceSelected(AdminPlaceSuggestion place) {
+    setState(() {
+      _searchPoint = place.point;
+      if (!_drawn) {
+        _centerChosen = true;
+        _lat.text = place.point.latitude.toStringAsFixed(6);
+        _lng.text = place.point.longitude.toStringAsFixed(6);
+      }
+    });
+    _mapController.move(place.point, 13);
   }
 
   void _onCoordinateChanged(String _) {
@@ -434,6 +450,13 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                   ),
                 ]),
               Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: AdminMapPlaceSearch(
+                  onPlaceSelected: _onPlaceSelected,
+                  helpText: _drawn ? S.mapPlaceSearchPolygonHelp : null,
+                ),
+              ),
+              Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                 child: Wrap(
                   spacing: AppSpacing.sm,
@@ -571,6 +594,17 @@ class _DeliveryZoneFormDialogState extends State<DeliveryZoneFormDialog> {
                                     Icons.storefront,
                                     color: AppColor.mapBranchPin,
                                     size: 30,
+                                  ),
+                                ),
+                              if (_drawn && _searchPoint != null)
+                                Marker(
+                                  point: _searchPoint!,
+                                  width: 36,
+                                  height: 36,
+                                  child: const Icon(
+                                    Icons.location_on,
+                                    color: AppColor.mapZonePin,
+                                    size: 34,
                                   ),
                                 ),
                               if (!_drawn)

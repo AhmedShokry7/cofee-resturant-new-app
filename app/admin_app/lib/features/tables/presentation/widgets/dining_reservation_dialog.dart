@@ -270,10 +270,7 @@ class _DiningReservationDialogState extends State<_DiningReservationDialog> {
       canPop: !_saving,
       child: Dialog(
         backgroundColor: theme.colorScheme.surface,
-        insetPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.xxl,
-        ),
+        insetPadding: adminDialogInsetPadding(context),
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.xl),

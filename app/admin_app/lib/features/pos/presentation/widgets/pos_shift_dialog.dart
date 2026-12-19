@@ -91,10 +91,7 @@ class _PosShiftDialog extends StatelessWidget {
         return Dialog(
           key: const Key('pos-shift-dialog'),
           backgroundColor: theme.colorScheme.surface,
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.xxl,
-          ),
+          insetPadding: adminDialogInsetPadding(context),
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -1285,10 +1282,7 @@ class _MovementDialogState extends State<_MovementDialog> {
         return Dialog(
           key: const Key('pos-shift-movement-dialog'),
           backgroundColor: theme.colorScheme.surface,
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.xxl,
-          ),
+          insetPadding: adminDialogInsetPadding(context),
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -1445,10 +1439,7 @@ class _CloseShiftDialogState extends State<_CloseShiftDialog> {
         return Dialog(
           key: const Key('pos-shift-close-dialog'),
           backgroundColor: theme.colorScheme.surface,
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.xxl,
-          ),
+          insetPadding: adminDialogInsetPadding(context),
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -1697,10 +1688,7 @@ class _ShiftReportDialog extends StatelessWidget {
     return Dialog(
       key: const Key('pos-shift-report-dialog'),
       backgroundColor: theme.colorScheme.surface,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.xxl,
-      ),
+      insetPadding: adminDialogInsetPadding(context),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -2055,10 +2043,7 @@ class _ShiftHistoryDialogState extends State<_ShiftHistoryDialog> {
     return Dialog(
       key: const Key('pos-shift-history-dialog'),
       backgroundColor: theme.colorScheme.surface,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.xxl,
-      ),
+      insetPadding: adminDialogInsetPadding(context),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.xl),

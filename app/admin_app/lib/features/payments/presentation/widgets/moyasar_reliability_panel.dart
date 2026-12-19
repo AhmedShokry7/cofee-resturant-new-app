@@ -13,6 +13,7 @@ import 'package:admin_app/features/payments/data/models/moyasar_control_status.d
 import 'package:admin_app/features/payments/data/repositories/moyasar_reliability_repository.dart';
 import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 enum MoyasarControlSection {
   overview,
@@ -175,13 +176,15 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: Text(title),
-          content: TextField(
-            controller: controller,
-            minLines: 2,
-            maxLines: 4,
-            maxLength: 500,
-            decoration: InputDecoration(labelText: S.paymentControlReason),
-            onChanged: (_) => setDialogState(() {}),
+          content: adminDialogFormContent(
+            child: TextField(
+              controller: controller,
+              minLines: 2,
+              maxLines: 4,
+              maxLength: 500,
+              decoration: InputDecoration(labelText: S.paymentControlReason),
+              onChanged: (_) => setDialogState(() {}),
+            ),
           ),
           actions: [
             TextButton(

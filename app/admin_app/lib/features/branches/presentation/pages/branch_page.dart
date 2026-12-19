@@ -1,8 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_color.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
+import 'package:admin_app/shared/widgets/admin_surface.dart';
 import 'package:admin_app/core/models/admin_branch.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/features/branches/domain/entities/branch_mutation_outcome.dart';
@@ -154,18 +159,13 @@ class _BranchPageState extends State<BranchPage> {
 
   Future<void> _managePickupSchedules(List<AdminBranch> branches) async {
     if (!widget.canManage || branches.isEmpty) return;
+    if (branches.length == 1) {
+      await showPickupScheduleDialog(context: context, branch: branches.single);
+      return;
+    }
     final branch = await showDialog<AdminBranch>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(S.pickupScheduleTitle),
-        children: [
-          for (final item in branches)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, item),
-              child: Text(item.nameFor(AppLocale.instance.language)),
-            ),
-        ],
-      ),
+      builder: (context) => _PickupBranchPickerDialog(branches: branches),
     );
     if (branch == null || !mounted) return;
     await showPickupScheduleDialog(context: context, branch: branch);
@@ -242,6 +242,141 @@ class _BranchPageState extends State<BranchPage> {
             onRefresh: _cubit.load,
           );
         },
+      ),
+    );
+  }
+}
+
+class _PickupBranchPickerDialog extends StatelessWidget {
+  const _PickupBranchPickerDialog({required this.branches});
+
+  final List<AdminBranch> branches;
+
+  @override
+  Widget build(BuildContext context) {
+    final viewport = MediaQuery.sizeOf(context);
+    final width = math.min(
+      AppDimensions.dialogPickerWidth,
+      viewport.width - AppSpacing.xxl * 2,
+    );
+    final height = math.min(
+      AppDimensions.dialogBodyHeightTall,
+      viewport.height - AppSpacing.xxl * 2,
+    );
+    final theme = Theme.of(context);
+
+    return Dialog(
+      insetPadding: adminDialogInsetPadding(context),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Column(
+          children: [
+            AdminDialogHeader(
+              title: S.pickupScheduleTitle,
+              subtitle: S.pickupChooseBranch,
+              onClose: () => Navigator.pop(context),
+            ),
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                itemCount: branches.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppSpacing.sm),
+                itemBuilder: (context, index) {
+                  final branch = branches[index];
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      onTap: () => Navigator.pop(context, branch),
+                      child: Ink(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface,
+                          borderRadius: BorderRadius.circular(AppRadius.lg),
+                          border: Border.all(
+                            color: adminCardBorderColor(theme),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: AppSizes.px44,
+                              height: AppSizes.px44,
+                              decoration: BoxDecoration(
+                                color: AppColor.adminAccentSurface,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.storefront_outlined,
+                                color: AppColor.adminAccent,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    branch.nameFor(AppLocale.instance.language),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  Text(
+                                    branch.code,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: adminMutedColor(theme),
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Icon(
+                              Directionality.of(context) == TextDirection.rtl
+                                  ? Icons.chevron_left_rounded
+                                  : Icons.chevron_right_rounded,
+                              size: AppSizes.px20,
+                              color: AppColor.adminAccent,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.xxl,
+                AppSpacing.sm,
+                AppSpacing.xxl,
+                AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: adminRowBorderColor(theme)),
+                ),
+              ),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(S.cancel),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

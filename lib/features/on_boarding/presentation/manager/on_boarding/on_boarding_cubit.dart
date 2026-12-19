@@ -5,7 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/services/session_repository.dart';
 import 'package:new_coffee/core/theme/motion_tokens.dart';
-import 'package:new_coffee/features/auth/presentation/views/auth_page.dart';
+import 'package:new_coffee/features/auth/presentation/views/phone_signup_entry_page.dart';
 import 'package:new_coffee/features/on_boarding/data/model/on_boarding_model.dart';
 import 'package:new_coffee/features/on_boarding/data/on_boarding_list.dart';
 
@@ -161,7 +161,7 @@ class OnBoardingCubit extends Cubit<OnBoardingState> {
       debugPrint('[OnBoarding] completion marker could not be persisted.');
     }
     if (isClosed) return;
-    emit(const OnBoardingCompleted(nextRoute: AuthPage.routeName));
+    emit(const OnBoardingCompleted(nextRoute: PhoneSignupEntryPage.routeName));
   }
 
   @override

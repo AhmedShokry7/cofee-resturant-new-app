@@ -60,6 +60,7 @@ List<AdminDestination> get adminDestinations => <AdminDestination>[
       'hr.settings.manage',
       'pos.manage',
       'tables.read',
+      'tables.manage',
       'inventory.adjust',
       'loyalty.write',
       'reviews.moderate',

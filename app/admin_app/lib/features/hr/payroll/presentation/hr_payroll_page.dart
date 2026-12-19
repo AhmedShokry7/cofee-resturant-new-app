@@ -1,4 +1,5 @@
 import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -419,24 +420,27 @@ class _HrPayrollPageState extends State<HrPayrollPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(message),
-            const SizedBox(height: AppSpacing.sm),
-            TextField(
-              controller: controller,
-              maxLength: 500,
-              minLines: required ? 2 : 1,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: required
-                    ? _txt('السبب (مطلوب)', 'Reason (required)')
-                    : _txt('ملاحظة (اختياري)', 'Note (optional)'),
+        content: adminDialogFormContent(
+          width: AppDimensions.dialogPanelWidth,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(message),
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: controller,
+                maxLength: 500,
+                minLines: required ? 2 : 1,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: required
+                      ? _txt('السبب (مطلوب)', 'Reason (required)')
+                      : _txt('ملاحظة (اختياري)', 'Note (optional)'),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -786,33 +790,36 @@ class _PayrollNoteDialogState extends State<_PayrollNoteDialog> {
     final ar = AppLocale.instance.isArabic;
     return AlertDialog(
       title: Text(widget.title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (widget.payment)
-            Text(
-              ar
-                  ? 'سجّل مرجع التحويل الخارجي أو إثبات الدفع. هذا الإجراء لا يحوّل الأموال.'
-                  : 'Enter the external transfer reference or proof. This action does not move money.',
+      content: adminDialogFormContent(
+        width: AppDimensions.dialogPanelWidth,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (widget.payment)
+              Text(
+                ar
+                    ? 'سجّل مرجع التحويل الخارجي أو إثبات الدفع. هذا الإجراء لا يحوّل الأموال.'
+                    : 'Enter the external transfer reference or proof. This action does not move money.',
+              ),
+            TextField(
+              controller: _controller,
+              maxLength: 500,
+              minLines: widget.required ? 2 : 1,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: widget.required
+                    ? (ar
+                          ? 'السبب أو المرجع مطلوب'
+                          : 'Reason or reference required')
+                    : (ar ? 'ملاحظة اختيارية' : 'Optional note'),
+                errorText: _invalid
+                    ? (ar ? 'أدخل قيمة مطلوبة' : 'A value is required')
+                    : null,
+              ),
             ),
-          TextField(
-            controller: _controller,
-            maxLength: 500,
-            minLines: widget.required ? 2 : 1,
-            maxLines: 3,
-            decoration: InputDecoration(
-              labelText: widget.required
-                  ? (ar
-                        ? 'السبب أو المرجع مطلوب'
-                        : 'Reason or reference required')
-                  : (ar ? 'ملاحظة اختيارية' : 'Optional note'),
-              errorText: _invalid
-                  ? (ar ? 'أدخل قيمة مطلوبة' : 'A value is required')
-                  : null,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
       actions: [
         TextButton(

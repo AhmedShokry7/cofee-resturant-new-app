@@ -10,6 +10,7 @@ import 'package:admin_app/features/delivery/domain/delivery_handover.dart';
 import 'package:admin_app/features/delivery/domain/delivery_models.dart';
 import 'package:admin_app/features/delivery/presentation/delivery_cash_collection_control.dart';
 import 'package:admin_app/features/delivery/presentation/delivery_native_share.dart';
+import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
 class DeliveryHandoverPanel extends StatefulWidget {
   const DeliveryHandoverPanel({
@@ -67,32 +68,35 @@ class _DeliveryHandoverPanelState extends State<DeliveryHandoverPanel> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: Text(order.assigned ? S.deliveryReassign : S.deliveryAssign),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                initialValue: selected,
-                items: eligible
-                    .map(
-                      (rep) => DropdownMenuItem(
-                        value: rep.staffId,
-                        child: Text(
-                          '${rep.name} · ${rep.phone.isEmpty ? '—' : rep.phone} · ${S.deliveryAvailability}: ${rep.availability} · ${S.deliveryWorkloadCount(rep.workload, rep.capacity)}',
+          content: adminDialogFormContent(
+            width: AppDimensions.dialogPanelWidth,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selected,
+                  items: eligible
+                      .map(
+                        (rep) => DropdownMenuItem(
+                          value: rep.staffId,
+                          child: Text(
+                            '${rep.name} · ${rep.phone.isEmpty ? '—' : rep.phone} · ${S.deliveryAvailability}: ${rep.availability} · ${S.deliveryWorkloadCount(rep.workload, rep.capacity)}',
+                          ),
                         ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) => setDialogState(() => selected = value),
-              ),
-              if (order.assigned)
-                TextField(
-                  controller: reason,
-                  onChanged: (_) => setDialogState(() {}),
-                  decoration: InputDecoration(
-                    labelText: S.deliveryReassignmentReason,
-                  ),
+                      )
+                      .toList(),
+                  onChanged: (value) => setDialogState(() => selected = value),
                 ),
-            ],
+                if (order.assigned)
+                  TextField(
+                    controller: reason,
+                    onChanged: (_) => setDialogState(() {}),
+                    decoration: InputDecoration(
+                      labelText: S.deliveryReassignmentReason,
+                    ),
+                  ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -140,29 +144,32 @@ class _DeliveryHandoverPanelState extends State<DeliveryHandoverPanel> {
             context: context,
             builder: (dialogContext) => AlertDialog(
               title: Text(_statusLabel(status)),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (confirmation)
-                    Text(
-                      status == 'delivered'
-                          ? (AppLocale.instance.isArabic
-                                ? 'سيتم إكمال الطلب. لن يؤكد ذلك تحصيل النقد.'
-                                : 'This completes the order. It does not confirm cash collection.')
-                          : (AppLocale.instance.isArabic
-                                ? 'تأكيد استلام المرتجع في الفرع.'
-                                : 'Confirm the returned order reached the branch.'),
-                    ),
-                  if (reasonRequired)
-                    TextField(
-                      controller: reason,
-                      decoration: InputDecoration(
-                        labelText: AppLocale.instance.isArabic
-                            ? 'السبب (مطلوب)'
-                            : 'Reason (required)',
+              content: adminDialogFormContent(
+                width: AppDimensions.dialogFormWidth,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (confirmation)
+                      Text(
+                        status == 'delivered'
+                            ? (AppLocale.instance.isArabic
+                                  ? 'سيتم إكمال الطلب. لن يؤكد ذلك تحصيل النقد.'
+                                  : 'This completes the order. It does not confirm cash collection.')
+                            : (AppLocale.instance.isArabic
+                                  ? 'تأكيد استلام المرتجع في الفرع.'
+                                  : 'Confirm the returned order reached the branch.'),
                       ),
-                    ),
-                ],
+                    if (reasonRequired)
+                      TextField(
+                        controller: reason,
+                        decoration: InputDecoration(
+                          labelText: AppLocale.instance.isArabic
+                              ? 'السبب (مطلوب)'
+                              : 'Reason (required)',
+                        ),
+                      ),
+                  ],
+                ),
               ),
               actions: [
                 TextButton(

@@ -131,6 +131,10 @@ class ThemeClass {
       dialogTheme: DialogThemeData(
         backgroundColor: AppColor.whiteColor,
         surfaceTintColor: AppColor.transparent,
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.lg,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(_radius),
         ),
@@ -282,6 +286,10 @@ class ThemeClass {
       dialogTheme: DialogThemeData(
         backgroundColor: AppColor.darkSurface,
         surfaceTintColor: AppColor.transparent,
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.lg,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(_radius),
         ),
