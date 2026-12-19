@@ -9,10 +9,7 @@ import 'package:admin_app/features/loyalty/presentation/manager/admin_loyalty_ex
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 
 class LoyaltyPointsImportReportDialog extends StatelessWidget {
-  const LoyaltyPointsImportReportDialog({
-    super.key,
-    required this.report,
-  });
+  const LoyaltyPointsImportReportDialog({super.key, required this.report});
 
   final LoyaltyPointsImportReport report;
 

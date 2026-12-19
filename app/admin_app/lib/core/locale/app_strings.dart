@@ -2707,8 +2707,9 @@ class S {
       _ar ? 'تعديلات تم حفظها' : 'Adjustments applied';
   static String get loyaltyExcelFailedCount =>
       _ar ? 'صفوف لم تُحفظ' : 'Rows not applied';
-  static String get loyaltyExcelImportNote =>
-      _ar ? 'استيراد تعديل نقاط من Excel' : 'Points adjustment imported from Excel';
+  static String get loyaltyExcelImportNote => _ar
+      ? 'استيراد تعديل نقاط من Excel'
+      : 'Points adjustment imported from Excel';
   static String get loyaltyRewardFilter =>
       _ar ? 'تصفية المكافآت' : 'Filter rewards';
   static String get loyaltyRewardFilterAll =>

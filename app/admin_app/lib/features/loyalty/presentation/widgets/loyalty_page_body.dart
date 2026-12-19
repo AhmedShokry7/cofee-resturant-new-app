@@ -69,9 +69,7 @@ class LoyaltyPageBody extends StatelessWidget {
                   ),
               ],
               progress: importProgress ?? exportProgress,
-              progressLabel: importProgress != null
-                  ? S.importing
-                  : S.exporting,
+              progressLabel: importProgress != null ? S.importing : S.exporting,
               footer: canManage ? null : const _ReadOnlyHint(),
             ),
             if (errorMessage != null)

@@ -38,6 +38,13 @@ class _DeferredLoyaltyRepository implements LoyaltyRepository {
   }
 
   @override
+  Future<LoyaltyPointsAdjustmentOutcome> adjustMemberPoints({
+    required String userId,
+    required int pointsDelta,
+    String? note,
+  }) async => LoyaltyPointsAdjustmentOutcome.saved;
+
+  @override
   Future<AdminLoyaltyTransactionFeed> loadTransactions({
     int limit = 300,
   }) async {

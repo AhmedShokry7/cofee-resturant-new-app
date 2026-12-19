@@ -22,10 +22,7 @@ class LoyaltyPointsImportReport {
 
 /// Imports signed point adjustments and exports loyalty member balances.
 class AdminLoyaltyExcelController {
-  AdminLoyaltyExcelController({
-    required this.cubit,
-    required this.onProgress,
-  });
+  AdminLoyaltyExcelController({required this.cubit, required this.onProgress});
 
   final AdminLoyaltyCubit cubit;
   final void Function(double? progress) onProgress;

@@ -80,7 +80,9 @@ class LoyaltyPointsExcelMapper {
       if (key != null) columns[key] = index;
     }
     if (!columns.containsKey('points adjustment')) {
-      throw FormatException(S.missingExcelColumn(_headerLabel('points adjustment')));
+      throw FormatException(
+        S.missingExcelColumn(_headerLabel('points adjustment')),
+      );
     }
     if (!columns.containsKey('customer id') &&
         !columns.containsKey('phone number') &&
@@ -251,11 +253,7 @@ class LoyaltyPointsExcelMapper {
     return (member: null, error: S.loyaltyExcelIdentifierRequired);
   }
 
-  static String _value(
-    List<String> row,
-    Map<String, int> columns,
-    String key,
-  ) {
+  static String _value(List<String> row, Map<String, int> columns, String key) {
     final index = columns[key];
     if (index == null || index >= row.length) return '';
     return row[index];
@@ -264,44 +262,43 @@ class LoyaltyPointsExcelMapper {
   static String? _canonicalHeader(String raw) {
     final value = raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
     return const <String, String>{
-          'customer id': 'customer id',
-          'customer name': 'customer name',
-          'phone': 'phone number',
-          'phone number': 'phone number',
-          'mobile': 'phone number',
-          'email': 'email',
-          'email address': 'email',
-          'current points balance': 'current points balance',
-          'points balance': 'current points balance',
-          'lifetime points earned': 'lifetime points',
-          'lifetime points': 'lifetime points',
-          'membership tier': 'tier',
-          'tier': 'tier',
-          'points adjustment': 'points adjustment',
-          'adjustment': 'points adjustment',
-          'note': 'note',
-          'المعرّف': 'customer id',
-          'معرّف العميل': 'customer id',
-          'معرف العميل': 'customer id',
-          'اسم العميل': 'customer name',
-          'رقم الهاتف': 'phone number',
-          'الهاتف': 'phone number',
-          'البريد الإلكتروني': 'email',
-          'البريد الالكتروني': 'email',
-          'رصيد النقاط الحالي': 'current points balance',
-          'رصيد النقاط': 'current points balance',
-          'إجمالي النقاط المكتسبة': 'lifetime points',
-          'اجمالي النقاط المكتسبة': 'lifetime points',
-          'مستوى العضوية': 'tier',
-          'تعديل النقاط': 'points adjustment',
-          'فرق النقاط': 'points adjustment',
-          'ملاحظة': 'note',
-        }[value];
+      'customer id': 'customer id',
+      'customer name': 'customer name',
+      'phone': 'phone number',
+      'phone number': 'phone number',
+      'mobile': 'phone number',
+      'email': 'email',
+      'email address': 'email',
+      'current points balance': 'current points balance',
+      'points balance': 'current points balance',
+      'lifetime points earned': 'lifetime points',
+      'lifetime points': 'lifetime points',
+      'membership tier': 'tier',
+      'tier': 'tier',
+      'points adjustment': 'points adjustment',
+      'adjustment': 'points adjustment',
+      'note': 'note',
+      'المعرّف': 'customer id',
+      'معرّف العميل': 'customer id',
+      'معرف العميل': 'customer id',
+      'اسم العميل': 'customer name',
+      'رقم الهاتف': 'phone number',
+      'الهاتف': 'phone number',
+      'البريد الإلكتروني': 'email',
+      'البريد الالكتروني': 'email',
+      'رصيد النقاط الحالي': 'current points balance',
+      'رصيد النقاط': 'current points balance',
+      'إجمالي النقاط المكتسبة': 'lifetime points',
+      'اجمالي النقاط المكتسبة': 'lifetime points',
+      'مستوى العضوية': 'tier',
+      'تعديل النقاط': 'points adjustment',
+      'فرق النقاط': 'points adjustment',
+      'ملاحظة': 'note',
+    }[value];
   }
 
-  static String _headerLabel(String key) => key == 'points adjustment'
-      ? (LoyaltyPointsExcelService.headers[7])
-      : key;
+  static String _headerLabel(String key) =>
+      key == 'points adjustment' ? (LoyaltyPointsExcelService.headers[7]) : key;
 
   static int? _parseDelta(String value) {
     final normalized = normalizeDigits(
@@ -312,9 +309,8 @@ class LoyaltyPointsExcelMapper {
 
   static String _normalizeEmail(String value) => value.trim().toLowerCase();
 
-  static String _normalizePhone(String value) => normalizeDigits(
-    value.trim(),
-  ).replaceAll(RegExp(r'[^0-9]'), '');
+  static String _normalizePhone(String value) =>
+      normalizeDigits(value.trim()).replaceAll(RegExp(r'[^0-9]'), '');
 
   static String _firstNonEmpty(Iterable<String> values) => values
       .map((value) => value.trim())

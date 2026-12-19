@@ -57,16 +57,13 @@ class AdminLoyaltyRepository implements LoyaltyRepository {
   }) async {
     final response = await _supabase.rpc(
       'admin_adjust_loyalty_points',
-      params: {
-        'p_user_id': userId,
-        'p_points': pointsDelta,
-        'p_note': note,
-      },
+      params: {'p_user_id': userId, 'p_points': pointsDelta, 'p_note': note},
     );
     if (_isOk(response)) return LoyaltyPointsAdjustmentOutcome.saved;
     return switch (_reason(response)) {
       'member_not_found' => LoyaltyPointsAdjustmentOutcome.memberNotFound,
-      'insufficient_points' => LoyaltyPointsAdjustmentOutcome.insufficientPoints,
+      'insufficient_points' =>
+        LoyaltyPointsAdjustmentOutcome.insufficientPoints,
       'invalid_adjustment' => LoyaltyPointsAdjustmentOutcome.invalidAdjustment,
       _ => LoyaltyPointsAdjustmentOutcome.failed,
     };
