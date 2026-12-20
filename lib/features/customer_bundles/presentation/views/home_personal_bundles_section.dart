@@ -15,12 +15,12 @@ import 'package:new_coffee/features/customer_bundles/data/model/customer_bundle.
 import 'package:new_coffee/features/customer_bundles/data/repositories/customer_bundle_repository.dart';
 import 'package:new_coffee/features/customer_bundles/presentation/views/my_bundles_page.dart';
 import 'package:new_coffee/features/customer_bundles/presentation/views/customer_bundle_editor_page.dart';
-import 'package:new_coffee/features/customer_bundles/presentation/views/bundle_product_image_strip.dart';
 import 'package:new_coffee/features/home/presentation/manager/home/home_cubit.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_section_title.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/shared/widgets/animated_add_to_cart_button.dart';
 import 'package:new_coffee/shared/widgets/cart_animation.dart';
+import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/shared/widgets/price_label.dart';
 import 'package:new_coffee/shared/widgets/loading/app_skeletonizer.dart';
 import 'package:new_coffee/shared/widgets/loading/skeleton_placeholders.dart';
@@ -93,7 +93,9 @@ class _HomePersonalBundlesSectionState
       final firstProduct = products[bundle.items.first.productId]!;
       cart.addPersonalBundle(
         customerBundleId: bundle.id,
-        title: bundle.name,
+        title: bundle.localizedName.isEmpty
+            ? S.unnamedBundle
+            : bundle.localizedName,
         image: firstProduct.displayImageUrl ?? firstProduct.image,
         price: totalFor(bundle, products),
         components: components,
@@ -171,7 +173,7 @@ class _HomePersonalBundlesSectionState
           ),
           const SizedBox(height: AppSpacing.sm),
           SizedBox(
-            height: AppSizes.px240,
+            height: AppDimensions.personalBundleCardHeight,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: bundles.length,
@@ -230,7 +232,7 @@ class _HomePersonalBundlesSectionState
         ),
         const SizedBox(height: AppSpacing.sm),
         SizedBox(
-          height: AppSizes.px240,
+          height: AppDimensions.personalBundleCardHeight,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: rows.length,
@@ -267,6 +269,7 @@ class _PersonalBundleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final animationAnchor = CartAnimationAnchor();
+    final description = bundle.localizedDescription;
     final availableItems = bundle.items
         .where((item) => products.containsKey(item.productId))
         .toList(growable: false);
@@ -275,109 +278,207 @@ class _PersonalBundleCard extends StatelessWidget {
       (sum, item) => sum + products[item.productId]!.price * item.quantity,
     );
     return SizedBox(
-      width: AppSizes.px200,
+      width: AppDimensions.personalBundleCardWidth,
       child: Card(
+        color: AppColor.primarySoft,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onManage,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(AppIcons.bundle),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        bundle.name,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              animationAnchor.wrap(_BundleHeroImage(imageUrl: bundle.imageUrl)),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        bundle.localizedName.isEmpty
+                            ? S.unnamedBundle
+                            : bundle.localizedName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall,
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
-                    ),
-                  ],
-                ),
-                if ((bundle.description ?? '').trim().isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: AppIconSize.xl + AppSpacing.sm,
-                    ),
-                    child: Text(
-                      bundle.description!.trim(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: AppColor.greyColor),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.md),
-                animationAnchor.wrap(
-                  BundleProductImageStrip(
-                    items: bundle.items,
-                    imageSize: 52,
-                    maxImages: 2,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${bundle.items.length} ${S.bundleItems.toLowerCase()}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const Spacer(),
-                Row(
-                  children: [
-                    if (availableItems.length == bundle.items.length)
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                '${S.currentEstimate}: ',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            PriceLabel(amount: total),
-                          ],
-                        ),
-                      )
-                    else
-                      Expanded(
-                        child: Text(
-                          S.personalBundleProductsUnavailable,
+                      if (description != null) ...[
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          description,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColor.textSecondary),
                         ),
+                      ],
+                      const SizedBox(height: AppSpacing.xs),
+                      Row(
+                        children: [
+                          Icon(
+                            AppIcons.bundle,
+                            size: AppIconSize.sm,
+                            color: AppColor.textSecondary,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Text(
+                            '${bundle.items.length} ${S.bundleItems.toLowerCase()}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColor.textSecondary),
+                          ),
+                        ],
                       ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                SizedBox(
-                  width: double.infinity,
-                  child: AnimatedAddToCartButton(
-                    onAdd: onAdd,
-                    label: S.addBundleItemsToCart,
-                    animationAnchor: animationAnchor,
-                    additionSpec: CartAdditionSpec.personalBundle(
-                      getCart: () => context.read<CartCubit>(),
-                      customerBundleId: bundle.id,
-                    ),
-                    enabled:
-                        !adding &&
-                        bundle.items.isNotEmpty &&
-                        availableItems.length == bundle.items.length,
-                    onError: (_) {},
+                      const Spacer(),
+                      Divider(
+                        height: AppSizes.px1,
+                        thickness: AppSizes.px1,
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: availableItems.length == bundle.items.length
+                                ? Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        S.currentEstimate,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: AppColor.textSecondary,
+                                            ),
+                                      ),
+                                      PriceLabel(
+                                        amount: total,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall
+                                            ?.copyWith(
+                                              color: AppColor.primaryColor,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ],
+                                  )
+                                : Text(
+                                    S.personalBundleProductsUnavailable,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: AppColor.textSecondary,
+                                        ),
+                                  ),
+                          ),
+                          AnimatedAddToCartIconButton(
+                            onAdd: onAdd,
+                            size: AppDimensions.addToCartButtonCard,
+                            tapTargetSize: AppSizes.px48,
+                            animationAnchor: animationAnchor,
+                            additionSpec: CartAdditionSpec.personalBundle(
+                              getCart: () => context.read<CartCubit>(),
+                              customerBundleId: bundle.id,
+                            ),
+                            enabled:
+                                !adding &&
+                                bundle.items.isNotEmpty &&
+                                availableItems.length == bundle.items.length,
+                            onError: (_) {},
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+class _BundleHeroImage extends StatelessWidget {
+  const _BundleHeroImage({required this.imageUrl});
+
+  final String? imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasImage = imageUrl?.trim().isNotEmpty == true;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.r12),
+      child: SizedBox(
+        width: double.infinity,
+        height: AppDimensions.personalBundleHeroHeight,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            return hasImage
+                ? DbImage(
+                    image: imageUrl,
+                    fit: BoxFit.fitWidth,
+                    width: width,
+                    height: AppDimensions.personalBundleHeroHeight,
+                    fallbackBuilder: (_) => _placeholder(),
+                  )
+                : _placeholder();
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _placeholder() => ColoredBox(
+    color: AppColor.primarySoft,
+    child: ClipRect(
+      child: Stack(
+        children: [
+          PositionedDirectional(
+            end: -AppSpacing.md,
+            top: -AppSpacing.xl,
+            child: Container(
+              width: AppSizes.px96,
+              height: AppSizes.px96,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColor.primaryColor.withValues(alpha: 0.08),
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            start: -AppSpacing.sm,
+            bottom: -AppSpacing.xl,
+            child: Container(
+              width: AppSizes.px72,
+              height: AppSizes.px72,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColor.brandGold.withValues(alpha: 0.18),
+              ),
+            ),
+          ),
+          Center(
+            child: Icon(
+              AppIcons.bundle,
+              size: AppIconSize.hero,
+              color: AppColor.primaryColor,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

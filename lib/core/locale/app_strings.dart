@@ -1908,6 +1908,27 @@ class S {
   // ---------- Customer bundles ----------
   static String get bundleName => _ar ? 'اسم الباقة' : 'Bundle name';
   static String get bundleDescription => _ar ? 'وصف الباقة' : 'Description';
+  static String get unnamedBundle => _ar ? 'باقة بدون اسم' : 'Untitled bundle';
+  static String get bundleNameArabic => _ar
+      ? 'اسم الباقة بالعربية (اختياري)'
+      : 'Bundle name in Arabic (optional)';
+  static String get bundleNameEnglish => _ar
+      ? 'اسم الباقة بالإنجليزية (اختياري)'
+      : 'Bundle name in English (optional)';
+  static String get bundleDescriptionArabic => _ar
+      ? 'وصف الباقة بالعربية (اختياري)'
+      : 'Bundle description in Arabic (optional)';
+  static String get bundleDescriptionEnglish => _ar
+      ? 'وصف الباقة بالإنجليزية (اختياري)'
+      : 'Bundle description in English (optional)';
+  static String get bundleImageOptional =>
+      _ar ? 'صورة الباقة (اختياري)' : 'Bundle image (optional)';
+  static String get bundleImageHint => _ar
+      ? 'اختاري صورة من جهازك لتظهر مع باقتك الشخصية.'
+      : 'Choose an image from your device to show with your personal bundle.';
+  static String get bundleChooseImage => _ar ? 'إضافة صورة' : 'Add image';
+  static String get bundleChangeImage => _ar ? 'تغيير الصورة' : 'Change image';
+  static String get bundleRemoveImage => _ar ? 'حذف الصورة' : 'Remove image';
   static String get bundleItems => _ar ? 'العناصر' : 'Items';
   static String get noBundleItems => _ar ? 'لا توجد عناصر بعد' : 'No items yet';
   static String get addItem => _ar ? 'إضافة عنصر' : 'Add item';

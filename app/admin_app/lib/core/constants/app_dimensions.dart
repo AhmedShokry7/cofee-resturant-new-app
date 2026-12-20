@@ -123,6 +123,7 @@ abstract final class AppSizes {
   static const double px48 = 48.0;
   static const double px56 = 56.0;
   static const double px64 = 64.0;
+  static const double px96 = 96.0;
 }
 
 /// مدد ومنحنيات الحركة المعتمدة. الواجهات لا تكتب `Duration` ولا
@@ -157,12 +158,13 @@ abstract final class AppDimensions {
   // الشعار
   static const double logoSmall = AppSizes.px40;
   static const double logoMedium = AppSizes.px64;
+  static const double logoStartup = AppSizes.px96;
   static const double logoIcon = AppSizes.px36;
 
   // أعرض الاستخدام المشترك
   static const double formMaxWidth = 420.0;
   static const double sidebarWidth = 248.0;
-  static const double sidebarLogoSize = AppSizes.px56;
+  static const double sidebarLogoSize = AppSizes.px44;
 
   // عروض الحوارات الدلالية: عرض يعني دورًا. استبدل العرض الحرفي
   // الذي يطابق أحد هذه الأدوار قبل أن تخترع رقمًا جديدًا.

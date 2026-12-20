@@ -8,6 +8,7 @@ import {
   isRecord,
   moyasarSecretKey,
   serviceFetch,
+  UserRpcError,
   userRpc,
 } from "../_shared/moyasar.ts";
 
@@ -149,15 +150,30 @@ export async function handleRequest(req: Request): Promise<Response> {
         )
         : json({ error: "Payment availability cannot be verified" }, 503);
     }
-    const quoteRows = await userRpc(req, "quote_checkout", {
-      p_branch_id: branchId,
-      p_lines: lines,
-      p_fulfillment_type: fulfillmentType,
-      p_delivery_zone_id: zoneId || null,
-      p_coupon_code: couponCode || null,
-      p_address_id: addressId || null,
-      p_expected_cart_revision: cartRevision,
-    });
+    let quoteRows: unknown;
+    try {
+      quoteRows = await userRpc(req, "quote_checkout", {
+        p_branch_id: branchId,
+        p_lines: lines,
+        p_fulfillment_type: fulfillmentType,
+        p_delivery_zone_id: zoneId || null,
+        p_coupon_code: couponCode || null,
+        p_address_id: addressId || null,
+        p_expected_cart_revision: cartRevision,
+      });
+    } catch (error) {
+      if (
+        error instanceof UserRpcError &&
+        error.functionName === "quote_checkout" &&
+        error.status === 409
+      ) {
+        return json({
+          error: "The cart changed. Refresh checkout and try again.",
+          code: "cart_revision_conflict",
+        }, 409);
+      }
+      throw error;
+    }
     const quote = firstRecord(quoteRows);
     if (!quote) return json({ error: "Checkout quote unavailable" }, 409);
     const quotedCartRevision = typeof quote.cart_revision === "number"
@@ -191,35 +207,53 @@ export async function handleRequest(req: Request): Promise<Response> {
       ...(scheduledPickupAt ? { scheduled_pickup_at: scheduledPickupAt } : {}),
       ...(subscriptionRunId ? { subscription_run_id: subscriptionRunId } : {}),
     };
-    const reserved = await serviceFetch(
-      "/rpc/reserve_moyasar_checkout_intent",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          p_payment_id: paymentId,
-          p_user_id: user.id,
-          p_checkout_payload: checkoutPayload,
-          p_checkout_key: idempotencyKey,
-          p_amount: amount,
-          p_currency_code: currency,
-        }),
-      },
-    );
-    if (reserved?.same_checkout !== true || reserved?.status === "refunding") {
+    let reserved: unknown;
+    try {
+      reserved = await serviceFetch(
+        "/rpc/reserve_moyasar_checkout_intent",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            p_payment_id: paymentId,
+            p_user_id: user.id,
+            p_checkout_payload: checkoutPayload,
+            p_checkout_key: idempotencyKey,
+            p_amount: amount,
+            p_currency_code: currency,
+          }),
+        },
+      );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.includes("Supabase returned 409 (PT409)")
+      ) {
+        return json({
+          error: "The cart changed. Refresh checkout and try again.",
+          code: "cart_revision_conflict",
+        }, 409);
+      }
+      throw error;
+    }
+    const reservation = isRecord(reserved) ? reserved : {};
+    if (
+      reservation.same_checkout !== true ||
+      reservation.status === "refunding"
+    ) {
       return json({
         error: "An earlier checkout requires recovery",
-        paymentId: reserved?.payment_id,
+        paymentId: reservation.payment_id,
       }, 409);
     }
     return json({
-      paymentId: reserved.payment_id,
+      paymentId: reservation.payment_id,
       amount: amountInMinorUnits(
-        reserved.amount,
-        String(reserved.currency_code),
+        reservation.amount,
+        String(reservation.currency_code),
       ),
-      currency: reserved.currency_code,
+      currency: reservation.currency_code,
       description: `Coffee checkout ${targetId}`,
-      reused: reserved.reused === true,
+      reused: reservation.reused === true,
     });
   }
 

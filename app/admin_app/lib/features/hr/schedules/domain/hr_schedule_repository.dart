@@ -21,3 +21,29 @@ abstract interface class HrScheduleRepository {
   });
   Future<void> setStatus(String id, String status);
 }
+
+abstract interface class HrRecurringScheduleRepository {
+  Future<int> assignShiftTemplate({
+    required String templateId,
+    required List<String> staffIds,
+    required String branchId,
+    required DateTime from,
+    required DateTime to,
+    required String status,
+    required String note,
+  });
+}
+
+abstract interface class HrShiftTemplateRepository {
+  Future<List<HrShiftTemplate>> loadShiftTemplates();
+  Future<HrShiftTemplate> saveShiftTemplate({
+    String? id,
+    required String name,
+    required String branchId,
+    required List<int> weekdays,
+    required DateTime startTime,
+    required DateTime endTime,
+    required int breakMinutes,
+  });
+  Future<void> archiveShiftTemplate(String id);
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:new_coffee/core/constant/app_images.dart';
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -73,6 +74,19 @@ class PaymentMethodModel {
       _ => AppIcons.creditCard,
     };
   }
+
+  /// Brand artwork used in the payment method selector. Legacy methods may
+  /// still rely on their [icon] when no stable database code is available.
+  String? get iconAssetPath => switch (code?.trim().toLowerCase()) {
+    'cash' || 'cash_on_delivery' || 'demo_cash' =>
+      AppImages.paymentCashOnDelivery,
+    'card' || 'demo_sandbox' => AppImages.paymentCard,
+    'mada' => AppImages.paymentMada,
+    'apple_pay' => AppImages.paymentApplePay,
+    'samsung_pay' => AppImages.paymentSamsungPay,
+    'stc_pay' => AppImages.paymentStcPay,
+    _ => null,
+  };
 
   /// Whether this method can be used on the device the app runs on.
   ///

@@ -13,6 +13,7 @@ class HrSchedulesState {
     this.schedules = const [],
     this.branches = const [],
     this.employees = const [],
+    this.templates = const [],
     this.error,
     this.branchId,
   });
@@ -20,6 +21,7 @@ class HrSchedulesState {
   final List<HrSchedule> schedules;
   final List<HrScheduleBranch> branches;
   final List<HrScheduleEmployee> employees;
+  final List<HrShiftTemplate> templates;
   final String? error;
   final String? branchId;
 
@@ -28,6 +30,7 @@ class HrSchedulesState {
     List<HrSchedule>? schedules,
     List<HrScheduleBranch>? branches,
     List<HrScheduleEmployee>? employees,
+    List<HrShiftTemplate>? templates,
     String? error,
     bool clearError = false,
     String? branchId,
@@ -37,6 +40,7 @@ class HrSchedulesState {
     schedules: schedules ?? this.schedules,
     branches: branches ?? this.branches,
     employees: employees ?? this.employees,
+    templates: templates ?? this.templates,
     error: clearError ? null : error ?? this.error,
     branchId: clearBranch ? null : branchId ?? this.branchId,
   );
@@ -66,12 +70,18 @@ class HrSchedulesCubit extends Cubit<HrSchedulesState> {
         to: to,
         branchId: branchId,
       );
+      final templateRepository = _repository;
+      final templates = templateRepository is HrShiftTemplateRepository
+          ? await (templateRepository as HrShiftTemplateRepository)
+                .loadShiftTemplates()
+          : state.templates;
       if (isClosed || token != _loadToken) return;
       emit(
         state.copyWith(
           status: HrSchedulesStatus.ready,
           branches: reference.$1,
           employees: reference.$2,
+          templates: templates,
           schedules: schedules,
           branchId: branchId,
           clearBranch: branchId == null,
@@ -117,7 +127,7 @@ class HrSchedulesCubit extends Cubit<HrSchedulesState> {
         from: from,
         to: to,
         canReadEmployees: canReadEmployees,
-        branchId: state.branchId,
+        branchId: branchId,
       );
     } catch (error) {
       emit(state.copyWith(error: adminErrorMessage(error)));
@@ -141,6 +151,100 @@ class HrSchedulesCubit extends Cubit<HrSchedulesState> {
       );
     } catch (error) {
       emit(state.copyWith(error: adminErrorMessage(error)));
+    }
+  }
+
+  Future<int?> assignShiftTemplate({
+    required String templateId,
+    required List<String> staffIds,
+    required String branchId,
+    required DateTime from,
+    required DateTime to,
+    required String status,
+    required String note,
+    required bool canReadEmployees,
+  }) async {
+    try {
+      final repository = _repository;
+      if (repository is! HrRecurringScheduleRepository) {
+        throw StateError('Recurring schedule creation is not configured');
+      }
+      final recurringRepository = repository as HrRecurringScheduleRepository;
+      final createdCount = await recurringRepository.assignShiftTemplate(
+        templateId: templateId,
+        staffIds: staffIds,
+        branchId: branchId,
+        from: from,
+        to: to,
+        status: status,
+        note: note,
+      );
+      await load(
+        from: from,
+        to: to,
+        canReadEmployees: canReadEmployees,
+        branchId: branchId,
+      );
+      return createdCount;
+    } catch (error) {
+      final message = adminErrorMessage(error);
+      await load(
+        from: from,
+        to: to,
+        canReadEmployees: canReadEmployees,
+        branchId: branchId,
+      );
+      emit(state.copyWith(error: message));
+      return null;
+    }
+  }
+
+  Future<bool> saveShiftTemplate({
+    String? id,
+    required String name,
+    required String branchId,
+    required List<int> weekdays,
+    required DateTime startTime,
+    required DateTime endTime,
+    required int breakMinutes,
+  }) async {
+    final repository = _repository;
+    if (repository is! HrShiftTemplateRepository) {
+      emit(state.copyWith(error: 'Schedule templates are not configured'));
+      return false;
+    }
+    try {
+      final templateRepository = repository as HrShiftTemplateRepository;
+      await templateRepository.saveShiftTemplate(
+        id: id,
+        name: name,
+        branchId: branchId,
+        weekdays: weekdays,
+        startTime: startTime,
+        endTime: endTime,
+        breakMinutes: breakMinutes,
+      );
+      final templates = await templateRepository.loadShiftTemplates();
+      emit(state.copyWith(templates: templates, clearError: true));
+      return true;
+    } catch (error) {
+      emit(state.copyWith(error: adminErrorMessage(error)));
+      return false;
+    }
+  }
+
+  Future<bool> archiveShiftTemplate(String id) async {
+    final repository = _repository;
+    if (repository is! HrShiftTemplateRepository) return false;
+    try {
+      final templateRepository = repository as HrShiftTemplateRepository;
+      await templateRepository.archiveShiftTemplate(id);
+      final templates = await templateRepository.loadShiftTemplates();
+      emit(state.copyWith(templates: templates, clearError: true));
+      return true;
+    } catch (error) {
+      emit(state.copyWith(error: adminErrorMessage(error)));
+      return false;
     }
   }
 }

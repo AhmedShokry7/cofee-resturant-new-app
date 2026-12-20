@@ -1,0 +1,150 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/services/supabase_service.dart';
+
+abstract interface class HrSelfServiceRepository {
+  Future<List<Map<String, dynamic>>> loadBranches();
+
+  Future<Map<String, dynamic>> loadAttendance();
+
+  Future<List<Map<String, dynamic>>> loadSchedules(String staffId);
+
+  Future<List<Map<String, dynamic>>> loadLeaveTypes();
+
+  Future<List<Map<String, dynamic>>> loadLeaveRequests(String staffId);
+
+  Future<void> requestLeave({
+    required String leaveTypeId,
+    required DateTime startsOn,
+    required DateTime endsOn,
+    required String reason,
+  });
+
+  Future<void> cancelLeaveRequest(String requestId);
+
+  Future<void> clockIn(String branchId);
+
+  Future<void> clockOut();
+
+  Future<void> startBreak();
+
+  Future<void> endBreak();
+}
+
+class SupabaseHrSelfServiceRepository implements HrSelfServiceRepository {
+  SupabaseHrSelfServiceRepository({this._client});
+
+  final SupabaseClient? _client;
+  SupabaseClient get client => _client ?? SupabaseService.client;
+
+  @override
+  Future<List<Map<String, dynamic>>> loadBranches() async {
+    final result = await client.rpc('admin_hr_reference');
+    final payload = result is Map ? Map<String, dynamic>.from(result) : null;
+    return _rows(payload?['branches']);
+  }
+
+  @override
+  Future<Map<String, dynamic>> loadAttendance() async {
+    final result = await client.rpc(
+      'hr_my_attendance',
+      params: <String, dynamic>{'p_from': null, 'p_to': null},
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> loadSchedules(String staffId) async {
+    final today = DateTime.now();
+    final from = DateTime(today.year, today.month, today.day);
+    final to = from.add(const Duration(days: 30));
+    final result = await client.rpc(
+      'admin_hr_schedules',
+      params: {
+        'p_from': _day(from),
+        'p_to': _day(to),
+        'p_branch_id': null,
+        'p_staff_id': staffId,
+      },
+    );
+    return _rows(result)
+        .where((row) => row['status'] == 'published')
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> loadLeaveTypes() async {
+    final result = await client.rpc('admin_hr_reference');
+    final payload = result is Map ? Map<String, dynamic>.from(result) : null;
+    return _rows(payload?['leave_types']);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> loadLeaveRequests(String staffId) async {
+    final result = await client.rpc(
+      'admin_hr_leave_requests',
+      params: {'p_status': null, 'p_staff_id': staffId},
+    );
+    return _rows(result);
+  }
+
+  @override
+  Future<void> requestLeave({
+    required String leaveTypeId,
+    required DateTime startsOn,
+    required DateTime endsOn,
+    required String reason,
+  }) async {
+    await client.rpc(
+      'hr_request_leave',
+      params: {
+        'p_leave_type_id': leaveTypeId,
+        'p_starts_on': _day(startsOn),
+        'p_ends_on': _day(endsOn),
+        'p_reason': reason.trim().isEmpty ? null : reason.trim(),
+        'p_supporting_document': null,
+      },
+    );
+  }
+
+  @override
+  Future<void> cancelLeaveRequest(String requestId) async {
+    await client.rpc(
+      'hr_cancel_leave_request',
+      params: {'p_request_id': requestId, 'p_note': null},
+    );
+  }
+
+  @override
+  Future<void> clockIn(String branchId) async {
+    await client.rpc(
+      'hr_clock_in',
+      params: <String, dynamic>{'p_branch_id': branchId, 'p_note': null},
+    );
+  }
+
+  @override
+  Future<void> clockOut() async {
+    await client.rpc('hr_clock_out', params: <String, dynamic>{'p_note': null});
+  }
+
+  @override
+  Future<void> startBreak() async {
+    await client.rpc('hr_break_start');
+  }
+
+  @override
+  Future<void> endBreak() async {
+    await client.rpc('hr_break_end');
+  }
+
+  List<Map<String, dynamic>> _rows(Object? value) => value is List
+      ? value
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .toList(growable: false)
+      : const <Map<String, dynamic>>[];
+
+  String _day(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+}

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/features/assistant/data/assistant_intents.dart';
 import 'package:new_coffee/features/assistant/data/assistant_language.dart';
+import 'package:new_coffee/features/assistant/data/assistant_storage_scope.dart';
 
 /// Training on conversations, the honest way.
 ///
@@ -21,9 +22,18 @@ import 'package:new_coffee/features/assistant/data/assistant_language.dart';
 ///   rehearsed into a habit.
 class AssistantLearnedIntents {
   AssistantLearnedIntents([Map<String, String>? entries])
+    : this._(entries, const AssistantStorageScope.guest());
+
+  AssistantLearnedIntents.scoped(
+    AssistantStorageScope scope, [
+    Map<String, String>? entries,
+  ]) : this._(entries, scope);
+
+  AssistantLearnedIntents._(Map<String, String>? entries, this.scope)
     : _entries = entries ?? <String, String>{};
 
   static const _storageKey = 'assistant_learned_intents_v1';
+  final AssistantStorageScope scope;
   static const _maxEntries = 300;
   static const _minSimilarity = 0.93;
 
@@ -32,14 +42,18 @@ class AssistantLearnedIntents {
   bool get isEmpty => _entries.isEmpty;
   int get length => _entries.length;
 
-  static Future<AssistantLearnedIntents> load() async {
-    final raw = await SharedPref.getValue(key: _storageKey);
-    if (raw == null || raw.isEmpty) return AssistantLearnedIntents();
+  static Future<AssistantLearnedIntents> load({
+    AssistantStorageScope scope = const AssistantStorageScope.guest(),
+  }) async {
+    final raw = await SharedPref.getValue(key: scope.keyFor(_storageKey));
+    if (raw == null || raw.isEmpty) {
+      return AssistantLearnedIntents.scoped(scope);
+    }
     try {
       final decoded = _decodeMap(raw);
-      return AssistantLearnedIntents(decoded);
+      return AssistantLearnedIntents.scoped(scope, decoded);
     } catch (_) {
-      return AssistantLearnedIntents();
+      return AssistantLearnedIntents.scoped(scope);
     }
   }
 
@@ -78,7 +92,10 @@ class AssistantLearnedIntents {
 
   Future<void> _persist() async {
     try {
-      await SharedPref.setValue(key: _storageKey, value: jsonEncode(_entries));
+      await SharedPref.setValue(
+        key: scope.keyFor(_storageKey),
+        value: jsonEncode(_entries),
+      );
     } catch (_) {
       // Best-effort only.
     }

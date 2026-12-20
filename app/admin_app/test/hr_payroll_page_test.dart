@@ -7,6 +7,16 @@ import 'package:admin_app/features/hr/payroll/manager/hr_payroll_cubit.dart';
 import 'package:admin_app/features/hr/payroll/presentation/hr_payroll_page.dart';
 
 class _FakePayrollRepository implements HrPayrollRepository {
+  _FakePayrollRepository({
+    this.previewEmployees = const [
+      {'gross': 1000, 'net_preview': 950, 'attendance_deduction': 50},
+    ],
+    this.missingData = const [],
+  });
+
+  final List<HrJson> previewEmployees;
+  final List<HrJson> missingData;
+
   @override
   Future<List<HrPayrollRun>> loadRuns() async => [
     HrPayrollRun.fromJson({
@@ -29,10 +39,8 @@ class _FakePayrollRepository implements HrPayrollRepository {
       HrPayrollPreview.fromJson({
         'period_year': year,
         'period_month': month,
-        'employees': [
-          {'gross': 1000, 'net_preview': 950, 'attendance_deduction': 50},
-        ],
-        'missing_data': [],
+        'employees': previewEmployees,
+        'missing_data': missingData,
         'adjustments_due': [],
       });
 
@@ -99,5 +107,39 @@ void main() {
     expect(run.net, 123.45);
     expect(run.count, 2);
     expect(preview.total('net_preview'), 125.25);
+  });
+
+  testWidgets('an ineligible employee has an actionable payroll explanation', (
+    tester,
+  ) async {
+    final cubit = HrPayrollCubit(
+      repository: _FakePayrollRepository(
+        previewEmployees: const [],
+        missingData: const [
+          {'staff_name': 'Ahmed', 'reason': 'no employment record'},
+        ],
+      ),
+    );
+    await cubit.loadPreview();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HrPayrollPage(
+            cubit: cubit,
+            canRead: true,
+            canPrepare: false,
+            canApprove: false,
+            canPay: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('No active employment record'), findsOneWidget);
+    expect(find.textContaining('No eligible employees.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await cubit.close();
   });
 }

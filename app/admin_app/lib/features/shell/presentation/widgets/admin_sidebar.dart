@@ -60,6 +60,7 @@ class AdminSidebar extends StatelessWidget {
       'hrPayrollWorkspace',
       'hrApprovalsWorkspace',
       'hrSettingsWorkspace',
+      'hrSelfService',
     };
     final visible = destinations
         .where((destination) => primaryIds.contains(destination.id))

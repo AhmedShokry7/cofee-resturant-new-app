@@ -7,6 +7,10 @@ import 'package:admin_app/features/hr/schedules/presentation/hr_schedules_page.d
 import 'package:admin_app/core/locale/app_strings.dart';
 
 class _FakeScheduleRepository implements HrScheduleRepository {
+  _FakeScheduleRepository({this.schedules = const []});
+
+  final List<HrSchedule> schedules;
+
   @override
   Future<(List<HrScheduleBranch>, List<HrScheduleEmployee>)> loadReference({
     required bool canReadEmployees,
@@ -22,7 +26,7 @@ class _FakeScheduleRepository implements HrScheduleRepository {
     required DateTime from,
     required DateTime to,
     String? branchId,
-  }) async => const [];
+  }) async => schedules;
 
   @override
   Future<void> saveSchedule({
@@ -80,8 +84,68 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text(S.hrCreateSchedule), findsOneWidget);
+      expect(find.text(S.hrCreateOneOffShift), findsOneWidget);
+      expect(find.text(S.hrAssignSchedulePattern), findsOneWidget);
       await cubit.close();
     },
   );
+
+  testWidgets('schedule rows are grouped under one employee card', (
+    tester,
+  ) async {
+    final now = DateUtils.dateOnly(DateTime.now());
+    final cubit = HrSchedulesCubit(
+      repository: _FakeScheduleRepository(
+        schedules: [
+          HrSchedule(
+            id: 'shift-1',
+            staffId: 'staff-1',
+            staffName: 'Employee',
+            branchId: 'branch-1',
+            branchName: 'Branch',
+            start: now.add(const Duration(hours: 8)),
+            end: now.add(const Duration(hours: 16)),
+            breakMinutes: 30,
+            status: 'published',
+          ),
+          HrSchedule(
+            id: 'shift-2',
+            staffId: 'staff-1',
+            staffName: 'Employee',
+            branchId: 'branch-1',
+            branchName: 'Branch',
+            start: now.add(const Duration(days: 1, hours: 8)),
+            end: now.add(const Duration(days: 1, hours: 16)),
+            breakMinutes: 30,
+            status: 'draft',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HrSchedulesPage(
+            canManage: true,
+            canReadEmployees: true,
+            cubit: cubit,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Employee'), findsOneWidget);
+    expect(find.text(S.hrScheduleEmployeeShiftCount(2)), findsOneWidget);
+    await tester.tap(find.text('Employee'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        '${S.hrShiftStart}: 08:00  ·  ${S.hrShiftEnd}: 16:00  ·  ${S.hrBreakMinutes}: 30',
+      ),
+      findsNWidgets(2),
+    );
+    expect(tester.takeException(), isNull);
+    await cubit.close();
+  });
 }

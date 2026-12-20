@@ -251,6 +251,8 @@ class _DestinationCard extends StatelessWidget {
             : 'Drawn delivery coverage by branch',
       'staff' => ar ? 'حسابات الموظفين وصلاحياتهم' : 'Staff accounts',
       'hrDashboard' => ar ? 'نظرة شاملة على الموارد البشرية' : 'HR overview',
+      'hrSelfService' =>
+        ar ? 'دوامك وسجل حضورك من حسابك' : 'Your attendance and work record',
       'hrAttendance' => ar ? 'الحضور والانصراف' : 'Attendance',
       'hrSchedules' => ar ? 'الجداول والورديات' : 'Schedules & shifts',
       'hrLeave' => ar ? 'طلبات الإجازة' : 'Leave requests',

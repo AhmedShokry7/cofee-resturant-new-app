@@ -6,6 +6,8 @@ import 'package:new_coffee/features/home/presentation/manager/home/home_cubit.da
 import 'package:new_coffee/features/home/presentation/views/widgets/home_products_carousel.dart';
 import 'package:new_coffee/features/favorites/presentation/manager/favorites/favorites_cubit.dart';
 import 'package:new_coffee/features/weather/presentation/manager/weather/weather_cubit.dart';
+import 'package:new_coffee/shared/widgets/loading/app_skeletonizer.dart';
+import 'package:new_coffee/shared/widgets/loading/skeleton_placeholders.dart';
 
 class HomeRecommendationsSection extends StatelessWidget {
   const HomeRecommendationsSection({
@@ -38,37 +40,46 @@ class HomeRecommendationsSection extends StatelessWidget {
         final hasWeather =
             weather != null && home.recommendationPool.isNotEmpty;
         final hasPurchaseHistory = home.purchaseCategoryCounts.isNotEmpty;
-        final pending =
-            home.recommendationPool.isEmpty &&
-            (!home.isProductsResolved ||
-                home.degradedSections.contains('products')) &&
-            home.cachedPresentationProducts.isNotEmpty;
-        final products = pending
-            ? [
-                for (final product in home.cachedPresentationProducts)
-                  product.toCardModel(),
-              ]
-            : home.recommendations(
-                weather: weather,
-                favoriteIds: favoriteIds,
-                purchaseCategoryCounts: home.purchaseCategoryCounts,
-              );
+        final sectionTitle = title?.trim().isNotEmpty == true
+            ? title!.trim()
+            : S.recommendations;
+        final subtitle = hasPurchaseHistory && hasWeather
+            ? S.purchaseAndWeatherPicks
+            : hasPurchaseHistory
+            ? S.purchaseBasedPicks
+            : !hasWeather
+            ? null
+            : weather.isHot
+            ? S.hotDayPicks
+            : S.coldDayPicks;
+
+        // The durable home cache intentionally stores names and images only.
+        // Wait for the branch catalogue response before drawing those cached
+        // rows as products, because their prices are not safe to show yet.
+        if (home.recommendationPool.isEmpty && !home.isProductsResolved) {
+          return AppSkeletonizer(
+            child: HomeProductsCarousel(
+              title: sectionTitle,
+              subtitle: subtitle,
+              products: SkeletonPlaceholders.products(4),
+              maxItems: maxItems,
+              showPrice: showPrice,
+              isPlaceholder: true,
+              titleStyle: titleStyle,
+            ),
+          );
+        }
+
+        final products = home.recommendations(
+          weather: weather,
+          favoriteIds: favoriteIds,
+          purchaseCategoryCounts: home.purchaseCategoryCounts,
+        );
 
         return HomeProductsCarousel(
-          title: title?.trim().isNotEmpty == true
-              ? title!.trim()
-              : S.recommendations,
-          subtitle: hasPurchaseHistory && hasWeather
-              ? S.purchaseAndWeatherPicks
-              : hasPurchaseHistory
-              ? S.purchaseBasedPicks
-              : !hasWeather
-              ? null
-              : weather.isHot
-              ? S.hotDayPicks
-              : S.coldDayPicks,
+          title: sectionTitle,
+          subtitle: subtitle,
           products: products,
-          pricePending: pending,
           maxItems: maxItems,
           showPrice: showPrice,
           showViewMore: showViewMore,

@@ -182,7 +182,6 @@ class _RecordingClient implements LlmClient {
     required String system,
     required List<Map<String, String>> history,
     required String query,
-    String questionKey = '',
     bool learn = true,
     bool personal = false,
     bool webSearch = false,
@@ -424,11 +423,37 @@ void main() {
       );
       await settle();
 
-      await cubit.sendMessage('ايه رأيك في طقس اليوم؟');
+      await cubit.sendMessage('رشحلي مشروب يناسب ذوقي');
       await Future<void>.delayed(const Duration(milliseconds: 200));
 
       expect(client.combinedPrompt, contains('[preference] prefers:لاتيه'));
     });
+
+    test(
+      'consent alone does not attach customer memories to a general question',
+      () async {
+        final client = _RecordingClient();
+        final store = _FakeStore(
+          memoryEnabled: true,
+          items: [
+            _memory(
+              id: 'm-1',
+              kind: AssistantMemoryKind.preference,
+              key: 'prefers:لاتيه',
+              value: 'انا بحب اللاتيه',
+            ),
+          ],
+        );
+        final cubit = await openChat(store, llmClient: client);
+        await settle();
+
+        await cubit.sendMessage('ايه رأيك في طقس اليوم؟');
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+
+        expect(client.combinedPrompt, isNot(contains('[preference]')));
+        expect(client.lastPersonal, isFalse);
+      },
+    );
 
     test(
       'a personalised answer is never offered to the shared cache',
@@ -440,7 +465,7 @@ void main() {
         );
         await settle();
 
-        await cubit.sendMessage('ايه رأيك في طقس اليوم؟');
+        await cubit.sendMessage('رشحلي مشروب يناسب ذوقي');
         await Future<void>.delayed(const Duration(milliseconds: 200));
 
         expect(client.lastPersonal, isTrue);
@@ -529,25 +554,44 @@ void main() {
       );
     });
 
-    test('the conversation on screen is the history the model is given', () async {
-      // Context inside one chat still holds: a follow-up is answered with the
-      // question it follows, because that question is on the customer's screen.
-      final client = _RecordingClient();
-      final cubit = await openChat(
-        _FakeStore(memoryEnabled: true),
-        llmClient: client,
-      );
-      await settle();
+    test(
+      'a product follow-up gets only its public catalogue reference',
+      () async {
+        // The raw customer question stays in local history. The model gets only
+        // the product name reconstructed from the current public catalogue.
+        final client = _RecordingClient();
+        final cubit = await openChat(
+          _FakeStore(memoryEnabled: true),
+          llmClient: client,
+        );
+        await settle();
 
-      await cubit.sendMessage('الموكا بكام؟');
-      await cubit.sendMessage('و فيه حجم كبير؟');
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+        await cubit.sendMessage('What does Mocha taste like?');
+        await cubit.sendMessage('Does it have caffeine?');
+        await Future<void>.delayed(const Duration(milliseconds: 200));
 
-      expect(
-        client.lastHistory,
-        contains(equals({'role': 'user', 'content': 'الموكا بكام؟'})),
-      );
-    });
+        expect(
+          client.lastHistory,
+          contains(
+            equals({
+              'role': 'user',
+              'content': 'Follow-up reference: public catalog product Mocha.',
+            }),
+          ),
+        );
+        expect(
+          client.lastHistory,
+          isNot(
+            contains(
+              equals({
+                'role': 'user',
+                'content': 'What does Mocha taste like?',
+              }),
+            ),
+          ),
+        );
+      },
+    );
   });
 
   group('the review screen', () {
@@ -764,6 +808,71 @@ void main() {
       expect(cubit.state.loading, isFalse);
       expect(cubit.state.signedIn, isFalse);
     });
+
+    test(
+      'a late account A memory load cannot replace account B memory',
+      () async {
+        final changes = StreamController<String?>.broadcast(sync: true);
+        addTearDown(changes.close);
+        final accountB = _memory(
+          id: 'b-memory',
+          kind: AssistantMemoryKind.fact,
+          key: 'coffee:preference',
+          value: 'B only memory',
+        );
+        final store = _DelayedFirstConsentStore(accountB);
+        String? currentUserId = 'customer-a';
+        final cubit = AssistantMemoryCubit(
+          store: store,
+          currentUserId: () => currentUserId,
+          userIdChanges: changes.stream,
+        );
+        addTearDown(cubit.close);
+        cubit.start();
+        await store.firstConsentStarted.future;
+
+        currentUserId = 'customer-b';
+        changes.add(currentUserId);
+        await store.accountBLoaded.future;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(cubit.state.memories.single.value, 'B only memory');
+
+        store.firstConsentGate.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(cubit.state.memories.single.value, 'B only memory');
+      },
+    );
+
+    test(
+      'a consent response after logout cannot continue into erase',
+      () async {
+        final changes = StreamController<String?>.broadcast(sync: true);
+        addTearDown(changes.close);
+        final store = _DelayedMutationStore();
+        String? currentUserId = 'customer-a';
+        final cubit = AssistantMemoryCubit(
+          store: store,
+          currentUserId: () => currentUserId,
+          userIdChanges: changes.stream,
+        );
+        addTearDown(cubit.close);
+        cubit.start();
+        await store.initialConsentLoaded.future;
+
+        final disabling = cubit.setMemoryEnabled(false);
+        await store.mutationStarted.future;
+        currentUserId = null;
+        changes.add(null);
+        expect(cubit.state.signedIn, isFalse);
+        expect(cubit.state.memories, isEmpty);
+
+        store.mutationGate.complete();
+        await disabling;
+        expect(store.eraseCount, 0);
+        expect(cubit.state.signedIn, isFalse);
+        expect(cubit.state.memories, isEmpty);
+      },
+    );
   });
 }
 
@@ -796,5 +905,60 @@ class _SequencedConsentStore extends _FakeStore {
     eraseStarted.complete();
     await eraseGate.future;
     items = [];
+  }
+}
+
+class _DelayedFirstConsentStore extends _FakeStore {
+  _DelayedFirstConsentStore(this.accountBMemory) : super(memoryEnabled: true);
+
+  final AssistantMemoryItem accountBMemory;
+  final Completer<void> firstConsentStarted = Completer<void>();
+  final Completer<void> firstConsentGate = Completer<void>();
+  final Completer<void> accountBLoaded = Completer<void>();
+  int _consentCalls = 0;
+
+  @override
+  Future<AssistantMemoryConsent> consent() async {
+    if (_consentCalls++ == 0) {
+      firstConsentStarted.complete();
+      await firstConsentGate.future;
+    }
+    return const AssistantMemoryConsent(memoryEnabled: true, version: 'v1');
+  }
+
+  @override
+  Future<List<AssistantMemoryItem>> recall({
+    String query = '',
+    int limit = 12,
+  }) async {
+    accountBLoaded.complete();
+    return [accountBMemory];
+  }
+}
+
+class _DelayedMutationStore extends _FakeStore {
+  _DelayedMutationStore() : super(memoryEnabled: true);
+
+  final Completer<void> initialConsentLoaded = Completer<void>();
+  final Completer<void> mutationStarted = Completer<void>();
+  final Completer<void> mutationGate = Completer<void>();
+  int _consentChanges = 0;
+
+  @override
+  Future<AssistantMemoryConsent> consent() async {
+    initialConsentLoaded.complete();
+    return const AssistantMemoryConsent(memoryEnabled: true, version: 'v1');
+  }
+
+  @override
+  Future<void> setConsent({
+    required bool memory,
+    bool webSearch = false,
+  }) async {
+    if (_consentChanges++ == 0) {
+      mutationStarted.complete();
+      await mutationGate.future;
+    }
+    await super.setConsent(memory: memory, webSearch: webSearch);
   }
 }

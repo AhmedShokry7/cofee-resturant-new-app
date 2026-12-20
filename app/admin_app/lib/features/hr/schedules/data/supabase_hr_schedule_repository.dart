@@ -4,7 +4,11 @@ import 'package:admin_app/core/services/supabase_service.dart';
 import '../domain/hr_schedule.dart';
 import '../domain/hr_schedule_repository.dart';
 
-class SupabaseHrScheduleRepository implements HrScheduleRepository {
+class SupabaseHrScheduleRepository
+    implements
+        HrScheduleRepository,
+        HrRecurringScheduleRepository,
+        HrShiftTemplateRepository {
   SupabaseHrScheduleRepository({this._client});
   final SupabaseClient? _client;
   SupabaseClient get client => _client ?? SupabaseService.client;
@@ -21,16 +25,19 @@ class SupabaseHrScheduleRepository implements HrScheduleRepository {
         .toList(growable: false);
     final employees = canReadEmployees
         ? _rows(
-            await client.rpc(
-              'admin_hr_employees',
-              params: {
-                'p_search': null,
-                'p_branch_id': null,
-                'p_status': null,
-                'p_department': null,
-              },
-            ),
-          ).map(HrScheduleEmployee.fromJson).toList(growable: false)
+                await client.rpc(
+                  'admin_hr_employees',
+                  params: {
+                    'p_search': null,
+                    'p_branch_id': null,
+                    'p_status': null,
+                    'p_department': null,
+                  },
+                ),
+              )
+              .map(HrScheduleEmployee.fromJson)
+              .where((employee) => employee.canBeScheduled)
+              .toList(growable: false)
         : const <HrScheduleEmployee>[];
     return (branches, employees);
   }
@@ -76,6 +83,72 @@ class SupabaseHrScheduleRepository implements HrScheduleRepository {
         'p_id': id,
       },
     );
+  }
+
+  @override
+  Future<int> assignShiftTemplate({
+    required String templateId,
+    required List<String> staffIds,
+    required String branchId,
+    required DateTime from,
+    required DateTime to,
+    required String status,
+    required String note,
+  }) async {
+    final result = await client.rpc(
+      'admin_hr_assign_shift_template',
+      params: {
+        'p_template_id': templateId,
+        'p_staff_ids': staffIds,
+        'p_branch_id': branchId,
+        'p_from': _day(from),
+        'p_to': _day(to),
+        'p_status': status,
+        'p_note': note.trim().isEmpty ? null : note.trim(),
+      },
+    );
+    if (result is Map) {
+      return int.tryParse('${result['created_count'] ?? ''}') ?? 0;
+    }
+    return 0;
+  }
+
+  @override
+  Future<List<HrShiftTemplate>> loadShiftTemplates() async => _rows(
+    await client.rpc(
+      'admin_hr_shift_templates',
+      params: {'p_branch_id': null, 'p_include_archived': false},
+    ),
+  ).map(HrShiftTemplate.fromJson).toList(growable: false);
+
+  @override
+  Future<HrShiftTemplate> saveShiftTemplate({
+    String? id,
+    required String name,
+    required String branchId,
+    required List<int> weekdays,
+    required DateTime startTime,
+    required DateTime endTime,
+    required int breakMinutes,
+  }) async {
+    final result = await client.rpc(
+      'admin_hr_save_schedule_template',
+      params: {
+        'p_id': id,
+        'p_name': name.trim(),
+        'p_branch_id': branchId,
+        'p_weekdays': weekdays,
+        'p_start_minute': startTime.hour * 60 + startTime.minute,
+        'p_end_minute': endTime.hour * 60 + endTime.minute,
+        'p_break_minutes': breakMinutes,
+      },
+    );
+    return HrShiftTemplate.fromJson(_asMap(result));
+  }
+
+  @override
+  Future<void> archiveShiftTemplate(String id) async {
+    await client.rpc('admin_hr_archive_shift_template', params: {'p_id': id});
   }
 
   @override

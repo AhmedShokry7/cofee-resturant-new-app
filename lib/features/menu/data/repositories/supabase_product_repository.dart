@@ -131,7 +131,7 @@ class SupabaseProductRepository
       'description_en, base_price, compare_at_price, image_url, is_featured, '
       'discount_percentage, discount_starts_at, discount_ends_at, '
       'prep_minutes, calories, category_slug, category_name_ar, category_name_en, '
-      'related_product_ids, allergens';
+      'related_product_ids, allergens, is_active, archived_at';
 
   static const _productImageColumns =
       'id, product_id, image_url, alt_ar, alt_en, is_primary, sort_order, fit, alignment';
@@ -322,12 +322,18 @@ class SupabaseProductRepository
       return product.copyWith(
         price: regular,
         clearAppliedDiscountPercentage: true,
+        isAvailableAtBranch: override.isAvailable,
+        branchUnavailableReason: override.reason,
+        clearBranchUnavailableReason: override.reason == null,
       );
     }
     return product.copyWith(
       price: _round2(regular * (1 - pct / 100.0)),
       oldPrice: regular,
       appliedDiscountPercentage: pct,
+      isAvailableAtBranch: override.isAvailable,
+      branchUnavailableReason: override.reason,
+      clearBranchUnavailableReason: override.reason == null,
     );
   }
 
@@ -383,12 +389,16 @@ class SupabaseProductRepository
         ? _client
               .from('products')
               .select(_productColumns)
+              .eq('is_active', true)
+              .isFilter('archived_at', null)
               .range(offset, offset + limit - 1)
               .order('sort_order', ascending: true)
         : _client
               .from('products')
               .select(_productColumns)
               .eq('category_id', categoryId)
+              .eq('is_active', true)
+              .isFilter('archived_at', null)
               .range(offset, offset + limit - 1)
               .order('sort_order', ascending: true));
     if (rows.isEmpty) return [];
@@ -483,6 +493,8 @@ class SupabaseProductRepository
         .from('products')
         .select(_productColumns)
         .eq('id', id)
+        .eq('is_active', true)
+        .isFilter('archived_at', null)
         .limit(1);
     final imagesFuture = _productImages(id);
     final pricesFuture = _branchPrices([id], branchId);

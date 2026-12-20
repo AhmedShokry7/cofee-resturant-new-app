@@ -134,7 +134,7 @@ const Map<String, String> kPermissionDescEn = <String, String>{
   'hr.employee.write': 'Maintain employment details, department and status.',
   'hr.attendance.read':
       'See clock-in, clock-out and daily attendance in scope.',
-  'hr.attendance.manage': 'Review and approve attendance corrections in scope.',
+  'hr.attendance.manage': 'Review and approve attendance corrections and submit new attendance records in scope.',
   'hr.attendance.correction':
       'Request an attendance correction for another employee.',
   'hr.schedule.read': 'See draft and published work schedules in scope.',
@@ -186,7 +186,7 @@ const Map<String, String> kPermissionDescAr = <String, String>{
   'hr.employee.read': 'فتح دليل الموظفين وقراءة الملفات داخل النطاق.',
   'hr.employee.write': 'تحرير بيانات التعاقد والقسم والمسمى والحالة.',
   'hr.attendance.read': 'عرض البصمة والحضور اليومي لمن في النطاق.',
-  'hr.attendance.manage': 'مراجعة تصحيحات الحضور واعتمادها.',
+  'hr.attendance.manage': 'مراجعة طلبات تصحيح الحضور واعتمادها وإرسال سجلات حضور جديدة للمراجعة ضمن النطاق.',
   'hr.attendance.correction': 'طلب تصحيح حضور نيابة عن موظف آخر.',
   'hr.schedule.read': 'عرض الجداول المسودة والمنشورة داخل النطاق.',
   'hr.schedule.manage': 'إنشاء الجداول ونشرها وإلغاءها.',

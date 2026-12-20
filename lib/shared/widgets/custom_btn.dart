@@ -77,7 +77,7 @@ class CustomBtn extends StatelessWidget {
         (variant == BtnVariant.primary && backgroundColor == null
             ? primaryGradient
             : null);
-    final radius = borderRadius ?? AppRadius.r14;
+    final radius = borderRadius ?? AppDimensions.buttonRadius;
     final btnHeight = height ?? AppDimensions.buttonHeight;
     final effectivePadding =
         padding ?? EdgeInsets.symmetric(horizontal: AppSpacing.lg);

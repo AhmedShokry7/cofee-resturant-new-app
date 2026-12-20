@@ -228,7 +228,7 @@ class _CartSummaryState extends State<_CartSummary> {
             SizedBox(height: AppSpacing.md * (modern ? spacingFactor : 1)),
             CustomBtn(
               text: S.proceedToCheckout,
-              borderRadius: AppRadius.r32,
+              borderRadius: AppDimensions.buttonRadius,
               onPressed: () =>
                   Navigator.of(context).pushNamed(CheckoutPage.routeName),
             ),

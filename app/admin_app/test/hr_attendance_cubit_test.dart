@@ -13,6 +13,11 @@ class _FakeAttendanceRepository implements HrAttendanceRepository {
   ];
 
   @override
+  Future<List<Map<String, dynamic>>> loadAttendanceStaff() async => [
+    {'staff_id': 'staff-1', 'full_name': 'Sam'},
+  ];
+
+  @override
   Future<List<Map<String, dynamic>>> loadAttendance({
     required DateTime from,
     required DateTime to,
@@ -38,6 +43,16 @@ class _FakeAttendanceRepository implements HrAttendanceRepository {
     reviewedId = correctionId;
     approved = approve;
   }
+
+  @override
+  Future<void> requestAttendanceRecord({
+    required String staffId,
+    required String branchId,
+    required DateTime date,
+    required String clockIn,
+    String? clockOut,
+    required String reason,
+  }) async {}
 }
 
 void main() {

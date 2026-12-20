@@ -1,4 +1,3 @@
-import 'package:new_coffee/features/assistant/data/assistant_catalog.dart';
 import 'package:new_coffee/features/assistant/data/assistant_engine.dart';
 import 'package:new_coffee/features/assistant/data/assistant_language.dart';
 import 'package:new_coffee/features/assistant/data/assistant_memory.dart';
@@ -8,7 +7,10 @@ import 'package:new_coffee/features/assistant/data/knowledge/faq_knowledge.dart'
 import 'package:new_coffee/features/assistant/data/model/chat_message.dart';
 import 'package:new_coffee/features/weather/data/model/weather_model.dart';
 
-String buildSystemPrompt({required AssistantMemory memory}) {
+String buildSystemPrompt({
+  required AssistantMemory memory,
+  bool includePersonalization = true,
+}) {
   final buffer = StringBuffer(
     'You are the friendly in-app assistant of a coffee shop app. '
     'Understand natural, colloquial Arabic (Iraqi/Gulf, Saudi, Egyptian, Levantine), '
@@ -28,6 +30,10 @@ String buildSystemPrompt({required AssistantMemory memory}) {
     'in a chat. '
     'Use only provided local knowledge and live app data; never invent products, prices, '
     'ingredients, allergens, stock, hours, or fees. '
+    'The menu context contains catalogue facts only; it is not an authoritative price quote. '
+    'Never infer an exact price from it. Quote an exact price only from a separately labelled '
+    'canonical pricing result. Catalogue presence does not prove branch availability, and '
+    'branch availability does not prove physical stock. '
     'When neither answers the question, say plainly that you do not know, and stop '
     'there. Do not guess, and do not cover the gap with something else. '
     'Never ask again for anything the customer already answered in this '
@@ -54,13 +60,15 @@ String buildSystemPrompt({required AssistantMemory memory}) {
     'you added anything, placed an order, or charged the customer; when asked '
     'for such an action, say what the customer can tap to do it themselves. ',
   );
-  final top = memory.topCategory();
-  if (top != null) buffer.write('The user enjoys $top. ');
-  if (memory.replyArabic) {
-    buffer.write('The user prefers Egyptian Arabic. ');
-  }
-  if (memory.totalChats > 0) {
-    buffer.write('They have chatted ${memory.totalChats} times before. ');
+  if (includePersonalization) {
+    final top = memory.topCategory();
+    if (top != null) buffer.write('The user enjoys $top. ');
+    if (memory.replyArabic) {
+      buffer.write('The user prefers Egyptian Arabic. ');
+    }
+    if (memory.totalChats > 0) {
+      buffer.write('They have chatted ${memory.totalChats} times before. ');
+    }
   }
   // The examples matter more than the rules: they show the length, the tone
   // and the grounding far better than a paragraph of instructions does. They are
@@ -185,43 +193,80 @@ String buildLiveContext(
   AssistantMemory memory, {
   required AssistantSnapshot snapshot,
   Set<String> cartProductIds = const {},
+  bool includeMenu = true,
+  bool includeOrders = true,
+  Set<String>? relevantOrderIds,
+  bool includeCart = true,
+  bool includePersonalization = true,
 }) {
   final buffer = StringBuffer();
-  if (snapshot.productsState != DataState.loaded) {
+  if (includeMenu && snapshot.productsState != DataState.loaded) {
     buffer.writeln(
       'Menu: temporarily unavailable — the catalogue could not be loaded. '
       'Do not claim the shop has no products; tell the customer the menu is '
       'not available right now.',
     );
-  } else {
-    buffer.writeln('Menu (name | category | price in SAR | ingredients):');
-    for (final product in snapshot.products) {
-      // The ingredients travel with the menu: without them the model answered
-      // "we have a gluten-free option" for a shop whose cakes are made of flour.
-      final knowledge = AssistantCatalog.current.knowledgeOfProduct(product);
-      final ingredients = knowledge?.ingredients.join(', ') ?? '';
+  } else if (includeMenu) {
+    buffer.writeln(
+      'Menu catalogue facts (name | category | description | listed allergens | options | branch ordering):',
+    );
+    for (final product in snapshot.products.take(100)) {
+      final description = product.description.trim().isEmpty
+          ? 'description not listed'
+          : product.description.trim();
+      final allergens = product.allergens.isEmpty
+          ? 'allergens not listed'
+          : product.allergens.join(', ');
+      final options = snapshot
+          .optionsFor(product.id)
+          .map(
+            (group) =>
+                '${group.name}: ${group.values.map((value) => value.name).join(', ')}',
+          )
+          .where((group) => !group.endsWith(': '))
+          .join('; ');
+      final branchOrdering = switch (product.isAvailableAtBranch) {
+        true => 'available',
+        false =>
+          'unavailable${product.branchUnavailableReason == null ? '' : ' (${product.branchUnavailableReason})'}',
+        null => 'unknown',
+      };
       buffer.writeln(
-        '- ${AssistantSnapshot.canonicalName(product)} | ${product.category} | ${product.price}'
-        '${ingredients.isEmpty ? '' : ' | $ingredients'}',
+        '- ${AssistantSnapshot.canonicalName(product)} | ${product.category} | '
+        '$description | $allergens | ${options.isEmpty ? 'options not listed' : options} | '
+        'catalog ${product.isCatalogActive ? 'active' : 'inactive'} | branch ordering $branchOrdering | physical stock unknown',
       );
     }
-    // Without this the model names the currency itself, and it guessed wrong:
-    // "35 dinars" and "40 IQD" for a shop that charges riyals. The currency is
-    // a fact of the shop, not something the model may infer.
+    if (snapshot.products.length > 100) {
+      buffer.writeln(
+        'Only the first 100 catalogue products are included in this context.',
+      );
+    }
     buffer.writeln(
-      'Every price above is in SAR (Saudi riyals). Write an amount with Latin '
-      'digits and the SAR suffix, e.g. "35.00 SAR". Never name another currency.',
+      'Canonical price resolver supplies exact branch and modifier pricing. '
+      'Catalogue presence and branch ordering do not prove physical stock. '
+      'Exact prices and modifier totals are not present here; do not estimate them. '
+      'An empty allergen or description field means not listed, not that the item is free of allergens.',
     );
   }
-  final orders = snapshot.orders;
-  if (snapshot.ordersState != DataState.loaded) {
+  final orders = relevantOrderIds == null
+      ? snapshot.orders
+      : snapshot.orders
+            .where(
+              (order) =>
+                  relevantOrderIds.contains(order.id) ||
+                  relevantOrderIds.contains(order.orderId) ||
+                  relevantOrderIds.contains(order.orderNumber),
+            )
+            .toList();
+  if (includeOrders && snapshot.ordersState != DataState.loaded) {
     buffer.writeln(
       'Orders: temporarily unavailable — they could not be loaded. Do not '
       'claim the customer has no orders; say you cannot check right now.',
     );
-  } else if (orders.isEmpty) {
+  } else if (includeOrders && orders.isEmpty) {
     buffer.writeln('Orders: none.');
-  } else {
+  } else if (includeOrders) {
     buffer.writeln('Orders (product | status | qty):');
     for (final order in orders) {
       buffer.writeln(
@@ -229,18 +274,20 @@ String buildLiveContext(
       );
     }
   }
-  if (cartProductIds.isEmpty) {
+  if (includeCart && cartProductIds.isEmpty) {
     buffer.writeln('Cart: empty.');
-  } else {
+  } else if (includeCart) {
     final names = snapshot.products
         .where((product) => cartProductIds.contains(product.id))
         .map(AssistantSnapshot.canonicalName)
         .join(', ');
     buffer.writeln('Cart: $names.');
   }
-  final tastes = memory.exportJson();
-  buffer.writeln('Learned tastes: ${tastes['categoryScores']}.');
-  buffer.writeln('Rejected products: ${tastes['dismissedIds']}.');
+  if (includePersonalization) {
+    final tastes = memory.exportJson();
+    buffer.writeln('Learned tastes: ${tastes['categoryScores']}.');
+    buffer.writeln('Rejected products: ${tastes['dismissedIds']}.');
+  }
   return buffer.toString();
 }
 

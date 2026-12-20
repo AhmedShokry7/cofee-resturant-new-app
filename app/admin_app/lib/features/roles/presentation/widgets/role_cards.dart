@@ -103,16 +103,17 @@ class _RoleCard extends StatelessWidget {
                             height: AppTextHeights.line1_5,
                           ),
                         ),
-                        Text(
-                          roleCode(role),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: subtle,
-                            fontSize: AppFontSizes.size10,
-                            height: AppTextHeights.line1_5,
+                        if (role.isSystem)
+                          Text(
+                            roleCode(role),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: subtle,
+                              fontSize: AppFontSizes.size10,
+                              height: AppTextHeights.line1_5,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

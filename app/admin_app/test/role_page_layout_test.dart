@@ -192,6 +192,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('custom role codes stay out of the employee-facing role list', (
+    tester,
+  ) async {
+    _setViewport(tester, 360, 800);
+    const internalCode =
+        'phase_invoice_reader_77b11223344556677889900aabbccddeeff00112233';
+    await _pumpPage(
+      tester,
+      roles: [
+        const AdminRole(
+          id: 'custom-role',
+          code: internalCode,
+          nameAr: 'قارئ الفواتير',
+          nameEn: 'Invoice reader',
+          isSystem: false,
+        ),
+      ],
+    );
+
+    expect(find.text('Invoice reader'), findsOneWidget);
+    expect(find.text(internalCode), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('an Arabic right-to-left page fits', (tester) async {
     AppLocale.instance.debugSet(AppLanguage.arabic);
     _setViewport(tester, 360, 800);

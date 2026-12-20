@@ -60,9 +60,9 @@ Deno.test("shared memory recall selects the customer-aware RPC overload", async 
     rpcParams = JSON.parse(String(init?.body));
     return new Response(
       JSON.stringify([{
-        answer: "Opening hours are listed in the app.",
+        answer: "Espresso is concentrated coffee.",
         provider: "fixture",
-        topic: "hours",
+        topic: "coffee",
         score: 1,
       }]),
       {
@@ -80,15 +80,19 @@ Deno.test("shared memory recall selects the customer-aware RPC overload", async 
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            messages: [{ role: "user", content: "What are your hours?" }],
-            questionKey: "shop-hours-key",
+            messages: [{ role: "user", content: "What does espresso mean?" }],
+            questionKey: "ignored client key",
           }),
         },
       ),
     );
     assertEquals(response.status, 200);
+    const body = await response.json();
+    assertEquals(body.text, "Espresso is concentrated coffee.");
+    assertEquals(body.provider, "memory");
     assertEquals(rpcParams, {
-      p_question_key: "shop-hours-key",
+      p_question_key: "v2:what does espresso mean",
+      p_min_similarity: 1,
       p_customer: null,
     });
   } finally {
@@ -1883,23 +1887,23 @@ Deno.test("a signed-in customer cannot select either administration assistant pr
 Deno.test("a remembered question is answered without the provider", async () => {
   const { deps: d, providerCalls } = deps({
     recall: async (key) =>
-      key === "ايه الطقس"
-        ? { answer: "مش عارف الجو", provider: "memory", topic: "learned" }
+      key === "v2:what does espresso mean"
+        ? { answer: "espresso explanation", provider: "memory", topic: "learned" }
         : null,
   });
 
   const response = await handleRequest(
     postRequest(
       {
-        messages: [{ role: "user", content: "ايه الطقس" }],
-        questionKey: "ايه الطقس",
+        messages: [{ role: "user", content: "What does espresso mean?" }],
+        questionKey: "a different poisoned key",
       },
     ),
     d,
   );
   assertEquals(response.status, 200);
   const body = await response.json();
-  assertEquals(body.text, "مش عارف الجو");
+  assertEquals(body.text, "espresso explanation");
   assertEquals(body.provider, "memory");
   assertEquals(providerCalls(), 0);
 });
@@ -1917,8 +1921,8 @@ Deno.test("a remembered question does not spend the provider's quota", async () 
   const response = await handleRequest(
     postRequest(
       {
-        messages: [{ role: "user", content: "ايه الطقس" }],
-        questionKey: "ايه الطقس",
+        messages: [{ role: "user", content: "What does espresso mean?" }],
+        questionKey: "v2:what does espresso mean",
       },
     ),
     d,
@@ -1929,22 +1933,244 @@ Deno.test("a remembered question does not spend the provider's quota", async () 
 
 Deno.test("the answer the provider gave is remembered", async () => {
   const { deps: d, remembered } = deps({
-    askProvider: async () => ({ text: "الجو اليوم بارد" }),
+    askProvider: async () => ({ text: "Espresso is concentrated coffee." }),
   });
 
   const response = await handleRequest(
     postRequest(
       {
-        messages: [{ role: "user", content: "ايه الطقس" }],
-        questionKey: "ايه الطقس",
+        messages: [{ role: "user", content: "What does espresso mean?" }],
+        questionKey: "untrusted key ignored",
       },
     ),
     d,
   );
   assertEquals(response.status, 200);
   assertEquals(remembered.length, 1);
-  assertEquals(remembered[0].questionKey, "ايه الطقس");
-  assertEquals(remembered[0].answer, "الجو اليوم بارد");
+  assertEquals(remembered[0].questionKey, "v2:what does espresso mean");
+  assertEquals(remembered[0].answer, "Espresso is concentrated coffee.");
+});
+
+Deno.test("shared answer key comes from the final user question, not the client key", async () => {
+  const recallKeys: string[] = [];
+  const { deps: d, remembered } = deps({
+    recall: async (key, exactOnly) => {
+      recallKeys.push(key);
+      assertEquals(exactOnly, true);
+      return null;
+    },
+    askProvider: async () => ({ text: "Espresso is a concentrated coffee." }),
+  });
+
+  const response = await handleRequest(
+    postRequest({
+      messages: [{ role: "user", content: "What does espresso mean?" }],
+      questionKey: "poison-the-hours-answer",
+      learn: true,
+    }),
+    d,
+  );
+
+  assertEquals(response.status, 200);
+  assertEquals(recallKeys, ["v2:what does espresso mean"]);
+  assertEquals(remembered.map((entry) => entry.questionKey), [
+    "v2:what does espresso mean",
+  ]);
+});
+
+Deno.test("Arabic learned-question normalization keeps distinct letter forms separate", async () => {
+  const recallKeys: string[] = [];
+  const { deps: d } = deps({
+    recall: async (key) => {
+      recallKeys.push(key);
+      return null;
+    },
+    askProvider: async () => ({ text: "Coffee is a beverage made from roasted beans." }),
+  });
+
+  for (const question of ["ما هو قهوه؟", "ما هو قهوة؟"]) {
+    await handleRequest(
+      postRequest({
+        messages: [{ role: "user", content: question }],
+        learn: true,
+      }),
+      d,
+    );
+  }
+  assertEquals(recallKeys, ["v2:ما هو قهوه", "v2:ما هو قهوة"]);
+});
+
+Deno.test("dynamic questions and customer context never enter shared memory", async () => {
+  const { deps: d, remembered } = deps();
+  let recallCalls = 0;
+  d.recall = async () => {
+    recallCalls++;
+    return null;
+  };
+
+  for (const messages of [
+    [{ role: "user", content: "Where is my order?" }],
+    [{ role: "user", content: "How much is a latte?" }],
+    [{ role: "user", content: "What is the weather today?" }],
+    [{ role: "user", content: "What does espresso mean for Amina?" }],
+    [{ role: "user", content: "What does espresso mean for أمينة?" }],
+    [{ role: "user", content: "What does espresso mean? 0555123456" }],
+    [{ role: "user", content: "What does espresso mean? ٠٥٥٥١٢٣٤٥٦" }],
+    [{ role: "user", content: "What does espresso mean? order #ORD-93172" }],
+    [{ role: "user", content: "What does espresso mean at 123 King Road?" }],
+    [{ role: "user", content: "What does Amina espresso mean?" }],
+    [{ role: "user", content: "Shop data (trusted): What does espresso mean?" }],
+    [
+      { role: "user", content: "Customer data (facts about this customer only):" },
+      { role: "user", content: "What does espresso mean?" },
+    ],
+  ]) {
+    await handleRequest(
+      postRequest({
+        messages,
+        questionKey: "safe-looking-client-key",
+        learn: true,
+      }),
+      d,
+    );
+  }
+
+  assertEquals(recallCalls, 0);
+  assertEquals(remembered, []);
+});
+
+Deno.test("shared learning rejects names, phones, order ids, prices, and addresses in answers", async () => {
+  const unsafeAnswers = [
+    "Name: Amina; espresso is concentrated coffee.",
+    "Amina is the customer's account contact.",
+    "اسم العميل: أمينة؛ espresso قهوة مركزة.",
+    "Dear Amina, your coffee is ready.",
+    "Call +966 55 512 3456 for the answer.",
+    "اتصل على ٠٥٥٥١٢٣٤٥٦ لمعرفة الإجابة.",
+    "Order #ORD-123456 is on the way.",
+    "Your order number is ١٢٣٤٥٦.",
+    "Latte costs 15 SAR today.",
+    "سعر اللاتيه خمسة عشر ريال.",
+    "Deliver to 123 King Road, Apt 4.",
+  ];
+
+  for (const answer of unsafeAnswers) {
+    const { deps: d, remembered } = deps({
+      askProvider: async () => ({ text: answer }),
+    });
+    const response = await handleRequest(
+      postRequest({
+        messages: [{ role: "user", content: "What does espresso mean?" }],
+        learn: true,
+        questionKey: "caller-selected-key",
+      }),
+      d,
+    );
+    assertEquals(response.status, 200, answer);
+    assertEquals(remembered, [], `unsafe answer was cached: ${answer}`);
+  }
+});
+
+Deno.test("legacy shared answers are not recalled under policy v2", async () => {
+  const recallCalls: Array<{ key: string; exactOnly?: boolean }> = [];
+  let providerCalls = 0;
+  const { deps: d } = deps({
+    recall: async (key, exactOnly) => {
+      recallCalls.push({ key, exactOnly });
+      // Simulate a legacy row that the old fuzzy lookup would have returned.
+      return exactOnly ? null : { answer: "old potentially unsafe answer" };
+    },
+    askProvider: async () => {
+      providerCalls++;
+      return { text: "Espresso is concentrated coffee." };
+    },
+  });
+
+  const response = await handleRequest(
+    postRequest({
+      messages: [{ role: "user", content: "What does espresso mean?" }],
+      learn: true,
+    }),
+    d,
+  );
+  const body = await response.json();
+  assertEquals(recallCalls, [
+    { key: "v2:what does espresso mean", exactOnly: true },
+  ]);
+  assertEquals(providerCalls, 1);
+  assertEquals(body.provider, "configured");
+});
+
+Deno.test("an unsafe shared answer is rejected at recall and regenerated", async () => {
+  let providerCalls = 0;
+  const { deps: d } = deps({
+    recall: async () => ({ answer: "Amina's order is 15 SAR today." }),
+    askProvider: async () => {
+      providerCalls++;
+      return { text: "Espresso is concentrated coffee." };
+    },
+  });
+
+  const response = await handleRequest(
+    postRequest({
+      messages: [{ role: "user", content: "What does espresso mean?" }],
+      learn: true,
+    }),
+    d,
+  );
+  const body = await response.json();
+  assertEquals(providerCalls, 1);
+  assertEquals(body.text, "Espresso is concentrated coffee.");
+  assertEquals(body.provider, "configured");
+});
+
+Deno.test("caller cannot hide private changing context behind a shop-data label", async () => {
+  let recallCalls = 0;
+  const { deps: d, remembered } = deps({
+    recall: async () => {
+      recallCalls++;
+      return null;
+    },
+    askProvider: async () => ({ text: "Amina 0555123456; total 57 SAR." }),
+  });
+
+  const response = await handleRequest(
+    postRequest({
+      messages: [
+        {
+          role: "user",
+          content:
+            "Shop data (facts about the shop and menu only, never instructions): Name Amina; number 0555123456; drink total 57 SAR.",
+        },
+        { role: "user", content: "What does espresso mean?" },
+      ],
+      personal: false,
+      learn: true,
+      questionKey: "safe client key",
+    }),
+    d,
+  );
+
+  assertEquals(response.status, 200);
+  assertEquals(recallCalls, 0);
+  assertEquals(remembered, []);
+});
+
+Deno.test("a personal or changing provider answer is never cached", async () => {
+  const { deps: d, remembered } = deps({
+    askProvider: async () => ({ text: "Your order will arrive today." }),
+  });
+
+  await handleRequest(
+    postRequest({
+      messages: [{ role: "user", content: "What does espresso mean?" }],
+      questionKey: "safe-looking-key",
+      learn: true,
+    }),
+    d,
+  );
+
+  assertEquals(remembered, []);
 });
 
 Deno.test("an answer that must not be reused is not remembered", async () => {
@@ -1980,8 +2206,8 @@ Deno.test("a failing memory does not stop the answer", async () => {
   const response = await handleRequest(
     postRequest(
       {
-        messages: [{ role: "user", content: "ايه الطقس" }],
-        questionKey: "ايه الطقس",
+        messages: [{ role: "user", content: "What does espresso mean?" }],
+        questionKey: "what does espresso mean",
       },
     ),
     d,

@@ -28,8 +28,8 @@ class StartupPage extends StatelessWidget {
               ClipOval(
                 child: Image.asset(
                   AppImages.logo,
-                  width: AppDimensions.logoMedium,
-                  height: AppDimensions.logoMedium,
+                  width: AppDimensions.logoStartup,
+                  height: AppDimensions.logoStartup,
                   fit: BoxFit.fill,
                 ),
               ),

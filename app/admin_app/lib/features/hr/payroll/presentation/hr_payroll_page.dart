@@ -236,10 +236,7 @@ class _HrPayrollPageState extends State<HrPayrollPage> {
             _txt('حالة المسير الحالي: ', 'Existing run: ') + _status(runStatus),
           ),
         if (preview.missing.isNotEmpty)
-          AdminInlineError(
-            message:
-                '${_txt('بيانات ناقصة تمنع احتساب بعض الموظفين', 'Missing data excludes employees from calculation')}: ${preview.missing.map((row) => row['staff_name'] ?? row['reason']).join('، ')}',
-          ),
+          AdminInlineError(message: _missingDataSummary(preview.missing)),
         const SizedBox(height: AppSpacing.sm),
         AdminMetricGrid(
           children: [
@@ -287,8 +284,12 @@ class _HrPayrollPageState extends State<HrPayrollPage> {
               ? AdminEmptyState(
                   icon: AppIcons.userMultiple,
                   message: _txt(
-                    'لا يوجد موظفون مؤهلون لهذه الفترة',
-                    'No eligible employees for this period',
+                    preview.missing.isEmpty
+                        ? 'لا يوجد موظفون مؤهلون لهذه الفترة'
+                        : 'لا يوجد موظفون مؤهلون. راجع البيانات الناقصة أعلى الصفحة وأكمل سجل التوظيف والراتب.',
+                    preview.missing.isEmpty
+                        ? 'No eligible employees for this period'
+                        : 'No eligible employees. Review the missing records above and complete employment and salary details.',
                   ),
                 )
               : LayoutBuilder(
@@ -472,6 +473,28 @@ class _HrPayrollPageState extends State<HrPayrollPage> {
   String _money(Object? value) {
     final amount = (value as num?)?.toDouble() ?? 0;
     return '${localizeDigits(formatAmount(amount))} ${_txt('ر.س', 'SAR')}';
+  }
+
+  String _missingDataSummary(List<HrJson> rows) {
+    final details = rows
+        .map((row) {
+          final name = '${row['staff_name'] ?? row['staff_id'] ?? '—'}';
+          final reason = '${row['reason'] ?? ''}';
+          final localizedReason = switch (reason) {
+            'no employment record' => _txt(
+              'لا يوجد سجل توظيف',
+              'No active employment record',
+            ),
+            'no compensation covering the period' => _txt(
+              'لا يوجد راتب ساري يغطي الفترة',
+              'No compensation covers this period',
+            ),
+            _ => reason,
+          };
+          return '$name: $localizedReason';
+        })
+        .join('، ');
+    return '${_txt('بيانات ناقصة تمنع احتساب بعض الموظفين', 'Missing data excludes employees from calculation')}: $details';
   }
 
   String _month(int month) {

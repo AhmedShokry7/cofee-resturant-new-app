@@ -31,10 +31,6 @@ abstract class LlmClient {
     required List<Map<String, String>> history,
     required String query,
 
-    /// The normalized question, used to remember the answer and to look one
-    /// up. Empty means "do not remember this".
-    String questionKey = '',
-
     /// Whether the answer may be remembered.
     ///
     /// False for a question about the customer's own order or cart: the answer

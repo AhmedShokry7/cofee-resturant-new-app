@@ -91,6 +91,7 @@ abstract final class AppSizes {
   static const double px96 = 96;
   static const double px100 = 100;
   static const double px130 = 130;
+  static const double px136 = 136;
   static const double px140 = 140;
   static const double px150 = 150;
   static const double px180 = 180;
@@ -100,6 +101,8 @@ abstract final class AppSizes {
   static const double px224 = 224;
   static const double px236 = 236;
   static const double px240 = 240;
+  static const double px256 = 256;
+  static const double px296 = 296;
   static const double px350 = 350;
   static const double px440 = 440;
   static const double px460 = 460;
@@ -222,6 +225,11 @@ abstract final class AppDimensions {
 
   /// The height of a compact button inside a sheet or an inline field.
   static const double buttonHeightSmall = AppSizes.px40;
+
+  /// Customer-created bundle cards in the home carousel.
+  static const double personalBundleCardWidth = AppSizes.px200;
+  static const double personalBundleCardHeight = AppSizes.px296;
+  static const double personalBundleHeroHeight = AppSizes.px150;
 
   /// The corner of a text field.
   static const double fieldRadius = AppSizes.px18;
@@ -348,8 +356,11 @@ abstract final class AppDimensions {
   /// The radius of a content card, which is also the card radius of the theme.
   static const double cardRadius = AppRadius.r12;
 
-  /// The radius of the controls the theme draws: buttons, fields, sheets.
+  /// The radius of fields and other controls that keep a rounded rectangle.
   static const double controlRadius = AppRadius.r14;
+
+  /// Capsule radius shared by filled, outlined, text, and icon buttons.
+  static const double buttonRadius = AppRadius.r32;
 
   /// The radius of an image inside a card - softer than the card itself.
   static const double imageRadius = AppRadius.r8;

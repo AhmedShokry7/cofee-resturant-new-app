@@ -80,7 +80,7 @@ class ExitConfirmationDialog extends StatelessWidget {
           height: AppSizes.px48,
           text: isArabic ? 'خروج' : 'Exit',
           onPressed: onExit,
-          borderRadius: AppRadius.r14,
+          borderRadius: AppDimensions.buttonRadius,
         ),
       ),
     ),

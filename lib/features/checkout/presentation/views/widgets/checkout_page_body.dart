@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/branch/presentation/views/widgets/branch_selector.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
@@ -359,41 +360,44 @@ class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
   DateTime day = DateUtils.dateOnly(DateTime.now());
   bool showSlots = false;
   @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<CheckoutCubit, CheckoutState>(
-        builder: (context, state) {
-          if (state.fulfillment != FulfillmentType.pickup) {
-            return const SizedBox.shrink();
-          }
-          final cubit = context.read<CheckoutCubit>();
-          return Card(
-            child: Padding(
-              padding: EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(
+    BuildContext context,
+  ) => BlocBuilder<CheckoutCubit, CheckoutState>(
+    builder: (context, state) {
+      if (state.fulfillment != FulfillmentType.pickup) {
+        return const SizedBox.shrink();
+      }
+      final cubit = context.read<CheckoutCubit>();
+      return Card(
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(S.pickupMethod, style: AppFonts.semiBold16(context)),
+              Row(
                 children: [
-                  Text(S.pickupMethod, style: AppFonts.semiBold16(context)),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    children: [
-                      ChoiceChip(
-                        label: Text(
-                          S.pickupImmediate,
-                          style: !showSlots
-                              ? AppFonts.semiBold14(context)
-                                    .copyWith(color: AppColor.whiteColor)
-                              : null,
-                        ),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                      child: _PickupTimingOption(
+                        label: S.pickupImmediate,
                         selected: !showSlots,
-                        onSelected: (_) {
+                        onTap: () {
                           setState(() => showSlots = false);
                           cubit.setScheduledPickup(null);
                         },
                       ),
-                      ChoiceChip(
-                        label: Text(S.pickupSchedule),
+                    ),
+                  ),
+                  SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                      child: _PickupTimingOption(
+                        label: S.pickupSchedule,
                         selected: showSlots,
-                        onSelected: (_) async {
+                        onTap: () async {
                           setState(() => showSlots = true);
                           cubit.enablePickupScheduling();
                           await cubit.loadPickupDays();
@@ -405,67 +409,67 @@ class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
                           }
                         },
                       ),
-                    ],
+                    ),
                   ),
-                  if (showSlots) ...[
-                    if (state.pickupDaysLoading)
-                      const LinearProgressIndicator()
-                    else if (state.pickupAvailableDays.isEmpty)
-                      Text(S.pickupNoDays)
-                    else
-                      Wrap(
-                        spacing: AppSpacing.xs,
-                        children: [
-                          for (final availableDay in state.pickupAvailableDays)
-                            ChoiceChip(
-                              label: Text(
-                                MaterialLocalizations.of(context)
-                                    .formatShortDate(availableDay),
-                              ),
-                              selected: DateUtils.isSameDay(day, availableDay),
-                              onSelected: (_) async {
-                                setState(() => day = availableDay);
-                                await cubit.loadPickupSlots(availableDay);
-                              },
-                            ),
-                        ],
-                      ),
-                    if (state.pickupSlotsLoading)
-                      const LinearProgressIndicator()
-                    else if (state.pickupSlots.isEmpty &&
-                        state.pickupAvailableDays.isNotEmpty)
-                      Text(S.pickupNoSlots)
-                    else
-                      Wrap(
-                        spacing: AppSpacing.xs,
-                        children: [
-                          for (final slot in state.pickupSlots)
-                            ChoiceChip(
-                              label: Text(
-                                TimeOfDay.fromDateTime(slot).format(context),
-                              ),
-                              selected:
-                                  state.scheduledPickup?.isAtSameMomentAs(
-                                    slot,
-                                  ) ??
-                                  false,
-                              onSelected: (_) => cubit.setScheduledPickup(slot),
-                            ),
-                        ],
-                      ),
-                    if (state.pickupAvailableDays.isNotEmpty &&
-                        state.pickupSlots.isEmpty)
-                      CustomTextButton(
-                        onPressed: () => cubit.loadPickupSlots(day),
-                        child: Text(S.retry),
-                      ),
-                  ],
                 ],
               ),
-            ),
-          );
-        },
+              if (showSlots) ...[
+                if (state.pickupDaysLoading)
+                  const LinearProgressIndicator()
+                else if (state.pickupAvailableDays.isEmpty)
+                  Text(S.pickupNoDays)
+                else
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    children: [
+                      for (final availableDay in state.pickupAvailableDays)
+                        ChoiceChip(
+                          label: Text(
+                            MaterialLocalizations.of(context)
+                                .formatShortDate(availableDay),
+                          ),
+                          selected: DateUtils.isSameDay(day, availableDay),
+                          onSelected: (_) async {
+                            setState(() => day = availableDay);
+                            await cubit.loadPickupSlots(availableDay);
+                          },
+                        ),
+                    ],
+                  ),
+                if (state.pickupSlotsLoading)
+                  const LinearProgressIndicator()
+                else if (state.pickupSlots.isEmpty &&
+                    state.pickupAvailableDays.isNotEmpty)
+                  Text(S.pickupNoSlots)
+                else
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    children: [
+                      for (final slot in state.pickupSlots)
+                        ChoiceChip(
+                          label: Text(
+                            TimeOfDay.fromDateTime(slot).format(context),
+                          ),
+                          selected:
+                              state.scheduledPickup?.isAtSameMomentAs(slot) ??
+                              false,
+                          onSelected: (_) => cubit.setScheduledPickup(slot),
+                        ),
+                    ],
+                  ),
+                if (state.pickupAvailableDays.isNotEmpty &&
+                    state.pickupSlots.isEmpty)
+                  CustomTextButton(
+                    onPressed: () => cubit.loadPickupSlots(day),
+                    child: Text(S.retry),
+                  ),
+              ],
+            ],
+          ),
+        ),
       );
+    },
+  );
 }
 
 class _OrderSummary extends StatelessWidget {
@@ -596,4 +600,66 @@ class _OrderSummary extends StatelessWidget {
       },
     );
   }
+}
+
+class _PickupTimingOption extends StatelessWidget {
+  const _PickupTimingOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    label: label,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: MotionTokens.stateChange,
+        constraints: const BoxConstraints(minHeight: AppSizes.px40),
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? AppColor.primaryColor : AppColor.lightGreyColor,
+          borderRadius: BorderRadius.circular(AppRadius.r8),
+          border: Border.all(
+            color: selected ? AppColor.primaryColor : AppColor.borderColor,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (selected) ...[
+              Icon(
+                AppIcons.checkmark,
+                size: AppSizes.px14,
+                color: AppColor.whiteColor,
+              ),
+              SizedBox(width: AppSpacing.xs),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppFonts.semiBold12(context).copyWith(
+                  color: selected ? AppColor.whiteColor : AppColor.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

@@ -603,6 +603,138 @@ function normalizeBaseUrl(raw: string): string {
   return `${trimmed}/v1`;
 }
 
+/** Stable server-owned key for the final customer message. */
+function normalizeLearnedQuestion(text: string): string {
+  return text.normalize("NFKC").toLowerCase()
+    .replace(/[\u064b-\u065f\u0670\u0640]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+const SHARED_ANSWER_POLICY_VERSION = "v2";
+
+function sharedQuestionKey(text: string): string {
+  return `${SHARED_ANSWER_POLICY_VERSION}:${normalizeLearnedQuestion(text)}`;
+}
+
+function containsContactOrNumericIdentifier(text: string): boolean {
+  const asciiDigits = text.replace(/[٠-٩۰-۹]/g, (digit) => {
+    const arabic = "٠١٢٣٤٥٦٧٨٩";
+    const persian = "۰۱۲۳۴۵۶۷۸۹";
+    const index = arabic.indexOf(digit);
+    return String(index >= 0 ? index : persian.indexOf(digit));
+  });
+  const digitsOnly = asciiDigits.replace(/\D/g, "");
+  return /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(text) ||
+    /(?:https?:\/\/|www\.)/i.test(text) ||
+    digitsOnly.length > 0 ||
+    /(?:^|\s)\+?\d[\d\s().-]{5,}\d(?:\s|$)/.test(asciiDigits) ||
+    /(?:^|\s)(?:ord|order|receipt|invoice|tracking|transaction)[-_:# ]?[a-z0-9-]{3,}\b/i
+      .test(text);
+}
+
+/**
+ * Shared answers are limited to stable, general questions. The client may
+ * opt out of learning, but it cannot opt a personal or changing question in.
+ */
+function isSafeSharedQuestion(text: string): boolean {
+  const normalized = normalizeLearnedQuestion(text);
+  if (normalized.length < 8 || normalized.length > 128) return false;
+  if (containsContactOrNumericIdentifier(text)) return false;
+  if (/^(?:shop data|customer data|cart|orders?|menu|retrieved context)\b/i.test(text)) {
+    return false;
+  }
+  const personalOrDynamic =
+    /(?:^| )(?:i|me|my|mine|we|our|you|your|customer|account|order|orders|cart|basket|address|phone|email|coupon|discount|price|prices|cost|how much|when|what time|stock|available|availability|hours|opening|closing|open|closed|today|now|current|currently|weather|forecast|delivery|track|tracking|do you have|do you sell|ingredient|ingredients|contains|allergen|allergy|health|medical|pregnant|pregnancy|diabetes|medicine|child|children|انا|اني|عندي|لي|لدي|طلبي|طلباتي|اوردر|اوردرات|سله|حساب|عنوان|هاتف|جوال|رقم|كوبون|خصم|سعر|اسعار|بكام|بكم|تكلف|مواعيد|يفتح|تفتح|تقفل|تسكر|دوام|متى|كم|متوفر|يتوفر|متاح|المتاح|مكونات|يحتوي|فيه|فيها|مكسرات|جلوتين|طقس|جو|اليوم|الان|حاليا|توصيل|شحن|حامل|حمل|طفل|اطفال|سكري|دواء|مرض|حساسيه|صحه)(?: |$)/u;
+  if (personalOrDynamic.test(normalized)) return false;
+
+  // Shared learning is restricted to public cafe/coffee education. This
+  // keeps account names and store-specific claims outside the cache without
+  // trusting a client label to describe the context.
+  const topic =
+    "(?:espresso|latte|cappuccino|americano|macchiato|mocha|arabica|robusta|caffeine|decaf|cold brew|roast|grind|barista|coffee|قهوه|قهوة|اسبريسو|إسبريسو|لاتيه|كابتشينو|امريكانو|أمريكانو|موكا|كافيين|تحميص|طحن|باريستا)";
+  const educationalQuestion = new RegExp(
+    `^(?:what is (?:a |an |the )?${topic}|what does ${topic} mean|why is ${topic} [\\p{L} ]{2,40}|why does ${topic} [\\p{L} ]{2,40}|how does ${topic} work|explain ${topic}|يعني ايه ${topic}|ما هو ${topic}|ما هي ${topic}|ايه هو ${topic}|ايه هي ${topic})$`,
+    "u",
+  );
+  return educationalQuestion.test(normalized);
+}
+
+function isSafeSharedAnswer(text: string): boolean {
+  const normalized = normalizeLearnedQuestion(text);
+  if (normalized.length < 4 || normalized.length > 1200) return false;
+  if (containsContactOrNumericIdentifier(text)) return false;
+
+  // Layered checks cover personal wording, dynamic shop facts, labeled names,
+  // address shapes, and spelled-out prices. No single expression is treated
+  // as a complete PII detector.
+  const personalOrDynamic =
+    /(?:^| )(?:i|me|my|mine|we|our|you|your|customer|account|order|orders|cart|basket|price|prices|cost|coupon|discount|stock|available|availability|opening|closing|hours|today|now|current|currently|weather|forecast|delivery|tracking|طلبي|طلباتي|سله|حساب|عنوان|هاتف|جوال|رقم|سعر|اسعار|خصم|متوفر|متاح|مواعيد|تفتح|تقفل|اليوم|الان|طقس|جو|توصيل|شحن)(?: |$)/u;
+  if (personalOrDynamic.test(normalized)) return false;
+
+  const nameOrAddressLabels =
+    /(?:\b(?:name|customer|account holder|contact|address|street|road|avenue|apartment|building)\s*(?:is|:|#)?\s+[\p{L}][\p{L}'’-]{1,}|\b(?:dear|hello)\s+[\p{L}][\p{L}'’-]{1,}|(?:اسمي|اسم العميل|اسمها|اسمه|عنوان|شارع|حي|مبنى|شقه)\s*[:：]?\s*[\p{L}\p{M}]+)/iu;
+  if (nameOrAddressLabels.test(text)) return false;
+
+  const addressTerms =
+    /\b(?:street|st\.?|road|rd\.?|avenue|ave\.?|lane|drive|apartment|apt\.?|building|postal|zip code|district|neighborhood)\b|(?:شارع|حي|مبنى|شقه|منطقه)/iu;
+  if (addressTerms.test(text)) return false;
+
+  const dynamicClaim =
+    /(?:\b(?:costs?|priced|currently|today|in stock|available now|opens? at|closes? at)\b|(?:سعره|سعرها|السعر|متوفر الان|موجود الان|يفتح الساعه|يقفل الساعه|ريال|ر.س|sar)\b)/iu;
+  if (dynamicClaim.test(text)) return false;
+
+  const spelledOutAmount =
+    /(?:\b(?:one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty)\s+(?:riyals?|sar|dollars?|pounds?)\b|\b(?:واحد|اثنين|ثلاثه|اربعه|خمسه|سته|سبعه|ثمانيه|تسعه|عشره|عشرين|ثلاثين)\s*(?:ريال|ريالات|جنيه|دولار)\b)/iu;
+  if (spelledOutAmount.test(text)) return false;
+
+  // A sentence beginning with an arbitrary English personal name is rejected;
+  // known coffee terms remain valid first words in general definitions.
+  const knownPublicTerms = new Set([
+    "Espresso",
+    "Latte",
+    "Cappuccino",
+    "Americano",
+    "Macchiato",
+    "Mocha",
+    "Arabica",
+    "Robusta",
+    "Coffee",
+    "Caffeine",
+    "Decaf",
+    "Cold",
+    "Roasting",
+    "Grinding",
+    "A",
+    "An",
+    "The",
+    "This",
+    "That",
+    "It",
+    "They",
+    "There",
+    "One",
+    "Two",
+    "Milk",
+    "Water",
+    "Bitter",
+    "Sweet",
+    "Strong",
+  ]);
+  const capitalizedWords = text.match(/\b[A-Z][a-z]{2,}\b/gu) ?? [];
+  for (const word of capitalizedWords) {
+    if (!knownPublicTerms.has(word)) return false;
+  }
+  return true;
+}
+
+function hasCustomerOrChangingContext(messages: Message[]): boolean {
+  // Client history and every context block are caller-controlled. A single
+  // isolated question is the only shape eligible for shared recall or writes.
+  return messages.length !== 1 || messages[0]?.role !== "user";
+}
+
 function envOrEmpty(
   env: (name: string) => string | undefined,
   name: string,
@@ -1623,6 +1755,7 @@ export type RecalledAnswer = {
 /** Looks a question up in the learned answers. Null when there is none. */
 export type RecallCall = (
   questionKey: string,
+  exactOnly?: boolean,
 ) => Promise<RecalledAnswer | null>;
 
 /** Stores an answer so the next customer gets it without a model call. */
@@ -1900,7 +2033,7 @@ function defaultDeps(): AssistantDeps {
     },
     searchWeb: (messages, selectedProvider) =>
       searchGeminiWeb((name) => Deno.env.get(name), messages, selectedProvider),
-    recall: async (questionKey) => {
+    recall: async (questionKey, exactOnly = false) => {
       const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
       if (!supabaseUrl || !serviceKey) return null;
@@ -1909,6 +2042,7 @@ function defaultDeps(): AssistantDeps {
       });
       const { data, error } = await supabase.rpc("recall_learned_answer", {
         p_question_key: questionKey,
+        p_min_similarity: exactOnly ? 1.0 : 0.6,
         // Migration 230 left the older two-argument overload in place. This
         // explicit third argument makes PostgREST select the customer-aware
         // signature unambiguously; memory hits here are shared-only.
@@ -2701,28 +2835,33 @@ async function handleRequestInternal(
   // The memory comes before the limiter. A question the assistant already
   // knows costs the provider nothing, so it must not spend the customer's
   // hourly allowance either.
-  const rawQuestionKey = !adminChat && typeof body?.questionKey === "string"
-    ? body.questionKey.trim()
-    : "";
-  // مفتاح ذاكرة صالح فقط بطول معقول وبلا أسطر/تحكم: المفاجيح الطويلة
-  // أو العشوائية تلوث الذاكرة المشتركة وتصادماتها بلا فائدة تعلم.
-  const questionKey = rawQuestionKey.length >= 8 &&
-      rawQuestionKey.length <= 128 &&
-      !/[\u0000-\u001f\u007f]/.test(rawQuestionKey)
-    ? rawQuestionKey
+  const lastUserText = [...clientMessages].reverse().find((message) =>
+    message.role === "user"
+  )?.content ?? "";
+  // A shared key is always derived from the final user turn on the server.
+  // `body.questionKey` is intentionally ignored: accepting a caller-selected
+  // key lets one question poison the answer used for another.
+  const safeSharedQuestion = !adminChat && body?.personal !== true &&
+    body?.webSearch !== true && isSafeSharedQuestion(lastUserText) &&
+    !hasCustomerOrChangingContext(clientMessages);
+  const questionKey = safeSharedQuestion
+    ? sharedQuestionKey(lastUserText)
     : "";
   // Whose answer this is. A reply written with one customer's memories in the
   // prompt is theirs alone: it must not be read out of the shared cache, and it
   // must not join it. The app already says this, and the function does not take
   // a client's word for a rule about other people's data.
   const personal = adminChat || body?.personal === true;
-  const mayLearn = !adminChat && body?.learn !== false && !personal;
+  const mayLearn = safeSharedQuestion && body?.learn !== false && !personal;
   if (questionKey && body?.learn !== false && !personal) {
     // The memory is an optimisation, never a dependency: if it is down the
     // assistant still answers.
     let remembered: RecalledAnswer | null = null;
     try {
-      remembered = await deps.recall(questionKey);
+      // v2 is a new privacy policy. Exact-only lookup prevents the database's
+      // legacy fuzzy search from returning an answer learned with the prior
+      // client-trusted context rules.
+      remembered = await deps.recall(questionKey, true);
     } catch (error) {
       deps.log({
         event: "assistant_memory_unavailable",
@@ -2730,7 +2869,7 @@ async function handleRequestInternal(
         status: 500,
       });
     }
-    if (remembered) {
+    if (remembered && isSafeSharedAnswer(remembered.answer)) {
       deps.log({
         event: "assistant_memory_hit",
         category: "memory",
@@ -3561,7 +3700,7 @@ async function handleRequestInternal(
       // The answer is remembered so the next customer who asks the same
       // question gets it without a model call. A question about the
       // customer's own order is never learned: its answer goes stale.
-      if (mayLearn && questionKey) {
+      if (mayLearn && questionKey && isSafeSharedAnswer(answerText)) {
         const lastUser = [...clientMessages].reverse().find((m) =>
           m.role === "user"
         );

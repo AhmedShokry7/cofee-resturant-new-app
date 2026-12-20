@@ -38,7 +38,6 @@ class _UnavailableLlmClient implements LlmClient {
     required String system,
     required List<Map<String, String>> history,
     required String query,
-    String questionKey = '',
     bool learn = true,
     bool personal = false,
     bool webSearch = false,

@@ -5,6 +5,8 @@ import '../../../../core/services/supabase_service.dart';
 abstract interface class HrAttendanceRepository {
   Future<List<Map<String, dynamic>>> loadBranches();
 
+  Future<List<Map<String, dynamic>>> loadAttendanceStaff();
+
   Future<List<Map<String, dynamic>>> loadAttendance({
     required DateTime from,
     required DateTime to,
@@ -17,6 +19,15 @@ abstract interface class HrAttendanceRepository {
     required String correctionId,
     required bool approve,
     required String note,
+  });
+
+  Future<void> requestAttendanceRecord({
+    required String staffId,
+    required String branchId,
+    required DateTime date,
+    required String clockIn,
+    String? clockOut,
+    required String reason,
   });
 }
 
@@ -31,6 +42,13 @@ class SupabaseHrAttendanceRepository implements HrAttendanceRepository {
     final result = await client.rpc('admin_hr_reference');
     final map = result is Map ? Map<String, dynamic>.from(result) : null;
     return _rows(map?['branches']);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> loadAttendanceStaff() async {
+    final result = await client.rpc('admin_hr_attendance_staff');
+    final map = result is Map ? Map<String, dynamic>.from(result) : null;
+    return _rows(map?['employees']);
   }
 
   @override
@@ -71,6 +89,28 @@ class SupabaseHrAttendanceRepository implements HrAttendanceRepository {
         'p_correction_id': correctionId,
         'p_approve': approve,
         'p_note': note.trim().isEmpty ? null : note.trim(),
+      },
+    );
+  }
+
+  @override
+  Future<void> requestAttendanceRecord({
+    required String staffId,
+    required String branchId,
+    required DateTime date,
+    required String clockIn,
+    String? clockOut,
+    required String reason,
+  }) async {
+    await client.rpc(
+      'admin_hr_request_attendance_record',
+      params: {
+        'p_staff_id': staffId,
+        'p_branch_id': branchId,
+        'p_attendance_date': _date(date),
+        'p_clock_in': clockIn,
+        'p_clock_out': clockOut,
+        'p_reason': reason.trim(),
       },
     );
   }

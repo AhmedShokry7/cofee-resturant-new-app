@@ -41,6 +41,9 @@ void main() {
     averageRating: 4.5,
     reviewCount: 12,
     allergens: const <String>['milk', 'nuts'],
+    isCatalogActive: true,
+    isAvailableAtBranch: false,
+    branchUnavailableReason: 'temporarily paused',
   );
 
   group('snapshot round trip', () {
@@ -73,7 +76,10 @@ void main() {
         original.appliedDiscountPercentage,
       );
       expect(restored.imageUrls, original.imageUrls);
-      expect(restored.isPrimaryImageAvailable, original.isPrimaryImageAvailable);
+      expect(
+        restored.isPrimaryImageAvailable,
+        original.isPrimaryImageAvailable,
+      );
       expect(restored.primaryImageUrl, original.primaryImageUrl);
       expect(restored.imageFit, original.imageFit);
       expect(restored.imageAlignment, original.imageAlignment);
@@ -81,6 +87,12 @@ void main() {
       expect(restored.averageRating, original.averageRating);
       expect(restored.reviewCount, original.reviewCount);
       expect(restored.allergens, original.allergens);
+      expect(restored.isCatalogActive, original.isCatalogActive);
+      expect(restored.isAvailableAtBranch, original.isAvailableAtBranch);
+      expect(
+        restored.branchUnavailableReason,
+        original.branchUnavailableReason,
+      );
     });
 
     test('keeps image urls that contain commas intact', () {
@@ -123,6 +135,38 @@ void main() {
     test('rejects a snapshot whose price is not a number', () {
       final map = fullProduct().toSnapshot()..['price'] = 'abc';
       expect(() => ProductModel.fromSnapshot(map), throwsFormatException);
+    });
+  });
+
+  group('catalogue and branch availability', () {
+    test('reads inactive and archived product state from database rows', () {
+      final inactive = ProductModel.fromJson({
+        'id': 'inactive',
+        'base_price': 10,
+        'is_active': false,
+      });
+      final archived = ProductModel.fromJson({
+        'id': 'archived',
+        'base_price': 10,
+        'is_active': true,
+        'archived_at': '2026-12-01T00:00:00Z',
+      });
+      final archivedWithoutActiveField = ProductModel.fromJson({
+        'id': 'archived-without-active',
+        'base_price': 10,
+        'archived_at': '2026-12-01T00:00:00Z',
+      });
+
+      expect(inactive.isCatalogActive, isFalse);
+      expect(archived.isCatalogActive, isFalse);
+      expect(archivedWithoutActiveField.isCatalogActive, isFalse);
+    });
+
+    test('copying branch state preserves the availability reason', () {
+      final copied = fullProduct().copyWith(price: 18);
+
+      expect(copied.isAvailableAtBranch, isFalse);
+      expect(copied.branchUnavailableReason, 'temporarily paused');
     });
   });
 

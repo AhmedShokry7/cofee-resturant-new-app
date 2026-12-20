@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/features/assistant/data/model/chat_message.dart';
+import 'package:new_coffee/features/assistant/data/assistant_storage_scope.dart';
 
 /// One conversation the customer had with the assistant, kept on this device.
 ///
@@ -82,18 +83,26 @@ class AssistantConversation {
 ///
 /// It lives in SharedPreferences because that is the only place it can live
 /// today. The server has no table of conversations to list and no function that
-/// returns one — the migration that would add them is written but was never
-/// applied — so a history read over the network would come back empty for
-/// everyone, signed in or not. The device copy is real, works for a guest, and
-/// leaves with the app.
+/// returns one, so a history read over the network would come back empty for
+/// everyone, signed in or not. Each signed-in account and the guest use a
+/// separate device namespace.
 ///
 /// It is not shared with another customer and it is not a brain: the prompt
 /// history is built from the conversation open on screen, never from this list.
 class AssistantConversations {
   AssistantConversations([List<AssistantConversation>? items])
+    : this._(items, const AssistantStorageScope.guest());
+
+  AssistantConversations.scoped(
+    AssistantStorageScope scope, [
+    List<AssistantConversation>? items,
+  ]) : this._(items, scope);
+
+  AssistantConversations._(List<AssistantConversation>? items, this.scope)
     : _items = items ?? [];
 
   static const _storageKey = 'assistant_conversations_v1';
+  final AssistantStorageScope scope;
 
   /// Thirty chats is months of ordinary use. The list is an aid, not an archive:
   /// past that a row is noise, and all of them are read on every open.
@@ -115,27 +124,32 @@ class AssistantConversations {
     return null;
   }
 
-  static Future<AssistantConversations> load() async {
+  static Future<AssistantConversations> load({
+    AssistantStorageScope scope = const AssistantStorageScope.guest(),
+  }) async {
     try {
-      final raw = await SharedPref.getValue(key: _storageKey);
-      if (raw == null || raw.isEmpty) return AssistantConversations();
+      final raw = await SharedPref.getValue(key: scope.keyFor(_storageKey));
+      if (raw == null || raw.isEmpty) {
+        return AssistantConversations.scoped(scope);
+      }
       final decoded = jsonDecode(raw);
-      if (decoded is! List) return AssistantConversations();
-      return AssistantConversations(
+      if (decoded is! List) return AssistantConversations.scoped(scope);
+      return AssistantConversations.scoped(
+        scope,
         decoded
             .map(AssistantConversation.fromJson)
             .whereType<AssistantConversation>()
             .toList(),
       );
     } catch (_) {
-      return AssistantConversations();
+      return AssistantConversations.scoped(scope);
     }
   }
 
   Future<void> _persist() async {
     try {
       await SharedPref.setValue(
-        key: _storageKey,
+        key: scope.keyFor(_storageKey),
         value: jsonEncode(_items.map((item) => item.toJson()).toList()),
       );
     } catch (_) {

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:new_coffee/core/services/shared_pref.dart';
+import 'package:new_coffee/features/assistant/data/assistant_storage_scope.dart';
 
 /// Message channel today, ready for voice tomorrow.
 enum MessageChannel { text, voice }
@@ -62,9 +63,19 @@ class LoggedMessage {
 /// id / role / text / timestamp / channel / detected intent+topic, ready
 /// to upload as future training/reference material.
 class ConversationLog {
-  ConversationLog([List<LoggedMessage>? messages]) : _messages = messages ?? [];
+  ConversationLog([List<LoggedMessage>? messages])
+    : this._(messages, const AssistantStorageScope.guest());
+
+  ConversationLog.scoped(
+    AssistantStorageScope scope, [
+    List<LoggedMessage>? messages,
+  ]) : this._(messages, scope);
+
+  ConversationLog._(List<LoggedMessage>? messages, this.scope)
+    : _messages = messages ?? [];
 
   static const _storageKey = 'assistant_conversation_log_v1';
+  final AssistantStorageScope scope;
   static const _maxMessages = 200;
 
   final List<LoggedMessage> _messages;
@@ -75,26 +86,28 @@ class ConversationLog {
   List<LoggedMessage> get userMessages =>
       _messages.where((m) => m.role == 'user').toList();
 
-  static Future<ConversationLog> load() async {
+  static Future<ConversationLog> load({
+    AssistantStorageScope scope = const AssistantStorageScope.guest(),
+  }) async {
     try {
-      final raw = await SharedPref.getValue(key: _storageKey);
-      if (raw == null || raw.isEmpty) return ConversationLog();
+      final raw = await SharedPref.getValue(key: scope.keyFor(_storageKey));
+      if (raw == null || raw.isEmpty) return ConversationLog.scoped(scope);
       final decoded = jsonDecode(raw);
-      if (decoded is! List) return ConversationLog();
+      if (decoded is! List) return ConversationLog.scoped(scope);
       final messages = decoded
           .map(LoggedMessage.fromJson)
           .whereType<LoggedMessage>()
           .toList();
-      return ConversationLog(messages);
+      return ConversationLog.scoped(scope, messages);
     } catch (_) {
-      return ConversationLog();
+      return ConversationLog.scoped(scope);
     }
   }
 
   Future<void> _persist() async {
     try {
       await SharedPref.setValue(
-        key: _storageKey,
+        key: scope.keyFor(_storageKey),
         value: jsonEncode(_messages.map((m) => m.toJson()).toList()),
       );
     } catch (_) {

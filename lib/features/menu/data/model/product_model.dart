@@ -44,6 +44,9 @@ class ProductModel {
     this.averageRating = 0,
     this.reviewCount = 0,
     this.allergens = const [],
+    this.isCatalogActive = true,
+    this.isAvailableAtBranch,
+    this.branchUnavailableReason,
     this.presentationOnly = false,
   }) : _legacyName = name ?? '',
        _legacyCategory = category ?? '',
@@ -147,6 +150,15 @@ class ProductModel {
   final double averageRating;
   final int reviewCount;
   final List<String> allergens;
+
+  /// Whether the catalogue row is active. Physical stock is tracked separately.
+  final bool isCatalogActive;
+
+  /// Branch ordering state from branch pricing, or null when not known.
+  final bool? isAvailableAtBranch;
+
+  /// Optional branch reason supplied by catalog data.
+  final String? branchUnavailableReason;
 
   /// Presentation-only Home cache row. It carries no authoritative price or
   /// availability and must never enter commerce actions.
@@ -282,13 +294,16 @@ class ProductModel {
       allergens: (json['allergens'] as List? ?? const [])
           .map((e) => e.toString())
           .toList(growable: false),
+      isCatalogActive:
+          (json['is_active'] == null || Db.asBool(json['is_active'])) &&
+          json['archived_at'] == null,
     );
   }
 
   /// Version of the on-device snapshot written by [toSnapshot]. Bump it when a
   /// field changes meaning; [fromSnapshot] rejects any other version so an
   /// old cache entry is dropped instead of being read with the wrong shape.
-  static const int snapshotSchemaVersion = 1;
+  static const int snapshotSchemaVersion = 2;
 
   /// Lossless map of every field, for the on-device product cache.
   ///
@@ -332,6 +347,9 @@ class ProductModel {
     'average_rating': averageRating,
     'review_count': reviewCount,
     'allergens': allergens,
+    'is_catalog_active': isCatalogActive,
+    'is_available_at_branch': isAvailableAtBranch,
+    'branch_unavailable_reason': branchUnavailableReason,
     'presentation_only': presentationOnly,
   };
 
@@ -398,6 +416,9 @@ class ProductModel {
       averageRating: (json['average_rating'] as num?)?.toDouble() ?? 0,
       reviewCount: (json['review_count'] as num?)?.toInt() ?? 0,
       allergens: Db.asStringList(json['allergens']),
+      isCatalogActive: json['is_catalog_active'] as bool? ?? true,
+      isAvailableAtBranch: json['is_available_at_branch'] as bool?,
+      branchUnavailableReason: json['branch_unavailable_reason'] as String?,
       presentationOnly: json['presentation_only'] as bool? ?? false,
     );
   }
@@ -463,6 +484,10 @@ class ProductModel {
     double? averageRating,
     int? reviewCount,
     List<String>? allergens,
+    bool? isCatalogActive,
+    bool? isAvailableAtBranch,
+    String? branchUnavailableReason,
+    bool clearBranchUnavailableReason = false,
     AppCopy? nameCopy,
     bool? presentationOnly,
   }) => ProductModel(
@@ -503,6 +528,11 @@ class ProductModel {
     averageRating: averageRating ?? this.averageRating,
     reviewCount: reviewCount ?? this.reviewCount,
     allergens: allergens ?? this.allergens,
+    isCatalogActive: isCatalogActive ?? this.isCatalogActive,
+    isAvailableAtBranch: isAvailableAtBranch ?? this.isAvailableAtBranch,
+    branchUnavailableReason: clearBranchUnavailableReason
+        ? null
+        : branchUnavailableReason ?? this.branchUnavailableReason,
     presentationOnly: presentationOnly ?? this.presentationOnly,
   );
 

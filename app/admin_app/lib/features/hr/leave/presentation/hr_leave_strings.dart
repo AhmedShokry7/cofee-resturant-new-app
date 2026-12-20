@@ -16,6 +16,8 @@ abstract final class HrLeaveStrings {
   static String get cancelled => _ar ? 'ملغاة' : 'Cancelled';
   static String get noRequests =>
       _ar ? 'لا توجد طلبات إجازة' : 'No leave requests';
+  static String get noTypes =>
+      _ar ? 'لا توجد أنواع إجازات بعد' : 'No leave types have been added yet';
   static String get employee => _ar ? 'الموظف' : 'Employee';
   static String get period => _ar ? 'الفترة' : 'Period';
   static String get days => _ar ? 'الأيام' : 'Days';

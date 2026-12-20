@@ -1,8 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/image_compression/flutter_image_compress_adapter.dart';
+import 'package:new_coffee/core/image_compression/image_compression_policy.dart';
+import 'package:new_coffee/core/image_compression/image_compression_service.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -27,10 +33,15 @@ class CustomerBundleEditorPage extends StatefulWidget {
 }
 
 class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
-  final _name = TextEditingController();
-  final _desc = TextEditingController();
+  final _nameAr = TextEditingController();
+  final _nameEn = TextEditingController();
+  final _descriptionAr = TextEditingController();
+  final _descriptionEn = TextEditingController();
   final List<CustomerBundleItem> _items = <CustomerBundleItem>[];
   bool _saving = false;
+  bool _pickingImage = false;
+  bool _removeBundleImage = false;
+  Uint8List? _pickedImageBytes;
   bool _loading = true;
   List<Map<String, dynamic>> _products = const [];
   String? _error;
@@ -46,8 +57,17 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
     final args = ModalRoute.of(context)?.settings.arguments;
     if (args is CustomerBundle) {
       _editing = args;
-      _name.text = args.name;
-      _desc.text = args.description ?? '';
+      final hasLocalizedNames = args.nameAr != null || args.nameEn != null;
+      final hasLocalizedDescriptions =
+          args.descriptionAr != null || args.descriptionEn != null;
+      _nameAr.text = args.nameAr ?? (hasLocalizedNames ? '' : args.name);
+      _nameEn.text = args.nameEn ?? (hasLocalizedNames ? '' : args.name);
+      _descriptionAr.text =
+          args.descriptionAr ??
+          (hasLocalizedDescriptions ? '' : args.description ?? '');
+      _descriptionEn.text =
+          args.descriptionEn ??
+          (hasLocalizedDescriptions ? '' : args.description ?? '');
       _items.addAll(args.items);
     }
     _loadProducts();
@@ -77,8 +97,10 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
 
   @override
   void dispose() {
-    _name.dispose();
-    _desc.dispose();
+    _nameAr.dispose();
+    _nameEn.dispose();
+    _descriptionAr.dispose();
+    _descriptionEn.dispose();
     super.dispose();
   }
 
@@ -270,6 +292,177 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
     );
   }
 
+  Future<void> _pickBundleImage() async {
+    if (_pickingImage || _saving) return;
+    setState(() => _pickingImage = true);
+    try {
+      final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (file == null) return;
+      final image = await defaultImageCompressionService.compress(
+        await file.readAsBytes(),
+        ImageCompressionPolicies.product.copyWith(
+          maxLongEdge: 1280,
+          targetBytes: 350 * 1024,
+        ),
+      );
+      if (!mounted) return;
+      if (!image.format.isBucketApproved) {
+        _showImageMessage(S.photoFormatUnsupported);
+        return;
+      }
+      setState(() {
+        _pickedImageBytes = image.bytes;
+        _removeBundleImage = false;
+      });
+    } on ImageCompressionException catch (error) {
+      if (mounted) {
+        final message = switch (error.failure) {
+          ImageCompressionFailure.unsupportedFormat ||
+          ImageCompressionFailure.corrupt ||
+          ImageCompressionFailure.empty => S.photoFormatUnsupported,
+          _ => S.photoUploadFailed,
+        };
+        _showImageMessage(message);
+      }
+    } catch (_) {
+      if (mounted) _showImageMessage(S.imagePickerFailed);
+    } finally {
+      if (mounted) setState(() => _pickingImage = false);
+    }
+  }
+
+  void _removePickedBundleImage() {
+    setState(() {
+      _pickedImageBytes = null;
+      _removeBundleImage = _editing?.imagePath != null;
+    });
+  }
+
+  void _showImageMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _bundleImagePreview() {
+    final bytes = _pickedImageBytes;
+    if (bytes != null) {
+      return Image.memory(bytes, fit: BoxFit.contain);
+    }
+    final url = _editing?.imageUrl;
+    if (!_removeBundleImage && url != null && url.isNotEmpty) {
+      return DbImage(
+        image: url,
+        fit: BoxFit.contain,
+        width: AppSizes.px78,
+        height: AppSizes.px78,
+        borderRadius: BorderRadius.circular(AppSizes.px12),
+      );
+    }
+    return Container(
+      color: AppColor.surfaceColor,
+      alignment: Alignment.center,
+      child: Icon(AppIcons.imageMissing, color: AppColor.greyColor),
+    );
+  }
+
+  Widget _bundleImageSection() {
+    final hasSelectedImage = _pickedImageBytes != null;
+    final hasSavedImage = _editing?.imagePath != null && !_removeBundleImage;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              AppIcons.image,
+              size: AppIconSize.md,
+              color: AppColor.primaryColor,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Text(
+              S.bundleImageOptional,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Card(
+          color: AppColor.primarySoft,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.r12),
+                  child: Semantics(
+                    image: true,
+                    label: S.bundleImageOptional,
+                    child: ExcludeSemantics(
+                      child: SizedBox.square(
+                        dimension: AppSizes.px78,
+                        child: _bundleImagePreview(),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        S.bundleImageHint,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: AppColor.textSecondary),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xxs,
+                        children: [
+                          CustomTextButton.icon(
+                            onPressed: _pickingImage || _saving
+                                ? null
+                                : _pickBundleImage,
+                            icon: _pickingImage
+                                ? const SizedBox(
+                                    width: AppIconSize.md,
+                                    height: AppIconSize.md,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(AppIcons.add),
+                            label: Text(
+                              hasSelectedImage || hasSavedImage
+                                  ? S.bundleChangeImage
+                                  : S.bundleChooseImage,
+                            ),
+                          ),
+                          if (hasSelectedImage || hasSavedImage)
+                            CustomIconButton(
+                              onPressed: _saving
+                                  ? null
+                                  : _removePickedBundleImage,
+                              icon: const Icon(AppIcons.delete),
+                              tooltip: S.bundleRemoveImage,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _productThumbnail(String? imageUrl) {
     final url = imageUrl?.trim() ?? '';
     return ClipRRect(
@@ -319,7 +512,6 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
   }
 
   Future<void> _submit() async {
-    final name = _name.text.trim();
     if (_items.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -332,24 +524,32 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
       );
       return;
     }
-    if (name.isEmpty) return;
     setState(() => _saving = true);
     final repo = CustomerBundleRepository();
     try {
       if (_editing == null) {
         await repo.createBundle(
-          name: name,
-          description: _desc.text.trim().isEmpty ? null : _desc.text.trim(),
+          nameAr: _nameAr.text,
+          nameEn: _nameEn.text,
+          descriptionAr: _descriptionAr.text,
+          descriptionEn: _descriptionEn.text,
           isFavorite: false,
           items: _items,
+          imageBytes: _pickedImageBytes,
         );
       } else {
         await repo.updateBundle(
           id: _editing!.id,
-          name: name,
-          description: _desc.text.trim().isEmpty ? null : _desc.text.trim(),
+          nameAr: _nameAr.text,
+          nameEn: _nameEn.text,
+          descriptionAr: _descriptionAr.text,
+          descriptionEn: _descriptionEn.text,
           isFavorite: _editing!.isFavorite,
           items: _items,
+          updateLocalizedContent: true,
+          imageBytes: _pickedImageBytes,
+          removeImage: _removeBundleImage,
+          currentImagePath: _editing!.imagePath,
         );
       }
       if (!mounted) return;
@@ -381,16 +581,49 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
 
   @override
   Widget build(BuildContext context) {
+    final bundleTitle = _editing?.localizedName.trim();
+    final title = _editing == null
+        ? S.createBundle
+        : bundleTitle == null || bundleTitle.isEmpty
+        ? S.edit
+        : bundleTitle;
+
     return AuthGuard(
       child: Scaffold(
         appBar: AppBar(
           leading: const AppBackButton(),
           title: DesignText(
-            _editing == null ? S.createBundle : S.edit,
+            title,
             page: 'customer_bundle_editor',
             label: _editing == null ? 'title' : 'editTitle',
           ),
         ),
+        bottomNavigationBar: _loading || _error != null
+            ? null
+            : SafeArea(
+                top: false,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColor.cardSurface,
+                    border: Border(
+                      top: BorderSide(color: AppColor.borderColor),
+                    ),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                  ),
+                  child: CustomBtn(
+                    text: S.save,
+                    onPressed: _submit,
+                    isLoading: _saving,
+                    enabled: !_saving && !_pickingImage && _items.isNotEmpty,
+                    width: double.infinity,
+                  ),
+                ),
+              ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
@@ -421,39 +654,95 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
                 ),
               )
             : ListView(
-                padding: AppLayout.pageBody,
+                padding: AppLayout.pageBody.copyWith(bottom: AppSizes.px96),
                 children: [
                   TextField(
                     spellCheckConfiguration:
                         const SpellCheckConfiguration.disabled(),
-                    controller: _name,
+                    controller: _nameAr,
+                    textDirection: TextDirection.rtl,
                     textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(labelText: S.bundleName),
+                    maxLength: 80,
+                    decoration: InputDecoration(labelText: S.bundleNameArabic),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   TextField(
                     spellCheckConfiguration:
                         const SpellCheckConfiguration.disabled(),
-                    controller: _desc,
-                    decoration: InputDecoration(labelText: S.bundleDescription),
+                    controller: _nameEn,
+                    textDirection: TextDirection.ltr,
+                    textInputAction: TextInputAction.next,
+                    maxLength: 80,
+                    decoration: InputDecoration(labelText: S.bundleNameEnglish),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    spellCheckConfiguration:
+                        const SpellCheckConfiguration.disabled(),
+                    controller: _descriptionAr,
+                    textDirection: TextDirection.rtl,
+                    maxLength: 500,
+                    decoration: InputDecoration(
+                      labelText: S.bundleDescriptionArabic,
+                    ),
+                    maxLines: 2,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    spellCheckConfiguration:
+                        const SpellCheckConfiguration.disabled(),
+                    controller: _descriptionEn,
+                    textDirection: TextDirection.ltr,
+                    maxLength: 500,
+                    decoration: InputDecoration(
+                      labelText: S.bundleDescriptionEnglish,
+                    ),
                     maxLines: 2,
                   ),
                   const SizedBox(height: AppSpacing.lg),
+                  _bundleImageSection(),
+                  const SizedBox(height: AppSpacing.lg),
                   Card(
+                    color: AppColor.primarySoft,
                     child: Padding(
                       padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Column(
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          DesignText(
-                            S.personalBundlesAreSavedLists,
-                            page: 'customer_bundle_editor',
-                            label: 'personalBundlesAreSavedLists',
+                          Container(
+                            width: AppSizes.px40,
+                            height: AppSizes.px40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppColor.cardSurface,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              AppIcons.information,
+                              color: AppColor.primaryColor,
+                              size: AppIconSize.md,
+                            ),
                           ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            S.personalBundleEditorPriceNote,
-                            style: Theme.of(context).textTheme.bodySmall,
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                DesignText(
+                                  S.personalBundlesAreSavedLists,
+                                  page: 'customer_bundle_editor',
+                                  label: 'personalBundlesAreSavedLists',
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                                const SizedBox(height: AppSpacing.xxs),
+                                Text(
+                                  S.personalBundleEditorPriceNote,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: AppColor.textSecondary),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -481,14 +770,40 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
                   ),
                   if (_items.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.lg,
-                      ),
-                      child: Center(
-                        child: DesignText(
-                          S.noBundleItems,
-                          page: 'customer_bundle_editor',
-                          label: 'noBundleItems',
+                      padding: const EdgeInsets.only(top: AppSpacing.xs),
+                      child: Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: AppColor.primarySoft,
+                          borderRadius: BorderRadius.circular(AppRadius.r12),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.lg,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              AppIcons.bundle,
+                              color: AppColor.primaryColor,
+                              size: AppIconSize.xl,
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            DesignText(
+                              S.noBundleItems,
+                              page: 'customer_bundle_editor',
+                              label: 'noBundleItems',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: AppSpacing.xxs),
+                            Text(
+                              S.addAtLeastOneBundleProduct,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: AppColor.textSecondary),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -499,9 +814,7 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
                       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                       child: ListTile(
                         leading: _productThumbnail(it.productImageUrl),
-                        title: Text(
-                          it.productNameAr ?? it.productNameEn ?? it.productId,
-                        ),
+                        title: Text(it.displayName),
                         subtitle: Row(
                           children: [
                             Text('${S.quantity}: ${it.quantity}'),
@@ -539,15 +852,6 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: AppSpacing.xl),
-                  CustomBtn(
-                    text: S.save,
-                    onPressed: _submit,
-                    isLoading: _saving,
-                    enabled: !_saving,
-                    width: double.infinity,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
                 ],
               ),
       ),

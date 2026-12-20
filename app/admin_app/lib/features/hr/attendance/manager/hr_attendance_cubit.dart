@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/error/admin_error_message.dart';
 import '../data/hr_attendance_repository.dart';
@@ -12,10 +13,13 @@ class HrAttendanceState {
     this.to,
     this.branchId,
     this.branches = const [],
+    this.attendanceStaff = const [],
     this.sessions = const [],
     this.corrections = const [],
     this.error,
     this.reviewingCorrectionId,
+    this.requestingAttendance = false,
+    this.attendanceEntryFailure,
     this.hasLoaded = false,
   });
 
@@ -24,10 +28,13 @@ class HrAttendanceState {
   final DateTime? to;
   final String? branchId;
   final List<Map<String, dynamic>> branches;
+  final List<Map<String, dynamic>> attendanceStaff;
   final List<Map<String, dynamic>> sessions;
   final List<Map<String, dynamic>> corrections;
   final String? error;
   final String? reviewingCorrectionId;
+  final bool requestingAttendance;
+  final String? attendanceEntryFailure;
   final bool hasLoaded;
 
   bool get reviewing => reviewingCorrectionId != null;
@@ -39,12 +46,16 @@ class HrAttendanceState {
     String? branchId,
     bool clearBranch = false,
     List<Map<String, dynamic>>? branches,
+    List<Map<String, dynamic>>? attendanceStaff,
     List<Map<String, dynamic>>? sessions,
     List<Map<String, dynamic>>? corrections,
     String? error,
     bool clearError = false,
     String? reviewingCorrectionId,
     bool clearReviewing = false,
+    bool? requestingAttendance,
+    String? attendanceEntryFailure,
+    bool clearAttendanceEntryFailure = false,
     bool? hasLoaded,
   }) => HrAttendanceState(
     status: status ?? this.status,
@@ -52,14 +63,26 @@ class HrAttendanceState {
     to: to ?? this.to,
     branchId: clearBranch ? null : branchId ?? this.branchId,
     branches: branches ?? this.branches,
+    attendanceStaff: attendanceStaff ?? this.attendanceStaff,
     sessions: sessions ?? this.sessions,
     corrections: corrections ?? this.corrections,
     error: clearError ? null : error ?? this.error,
     reviewingCorrectionId: clearReviewing
         ? null
         : reviewingCorrectionId ?? this.reviewingCorrectionId,
+    requestingAttendance: requestingAttendance ?? this.requestingAttendance,
+    attendanceEntryFailure: clearAttendanceEntryFailure
+        ? null
+        : attendanceEntryFailure ?? this.attendanceEntryFailure,
     hasLoaded: hasLoaded ?? this.hasLoaded,
   );
+}
+
+class _AttendanceStaffLoad {
+  const _AttendanceStaffLoad({required this.rows, this.failure});
+
+  final List<Map<String, dynamic>> rows;
+  final String? failure;
 }
 
 class HrAttendanceCubit extends Cubit<HrAttendanceState> {
@@ -104,6 +127,11 @@ class HrAttendanceCubit extends Cubit<HrAttendanceState> {
     );
     try {
       final branchesFuture = _repository.loadBranches();
+      final attendanceStaffFuture = canReview
+          ? _loadAttendanceStaffSafely()
+          : Future.value(
+              const _AttendanceStaffLoad(rows: <Map<String, dynamic>>[]),
+            );
       final sessionsFuture = _repository.loadAttendance(
         from: start,
         to: end,
@@ -117,13 +145,17 @@ class HrAttendanceCubit extends Cubit<HrAttendanceState> {
         sessionsFuture,
         correctionsFuture,
       ]);
+      final attendanceStaff = await attendanceStaffFuture;
       if (!isClosed && request == _request) {
         emit(
           state.copyWith(
             status: HrAttendanceStatus.ready,
             branches: results[0],
+            attendanceStaff: attendanceStaff.rows,
             sessions: results[1],
             corrections: results[2],
+            attendanceEntryFailure: attendanceStaff.failure,
+            clearAttendanceEntryFailure: attendanceStaff.failure == null,
             hasLoaded: true,
             clearError: true,
           ),
@@ -138,6 +170,25 @@ class HrAttendanceCubit extends Cubit<HrAttendanceState> {
           ),
         );
       }
+    }
+  }
+
+  Future<_AttendanceStaffLoad> _loadAttendanceStaffSafely() async {
+    try {
+      return _AttendanceStaffLoad(
+        rows: await _repository.loadAttendanceStaff(),
+      );
+    } catch (error) {
+      final missingRpc =
+          error is PostgrestException &&
+          (error.code == 'PGRST202' ||
+              error.message.toLowerCase().contains(
+                'could not find the function',
+              ));
+      return _AttendanceStaffLoad(
+        rows: const <Map<String, dynamic>>[],
+        failure: missingRpc ? 'database_update_required' : 'staff_load_failed',
+      );
     }
   }
 
@@ -165,6 +216,42 @@ class HrAttendanceCubit extends Cubit<HrAttendanceState> {
       if (!isClosed) {
         emit(
           state.copyWith(clearReviewing: true, error: adminErrorMessage(error)),
+        );
+      }
+      return false;
+    }
+  }
+
+  Future<bool> requestAttendanceRecord({
+    required String staffId,
+    required String branchId,
+    required DateTime date,
+    required String clockIn,
+    String? clockOut,
+    required String reason,
+  }) async {
+    if (isClosed || state.requestingAttendance) return false;
+    emit(state.copyWith(requestingAttendance: true, clearError: true));
+    try {
+      await _repository.requestAttendanceRecord(
+        staffId: staffId,
+        branchId: branchId,
+        date: date,
+        clockIn: clockIn,
+        clockOut: clockOut,
+        reason: reason,
+      );
+      if (isClosed) return true;
+      await load();
+      if (!isClosed) emit(state.copyWith(requestingAttendance: false));
+      return true;
+    } catch (error) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            requestingAttendance: false,
+            error: adminErrorMessage(error),
+          ),
         );
       }
       return false;

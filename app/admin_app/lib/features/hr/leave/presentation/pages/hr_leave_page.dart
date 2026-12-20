@@ -523,7 +523,7 @@ class _LeaveTypesDialog extends StatelessWidget {
         children: [
           Flexible(
             child: types.isEmpty
-                ? Text(HrLeaveStrings.noRequests)
+                ? Text(HrLeaveStrings.noTypes)
                 : ListView.builder(
                     shrinkWrap: true,
                     itemCount: types.length,

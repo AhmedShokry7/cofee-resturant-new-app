@@ -11,6 +11,7 @@ import '../../../../core/theme/typography.dart';
 
 import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
+import 'package:admin_app/shared/widgets/admin_create_button.dart';
 
 import '../../../../core/utils/localized_digits.dart';
 import '../../../../shared/widgets/admin_directory_panel.dart';
@@ -27,12 +28,11 @@ import '../../../../shared/widgets/admin_state_view.dart';
 import '../../../../shared/widgets/admin_surface.dart';
 import '../../../../shared/widgets/admin_toolbar.dart';
 import '../../../../shared/widgets/app_icon.dart';
+import 'hr_attendance_entry_dialog.dart';
 import '../manager/hr_attendance_cubit.dart';
 
-/// صفحة الحضور والانصراف: شريط فلاتر مركّز، بطاقات ملخّص بنظام القياس
-/// المشترك، ثم تبويبان — جلسات الحضور في جدول بنمط صفحات الأدمن، وتصحيحات
-/// الحضور في بطاقات مراجعة. السلوك والحالات كلها من [HrAttendanceCubit]،
-/// والصفحة تعرضها فقط.
+/// صفحة الحضور والانصراف: توضح مصدر السجلات ومسار الإضافة والمراجعة، ثم تعرض
+/// سجلات الدوام وطلبات التصحيح ضمن الصلاحيات التي يوفرها الخادم.
 class HrAttendancePage extends StatefulWidget {
   const HrAttendancePage({
     super.key,
@@ -103,6 +103,25 @@ class _HrAttendancePageState extends State<HrAttendancePage> {
                 title: S.hrAttendance,
                 subtitle: S.hrAttendanceOverviewSubtitle,
                 actions: [
+                  if (widget.canReview)
+                    AdminCreateButton(
+                      label: S.hrAttendanceEntryTitle,
+                      icon: AppIcons.calendarAdd01,
+                      busy: state.requestingAttendance,
+                      tooltip: state.attendanceStaff.isEmpty
+                          ? state.attendanceEntryFailure ==
+                                    'database_update_required'
+                                ? S.hrAttendanceEntryServiceUnavailable
+                                : state.attendanceEntryFailure != null
+                                ? S.hrAttendanceEntryStaffLoadFailed
+                                : S.hrAttendanceNoStaffAvailable
+                          : null,
+                      onPressed:
+                          state.attendanceStaff.isEmpty ||
+                              state.attendanceEntryFailure != null
+                          ? null
+                          : () => _addAttendance(state),
+                    ),
                   AdminRefreshAction(
                     busy: state.status == HrAttendanceStatus.loading,
                     onRefresh: _cubit.load,
@@ -117,6 +136,12 @@ class _HrAttendancePageState extends State<HrAttendancePage> {
                   onRetry: state.status == HrAttendanceStatus.failure
                       ? _cubit.load
                       : null,
+                ),
+              if (widget.canReview && state.attendanceEntryFailure != null)
+                _AttendanceEntryServiceNotice(
+                  unavailable:
+                      state.attendanceEntryFailure ==
+                      'database_update_required',
                 ),
               const SizedBox(height: AppSpacing.md),
               Expanded(
@@ -152,6 +177,21 @@ class _HrAttendancePageState extends State<HrAttendancePage> {
     await _cubit.load(from: picked.start, to: picked.end);
   }
 
+  Future<void> _addAttendance(HrAttendanceState state) async {
+    if (!widget.canReview || state.attendanceStaff.isEmpty) return;
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (context) => HrAttendanceEntryDialog(
+        employees: state.attendanceStaff,
+        onSubmit: _cubit.requestAttendanceRecord,
+      ),
+    );
+    if (created != true || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(S.hrAttendanceEntryRequested)));
+  }
+
   String _branchName(Map<String, dynamic> branch) {
     final isArabic = AppLocale.instance.isArabic;
     final preferred = branch[isArabic ? 'name_ar' : 'name_en']?.toString();
@@ -164,6 +204,48 @@ class _HrAttendancePageState extends State<HrAttendancePage> {
       if (branch['id']?.toString() == id) return _branchName(branch);
     }
     return S.hrAllBranches;
+  }
+}
+
+class _AttendanceEntryServiceNotice extends StatelessWidget {
+  const _AttendanceEntryServiceNotice({required this.unavailable});
+
+  final bool unavailable;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.only(top: AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColor.adminInfoSurface.withValues(alpha: .65),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColor.adminInfo.withValues(alpha: .22)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppIcon(
+            AppIcons.informationCircle,
+            size: AppSizes.px18,
+            color: AppColor.adminInfo,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              unavailable
+                  ? S.hrAttendanceEntryServiceUnavailable
+                  : S.hrAttendanceEntryStaffLoadFailed,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: adminBodyColor(theme),
+                height: AppTextHeights.line1_5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -204,6 +286,15 @@ class _AttendanceContent extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _AttendanceSourceGuide(canReview: canReview),
+          const SizedBox(height: AppSpacing.sm),
+          _SessionFilters(
+            state: state,
+            onPickDateRange: onPickDateRange,
+            onBranchChanged: onBranchChanged,
+            branchNameById: branchNameById,
+          ),
+          const SizedBox(height: AppSpacing.md),
           TabBar(isScrollable: true, tabs: tabs),
           const SizedBox(height: AppSpacing.sm),
           Expanded(
@@ -214,9 +305,6 @@ class _AttendanceContent extends StatelessWidget {
                   sessions: _filtered(state.sessions, search),
                   hasSearch: search.isNotEmpty,
                   canReview: canReview,
-                  onPickDateRange: onPickDateRange,
-                  onBranchChanged: onBranchChanged,
-                  branchNameById: branchNameById,
                 ),
                 if (canReview)
                   _CorrectionTab(
@@ -234,36 +322,81 @@ class _AttendanceContent extends StatelessWidget {
   }
 }
 
+class _AttendanceSourceGuide extends StatelessWidget {
+  const _AttendanceSourceGuide({required this.canReview});
+
+  final bool canReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AdminDirectoryPanel(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: AppSizes.px38,
+            height: AppSizes.px38,
+            decoration: BoxDecoration(
+              color: adminTintedSurfaceColor(theme),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Center(
+              child: AppIcon(
+                AppIcons.informationCircle,
+                size: AppSizes.px18,
+                color: adminMutedColor(theme),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  S.hrAttendanceSourceTitle,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: AppFontWeights.semiBold,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  canReview
+                      ? S.hrAttendanceSourceManagerHelp
+                      : S.hrAttendanceSourceHelp,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: adminMutedColor(theme),
+                    height: AppTextHeights.line1_5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SessionTab extends StatelessWidget {
   const _SessionTab({
     required this.state,
     required this.sessions,
     required this.hasSearch,
     required this.canReview,
-    required this.onPickDateRange,
-    required this.onBranchChanged,
-    required this.branchNameById,
   });
 
   final HrAttendanceState state;
   final List<Map<String, dynamic>> sessions;
   final bool hasSearch;
   final bool canReview;
-  final VoidCallback onPickDateRange;
-  final ValueChanged<String?> onBranchChanged;
-  final String Function(String?) branchNameById;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _SessionFilters(
-        state: state,
-        onPickDateRange: onPickDateRange,
-        onBranchChanged: onBranchChanged,
-        branchNameById: branchNameById,
-      ),
-      const SizedBox(height: AppSpacing.sm),
       if (state.status == HrAttendanceStatus.loading && state.hasLoaded)
         Expanded(
           child: Center(
@@ -310,33 +443,56 @@ class _SessionFilters extends StatelessWidget {
     final today = DateTime.now();
     final from = state.from ?? today;
     final to = state.to ?? today;
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        AdminToolbarButton(
-          label:
-              '${S.hrAttendanceRange}: ${localizeDigits(_date(from))} – ${localizeDigits(_date(to))}',
-          icon: AppIcons.calendar01,
-          onPressed: onPickDateRange,
-        ),
-        if (state.branches.isNotEmpty)
-          AdminFilterButton<String?>(
-            filter: state.branchId,
-            allLabel: S.hrAllBranches,
-            allValue: null,
-            options: <String?>[
-              for (final branch in state.branches) branch['id']?.toString(),
-            ],
-            optionLabel: branchNameById,
-            onFilterChanged: onBranchChanged,
-            filterLabel: S.filterAction,
-            buttonLabel: branchNameById(state.branchId),
-            hasActiveFilter: state.branchId != null,
-            onClearFilter: () => onBranchChanged(null),
+    return AdminDirectoryPanel(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            S.hrAttendanceFilters,
+            style: Theme.of(context).textTheme.labelLarge,
           ),
-      ],
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            S.hrAttendanceFiltersHelp,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: AppColor.adminMuted),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              AdminToolbarButton(
+                label:
+                    '${S.hrAttendanceRange}: ${localizeDigits(_date(from))} – ${localizeDigits(_date(to))}',
+                icon: AppIcons.calendar01,
+                onPressed: onPickDateRange,
+              ),
+              if (state.branches.isNotEmpty)
+                AdminFilterButton<String?>(
+                  filter: state.branchId,
+                  allLabel: S.hrAllBranches,
+                  allValue: null,
+                  options: <String?>[
+                    for (final branch in state.branches)
+                      branch['id']?.toString(),
+                  ],
+                  optionLabel: branchNameById,
+                  onFilterChanged: onBranchChanged,
+                  filterLabel: S.filterAction,
+                  buttonLabel: branchNameById(state.branchId),
+                  hasActiveFilter: state.branchId != null,
+                  onClearFilter: () => onBranchChanged(null),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -359,11 +515,29 @@ class _CorrectionTab extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-        child: Text(
-          S.hrCorrectionsScopeHint,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: AppColor.adminMuted),
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: AdminDirectoryPanel(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              const AppIcon(
+                AppIcons.informationCircle,
+                size: AppSizes.px18,
+                color: AppColor.adminAccent,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  S.hrCorrectionsScopeHint,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: AppColor.adminMuted),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       Expanded(
@@ -856,9 +1030,20 @@ class _CorrectionCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              AdminStatusBadge(
-                label: S.hrPendingStatus,
-                color: AppColor.adminWarning,
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  if (row['session_id'] == null)
+                    AdminStatusBadge(
+                      label: S.hrAttendanceNewRecord,
+                      color: AppColor.adminInfo,
+                    ),
+                  AdminStatusBadge(
+                    label: S.hrPendingStatus,
+                    color: AppColor.adminWarning,
+                  ),
+                ],
               ),
             ],
           ),
@@ -918,6 +1103,7 @@ class _CorrectionCard extends StatelessWidget {
                 S.hrCorrectionReviewPrompt(
                   row['staff_name']?.toString() ?? '—',
                   approve,
+                  newRecord: row['session_id'] == null,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),

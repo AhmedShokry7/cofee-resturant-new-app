@@ -3,6 +3,14 @@ class AppImages {
 
   static const String logo = "assets/images/logo.png";
 
+  static const String paymentCard = "assets/icons/debitAndCredit.png";
+  static const String paymentCashOnDelivery =
+      "assets/icons/cash on delivery.png";
+  static const String paymentMada = "assets/icons/mada.png";
+  static const String paymentApplePay = "assets/icons/applePay.png";
+  static const String paymentSamsungPay = "assets/icons/samsungPay.png";
+  static const String paymentStcPay = "assets/icons/stcPay.png";
+
   /// Placeholder used until a product has a real picture.
   static const String product = "assets/images/product.png";
 

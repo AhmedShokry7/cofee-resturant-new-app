@@ -52,6 +52,14 @@ List<AdminDestination> get hrDestinations => <AdminDestination>[
     ],
   ),
   AdminDestination(
+    id: 'hrSelfService',
+    label: S.hrSelfService,
+    icon: AppIcons.userCheck01,
+    searchHint: S.hrSelfAttendance,
+    section: S.sectionHr,
+    tables: <String>['hr.attendance_sessions'],
+  ),
+  AdminDestination(
     id: 'hrAttendance',
     label: S.hrAttendance,
     icon: AppIcons.alarmClock,

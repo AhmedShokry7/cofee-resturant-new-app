@@ -31,7 +31,7 @@ import 'package:new_coffee/features/orders/data/repositories/order_repository.da
 
 import 'support/mock_product_repository.dart';
 
-const _chatsKey = 'assistant_conversations_v1';
+const _chatsKey = 'assistant_conversations_v2_guest';
 
 class _NoOrders implements OrdersRepository {
   @override

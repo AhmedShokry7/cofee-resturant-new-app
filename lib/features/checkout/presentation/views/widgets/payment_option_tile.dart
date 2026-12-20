@@ -53,14 +53,10 @@ class PaymentOptionTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(
-                method.icon,
-                size: AppSpacing.xl,
-                color: selected
-                    ? AppColor.primaryColor
-                    : enabled
-                    ? AppColor.greyColor
-                    : AppColor.greyColor,
+              _PaymentMethodArtwork(
+                method: method,
+                enabled: enabled,
+                selected: selected,
               ),
               SizedBox(width: AppSpacing.md),
               Expanded(
@@ -97,6 +93,48 @@ class PaymentOptionTile extends StatelessWidget {
                   size: AppIconSize.field,
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PaymentMethodArtwork extends StatelessWidget {
+  const _PaymentMethodArtwork({
+    required this.method,
+    required this.enabled,
+    required this.selected,
+  });
+
+  final PaymentMethodModel method;
+  final bool enabled;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColor.primaryColor : AppColor.greyColor;
+    final asset = method.iconAssetPath;
+    if (asset == null) {
+      return SizedBox(
+        width: AppSizes.px56,
+        height: AppSizes.px40,
+        child: Icon(method.icon, size: AppSpacing.xl, color: color),
+      );
+    }
+    return SizedBox(
+      width: AppSizes.px56,
+      height: AppSizes.px40,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.5,
+        child: Image.asset(
+          asset,
+          fit: BoxFit.contain,
+          excludeFromSemantics: true,
+          errorBuilder: (context, error, stackTrace) => Icon(
+            method.icon,
+            size: AppSpacing.xl,
+            color: color,
           ),
         ),
       ),

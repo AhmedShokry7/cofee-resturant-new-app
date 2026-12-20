@@ -9,7 +9,7 @@ import 'package:new_coffee/features/branch/data/model/branch_model.dart';
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 
-/// Branch picker shown in the home header.
+/// Branch picker shown in checkout.
 ///
 /// D1 makes the branch an explicit customer choice, so this never silently
 /// defaults to the first branch. Until one is chosen, branch-specific prices
@@ -29,45 +29,77 @@ class BranchSelector extends StatelessWidget {
     return BlocBuilder<BranchCubit, BranchState>(
       builder: (context, state) {
         final selected = state.selected;
-        return GestureDetector(
-          onTap: state.branches.isEmpty ? null : () => _choose(context, state),
-          behavior: HitTestBehavior.opaque,
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.xs,
-            ),
-            decoration: BoxDecoration(
-              color: AppColor.lightGreyColor,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  AppIcons.store,
-                  size: AppSpacing.lg,
-                  color: AppColor.primaryColor,
+        final branchName = state.isLoading
+            ? '…'
+            : selected?.name ?? S.chooseBranch;
+        final maxWidth = (MediaQuery.sizeOf(context).width * 0.46)
+            .clamp(AppSizes.px140, AppSizes.px200)
+            .toDouble();
+        return Semantics(
+          button: true,
+          enabled: state.branches.isNotEmpty,
+          label: S.pickupBranch,
+          value: branchName,
+          excludeSemantics: true,
+          child: GestureDetector(
+            onTap: state.branches.isEmpty
+                ? null
+                : () => _choose(context, state),
+            behavior: HitTestBehavior.opaque,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: maxWidth,
+                minHeight: AppSizes.px42,
+              ),
+              child: Container(
+                padding: EdgeInsetsDirectional.only(
+                  start: AppSpacing.sm,
+                  end: AppSpacing.sm,
+                  top: AppSpacing.xs,
+                  bottom: AppSpacing.xs,
                 ),
-                SizedBox(width: AppSpacing.xs),
-                Flexible(
-                  child: Text(
-                    state.isLoading ? '…' : selected?.name ?? S.chooseBranch,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppFonts.medium12(context).copyWith(
-                      color: selected == null
-                          ? AppColor.greyColor
-                          : AppColor.blackColor,
+                decoration: BoxDecoration(
+                  color: AppColor.cardSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.r12),
+                  border: Border.all(color: AppColor.borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: AppSizes.px28,
+                      height: AppSizes.px28,
+                      decoration: BoxDecoration(
+                        color: AppColor.primarySoft,
+                        borderRadius: BorderRadius.circular(AppRadius.r8),
+                      ),
+                      child: Icon(
+                        AppIcons.store,
+                        size: AppSizes.px16,
+                        color: AppColor.primaryColor,
+                      ),
                     ),
-                  ),
+                    SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        branchName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppFonts.semiBold14(context).copyWith(
+                          color: selected == null
+                              ? AppColor.greyColor
+                              : AppColor.textPrimary,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: AppSpacing.xs),
+                    Icon(
+                      AppIcons.arrowDown,
+                      size: AppSizes.px16,
+                      color: AppColor.greyColor,
+                    ),
+                  ],
                 ),
-                Icon(
-                  AppIcons.arrowDown,
-                  size: AppSpacing.lg,
-                  color: AppColor.greyColor,
-                ),
-              ],
+              ),
             ),
           ),
         );

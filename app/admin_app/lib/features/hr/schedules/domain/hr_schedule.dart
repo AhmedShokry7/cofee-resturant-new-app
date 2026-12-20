@@ -53,13 +53,70 @@ class HrScheduleBranch {
 }
 
 class HrScheduleEmployee {
-  const HrScheduleEmployee(this.id, this.name);
+  const HrScheduleEmployee(
+    this.id,
+    this.name, {
+    this.accountStatus = 'active',
+    this.employmentStatus = 'active',
+  });
   final String id;
   final String name;
+  final String accountStatus;
+  final String employmentStatus;
+
+  bool get canBeScheduled =>
+      id.isNotEmpty &&
+      accountStatus == 'active' &&
+      employmentStatus != 'terminated';
 
   factory HrScheduleEmployee.fromJson(Map<String, dynamic> json) =>
       HrScheduleEmployee(
         '${json['staff_id'] ?? ''}',
         '${json['full_name'] ?? json['email'] ?? ''}',
+        accountStatus: '${json['account_status'] ?? 'active'}',
+        employmentStatus: '${json['employment_status'] ?? 'active'}',
       );
+}
+
+/// A reusable weekly work pattern. Actual employee shifts are generated from
+/// this pattern for a chosen employee and effective date range.
+class HrShiftTemplate {
+  const HrShiftTemplate({
+    required this.id,
+    required this.name,
+    required this.startMinute,
+    required this.endMinute,
+    required this.breakMinutes,
+    required this.weekdays,
+    this.branchId,
+    this.isArchived = false,
+  });
+
+  final String id;
+  final String name;
+  final int startMinute;
+  final int endMinute;
+  final int breakMinutes;
+  final List<int> weekdays;
+  final String? branchId;
+  final bool isArchived;
+
+  factory HrShiftTemplate.fromJson(Map<String, dynamic> json) {
+    final rawWeekdays = json['weekdays'];
+    return HrShiftTemplate(
+      id: '${json['id'] ?? ''}',
+      name: '${json['name'] ?? ''}',
+      startMinute: int.tryParse('${json['start_minute'] ?? 0}') ?? 0,
+      endMinute: int.tryParse('${json['end_minute'] ?? 0}') ?? 0,
+      breakMinutes: int.tryParse('${json['break_minutes'] ?? 0}') ?? 0,
+      weekdays: rawWeekdays is List
+          ? rawWeekdays
+                .map((value) => int.tryParse('$value'))
+                .whereType<int>()
+                .toList(growable: false)
+          : const <int>[],
+      branchId: json['branch_id']?.toString(),
+      isArchived: json['is_archived'] == true,
+    );
+  }
 }

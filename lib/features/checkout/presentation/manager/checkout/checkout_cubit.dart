@@ -1534,13 +1534,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   Future<Map<String, dynamic>> createMoyasarCheckoutDraft(
     List<CartItem> items,
   ) async {
-    // Reuse the checkout page's quote while it matches the synchronized cart.
-    // Refetching it on every tap caused a price spinner and duplicate cart
-    // synchronization before payment preparation.
+    // Refresh the server cart snapshot before every online attempt. Checkout
+    // may stay open while another cart sync advances the server revision, so a
+    // locally current quote can still be stale when payment is prepared.
     if (_cartCubit != null && _orders is CheckoutQuoteRepository) {
-      if (!_hasCurrentCheckoutQuote(items)) {
-        await refreshCheckoutQuote(items, forceRetry: true);
-      }
+      await refreshCheckoutQuote(items, forceRetry: true);
       items = _cartCubit.state.items;
     }
     final paymentMethod = state.selectedPaymentMethod;

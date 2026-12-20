@@ -118,7 +118,6 @@ class _StubClient implements LlmClient {
     required String system,
     required List<Map<String, String>> history,
     required String query,
-    String questionKey = '',
     bool learn = true,
     bool personal = false,
     bool webSearch = false,
@@ -220,17 +219,22 @@ void main() {
     },
   );
 
-  test('consent granted mid-chat is honored by the next model call', () async {
-    final store = _FakeStore();
-    final client = _StubClient(const LlmReply(text: 'تمام', provider: 'groq'));
-    final cubit = await _openChat(store, llmClient: client);
+  test(
+    'consent granted mid-chat is honored for a relevant recommendation',
+    () async {
+      final store = _FakeStore();
+      final client = _StubClient(
+        const LlmReply(text: 'تمام', provider: 'groq'),
+      );
+      final cubit = await _openChat(store, llmClient: client);
 
-    store.memoryEnabled = true;
-    await cubit.sendMessage('ايه رأيك في طقس اليوم؟');
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+      store.memoryEnabled = true;
+      await cubit.sendMessage('رشحلي مشروب يناسب ذوقي');
+      await Future<void>.delayed(const Duration(milliseconds: 200));
 
-    expect(client.lastPersonal, isTrue);
-  });
+      expect(client.lastPersonal, isTrue);
+    },
+  );
 
   test('a failed user-line log does not drop what the customer said', () async {
     final store = _FakeStore()

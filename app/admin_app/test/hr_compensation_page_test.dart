@@ -6,6 +6,17 @@ import 'package:admin_app/features/hr/compensation/presentation/hr_compensation_
 import 'package:admin_app/features/hr/compensation/presentation/hr_compensation_page.dart';
 
 class _FakeCompensationRepository implements HrCompensationRepository {
+  _FakeCompensationRepository({
+    this.employees = const [
+      HrCompensationEmployee(
+        staffId: 'staff-1',
+        fullName: 'Ahmed Ali',
+        employeeNumber: 'E-1',
+      ),
+    ],
+  });
+
+  final List<HrCompensationEmployee> employees;
   int employeeLoads = 0;
   Map<String, dynamic> compensation = {
     'current': {
@@ -32,13 +43,7 @@ class _FakeCompensationRepository implements HrCompensationRepository {
   @override
   Future<List<HrCompensationEmployee>> loadEmployees() async {
     employeeLoads++;
-    return const [
-      HrCompensationEmployee(
-        staffId: 'staff-1',
-        fullName: 'Ahmed Ali',
-        employeeNumber: 'E-1',
-      ),
-    ];
+    return employees;
   }
 
   @override
@@ -116,6 +121,27 @@ void main() {
       await cubit.close();
     },
   );
+
+  testWidgets('empty compensation explains the required onboarding step', (
+    tester,
+  ) async {
+    final cubit = HrCompensationCubit(
+      repository: _FakeCompensationRepository(employees: const []),
+    );
+    await cubit.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: HrCompensationPage(canManage: true, cubit: cubit)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Add the employee on the Employees page first'),
+      findsOneWidget,
+    );
+    await cubit.close();
+  });
 
   testWidgets(
     'authorized compensation page displays current and historical records',

@@ -131,9 +131,9 @@ class ThemeClass {
           )
         : baseTextTheme;
 
-    final controlShape = RoundedRectangleBorder(
+    final buttonShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(
-        _scaledRadius(AppDimensions.controlRadius, radiusFactor),
+        _scaledRadius(AppDimensions.buttonRadius, radiusFactor),
       ),
     );
     final controlPadding = EdgeInsets.symmetric(
@@ -172,7 +172,7 @@ class ThemeClass {
           minimumSize: Size.square(AppDimensions.tapTargetMin),
           padding: const EdgeInsets.all(AppSpacing.sm),
           shape: RoundedRectangleBorder(
-            borderRadius: controlShape.borderRadius,
+            borderRadius: buttonShape.borderRadius,
           ),
         ),
       ),
@@ -186,7 +186,7 @@ class ThemeClass {
           minimumSize: Size(0, modern ? 54 : AppDimensions.buttonHeight),
           padding: controlPadding,
           textStyle: textTheme.labelLarge,
-          shape: controlShape,
+          shape: buttonShape,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -198,7 +198,7 @@ class ThemeClass {
           minimumSize: Size(0, modern ? 54 : AppDimensions.buttonHeight),
           padding: controlPadding,
           textStyle: textTheme.labelLarge,
-          shape: controlShape,
+          shape: buttonShape,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -209,13 +209,14 @@ class ThemeClass {
           side: BorderSide(color: AppColor.primaryColor),
           padding: controlPadding,
           textStyle: textTheme.labelLarge,
-          shape: controlShape,
+          shape: buttonShape,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColor.primaryColor,
           textStyle: textTheme.labelLarge,
+          shape: buttonShape,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -427,9 +428,9 @@ class ThemeClass {
           )
         : baseTextTheme;
 
-    final controlShape = RoundedRectangleBorder(
+    final buttonShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(
-        _scaledRadius(AppDimensions.controlRadius, radiusFactor),
+        _scaledRadius(AppDimensions.buttonRadius, radiusFactor),
       ),
     );
     final controlPadding = EdgeInsets.symmetric(
@@ -481,7 +482,7 @@ class ThemeClass {
           minimumSize: Size.square(AppDimensions.tapTargetMin),
           padding: const EdgeInsets.all(AppSpacing.sm),
           shape: RoundedRectangleBorder(
-            borderRadius: controlShape.borderRadius,
+            borderRadius: buttonShape.borderRadius,
           ),
         ),
       ),
@@ -495,7 +496,7 @@ class ThemeClass {
           minimumSize: Size(0, modern ? 54 : AppDimensions.buttonHeight),
           padding: controlPadding,
           textStyle: textTheme.labelLarge,
-          shape: controlShape,
+          shape: buttonShape,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -507,7 +508,7 @@ class ThemeClass {
           minimumSize: Size(0, modern ? 54 : AppDimensions.buttonHeight),
           padding: controlPadding,
           textStyle: textTheme.labelLarge,
-          shape: controlShape,
+          shape: buttonShape,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -518,13 +519,14 @@ class ThemeClass {
           side: BorderSide(color: AppColor.primaryColor),
           padding: controlPadding,
           textStyle: textTheme.labelLarge,
-          shape: controlShape,
+          shape: buttonShape,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColor.primaryColor,
           textStyle: textTheme.labelLarge,
+          shape: buttonShape,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(

@@ -17,9 +17,11 @@ import 'package:new_coffee/features/assistant/data/assistant_learned_intents.dar
 import 'package:new_coffee/features/assistant/data/assistant_language.dart';
 import 'package:new_coffee/features/assistant/data/assistant_memory.dart';
 import 'package:new_coffee/features/assistant/data/assistant_memory_extractor.dart';
+import 'package:new_coffee/features/assistant/data/assistant_order.dart';
 import 'package:new_coffee/features/assistant/data/assistant_retrieval.dart';
 import 'package:new_coffee/features/assistant/data/assistant_server_memory.dart';
 import 'package:new_coffee/features/assistant/data/assistant_snapshot.dart';
+import 'package:new_coffee/features/assistant/data/assistant_storage_scope.dart';
 import 'package:new_coffee/features/assistant/data/assistant_understanding.dart';
 import 'package:new_coffee/features/assistant/data/llm/http_llm_client.dart';
 import 'package:new_coffee/features/assistant/data/llm/llm_client.dart';
@@ -55,6 +57,8 @@ class AssistantCubit extends Cubit<AssistantState> {
     LlmClient? llmClient,
     AssistantMemoryStore? memoryStore,
     AssistantRetrieval? retrieval,
+    this.currentUserId,
+    this.userIdChanges,
     this._currentWeather,
     this._cartExecutor,
     this.llmConfig = const LlmConfig(),
@@ -74,6 +78,8 @@ class AssistantCubit extends Cubit<AssistantState> {
 
   /// The shop documents the assistant is allowed to read for one question.
   final AssistantRetrieval _retrieval;
+  final String? Function()? currentUserId;
+  final Stream<String?>? userIdChanges;
   final WeatherModel? Function()? _currentWeather;
 
   /// The cart layer that performs authorised writes. Null when the host has no
@@ -85,10 +91,14 @@ class AssistantCubit extends Cubit<AssistantState> {
 
   Future<void> setBranch(String? branchId) async {
     if (branchId == this.branchId) return;
+    final scope = _captureScope();
+    if (!_isCurrentScope(scope)) return;
     this.branchId = branchId;
     // The prices changed, so the catalogue has to be read again.
     _snapshotFuture = null;
-    _snapshot = await _ensureSnapshot();
+    final loaded = await _ensureSnapshot();
+    if (!_isCurrentScope(scope)) return;
+    _snapshot = loaded;
   }
 
   final LlmClient _llmClient;
@@ -103,6 +113,9 @@ class AssistantCubit extends Cubit<AssistantState> {
   /// question that arrives before the catalogue does waits for it, because an
   /// answer computed against an empty menu would be worse than a short wait.
   Future<AssistantSnapshot>? _snapshotFuture;
+  int _scopeRevision = 0;
+  AssistantStorageScope _storageScope = const AssistantStorageScope.guest();
+  StreamSubscription<String?>? _userIdSubscription;
 
   /// Repository-backed catalogue context used for the current chat session.
   AssistantSnapshot get snapshot => _snapshot;
@@ -111,6 +124,7 @@ class AssistantCubit extends Cubit<AssistantState> {
   Future<AssistantSnapshot> _ensureSnapshot() {
     final pending = _snapshotFuture;
     if (pending != null) return pending;
+    final scope = _captureScope();
     final future = AssistantSnapshot.load(
       catalog: _catalog,
       activeOrders: () => _orders.listOrders(status: OrderStatus.active),
@@ -119,13 +133,15 @@ class AssistantCubit extends Cubit<AssistantState> {
     _snapshotFuture = future;
     future
         .then((loaded) {
-          if (!isClosed) _snapshot = loaded;
+          if (_isCurrentScope(scope)) {
+            _snapshot = loaded;
+          }
         })
         .catchError((_) {
           // A catalogue that cannot be read is not an empty shop: mark the
           // sources failed so the answer says "unavailable", not "we have
           // nothing".
-          if (!isClosed) {
+          if (_isCurrentScope(scope)) {
             _snapshot = const AssistantSnapshot(
               products: [],
               productsState: DataState.failed,
@@ -187,9 +203,6 @@ class AssistantCubit extends Cubit<AssistantState> {
   /// سقف إجمالي أحرف الطلب كله بهامش أمان تحت حد الخادم 12000.
   static const int _maxRequestChars = 11500;
 
-  /// سقف أحرف تاريخ المحادثة المُرسل للنموذج.
-  static const int _maxHistoryChars = 4000;
-
   String _nextId() => '${DateTime.now().microsecondsSinceEpoch}_${_counter++}';
 
   List<ChatMessage> _bounded(List<ChatMessage> messages) {
@@ -198,19 +211,42 @@ class AssistantCubit extends Cubit<AssistantState> {
   }
 
   Future<void> start({bool isReturning = false, String? firstName}) async {
+    // A start/restart creates a new lease. Any pending operation from a prior
+    // start is stale even if the same account is still signed in.
+    ++_scopeRevision;
+    _turn++;
     _isReturning = isReturning;
     _firstName = firstName;
+    _storageScope = AssistantStorageScope.user(currentUserId?.call() ?? '');
+    final scope = _captureScope();
+    final userChanges = userIdChanges;
+    if (userChanges != null) {
+      await _userIdSubscription?.cancel();
+      _userIdSubscription = userChanges.listen((userId) {
+        unawaited(
+          _changeStorageScope(AssistantStorageScope.user(userId ?? '')),
+        );
+      });
+    }
 
     // Everything here is on the device: SharedPreferences and the in-app
     // knowledge table. It costs milliseconds, so the greeting can honour the
     // language the customer learned without making them wait.
-    _memory = await AssistantMemory.load();
-    _log = await ConversationLog.load();
-    _improvementLog = await AssistantImprovementLog.load();
-    _learned = await AssistantLearnedIntents.load();
-    _chats = await AssistantConversations.load();
+    final loaded = await Future.wait<Object>([
+      AssistantMemory.load(scope: scope.storageScope),
+      ConversationLog.load(scope: scope.storageScope),
+      AssistantImprovementLog.load(scope: scope.storageScope),
+      AssistantLearnedIntents.load(scope: scope.storageScope),
+      AssistantConversations.load(scope: scope.storageScope),
+    ]);
+    if (!_isCurrentScope(scope)) return;
+    _memory = loaded[0] as AssistantMemory;
+    _log = loaded[1] as ConversationLog;
+    _improvementLog = loaded[2] as AssistantImprovementLog;
+    _learned = loaded[3] as AssistantLearnedIntents;
+    _chats = loaded[4] as AssistantConversations;
     await AssistantCatalog.load();
-    if (isClosed) return;
+    if (!_isCurrentScope(scope)) return;
 
     // Every arrival opens an empty chat. The conversations already had are in
     // the history drawer, where the customer chooses to read one; they are not
@@ -221,8 +257,94 @@ class AssistantCubit extends Cubit<AssistantState> {
     unawaited(_ensureSnapshot());
     // So does the customer's memory: the greeting must not wait for it, and a
     // signed-out or silent customer has none to read.
-    unawaited(_loadIsland());
+    unawaited(_loadIsland(requestedScope: _captureScope()));
   }
+
+  /// Drops the previous account's in-memory state immediately, then loads only
+  /// the new namespace. Incrementing both counters makes pending model replies
+  /// and asynchronous storage reads from the old scope ineligible to publish.
+  Future<void> _changeStorageScope(AssistantStorageScope scope) async {
+    if (isClosed || scope.userId == _storageScope.userId) return;
+    _storageScope = scope;
+    final revision = ++_scopeRevision;
+    _turn++;
+    _isReturning = false;
+    _firstName = null;
+    _lastCartIds = const {};
+    _conversationId = null;
+    _serverMessageIds.clear();
+    _snapshotFuture = null;
+    _snapshot = const AssistantSnapshot.empty();
+    _memory = AssistantMemory(scope: scope);
+    _log = ConversationLog.scoped(scope);
+    _improvementLog = AssistantImprovementLog.scoped(scope);
+    _learned = AssistantLearnedIntents.scoped(scope);
+    _chats = AssistantConversations.scoped(scope);
+    final lease = _captureScope();
+    emit(
+      state.copyWith(
+        consent: const AssistantMemoryConsent(),
+        memories: const [],
+        chats: const [],
+      ),
+    );
+    _beginChat();
+    final loaded = await Future.wait<Object>([
+      AssistantMemory.load(scope: lease.storageScope),
+      ConversationLog.load(scope: lease.storageScope),
+      AssistantImprovementLog.load(scope: lease.storageScope),
+      AssistantLearnedIntents.load(scope: lease.storageScope),
+      AssistantConversations.load(scope: lease.storageScope),
+    ]);
+    if (!_isCurrentScope(lease) || revision != _scopeRevision) return;
+    _memory = loaded[0] as AssistantMemory;
+    _log = loaded[1] as ConversationLog;
+    _improvementLog = loaded[2] as AssistantImprovementLog;
+    _learned = loaded[3] as AssistantLearnedIntents;
+    _chats = loaded[4] as AssistantConversations;
+    await AssistantCatalog.load();
+    if (!_isCurrentScope(lease) || revision != _scopeRevision) return;
+    _beginChat();
+    unawaited(_ensureSnapshot());
+    unawaited(_loadIsland(requestedScope: _captureScope()));
+  }
+
+  @override
+  Future<void> close() async {
+    ++_scopeRevision;
+    ++_turn;
+    await _userIdSubscription?.cancel();
+    return super.close();
+  }
+
+  _AssistantScopeLease _captureScope() => _AssistantScopeLease(
+    revision: _scopeRevision,
+    storageScope: _storageScope,
+    memory: _memory,
+    log: _log,
+    chats: _chats,
+    improvementLog: _improvementLog,
+    learnedIntents: _learned,
+  );
+
+  bool _isCurrentScope(_AssistantScopeLease lease) {
+    if (isClosed ||
+        lease.revision != _scopeRevision ||
+        lease.storageScope.userId != _storageScope.userId) {
+      return false;
+    }
+    final readUserId = currentUserId;
+    if (readUserId == null) return true;
+    try {
+      return AssistantStorageScope.user(readUserId.call() ?? '').userId ==
+          lease.storageScope.userId;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool _isCurrentOperation(_AssistantScopeLease lease, int turn) =>
+      _isCurrentScope(lease) && turn == _turn;
 
   /// Opens an empty conversation with the greeting in it.
   ///
@@ -272,39 +394,45 @@ class AssistantCubit extends Cubit<AssistantState> {
   }
 
   /// The conversation on screen, written into the device list.
-  Future<void> _saveOpenChat() async {
+  Future<void> _saveOpenChat([_AssistantScopeLease? requestedScope]) async {
+    final scope = requestedScope ?? _captureScope();
+    if (!_isCurrentScope(scope)) return;
     final id = _chatId;
-    if (id == null || isClosed) return;
-    await _chats.save(
+    if (id == null) return;
+    final messages = List<ChatMessage>.unmodifiable(state.messages);
+    await scope.chats.save(
       AssistantConversation(
         id: id,
-        title: AssistantConversation.titleOf(state.messages),
+        title: AssistantConversation.titleOf(messages),
         updatedAt: DateTime.now(),
-        messages: state.messages,
+        messages: messages,
       ),
     );
     // The drawer lists the conversations, so a chat that just gained its first
     // question has to appear there without the customer closing anything.
-    if (isClosed) return;
-    emit(state.copyWith(chats: _chats.all, activeChatId: _chatId));
+    if (!_isCurrentScope(scope) || id != _chatId) return;
+    emit(state.copyWith(chats: scope.chats.all, activeChatId: _chatId));
   }
 
   /// The history drawer's "new chat". The open conversation is filed first, so
   /// nothing already asked is lost when the next one starts.
   Future<void> newChat() async {
-    await _saveOpenChat();
-    if (isClosed) return;
+    final scope = _captureScope();
+    await _saveOpenChat(scope);
+    if (!_isCurrentScope(scope)) return;
     _beginChat();
   }
 
   /// Re-reads a conversation the customer already had, with the sources its
   /// answers were cited from.
   Future<void> openChat(String chatId) async {
+    final scope = _captureScope();
+    if (!_isCurrentScope(scope)) return;
     if (chatId == _chatId) return;
-    final conversation = _chats.byId(chatId);
+    final conversation = scope.chats.byId(chatId);
     if (conversation == null) return;
-    await _saveOpenChat();
-    if (isClosed) return;
+    await _saveOpenChat(scope);
+    if (!_isCurrentScope(scope)) return;
     // فتح محادثة أخرى يُسقط الرد القادم من المحادثة السابقة.
     _turn++;
     _chatId = conversation.id;
@@ -314,7 +442,7 @@ class AssistantCubit extends Cubit<AssistantState> {
     emit(
       state.copyWith(
         messages: _bounded(conversation.messages),
-        chats: _chats.all,
+        chats: scope.chats.all,
         activeChatId: conversation.id,
         products: const [],
         typing: false,
@@ -326,20 +454,24 @@ class AssistantCubit extends Cubit<AssistantState> {
   /// Deletes one conversation and returns it, so the screen can put it back
   /// when the customer changes their mind about the tap.
   Future<AssistantConversation?> deleteChat(String chatId) async {
-    final conversation = _chats.byId(chatId);
+    final scope = _captureScope();
+    if (!_isCurrentScope(scope)) return null;
+    final conversation = scope.chats.byId(chatId);
     if (conversation == null) return null;
-    await _chats.remove(chatId);
-    if (isClosed) return conversation;
-    emit(state.copyWith(chats: _chats.all));
+    await scope.chats.remove(chatId);
+    if (!_isCurrentScope(scope)) return conversation;
+    emit(state.copyWith(chats: scope.chats.all));
     // The chat on screen went with the row that named it.
     if (_chatId == chatId) _beginChat();
     return conversation;
   }
 
   Future<void> restoreChat(AssistantConversation conversation) async {
-    await _chats.restore(conversation);
-    if (isClosed) return;
-    emit(state.copyWith(chats: _chats.all));
+    final scope = _captureScope();
+    if (!_isCurrentScope(scope)) return;
+    await scope.chats.restore(conversation);
+    if (!_isCurrentScope(scope)) return;
+    emit(state.copyWith(chats: scope.chats.all));
   }
 
   /// Reads this customer's consent and, with it granted, the facts they have
@@ -347,19 +479,21 @@ class AssistantCubit extends Cubit<AssistantState> {
   ///
   /// Nothing on the screen waits for this. The first answer that can use it is
   /// the language-model path, which is already a slow path.
-  Future<void> _loadIsland() async {
+  Future<void> _loadIsland({_AssistantScopeLease? requestedScope}) async {
+    final scope = requestedScope ?? _captureScope();
+    if (!_isCurrentScope(scope)) return;
     try {
       final consent = await _store.consent();
-      if (isClosed) return;
+      if (!_isCurrentScope(scope)) return;
       emit(state.copyWith(consent: consent));
       if (!consent.memoryEnabled) return;
       final items = await _store.recall(limit: 20);
-      if (isClosed) return;
+      if (!_isCurrentScope(scope)) return;
       emit(state.copyWith(memories: items));
     } catch (_) {
       // Unknown consent never enables retrieval. Keep a useful local answer
       // available, but do not show or use prior-account server memories.
-      if (!isClosed) {
+      if (_isCurrentScope(scope)) {
         emit(
           state.copyWith(
             consent: const AssistantMemoryConsent(),
@@ -379,8 +513,10 @@ class AssistantCubit extends Cubit<AssistantState> {
     required bool enabled,
     bool webSearch = false,
   }) async {
+    final scope = _captureScope();
+    if (!_isCurrentScope(scope)) return;
     await _store.setConsent(memory: enabled, webSearch: webSearch);
-    if (isClosed) return;
+    if (!_isCurrentScope(scope)) return;
     emit(
       state.copyWith(
         // Two permissions, not one switch: letting the bot remember you is a
@@ -393,11 +529,12 @@ class AssistantCubit extends Cubit<AssistantState> {
       ),
     );
     if (enabled) {
-      await _loadIsland();
+      await _loadIsland(requestedScope: scope);
       return;
     }
+    if (!_isCurrentScope(scope)) return;
     await _store.erase();
-    if (isClosed) return;
+    if (!_isCurrentScope(scope)) return;
     _conversationId = null;
     emit(state.copyWith(memories: const []));
   }
@@ -410,12 +547,15 @@ class AssistantCubit extends Cubit<AssistantState> {
   }) async {
     final text = raw.trim();
     if (text.isEmpty) return;
+    final scope = _captureScope();
+    if (!_isCurrentScope(scope)) return;
     // This question is now the newest one the assistant may answer, whatever
     // was still on its way.
     final turn = ++_turn;
     await _send(
       raw,
       text,
+      scope: scope,
       turn: turn,
       favoriteIds: favoriteIds,
       cartProductIds: cartProductIds,
@@ -426,12 +566,15 @@ class AssistantCubit extends Cubit<AssistantState> {
   Future<void> _send(
     String raw,
     String text, {
+    required _AssistantScopeLease scope,
     required int turn,
     required Set<String> favoriteIds,
     required Set<String> cartProductIds,
     required MessageChannel channel,
   }) async {
-    _memory.recordQuery(text);
+    if (!_isCurrentOperation(scope, turn)) return;
+    final memory = scope.memory;
+    memory.recordQuery(text);
     _lastCartIds = cartProductIds;
 
     // The customer's own message appears at once. Everything after this point
@@ -448,12 +591,14 @@ class AssistantCubit extends Cubit<AssistantState> {
 
     // Persist the user's question immediately, so closing the app before the
     // answer arrives cannot lose the conversation from local history.
-    await _saveOpenChat();
-    if (isClosed) return;
+    await _saveOpenChat(scope);
+    if (!_isCurrentOperation(scope, turn)) return;
 
     // Stored verbatim: the exact user wording, ready for future learning.
     // Writing to disk must never delay the answer.
-    unawaited(_log.logUser(raw, channel: channel));
+    if (_isCurrentOperation(scope, turn)) {
+      unawaited(scope.log.logUser(raw, channel: channel));
+    }
 
     // The catalogue may still be on its way. Answering against an empty menu
     // would be worse than the short wait.
@@ -462,22 +607,22 @@ class AssistantCubit extends Cubit<AssistantState> {
     } catch (_) {
       // An empty catalogue still answers, just with less to say.
     }
-    if (isClosed || turn != _turn) return;
+    if (!_isCurrentOperation(scope, turn)) return;
 
     // Who is allowed to answer this sentence, decided before anyone answers it.
     final reading = AssistantUnderstanding.analyse(
       text,
       snapshot: _snapshot,
-      memory: _memory,
+      memory: memory,
     );
     // Training replay: an identical (or near-identical) phrasing the offline
     // engine grounded before is answered with the intent it learned, without
     // re-scoring. A lesson the assistant already paid for is not paid again.
-    final learned = _learned.lookup(text);
-    final answer = AssistantEngine.answer(
+    final learned = scope.learnedIntents.lookup(text);
+    var answer = AssistantEngine.answer(
       text,
       snapshot: _snapshot,
-      memory: _memory,
+      memory: memory,
       now: DateTime.now(),
       favoriteIds: favoriteIds,
       cartProductIds: cartProductIds,
@@ -485,7 +630,16 @@ class AssistantCubit extends Cubit<AssistantState> {
       firstName: _firstName,
       deviceIntent: learned ?? reading.deviceIntent,
     );
-    _memory.recordTopic(answer.topic);
+    if (answer.topic == 'prices') {
+      answer = await _answerWithCanonicalPrices(
+        text,
+        answer,
+        scope: scope,
+        turn: turn,
+      );
+      if (!_isCurrentOperation(scope, turn)) return;
+    }
+    memory.recordTopic(answer.topic);
     // Learning from conversations: when the engine grounded a sentence the
     // keyword scorer itself could not place (typo-recovery or context did
     // it), the phrasing is filed with the intent that finally answered it.
@@ -494,8 +648,8 @@ class AssistantCubit extends Cubit<AssistantState> {
         answer.topic != 'fallback' &&
         detectIntent(text) == AssistantIntent.unknown) {
       final taughtIntent = _topicToIntent(answer.topic);
-      if (taughtIntent != null) {
-        unawaited(_learned.record(text, taughtIntent));
+      if (taughtIntent != null && _isCurrentOperation(scope, turn)) {
+        unawaited(scope.learnedIntents.record(text, taughtIntent));
       }
     }
     // Every question the app cannot ground is a hole in what the assistant
@@ -503,14 +657,16 @@ class AssistantCubit extends Cubit<AssistantState> {
     // It used to be gated on the engine's own 'fallback' topic — which it
     // almost never reported, so the list stayed empty.
     if (reading.wantsLanguageModel) {
-      unawaited(
-        _improvementLog.recordUnknown(
-          text,
-          locale: AppLocale.instance.language.code,
-        ),
-      );
+      if (_isCurrentOperation(scope, turn)) {
+        unawaited(
+          scope.improvementLog.recordUnknown(
+            text,
+            locale: AppLocale.instance.language.code,
+          ),
+        );
+      }
     }
-    unawaited(_memory.save());
+    if (_isCurrentOperation(scope, turn)) unawaited(memory.save());
 
     // Supabase credentials describe the backend, not whether an AI provider is
     // configured. An injected client is an explicit provider choice (and lets
@@ -529,8 +685,8 @@ class AssistantCubit extends Cubit<AssistantState> {
         reading.subject == SentenceSubject.recommendation;
     final detectedIntent = detectIntent(
       text,
-      recentQueries: _memory.recentQueries,
-      lastTopic: _memory.lastTopic,
+      recentQueries: memory.recentQueries,
+      lastTopic: memory.lastTopic,
     );
     final isSensitiveAction =
         answer.actions.isNotEmpty ||
@@ -554,20 +710,167 @@ class AssistantCubit extends Cubit<AssistantState> {
       // The customer's line goes into the device history the moment they send
       // it: the answer may take seconds, and a chat they asked something in
       // must be in the drawer even while it is still being thought about.
-      unawaited(_saveOpenChat());
+      unawaited(_saveOpenChat(scope));
       unawaited(
-        _answerWithModel(text, reading, turn, answer).catchError((_) async {
+        _answerWithModel(text, reading, turn, answer, scope).catchError((
+          _,
+        ) async {
           // Retrieval or a non-default LLM client can throw before returning
           // its normal null failure result. Keep the current chat usable and
           // answer from the already-computed local result in that case.
-          if (!isClosed && turn == _turn) {
-            await _emitLocalAnswer(text, answer, turn);
+          if (_isCurrentOperation(scope, turn)) {
+            await _emitLocalAnswer(text, answer, turn, scope);
           }
         }),
       );
       return;
     }
-    await _emitLocalAnswer(text, answer, turn);
+    await _emitLocalAnswer(text, answer, turn, scope);
+  }
+
+  /// Replaces snapshot price arithmetic with the catalogue's canonical resolver.
+  /// A failed or ambiguous resolution never falls back to an older cached price.
+  Future<AssistantAnswer> _answerWithCanonicalPrices(
+    String query,
+    AssistantAnswer answer, {
+    required _AssistantScopeLease scope,
+    required int turn,
+  }) async {
+    final products = answer.products.take(6).toList(growable: false);
+    if (products.isEmpty) return answer;
+    final requestedBranchId = branchId;
+    final arabic = AssistantEngine.arabicReplyFor(query);
+    final lines = <String>[];
+    for (final product in products) {
+      if (!_isCurrentOperation(scope, turn)) return answer;
+      if (branchId != requestedBranchId) {
+        lines.add(
+          arabic ? 'تغير الفرع المحدد؛ ماقدرتش أتحقق من السعر الحالي.' : 'The selected branch changed, so I could not verify the current price.',
+        );
+        break;
+      }
+
+      final optionIds = _priceOptionIdsFor(query, product.id, scope.memory);
+      if (optionIds == null) {
+        lines.add(
+          arabic
+              ? '${AssistantSnapshot.canonicalName(product)}: ماقدرتش أحدد الخيارات المطلوبة للسعر.'
+              : '${AssistantSnapshot.canonicalName(product)}: I could not identify the options required to verify the price.',
+        );
+        continue;
+      }
+
+      ResolvedPrice? resolved;
+      try {
+        resolved = await _catalog.resolvePrice(
+          product.id,
+          branchId: requestedBranchId,
+          optionValueIds: optionIds,
+        );
+      } catch (_) {
+        // Provider/database errors are deliberately not converted into a quote
+        // from ProductModel.price, which may be stale or omit modifier pricing.
+      }
+      if (!_isCurrentOperation(scope, turn)) return answer;
+      if (branchId != requestedBranchId) {
+        lines.add(
+          arabic ? 'تغير الفرع المحدد؛ ماقدرتش أتحقق من السعر الحالي.' : 'The selected branch changed, so I could not verify the current price.',
+        );
+        break;
+      }
+      if (resolved == null) {
+        lines.add(
+          arabic
+              ? '${AssistantSnapshot.canonicalName(product)}: السعر الحالي غير متاح للتحقق.'
+              : '${AssistantSnapshot.canonicalName(product)}: the current price could not be verified.',
+        );
+        continue;
+      }
+
+      final name = AssistantSnapshot.canonicalName(product);
+      final amount =
+          '${resolved.unitPrice.toStringAsFixed(2)} ${resolved.currencyCode}';
+      if (requestedBranchId == null) {
+        lines.add(
+          arabic
+              ? '$name: السعر الأساسي $amount، قبل اختيار الفرع.'
+              : '$name: base price $amount before a branch is selected.',
+        );
+      } else if (!resolved.isAvailable) {
+        lines.add(
+          arabic
+              ? '$name: السعر $amount، لكنه غير متاح للطلب في هذا الفرع حاليًا.'
+              : '$name: $amount, but it is currently unavailable to order at this branch.',
+        );
+      } else {
+        lines.add(arabic ? '$name بـ $amount' : '$name is $amount');
+      }
+    }
+    if (answer.products.length > products.length) {
+      lines.add(
+        arabic
+            ? 'باقي المنتجات لم أتحقق من أسعارها.'
+            : 'I could not verify prices for the remaining products.',
+      );
+    }
+    return AssistantAnswer(
+      text: arabic
+          ? 'حسب التسعير الحالي: ${lines.join('، ')}'
+          : 'From current pricing: ${lines.join('; ')}',
+      sourceId: answer.sourceId,
+      topic: answer.topic,
+      products: answer.products,
+      destination: answer.destination,
+      navigateLabel: answer.navigateLabel,
+      actions: answer.actions,
+    );
+  }
+
+  /// Returns null when a single-select option is ambiguous or a required group
+  /// has no selected value. Explicit choices in this question take precedence
+  /// over the matching product in the customer's in-progress draft.
+  List<String>? _priceOptionIdsFor(
+    String query,
+    String productId,
+    AssistantMemory memory,
+  ) {
+    final groups = _snapshot.optionsFor(productId);
+    if (groups.isEmpty) return const [];
+    final normalizedQuery = ' ${normalizeText(query)} ';
+    OrderDraftItem? draft;
+    for (final item in memory.draft.items) {
+      if (item.productId == productId) {
+        draft = item;
+        break;
+      }
+    }
+    final draftIds = draft == null
+        ? const <String>{}
+        : _snapshot.optionIdsFor(draft).toSet();
+    final selected = <String>[];
+    for (final group in groups) {
+      final mentioned = group.values
+          .where((value) {
+            final labels = [
+              value.nameAr,
+              value.nameEn,
+              value.code,
+              value.shortLabel ?? '',
+            ].map(normalizeText).where((label) => label.length > 1);
+            return labels.any((label) => normalizedQuery.contains(' $label '));
+          })
+          .toList(growable: false);
+      if (group.isSingleSelect && mentioned.length > 1) return null;
+      final chosen = mentioned.isNotEmpty
+          ? mentioned
+          : group.values.where((value) => draftIds.contains(value.id)).toList();
+      final minRequired = group.isRequired && group.minSelect < 1
+          ? 1
+          : group.minSelect;
+      if (chosen.length < minRequired) return null;
+      selected.addAll(chosen.map((value) => value.id));
+    }
+    return selected.toSet().toList(growable: false);
   }
 
   /// Puts the offline engine's answer on screen and records the turn.
@@ -579,8 +882,9 @@ class AssistantCubit extends Cubit<AssistantState> {
     String text,
     AssistantAnswer answer,
     int turn,
+    _AssistantScopeLease scope,
   ) async {
-    if (isClosed || turn != _turn) return;
+    if (!_isCurrentOperation(scope, turn)) return;
     // Only an explicitly authorised write may reach the cart. A proposal that
     // somehow still carries actions is dropped, never executed.
     final authorised = answer.actions
@@ -589,7 +893,7 @@ class AssistantCubit extends Cubit<AssistantState> {
     var written = true;
     if (authorised.isNotEmpty) {
       written = await _writeToCart(authorised);
-      if (isClosed || turn != _turn) return;
+      if (!_isCurrentOperation(scope, turn)) return;
     }
     final arabic = AppLocale.instance.isArabic;
     final succeeded = authorised.isEmpty || written;
@@ -599,17 +903,19 @@ class AssistantCubit extends Cubit<AssistantState> {
               ? 'تعذر تنفيذ الطلب على السلة دلوقتي، حاول تاني.'
               : "Couldn't update your cart right now, please try again.");
     final sourceId = succeeded ? answer.sourceId : 'cart-write-failed';
-    unawaited(
-      _log.logAssistant(
-        shownText,
-        intent: detectIntent(
-          text,
-          recentQueries: _memory.recentQueries,
-          lastTopic: _memory.lastTopic,
-        ).name,
-        topic: answer.topic,
-      ),
-    );
+    if (_isCurrentOperation(scope, turn)) {
+      unawaited(
+        scope.log.logAssistant(
+          shownText,
+          intent: detectIntent(
+            text,
+            recentQueries: scope.memory.recentQueries,
+            lastTopic: scope.memory.lastTopic,
+          ).name,
+          topic: answer.topic,
+        ),
+      );
+    }
     final assistantMessageId = _nextId();
     emit(
       state.copyWith(
@@ -636,10 +942,12 @@ class AssistantCubit extends Cubit<AssistantState> {
         answer: shownText,
         topic: answer.topic,
         assistantMessageId: assistantMessageId,
+        scope: scope,
+        turn: turn,
       ),
     );
     // And the device copy, which is what the history drawer lists tomorrow.
-    unawaited(_saveOpenChat());
+    unawaited(_saveOpenChat(scope));
   }
 
   /// Runs the authorised cart writes and reports whether they happened.
@@ -659,13 +967,20 @@ class AssistantCubit extends Cubit<AssistantState> {
   /// يقرأ الموافقة طازجة من المخزن في كل منعطف ويحدّث الحالة بها:
   /// العميل قد يبدّلها من صفحة الذاكرة بينما هذه المحادثة مفتوحة،
   /// فلا تُستخدم موافقة مخزّنة في ذاكرة الـ cubit بعد سحبها.
-  Future<AssistantMemoryConsent> _freshConsent() async {
+  Future<AssistantMemoryConsent> _freshConsent(
+    _AssistantScopeLease scope,
+  ) async {
+    if (!_isCurrentScope(scope)) return const AssistantMemoryConsent();
     try {
       final consent = await _store.consent();
-      if (!isClosed) emit(state.copyWith(consent: consent));
+      if (_isCurrentScope(scope)) {
+        emit(state.copyWith(consent: consent));
+      }
       return consent;
     } catch (_) {
-      return state.consent;
+      return _isCurrentScope(scope)
+          ? state.consent
+          : const AssistantMemoryConsent();
     }
   }
 
@@ -688,27 +1003,53 @@ class AssistantCubit extends Cubit<AssistantState> {
     required String answer,
     required String topic,
     required String assistantMessageId,
+    required _AssistantScopeLease scope,
+    required int turn,
     List<String> sources = const [],
   }) async {
-    final consent = await _freshConsent();
+    if (!_isCurrentOperation(scope, turn)) return;
+    final consent = await _freshConsent(scope);
+    if (!_isCurrentOperation(scope, turn)) return;
     if (!consent.memoryEnabled) return;
-    final userLogged = await _recordUserTurn(text, topic);
+    final userLogged = await _recordUserTurn(
+      text,
+      topic,
+      scope: scope,
+      turn: turn,
+    );
+    if (!_isCurrentOperation(scope, turn)) return;
     if (userLogged) {
-      await _recordAssistantTurn(answer, topic, assistantMessageId, sources);
+      await _recordAssistantTurn(
+        answer,
+        topic,
+        assistantMessageId,
+        sources,
+        scope: scope,
+        turn: turn,
+      );
     }
-    await _keepWhatTheySaid(text);
+    if (!_isCurrentOperation(scope, turn)) return;
+    await _keepWhatTheySaid(text, scope: scope, turn: turn);
   }
 
   /// Writes the customer's line and adopts the conversation it was filed under.
   /// False means nothing else of this turn is stored.
-  Future<bool> _recordUserTurn(String text, String topic) async {
+  Future<bool> _recordUserTurn(
+    String text,
+    String topic, {
+    required _AssistantScopeLease scope,
+    required int turn,
+  }) async {
+    if (!_isCurrentOperation(scope, turn)) return false;
     final logged = await _store.logMessage(
       conversationId: _conversationId,
       role: 'user',
       text: text,
       topic: topic,
     );
-    if (logged == null) return false;
+    if (logged == null || !_isCurrentOperation(scope, turn)) {
+      return false;
+    }
     _conversationId = logged.conversationId;
     return true;
   }
@@ -729,7 +1070,12 @@ class AssistantCubit extends Cubit<AssistantState> {
     _ => null,
   };
 
-  Future<void> _keepWhatTheySaid(String text) async {
+  Future<void> _keepWhatTheySaid(
+    String text, {
+    required _AssistantScopeLease scope,
+    required int turn,
+  }) async {
+    if (!_isCurrentOperation(scope, turn)) return;
     // The canonical name, not the one on screen: a preference filed as
     // "لاتيه" and one filed as "Latte" are the same taste, and the server
     // supersedes on the key.
@@ -739,6 +1085,7 @@ class AssistantCubit extends Cubit<AssistantState> {
     final extracted = AssistantMemoryExtractor.extract(text, products: menu);
     if (extracted.isEmpty) return;
     for (final memory in extracted) {
+      if (!_isCurrentOperation(scope, turn)) return;
       await _store.remember(
         kind: memory.kind,
         key: memory.key,
@@ -748,10 +1095,27 @@ class AssistantCubit extends Cubit<AssistantState> {
         conversationId: _conversationId,
         locale: AppLocale.instance.language.code,
       );
+      if (!_isCurrentOperation(scope, turn)) return;
     }
+    if (!_isCurrentOperation(scope, turn)) return;
     final items = await _store.recall(limit: 20);
-    if (isClosed) return;
+    if (!_isCurrentOperation(scope, turn)) return;
     emit(state.copyWith(memories: items));
+  }
+
+  Set<String>? _referencedOrderIds(String query) {
+    final normalizedQuery = normalizeText(query);
+    final ids = <String>{};
+    for (final order in _snapshot.orders) {
+      for (final reference in [order.orderNumber, order.orderId, order.id]) {
+        final normalizedReference = normalizeText(reference);
+        if (normalizedReference.length >= 3 &&
+            normalizedQuery.contains(normalizedReference)) {
+          ids.add(reference);
+        }
+      }
+    }
+    return ids.isEmpty ? null : ids;
   }
 
   /// Answers the sentences the app cannot ground, and keeps the offline
@@ -765,7 +1129,9 @@ class AssistantCubit extends Cubit<AssistantState> {
     AssistantUnderstanding reading,
     int turn,
     AssistantAnswer fallback,
+    _AssistantScopeLease scope,
   ) async {
+    if (!_isCurrentOperation(scope, turn)) return;
     final sources = await _retrieval
         .search(
           text,
@@ -776,29 +1142,56 @@ class AssistantCubit extends Cubit<AssistantState> {
           const Duration(seconds: 6),
           onTimeout: () => const <RetrievedSource>[],
         );
+    if (!_isCurrentOperation(scope, turn)) return;
     // The retrieved rows replace the whole-catalogue dump when they exist.
     // With nothing found the dump stays: a model shown the menu still beats a
     // model shown nothing.
-    final shop = [
-      if (sources.isNotEmpty) buildRetrievedContext(sources),
-      // Keep the coffee education articles available even when the database
-      // also returned menu rows for the same question.
-      buildLocalContext(text, _memory),
-      if (sources.isEmpty)
-        buildLiveContext(
-          _memory,
-          snapshot: _snapshot,
-          cartProductIds: _lastCartIds,
-        ),
-    ].where((part) => part.trim().isNotEmpty).join('\n\n');
+    // A question considered for the shared cache must reach the Edge Function
+    // without caller-supplied shop context. The server has no provenance proof
+    // for a client generated "Shop data" block. The provider can answer these
+    // stable general questions from its public knowledge instead.
+    final shop = reading.safeToLearn
+        ? ''
+        : [
+            if (sources.isNotEmpty) buildRetrievedContext(sources),
+            // Keep the coffee education articles available even when the
+            // database also returned menu rows for the same question.
+            buildLocalContext(text, scope.memory),
+            if (sources.isEmpty &&
+                (reading.subject == SentenceSubject.menuItem ||
+                    reading.subject == SentenceSubject.recommendation ||
+                    reading.subject == SentenceSubject.ownOrder ||
+                    reading.subject == SentenceSubject.cart))
+              buildLiveContext(
+                scope.memory,
+                snapshot: _snapshot,
+                cartProductIds: _lastCartIds,
+                includeMenu:
+                    reading.subject == SentenceSubject.menuItem ||
+                    reading.subject == SentenceSubject.recommendation,
+                includeOrders: reading.subject == SentenceSubject.ownOrder,
+                relevantOrderIds: reading.subject == SentenceSubject.ownOrder
+                    ? _referencedOrderIds(text)
+                    : null,
+                includeCart: reading.subject == SentenceSubject.cart,
+                includePersonalization:
+                    reading.subject == SentenceSubject.recommendation,
+              ),
+          ].where((part) => part.trim().isNotEmpty).join('\n\n');
     // الموافقة تُقرأ طازجة لكل سؤال: العميل قد يكون سحبها أو منحها من
     // صفحة الذاكرة بينما هذه المحادثة مفتوحة.
-    final consentNow = await _freshConsent();
-    final personal = consentNow.memoryEnabled;
+    final consentNow = await _freshConsent(scope);
+    if (!_isCurrentOperation(scope, turn)) return;
+    final hasMemoryConsent = consentNow.memoryEnabled;
+    final personal =
+        hasMemoryConsent &&
+        (reading.subject == SentenceSubject.recommendation ||
+            reading.intent == AssistantIntent.memory);
     var memories = state.memories;
     if (personal && memories.isEmpty) {
       memories = await _store.recall(limit: 20);
-      if (!isClosed) emit(state.copyWith(memories: memories));
+      if (!_isCurrentOperation(scope, turn)) return;
+      emit(state.copyWith(memories: memories));
     }
     final customer = personal
         ? AssistantMemoryExtractor.toPromptContext(memories)
@@ -815,14 +1208,14 @@ class AssistantCubit extends Cubit<AssistantState> {
     // البيانات (ذاكرة العميل + بيانات المحل) رسالة مستقلة ثانية
     // بميزانية محسوبة من المتبقي بعد النظام والتاريخ والسؤال،
     // وتُقصّ من ذيل تفريغ المنيو الحي أولًا.
-    final promptHistory = _promptHistory();
+    final promptHistory = _promptHistory(text, reading, scope.memory);
     final historyChars = promptHistory.fold<int>(
       0,
       (sum, message) => sum + (message['content']?.length ?? 0) + 16,
     );
     final basePrompt = _boundedText(
-      '${buildSystemPrompt(memory: _memory)}\n'
-      '${buildWeatherContext(_currentWeather?.call())}\n',
+      '${buildSystemPrompt(memory: scope.memory, includePersonalization: reading.subject == SentenceSubject.recommendation)}\n'
+      '${AssistantUnderstanding.isWeatherQuestion(text) ? '\n${buildWeatherContext(_currentWeather?.call())}\n' : ''}',
       _maxSystemChars,
     );
     final customerBounded = _boundedText(customer, 800);
@@ -856,7 +1249,7 @@ class AssistantCubit extends Cubit<AssistantState> {
       query: text,
       // The question is remembered by the function, never by the app: a client
       // that could write the memory could poison it for every customer.
-      questionKey: normalizeText(text),
+      // The edge function derives the shared key from the final user message.
       // An answer about the customer's own order goes stale the moment it is
       // served, so it is never learned. And an answer written from one
       // customer's memories is theirs alone — the shared cache is where the
@@ -865,23 +1258,23 @@ class AssistantCubit extends Cubit<AssistantState> {
       personal: personal,
       webSearch: webSearch,
       captureKnowledgeGap:
-          personal &&
+          hasMemoryConsent &&
           sources.isEmpty &&
           reading.knowledgeScore < AssistantEngine.factFloor &&
           !AssistantUnderstanding.isWeatherQuestion(text) &&
           AssistantUnderstanding.isCafeRelatedQuestion(text),
     );
-    if (isClosed) return;
+    if (!_isCurrentOperation(scope, turn)) return;
     // A newer question is on screen: this answer belongs to the one the
     // customer already replaced, so it is dropped with the typing bubble it
     // was waiting under — which the newer turn owns now.
-    if (turn != _turn) return;
+    if (!_isCurrentOperation(scope, turn)) return;
     if (reply == null || reply.provider == 'fallback') {
       // Nobody to ask. The offline engine's line is better than silence, and
       // it is the only reason it was computed. A server-configured canned
       // fallback reply (provider `fallback`) is likewise not a grounded
       // answer, so the local line wins over it too.
-      await _emitLocalAnswer(text, fallback, turn);
+      await _emitLocalAnswer(text, fallback, turn, scope);
       return;
     }
     // ردٌّ يدّعي تنفيذ فعل (إضافة/طلب/دفع) لم يحدث في المحلي يُرفض
@@ -889,7 +1282,7 @@ class AssistantCubit extends Cubit<AssistantState> {
     // فقط مثلًا) كذلك — دفاع ثانٍ خلف فحص العميلين أنفسهم.
     if (sanitizeLlmReply(reply.text).trim().isEmpty ||
         _claimsPerformedAction(reply.text)) {
-      await _emitLocalAnswer(text, fallback, turn);
+      await _emitLocalAnswer(text, fallback, turn, scope);
       return;
     }
     final replyText = AssistantSnapshot.preserveEnglishProductNames(
@@ -899,16 +1292,17 @@ class AssistantCubit extends Cubit<AssistantState> {
         for (final order in _snapshot.orders) order.product,
       ],
     );
-    _memory.recordTopic(reply.topic);
-    unawaited(_memory.save());
+    if (!_isCurrentOperation(scope, turn)) return;
+    scope.memory.recordTopic(reply.topic);
+    unawaited(scope.memory.save());
     unawaited(
-      _log.logAssistant(
+      scope.log.logAssistant(
         replyText,
         intent: reading.intent.name,
         topic: reply.topic,
       ),
     );
-    if (isClosed) return;
+    if (!_isCurrentOperation(scope, turn)) return;
     final llmMessageId = _nextId();
     emit(
       state.copyWith(
@@ -931,13 +1325,15 @@ class AssistantCubit extends Cubit<AssistantState> {
       ),
     );
     // The language model's lines are part of this conversation as well.
-    unawaited(_saveOpenChat());
+    unawaited(_saveOpenChat(scope));
     unawaited(
       _recordTurn(
         text,
         answer: replyText,
         topic: reply.topic,
         assistantMessageId: llmMessageId,
+        scope: scope,
+        turn: turn,
         sources: (sources.isEmpty ? reply.sources : sources)
             .map((source) => source.sourceId)
             .toList(),
@@ -945,39 +1341,64 @@ class AssistantCubit extends Cubit<AssistantState> {
     );
   }
 
-  /// The conversation on screen, oldest last and never longer than what the
-  /// edge function accepts.
-  ///
-  /// A reopened chat gets its past from the lines the customer is looking at —
-  /// the device history is read when a row is opened, never when a new chat
-  /// starts, so no answer is written from a conversation they closed.
-  ///
-  /// رسالة العميل الحالية مستبعَدة من التاريخ: العميلان يلحقان السؤال
-  /// بأنفسهما كآخر دور، فإبقاؤها هنا كان يكرره مرتين للنموذج. ويُقصّ
-  /// التاريخ من الأقدم بميزانية أحرف ثابتة.
-  List<Map<String, String>> _promptHistory() {
-    var history = buildHistory(state.messages);
-    if (history.isNotEmpty && history.last['role'] == 'user') {
-      history = history.sublist(0, history.length - 1);
+  /// Local transcript text never becomes model history. A clear follow-up can
+  /// carry one public product name reconstructed from the live catalogue.
+  /// The name and answer written earlier in the conversation are not copied.
+  List<Map<String, String>> _promptHistory(
+    String currentQuestion,
+    AssistantUnderstanding currentReading,
+    AssistantMemory memory,
+  ) {
+    if (!_isFollowUpQuestion(currentQuestion) ||
+        currentReading.subject == SentenceSubject.ownOrder ||
+        currentReading.subject == SentenceSubject.cart) {
+      return const [];
     }
-    const cap = 12;
-    if (history.length > cap) {
-      history = history.sublist(history.length - cap);
+
+    final messages = state.messages;
+    final currentUserIndex = messages.lastIndexWhere(
+      (message) => message.role == MessageRole.user,
+    );
+    if (currentUserIndex <= 0) return const [];
+    final previousUserIndex = messages
+        .sublist(0, currentUserIndex)
+        .lastIndexWhere((message) => message.role == MessageRole.user);
+    if (previousUserIndex < 0) return const [];
+
+    final previousQuestion = messages[previousUserIndex].text;
+    final previousReading = AssistantUnderstanding.analyse(
+      previousQuestion,
+      snapshot: _snapshot,
+      memory: memory,
+    );
+    if (previousReading.subject == SentenceSubject.ownOrder ||
+        previousReading.subject == SentenceSubject.cart) {
+      return const [];
     }
-    var total = 0;
-    var start = history.length;
-    for (var i = history.length - 1; i >= 0; i--) {
-      final len = (history[i]['content'] ?? '').length + 16;
-      if (total + len > _maxHistoryChars) break;
-      total += len;
-      start = i;
+
+    final normalizedPrevious = normalizeText(previousQuestion);
+    for (final product in _snapshot.products) {
+      final names = <String>{
+        normalizeText(product.name),
+        normalizeText(product.nameEn ?? ''),
+        normalizeText(product.nameAr ?? ''),
+      }..removeWhere((name) => name.isEmpty);
+      if (!names.any(normalizedPrevious.contains)) continue;
+      return [
+        {
+          'role': 'user',
+          'content':
+              'Follow-up reference: public catalog product ${product.name}.',
+        },
+      ];
     }
-    history = history.sublist(start);
-    return [
-      for (final message in history)
-        {...message, 'content': _boundedText(message['content'] ?? '', 1500)},
-    ];
+    return const [];
   }
+
+  static bool _isFollowUpQuestion(String text) => RegExp(
+    r"\b(it|that|this|they|them|there|those|these|also|and what about)\b|\b(هو|هي|ده|دي|دول|فيه|فيها|طب|طيب|وكمان|وده|ودي)\b",
+    caseSensitive: false,
+  ).hasMatch(text);
 
   static String _boundedText(String text, int maxChars) {
     if (maxChars <= 0) return '';
@@ -1015,8 +1436,11 @@ class AssistantCubit extends Cubit<AssistantState> {
     String text,
     String topic,
     String localMessageId,
-    List<String> sources,
-  ) async {
+    List<String> sources, {
+    required _AssistantScopeLease scope,
+    required int turn,
+  }) async {
+    if (!_isCurrentOperation(scope, turn)) return;
     final logged = await _store.logMessage(
       conversationId: _conversationId,
       role: 'assistant',
@@ -1024,7 +1448,7 @@ class AssistantCubit extends Cubit<AssistantState> {
       topic: topic,
       sources: sources,
     );
-    if (logged == null) return;
+    if (logged == null || !_isCurrentOperation(scope, turn)) return;
     _conversationId = logged.conversationId;
     _serverMessageIds[localMessageId] = logged.messageId;
     while (_serverMessageIds.length > _maxTrackedServerMessageIds) {
@@ -1037,6 +1461,8 @@ class AssistantCubit extends Cubit<AssistantState> {
     bool liked, {
     String? correction,
   }) async {
+    final scope = _captureScope();
+    if (!_isCurrentScope(scope)) return;
     final messageIndex = state.messages.indexWhere(
       (message) => message.id == messageId,
     );
@@ -1058,18 +1484,21 @@ class AssistantCubit extends Cubit<AssistantState> {
     final messages = state.messages.map((message) {
       if (message.id != messageId || message.feedback != null) return message;
       if (message.sourceId != null) {
-        _memory.recordFeedback(message.sourceId!, liked);
+        scope.memory.recordFeedback(message.sourceId!, liked);
       }
       return message.copyWith(feedback: liked ? 1 : -1);
     }).toList();
     emit(state.copyWith(messages: messages));
-    await _memory.save();
+    if (!_isCurrentScope(scope)) return;
+    await scope.memory.save();
+    if (!_isCurrentScope(scope)) return;
     // The stored conversation carries the vote too, so reopening this chat
     // tomorrow shows the answer exactly as the customer left it.
-    unawaited(_saveOpenChat());
+    unawaited(_saveOpenChat(scope));
     // The same vote, on the customer's own record: a rating is the one signal
     // that says the assistant's last answer was wrong, and it is what the
     // learning loop is built on.
+    if (!_isCurrentScope(scope)) return;
     await _store.recordFeedback(
       messageId: _serverMessageIds[messageId],
       conversationId: _conversationId,
@@ -1081,8 +1510,34 @@ class AssistantCubit extends Cubit<AssistantState> {
   }
 
   Future<void> recordProductInterest(ProductModel product) async {
-    _memory.recordCategory(AssistantSnapshot.categoryKey(product), 2);
-    _memory.recordProduct(product.id, 2);
-    await _memory.save();
+    final scope = _captureScope();
+    if (!_isCurrentScope(scope)) return;
+    scope.memory.recordCategory(AssistantSnapshot.categoryKey(product), 2);
+    scope.memory.recordProduct(product.id, 2);
+    if (!_isCurrentScope(scope)) return;
+    await scope.memory.save();
   }
+}
+
+/// Immutable owner token captured before an async operation starts. Every
+/// persistence call in that operation uses these scoped instances, and every
+/// continuation must validate the epoch before it can write or publish.
+class _AssistantScopeLease {
+  const _AssistantScopeLease({
+    required this.revision,
+    required this.storageScope,
+    required this.memory,
+    required this.log,
+    required this.chats,
+    required this.improvementLog,
+    required this.learnedIntents,
+  });
+
+  final int revision;
+  final AssistantStorageScope storageScope;
+  final AssistantMemory memory;
+  final ConversationLog log;
+  final AssistantConversations chats;
+  final AssistantImprovementLog improvementLog;
+  final AssistantLearnedIntents learnedIntents;
 }

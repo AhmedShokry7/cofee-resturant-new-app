@@ -37,6 +37,7 @@ import 'package:admin_app/features/delivery/presentation/delivery_management_pag
 import 'package:admin_app/features/inventory/presentation/pages/inventory_page.dart';
 import 'package:admin_app/features/inventory/presentation/pages/stock_movements_page.dart';
 import 'package:admin_app/features/hr/attendance/presentation/hr_attendance_page.dart';
+import 'package:admin_app/features/hr/self_service/presentation/hr_self_service_page.dart';
 import 'package:admin_app/features/hr/schedules/presentation/hr_schedules_page.dart';
 import 'package:admin_app/features/hr/leave/presentation/pages/hr_leave_page.dart';
 import 'package:admin_app/features/hr/payroll/presentation/hr_payroll_page.dart';
@@ -465,6 +466,8 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           searchController: _searchController,
           canReview: widget.session.hasPermission('hr.attendance.manage'),
         );
+      case 'hrSelfService':
+        return HrSelfServicePage(staffId: widget.session.staffId);
       case 'hrDashboard':
         return const HrDashboardPage();
       case 'hrSchedules':

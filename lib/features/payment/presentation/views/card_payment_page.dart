@@ -759,8 +759,6 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
           enableFloatingCard: !_submitting,
         ),
         const SizedBox(height: AppSpacing.paymentCompactSectionGap),
-        PaymentNetworkIndicators(madaOnly: widget.paymentMethod == 'mada'),
-        SizedBox(height: AppSpacing.paymentCompactSectionGap),
         CustomTextFormField(
           controller: _nameController,
           premiumPaymentStyle: true,
@@ -842,7 +840,6 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
                 focusNode: _cvvFocusNode,
                 label: S.shortCvvLabel,
                 hint: S.shortCvvLabel,
-                helper: S.cvvHint(_cvvLength),
                 icon: AppIcons.password,
                 keyboardType: TextInputType.number,
                 obscureText: true,
@@ -1380,7 +1377,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
           backgroundColor: AppColor.stcPayAction,
           textColor: AppColor.whiteColor,
           height: AppDimensions.buttonHeight,
-          borderRadius: AppRadius.r16,
+          borderRadius: AppDimensions.buttonRadius,
           trailingIcon: Icon(
             _awaitingOtp
                 ? Icons.lock_open_rounded

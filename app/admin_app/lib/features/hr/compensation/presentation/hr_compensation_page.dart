@@ -30,8 +30,8 @@ class _HrCompensationCopy {
       ? 'تتطلب صفحة التعويضات صلاحية قراءة ملفات الموظفين وإدارة التعويضات.'
       : 'Compensation requires employee-file read and compensation-manage permissions.';
   String get noEmployees => arabic
-      ? 'لا يوجد موظفون ضمن نطاق صلاحيتك.'
-      : 'No employees are available within your access scope.';
+      ? 'لا توجد ملفات موظفين نشطة ضمن نطاق صلاحيتك. أضف الموظف من صفحة الموظفين أولاً، ثم سجّل راتبه هنا.'
+      : 'No active HR employee files are available in your scope. Add the employee on the Employees page first, then record compensation here.';
   String get allowances => arabic ? 'إجمالي البدلات' : 'Total allowances';
   String get effectiveTo => arabic ? 'ساري حتى' : 'Effective to';
 }

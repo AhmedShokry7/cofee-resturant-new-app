@@ -7,6 +7,11 @@ import 'package:new_coffee/features/assistant/data/llm/llm_client.dart';
 import 'package:new_coffee/features/assistant/data/llm/llm_reply_sanitizer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
+typedef SupabaseFunctionInvoker = Future<({int status, Object? data})> Function(
+  String functionName,
+  Map<String, dynamic> body,
+);
+
 /// LLM client that talks to the project's own Supabase Edge Function
 /// (`ai-assistant`) instead of a provider directly. The provider API key
 /// stays server-side; the Flutter app only sends the conversation and
@@ -15,10 +20,14 @@ class SupabaseLlmClient implements LlmClient {
   const SupabaseLlmClient({
     this.functionName = 'ai-assistant',
     this.timeout = const Duration(seconds: 15),
+    this.functionInvoker,
   });
 
   final String functionName;
   final Duration timeout;
+
+  /// Optional function transport used by deterministic payload tests.
+  final SupabaseFunctionInvoker? functionInvoker;
 
   /// How long the app stops asking after the backend says "no provider".
   ///
@@ -73,13 +82,13 @@ class SupabaseLlmClient implements LlmClient {
     required String system,
     required List<Map<String, String>> history,
     required String query,
-    String questionKey = '',
     bool learn = true,
     bool personal = false,
     bool webSearch = false,
     bool captureKnowledgeGap = false,
   }) async {
-    if (!SupabaseService.isConfigured) return null;
+    final invokeForTest = functionInvoker;
+    if (invokeForTest == null && !SupabaseService.isConfigured) return null;
     if (providerMissing || rateLimited) return null;
     final body = <String, dynamic>{
       'messages': <Map<String, String>>[
@@ -87,9 +96,7 @@ class SupabaseLlmClient implements LlmClient {
         ...history,
         <String, String>{'role': 'user', 'content': query},
       ],
-      // The question is remembered by the function, never by the app:
-      // a client that could write the memory could poison it.
-      if (questionKey.isNotEmpty) 'questionKey': questionKey,
+      // The edge function derives any shared key from the final user message.
       'learn': learn,
       // An answer built on this customer's own memories must not join
       // the cache the next customer reads.
@@ -103,10 +110,18 @@ class SupabaseLlmClient implements LlmClient {
     // sets its cooldown instead.
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
-        final client = SupabaseService.client;
-        final response = await client.functions
-            .invoke(functionName, body: body)
-            .timeout(timeout);
+        final ({int status, Object? data}) response;
+        if (invokeForTest == null) {
+          final functionResponse = await SupabaseService.client.functions
+              .invoke(functionName, body: body)
+              .timeout(timeout);
+          response = (
+            status: functionResponse.status,
+            data: functionResponse.data,
+          );
+        } else {
+          response = await invokeForTest(functionName, body).timeout(timeout);
+        }
         if (response.status < 200 || response.status >= 300) return null;
         final data = response.data;
         if (data is! Map) return null;

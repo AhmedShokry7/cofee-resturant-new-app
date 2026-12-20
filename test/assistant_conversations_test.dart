@@ -251,7 +251,7 @@ void main() {
 
     test('a row that cannot be read is dropped, not shown broken', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{
-        'assistant_conversations_v1':
+        'assistant_conversations_v2_guest':
             '[{"id":"c-1","messages":[{"id":"m1","role":"user",'
             '"text":"محفوظة"}]},{"id":"c-2","messages":[]},'
             '{"messages":[{"role":"user","text":"بدون معرف"}]}]',

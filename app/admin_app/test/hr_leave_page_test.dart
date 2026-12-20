@@ -8,6 +8,19 @@ import 'package:admin_app/features/hr/leave/presentation/manager/hr_leave_cubit.
 import 'package:admin_app/features/hr/leave/presentation/pages/hr_leave_page.dart';
 
 class _LeaveRepository implements HrLeaveRepository {
+  _LeaveRepository({
+    this.types = const [
+      HrLeaveType(
+        id: 'type-1',
+        code: 'annual',
+        nameAr: 'سنوية',
+        nameEn: 'Annual',
+        tracksBalance: true,
+      ),
+    ],
+  });
+
+  final List<HrLeaveType> types;
   int approveCalls = 0;
   int rejectCalls = 0;
   HrLeaveType? addedType;
@@ -33,15 +46,7 @@ class _LeaveRepository implements HrLeaveRepository {
   );
 
   @override
-  Future<List<HrLeaveType>> loadTypes() async => [
-    const HrLeaveType(
-      id: 'type-1',
-      code: 'annual',
-      nameAr: 'سنوية',
-      nameEn: 'Annual',
-      tracksBalance: true,
-    ),
-  ];
+  Future<List<HrLeaveType>> loadTypes() async => types;
 
   @override
   Future<List<HrLeaveRequest>> loadRequests({String? status}) async =>
@@ -153,6 +158,32 @@ void main() {
       await cubit.close();
     },
   );
+
+  testWidgets('an empty leave type list has its own helpful message', (
+    tester,
+  ) async {
+    final cubit = HrLeaveCubit(repository: _LeaveRepository(types: const []));
+    await cubit.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HrLeavePage(
+            canReview: false,
+            canManageTypes: true,
+            cubit: cubit,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(HrLeaveStrings.leaveTypes));
+    await tester.pumpAndSettle();
+
+    expect(find.text(HrLeaveStrings.noTypes), findsOneWidget);
+    expect(find.text(HrLeaveStrings.noRequests), findsNothing);
+    await cubit.close();
+  });
 
   test('leave status label supports Arabic and English', () {
     expect(

@@ -15,6 +15,7 @@ import 'package:new_coffee/features/customer_bundles/presentation/views/customer
 import 'package:new_coffee/features/customer_bundles/presentation/views/bundle_product_image_strip.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
+import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/shared/widgets/empty_state.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
 
@@ -136,7 +137,16 @@ class _MyBundlesView extends StatelessWidget {
                   child: ListTile(
                     leading: SizedBox(
                       width: AppSizes.px48,
-                      child: b.items.isEmpty
+                      height: AppSizes.px48,
+                      child: b.imageUrl != null && b.imageUrl!.isNotEmpty
+                          ? DbImage(
+                              image: b.imageUrl,
+                              fit: BoxFit.cover,
+                              width: AppSizes.px48,
+                              height: AppSizes.px48,
+                              borderRadius: BorderRadius.circular(AppSizes.px8),
+                            )
+                          : b.items.isEmpty
                           ? Icon(
                               b.isFavorite
                                   ? AppIcons.favourite
@@ -151,7 +161,9 @@ class _MyBundlesView extends StatelessWidget {
                             ),
                     ),
                     title: Text(
-                      b.name.trim().isNotEmpty ? b.name : S.createBundle,
+                      b.localizedName.isNotEmpty
+                          ? b.localizedName
+                          : S.unnamedBundle,
                     ),
                     subtitle: Text(
                       '${b.items.length} ${S.bundleItems.toLowerCase()}',

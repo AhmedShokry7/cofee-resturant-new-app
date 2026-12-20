@@ -64,6 +64,14 @@ class AssistantPage extends StatelessWidget {
         catalog: context.read<CatalogRepository>(),
         orders: context.read<OrdersRepository>(),
         branchId: context.read<BranchCubit>().state.selected?.id,
+        currentUserId: () => SupabaseService.isReady
+            ? SupabaseService.client.auth.currentUser?.id
+            : null,
+        userIdChanges: SupabaseService.isReady
+            ? SupabaseService.client.auth.onAuthStateChange.map(
+                (authState) => authState.session?.user.id,
+              )
+            : null,
         // The language model runs behind an edge function, so the key stays on
         // the server. A guest reaches it too: the function answers anybody and
         // only spends the provider's quota on a real question.

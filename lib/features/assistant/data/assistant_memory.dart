@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/features/assistant/data/assistant_order.dart';
+import 'package:new_coffee/features/assistant/data/assistant_storage_scope.dart';
 
 /// On-device learning profile: what the user likes, what answers worked,
-/// and what they recently asked. Persisted locally, no account needed.
+/// and what they recently asked. Persisted in a guest or UID-specific scope.
 class AssistantMemory {
   AssistantMemory({
+    this.scope = const AssistantStorageScope.guest(),
     Map<String, double>? categoryScores,
     Map<String, double>? sourceScores,
     Map<String, int>? topicCounts,
@@ -32,6 +34,7 @@ class AssistantMemory {
        replyArabic = replyArabic ?? AppLocale.instance.isArabic;
 
   static const _storageKey = 'assistant_memory_v1';
+  final AssistantStorageScope scope;
   static const _maxRecent = 10;
 
   Map<String, double> categoryScores;
@@ -69,14 +72,20 @@ class AssistantMemory {
   /// The in-progress conversational order awaiting confirmation.
   OrderDraft draft;
 
-  static Future<AssistantMemory> load() async {
+  static Future<AssistantMemory> load({
+    AssistantStorageScope scope = const AssistantStorageScope.guest(),
+  }) async {
     try {
-      final raw = await SharedPref.getValue(key: _storageKey);
+      final raw = await SharedPref.getValue(key: scope.keyFor(_storageKey));
       if (raw == null || raw.isEmpty) {
-        return AssistantMemory(replyArabic: AppLocale.instance.isArabic);
+        return AssistantMemory(
+          scope: scope,
+          replyArabic: AppLocale.instance.isArabic,
+        );
       }
       final json = jsonDecode(raw) as Map<String, dynamic>;
       return AssistantMemory(
+        scope: scope,
         categoryScores: _toDoubleMap(json['categoryScores']),
         sourceScores: _toDoubleMap(json['sourceScores']),
         topicCounts: _toIntMap(json['topicCounts']),
@@ -105,7 +114,10 @@ class AssistantMemory {
         draft: OrderDraft.fromJson(json['draft']),
       );
     } catch (_) {
-      return AssistantMemory(replyArabic: AppLocale.instance.isArabic);
+      return AssistantMemory(
+        scope: scope,
+        replyArabic: AppLocale.instance.isArabic,
+      );
     }
   }
 
@@ -128,7 +140,7 @@ class AssistantMemory {
   Future<void> save() async {
     try {
       await SharedPref.setValue(
-        key: _storageKey,
+        key: scope.keyFor(_storageKey),
         value: jsonEncode({
           'categoryScores': categoryScores,
           'sourceScores': sourceScores,

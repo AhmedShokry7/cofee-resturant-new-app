@@ -249,6 +249,27 @@ Deno.test("combined sales and stock prompt plans one sales read before scoped st
   );
 });
 
+Deno.test("branch comparison prompt requires equal periods and authorized branch names", () => {
+  const prompt = buildAdminAgentSystemPrompt(
+    {},
+    "قارنلي أداء الفرعين هذا الأسبوع",
+  );
+  assert(prompt.includes("authorized branch directory"));
+  assert(prompt.includes("same exact time window"));
+  assert(prompt.includes("same currency and metric definitions"));
+});
+
+Deno.test("sales decline analysis separates evidence from possible causes", () => {
+  const prompt = buildAdminAgentSystemPrompt(
+    {},
+    "Why did sales drop last week?",
+  );
+  assert(prompt.includes("equal-length adjacent periods"));
+  assert(prompt.includes("inspect order counts and product performance"));
+  assert(prompt.includes("Separate confirmed changes from hypotheses"));
+  assert(prompt.includes("Never claim causation from correlation alone"));
+});
+
 Deno.test("combined sales and inventory presents only the three necessary read schemas", () => {
   const selected = relevantAdminTools(
     [...ADMIN_CAPABILITY_REGISTRY.all()],

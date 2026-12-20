@@ -35,7 +35,15 @@ class AssistantMemoryPage extends StatelessWidget {
             ? ServerAssistantMemoryStore(SupabaseService.client)
             : const NoAssistantMemoryStore(),
         signedIn: signedIn,
-      )..load(),
+        currentUserId: () => SupabaseService.isReady
+            ? SupabaseService.client.auth.currentUser?.id
+            : null,
+        userIdChanges: SupabaseService.isReady
+            ? SupabaseService.client.auth.onAuthStateChange.map(
+                (authState) => authState.session?.user.id,
+              )
+            : null,
+      )..start(),
       child: const _AssistantMemoryView(),
     );
   }

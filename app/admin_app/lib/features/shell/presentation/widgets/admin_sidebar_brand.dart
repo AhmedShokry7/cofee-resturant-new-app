@@ -31,7 +31,7 @@ class AdminSidebarBrand extends StatelessWidget {
               AppImages.logo,
               width: AppDimensions.sidebarLogoSize,
               height: AppDimensions.sidebarLogoSize,
-              fit: BoxFit.fill,
+              fit: BoxFit.contain,
             ),
           ),
           const SizedBox(width: AppSpacing.md),

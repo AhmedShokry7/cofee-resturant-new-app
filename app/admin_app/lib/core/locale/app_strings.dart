@@ -1529,7 +1529,7 @@ class S {
       ? 'سجلات الدوام وطلبات تصحيح الحضور ضمن نطاق صلاحيتك.'
       : 'Attendance sessions and correction requests within your scope.';
   static String get hrMissingClockOut =>
-      _ar ? 'لم يسجل الانصراف' : 'Clock-out missing';
+      _ar ? 'انصراف مفقود (> ١٦ ساعة)' : 'Missing clock-out (>16h)';
   static String get hrAttendanceDate => _ar ? 'التاريخ' : 'Date';
   static String get hrAttendanceRange =>
       _ar ? 'فترة الحضور' : 'Attendance period';
@@ -1550,25 +1550,137 @@ class S {
       ? 'لا توجد سجلات حضور مطابقة للبحث.'
       : 'No attendance sessions match your search.';
   static String get hrCorrectionsScopeHint => _ar
-      ? 'طلبات التصحيح المعلقة ضمن نطاق صلاحيتك، ولا تتغير مع فترة سجلات الحضور.'
-      : 'Pending corrections in your access scope. The attendance date filter does not affect this queue.';
-  static String hrCorrectionReviewPrompt(String employee, bool approve) => _ar
+      ? 'كل طلبات التصحيح وسجلات الحضور اليدوية المعلقة ضمن نطاق صلاحيتك. اعتماد الطلب يطبّق التغيير ويحدّث سجل الحضور؛ هذه القائمة لا تتأثر بفترة السجلات.'
+      : 'Pending corrections and manual attendance entries in your scope. Approval applies the change; this queue is not affected by the session filters.';
+  static String hrCorrectionReviewPrompt(
+    String employee,
+    bool approve, {
+    bool newRecord = false,
+  }) => _ar
       ? approve
-            ? 'سيُعتمد التعديل المقترح لسجل $employee.'
-            : 'سيُرفض طلب تصحيح الدوام المقدم من $employee.'
+            ? newRecord
+                  ? 'سيُضاف سجل حضور جديد للموظف $employee.'
+                  : 'سيُعتمد التعديل المقترح لسجل $employee.'
+            : newRecord
+            ? 'سيُرفض طلب إضافة الحضور للموظف $employee.'
+            : 'سيُرفض طلب تصحيح الدوام المقدم للموظف $employee.'
       : approve
-      ? 'The proposed change to $employee’s attendance record will be applied.'
-      : 'The attendance correction request from $employee will be rejected.';
+      ? newRecord
+            ? 'A new attendance record for $employee will be added.'
+            : 'The proposed change to $employee’s attendance record will be applied.'
+      : newRecord
+      ? 'The request to add attendance for $employee will be rejected.'
+      : 'The attendance correction request for $employee will be rejected.';
   static String get hrSchedules => _ar ? 'الجداول والورديات' : 'Schedules';
   static String get hrSchedulesSubtitle => _ar
-      ? 'عرض وإدارة الورديات المنشورة والمسودات ضمن نطاق الفروع.'
-      : 'View and manage draft and published shifts within branch scope.';
+      ? 'أدر ورديات الموظفين وانشرها ليظهر جدول كل موظف في خدماتي الوظيفية.'
+      : 'Manage employee shifts and publish them to each employee’s My HR page.';
   static String get hrShiftStart => _ar ? 'بداية الوردية' : 'Shift starts';
   static String get hrShiftEnd => _ar ? 'نهاية الوردية' : 'Shift ends';
   static String get hrBreakMinutes =>
       _ar ? 'الاستراحة بالدقائق' : 'Break minutes';
   static String get hrScheduleNote => _ar ? 'ملاحظة الجدول' : 'Schedule note';
   static String get hrCreateSchedule => _ar ? 'إضافة وردية' : 'Add shift';
+  static String get hrCreateOneOffShift =>
+      _ar ? 'إضافة وردية ليوم محدد' : 'Add one-off shift';
+  static String get hrOneOffShiftHelp => _ar
+      ? 'هذه الشاشة لإضافة وردية واحدة بتاريخ ووقت محددين. للجدول الأسبوعي المتكرر، استخدم «تطبيق نموذج الدوام» وحدد فترة سريانه.'
+      : 'Use this form for one shift on a specific date and time. For a repeating weekly schedule, apply a work pattern and set its effective dates.';
+  static String get hrCreateRecurringSchedule =>
+      _ar ? 'إنشاء جدول متكرر' : 'Create recurring schedule';
+  static String get hrRecurringScheduleHelp => _ar
+      ? 'اختر الموظفين وأيام العمل والفترة. ينشئ النظام وردية مستقلة لكل موظف ولكل يوم. إذا وجد تداخلًا فلن يحفظ أي وردية من العملية.'
+      : 'Choose employees, workdays, and a date range. Each employee and day gets an editable shift. Any overlap cancels the whole batch.';
+  static String get hrSchedulePatterns =>
+      _ar ? 'نماذج الدوام' : 'Work patterns';
+  static String get hrSchedulePatternsHelp => _ar
+      ? 'احفظ ساعات وأيام الوردية مرة واحدة، ثم أعد استخدام النموذج عند إسناده للموظفين.'
+      : 'Save shift days and hours once, then reuse the pattern when assigning employees.';
+  static String get hrCreateSchedulePattern =>
+      _ar ? 'إضافة نموذج دوام' : 'Add work pattern';
+  static String get hrEditSchedulePattern =>
+      _ar ? 'تعديل نموذج الدوام' : 'Edit work pattern';
+  static String get hrSchedulePatternName =>
+      _ar ? 'اسم النموذج' : 'Pattern name';
+  static String get hrSchedulePattern => _ar ? 'نموذج الدوام' : 'Work pattern';
+  static String get hrPatternShiftTime => _ar ? 'وقت الوردية' : 'Shift time';
+  static String get hrBreakDuration => _ar ? 'مدة الاستراحة' : 'Break duration';
+  static String hrMinutesValue(int minutes) =>
+      _ar ? '$minutes دقيقة' : '$minutes minutes';
+  static String get hrAssignSchedulePattern =>
+      _ar ? 'تطبيق نموذج الدوام' : 'Apply work pattern';
+  static String get hrAssignSchedulePatternTitle => _ar
+      ? 'تطبيق نموذج الدوام على الموظفين'
+      : 'Apply work pattern to employees';
+  static String get hrAssignPatternHelp => _ar
+      ? 'اختر نموذجًا والموظفين وفترة السريان. ينشئ النظام وردية لكل يوم عمل داخل الفترة.'
+      : 'Choose a saved pattern, employees, and its effective dates. The system creates one shift for each workday in the range.';
+  static String get hrScheduleBranchHelp => _ar
+      ? 'اختر الفرع الذي ستُسجَّل عليه الورديات. كل عملية تطبيق تخص فرعًا واحدًا؛ ويمكنك تطبيق النموذج مرة أخرى لفرع آخر.'
+      : 'Choose where these shifts will be recorded. Each application uses one branch; apply the pattern again for another branch.';
+  static String get hrEffectiveTo => _ar ? 'يسري حتى' : 'Effective to';
+  static String get hrEffectivePeriod =>
+      _ar ? 'فترة تطبيق النموذج' : 'Pattern effective period';
+  static String get hrEffectivePeriodHelp => _ar
+      ? 'ينشئ النظام الورديات في أيام النموذج الواقعة بين هذين التاريخين.'
+      : 'Shifts are generated for the pattern workdays between these dates.';
+  static String get hrNoSchedulePatterns =>
+      _ar ? 'لم تحفظ نماذج دوام بعد.' : 'No work patterns have been saved yet.';
+  static String get hrNoSchedulePatternsForBranch => _ar
+      ? 'لا يوجد نموذج دوام لهذا الفرع. أضف نموذجًا من زر نماذج الدوام أولًا.'
+      : 'There is no work pattern for this branch. Add one from Work patterns first.';
+  static String get hrNoSchedulableEmployees => _ar
+      ? 'لا يوجد موظفون نشطون متاحون لإضافة وردية لهم. أضف موظفًا أو فعّل حسابه أولًا.'
+      : 'There are no active employees available for scheduling. Add an employee or activate their account first.';
+  static String get hrNoActiveBranchesForSchedule => _ar
+      ? 'لا يوجد فرع نشط متاح لإنشاء الورديات.'
+      : 'There is no active branch available for scheduling.';
+  static String hrSchedulePatternDays(String days) =>
+      _ar ? 'أيام الدوام في النموذج: $days' : 'Pattern workdays: $days';
+  static String get hrScheduleTemplateRequired => _ar
+      ? 'اكتب اسم النموذج، واختر الفرع وأيام دوام واحدة على الأقل.'
+      : 'Enter a pattern name, choose a branch, and select at least one workday.';
+  static String get hrScheduleTemplateSaveFailed => _ar
+      ? 'تعذر حفظ نموذج الدوام. راجع البيانات والصلاحيات ثم أعد المحاولة.'
+      : 'Could not save the work pattern. Check the details and permissions, then retry.';
+  static String get hrArchiveSchedulePattern =>
+      _ar ? 'أرشفة نموذج الدوام' : 'Archive work pattern';
+  static String hrArchiveSchedulePatternConfirm(String name) => _ar
+      ? 'سيتم إخفاء "$name" من النماذج المتاحة للإسناد. الورديات المنشأة سابقًا ستبقى كما هي.'
+      : '“$name” will no longer be available for new assignments. Existing shifts will stay as they are.';
+  static String get hrScheduleEmployees => _ar ? 'الموظفون' : 'Employees';
+  static String hrScheduleSelectedEmployees(int count) =>
+      _ar ? 'تم اختيار $count موظف' : '$count employees selected';
+  static String get hrScheduleSelectVisible =>
+      _ar ? 'تحديد نتائج البحث' : 'Select visible';
+  static String get hrScheduleNoEmployees =>
+      _ar ? 'لا يوجد موظفون مطابقون للبحث.' : 'No employees match this search.';
+  static String get hrScheduleWeekdays => _ar ? 'أيام العمل' : 'Workdays';
+  static String get hrWeekdayMonday => _ar ? 'الاثنين' : 'Mon';
+  static String get hrWeekdayTuesday => _ar ? 'الثلاثاء' : 'Tue';
+  static String get hrWeekdayWednesday => _ar ? 'الأربعاء' : 'Wed';
+  static String get hrWeekdayThursday => _ar ? 'الخميس' : 'Thu';
+  static String get hrWeekdayFriday => _ar ? 'الجمعة' : 'Fri';
+  static String get hrWeekdaySaturday => _ar ? 'السبت' : 'Sat';
+  static String get hrWeekdaySunday => _ar ? 'الأحد' : 'Sun';
+  static String hrSchedulePlannedCount(int count) => _ar
+      ? 'سيتم إنشاء $count وردية في قاعدة بيانات الموارد البشرية.'
+      : '$count shifts will be created in the HR database.';
+  static String get hrScheduleRequiredSelections => _ar
+      ? 'اختر الفرع وموظفًا واحدًا على الأقل ويوم عمل واحدًا على الأقل.'
+      : 'Choose a branch, at least one employee, and at least one workday.';
+  static String get hrScheduleBatchLimit => _ar
+      ? 'الجدول يجب أن ينشئ من ١ إلى ٥٠٠ وردية. قلل الموظفين أو الأيام أو الفترة.'
+      : 'A schedule must create 1–500 shifts. Reduce employees, workdays, or range.';
+  static String get hrScheduleEmployeeLimit => _ar
+      ? 'الحد الأقصى ٥٠ موظفًا في العملية الواحدة.'
+      : 'A single operation can include up to 50 employees.';
+  static String hrScheduleBulkSaved(int count) => _ar
+      ? 'تم إنشاء $count وردية وحفظها.'
+      : '$count shifts were created and saved.';
+  static String get hrScheduleBulkFailed => _ar
+      ? 'تعذر إنشاء الجدول. راجع التداخلات والبيانات ثم أعد المحاولة.'
+      : 'Could not create the schedule. Check for conflicts and try again.';
   static String get hrEditSchedule => _ar ? 'تعديل الوردية' : 'Edit shift';
   static String get hrPublishSchedule => _ar ? 'نشر' : 'Publish';
   static String get hrCancelSchedule => _ar ? 'إلغاء الوردية' : 'Cancel shift';
@@ -1577,6 +1689,30 @@ class S {
   static String get hrScheduleCancelled => _ar ? 'ملغاة' : 'Cancelled';
   static String get hrScheduleNoRows =>
       _ar ? 'لا توجد ورديات لهذه الفترة.' : 'No shifts in this period.';
+  static String get hrScheduleEmployeeSearchHint =>
+      _ar ? 'ابحث باسم الموظف أو الفرع' : 'Search employee or branch';
+  static String get hrScheduleNoEmployeeSearchResults => _ar
+      ? 'لا يوجد موظف مطابق للبحث ضمن الفترة المحددة.'
+      : 'No employee matches this search in the selected period.';
+  static String hrScheduleEmployeeShiftCount(int count) =>
+      _ar ? '$count وردية' : '$count shifts';
+  static String hrScheduleEmployeeResultCount(int count) =>
+      _ar ? '$count موظف في النتائج' : '$count employees in results';
+  static String hrSchedulePageLabel(int page, int total) =>
+      _ar ? 'صفحة $page من $total' : 'Page $page of $total';
+  static String get hrSchedulePreviousPage => _ar ? 'السابق' : 'Previous';
+  static String get hrScheduleNextPage => _ar ? 'التالي' : 'Next';
+  static String hrScheduleShowRemainingShifts(int count) =>
+      _ar ? 'عرض باقي الورديات ($count)' : 'Show remaining shifts ($count)';
+  static String get hrScheduleShowFewerShifts => _ar ? 'عرض أقل' : 'Show fewer';
+  static String get hrAllSchedules => _ar ? 'كل الحالات' : 'All statuses';
+  static String get hrScheduleNoFilterRows => _ar
+      ? 'لا توجد ورديات بهذه الحالة ضمن الفترة المحددة.'
+      : 'No shifts with this status in the selected period.';
+  static String get hrScheduleMetricTotal =>
+      _ar ? 'إجمالي الورديات' : 'All shifts';
+  static String hrScheduleDayCount(int count) =>
+      _ar ? '$count وردية' : '$count shifts';
   static String get hrScheduleEmployeePickerRequired => _ar
       ? 'تحتاج صلاحية عرض ملفات الموظفين لاختيار موظف وإسناد الوردية.'
       : 'Employee file access is required to assign a shift.';
@@ -1615,13 +1751,68 @@ class S {
   static String get hrFinanceOverview =>
       _ar ? 'الملخص المالي' : 'Finance overview';
   static String get hrAttendanceOverviewSubtitle => _ar
-      ? 'راجع سجلات الدوام حسب الفترة والفرع، وتابع طلبات التصحيح المعلقة.'
-      : 'Review attendance by date and branch, and follow pending correction requests.';
+      ? 'اعرف مصدر السجلات، راجع الدوام، وأرسل تسجيلًا يدويًا للمراجعة عند الحاجة.'
+      : 'See where attendance comes from, review sessions, and submit a manual entry for approval when needed.';
   static String get hrDashboardBranchHint => _ar
       ? 'اختر الفرع لعرض مؤشرات فريقه.'
       : 'Choose a branch to view its team metrics.';
   static String get hrAttendanceFilters =>
       _ar ? 'الفترة والفرع' : 'Period and branch';
+  static String get hrAttendanceFiltersHelp => _ar
+      ? 'تُطبق هذه الخيارات على السجلات فقط. تعرض الصفحة آخر ٧ أيام عند فتحها.'
+      : 'These filters apply to sessions only. The page opens on the latest seven days.';
+  static String get hrAttendanceSourceTitle =>
+      _ar ? 'من أين تأتي بيانات الحضور؟' : 'Where attendance data comes from';
+  static String get hrAttendanceSourceHelp => _ar
+      ? 'يسجل الموظف حضوره وانصرافه من «خدماتي الوظيفية»، وتعرض هذه الصفحة السجلات المحفوظة في النظام.'
+      : 'Employees clock in and out from My HR. This page shows the attendance records saved in the system.';
+  static String get hrAttendanceSourceManagerHelp => _ar
+      ? 'يسجل الموظف دوامه من «خدماتي الوظيفية». استخدم «تسجيل حضور يدوي» لطلب إضافة سجل مفقود؛ يظهر في السجلات بعد اعتماده.'
+      : 'Employees record their shifts in My HR. Use “Add attendance” to request a missing record; it appears after approval.';
+  static String get hrAttendanceEntryServiceUnavailable => _ar
+      ? 'التسجيل اليدوي غير مفعّل في قاعدة البيانات الحالية. ما زال عرض السجلات ومراجعة الطلبات متاحين.'
+      : 'Manual attendance entry is not enabled in the current database. Viewing sessions and reviewing requests are still available.';
+  static String get hrAttendanceEntryStaffLoadFailed => _ar
+      ? 'تعذر تحميل الموظفين لإضافة سجل يدوي. حدّث الصفحة وحاول مرة أخرى.'
+      : 'Could not load employees for a manual record. Refresh the page and try again.';
+  static String get hrAttendanceEntryTitle =>
+      _ar ? 'تسجيل حضور يدوي' : 'Add attendance';
+  static String get hrAttendanceEntryHelp => _ar
+      ? 'أدخل الموظف والفرع والوردية والسبب. تُفسر الأوقات حسب المنطقة الزمنية المعتمدة للمنشأة. سيصل الطلب للمراجعة، ولن يتغير سجل الحضور قبل الاعتماد.'
+      : 'Enter the employee, branch, shift times, and reason. Times use the business time zone. The request goes to review; attendance changes only after approval.';
+  static String get hrAttendanceEntryTime =>
+      _ar ? 'تاريخ ووقت الوردية' : 'Shift date and time';
+  static String get hrAttendanceNewRecord =>
+      _ar ? 'إضافة سجل جديد' : 'New record';
+  static String get hrAttendanceEntryOvernightHint => _ar
+      ? 'وقت الانصراف اختياري. اتركه فارغًا لوردية مفتوحة؛ وإذا كان الانصراف بعد منتصف الليل اختر وقتًا أسبق من الحضور.'
+      : 'Clock-out is optional. Leave it blank for an open shift; for a shift ending after midnight, choose a clock-out time earlier than clock-in.';
+  static String get hrAttendanceEntryReasonHint => _ar
+      ? 'مثال: تعذر تسجيل الموظف للحضور من التطبيق.'
+      : 'For example: the employee could not clock in from the app.';
+  static String get hrAttendanceEntryReasonRequired => _ar
+      ? 'اكتب سبب إضافة سجل الحضور.'
+      : 'Enter a reason for adding this attendance record.';
+  static String get hrAttendanceEntryBranchRequired =>
+      _ar ? 'اختر فرعًا للموظف.' : 'Choose one of the employee’s branches.';
+  static String get hrAttendanceEntryClockInRequired =>
+      _ar ? 'اختر وقت تسجيل الحضور.' : 'Choose a clock-in time.';
+  static String get hrAttendanceEntryFailed => _ar
+      ? 'تعذر إرسال طلب الحضور. راجع البيانات وحاول مرة أخرى.'
+      : 'Could not submit the attendance request. Check the details and try again.';
+  static String get hrAttendanceEntryRequested => _ar
+      ? 'تم إرسال سجل الحضور إلى قائمة المراجعة.'
+      : 'Attendance entry sent to the review queue.';
+  static String get hrAttendanceEntrySubmit =>
+      _ar ? 'إرسال للمراجعة' : 'Send for review';
+  static String get hrAttendanceEntrySubmitting =>
+      _ar ? 'جارٍ الإرسال' : 'Sending';
+  static String get hrAttendanceEntryOptional => _ar ? 'اختياري' : 'optional';
+  static String get hrAttendanceEntryChooseTime =>
+      _ar ? 'اختر الوقت' : 'choose time';
+  static String get hrAttendanceNoStaffAvailable => _ar
+      ? 'لا يوجد موظفون وفروع متاحون ضمن نطاق صلاحيتك لإضافة حضور.'
+      : 'No employees and branches are available in your attendance scope.';
   static String get hrLateSessions => _ar ? 'حالات تأخير' : 'Late arrivals';
   static String get hrAttendanceClosed => _ar ? 'انتهى الدوام' : 'Completed';
   static String get hrTotalEmployees =>
@@ -1750,19 +1941,57 @@ class S {
   static String get hrAttendanceSessions =>
       _ar ? 'سجلات الحضور' : 'Attendance sessions';
   static String get hrAttendanceCorrections =>
-      _ar ? 'طلبات التصحيح' : 'Correction requests';
+      _ar ? 'طلبات التصحيح والإضافة' : 'Corrections and additions';
   static String get hrFromDate => _ar ? 'من تاريخ' : 'From date';
   static String get hrToDate => _ar ? 'إلى تاريخ' : 'To date';
   static String get hrAllBranches =>
       _ar ? 'كل الفروع المسموح بها' : 'All allowed branches';
   static String get hrEmployeeName => _ar ? 'الموظف' : 'Employee';
   static String get hrBranch => _ar ? 'الفرع' : 'Branch';
+  static String get hrBranches => _ar ? 'الفروع' : 'Branches';
   static String get hrClockIn => _ar ? 'تسجيل الحضور' : 'Clock in';
   static String get hrClockOut => _ar ? 'تسجيل الانصراف' : 'Clock out';
   static String get hrSelfService => _ar ? 'خدماتي الوظيفية' : 'My HR';
   static String get hrSelfServiceHelp => _ar
-      ? 'تابع إجازاتك وحضورك وجدولك وكشوف الرواتب وسجلاتك المهنية والتنبيهات الشخصية.'
-      : 'View your leave, attendance, schedule, payslips, employment records, and personal notifications.';
+      ? 'تابع وردياتك المنشورة، وقدّم طلبات الإجازة، وسجّل حضورك وانصرافك من مكان واحد.'
+      : 'View published shifts, request leave, and manage attendance from one place.';
+  static String get hrSelfCurrentStatus =>
+      _ar ? 'حالة دوامك الآن' : 'Your current work status';
+  static String get hrSelfAttendanceHistory =>
+      _ar ? 'سجل الحضور' : 'Attendance history';
+  static String get hrSelfHowItWorks =>
+      _ar ? 'طريقة الاستخدام' : 'How it works';
+  static String get hrSelfChooseBranch =>
+      _ar ? 'اختر فرع تسجيل الحضور' : 'Choose your clock-in branch';
+  static String get hrSelfNoBranchAvailable => _ar
+      ? 'لا يوجد فرع متاح ضمن صلاحيات حسابك. اطلب من المسؤول ضبط نطاق الفروع.'
+      : 'No branch is available in your access scope. Ask an administrator to set your branch access.';
+  static String get hrSelfNotClockedIn =>
+      _ar ? 'لم تسجل الحضور بعد' : 'You have not clocked in';
+  static String get hrSelfWorking => _ar ? 'على رأس العمل' : 'Working';
+  static String get hrSelfOnBreak => _ar ? 'في استراحة' : 'On break';
+  static String get hrSelfStartBreak => _ar ? 'بدء الاستراحة' : 'Start break';
+  static String get hrSelfEndBreak => _ar ? 'إنهاء الاستراحة' : 'End break';
+  static String get hrSelfClockOutConfirm => _ar
+      ? 'سيُسجّل النظام وقت الانصراف الآن. هل تريد المتابعة؟'
+      : 'The server will record your clock-out time now. Continue?';
+  static String get hrSelfClockInSaved =>
+      _ar ? 'تم تسجيل حضورك.' : 'Your clock-in was recorded.';
+  static String get hrSelfClockOutSaved =>
+      _ar ? 'تم تسجيل انصرافك.' : 'Your clock-out was recorded.';
+  static String get hrSelfBreakStarted =>
+      _ar ? 'بدأت الاستراحة.' : 'Your break has started.';
+  static String get hrSelfBreakEnded =>
+      _ar ? 'انتهت الاستراحة.' : 'Your break has ended.';
+  static String get hrSelfStepChooseBranch => _ar
+      ? 'اختر الفرع ثم اضغط تسجيل الحضور.'
+      : 'Choose a branch, then tap Clock in.';
+  static String get hrSelfStepManageBreaks => _ar
+      ? 'ابدأ الاستراحة وأنهِها من نفس الصفحة.'
+      : 'Start and end your break from this page.';
+  static String get hrSelfStepClockOut => _ar
+      ? 'اضغط تسجيل الانصراف عند انتهاء دوامك.'
+      : 'Tap Clock out when your shift ends.';
   static String get hrSelfLeave => _ar ? 'إجازاتي' : 'My leave';
   static String get hrSelfAttendance => _ar ? 'حضوري' : 'My attendance';
   static String get hrSelfPayslips => _ar ? 'كشوف رواتبي' : 'My payslips';
@@ -1804,7 +2033,13 @@ class S {
       _ar ? 'تعذر فتح المستند الخاص.' : 'Could not open the private document.';
   static String get hrSelfNoSchedules =>
       _ar ? 'لا توجد ورديات منشورة قادمة' : 'No upcoming published shifts';
+  static String get hrSelfScheduleHelp => _ar
+      ? 'تعرض هذه القائمة وردياتك المنشورة خلال الثلاثين يومًا القادمة.'
+      : 'Your published shifts for the next 30 days appear here.';
   static String get hrSelfShiftStatus => _ar ? 'حالة الوردية' : 'Shift status';
+  static String get hrSelfLeaveHelp => _ar
+      ? 'قدّم طلب الإجازة هنا وتابع حالته بعد مراجعة الموارد البشرية.'
+      : 'Request leave here and follow its status after HR review.';
   static String get hrSelfRequestLeave => _ar ? 'طلب إجازة' : 'Request leave';
   static String get hrSelfLeaveType => _ar ? 'نوع الإجازة' : 'Leave type';
   static String get hrSelfStartDate => _ar ? 'من تاريخ' : 'Start date';
@@ -1820,12 +2055,20 @@ class S {
   static String get hrSelfDocumentAttached =>
       _ar ? 'تم إرفاق المستند الخاص' : 'Private document attached';
   static String get hrSelfSubmit => _ar ? 'إرسال الطلب' : 'Submit request';
+  static String get hrSelfLeaveSubmitted =>
+      _ar ? 'تم إرسال طلب الإجازة للمراجعة.' : 'Leave request sent for review.';
+  static String get hrSelfLeaveCancelled =>
+      _ar ? 'تم إلغاء طلب الإجازة.' : 'Leave request cancelled.';
   static String get hrSelfCancel => _ar ? 'إلغاء الطلب' : 'Cancel request';
   static String get hrSelfCancelConfirm => _ar
       ? 'هل تريد إلغاء طلب الإجازة؟ ستُطبق قواعد الأهلية الحالية.'
       : 'Cancel this leave request? Existing eligibility rules will be applied.';
   static String get hrSelfNoRequests =>
       _ar ? 'لا توجد طلبات إجازة' : 'No leave requests yet';
+  static String get hrSelfNoLeaveTypes => _ar
+      ? 'لا توجد أنواع إجازة مفعّلة حاليًا. تواصل مع الموارد البشرية.'
+      : 'No active leave types are available. Contact HR.';
+  static String get hrSelfDays => _ar ? 'يوم' : 'days';
   static String get hrSelfNoLeaveBalances =>
       _ar ? 'لا توجد أرصدة إجازات مفعّلة' : 'No tracked leave balances';
   static String get hrSelfDaysRemaining => _ar ? 'يوم متبقٍ' : 'days remaining';
