@@ -52,6 +52,22 @@ export function buildAdminAgentSystemPrompt(
       "Resolve branch names only from an authorized directory and use the exact returned ID. Do not broaden a branch-specific action or substitute a different branch.",
     );
   }
+  if (
+    has(/(?:compare|comparison|versus|\bvs\b|مقارن|قارن|قارنلي)/) &&
+    has(/(?:branch|branches|فرع|فروع|الفروع)/)
+  ) {
+    guidance.push(
+      "For a branch comparison, resolve each requested branch from the authorized branch directory, then read each branch over the same exact time window. Compare only returned aggregates with the same currency and metric definitions; state the period and branch names.",
+    );
+  }
+  if (
+    has(/(?:sales?|revenue|مبيعات|المبيعات|ايرادات|إيرادات)/) &&
+    has(/(?:why|reason|declin|drop|decreas|less|ليه|سبب|قلت|انخفض|انخفاض|تراجع)/)
+  ) {
+    guidance.push(
+      "For a sales decline question, compare equal-length adjacent periods with the same branch scope, then inspect order counts and product performance; add branch or payment reads only when they help test a specific explanation. Separate confirmed changes from hypotheses, and name the returned evidence behind each hypothesis. Never claim causation from correlation alone.",
+    );
+  }
   if (has(/(?:finance|financial|reconciliation|مالية|تسوية|payment|مدفوعات)/)) {
     guidance.push(
       "Financial views are scoped aggregates, not tax advice. Use the exact requested period and branch; do not invent causes for mismatches.",

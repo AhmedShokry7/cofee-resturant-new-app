@@ -1,0 +1,66 @@
+name: Deno AI Edge Tests
+
+on:
+  push:
+    paths:
+      - ".github/workflows/deno-ai-edge.yml"
+      - "supabase/functions/**"
+  pull_request:
+    paths:
+      - ".github/workflows/deno-ai-edge.yml"
+      - "supabase/functions/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deno-ai-edge-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Deno tests and type checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Run Edge Function unit tests
+        run: >-
+          deno test --config supabase/functions/deno.json --allow-env
+          supabase/functions/ai-assistant/index.test.ts
+          supabase/functions/ai-assistant/admin-agent.test.ts
+          supabase/functions/ai-assistant/capability-discovery.test.ts
+          supabase/functions/ai-assistant/capability-registry.test.ts
+          supabase/functions/ai-assistant/evaluation.test.ts
+          supabase/functions/ai-assistant/live-evaluation.test.ts
+          supabase/functions/admin-ai-agent/request.test.ts
+
+      - name: Type check Edge Function sources and tests
+        run: >-
+          deno check --config supabase/functions/deno.json
+          supabase/functions/ai-assistant/handler.ts
+          supabase/functions/ai-assistant/index.ts
+          supabase/functions/ai-assistant/admin-agent.ts
+          supabase/functions/ai-assistant/admin-agent-prompt.ts
+          supabase/functions/ai-assistant/capability-discovery.ts
+          supabase/functions/ai-assistant/capability-registry.ts
+          supabase/functions/ai-assistant/evaluation.ts
+          supabase/functions/ai-assistant/test-fixtures/synthetic-business.ts
+          supabase/functions/ai-assistant/index.test.ts
+          supabase/functions/ai-assistant/admin-agent.test.ts
+          supabase/functions/ai-assistant/capability-discovery.test.ts
+          supabase/functions/ai-assistant/capability-registry.test.ts
+          supabase/functions/ai-assistant/evaluation.test.ts
+          supabase/functions/ai-assistant/live-evaluation.test.ts
+          supabase/functions/admin-ai-agent/index.ts
+          supabase/functions/admin-ai-agent/request.ts
+          supabase/functions/admin-ai-agent/request.test.ts
+          supabase/functions/_shared/assistant-guard.ts
+          supabase/functions/_shared/moyasar.ts
