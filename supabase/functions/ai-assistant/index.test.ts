@@ -60,9 +60,9 @@ Deno.test("shared memory recall selects the customer-aware RPC overload", async 
     rpcParams = JSON.parse(String(init?.body));
     return new Response(
       JSON.stringify([{
-        answer: "Opening hours are listed in the app.",
+        answer: "Espresso is concentrated coffee.",
         provider: "fixture",
-        topic: "hours",
+        topic: "coffee",
         score: 1,
       }]),
       {
@@ -87,6 +87,9 @@ Deno.test("shared memory recall selects the customer-aware RPC overload", async 
       ),
     );
     assertEquals(response.status, 200);
+    const body = await response.json();
+    assertEquals(body.text, "Espresso is concentrated coffee.");
+    assertEquals(body.provider, "memory");
     assertEquals(rpcParams, {
       p_question_key: "v2:what does espresso mean",
       p_min_similarity: 1,
@@ -2095,7 +2098,7 @@ Deno.test("legacy shared answers are not recalled under policy v2", async () => 
     { key: "v2:what does espresso mean", exactOnly: true },
   ]);
   assertEquals(providerCalls, 1);
-  assertEquals(body.provider, "test");
+  assertEquals(body.provider, "configured");
 });
 
 Deno.test("an unsafe shared answer is rejected at recall and regenerated", async () => {
@@ -2118,7 +2121,7 @@ Deno.test("an unsafe shared answer is rejected at recall and regenerated", async
   const body = await response.json();
   assertEquals(providerCalls, 1);
   assertEquals(body.text, "Espresso is concentrated coffee.");
-  assertEquals(body.provider, "test");
+  assertEquals(body.provider, "configured");
 });
 
 Deno.test("caller cannot hide private changing context behind a shop-data label", async () => {
