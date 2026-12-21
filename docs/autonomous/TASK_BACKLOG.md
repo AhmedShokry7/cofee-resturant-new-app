@@ -51,22 +51,35 @@
 
 ## HRMS assignment progress (2026-12-21)
 
-- [x] Run all eight inventoried HR SQL contracts on an isolated PostgreSQL
-  17.12 clone after applying local forward corrections; all passed and rolled
-  back. No production database was used.
+- [x] Run all nine HR SQL contracts on an isolated PostgreSQL 17.12 clone after
+  applying forward corrections; all passed and rolled back. No production
+  database was used.
 - [x] Reproduce and fix out-of-scope nested branch/role metadata in HR employee
   directory and file RPCs; self-service keeps the employee's own affiliations.
 - [x] Reproduce and fix payroll preview net omitting approved additions.
-- [ ] Finish sensitive-field/storage review and true two-session payroll,
-  advance-approval and compensation-overlap tests.
-- [ ] Complete HR lifecycle, leave, schedule, compensation and final-settlement
-  gaps without changing the 12 IDs in `docs/hr/HR_PAGE_INVENTORY.md`.
+- [x] Implement private employee document metadata, versioning, access/archive
+  events, scoped Storage policies and an in-place employee-file UI; document
+  branch isolation and direct-read denial pass in SQL. Real Storage byte
+  transfer and approved retention remain unverified.
+- [x] Exercise two-session same-period payroll generation, cross-period advance
+  claims and compensation effective-date overlap. All three checks pass.
+- [x] Add a formula-safe bilingual CSV export for authorized payroll statement
+  details; CSV and page tests pass.
+- [ ] Complete effective-dated employment/contract history, leave
+  accrual/carryover/holiday policies, performance/disciplinary records,
+  end-of-service settlement and the remaining HR lifecycle gaps without
+  changing the 12 IDs in `docs/hr/HR_PAGE_INVENTORY.md`.
 - [x] Record and test the exact ordered HR destination inventory; sidebar suite
   passed 8 tests.
 - [x] Run targeted HR/staff Flutter tests: 59 passed across 16 files.
-- [x] Run Admin analysis and fresh Customer/Admin web builds: Admin analysis
-  passed with no issues in 18.0 seconds; Customer web build passed in 141.5
-  seconds and Admin in 160.5 seconds. Mobile and desktop builds were not run.
+- [x] Re-run Admin analysis after HR changes; it passed with no issues in 9.0
+  seconds.
+- [x] Run the full Admin Flutter suite after changes: 2,118 passed, 0 skipped,
+  0 failed, exit 0 (199.6 seconds).
+- [ ] Finish the latest Admin Web build after document/export UI changes.
+- [ ] Replay the full migration chain from a clean local Supabase stack; Docker
+  is unavailable, so only incremental local PostgreSQL upgrade/test evidence
+  exists.
 - [x] Prepare a forward-only local payroll correction and rollback-contained
   regression for adjustment claims and statement gross/net defects. Applied
   only on an isolated local PostgreSQL clone; the SQL regression passed and

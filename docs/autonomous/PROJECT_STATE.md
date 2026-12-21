@@ -264,3 +264,30 @@
   read still shows No saved cards yet and Add New Card.
 - Kept existing uncertain-card-save reconciliation on return from Add Card.
   Flutter analysis passed on both pages; no tests were run.
+
+## Enterprise HRMS continuation (2026-12-21)
+
+- Preserved the exact existing 12 HR destination IDs and order. No HR
+  destination was added.
+- Added forward-only isolated HR migrations for payroll date eligibility and
+  effective proration, payroll/advance concurrency, sourced proration policy
+  versions and RLS, readable maker/checker history, and private employee
+  document metadata/Storage policies.
+- Added private versioned employee documents inside the existing staff-file
+  dialog and a formula-safe bilingual CSV export inside payroll run detail.
+- Nine rollback-contained HR SQL contracts pass. Actual two-session checks
+  pass for same-period generation, cross-period shared advance claims and
+  compensation effective-date overlap. Local audit: 20/20 HR tables have RLS,
+  0 anon-executable `admin_hr_*` functions, 3 HR Storage object policies.
+- Full Admin suite: 2,118 passed, 0 skipped, 0 failed in the observed JSON run.
+  Admin analysis: no issues in 9.0 seconds. Admin Web build after HR changes is
+  still pending.
+- Clean migration replay is blocked by missing Docker. Real Storage byte
+  transfer is unavailable in the isolated SQL harness. Production restore and
+  recovery safeguards remain unverified; no production writes/migrations were
+  made.
+- HR remains NO-GO: effective-dated contract history, leave accrual/carryover,
+  performance and disciplinary records, approved-source final settlement,
+  broad reporting/alerts and all-page visual/accessibility review remain open.
+  Continue under `docs/hr/HR_RESUME.md` and keep the next task implementation-
+  oriented.
