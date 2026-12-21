@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/navigation/app_route_observer.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
 import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
@@ -147,6 +148,37 @@ class _FailingCartRepository implements CartRepository {
   }) => throw UnimplementedError();
 }
 
+class _ReentryCheckoutCubit extends CheckoutCubit {
+  _ReentryCheckoutCubit()
+    : super(
+        coupons: _FakeCoupons(),
+        addresses: _FakeAddresses(),
+        paymentMethods: _FakePaymentMethods(),
+        deliveryZoneRepository: _FakeDeliveryZones(),
+        orders: _FakeOrders(),
+        branchId: 'branch-fixture',
+        deferInitialLoad: true,
+      );
+
+  final quoteRetries = <bool>[];
+
+  void retainQuoteFailure() =>
+      emit(state.copyWith(quoteError: 'failed', quoteLoading: false));
+
+  @override
+  Future<void> ensureLoaded() async {}
+
+  @override
+  Future<void> refreshCheckoutQuote(
+    List<CartItem> items, {
+    bool forceRetry = false,
+  }) async {
+    if (!forceRetry && state.quoteLoading) return;
+    quoteRetries.add(forceRetry);
+    emit(state.copyWith(quoteLoading: true, clearQuoteError: true));
+  }
+}
+
 void main() {
   setUpAll(() async {
     final brandFont = FontLoader('IBM Plex Sans Arabic')
@@ -276,4 +308,48 @@ void main() {
     await tester.pump();
     expect(repository.reads, 2);
   });
+
+  testWidgets(
+    'returning to checkout retries a quote failure from the old page',
+    (tester) async {
+      final cart = CartCubit(
+        cartRepository: LocalCartRepository(),
+        catalogRepository: const MockProductRepository(),
+      );
+      final checkout = _ReentryCheckoutCubit()..retainQuoteFailure();
+      addTearDown(cart.close);
+      addTearDown(checkout.close);
+
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: cart),
+            BlocProvider.value(value: checkout),
+          ],
+          child: MaterialApp(
+            theme: ThemeClass.light(),
+            navigatorObservers: [AppRouteObserver.instance],
+            initialRoute: CheckoutPage.routeName,
+            routes: {
+              CheckoutPage.routeName: (_) => const CheckoutPage(),
+              '/covered-route': (_) =>
+                  const Scaffold(body: Text('Covered route')),
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(checkout.quoteRetries, [true]);
+
+      checkout.retainQuoteFailure();
+      await tester.pump();
+      Navigator.of(tester.element(find.byType(CheckoutPage)))
+          .pushNamed('/covered-route');
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.text('Covered route'))).pop();
+      await tester.pumpAndSettle();
+
+      expect(checkout.quoteRetries, [true, true]);
+    },
+  );
 }

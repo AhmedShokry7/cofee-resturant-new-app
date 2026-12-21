@@ -19,6 +19,32 @@ branches as well, including the recovery branches described below.
 The customer Flutter app is at the repository root. The admin app is in
 `app/admin_app`. `pubspec.lock` is tracked for both applications.
 
+## macOS with zsh
+
+Clone the current development branch and resolve both apps with the checked-in
+lockfiles:
+
+```zsh
+git clone --branch codex/backend-final-closure https://github.com/AhmedShokry7/cofee-resturant-new-app.git
+cd cofee-resturant-new-app
+git status --short --branch
+flutter --version
+flutter pub get
+(cd app/admin_app && flutter pub get)
+```
+
+The embedded Moyasar Flutter SDK is tracked in `third_party/moyasar`; the
+checkout command supplies it with the rest of the source. A standalone Flutter
+SDK, Xcode, CocoaPods, Android Studio, and platform toolchains remain local
+installations and are not copied from the Windows workstation.
+
+To build the same source for web without connecting to Supabase:
+
+```zsh
+flutter build web --no-pub
+(cd app/admin_app && flutter build web --no-pub)
+```
+
 ## Flutter and Dart
 
 Both application `pubspec.yaml` files require Dart `^3.13.4`. The source
@@ -83,6 +109,17 @@ Pop-Location
 The checked-in `.env.example` and `app/admin_app/.env.example` are templates
 for local tooling. Copy only the template you need, fill it from the team's
 secret manager, and keep the resulting `.env` file local.
+
+For a local app run, configure `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` as Dart defines from the intended development
+project. `CUSTOMER_PHONE_OTP_ENABLED` is an optional Customer build define.
+The default Customer payment build uses Moyasar Sandbox and the checked-in
+publishable sandbox configuration. A production payment build uses
+`FLUTTER_BUILD_ENV`, `MOYASAR_MODE`, and `MOYASAR_PUBLISHABLE_KEY` from the
+release workflow; Apple Pay and Samsung Pay also use their corresponding
+merchant/service ID defines. Provider private keys, Supabase service-role keys,
+database passwords, and function credentials stay server-side and must never
+be added to Flutter defines or committed files.
 
 ## Supabase backend development
 

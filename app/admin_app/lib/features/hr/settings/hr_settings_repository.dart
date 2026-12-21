@@ -13,8 +13,10 @@ class HrPayrollProrationPolicy {
     required this.note,
     required this.status,
     required this.preparedBy,
+    this.preparedByName,
     required this.preparedAt,
     required this.approvedBy,
+    this.approvedByName,
     required this.approvedAt,
   });
 
@@ -27,8 +29,10 @@ class HrPayrollProrationPolicy {
   final String? note;
   final String status;
   final String? preparedBy;
+  final String? preparedByName;
   final DateTime? preparedAt;
   final String? approvedBy;
+  final String? approvedByName;
   final DateTime? approvedAt;
 
   factory HrPayrollProrationPolicy.fromJson(Map<String, dynamic> json) =>
@@ -44,10 +48,12 @@ class HrPayrollProrationPolicy {
         note: json['note']?.toString(),
         status: json['status']?.toString() ?? '',
         preparedBy: json['prepared_by']?.toString(),
+        preparedByName: json['prepared_by_name']?.toString(),
         preparedAt: json['prepared_at'] == null
             ? null
             : DateTime.tryParse(json['prepared_at'].toString()),
         approvedBy: json['approved_by']?.toString(),
+        approvedByName: json['approved_by_name']?.toString(),
         approvedAt: json['approved_at'] == null
             ? null
             : DateTime.tryParse(json['approved_at'].toString()),

@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/core/locale/app_copy.dart';
@@ -197,6 +198,22 @@ void main() {
 
     expect(find.text(S.noSavedCards), findsOneWidget);
     expect(find.text(S.couldNotLoadSavedCards), findsNothing);
+    expect(find.text(S.addNewCard), findsOneWidget);
+  });
+
+  testWidgets('a failed empty read offers retry without add-card action', (
+    tester,
+  ) async {
+    await _setSurface(tester);
+    final repository = _FakeSavedCardsRepository(refuseList: true);
+
+    await _pumpPage(tester, repository);
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.couldNotLoadSavedCards), findsOneWidget);
+    expect(find.text(S.noSavedCards), findsNothing);
+    expect(find.text(S.retry), findsOneWidget);
+    expect(find.text(S.addNewCard), findsNothing);
   });
 
   testWidgets('a failed read offers a retry that answers the list', (

@@ -290,8 +290,15 @@ begin
   end if;
   if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'hr'
-          and has_function_privilege('authenticated', p.oid, 'EXECUTE')) <> 0 then
-    raise exception 'FAIL 1: authenticated executes at least one hr internal function';
+          and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+          and p.oid <> 'hr.employee_document_storage_allowed(text,text,boolean,boolean)'::regprocedure) <> 0 then
+    raise exception 'FAIL 1: authenticated executes an unapproved hr internal function';
+  end if;
+  if not has_function_privilege('authenticated',
+       'hr.employee_document_storage_allowed(text,text,boolean,boolean)', 'EXECUTE')
+     or has_function_privilege('anon',
+       'hr.employee_document_storage_allowed(text,text,boolean,boolean)', 'EXECUTE') then
+    raise exception 'FAIL 1: the narrowly scoped storage policy helper grants are incorrect';
   end if;
   if not has_function_privilege('authenticated',
        'public.admin_hr_employees(text,uuid,text,text)', 'EXECUTE') then

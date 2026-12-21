@@ -73,12 +73,15 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     required this._orders,
     this._cartCubit,
     DemoModeRepository? demoModeRepository,
+    PickupScheduleRepository? pickupScheduleRepository,
     this.currentUserIdProvider,
     this.branchId,
     this.deferInitialLoad = false,
     MarketingEventRecorder? marketingEventRecorder,
   }) : _addresses = addresses,
        _demoMode = demoModeRepository ?? DemoModeRepository(),
+       _pickupScheduleRepository =
+           pickupScheduleRepository ?? const PickupScheduleRepository(),
        _marketingEvents =
            marketingEventRecorder ?? const SupabaseMarketingEventRecorder(),
        _addressBook = AddressBookEditor(repository: addresses),
@@ -91,6 +94,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   final AddressBookEditor _addressBook;
   final PaymentMethodRepository _paymentMethods;
   final DemoModeRepository _demoMode;
+  final PickupScheduleRepository _pickupScheduleRepository;
   final DeliveryZoneRepository _deliveryZoneRepository;
   final OrdersRepository _orders;
   final CartCubit? _cartCubit;
@@ -100,7 +104,6 @@ class CheckoutCubit extends Cubit<CheckoutState> {
 
   /// Branch used for category-scoped coupon validation and delivery zones.
   String? branchId;
-  final _pickupScheduleRepository = const PickupScheduleRepository();
   DateTime? _pickupSlotsDate;
   int _deliveryZonesRequestId = 0;
   int _checkoutLoadGeneration = 0;
@@ -148,6 +151,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     emit(
       state.copyWith(
         pickupDaysLoading: true,
+        pickupDaysLoadFailed: false,
         pickupAvailableDays: const [],
         pickupSlots: const [],
         clearScheduledPickup: true,
@@ -159,7 +163,13 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         DateTime.now(),
       );
       if (branchId != branch || isClosed) return;
-      emit(state.copyWith(pickupDaysLoading: false, pickupAvailableDays: days));
+      emit(
+        state.copyWith(
+          pickupDaysLoading: false,
+          pickupDaysLoadFailed: false,
+          pickupAvailableDays: days,
+        ),
+      );
       if (days.isNotEmpty) {
         final currentDay = _pickupSlotsDate;
         final selected = currentDay != null && days.any((d) => d == currentDay)
@@ -172,6 +182,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         emit(
           state.copyWith(
             pickupDaysLoading: false,
+            pickupDaysLoadFailed: true,
             pickupAvailableDays: const [],
             pickupSlots: const [],
           ),

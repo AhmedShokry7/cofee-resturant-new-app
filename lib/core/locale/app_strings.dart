@@ -498,6 +498,9 @@ class S {
   static String get pickupNoDays => _ar
       ? 'لا توجد أيام متاحة للاستلام خلال الأسبوعين القادمين'
       : 'No pickup days are available in the next two weeks';
+  static String get pickupDaysLoadFailed => _ar
+      ? 'تعذر تحميل مواعيد الاستلام. حاول مرة أخرى.'
+      : 'Could not load pickup times. Try again.';
   static String get pickupScheduleRequired => _ar
       ? 'اختر موعد الاستلام المجدول أو اختر الاستلام الفوري'
       : 'Choose a scheduled pickup time or select immediate pickup';

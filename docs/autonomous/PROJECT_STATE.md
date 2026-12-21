@@ -169,6 +169,29 @@
   on an isolated PostgreSQL 17.12 clone. No production data or function was
   modified. Applying the production fix remains blocked until recovery is
   verified.
+- The latest user screenshot still shows `WELCOME` retained while quote refresh
+  fails, which matches validation succeeding before the authoritative quote.
+  Read-only production checks confirm the live function still has the stale
+  alias, migration `20261221133000` is absent from the ledger, and four matching
+  PostgreSQL errors remain (latest 2026-12-21 13:57:25 UTC). No write occurred;
+  checkout remains blocked until the server quote succeeds.
+
+## Customer scheduled pickup state (2026-12-21)
+
+- The production Bathan branch is active in `Asia/Riyadh` and has six enabled
+  weekly pickup windows. Its current two-week range has no date exceptions.
+- Read-only PostgreSQL logs show `column reference "slot_start" is ambiguous`
+  in calls to `available_pickup_days` / `available_pickup_slots`. The returned
+  slot column conflicts with the same-named capacity-table column in the
+  function body; the latest matching error was at 2026-12-21 14:45:55 UTC.
+  The production migration ledger does not contain the new correction.
+  Checkout was collapsing that RPC error into the empty-schedule message.
+- Local migration `20261221145002_fix_ambiguous_pickup_slot_capacity_lookup.sql`
+  uses a distinct local `v_slot_start` and qualified capacity columns. Checkout
+  now distinguishes a failed days request from a successful empty result and
+  offers a localized retry action. Targeted Checkout analysis (55.7s) and
+  localization analysis passed. No tests, production writes, or deployments
+  were run; production recovery remains unverified.
 
 ## Customer Profile editor state (2026-12-21)
 
@@ -231,3 +254,13 @@
   and shows that the name was saved but the phone stayed unchanged when an
   actual phone change is attempted while SMS verification is disabled. Targeted analysis of the three
   changed Dart files passed; tests were not run. No production writes occurred.
+
+## Customer payment and address empty states (2026-12-21)
+
+- The address empty state already uses a centered location icon/message and a
+  bottom anchored Enter Your Location action, matching the supplied reference.
+- Saved Cards now shows a plus icon on Add New Card. When the card read fails
+  and no cached cards remain, only Retry is offered; a real successful empty
+  read still shows No saved cards yet and Add New Card.
+- Kept existing uncertain-card-save reconciliation on return from Add Card.
+  Flutter analysis passed on both pages; no tests were run.

@@ -17,6 +17,7 @@ import 'package:new_coffee/features/checkout/data/model/payment_method_model.dar
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
 import 'package:new_coffee/features/addresses/data/repositories/address_repository.dart';
 import 'package:new_coffee/features/checkout/data/repositories/delivery_zone_repository.dart';
+import 'package:new_coffee/features/checkout/data/repositories/pickup_schedule_repository.dart';
 import 'package:new_coffee/features/checkout/data/repositories/payment_method_repository.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/shipping_addresses_page_body.dart';
@@ -428,9 +429,11 @@ CheckoutCubit _cubit(
   List<AddressModel> addresses = const [],
   DeliveryZoneRepository? deliveryZones,
   CouponRepository? coupons,
+  PickupScheduleRepository? pickupScheduleRepository,
   _FakeAddresses? addressesRepository,
   List<PaymentMethodModel> paymentMethods = const [],
   CartCubit? cartCubit,
+  bool deferInitialLoad = false,
 }) {
   return CheckoutCubit(
     coupons: coupons ?? _FakeCoupons(),
@@ -441,6 +444,8 @@ CheckoutCubit _cubit(
     currentUserIdProvider: currentUserIdProvider ?? () => 'test-user',
     branchId: branchId,
     cartCubit: cartCubit,
+    pickupScheduleRepository: pickupScheduleRepository,
+    deferInitialLoad: deferInitialLoad,
   );
 }
 
@@ -510,6 +515,33 @@ ValidatedCoupon _validated(
 );
 
 void main() {
+  test('failed pickup-day read remains retryable instead of empty', () async {
+    var shouldFail = true;
+    final cubit = _cubit(
+      _FakeOrders(result: _placed()),
+      branchId: 'branch-1',
+      deferInitialLoad: true,
+      pickupScheduleRepository: PickupScheduleRepository(
+        rpc: (_, _) async {
+          if (shouldFail) throw StateError('temporary pickup service failure');
+          return const [];
+        },
+      ),
+    );
+
+    await cubit.loadPickupDays();
+    expect(cubit.state.pickupDaysLoadFailed, isTrue);
+    expect(cubit.state.pickupDaysLoading, isFalse);
+    expect(cubit.state.pickupAvailableDays, isEmpty);
+
+    shouldFail = false;
+    await cubit.loadPickupDays();
+    expect(cubit.state.pickupDaysLoadFailed, isFalse);
+    expect(cubit.state.pickupDaysLoading, isFalse);
+    expect(cubit.state.pickupAvailableDays, isEmpty);
+    await cubit.close();
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('checkout defaults to an available method when the first online method is unsupported', () async {

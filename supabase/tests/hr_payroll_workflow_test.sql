@@ -436,6 +436,7 @@ declare
   v_policy jsonb;
   v_policy_id uuid;
   v_history jsonb;
+  v_approved_history jsonb;
   v_next_month date := (date_trunc('month', current_date) + interval '1 month')::date;
 begin
   if not exists (
@@ -510,6 +511,15 @@ begin
   v_history := public.admin_hr_payroll_proration_policies();
   if jsonb_array_length(v_history -> 'policies') is distinct from 2 then
     raise exception 'FAIL 7d: the versioned policy history is %', v_history;
+  end if;
+  select value into v_approved_history
+    from jsonb_array_elements(v_history -> 'policies') as history_item(value)
+   where value ->> 'status' = 'approved'
+   limit 1;
+  if v_approved_history ->> 'prepared_by_name' is distinct from 'PW Owner'
+     or v_approved_history ->> 'approved_by_name' is distinct from 'PW Emp' then
+    raise exception 'FAIL 7d: policy history omitted readable maker/checker names: %',
+      v_approved_history;
   end if;
 end $$;
 reset role;

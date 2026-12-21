@@ -274,12 +274,6 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     dependsOn(printSigningFingerprints)
 }
 
-dependencies {
-    // card_flutter -> Card-Android (Tap Payments) uses Glide for the NFC gif.
-    implementation("com.github.bumptech.glide:glide:4.16.0")
-    annotationProcessor("com.github.bumptech.glide:compiler:4.16.0")
-}
-
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

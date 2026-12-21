@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'dart:async';
 
+import 'package:new_coffee/core/navigation/app_route_observer.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -37,6 +38,7 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
   StreamSubscription<CartState>? _cartSubscription;
   StreamSubscription<CheckoutState>? _checkoutSubscription;
   bool _quoteScheduled = false;
+  bool _routeWasCovered = false;
   String? _lastCheckoutQuoteInputs;
 
   bool get _isCurrentRoute => ModalRoute.of(context)?.isCurrent ?? true;
@@ -47,6 +49,18 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
       '${state.selectedAddress?.id ?? ''}|'
       '${state.appliedCoupon?.coupon.code ?? ''}|'
       '${state.demoModeAuthorized}';
+
+  @override
+  void initState() {
+    super.initState();
+    AppRouteObserver.instance.currentRouteName.addListener(_routeChanged);
+  }
+
+  void _routeChanged() {
+    final isCurrentRoute = _isCurrentRoute;
+    if (isCurrentRoute && _routeWasCovered) _scheduleQuote();
+    _routeWasCovered = !isCurrentRoute;
+  }
 
   @override
   void didChangeDependencies() {
@@ -74,8 +88,12 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
     scheduleMicrotask(() {
       _quoteScheduled = false;
       if (!mounted || !_isCurrentRoute) return;
-      context.read<CheckoutCubit>().refreshCheckoutQuote(
+      final checkout = context.read<CheckoutCubit>();
+      checkout.refreshCheckoutQuote(
         context.read<CartCubit>().state.items,
+        // CheckoutCubit outlives this route. Reopening Checkout must retry a
+        // failed quote instead of leaving the last screen's error in place.
+        forceRetry: checkout.state.quoteError != null,
       );
     });
   }
@@ -84,6 +102,7 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
   void dispose() {
     _cartSubscription?.cancel();
     _checkoutSubscription?.cancel();
+    AppRouteObserver.instance.currentRouteName.removeListener(_routeChanged);
     super.dispose();
   }
 
@@ -421,7 +440,13 @@ class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
               if (showSlots) ...[
                 if (state.pickupDaysLoading)
                   const LinearProgressIndicator()
-                else if (state.pickupAvailableDays.isEmpty)
+                else if (state.pickupDaysLoadFailed) ...[
+                  Text(S.pickupDaysLoadFailed),
+                  CustomTextButton(
+                    onPressed: cubit.loadPickupDays,
+                    child: Text(S.retry),
+                  ),
+                ] else if (state.pickupAvailableDays.isEmpty)
                   Text(S.pickupNoDays)
                 else
                   Wrap(

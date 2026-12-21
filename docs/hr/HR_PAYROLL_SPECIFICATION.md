@@ -29,7 +29,17 @@ The current backend exposes period preview and generation, payroll run listing/d
 
 The final generator previously added a deduction before checking whether it fit, then checked the candidate with the amount counted twice. A suspended deduction could reduce net pay and remain unclaimed without a matching line item. Approved additions were included in run gross but omitted from employee statement gross/net. Migration `20261221101500_fix_hr_payroll_adjustment_claims.sql` totals additions first, includes them in statement gross/net, evaluates deductions before changing totals and claims only accepted deductions. Migration `20261221140000_hr_payroll_preview_additions_net.sql` also includes approved additions in projected preview net. The rollback-contained regression passed on an isolated PostgreSQL 17.12 clone and verified 6500 fixed pay, 200 bonus, 5000 accepted deduction and a 7000 suspended deduction; the preview regression reproduced 1500 before the fix and passed at 1700 after it.
 
-Migration `20261221133620_hr_payroll_claim_concurrency.sql` serializes same-period generation, locks adjustment and advance source rows, and prevents an unsettled advance already held by a calculated or approved run from being claimed by another open period. The workforce SQL contract passes the serial duplicate-claim scenario. Two-session races, broader reconciliation and hosted migration state remain unverified. These local-only migrations have not been applied to production.
+Forward payroll migrations `20261221101500` through `20261221190000` are
+applied only to the isolated local PostgreSQL clone. Nine rollback-contained HR
+SQL contracts pass. The two-session runner proves one run and statement for
+concurrent same-period calls, exactly one cross-period claim for a shared
+salary advance, and one same-date compensation version without overlap. The
+payroll contract compares preview and stored statement values for date-based
+hire, termination and compensation changes; checks adjustment claims/lines;
+rejects an oversized deduction; and exercises calculation, approval, payment
+recording and period close. Hosted migration state, external bank-transfer
+reconciliation, advance-approval races, complete reversals and approved
+statutory formulas remain unverified. No production migration was applied.
 
 ## Test scenarios
 
@@ -37,4 +47,11 @@ Use synthetic records to calculate an ordinary fixed salary, recurring allowance
 
 ## Open decisions
 
-The exact present formula, day/hour denominator, overtime basis, absence rules, social-insurance applicability, deduction ordering, rounding convention, payslip access/export, reconciliation source and maker-checker policy must be read from the final active SQL functions and approved policy. This document does not assert statutory or legal compliance.
+The configurable proration policy records a source reference, effective dates,
+maker and independent checker. No policy is seeded by the migration, and no
+statutory or company-specific formula is assumed. Payroll detail now offers a
+scoped CSV export of statement snapshots with formula-injection-safe cells.
+The overtime basis, absence rules, social-insurance applicability, external
+reconciliation source and complete correction/reversal policy still need
+documented approval. This document does not assert statutory or legal
+compliance.

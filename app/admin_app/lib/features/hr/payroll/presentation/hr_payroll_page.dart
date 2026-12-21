@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,9 +7,11 @@ import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/utils/formatters.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/hr/payroll/domain/hr_payroll_models.dart';
+import 'package:admin_app/features/hr/payroll/data/hr_payroll_csv.dart';
 import 'package:admin_app/features/hr/payroll/manager/hr_payroll_cubit.dart';
 import 'package:admin_app/features/hr/payroll/manager/hr_payroll_state.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
@@ -572,6 +575,14 @@ class _RunDialog extends StatelessWidget {
     final status = '${detail['status'] ?? 'draft'}';
     final closed = detail['closed_at'] != null;
     final actions = <Widget>[
+      if (statements.isNotEmpty)
+        TextButton.icon(
+          onPressed: busy
+              ? null
+              : () => _exportStatements(context, statements, ar),
+          icon: const AppIcon(AppIcons.download01, size: AppSizes.px18),
+          label: Text(ar ? 'تصدير CSV' : 'Export CSV'),
+        ),
       TextButton(
         onPressed: () => Navigator.pop(context),
         child: Text(ar ? 'إغلاق' : 'Close'),
@@ -729,6 +740,39 @@ class _RunDialog extends StatelessWidget {
       ),
       actions: actions,
     );
+  }
+
+  Future<void> _exportStatements(
+    BuildContext context,
+    List<HrJson> statements,
+    bool arabic,
+  ) async {
+    final year = (detail['period_year'] as num?)?.toInt() ?? 0;
+    final month = (detail['period_month'] as num?)?.toInt() ?? 0;
+    try {
+      await FilePicker.saveFile(
+        dialogTitle: arabic ? 'تصدير كشف الرواتب' : 'Export payroll statements',
+        fileName: 'payroll-$year-${month.toString().padLeft(2, '0')}.csv',
+        bytes: HrPayrollCsv.encode(
+          year: year,
+          month: month,
+          statements: statements,
+          arabic: arabic,
+        ),
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              arabic
+                  ? 'تعذر تصدير كشف الرواتب.'
+                  : 'Could not export payroll statements.',
+            ),
+          ),
+        );
+      }
+    }
   }
 
   static String _money(Object? value) =>

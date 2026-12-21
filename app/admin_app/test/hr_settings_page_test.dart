@@ -149,4 +149,49 @@ void main() {
     expect(find.text(S.hrPolicyApprove), findsNothing);
     expect(repository.approvedPolicyId, isEmpty);
   });
+
+  testWidgets('shows readable payroll policy preparer and approver names', (
+    tester,
+  ) async {
+    final repository = _FakeHrSettingsRepository()
+      ..policies = [
+        HrPayrollProrationPolicy(
+          id: 'policy-approved',
+          version: 1,
+          effectiveFrom: DateTime(2027, 1),
+          effectiveTo: null,
+          method: 'calendar_days',
+          sourceReference: 'HR-POLICY-2027-01',
+          note: null,
+          status: 'approved',
+          preparedBy: 'staff-1',
+          preparedByName: 'Prepared Manager',
+          preparedAt: null,
+          approvedBy: 'staff-2',
+          approvedByName: 'Approving Manager',
+          approvedAt: DateTime(2026, 12),
+        ),
+      ];
+    final cubit = HrSettingsCubit(repository: repository);
+    addTearDown(cubit.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: HrSettingsPage(canManage: true, cubit: cubit)),
+      ),
+    );
+    await cubit.load();
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('${S.hrPolicyPreparedBy}: Prepared Manager'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('${S.hrPolicyApprovedBy}: Approving Manager'),
+      findsOneWidget,
+    );
+    expect(find.text('${S.hrPolicyPreparedBy}: staff-1'), findsNothing);
+    expect(find.text('${S.hrPolicyApprovedBy}: staff-2'), findsNothing);
+  });
 }

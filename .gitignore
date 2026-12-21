@@ -78,6 +78,14 @@ android/key.properties
 # Scratch output from analyze/test runs
 tool_output/
 .tmp/
+
+# Golden failure images are disposable comparison output, not baselines.
+**/test/failures/
+/app/admin_app/test/features/delivery/failures/
+
+# Gradle diagnostics are generated locally and are not build inputs.
+/app/admin_app/android/build/
+
 # Local Flutter SDK checkout; install the SDK separately from this repository.
 /.tmp_flutter_sdk/
 /app/.tmp_appdata/

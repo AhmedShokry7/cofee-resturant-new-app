@@ -13,6 +13,49 @@ abstract final class HrEmployeeStrings {
   static String get attendance => _ar ? 'الحضور' : 'Attendance';
   static String get leave => _ar ? 'الإجازات' : 'Leave';
   static String get payAndFinance => _ar ? 'الأجور والماليات' : 'Pay & finance';
+  static String get documents => _ar ? 'المستندات' : 'Documents';
+  static String get documentsPrivateHelp => _ar
+      ? 'مستندات خاصة محفوظة مع سجل الإصدارات. الملفات المتاحة PDF أو JPEG أو PNG حتى 10 ميغابايت.'
+      : 'Private documents with retained version history. PDF, JPEG or PNG files up to 10 MB.';
+  static String get noDocuments =>
+      _ar ? 'لا توجد مستندات محفوظة' : 'No documents have been saved';
+  static String get uploadDocument => _ar ? 'رفع مستند' : 'Upload document';
+  static String get documentType => _ar ? 'نوع المستند' : 'Document type';
+  static String get documentContract => _ar ? 'عقد عمل' : 'Employment contract';
+  static String get documentIdentity => _ar ? 'هوية' : 'Identity';
+  static String get documentQualification => _ar ? 'مؤهل' : 'Qualification';
+  static String get documentMedical => _ar ? 'مستند طبي' : 'Medical document';
+  static String get documentOther => _ar ? 'مستند آخر' : 'Other document';
+  static String get documentTitle => _ar ? 'اسم المستند' : 'Document title';
+  static String get documentSource =>
+      _ar ? 'المرجع أو المصدر (اختياري)' : 'Reference or source (optional)';
+  static String get documentExpiryOptional =>
+      _ar ? 'إضافة تاريخ انتهاء اختياري' : 'Add optional expiry date';
+  static String get documentExpires => _ar ? 'ينتهي في' : 'Expires';
+  static String get documentVersion => _ar ? 'الإصدار' : 'Version';
+  static String get documentUploadedBy => _ar ? 'رفعه' : 'Uploaded by';
+  static String get documentActive => _ar ? 'ساري' : 'Active';
+  static String get documentSuperseded =>
+      _ar ? 'إصدار سابق' : 'Previous version';
+  static String get documentArchivedStatus => _ar ? 'مؤرشف' : 'Archived';
+  static String get openDocument => _ar ? 'فتح المستند' : 'Open document';
+  static String get archive => _ar ? 'أرشفة' : 'Archive';
+  static String get archiveDocument =>
+      _ar ? 'أرشفة المستند' : 'Archive document';
+  static String get archiveDocumentHelp => _ar
+      ? 'سيبقى المستند محفوظًا في سجل الملف ولن يظهر كإصدار ساري.'
+      : 'The file stays in history and will no longer be the active version.';
+  static String get documentUploaded =>
+      _ar ? 'تم رفع المستند.' : 'Document uploaded.';
+  static String get documentArchived =>
+      _ar ? 'تمت أرشفة المستند.' : 'Document archived.';
+  static String get documentUploadFailed =>
+      _ar ? 'تعذر رفع المستند.' : 'Could not upload the document.';
+  static String get documentOpenFailed =>
+      _ar ? 'تعذر فتح المستند.' : 'Could not open the document.';
+  static String get documentBytesUnavailable => _ar
+      ? 'تعذر قراءة الملف المحدد. اختر الملف مرة أخرى.'
+      : 'The selected file could not be read. Choose it again.';
   static String get editEmployment =>
       _ar ? 'تعديل بيانات العمل' : 'Edit employment';
   static String get save => _ar ? 'حفظ بيانات العمل' : 'Save employment';

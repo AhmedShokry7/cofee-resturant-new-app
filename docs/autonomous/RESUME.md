@@ -2,26 +2,31 @@
 
 **Updated:** 2026-12-21 UTC
 
-## Active task priority: Customer account deletion
+## Active task priority: Enterprise HRMS completion
 
-The Profile deletion action and owner-scoped recent-auth SQL migration are
-prepared locally. The hosted database lacks the local lease and recent-auth
-migrations, and the deployed deletion Edge Function is older than the local
-lease-aware worker. Production remains unchanged because full recovery is not
-verified.
+The user resumed the 32-requirement Enterprise HRMS directive and requires
+implementation to continue until independently executable work is exhausted.
+Preserve the exact 12 HR destination IDs/order. Use the isolated PostgreSQL
+17.12 clone only; do not apply anything to production. Recent work added
+effective-date payroll corrections/concurrency, versioned proration rules,
+private employee documents inside the staff-file dialog, and payroll statement
+CSV export.
 
 ## Exact next task
 
-Review the local customer deletion flow and run focused Flutter, Edge, and SQL
-checks when explicitly requested. Before any production release, verify recovery
-safeguards and apply the required database migrations and matching Edge Function
-as one scoped change. Then resume the Admin AI evaluation adapter backlog; do
-not use production as a test target.
+Collect the current Admin Web build result and update the HR acceptance report
+with the final per-destination table. Continue implementation of the next
+independent HR gaps: effective-dated employment/contract history, configurable
+leave accrual/carryover/holiday behavior, performance/disciplinary records, and
+final settlement policy workflow. Do not use production or wait for another
+phase prompt.
 
 ## Then continue
 
-1. Audit high-risk HR backend contracts and implement policy-independent gaps.
-2. Resume the existing Customer/Admin regression backlog and inspect golden
+1. Keep implementing and verifying HR requirements inside existing
+   destinations; use approved/versioned company rules and do not seed legal
+   formulas.
+2. After HR work, resume the existing Customer/Admin regression backlog and inspect golden
    differences before any baseline changes.
 3. Keep analyzer, build and integration evidence tied to the exact observed run.
 4. Update all eight `docs/autonomous/` records as work advances.
@@ -32,21 +37,24 @@ not use production as a test target.
 - Dashboard refresh affordance is implemented; its focused test passed 30/30.
 - Latest full Customer serial suite: 1,962 passed, 44 skipped, 0 failed after
   correcting stale layout and coupon-concurrency test expectations.
-- Full Admin suite: 1,831 passed, 5 skipped, 0 failed. The observed delivery
+- Full Admin suite before the latest HR continuation: 1,831 passed, 5 skipped, 0 failed. The observed delivery
   golden and shared UI golden differences were reviewed; updated baselines and
   the scroll-state harness fix are recorded in the Admin test changes.
 - Root and Admin `flutter analyze --no-pub` both pass with no issues. Root
   analysis took 89.4 seconds after excluding `.tmp_flutter_sdk/**` and
   `third_party/moyasar/**`; Admin analysis took 18.0 seconds.
-- All eight inventoried HR SQL contracts passed on the isolated PostgreSQL
-  17.12 clone after the local payroll composition/claim, payroll preview net,
-  and nested branch metadata migrations were applied. The bundle-view and
-  customer-RPC privilege SQL contracts also passed on the same local clone.
-  No production database was used.
-- HR branch metadata and payroll preview regressions were reproduced before
-  their local fixes. Payroll tests also verify an advance already held by an
-  approved run is not claimed by a second open period. Two-session races remain
-  untested.
+- All nine HR SQL contracts now pass on the isolated PostgreSQL 17.12 clone;
+  two-session payroll generation, cross-period advance claiming and
+  compensation effective-date checks pass. HR table RLS count is 20/20; local
+  admin HR RPC audit shows 0 anon-executable wrappers. The bundle-view and
+  customer-RPC privilege SQL contracts also passed on the same clone. No
+  production database was used.
+- HR branch metadata, payroll preview, period eligibility and duplicate advance
+  defects were reproduced before local fixes. The new private employee-file
+  document flow and scoped payroll CSV export stay within the current 12 pages.
+- Latest full Admin JSON test run: 2,118 passed, 0 skipped, 0 failed (199.6s).
+  Latest Admin analysis: no issues (9.0s). Admin Web build after these HR
+  changes is currently running.
 - The read-only security-definer review confirmed three anonymous-executable
   customer RPC defects. Their local revoke migration and privilege contract
   pass, but the hosted ACLs remain unchanged pending verified recovery.
@@ -90,8 +98,22 @@ unexpired. Aggregated PostgreSQL logs show the quote RPC failed with SQLSTATE
 legacy quote function referenced the SELECT alias after its scope ended. The
 forward migration uses the PL/pgSQL `v_discount` variable in both checks. Its
 regression failed before the fix and passed after it on an isolated local
-clone; the test rolled back. No production writes were made or coupon RPC
-called. Production migration remains blocked by unverified recovery.
+clone; the test rolled back. Rechecking after the latest screenshot found the
+same alias in the production function, the migration absent from the production
+ledger, and four matching PostgreSQL errors (latest 2026-12-21 13:57:25 UTC).
+No production writes were made. Production migration remains blocked by
+unverified recovery; the app correctly blocks payment while its authoritative
+quote is unavailable.
+
+## Customer scheduled pickup follow-up (2026-12-21)
+
+Read-only production checks confirm Bathan is active in Asia/Riyadh and has six
+enabled weekly pickup windows. Checkout's RPC logs show `column reference
+"slot_start" is ambiguous`, which the previous client state mapped to “no
+pickup days.” A forward migration uses a local `v_slot_start` for capacity
+lookups; Checkout now shows a localized retry state when loading days fails.
+Targeted Checkout analysis and localization analysis passed. No tests or
+production writes were run.
 
 ## Customer Profile editor rollback (2026-12-21)
 
@@ -155,3 +177,12 @@ phone change with a specific message when phone OTP is disabled; the name is
 saved separately and the old phone remains. Targeted
 Flutter analysis passed; tests were not run. The screenshot alone did not expose
 the provider's underlying error code.
+
+## Customer payment and address empty states (2026-12-21)
+
+The Addresses page already matches the supplied empty-state reference with a
+centered location message and bottom Enter Your Location action. Saved Cards now uses a
+leading plus on Add New Card; if a card read fails with no retained cards, it
+shows retry only instead of inviting a potentially duplicate card add. Existing
+uncertain-card-save reconciliation remains intact. Flutter analysis passed on
+both pages; no tests were run.

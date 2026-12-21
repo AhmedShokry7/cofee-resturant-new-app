@@ -372,6 +372,12 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
         policy.status == 'draft' &&
         policy.preparedBy != state.prorationRequestedBy &&
         state.prorationRequestedBy != null;
+    final preparedBy = policy.preparedByName?.trim().isNotEmpty == true
+        ? policy.preparedByName!
+        : policy.preparedBy ?? S.auditUnknownActor;
+    final approvedBy = policy.approvedByName?.trim().isNotEmpty == true
+        ? policy.approvedByName!
+        : policy.approvedBy;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.sm),
       child: Card(
@@ -406,15 +412,9 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
                 Text('${S.hrPolicyNote}: ${policy.note}'),
               ],
               const SizedBox(height: AppSpacing.xs),
-              Text(
-                '${S.hrPolicyPreparedBy}: ${policy.preparedBy ?? S.auditUnknownActor}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              if (policy.approvedBy != null)
-                Text(
-                  '${S.hrPolicyApprovedBy}: ${policy.approvedBy}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+              Text('${S.hrPolicyPreparedBy}: $preparedBy'),
+              if (approvedBy != null)
+                Text('${S.hrPolicyApprovedBy}: $approvedBy'),
               if (canApprove) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Align(

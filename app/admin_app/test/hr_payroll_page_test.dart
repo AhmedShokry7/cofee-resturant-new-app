@@ -32,7 +32,34 @@ class _FakePayrollRepository implements HrPayrollRepository {
   ];
 
   @override
-  Future<HrJson> loadRun(String id) async => {'run_id': id};
+  Future<HrJson> loadRun(String id) async => {
+    'run_id': id,
+    'period_year': 2025,
+    'period_month': 3,
+    'status': 'paid',
+    'statement_count': 1,
+    'total_gross': 1000,
+    'total_deductions': 100,
+    'total_net': 900,
+    'statements': [
+      {
+        'statement_id': 'statement-1',
+        'staff_name': 'Test Employee',
+        'employee_number': 'E-1',
+        'basic_salary': 1000,
+        'allowances_total': 0,
+        'additions_total': 0,
+        'attendance_deduction': 100,
+        'advance_deduction': 0,
+        'other_deductions': 0,
+        'deductions_total': 100,
+        'gross': 1000,
+        'net': 900,
+        'currency_code': 'SAR',
+        'calculation_version': 'hr-1',
+      },
+    ],
+  };
 
   @override
   Future<HrPayrollPreview> preview(int year, int month) async =>
@@ -90,6 +117,33 @@ void main() {
     expect(find.text('March 2025'), findsOneWidget);
     expect(find.textContaining('11,500.00 SAR'), findsOneWidget);
     expect(find.text('Preview run'), findsNothing);
+    await cubit.close();
+  });
+
+  testWidgets('payroll readers can export the scoped statement detail', (
+    tester,
+  ) async {
+    final cubit = HrPayrollCubit(repository: _FakePayrollRepository());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HrPayrollPage(
+            cubit: cubit,
+            canRead: true,
+            canPrepare: false,
+            canApprove: false,
+            canPay: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('March 2025'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Export CSV'), findsOneWidget);
+    expect(find.text('Test Employee'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await cubit.close();
   });
 

@@ -8,6 +8,7 @@ import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/features/hr/domain/entities/hr_employee_file.dart';
 import 'package:admin_app/features/hr/domain/entities/hr_employment_draft.dart';
+import 'package:admin_app/features/hr/documents/hr_employee_documents_panel.dart';
 import 'package:admin_app/features/hr/domain/repositories/hr_employee_repository.dart';
 import 'package:admin_app/features/hr/presentation/manager/hr_employee_cubit.dart';
 import 'package:admin_app/features/hr/presentation/manager/hr_employee_state.dart';
@@ -161,7 +162,7 @@ class _EmployeeTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 6,
+      length: 7,
       child: Column(
         children: [
           if (errorMessage != null)
@@ -185,6 +186,7 @@ class _EmployeeTabs extends StatelessWidget {
               Tab(text: HrEmployeeStrings.attendance),
               Tab(text: HrEmployeeStrings.leave),
               Tab(text: HrEmployeeStrings.payAndFinance),
+              Tab(text: HrEmployeeStrings.documents),
             ],
           ),
           Expanded(
@@ -196,6 +198,10 @@ class _EmployeeTabs extends StatelessWidget {
                 _records(employee.attendance, HrEmployeeStrings.attendance),
                 _records(employee.leave, HrEmployeeStrings.leave),
                 _payAndFinance(employee),
+                HrEmployeeDocumentsPanel(
+                  staffId: employee.staffId,
+                  canWrite: canWrite,
+                ),
               ],
             ),
           ),

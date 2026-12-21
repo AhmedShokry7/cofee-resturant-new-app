@@ -72,6 +72,7 @@ class CheckoutState {
     this.pickupSlots = const [],
     this.pickupAvailableDays = const [],
     this.pickupDaysLoading = false,
+    this.pickupDaysLoadFailed = false,
     this.scheduledPickup,
     this.pickupScheduleSelected = false,
     this.pickupSlotsLoading = false,
@@ -171,6 +172,7 @@ class CheckoutState {
   final List<DateTime> pickupSlots;
   final List<DateTime> pickupAvailableDays;
   final bool pickupDaysLoading;
+  final bool pickupDaysLoadFailed;
   final DateTime? scheduledPickup;
   final bool pickupScheduleSelected;
   final bool pickupSlotsLoading;
@@ -244,6 +246,7 @@ class CheckoutState {
     List<DateTime>? pickupSlots,
     List<DateTime>? pickupAvailableDays,
     bool? pickupDaysLoading,
+    bool? pickupDaysLoadFailed,
     DateTime? scheduledPickup,
     bool clearScheduledPickup = false,
     bool? pickupScheduleSelected,
@@ -295,6 +298,7 @@ class CheckoutState {
       pickupSlots: pickupSlots ?? this.pickupSlots,
       pickupAvailableDays: pickupAvailableDays ?? this.pickupAvailableDays,
       pickupDaysLoading: pickupDaysLoading ?? this.pickupDaysLoading,
+      pickupDaysLoadFailed: pickupDaysLoadFailed ?? this.pickupDaysLoadFailed,
       scheduledPickup: clearScheduledPickup
           ? null
           : scheduledPickup ?? this.scheduledPickup,

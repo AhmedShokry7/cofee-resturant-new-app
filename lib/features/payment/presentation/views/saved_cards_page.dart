@@ -143,23 +143,26 @@ class _SavedCardsView extends StatelessWidget {
                       context.read<SavedCardsCubit>().setDefaultCard(card.id),
                 ),
               ),
-              SizedBox(height: AppSpacing.md),
-              CustomBtn(
-                text: S.addNewCard,
-                variant: BtnVariant.outlined,
-                onPressed: () async {
-                  final added = await Navigator.of(context)
-                      .pushNamed<bool>(AddCardPage.routeName);
-                  if (!context.mounted ||
-                      added == true ||
-                      !SupabaseService.isSignedIn) {
-                    return;
-                  }
-                  // Returning from an uncertain save retries pending-token
-                  // reconciliation before showing the current card list.
-                  await context.read<SavedCardsCubit>().load();
-                },
-              ),
+              if (state.cards.isNotEmpty || state.loadError == null) ...[
+                SizedBox(height: AppSpacing.md),
+                CustomBtn(
+                  text: S.addNewCard,
+                  leadingIcon: Icon(AppIcons.add, color: AppColor.primaryColor),
+                  variant: BtnVariant.outlined,
+                  onPressed: () async {
+                    final added = await Navigator.of(context)
+                        .pushNamed<bool>(AddCardPage.routeName);
+                    if (!context.mounted ||
+                        added == true ||
+                        !SupabaseService.isSignedIn) {
+                      return;
+                    }
+                    // Returning from an uncertain save retries pending-token
+                    // reconciliation before showing the current card list.
+                    await context.read<SavedCardsCubit>().load();
+                  },
+                ),
+              ],
             ],
           );
         },

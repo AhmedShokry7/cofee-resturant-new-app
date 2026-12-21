@@ -125,7 +125,24 @@
   PostgreSQL 17.12 clone. It reproduced the error before the fix and passed
   after the migration; its test transaction rolled back.
 - [ ] Apply the production correction only after verified recovery safeguards.
-  No production migration or write has been made.
+  Latest read-only verification confirms the hosted function still has the
+  alias bug, migration `20261221133000` is absent, and matching PostgreSQL
+  errors continue. The user screenshot shows the same quote failure after the
+  coupon was retained. No production migration or write has been made; the
+  checkout quote correctly blocks payment until pricing succeeds.
+
+## Customer scheduled pickup follow-up (2026-12-21)
+
+- [x] Confirm Bathan's six weekly pickup windows are saved and enabled.
+- [x] Trace the empty-days message to a PostgreSQL ambiguous `slot_start`
+  reference in `public.available_pickup_slots`.
+- [x] Prepare migration `20261221145002_fix_ambiguous_pickup_slot_capacity_lookup.sql`
+  with a separate local slot timestamp and qualified capacity columns.
+- [x] Show a localized retry state in Checkout when loading available days
+  fails instead of reporting an empty schedule. Flutter analysis passed for
+  Checkout and localization; tests were not run.
+- [ ] Apply the production migration only after backup and recovery safeguards
+  are verified; production remains unchanged.
 
 ## Customer Profile editor rollback (2026-12-21)
 
@@ -173,3 +190,10 @@
   actual phone changes when OTP is disabled.
 - [x] Analyze the three changed Dart files; no tests or production writes were
   made.
+
+## Customer payment and address empty states (2026-12-21)
+
+- [x] Keep the address empty state centered with its add action at the bottom.
+- [x] Add a plus affordance to Add New Card and hide that action after an empty
+  failed card read so Retry remains the single recovery action.
+- [x] Analyze Saved Cards and Addresses pages. No tests were run.
