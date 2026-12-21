@@ -287,7 +287,7 @@ void main() {
       MultiBlocProvider(
         providers: [
           BlocProvider.value(value: cart),
-          BlocProvider.value(value: checkout),
+          BlocProvider<CheckoutCubit>.value(value: checkout),
         ],
         child: MaterialApp(
           theme: ThemeClass.light(),
@@ -319,23 +319,24 @@ void main() {
       final checkout = _ReentryCheckoutCubit()..retainQuoteFailure();
       addTearDown(cart.close);
       addTearDown(checkout.close);
+      Widget checkoutRoute(BuildContext _) => MultiBlocProvider(
+        providers: [
+          BlocProvider<CartCubit>.value(value: cart),
+          BlocProvider<CheckoutCubit>.value(value: checkout),
+        ],
+        child: const CheckoutPage(),
+      );
 
       await tester.pumpWidget(
-        MultiBlocProvider(
-          providers: [
-            BlocProvider.value(value: cart),
-            BlocProvider.value(value: checkout),
-          ],
-          child: MaterialApp(
-            theme: ThemeClass.light(),
-            navigatorObservers: [AppRouteObserver.instance],
-            initialRoute: CheckoutPage.routeName,
-            routes: {
-              CheckoutPage.routeName: (_) => const CheckoutPage(),
-              '/covered-route': (_) =>
-                  const Scaffold(body: Text('Covered route')),
-            },
-          ),
+        MaterialApp(
+          theme: ThemeClass.light(),
+          navigatorObservers: [AppRouteObserver.instance],
+          initialRoute: CheckoutPage.routeName,
+          routes: {
+            CheckoutPage.routeName: checkoutRoute,
+            '/covered-route': (_) =>
+                const Scaffold(body: Text('Covered route')),
+          },
         ),
       );
       await tester.pumpAndSettle();
