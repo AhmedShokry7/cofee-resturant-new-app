@@ -31,8 +31,8 @@ import '../../../../shared/widgets/app_icon.dart';
 import 'hr_attendance_entry_dialog.dart';
 import '../manager/hr_attendance_cubit.dart';
 
-/// صفحة الحضور والانصراف: توضح مصدر السجلات ومسار الإضافة والمراجعة، ثم تعرض
-/// سجلات الدوام وطلبات التصحيح ضمن الصلاحيات التي يوفرها الخادم.
+/// صفحة الحضور والانصراف: تعرض سجلات الدوام وطلبات التصحيح ضمن الصلاحيات
+/// التي يوفرها الخادم.
 class HrAttendancePage extends StatefulWidget {
   const HrAttendancePage({
     super.key,
@@ -286,8 +286,6 @@ class _AttendanceContent extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _AttendanceSourceGuide(canReview: canReview),
-          const SizedBox(height: AppSpacing.sm),
           _SessionFilters(
             state: state,
             onPickDateRange: onPickDateRange,
@@ -313,64 +311,6 @@ class _AttendanceContent extends StatelessWidget {
                     cubit: cubit,
                     hasSearch: search.isNotEmpty,
                   ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AttendanceSourceGuide extends StatelessWidget {
-  const _AttendanceSourceGuide({required this.canReview});
-
-  final bool canReview;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return AdminDirectoryPanel(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: AppSizes.px38,
-            height: AppSizes.px38,
-            decoration: BoxDecoration(
-              color: adminTintedSurfaceColor(theme),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Center(
-              child: AppIcon(
-                AppIcons.informationCircle,
-                size: AppSizes.px18,
-                color: adminMutedColor(theme),
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  S.hrAttendanceSourceTitle,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: AppFontWeights.semiBold,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  canReview
-                      ? S.hrAttendanceSourceManagerHelp
-                      : S.hrAttendanceSourceHelp,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: adminMutedColor(theme),
-                    height: AppTextHeights.line1_5,
-                  ),
-                ),
               ],
             ),
           ),
@@ -467,27 +407,33 @@ class _SessionFilters extends StatelessWidget {
             runSpacing: AppSpacing.sm,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              AdminToolbarButton(
-                label:
-                    '${S.hrAttendanceRange}: ${localizeDigits(_date(from))} – ${localizeDigits(_date(to))}',
-                icon: AppIcons.calendar01,
-                onPressed: onPickDateRange,
+              SizedBox(
+                height: AppDimensions.toolbarActionHeight,
+                child: AdminToolbarButton(
+                  label:
+                      '${S.hrAttendanceRange}: ${localizeDigits(_date(from))} – ${localizeDigits(_date(to))}',
+                  icon: AppIcons.calendar01,
+                  onPressed: onPickDateRange,
+                ),
               ),
               if (state.branches.isNotEmpty)
-                AdminFilterButton<String?>(
-                  filter: state.branchId,
-                  allLabel: S.hrAllBranches,
-                  allValue: null,
-                  options: <String?>[
-                    for (final branch in state.branches)
-                      branch['id']?.toString(),
-                  ],
-                  optionLabel: branchNameById,
-                  onFilterChanged: onBranchChanged,
-                  filterLabel: S.filterAction,
-                  buttonLabel: branchNameById(state.branchId),
-                  hasActiveFilter: state.branchId != null,
-                  onClearFilter: () => onBranchChanged(null),
+                SizedBox(
+                  height: AppDimensions.toolbarActionHeight,
+                  child: AdminFilterButton<String?>(
+                    filter: state.branchId,
+                    allLabel: S.hrAllBranches,
+                    allValue: null,
+                    options: <String?>[
+                      for (final branch in state.branches)
+                        branch['id']?.toString(),
+                    ],
+                    optionLabel: branchNameById,
+                    onFilterChanged: onBranchChanged,
+                    filterLabel: S.filterAction,
+                    buttonLabel: branchNameById(state.branchId),
+                    hasActiveFilter: state.branchId != null,
+                    onClearFilter: () => onBranchChanged(null),
+                  ),
                 ),
             ],
           ),
@@ -669,17 +615,20 @@ class _SessionList extends StatelessWidget {
                   itemBuilder: (context, index) =>
                       _SessionCard(row: sessions[index]),
                 )
-              : _table(context),
+              : _table(context, constraints.maxWidth),
         );
 
-  Widget _table(BuildContext context) {
+  Widget _table(BuildContext context, double availableWidth) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final tableWidth = availableWidth > _tableWidth
+        ? availableWidth
+        : _tableWidth;
     return AdminDirectoryPanel(
       padding: EdgeInsets.zero,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: SizedBox(
-          width: _tableWidth,
+          width: tableWidth,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

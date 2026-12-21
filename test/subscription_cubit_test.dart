@@ -10,9 +10,8 @@ import 'package:new_coffee/features/subscriptions/data/model/customer_subscripti
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan_product.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_usage.dart';
-import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart'
-    show SubscriptionRepositoryImpl;
+    show SubscriptionRepository, SubscriptionRepositoryImpl;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:new_coffee/features/subscriptions/presentation/manager/subscription/subscription_cubit.dart';
 

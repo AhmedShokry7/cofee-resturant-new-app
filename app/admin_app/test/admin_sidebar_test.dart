@@ -294,6 +294,31 @@ void main() {
     }
   });
 
+  test('preserves the exact HR navigation destination inventory', () {
+    final hrDestinations = adminDestinations
+        .where((destination) => destination.section == S.sectionHr)
+        .map((destination) => destination.id)
+        .toList(growable: false);
+
+    expect(
+      hrDestinations,
+      equals(<String>[
+        'staff',
+        'roles',
+        'hrDashboard',
+        'hrSelfService',
+        'hrAttendance',
+        'hrSchedules',
+        'hrLeave',
+        'hrPayroll',
+        'hrOffboarding',
+        'hrFinance',
+        'hrCompensation',
+        'hrSettings',
+      ]),
+    );
+  });
+
   testWidgets('sidebar fits a narrow viewport', (tester) async {
     _setViewport(tester, 360);
 

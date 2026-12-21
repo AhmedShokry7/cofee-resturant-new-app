@@ -11,6 +11,7 @@ import '../../../shared/widgets/admin_page_header.dart';
 import '../../../shared/widgets/admin_state_view.dart';
 import '../../../shared/widgets/app_icon.dart';
 import 'hr_settings_cubit.dart';
+import 'hr_settings_repository.dart';
 
 class HrSettingsPage extends StatefulWidget {
   const HrSettingsPage({super.key, required this.canManage, this.cubit});
@@ -33,8 +34,18 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
   final _absence = TextEditingController();
   final _cap = TextEditingController();
   final _unpaid = TextEditingController();
+  final _prorationSource = TextEditingController();
+  final _prorationNote = TextEditingController();
   bool _cashierDeductions = false;
   bool _seeded = false;
+  DateTime _prorationStart = _nextMonth();
+  DateTime? _prorationEnd;
+  String _prorationMethod = 'calendar_days';
+
+  static DateTime _nextMonth() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month + 1);
+  }
 
   @override
   void initState() {
@@ -54,6 +65,8 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
     _absence.dispose();
     _cap.dispose();
     _unpaid.dispose();
+    _prorationSource.dispose();
+    _prorationNote.dispose();
     super.dispose();
   }
 
@@ -164,15 +177,21 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     _section(S.hrFinance),
-                                    SwitchListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      title: Text(S.hrCashierDeductions),
-                                      value: _cashierDeductions,
-                                      onChanged: state.saving
-                                          ? null
-                                          : (value) => setState(
-                                              () => _cashierDeductions = value,
-                                            ),
+                                    Material(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .surface,
+                                      child: SwitchListTile(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: Text(S.hrCashierDeductions),
+                                        value: _cashierDeductions,
+                                        onChanged: state.saving
+                                            ? null
+                                            : (value) => setState(
+                                                () =>
+                                                    _cashierDeductions = value,
+                                              ),
+                                      ),
                                     ),
                                     _field(
                                       _cap,
@@ -183,6 +202,8 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
                                   ],
                                 ),
                               ),
+                              const SizedBox(height: AppSpacing.md),
+                              _prorationPolicyPanel(state),
                               const SizedBox(height: AppSpacing.xxl),
                             ],
                           ),
@@ -215,6 +236,288 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
       if (mounted) setState(() {});
     }
   }
+
+  Widget _prorationPolicyPanel(HrSettingsState state) => AdminDirectoryPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _section(S.hrProrationPolicy),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          child: Text(
+            S.hrProrationPolicyHelp,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+        DropdownButtonFormField<String>(
+          initialValue: _prorationMethod,
+          decoration: InputDecoration(
+            labelText: S.hrProrationMethod,
+            border: const OutlineInputBorder(),
+          ),
+          items: [
+            DropdownMenuItem(
+              value: 'calendar_days',
+              child: Text(S.hrProrationCalendarDays),
+            ),
+            DropdownMenuItem(
+              value: 'fixed_30',
+              child: Text(S.hrProrationFixed30),
+            ),
+          ],
+          onChanged: state.policySaving
+              ? null
+              : (value) {
+                  if (value != null) {
+                    setState(() => _prorationMethod = value);
+                  }
+                },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            OutlinedButton.icon(
+              onPressed: state.policySaving ? null : _chooseProrationStart,
+              icon: const AppIcon(AppIcons.calendar03, size: 17),
+              label: Text(
+                '${S.hrPolicyEffectiveFrom}: ${_monthLabel(_prorationStart)}',
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: state.policySaving ? null : _chooseProrationEnd,
+              icon: const AppIcon(AppIcons.calendar03, size: 17),
+              label: Text(
+                _prorationEnd == null
+                    ? S.hrPolicyNoEndDate
+                    : '${S.hrPolicyEffectiveTo}: ${_monthLabel(_prorationEnd!)}',
+              ),
+            ),
+            if (_prorationEnd != null)
+              IconButton(
+                tooltip: S.hrPolicyClearEndDate,
+                onPressed: state.policySaving
+                    ? null
+                    : () => setState(() => _prorationEnd = null),
+                icon: const AppIcon(AppIcons.cancelCircle, size: 18),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        TextField(
+          key: const ValueKey('hrProrationSource'),
+          controller: _prorationSource,
+          enabled: !state.policySaving,
+          maxLength: 500,
+          decoration: InputDecoration(
+            labelText: S.hrPolicySourceReference,
+            helperText: S.hrPolicySourceHelp,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        TextField(
+          controller: _prorationNote,
+          enabled: !state.policySaving,
+          maxLength: 1000,
+          minLines: 2,
+          maxLines: 4,
+          decoration: InputDecoration(
+            labelText: S.hrPolicyNote,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        if (state.prorationError != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          AdminInlineError(message: state.prorationError!),
+        ],
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilledButton.icon(
+            onPressed: state.policySaving ? null : _saveProrationDraft,
+            icon: state.policySaving
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const AppIcon(AppIcons.note01, size: 17),
+            label: Text(S.hrPolicySaveDraft),
+          ),
+        ),
+        const Divider(height: AppSpacing.xxl),
+        _section(S.hrPolicyHistory),
+        if (state.prorationPolicies.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Text(
+              state.prorationError == null
+                  ? S.hrPolicyHistoryEmpty
+                  : S.hrPolicyHistoryUnavailable,
+            ),
+          )
+        else
+          ...state.prorationPolicies.map(
+            (policy) => _prorationPolicyRow(policy, state),
+          ),
+      ],
+    ),
+  );
+
+  Widget _prorationPolicyRow(
+    HrPayrollProrationPolicy policy,
+    HrSettingsState state,
+  ) {
+    final canApprove =
+        policy.status == 'draft' &&
+        policy.preparedBy != state.prorationRequestedBy &&
+        state.prorationRequestedBy != null;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    '${S.hrPolicyVersion} ${policy.version}',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  Chip(label: Text(_policyStatusLabel(policy.status))),
+                  Text(_policyMethodLabel(policy.method)),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '${S.hrPolicyEffectiveFrom}: ${_monthLabel(policy.effectiveFrom)} · '
+                '${S.hrPolicyEffectiveTo}: ${policy.effectiveTo == null ? S.hrPolicyNoEndDate : _monthLabel(policy.effectiveTo!)}',
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text('${S.hrPolicySourceReference}: ${policy.sourceReference}'),
+              if ((policy.note ?? '').isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text('${S.hrPolicyNote}: ${policy.note}'),
+              ],
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '${S.hrPolicyPreparedBy}: ${policy.preparedBy ?? S.auditUnknownActor}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (policy.approvedBy != null)
+                Text(
+                  '${S.hrPolicyApprovedBy}: ${policy.approvedBy}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              if (canApprove) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    onPressed: state.policySaving
+                        ? null
+                        : () => _approveProrationPolicy(policy),
+                    icon: const AppIcon(AppIcons.checkmarkCircle01, size: 17),
+                    label: Text(S.hrPolicyApprove),
+                  ),
+                ),
+              ] else if (policy.status == 'draft')
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Text(S.hrPolicyMakerCannotApprove),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _chooseProrationStart() async {
+    final now = DateTime.now();
+    final firstMonth = DateTime(now.year, now.month + 1);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _prorationStart.isBefore(firstMonth)
+          ? firstMonth
+          : _prorationStart,
+      firstDate: firstMonth,
+      lastDate: DateTime(2100, 12, 31),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _prorationStart = DateTime(picked.year, picked.month);
+        if (_prorationEnd != null && !_prorationEnd!.isAfter(_prorationStart)) {
+          _prorationEnd = null;
+        }
+      });
+    }
+  }
+
+  Future<void> _chooseProrationEnd() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _prorationEnd ?? _prorationStart,
+      firstDate: _prorationStart,
+      lastDate: DateTime(2100, 12, 31),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _prorationEnd = DateTime(picked.year, picked.month + 1, 0);
+      });
+    }
+  }
+
+  Future<void> _saveProrationDraft() async {
+    if (_prorationSource.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(S.hrPolicySourceRequired)));
+      return;
+    }
+    final saved = await _cubit.saveProrationDraft(
+      effectiveFrom: _prorationStart,
+      effectiveTo: _prorationEnd,
+      method: _prorationMethod,
+      sourceReference: _prorationSource.text,
+      note: _prorationNote.text,
+    );
+    if (saved && mounted) {
+      _prorationSource.clear();
+      _prorationNote.clear();
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(S.hrPolicyDraftSaved)));
+    }
+  }
+
+  Future<void> _approveProrationPolicy(HrPayrollProrationPolicy policy) async {
+    final approved = await _cubit.approveProrationPolicy(policy.id);
+    if (approved && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(S.hrPolicyApproved)));
+    }
+  }
+
+  String _monthLabel(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}';
+
+  String _policyMethodLabel(String method) => switch (method) {
+    'calendar_days' => S.hrProrationCalendarDays,
+    'fixed_30' => S.hrProrationFixed30,
+    _ => method,
+  };
+
+  String _policyStatusLabel(String status) => switch (status) {
+    'draft' => S.hrPolicyDraft,
+    'approved' => S.hrPolicyApprovedStatus,
+    _ => status,
+  };
 
   void _setMasked(TextEditingController controller, Object? value) {
     controller.text = value == null ? '' : value.toString();

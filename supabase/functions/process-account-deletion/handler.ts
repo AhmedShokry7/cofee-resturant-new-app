@@ -69,7 +69,8 @@ export async function handleProcessAccountDeletion<TCaller>(
 
   let claim: { subjectId: string; claimToken: string } | null;
   try {
-    // The RPC checks admin.staff.write and returns a lease token that must be
+    // The RPC permits an administrator or the customer who owns a recently
+    // reauthenticated request, and returns a lease token that must be
     // presented to finish; an active worker cannot be claimed a second time.
     claim = await deps.claimRequest(user.client, requestId);
   } catch {

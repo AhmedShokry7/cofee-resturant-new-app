@@ -42,7 +42,7 @@ select '6d200000-0000-4000-8000-000000000002', r.id, '4d100000-0000-4000-8000-00
 
 insert into hr.employment_records (staff_id, hired_on)
 values ('6d200000-0000-4000-8000-000000000002', '2026-01-01')
-on conflict (staff_id) do nothing;
+on conflict (staff_id) do update set hired_on = excluded.hired_on;
 
 select set_config('request.jwt.claims',
   '{"sub":"5d200000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);

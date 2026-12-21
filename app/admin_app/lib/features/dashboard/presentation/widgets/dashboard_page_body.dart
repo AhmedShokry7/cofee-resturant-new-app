@@ -42,8 +42,8 @@ class DashboardPageBody extends StatelessWidget {
           children: [
             DashboardHeader(
               staffName: staffName,
-              refreshing: state.isLoading,
               canAddProduct: canAddProduct,
+              refreshing: state.isLoading,
               onRefresh: onRefresh,
             ),
             if (state.errorMessage != null) ...[

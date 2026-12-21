@@ -9,12 +9,18 @@ void main() {
       'lib/features/splash/presentation/views/splash_view.dart',
     ).readAsStringSync();
     final permissionCall = splash.indexOf(
-      'await requestFirstLaunchPermissions()',
+      'await widget.firstLaunchPermissionRequester()',
     );
     final navigation = splash.indexOf(
       'Navigator.of(context).pushReplacementNamed(widget.targetRoute)',
     );
     expect(permissionCall, greaterThanOrEqualTo(0));
+    expect(
+      splash,
+      contains(
+        'this.firstLaunchPermissionRequester = requestFirstLaunchPermissions',
+      ),
+    );
     expect(navigation, greaterThan(permissionCall));
     expect(splash, contains('widget.targetRoute == WelcomePage.routeName'));
 

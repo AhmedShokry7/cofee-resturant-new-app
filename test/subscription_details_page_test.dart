@@ -22,6 +22,7 @@ import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.d
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan_product.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_usage.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
+import 'package:new_coffee/features/subscriptions/data/repositories/subscription_preorder_repository.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_details_page.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plans_page.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
@@ -237,6 +238,9 @@ Future<void> _pumpPage(
               initialSubscriptionId: openSubscription
                   ? repo.subscriptionToReturn?.id
                   : null,
+              preorderRepository: SubscriptionPreorderRepository(
+                rpc: (name, params) async => const <dynamic>[],
+              ),
             ),
           ),
         ),

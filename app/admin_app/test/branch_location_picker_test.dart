@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:admin_app/core/locale/app_strings.dart';
+
 void main() {
   testWidgets('typing an address does not invent branch coordinates', (
     tester,
@@ -21,7 +23,13 @@ void main() {
       ),
     );
 
-    await tester.enterText(find.byType(TextField).first, 'عنوان فرع جدة');
+    final addressField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText == S.branchAddress,
+    );
+    expect(addressField, findsOneWidget);
+    await tester.enterText(addressField, 'عنوان فرع جدة');
 
     expect(typedAddress, 'عنوان فرع جدة');
     expect(pickedPoint, isNull);

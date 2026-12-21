@@ -270,6 +270,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        key: const ValueKey('delivery-golden-harness'),
         debugShowCheckedModeBanner: false,
         theme: ThemeClass.light(),
         locale: const Locale('en'),

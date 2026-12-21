@@ -329,7 +329,9 @@ void main() {
           (widget) =>
               widget is Container &&
               widget.decoration is BoxDecoration &&
-              (widget.decoration! as BoxDecoration).gradient is LinearGradient,
+              (widget.decoration! as BoxDecoration).gradient is LinearGradient &&
+              (widget.decoration! as BoxDecoration).borderRadius ==
+                  BorderRadius.circular(AppRadius.r20),
         ),
       );
       expect(
@@ -344,11 +346,11 @@ void main() {
           matching: find.byWidgetPredicate(
             (widget) =>
                 widget is Padding &&
-                widget.padding == EdgeInsets.all(AppSpacing.xl),
+                widget.padding == EdgeInsets.all(AppSpacing.lg),
           ),
         ),
       );
-      expect(classicPadding.padding, EdgeInsets.all(AppSpacing.xl));
+      expect(classicPadding.padding, EdgeInsets.all(AppSpacing.lg));
       expect(
         tester.takeException(),
         isNull,
@@ -392,7 +394,9 @@ void main() {
           (widget) =>
               widget is Container &&
               widget.decoration is BoxDecoration &&
-              (widget.decoration! as BoxDecoration).gradient is LinearGradient,
+              (widget.decoration! as BoxDecoration).gradient is LinearGradient &&
+              (widget.decoration! as BoxDecoration).borderRadius ==
+                  BorderRadius.circular(AppRadius.r20 * 1.25),
         ),
       );
       expect(
@@ -405,11 +409,11 @@ void main() {
           matching: find.byWidgetPredicate(
             (widget) =>
                 widget is Padding &&
-                widget.padding == EdgeInsets.all(AppSpacing.xl * 1.12),
+                widget.padding == EdgeInsets.all(AppSpacing.lg * 1.12),
           ),
         ),
       );
-      expect(modernPadding.padding, EdgeInsets.all(AppSpacing.xl * 1.12));
+      expect(modernPadding.padding, EdgeInsets.all(AppSpacing.lg * 1.12));
       expect(
         tester.takeException(),
         isNull,

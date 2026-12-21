@@ -470,7 +470,7 @@ class S {
   static String get demoPaymentCash =>
       _ar ? 'محاكاة الدفع عند الاستلام' : 'Simulated cash on delivery';
   static String get demoPaymentSandbox =>
-      _ar ? 'محاكاة دفع Sandbox' : 'Sandbox payment simulation';
+      _ar ? 'محاكاة الدفع في بيئة الاختبار' : 'Sandbox payment simulation';
   static String get demoPaymentOptions =>
       _ar ? 'خيارات الدفع التجريبية' : 'Demo payment options';
   static String get demoCompletionTitle =>
@@ -504,29 +504,26 @@ class S {
   static String get reorderOptionsUnavailable => _ar
       ? 'بعض اختيارات المنتجات تغيرت أو لم تعد متاحة؛ لن نضيفها حتى تراجعها من صفحة المنتج.'
       : 'Some product options changed or are unavailable. Those items were skipped so you can review them on the product page.';
-  static String get deleteAccountTitle =>
-      _ar ? 'طلب حذف الحساب' : 'Request account deletion';
+  static String get deleteAccountTitle => _ar ? 'حذف الحساب' : 'Delete account';
   static String get deleteAccountConfirmation => _ar
-      ? 'سيتم تعطيل الوصول إلى حسابك وإخفاء بياناتك الشخصية بعد مراجعة الطلب. ستبقى سجلات الطلبات والفواتير اللازمة محفوظة.'
-      : 'Your account access will be revoked and personal profile data anonymized after review. Order and invoice records required for retention will remain.';
-  static String get deleteAccountRequested => _ar
-      ? 'تم إرسال طلب حذف الحساب للمراجعة'
-      : 'Account deletion request submitted for review';
+      ? 'سيتم حذف وصولك إلى الحساب وإخفاء بياناتك الشخصية فور تأكيد هويتك. ستبقى سجلات الطلبات والفواتير المطلوب الاحتفاظ بها محفوظة، ولا يمكن التراجع عن الحذف.'
+      : 'After you verify your identity, account access will be removed and personal profile data anonymized immediately. Required order and invoice records will remain. This cannot be undone.';
+  static String get deleteAccountDeleted =>
+      _ar ? 'تم حذف الحساب' : 'Account deleted';
   static String get deleteAccountRequestFailed => _ar
-      ? 'تعذر إرسال طلب الحذف. حاول مرة أخرى.'
-      : 'Could not submit the deletion request. Try again.';
+      ? 'تعذر حذف الحساب الآن. حاول مرة أخرى.'
+      : 'Could not delete the account now. Try again.';
   static String get deleteAccountPending =>
       _ar ? 'طلبك قيد الانتظار' : 'Request pending';
   static String get deleteAccountProcessing =>
       _ar ? 'جارٍ معالجة طلبك' : 'Request processing';
-  static String get deleteAccountCompleted => _ar
-      ? 'اكتمل الطلب وتم تعطيل الحساب'
-      : 'Request completed and account access revoked';
+  static String get deleteAccountCompleted =>
+      _ar ? 'اكتمل حذف الحساب' : 'Account deletion completed';
   static String get deleteAccountRejected => _ar
-      ? 'تم رفض الطلب. اضغط لإرسال طلب جديد.'
-      : 'Request rejected. Tap to submit a new request.';
+      ? 'تعذر حذف الحساب سابقًا. اضغط لمحاولة الحذف مجددًا.'
+      : 'The previous attempt was not completed. Tap to try again.';
   static String get deleteAccountSubmitting =>
-      _ar ? 'جارٍ إرسال الطلب...' : 'Submitting request...';
+      _ar ? 'جارٍ حذف الحساب...' : 'Deleting account...';
   static String get deliveryMethod => _ar ? 'توصيل' : 'Delivery';
   static String get pickupSelectedFeeHint => _ar
       ? 'الاستلام من الفرع محدد. اختر التوصيل لإظهار العنوان واحتساب رسوم التوصيل.'
@@ -995,6 +992,9 @@ class S {
   static String get saveCardFailed => _ar
       ? 'تعذّر حفظ البطاقة. حاول مرة أخرى.'
       : 'Could not save the card. Please try again.';
+  static String get cardVerificationPending => _ar
+      ? 'لم نتمكن من تأكيد حفظ البطاقة بعد. أعد فتح البطاقات المحفوظة للتحقق قبل المحاولة مجددًا.'
+      : 'We could not confirm the card yet. Reopen saved cards to check before trying again.';
   static String get cardDeleteFailed => _ar
       ? 'تعذّر حذف البطاقة. ما زالت محفوظة.'
       : 'The card could not be removed. It is still saved.';
@@ -1257,6 +1257,14 @@ class S {
 
   // ---------- Profile ----------
   static String get yourProfile => _ar ? 'حسابك' : 'Your Profile';
+  static String get settingsSectionMyAccount => _ar ? 'حسابي' : 'My Account';
+  static String get settingsSectionCoffeeLifestyle =>
+      _ar ? 'القهوة ونمط الحياة' : 'Coffee & Lifestyle';
+  static String get settingsSectionPreferencesSupport =>
+      _ar ? 'التفضيلات والدعم' : 'Preferences & Support';
+  static String get appearance => _ar ? 'المظهر' : 'Theme';
+  static String get lightTheme => _ar ? 'فاتح' : 'Light';
+  static String get darkTheme => _ar ? 'داكن' : 'Dark';
   static String get settingsSectionAccount => _ar ? 'الحساب' : 'Account';
   static String get settingsSectionActivity =>
       _ar ? 'طلباتك ومزاياك' : 'Orders & rewards';
@@ -1309,6 +1317,9 @@ class S {
   static String get lastNameHint => _ar ? 'الاسم الأخير' : 'Last Name';
   static String get profileUpdateFailed =>
       _ar ? 'فشل تحديث الملف الشخصي' : 'Profile update failed';
+  static String get profilePhoneChangeUnavailable => _ar
+      ? 'تم حفظ الاسم، لكن لم يتغير رقم الهاتف لأن التحقق عبر الرسائل غير مفعّل.'
+      : 'Name saved, but the phone number was not changed because SMS verification is disabled.';
   static String get phoneNumberHint => _ar ? 'رقم الهاتف' : 'Phone Number';
   static String get profileUpdated =>
       _ar ? 'تم تحديث الحساب بنجاح' : 'Profile updated successfully';
@@ -1685,7 +1696,7 @@ class S {
       : 'This sign-in method is not available yet. Use your email and password instead.';
 
   static String get authPhoneOtpUnavailable => _ar
-      ? 'تسجيل الهاتف غير متاح حتى تفعيل Taqnyat.'
+      ? 'تسجيل الدخول بالهاتف غير متاح حتى تفعيل خدمة الرسائل.'
       : 'Phone sign-in is unavailable until Taqnyat is active.';
 
   /// Shown when Google on the device refused the account — a certificate or
@@ -1753,6 +1764,7 @@ class S {
   // ---------- Coupons ----------
   static String get couponApplied =>
       _ar ? 'تم تطبيق كود الخصم' : 'Coupon applied';
+  static String get checkingCoupon => _ar ? 'جارٍ التحقق...' : 'Checking...';
   static String get invalidCouponCode =>
       _ar ? 'كود الخصم غير صالح' : 'Invalid coupon code';
 

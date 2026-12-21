@@ -315,6 +315,11 @@ class CouponRepositoryImpl implements CouponRepository {
       // is to say *which* scope. One extra request, on the failure path only,
       // turns "does not apply to your items" into "this coupon is for espresso".
       final reason = row['reason_code']?.toString() ?? '';
+      if (reason == 'applied') {
+        throw StateError(
+          'Coupon validation returned an applied result without a discount.',
+        );
+      }
       final scopeLabel = await _scopeLabelFor(normalized);
       throw CouponRejectedException(
         reasonCode: reason,

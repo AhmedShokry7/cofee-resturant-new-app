@@ -59,8 +59,8 @@ extension CardDesignConceptStyle on CardDesignConcept {
   };
 }
 
-/// A visual-review screen only. It uses synthetic, already-masked preview
-/// data and does not connect to a payment controller or provider.
+/// A visual-review screen only. It uses a synthetic preview number and does
+/// not connect to a payment controller or provider.
 class CardDesignConceptPage extends StatelessWidget {
   const CardDesignConceptPage({
     super.key,

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
+import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
 import 'package:new_coffee/features/profile/presentation/manager/account_details/account_details_cubit.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/edit_profile_view.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
@@ -19,13 +20,16 @@ class EditProfilePage extends StatelessWidget {
     // who is not signed in never starts that read.
     return AuthGuard(
       child: BlocProvider(
-        create: (context) =>
-            AccountDetailsCubit(repository: context.read<AuthRepository>())
-              ..load(),
-        // Not const: a canonicalised instance would be handed to the same
-        // element on every rebuild, so the form would keep the labels of the
-        // language it first started in after the customer switches.
-        child: EditProfileView(),
+        create: (context) => AuthCubit(context.read<AuthRepository>()),
+        child: BlocProvider(
+          create: (context) =>
+              AccountDetailsCubit(repository: context.read<AuthRepository>())
+                ..load(),
+          // Not const: a canonicalised instance would be handed to the same
+          // element on every rebuild, so the form would keep the labels of the
+          // language it first started in after the customer switches.
+          child: EditProfileView(),
+        ),
       ),
     );
   }

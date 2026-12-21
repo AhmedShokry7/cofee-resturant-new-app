@@ -26,6 +26,7 @@ class EditProfileForm extends StatelessWidget {
     required this.isChangingPassword,
     required this.onSave,
     required this.onChangePassword,
+    required this.onAccountDeleted,
   });
 
   final GlobalKey<FormState> formKey;
@@ -37,6 +38,7 @@ class EditProfileForm extends StatelessWidget {
   final bool isChangingPassword;
   final VoidCallback onSave;
   final VoidCallback onChangePassword;
+  final Future<void> Function() onAccountDeleted;
 
   @override
   Widget build(BuildContext context) {
@@ -89,7 +91,7 @@ class EditProfileForm extends StatelessWidget {
             onPressed: onChangePassword,
           ),
           SizedBox(height: AppSpacing.md),
-          const AccountDeletionTile(),
+          AccountDeletionTile(onDeleted: onAccountDeleted),
         ],
       ),
     );

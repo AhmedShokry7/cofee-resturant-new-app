@@ -65,7 +65,10 @@ Widget _app(
   final app = MaterialApp(
     onGenerateRoute: AppRouteGenerator.onGenerateRoute,
     routes: {
-      SplashView.routeName: (context) => SplashView(targetRoute: targetRoute),
+      SplashView.routeName: (context) => SplashView(
+        targetRoute: targetRoute,
+        firstLaunchPermissionRequester: () async {},
+      ),
       ...AppRoutes.routes,
     },
     initialRoute: SplashView.routeName,
@@ -104,6 +107,9 @@ Future<void> _pumpSplash(
   await tester.pumpWidget(
     _app(targetRoute, design: design, cubit: cubit, treeKey: treeKey),
   );
+  // Let the design repository's initial async read finish at time zero. The
+  // fake test clock can then advance the splash timer from its real start.
+  await tester.pump();
 }
 
 /// Counts every copy of the destination on the navigator stack, including the

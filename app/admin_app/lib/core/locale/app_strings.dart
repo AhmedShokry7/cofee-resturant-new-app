@@ -1751,8 +1751,8 @@ class S {
   static String get hrFinanceOverview =>
       _ar ? 'الملخص المالي' : 'Finance overview';
   static String get hrAttendanceOverviewSubtitle => _ar
-      ? 'اعرف مصدر السجلات، راجع الدوام، وأرسل تسجيلًا يدويًا للمراجعة عند الحاجة.'
-      : 'See where attendance comes from, review sessions, and submit a manual entry for approval when needed.';
+      ? 'راجع سجلات الدوام وطلبات التصحيح، وأرسل تسجيلًا يدويًا للمراجعة عند الحاجة.'
+      : 'Review attendance sessions and correction requests, and submit a manual entry for review when needed.';
   static String get hrDashboardBranchHint => _ar
       ? 'اختر الفرع لعرض مؤشرات فريقه.'
       : 'Choose a branch to view its team metrics.';
@@ -1761,14 +1761,6 @@ class S {
   static String get hrAttendanceFiltersHelp => _ar
       ? 'تُطبق هذه الخيارات على السجلات فقط. تعرض الصفحة آخر ٧ أيام عند فتحها.'
       : 'These filters apply to sessions only. The page opens on the latest seven days.';
-  static String get hrAttendanceSourceTitle =>
-      _ar ? 'من أين تأتي بيانات الحضور؟' : 'Where attendance data comes from';
-  static String get hrAttendanceSourceHelp => _ar
-      ? 'يسجل الموظف حضوره وانصرافه من «خدماتي الوظيفية»، وتعرض هذه الصفحة السجلات المحفوظة في النظام.'
-      : 'Employees clock in and out from My HR. This page shows the attendance records saved in the system.';
-  static String get hrAttendanceSourceManagerHelp => _ar
-      ? 'يسجل الموظف دوامه من «خدماتي الوظيفية». استخدم «تسجيل حضور يدوي» لطلب إضافة سجل مفقود؛ يظهر في السجلات بعد اعتماده.'
-      : 'Employees record their shifts in My HR. Use “Add attendance” to request a missing record; it appears after approval.';
   static String get hrAttendanceEntryServiceUnavailable => _ar
       ? 'التسجيل اليدوي غير مفعّل في قاعدة البيانات الحالية. ما زال عرض السجلات ومراجعة الطلبات متاحين.'
       : 'Manual attendance entry is not enabled in the current database. Viewing sessions and reviewing requests are still available.';
@@ -1906,6 +1898,57 @@ class S {
   static String get hrHiddenPolicyKeep => _ar
       ? 'اتركه فارغًا للإبقاء على القيمة الحالية؛ عرض القيمة يتطلب صلاحية مالية.'
       : 'Leave blank to keep the current value; viewing it requires a finance permission.';
+  static String get hrProrationPolicy => _ar
+      ? 'سياسة تقسيط الراتب للفترات الجزئية'
+      : 'Partial-period payroll policy';
+  static String get hrProrationPolicyHelp => _ar
+      ? 'اختر طريقة التقسيط وحدد شهر السريان وأرفق مرجعًا معتمدًا من الشركة. تحفظ السياسة كمسودة ولا تدخل الحساب حتى يوافق عليها مسؤول آخر.'
+      : 'Choose a proration method, effective month, and an approved company source. The rule stays a draft until another authorized manager approves it.';
+  static String get hrProrationMethod =>
+      _ar ? 'طريقة التقسيط' : 'Proration method';
+  static String get hrProrationCalendarDays =>
+      _ar ? 'أيام التقويم في الشهر' : 'Calendar days in month';
+  static String get hrProrationFixed30 =>
+      _ar ? 'شهر ثابت من 30 يومًا' : 'Fixed 30-day month';
+  static String get hrPolicyEffectiveFrom => _ar ? 'يسري من' : 'Effective from';
+  static String get hrPolicyEffectiveTo =>
+      _ar ? 'يسري حتى' : 'Effective through';
+  static String get hrPolicyNoEndDate =>
+      _ar ? 'دون تاريخ انتهاء' : 'No end date';
+  static String get hrPolicyClearEndDate =>
+      _ar ? 'إزالة تاريخ الانتهاء' : 'Clear end date';
+  static String get hrPolicySourceReference =>
+      _ar ? 'مرجع سياسة الشركة' : 'Company policy source';
+  static String get hrPolicySourceHelp => _ar
+      ? 'أدخل رقم وثيقة داخلية أو مرجعًا موثقًا. لا تفعّل قاعدة قانونية غير معتمدة.'
+      : 'Enter an internal policy document or documented source. Do not activate an unapproved legal rule.';
+  static String get hrPolicySourceRequired =>
+      _ar ? 'مرجع السياسة مطلوب.' : 'A policy source reference is required.';
+  static String get hrPolicyNote => _ar ? 'ملاحظة' : 'Note';
+  static String get hrPolicySaveDraft =>
+      _ar ? 'حفظ كمسودة للمراجعة' : 'Save draft for review';
+  static String get hrPolicyDraftSaved =>
+      _ar ? 'حُفظت مسودة السياسة.' : 'Policy draft saved.';
+  static String get hrPolicyHistory =>
+      _ar ? 'سجل إصدارات السياسة' : 'Policy version history';
+  static String get hrPolicyHistoryEmpty => _ar
+      ? 'لا توجد إصدارات حتى الآن. لن تُطبق طريقة تقسيط قبل اعتمادها.'
+      : 'There are no policy versions yet. No proration method will apply until one is approved.';
+  static String get hrPolicyHistoryUnavailable => _ar
+      ? 'تعذر تحميل سجل السياسة. تحقق من اتصال الخادم وصلاحية الإعدادات.'
+      : 'Policy history could not load. Check the server connection and settings permission.';
+  static String get hrPolicyVersion => _ar ? 'الإصدار' : 'Version';
+  static String get hrPolicyDraft => _ar ? 'مسودة' : 'Draft';
+  static String get hrPolicyApprovedStatus => _ar ? 'معتمد' : 'Approved';
+  static String get hrPolicyPreparedBy => _ar ? 'أعدها' : 'Prepared by';
+  static String get hrPolicyApprovedBy => _ar ? 'اعتمدها' : 'Approved by';
+  static String get hrPolicyApprove =>
+      _ar ? 'اعتماد الإصدار' : 'Approve version';
+  static String get hrPolicyApproved =>
+      _ar ? 'تم اعتماد السياسة.' : 'Policy approved.';
+  static String get hrPolicyMakerCannotApprove => _ar
+      ? 'تتطلب المسودة اعتماد مسؤول آخر غير مُعدّها.'
+      : 'A different manager must approve this draft.';
   static String get hrCompensation => _ar ? 'التعويضات' : 'Compensation';
   static String get hrCompensationSubtitle => _ar
       ? 'إدارة الرواتب والبدلات بتاريخ سريان مع الاحتفاظ بسجل التغييرات.'

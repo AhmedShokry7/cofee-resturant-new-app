@@ -21,6 +21,10 @@ import 'package:supabase_flutter/supabase_flutter.dart'
         PostgrestException,
         SupabaseClient;
 
+const _cardStoreRequestTimeout = Duration(seconds: 15);
+const _cardVerificationTimeout = Duration(minutes: 5);
+const _cardVerificationPollInterval = Duration(seconds: 2);
+
 /// Why a save failed, so the failure is diagnosable rather than a shrug.
 ///
 /// Every one of these used to collapse into "try again later", which is a lie
@@ -240,16 +244,35 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
     }
     if (!launched) throw const SaveCardException(AppCopy.saveCardFailed);
     // The function fetches the token with Moyasar's secret key on every try.
-    // Only an active, 3DS-verified token can become a saved card.
-    for (var attempt = 0; attempt < 150; attempt++) {
-      await Future<void>.delayed(const Duration(seconds: 2));
+    // Only an active, 3DS-verified token can become a saved card. Keep the
+    // complete verification window bounded, and give an individual function
+    // request a shorter bound so a stalled transport cannot hold the form.
+    final verificationClock = Stopwatch()..start();
+    while (verificationClock.elapsed < _cardVerificationTimeout) {
+      final waitRemaining =
+          _cardVerificationTimeout - verificationClock.elapsed;
+      await Future<void>.delayed(
+        waitRemaining < _cardVerificationPollInterval
+            ? waitRemaining
+            : _cardVerificationPollInterval,
+      );
+      final remaining = _cardVerificationTimeout - verificationClock.elapsed;
+      if (remaining <= Duration.zero) break;
       _requireSameSignedInUser(userId);
       try {
-        final card = await _storeVerifiedCard(tokenId);
+        final requestTimeout = remaining < _cardStoreRequestTimeout
+            ? remaining
+            : _cardStoreRequestTimeout;
+        final card = await _storeVerifiedCard(tokenId, timeout: requestTimeout);
         if (card != null) {
           await _pendingTokenStore.delete(userId);
           return card;
         }
+      } on TimeoutException {
+        // A timed-out request is still owned by the HTTP transport and could
+        // complete late. Stop here so repeated polls do not stack up; keep the
+        // pending token for listSavedCards() to reconcile on the next visit.
+        throw const SaveCardException(AppCopy.cardVerificationPending);
       } on FunctionException catch (error) {
         // The 3DS redirect and the provider's token update are asynchronous.
         // Supabase may also briefly return a relay/network error while the
@@ -265,18 +288,20 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
         throw const SaveCardException(AppCopy.saveCardFailed);
       }
     }
-    throw const SaveCardException(AppCopy.saveCardFailed);
+    throw const SaveCardException(AppCopy.cardVerificationPending);
   }
 
   void _requireSameSignedInUser(String expectedUserId) {
     requireSavedCardOwnerSession(expectedUserId, _client.auth.currentUser?.id);
   }
 
-  Future<SavedCardModel?> _storeVerifiedCard(String tokenId) async {
-    final response = await _client.functions.invoke(
-      'moyasar-save-card',
-      body: {'tokenId': tokenId},
-    );
+  Future<SavedCardModel?> _storeVerifiedCard(
+    String tokenId, {
+    Duration timeout = _cardStoreRequestTimeout,
+  }) async {
+    final response = await _client.functions
+        .invoke('moyasar-save-card', body: {'tokenId': tokenId})
+        .timeout(timeout);
     final data = response.data;
     if ((response.status == 200 || response.status == 201) &&
         data is Map<String, dynamic>) {

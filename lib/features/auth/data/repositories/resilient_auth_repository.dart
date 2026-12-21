@@ -25,7 +25,8 @@ class ResilientAuthRepository
         SignupPhoneRepository,
         PhoneIdentityRepository,
         ProgressiveProfileRepository,
-        IdentityLinkingRepository {
+        IdentityLinkingRepository,
+        AccountDeletionSessionCleaner {
   ResilientAuthRepository({SupabaseAuthRepository? delegate})
     : _delegate = delegate ?? SupabaseAuthRepository();
 
@@ -212,6 +213,12 @@ class ResilientAuthRepository
     // There is nothing to end when the backend was never reached.
     if (!SupabaseService.isReady) return;
     await _delegate.signOut();
+  }
+
+  @override
+  Future<void> signOutAfterAccountDeletion() async {
+    if (!SupabaseService.isReady) return;
+    await _delegate.signOutAfterAccountDeletion();
   }
 
   @override

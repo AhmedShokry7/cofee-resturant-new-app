@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/category_circle_item.dart';
@@ -29,6 +30,9 @@ Future<void> pumpRow(
   bool reduceMotion = false,
   void Function(CategoryModel category)? onTap,
 }) async {
+  AppLocale.instance.debugSet(
+    direction == TextDirection.rtl ? AppLanguage.arabic : AppLanguage.english,
+  );
   tester.view.physicalSize = const Size(360, 690) * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.resetPhysicalSize);

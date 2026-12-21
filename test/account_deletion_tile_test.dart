@@ -120,12 +120,14 @@ void main() {
   ) async {
     final identity = _IdentityRepository();
     final calls = <String>[];
+    final processed = <String>[];
     final repository = AccountDeletionRepository(
       currentUserId: () => 'customer-1',
       rpc: (name, _) async {
         calls.add(name);
         return name == 'my_account_deletion_request' ? null : 'request-1';
       },
+      processRequest: (requestId) async => processed.add(requestId),
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -153,11 +155,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(identity.calls, ['request', 'verify:123456']);
-    expect(calls, [
-      'my_account_deletion_request',
-      'request_account_deletion',
-      'my_account_deletion_request',
-    ]);
-    expect(find.text(S.deleteAccountRequested), findsOneWidget);
+    expect(calls, ['my_account_deletion_request', 'request_account_deletion']);
+    expect(processed, ['request-1']);
+    expect(find.text(S.deleteAccountDeleted), findsOneWidget);
   });
 }

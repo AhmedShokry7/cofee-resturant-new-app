@@ -47,20 +47,18 @@ class HomeCubit extends Cubit<HomeState> {
     required this._repository,
     this.branchId,
     BranchCubit? branchCubit,
-    Future<List<CustomerEventRequest>> Function()? eventRemindersLoader,
-    Duration catalogReadTimeout = const Duration(seconds: 12),
+    this.eventRemindersLoader,
+    this.catalogReadTimeout = const Duration(seconds: 12),
     PersistentCatalogueCache? persistentCache,
-  }) : _eventRemindersLoader = eventRemindersLoader,
-       _catalogReadTimeout = catalogReadTimeout,
-       _persistentCache = persistentCache ?? PersistentCatalogueCache.shared,
+  }) : _persistentCache = persistentCache ?? PersistentCatalogueCache.shared,
        super(const HomeState()) {
     if (branchCubit != null) _branchBinding.bind(branchCubit, setBranch);
     load();
   }
 
   final CatalogRepository _repository;
-  final Future<List<CustomerEventRequest>> Function()? _eventRemindersLoader;
-  final Duration _catalogReadTimeout;
+  final Future<List<CustomerEventRequest>> Function()? eventRemindersLoader;
+  final Duration catalogReadTimeout;
   final PersistentCatalogueCache _persistentCache;
   CustomerReservationRepository? _reservationRepository;
   late final CustomerBundleRepository _customerBundleRepository =
@@ -241,7 +239,7 @@ class HomeCubit extends Cubit<HomeState> {
       'home_products_$cacheBranch',
       () => _repository
           .getProducts(branchId: branchId, limit: recommendationPoolSize)
-          .timeout(_catalogReadTimeout),
+          .timeout(catalogReadTimeout),
       state.recommendationPool,
     );
     // Banners and categories belong to no branch, so their key stays unscoped.
@@ -257,7 +255,7 @@ class HomeCubit extends Cubit<HomeState> {
       // category display order.
       'home_categories_upload_order_v6',
       () async =>
-          (await _repository.getCategories().timeout(_catalogReadTimeout))
+          (await _repository.getCategories().timeout(catalogReadTimeout))
             ..sort(compareCategoriesByCreatedAt),
       state.categories.toList()..sort(compareCategoriesByCreatedAt),
     );
@@ -361,7 +359,7 @@ class HomeCubit extends Cubit<HomeState> {
       if (products.isEmpty && categories.isEmpty) {
         final banners = await trackOptional(
           'banners',
-          loadBanners().timeout(_catalogReadTimeout),
+          loadBanners().timeout(catalogReadTimeout),
           state.banners,
         );
         if (!isClosed && generation == _loadGeneration) {
@@ -403,7 +401,7 @@ class HomeCubit extends Cubit<HomeState> {
     if (products.isEmpty && categories.isEmpty) {
       final banners = await trackOptional(
         'banners',
-        loadBanners().timeout(_catalogReadTimeout),
+        loadBanners().timeout(catalogReadTimeout),
         state.banners,
       );
       if (!isClosed && generation == _loadGeneration) {
@@ -435,24 +433,24 @@ class HomeCubit extends Cubit<HomeState> {
 
     final featuredFuture = trackOptional(
       'featured',
-      loadFeatured().timeout(_catalogReadTimeout),
+      loadFeatured().timeout(catalogReadTimeout),
       const <FeaturedProduct>[],
     );
     final bannersFuture = trackOptional(
       'banners',
-      loadBanners().timeout(_catalogReadTimeout),
+      loadBanners().timeout(catalogReadTimeout),
       const <BannerModel>[],
     );
     final bundlesFuture = trackOptional(
       'bundles',
-      loadBundles().timeout(_catalogReadTimeout),
+      loadBundles().timeout(catalogReadTimeout),
       const <BundleModel>[],
     );
     unawaited(loadPersonalBundles(forceRefresh: forceRefresh));
     final remindersFuture = guard<List<CustomerEventRequest>>(
       'event_reminders',
       () {
-        final loader = _eventRemindersLoader;
+      final loader = eventRemindersLoader;
         if (loader != null) return loader();
         if (!SupabaseService.isSignedIn) {
           return Future.value(const <CustomerEventRequest>[]);
@@ -535,23 +533,26 @@ class HomeCubit extends Cubit<HomeState> {
               _repository,
               missingIds,
               branchId: branchId,
-            ).timeout(_catalogReadTimeout);
+            ).timeout(catalogReadTimeout);
             productsById.addAll({
               for (final product in missing) product.id: product,
             });
           } catch (error, stackTrace) {
-            if (!failures.contains('bundle_products'))
+            if (!failures.contains('bundle_products')) {
               failures.add('bundle_products');
+            }
             addError(error, stackTrace);
           }
         }
         if (isClosed || generation != _loadGeneration) return;
+        final bundleProducts = <String, ProductModel>{};
+        for (final id in componentIds) {
+          final product = productsById[id];
+          if (product != null) bundleProducts[id] = product;
+        }
         emit(
           state.copyWith(
-            bundleProducts: {
-              for (final id in componentIds)
-                if (productsById[id] case final product?) id: product,
-            },
+            bundleProducts: bundleProducts,
           ),
         );
         publishCacheSnapshot();

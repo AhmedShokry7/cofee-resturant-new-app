@@ -51,6 +51,7 @@ class CheckoutState {
     this.availableCoupons = const [],
     this.couponError,
     this.couponRejection,
+    this.isApplyingCoupon = false,
     this.isLoading = true,
     this.isPlacingOrder = false,
     this.demoModeAuthorized = false,
@@ -101,6 +102,9 @@ class CheckoutState {
   /// applied to, so the refusal itself is kept rather than the words: the
   /// sentence is read from the current language every time the field is shown.
   final CouponRejectedException? couponRejection;
+
+  /// True while the current cart is being synchronized and validated.
+  final bool isApplyingCoupon;
 
   /// [couponError] as the sentence the customer reads, in their current language.
   String? get couponErrorCopy => couponRejection?.message ?? couponError?.copy;
@@ -210,6 +214,7 @@ class CheckoutState {
     List<CouponModel>? availableCoupons,
     AppCopy? couponError,
     CouponRejectedException? couponRejection,
+    bool? isApplyingCoupon,
     bool clearCoupon = false,
     bool clearCouponError = false,
     bool? isLoading,
@@ -260,6 +265,7 @@ class CheckoutState {
       couponRejection: clearCouponError
           ? null
           : (couponRejection ?? this.couponRejection),
+      isApplyingCoupon: isApplyingCoupon ?? this.isApplyingCoupon,
       isLoading: isLoading ?? this.isLoading,
       isPlacingOrder: isPlacingOrder ?? this.isPlacingOrder,
       demoModeAuthorized: demoModeAuthorized ?? this.demoModeAuthorized,

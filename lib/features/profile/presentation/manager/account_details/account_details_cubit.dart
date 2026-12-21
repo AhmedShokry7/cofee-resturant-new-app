@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:new_coffee/core/config/app_config.dart';
 import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/features/auth/data/model/auth_user.dart';
@@ -87,6 +88,25 @@ class AccountDetailsCubit extends Cubit<AccountDetailsState> {
     try {
       final currentPhone = AuthFormRules.e164Of(state.phone);
       if (e164Phone != currentPhone) {
+        if (!AppConfig.phoneOtpEnabled) {
+          // The name is still useful on its own. Save it, keep the old phone,
+          // and tell the customer exactly which part could not be changed.
+          final updated = await _repository.updateProfile(fullName: fullName);
+          if (isClosed) return false;
+          final draft = _draftOf(updated);
+          emit(
+            state.copyWith(
+              isSaving: false,
+              firstName: draft.firstName,
+              lastName: draft.lastName,
+              phone: draft.phone,
+              email: draft.email,
+              clearEmail: draft.email == null,
+              error: AppCopy.profilePhoneChangeUnavailable,
+            ),
+          );
+          return false;
+        }
         // Save the name independently. A phone number only belongs to this
         // account after Supabase verifies it, so never write it to profiles
         // from this form.
@@ -106,9 +126,7 @@ class AccountDetailsCubit extends Cubit<AccountDetailsState> {
         );
         return false;
       }
-      final updated = await _repository.updateProfile(
-        fullName: fullName,
-      );
+      final updated = await _repository.updateProfile(fullName: fullName);
       if (isClosed) return false;
       final draft = _draftOf(updated);
       emit(
@@ -126,7 +144,8 @@ class AccountDetailsCubit extends Cubit<AccountDetailsState> {
     } catch (error, stackTrace) {
       if (isClosed) return false;
       final failure = error.toString().toLowerCase();
-      final copy = failure.contains('uq_profiles_verified_phone') ||
+      final copy =
+          failure.contains('uq_profiles_verified_phone') ||
               failure.contains('phone already') ||
               failure.contains('phone_exists') ||
               failure.contains('already registered') ||
@@ -180,7 +199,8 @@ class AccountDetailsCubit extends Cubit<AccountDetailsState> {
   ///
   /// Everything after the first word is the family name, because the account
   /// stores one string and the form has two fields; joining them again on save
-  /// returns exactly what was read.
+  /// returns exactly what was read. Prefer the verified Auth phone, then show
+  /// the separately stored contact phone when no verified phone exists.
   static ({String firstName, String lastName, String phone, String? email})
   _draftOf(AuthUser? user) {
     final parts = (user?.name ?? '')
@@ -191,7 +211,7 @@ class AccountDetailsCubit extends Cubit<AccountDetailsState> {
     return (
       firstName: parts.isEmpty ? '' : parts.first,
       lastName: parts.length < 2 ? '' : parts.sublist(1).join(' '),
-      phone: user?.phone ?? '',
+      phone: user?.phone ?? user?.contactPhone ?? '',
       email: user?.email,
     );
   }

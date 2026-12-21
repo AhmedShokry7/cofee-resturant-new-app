@@ -37,6 +37,16 @@ Admin route `appearance` previously had neither a primary permission nor explici
 ## Customer permission timing and disclosure — local fix
 
 Read-only review found both Welcome and Auth triggered location and notification OS prompts before customer intent, and the location picker attempted permission during cached-position lookup even though its comment said that lookup was silent. Those eager calls are removed. Location permission is requested from the explicit current-location action; push permission remains inside the customer-controlled settings toggle. The iOS usage descriptions now cover the observed location purposes and are localized in Arabic and English. Contextual-consent and location/address focused suites passed. Actual iOS device prompt behavior remains unverified. No permission grants or device settings were modified by tests.
+## 2026-12-21 isolated privilege-contract rerun
+
+Applied the existing `20261213110000_secure_public_bundle_view.sql` and
+`20261213120000_revoke_exposed_customer_rpc_execute.sql` only to the isolated
+loopback PostgreSQL 17.12 clone. `public_bundle_view_security_test.sql` and
+`customer_rpc_execute_privileges_test.sql` both passed. These tests confirm
+local ACL/view state after the fixes; the hosted project remains unchanged and
+the previously observed live findings remain open until a separately gated
+release.
+
 ## AI assistant RPC overload resolution — fixed locally
 
 Migration 230 retains both legacy and customer-aware overloads with defaults. The customer AI Edge Function had sent only shared-memory common parameters, making PostgREST overload selection ambiguous and causing memory recall/write to degrade silently. Edge calls now include the discriminator arguments (`p_customer: null`; and `p_scope: 'shared'` for writes), preserving shared-only semantics and selecting the 3-/7-argument signatures. The SQL ACL migration itself is unchanged. A Deno regression test intercepts the actual local Supabase RPC request and asserts recall sends the explicit customer discriminator. `deno check` passed for handler and test; AI-assistant suite passed 78/78. No hosted call or deployment occurred. The write discriminator is source-reviewed; the test does not drive the default write adapter end to end.

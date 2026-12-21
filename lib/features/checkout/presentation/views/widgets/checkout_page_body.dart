@@ -261,6 +261,7 @@ class _CouponSectionState extends State<_CouponSection> {
   Future<void> _apply() async {
     FocusScope.of(context).unfocus();
     final checkout = context.read<CheckoutCubit>();
+    if (checkout.state.isApplyingCoupon) return;
     final cart = context.read<CartCubit>();
     final applied = await checkout.applyCoupon(
       _promoController.text,
@@ -269,7 +270,10 @@ class _CouponSectionState extends State<_CouponSection> {
     if (!mounted) return;
     final message = applied
         ? S.couponApplied
-        : checkout.state.couponErrorCopy ?? S.invalidCouponCode;
+        : checkout.state.couponErrorCopy ??
+              (_promoController.text.trim().isEmpty
+                  ? S.invalidCouponCode
+                  : S.couponCheckFailed);
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
     if (applied) _promoController.clear();
@@ -283,6 +287,7 @@ class _CouponSectionState extends State<_CouponSection> {
           return PromoCodeField(
             controller: _promoController,
             onApply: _apply,
+            isApplying: state.isApplyingCoupon,
             error: state.couponErrorCopy,
             onClear: () => context.read<CheckoutCubit>().removeCoupon(),
           );

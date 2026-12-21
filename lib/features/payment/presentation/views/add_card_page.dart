@@ -138,7 +138,7 @@ class _AddCardPageState extends State<AddCardPage> {
       );
       return;
     }
-    navigator.pop();
+    navigator.pop(true);
     message.showSnackBar(
       SnackBar(
         content: DesignText(S.cardAdded, page: 'add_card', label: 'cardAdded'),

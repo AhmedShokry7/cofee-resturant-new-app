@@ -138,6 +138,38 @@ class AuthCubit extends Cubit<AuthState> {
     emit(const AuthSignedOut());
   }
 
+  /// Clears the local session after the server has already deleted the user.
+  /// A local sign-out avoids depending on a refresh token the deletion worker
+  /// has intentionally revoked.
+  Future<void> signOutAfterAccountDeletion() async {
+    if (state is AuthLoading) return;
+    emit(const AuthLoading());
+    try {
+      if (_repository is AccountDeletionSessionCleaner) {
+        await (_repository as AccountDeletionSessionCleaner)
+            .signOutAfterAccountDeletion();
+      } else {
+        await _repository.signOut();
+      }
+    } catch (error) {
+      AuthDiagnostics.recordFailure(
+        operation: 'account_deletion_local_sign_out',
+        error: error,
+      );
+      if (isClosed) return;
+      emit(const AuthFailure(AppCopy.logoutFailed));
+      return;
+    }
+    final cleared = SupabaseService.isPreviewMode
+        ? true
+        : await session.markSignedOutConfirmed();
+    if (!cleared) {
+      debugPrint('[Auth] signed-out marker could not be persisted.');
+    }
+    if (isClosed) return;
+    emit(const AuthSignedOut());
+  }
+
   Future<void> _authenticate(
     Future<AuthUser> Function() action, {
     bool Function() verificationPending = _nobodyIsPendingVerification,

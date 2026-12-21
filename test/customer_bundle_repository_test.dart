@@ -50,11 +50,13 @@ void main() {
             },
           }, request);
         }
-        if (request.url.path.endsWith('/rest/v1/rpc/save_my_customer_bundle')) {
+        if (request.url.path.endsWith(
+          '/rest/v1/rpc/save_my_customer_bundle_localized',
+        )) {
           final payload = jsonDecode(request.body) as Map<String, dynamic>;
           mutations.add(payload);
-          name = payload['p_name'] as String;
-          description = payload['p_description'] as String? ?? '';
+          name = payload['p_legacy_name'] as String;
+          description = payload['p_legacy_description'] as String? ?? '';
           isFavorite = payload['p_is_favorite'] as bool? ?? isFavorite;
           isActive = payload['p_is_active'] as bool? ?? isActive;
           if (payload['p_replace_items'] == true) {
@@ -128,8 +130,8 @@ void main() {
     expect(created.id, bundleId);
     expect(mutations, hasLength(1));
     expect(mutations.single['p_bundle_id'], isNull);
-    expect(mutations.single['p_name'], 'Morning coffee');
-    expect(mutations.single['p_description'], 'Before work');
+    expect(mutations.single['p_legacy_name'], 'Morning coffee');
+    expect(mutations.single['p_legacy_description'], 'Before work');
     expect(mutations.single['p_is_favorite'], isTrue);
     expect(mutations.single['p_replace_items'], isTrue);
     expect(mutations.single['p_items'], [

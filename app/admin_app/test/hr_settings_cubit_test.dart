@@ -11,6 +11,29 @@ class _SettingsRepository implements HrSettingsRepository {
   };
   double? savedLateRate;
   int? savedGrace;
+  var approvedPolicyId = '';
+  DateTime? prorationStart;
+
+  @override
+  Future<HrPayrollProrationHistory> loadProrationPolicies() async =>
+      const HrPayrollProrationHistory(requestedBy: 'manager-2', policies: []);
+
+  @override
+  Future<void> saveProrationDraft({
+    String? policyId,
+    required DateTime effectiveFrom,
+    DateTime? effectiveTo,
+    required String method,
+    required String sourceReference,
+    String? note,
+  }) async {
+    prorationStart = effectiveFrom;
+  }
+
+  @override
+  Future<void> approveProrationPolicy(String policyId) async {
+    approvedPolicyId = policyId;
+  }
 
   @override
   Future<Map<String, dynamic>> load() async => values;
@@ -48,6 +71,7 @@ void main() {
       expect(cubit.state.status, HrSettingsStatus.ready);
       expect(cubit.state.values['business_time_zone'], 'Asia/Riyadh');
       expect(cubit.state.values['late_minute_rate'], isNull);
+      expect(cubit.state.prorationRequestedBy, 'manager-2');
       await cubit.close();
     },
   );
@@ -68,6 +92,30 @@ void main() {
       expect(repository.savedGrace, 10);
       expect(repository.savedLateRate, isNull);
       expect(cubit.state.values['late_minute_rate'], isNull);
+      await cubit.close();
+    },
+  );
+
+  test(
+    'saves and approves versioned proration policies through repository',
+    () async {
+      final repository = _SettingsRepository();
+      final cubit = HrSettingsCubit(repository: repository);
+      await cubit.load();
+      final starts = DateTime(2027, 1);
+
+      expect(
+        await cubit.saveProrationDraft(
+          effectiveFrom: starts,
+          method: 'calendar_days',
+          sourceReference: 'HR-POL-2027-01',
+        ),
+        isTrue,
+      );
+      expect(repository.prorationStart, starts);
+      expect(await cubit.approveProrationPolicy('policy-1'), isTrue);
+      expect(repository.approvedPolicyId, 'policy-1');
+      expect(cubit.state.policySaving, isFalse);
       await cubit.close();
     },
   );

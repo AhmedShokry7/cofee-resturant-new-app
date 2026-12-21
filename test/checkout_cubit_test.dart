@@ -1322,7 +1322,7 @@ void main() {
   });
 
   test(
-    'a slower earlier validation never overwrites the newer answer',
+    'a second validation is ignored while one request is in flight',
     () async {
       final orders = _FakeOrders(result: _placed());
       final coupons = _DeferredCoupons();
@@ -1334,23 +1334,18 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(coupons.pending, hasLength(1));
 
-      // A second request starts while the first is still waiting on the server.
+      // Keep one validation in flight so a rapid second tap cannot replace it.
       final second = cubit.applyCoupon('SECOND', items: items);
-      await Future<void>.delayed(Duration.zero);
-      expect(coupons.pending, hasLength(2));
+      expect(await second, isFalse);
+      expect(coupons.pending, hasLength(1));
 
-      // The newer request answers first; the older one lands late.
-      coupons.pending[1].complete(
-        _validated('SECOND', discount: 5, subtotal: 25),
-      );
-      await second;
-      coupons.pending[0].complete(
+      coupons.pending.single.complete(
         _validated('FIRST', discount: 9, subtotal: 25),
       );
-      await first;
+      expect(await first, isTrue);
 
-      expect(cubit.state.appliedCoupon!.coupon.code, 'SECOND');
-      expect(cubit.summary(25).discount, 5);
+      expect(cubit.state.appliedCoupon!.coupon.code, 'FIRST');
+      expect(cubit.summary(25).discount, 9);
 
       await cubit.close();
     },

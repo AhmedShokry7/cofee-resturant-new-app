@@ -60,7 +60,8 @@ class SupabaseAuthRepository
         SignupPhoneRepository,
         PhoneIdentityRepository,
         ProgressiveProfileRepository,
-        IdentityLinkingRepository {
+        IdentityLinkingRepository,
+        AccountDeletionSessionCleaner {
   /// [recoverySessionWait] is how long the reset screen waits for the emailed
   /// link; it is a parameter only so a test can prove the wait runs out
   /// without spending twenty seconds doing it.
@@ -590,7 +591,13 @@ class SupabaseAuthRepository
   }
 
   @override
-  Future<void> signOut() async {
+  Future<void> signOut() => _signOut(scope: SignOutScope.local);
+
+  @override
+  Future<void> signOutAfterAccountDeletion() =>
+      _signOut(scope: SignOutScope.local);
+
+  Future<void> _signOut({required SignOutScope scope}) async {
     // Returning quietly used to let the settings screen navigate to the auth page
     // as if the session had ended, while the client still held a live one and
     // the customer was never actually signed out. Failing loudly keeps them
@@ -619,7 +626,7 @@ class SupabaseAuthRepository
         );
       }
     }
-    await _client.auth.signOut();
+    await _client.auth.signOut(scope: scope);
     // A Google account that was used in this process stays remembered by
     // Credential Manager after the Supabase session is gone, so the next person
     // to hold the phone is offered the previous customer's account. On Android

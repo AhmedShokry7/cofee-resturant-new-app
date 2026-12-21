@@ -131,7 +131,9 @@ class SupabaseProductRepository
       'description_en, base_price, compare_at_price, image_url, is_featured, '
       'discount_percentage, discount_starts_at, discount_ends_at, '
       'prep_minutes, calories, category_slug, category_name_ar, category_name_en, '
-      'related_product_ids, allergens, is_active, archived_at';
+      // `public.products` intentionally omits `archived_at`; the underlying
+      // catalog RLS policy already filters archived products for customers.
+      'related_product_ids, allergens, is_active';
 
   static const _productImageColumns =
       'id, product_id, image_url, alt_ar, alt_en, is_primary, sort_order, fit, alignment';
@@ -390,7 +392,6 @@ class SupabaseProductRepository
               .from('products')
               .select(_productColumns)
               .eq('is_active', true)
-              .isFilter('archived_at', null)
               .range(offset, offset + limit - 1)
               .order('sort_order', ascending: true)
         : _client
@@ -398,7 +399,6 @@ class SupabaseProductRepository
               .select(_productColumns)
               .eq('category_id', categoryId)
               .eq('is_active', true)
-              .isFilter('archived_at', null)
               .range(offset, offset + limit - 1)
               .order('sort_order', ascending: true));
     if (rows.isEmpty) return [];
@@ -494,7 +494,6 @@ class SupabaseProductRepository
         .select(_productColumns)
         .eq('id', id)
         .eq('is_active', true)
-        .isFilter('archived_at', null)
         .limit(1);
     final imagesFuture = _productImages(id);
     final pricesFuture = _branchPrices([id], branchId);

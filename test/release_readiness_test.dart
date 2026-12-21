@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_coffee/core/constant/app_constant.dart';
 import 'package:new_coffee/core/navigation/app_routes.dart';
 import 'package:new_coffee/core/services/session_repository.dart';
-import 'package:new_coffee/features/auth/presentation/views/auth_page.dart';
+import 'package:new_coffee/features/auth/presentation/views/phone_signup_entry_page.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/main/presentation/views/main_page.dart';
 import 'package:new_coffee/features/on_boarding/presentation/views/on_boarding_view.dart';
@@ -120,7 +120,7 @@ void main() {
       );
       expect(
         AppRoutes.initialRouteName(AppConstant.authRoute),
-        AuthPage.routeName,
+        PhoneSignupEntryPage.routeName,
       );
       expect(
         AppRoutes.initialRouteName(AppConstant.onBoardingRoute),
@@ -132,11 +132,11 @@ void main() {
       expect(AppRoutes.initialRouteName(null), WelcomePage.routeName);
       expect(
         AppRoutes.initialRouteName(null, onboardingDone: true),
-        AuthPage.routeName,
+        PhoneSignupEntryPage.routeName,
       );
       expect(
         AppRoutes.initialRouteName('garbage', onboardingDone: true),
-        AuthPage.routeName,
+        PhoneSignupEntryPage.routeName,
       );
     });
   });

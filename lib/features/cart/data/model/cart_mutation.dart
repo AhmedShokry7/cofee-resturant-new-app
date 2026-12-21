@@ -53,14 +53,16 @@ class CartMutation {
         undo.expectedRevision != null ||
         undo.requestLines != null ||
         changes.isEmpty ||
-        changes.length != undo.changes.length)
+        changes.length != undo.changes.length) {
       return false;
+    }
     final amounts = <String, int>{};
     for (final change in changes) {
       if (change.line.bundleId != bundleId ||
           change.quantityDelta <= 0 ||
-          amounts.containsKey(change.line.identity))
+          amounts.containsKey(change.line.identity)) {
         return false;
+      }
       amounts[change.line.identity] = change.quantityDelta;
     }
     return undo.changes.every(

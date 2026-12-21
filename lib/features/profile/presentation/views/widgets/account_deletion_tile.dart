@@ -16,10 +16,12 @@ class AccountDeletionTile extends StatefulWidget {
     super.key,
     this.repository = const AccountDeletionRepository(),
     this.identityRepository,
+    this.onDeleted,
   });
 
   final AccountDeletionRepository repository;
   final IdentityLinkingRepository? identityRepository;
+  final Future<void> Function()? onDeleted;
 
   @override
   State<AccountDeletionTile> createState() => _AccountDeletionTileState();
@@ -88,11 +90,11 @@ class _AccountDeletionTileState extends State<AccountDeletionTile>
       final code = await _requestReauthenticationCode();
       if (code == null || code.trim().isEmpty) return;
       await identity.verifyIdentityReauthentication(code: code.trim());
-      await widget.repository.requestDeletion();
-      await _load();
+      await widget.repository.deleteAccountImmediately();
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.deleteAccountRequested)));
+          .showSnackBar(SnackBar(content: Text(S.deleteAccountDeleted)));
+      await widget.onDeleted?.call();
     } catch (error) {
       if (!mounted) return;
       final errorText = error.toString().toLowerCase();
@@ -173,8 +175,7 @@ class _AccountDeletionTileState extends State<AccountDeletionTile>
       label: S.deleteAccountTitle,
       subtitle: _loading ? S.deleteAccountSubmitting : subtitle,
       opensPage: false,
-      onTap:
-          status == 'pending' || status == 'processing' || status == 'completed'
+      onTap: status == 'completed'
           ? () => ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(subtitle ?? S.deleteAccountPending)),
             )

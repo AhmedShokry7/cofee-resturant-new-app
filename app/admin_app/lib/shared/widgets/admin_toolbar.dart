@@ -193,6 +193,9 @@ class AdminToolbarSurface extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final foreground = _foreground(dark, active);
     return Container(
+      constraints: const BoxConstraints(
+        minHeight: AppDimensions.toolbarActionHeight,
+      ),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,

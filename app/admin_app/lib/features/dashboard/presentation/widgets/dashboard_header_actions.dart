@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/navigation/admin_navigator.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
-import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 
 /// زر العمل الأخضر في زاوية ترويسة اللوحة.
 ///
@@ -32,24 +31,4 @@ class DashboardAddProductButton extends StatelessWidget {
       onPressed: () => select('products'),
     );
   }
-}
-
-/// إعادة قراءة اللوحة — الزر المشترك [AdminRefreshAction] نفسه بمفتاح
-/// الاختبار القديم، فاللوحة لا تملك تنفيذًا خاصًا.
-class DashboardRefreshButton extends StatelessWidget {
-  const DashboardRefreshButton({
-    super.key,
-    required this.refreshing,
-    required this.onRefresh,
-  });
-
-  final bool refreshing;
-  final VoidCallback onRefresh;
-
-  @override
-  Widget build(BuildContext context) => AdminRefreshAction(
-    key: const Key('dashboard-refresh'),
-    busy: refreshing,
-    onRefresh: onRefresh,
-  );
 }

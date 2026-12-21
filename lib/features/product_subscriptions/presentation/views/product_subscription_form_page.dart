@@ -547,8 +547,9 @@ class _ProductSubscriptionFormPageState
                                                 )
                                                 .toList(),
                                         onChanged: (value) => setState(() {
-                                          if (value != null)
+                                          if (value != null) {
                                             _quantities[id] = value;
+                                          }
                                         }),
                                       ),
                                     ),

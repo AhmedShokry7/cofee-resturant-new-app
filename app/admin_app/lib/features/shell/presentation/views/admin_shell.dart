@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:admin_app/core/auth/admin_session.dart';
@@ -99,8 +100,8 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
 
   final TextEditingController _searchTextController = TextEditingController();
   final AdminSearchController _searchController = AdminSearchController();
-  late final AdminNavCubit _navCubit;
-  late final AdminAssistantCubit _assistantCubit;
+  late AdminNavCubit _navCubit;
+  late AdminAssistantCubit _assistantCubit;
 
   /// The destinations a visit built already, in the order they were opened.
   ///
@@ -121,7 +122,6 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    _navCubit = AdminNavCubit();
     final availableDestinations = _destinations;
     if (availableDestinations.isNotEmpty &&
         !availableDestinations.any(
@@ -129,9 +129,14 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         )) {
       _selectedId = availableDestinations.first.id;
     }
+    _startSessionServices();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  void _startSessionServices() {
+    _navCubit = AdminNavCubit();
     _assistantCubit = AdminAssistantCubit(session: widget.session);
     _assistantCubit.setPageContext(_selectedId);
-    WidgetsBinding.instance.addObserver(this);
     _navCubit.start(
       watchOrders: widget.session.hasPermission('orders.read'),
       watchKitchen: widget.session.hasPermission('kitchen.read'),
@@ -141,6 +146,32 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           widget.session.hasPermission('tables.manage') ||
           widget.session.isOwner,
     );
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session == widget.session) return;
+
+    unawaited(_navCubit.close());
+    unawaited(_assistantCubit.close());
+    _searchController.bind(null);
+    _searchController.clear();
+    _searchTextController.clear();
+    _visitedIds.clear();
+    _pageCache.clear();
+    _assistantOpen = false;
+    _assistantExpanded = false;
+
+    final availableDestinations = _destinations;
+    _selectedId = 'dashboard';
+    if (availableDestinations.isNotEmpty &&
+        !availableDestinations.any(
+          (destination) => destination.id == _selectedId,
+        )) {
+      _selectedId = availableDestinations.first.id;
+    }
+    _startSessionServices();
   }
 
   @override
@@ -205,10 +236,6 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         // widget makes it rebind the search of the shell inside
         // `didUpdateWidget` — no remount, no refetch.
         _pageCache.remove(id);
-        if (id != 'dashboard') {
-          _assistantOpen = false;
-          _assistantExpanded = false;
-        }
       }
       // The page that is leaving receives the empty query while it is still
       // bound, so its own filter state matches the cleared app bar.
@@ -660,7 +687,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       fit: StackFit.expand,
       children: [
         layout,
-        if (_assistantOpen && _selectedId == 'dashboard')
+        if (_assistantOpen)
           PositionedDirectional(
             start: _assistantExpanded ? 16 : null,
             end: 16,
@@ -684,7 +711,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
               ),
             ),
           ),
-        if (_selectedId == 'dashboard')
+        if (_destinations.isNotEmpty)
           PositionedDirectional(
             end: 20,
             bottom: 20,

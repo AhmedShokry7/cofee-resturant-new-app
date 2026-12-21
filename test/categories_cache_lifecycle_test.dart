@@ -128,7 +128,7 @@ void main() {
     );
 
     test(
-      'categories use creation time order, independent of labels and UUID',
+      'categories use descending creation time, independent of labels and UUID',
       () async {
         final cache = await _realCache(DateTime.now);
         final repo = _Catalog()
@@ -139,7 +139,7 @@ void main() {
         final cubit = CategoriesCubit(repository: repo, persistentCache: cache);
         addTearDown(cubit.close);
         await cubit.load();
-        expect(cubit.state.categories.map((c) => c.label), ['First', 'Second']);
+        expect(cubit.state.categories.map((c) => c.label), ['Second', 'First']);
       },
     );
 
@@ -230,7 +230,7 @@ void main() {
       final scopeEn = '${AppLocale.instance.language.code}|base';
       final other = scopeEn == 'en|base' ? 'ar|base' : 'en|base';
       final hit = await cache.read<CategoriesSnapshot>(
-        name: 'categories_created_at_v2',
+        name: 'categories_upload_order_v3',
         scope: other,
         decode: CategoriesSnapshot.fromJson,
       );
@@ -255,7 +255,7 @@ void main() {
       await inFlight;
 
       final hit = await cache.read<CategoriesSnapshot>(
-        name: 'categories_created_at_v2',
+        name: 'categories_upload_order_v3',
         scope: '${AppLocale.instance.language.code}|base',
         decode: CategoriesSnapshot.fromJson,
       );
@@ -273,7 +273,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       final hit = await cache.read<CategoriesSnapshot>(
-        name: 'categories_created_at_v2',
+        name: 'categories_upload_order_v3',
         scope: '${AppLocale.instance.language.code}|base',
         decode: CategoriesSnapshot.fromJson,
       );

@@ -56,7 +56,7 @@ void main() {
     await tester.pumpWidget(_screen(number: '5555'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byKey(const ValueKey(CardBrand.mastercard)), findsOneWidget);
-    expect(find.text('4'), findsNothing);
+    expect(find.text('•••• •••• •••• ••••'), findsOneWidget);
   });
 
   testWidgets('mada prefix switches to official mada logo without validation', (

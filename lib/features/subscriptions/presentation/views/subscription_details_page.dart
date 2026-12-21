@@ -25,9 +25,14 @@ import 'package:new_coffee/shared/widgets/app_back_button.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_preorder_repository.dart';
 
 class SubscriptionDetailsPage extends StatelessWidget {
-  const SubscriptionDetailsPage({super.key, this.initialSubscriptionId});
+  const SubscriptionDetailsPage({
+    super.key,
+    this.initialSubscriptionId,
+    this.preorderRepository = const SubscriptionPreorderRepository(),
+  });
 
   final String? initialSubscriptionId;
+  final SubscriptionPreorderRepository preorderRepository;
 
   static const routeName = '/subscription-details';
 
@@ -57,6 +62,7 @@ class SubscriptionDetailsPage extends StatelessWidget {
               context.read<SubscriptionCubit>().setBranch(state.selected?.id),
           child: _SubscriptionDetailsView(
             initiallyShowingDetails: initialSubscriptionId != null,
+            preorderRepository: preorderRepository,
           ),
         ),
       ),
@@ -65,9 +71,13 @@ class SubscriptionDetailsPage extends StatelessWidget {
 }
 
 class _SubscriptionDetailsView extends StatefulWidget {
-  const _SubscriptionDetailsView({required this.initiallyShowingDetails});
+  const _SubscriptionDetailsView({
+    required this.initiallyShowingDetails,
+    required this.preorderRepository,
+  });
 
   final bool initiallyShowingDetails;
+  final SubscriptionPreorderRepository preorderRepository;
 
   @override
   State<_SubscriptionDetailsView> createState() =>
@@ -76,16 +86,17 @@ class _SubscriptionDetailsView extends StatefulWidget {
 
 class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView> {
   late bool _showDetails = widget.initiallyShowingDetails;
-  final _preorderRepository = const SubscriptionPreorderRepository();
   String? _eligibleBranchesForSubscriptionId;
   Future<List<Branch>>? _eligibleBranches;
 
   Future<List<Branch>> _loadEligibleBranches(String subscriptionId) {
     if (_eligibleBranchesForSubscriptionId != subscriptionId) {
       _eligibleBranchesForSubscriptionId = subscriptionId;
-      _eligibleBranches = _preorderRepository.eligibleBranches(subscriptionId);
+      _eligibleBranches = widget.preorderRepository.eligibleBranches(
+        subscriptionId,
+      );
     }
-    return _eligibleBranches ??= _preorderRepository.eligibleBranches(
+    return _eligibleBranches ??= widget.preorderRepository.eligibleBranches(
       subscriptionId,
     );
   }

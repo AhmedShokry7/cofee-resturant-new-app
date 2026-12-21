@@ -123,7 +123,8 @@ void main() {
             } on Object catch (error) {
               final message = error.toString();
               if (message.contains('Pixel test failed') ||
-                  message.contains('Golden')) {
+                  message.contains('Golden') ||
+                  message.contains('non-existent file')) {
                 errors.add('${language.code}/${viewport.id} golden: $message');
               } else {
                 rethrow;

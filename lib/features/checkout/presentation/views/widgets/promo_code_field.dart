@@ -23,6 +23,7 @@ class PromoCodeField extends StatefulWidget {
     required this.onApply,
     this.onClear,
     this.error,
+    this.isApplying = false,
   });
 
   final TextEditingController controller;
@@ -40,6 +41,9 @@ class PromoCodeField extends StatefulWidget {
   /// to dismiss before they can read it twice is not a reason. It persists
   /// until the next attempt so it survives a rebuild.
   final String? error;
+
+  /// Prevents duplicate requests and explains that validation is in progress.
+  final bool isApplying;
 
   @override
   State<PromoCodeField> createState() => _PromoCodeFieldState();
@@ -83,8 +87,11 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
                   spellCheckConfiguration:
                       const SpellCheckConfiguration.disabled(),
                   controller: widget.controller,
+                  enabled: !widget.isApplying,
                   textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => widget.onApply(),
+                  onSubmitted: (_) {
+                    if (!widget.isApplying) widget.onApply();
+                  },
                   style: AppFonts.regular14(context)
                       .copyWith(color: AppColor.inputTextColor),
                   decoration: InputDecoration(
@@ -95,7 +102,8 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
                       horizontal: AppSpacing.lg,
                       vertical: AppSpacing.sm,
                     ),
-                    suffixIcon: widget.controller.text.isEmpty
+                    suffixIcon:
+                        widget.controller.text.isEmpty || widget.isApplying
                         ? null
                         : CustomIconButton(
                             onPressed: _clear,
@@ -134,7 +142,7 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
             SizedBox(
               height: AppSizes.px48,
               child: GestureDetector(
-                onTap: widget.onApply,
+                onTap: widget.isApplying ? null : widget.onApply,
                 child: Container(
                   padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),
                   alignment: Alignment.center,
@@ -142,11 +150,31 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
                     color: AppColor.primaryColor,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
-                  child: Text(
-                    S.apply,
-                    style: AppFonts.medium14(context)
-                        .copyWith(color: AppColor.whiteColor),
-                  ),
+                  child: widget.isApplying
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: AppSizes.px16,
+                              height: AppSizes.px16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColor.whiteColor,
+                              ),
+                            ),
+                            SizedBox(width: AppSpacing.xs),
+                            Text(
+                              S.checkingCoupon,
+                              style: AppFonts.medium14(context)
+                                  .copyWith(color: AppColor.whiteColor),
+                            ),
+                          ],
+                        )
+                      : Text(
+                          S.apply,
+                          style: AppFonts.medium14(context)
+                              .copyWith(color: AppColor.whiteColor),
+                        ),
                 ),
               ),
             ),

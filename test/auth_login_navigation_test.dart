@@ -10,9 +10,7 @@ import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
 import 'package:new_coffee/features/auth/presentation/views/sign_up_page.dart';
-import 'package:new_coffee/features/auth/presentation/views/phone_auth_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/auth_social_login.dart';
-import 'package:new_coffee/features/auth/presentation/views/widgets/phone_auth_page_body.dart';
 import 'package:new_coffee/features/auth/presentation/views/widgets/login_page_body.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 
@@ -65,8 +63,6 @@ void main() {
               _received = ModalRoute.of(context)?.settings.arguments;
               return const Scaffold(body: Center(child: Text('sign up here')));
             },
-            PhoneAuthPage.routeName: (context) =>
-                const Scaffold(body: PhoneAuthPageBody(enabled: false)),
           },
           home: Builder(
             builder: (context) {
@@ -136,21 +132,18 @@ void main() {
   });
 
   group('the sign-in choices', () {
-    testWidgets('Google, Apple, and phone authentication remain visible', (
+    testWidgets('Google and Apple remain visible while disabled phone auth is hidden', (
       tester,
     ) async {
       await pumpLogin(tester);
 
       expect(
         semanticsLabels(tester),
-        containsAll(<String>[
-          S.continueWithGoogle,
-          S.continueWithApple,
-          S.continueWithPhone,
-        ]),
+        containsAll(<String>[S.continueWithGoogle, S.continueWithApple]),
       );
       expect(semanticsLabels(tester), isNot(contains(S.continueWithFacebook)));
-      expect(find.text(S.authPhoneOtpUnavailable), findsOneWidget);
+      expect(semanticsLabels(tester), isNot(contains(S.continueWithPhone)));
+      expect(find.text(S.authPhoneOtpUnavailable), findsNothing);
 
       final google = tester.getRect(find.text(S.continueWithGoogle));
       final apple = tester.getRect(find.text(S.continueWithApple));
@@ -197,15 +190,13 @@ void main() {
       );
     });
 
-    testWidgets('phone sign-in opens its provider-unavailable state', (
+    testWidgets('phone sign-in is not advertised while SMS is unavailable', (
       tester,
     ) async {
       await pumpLogin(tester);
 
-      await tester.tap(find.text(S.continueWithPhone));
-      await tester.pumpAndSettle();
-
-      expect(find.text(S.authPhoneOtpUnavailable), findsOneWidget);
+      expect(find.text(S.continueWithPhone), findsNothing);
+      expect(find.text(S.authPhoneOtpUnavailable), findsNothing);
     });
   });
 }

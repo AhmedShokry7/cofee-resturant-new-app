@@ -56,6 +56,11 @@ List<AdminDestination> get hrDestinations => <AdminDestination>[
     label: S.hrSelfService,
     icon: AppIcons.userCheck01,
     searchHint: S.hrSelfAttendance,
+    anyPermissions: <String>[
+      'hr.attendance.read',
+      'hr.attendance.manage',
+      'hr.employee.read',
+    ],
     section: S.sectionHr,
     tables: <String>['hr.attendance_sessions'],
   ),

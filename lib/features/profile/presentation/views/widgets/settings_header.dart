@@ -20,16 +20,20 @@ class SettingsHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: AppLayout.pageBody,
+      padding: EdgeInsets.only(bottom: AppSpacing.lg),
       child: Column(
         children: [
           _ProfilePhotoButton(),
-          SizedBox(height: AppSpacing.md),
+          SizedBox(height: AppSpacing.sm),
           BlocBuilder<CurrentUserCubit, CurrentUserState>(
             builder: (context, state) {
               final name = state.name;
               if (name.isEmpty) return const SizedBox.shrink();
-              return Text(name, style: AppFonts.semiBold24(context));
+              return Text(
+                name,
+                textAlign: TextAlign.center,
+                style: AppFonts.semiBold20(context),
+              );
             },
           ),
         ],
@@ -60,26 +64,26 @@ class _ProfilePhotoButton extends StatelessWidget {
               customBorder: const CircleBorder(),
               child: Stack(
                 children: [
-                  ProfileAvatar(state: state, radius: AppSizes.px52),
+                  ProfileAvatar(state: state, radius: AppSizes.px46),
                   // Reading direction, not the right edge: in Arabic the badge
                   // sits where the eye leaves the circle.
                   PositionedDirectional(
                     bottom: AppSizes.px2,
                     end: AppSizes.px2,
                     child: Container(
-                      height: AppSizes.px36,
-                      width: AppSizes.px36,
+                      height: AppSizes.px28,
+                      width: AppSizes.px28,
                       decoration: BoxDecoration(
                         color: AppColor.primaryColor,
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: AppColor.whiteColor,
-                          width: AppSizes.px3,
+                          width: AppSizes.px2,
                         ),
                       ),
                       child: AppIcon(
                         AppIcons.camera,
-                        size: AppSizes.px18,
+                        size: AppIconSize.sm,
                         color: AppColor.whiteColor,
                       ),
                     ),

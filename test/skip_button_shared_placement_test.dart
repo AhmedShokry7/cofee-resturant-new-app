@@ -11,7 +11,6 @@ import 'package:new_coffee/features/auth/presentation/views/widgets/login_page_b
 import 'package:new_coffee/features/auth/presentation/views/widgets/sign_up_page_body.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/on_boarding/presentation/views/on_boarding_view.dart';
-import 'package:new_coffee/shared/widgets/skip_btn.dart';
 
 import 'support/fake_design_repository.dart';
 import 'support/pump_harness.dart';
@@ -27,12 +26,10 @@ class _UnusedAuthRepository implements AuthRepository {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  /// The box the customer actually hits: the `SkipBtn` element is the alignment
-  /// it lives in, which fills the whole screen.
-  Finder skipButton() => find.descendant(
-    of: find.byType(SkipBtn),
-    matching: find.byType(TextButton),
-  );
+  /// The material button is the hit target; the text stays inset inside it.
+  Finder skipButton() => find
+      .ancestor(of: find.text(S.skip), matching: find.byType(TextButton))
+      .first;
 
   Future<Rect> skipRectOn(WidgetTester tester, Widget screen) async {
     tester.view.physicalSize = phoneViewport;
@@ -110,9 +107,9 @@ void main() {
         await skipRectOn(tester, authScreen(body));
 
         expect(
-          find.descendant(
-            of: find.byType(SingleChildScrollView),
-            matching: find.byType(SkipBtn),
+          find.ancestor(
+            of: find.text(S.skip),
+            matching: find.byType(SingleChildScrollView),
           ),
           findsNothing,
           reason:
@@ -131,7 +128,7 @@ void main() {
         final label = tester.widget<Text>(find.text(S.skip));
         expect(label.style?.decoration, isNot(TextDecoration.underline));
         final rule = find.descendant(
-          of: find.byType(SkipBtn),
+          of: skipButton(),
           matching: find.byType(Container),
         );
         expect(rule, findsOneWidget);

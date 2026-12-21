@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/constant/app_images.dart';
 import 'package:new_coffee/features/design/data/model/native_section.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
@@ -74,8 +75,11 @@ void main() {
         design: PublishedDesign.none,
       );
 
-      expect(find.byType(DbImage), findsNothing);
-      expect(find.byType(Image), findsOneWidget);
+      final dbImage = tester.widget<DbImage>(find.byType(DbImage));
+      expect(dbImage.image, isEmpty);
+      expect(dbImage.fallbackBuilder, isNotNull);
+      final fallback = tester.widget<Image>(find.byType(Image));
+      expect(fallback.image, const AssetImage(AppImages.welcomeImage));
     });
 
     testWidgets('a hidden hero node takes the photo off the screen', (

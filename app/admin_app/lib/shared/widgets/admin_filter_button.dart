@@ -99,7 +99,10 @@ class AdminFilterButton<T> extends StatelessWidget {
         _entry(context, option, optionLabel(option), option == filter),
     ],
     child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+      constraints: const BoxConstraints(
+        minHeight: AppDimensions.toolbarActionHeight,
+        minWidth: 48,
+      ),
       child: AdminToolbarSurface(
         label: buttonLabel ?? S.filterAction,
         icon: buttonIcon,

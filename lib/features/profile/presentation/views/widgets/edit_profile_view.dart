@@ -3,8 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
-import 'package:new_coffee/features/auth/presentation/views/otp_page.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
+import 'package:new_coffee/features/auth/presentation/manager/auth/auth_cubit.dart';
+import 'package:new_coffee/features/auth/presentation/views/auth_page.dart';
+import 'package:new_coffee/features/auth/presentation/views/otp_page.dart';
 import 'package:new_coffee/features/profile/presentation/manager/account_details/account_details_cubit.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/change_password_dialog.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/edit_profile_form.dart';
@@ -145,6 +147,26 @@ class _EditProfileViewState extends State<EditProfileView> {
               isChangingPassword: state.isChangingPassword,
               onSave: _save,
               onChangePassword: _changePassword,
+              onAccountDeleted: () async {
+                final authCubit = context.read<AuthCubit>();
+                final navigator = Navigator.of(context);
+                final messenger = ScaffoldMessenger.of(context);
+                await authCubit.signOutAfterAccountDeletion();
+                if (!mounted || !navigator.mounted) return;
+                if (authCubit.state is AuthSignedOut) {
+                  navigator.pushNamedAndRemoveUntil(
+                    AuthPage.routeName,
+                    (route) => false,
+                  );
+                } else if (authCubit.state is AuthFailure) {
+                  final failure = authCubit.state as AuthFailure;
+                  if (messenger.mounted) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(failure.message)),
+                    );
+                  }
+                }
+              },
             );
           },
         ),

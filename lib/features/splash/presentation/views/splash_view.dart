@@ -16,12 +16,17 @@ import 'package:new_coffee/shared/widgets/design_page_sections.dart';
 /// شاشة الافتتاحية: تعرض إعداداتها المنشورة ثم تسلّم للمسار الذي اختاره
 /// التطبيق كما هو. غياب إعدادات منشورة يحافظ على شكل ومدة الشاشة الأصليين.
 class SplashView extends StatefulWidget {
-  const SplashView({super.key, required this.targetRoute});
+  const SplashView({
+    super.key,
+    required this.targetRoute,
+    this.firstLaunchPermissionRequester = requestFirstLaunchPermissions,
+  });
 
   static const routeName = '/splash';
 
   /// المسار الحالي الذي يتابع إليه التطبيق بعد الافتتاحية.
   final String targetRoute;
+  final Future<void> Function() firstLaunchPermissionRequester;
 
   /// المدة الافتراضية للتوافق مع أي مستند قديم أو غائب.
   static const Duration displayDuration = Duration(milliseconds: 1000);
@@ -72,7 +77,7 @@ class _SplashViewState extends State<SplashView> {
     if (_hasNavigated || !mounted) return;
     _hasNavigated = true;
     if (widget.targetRoute == WelcomePage.routeName) {
-      await requestFirstLaunchPermissions();
+      await widget.firstLaunchPermissionRequester();
       if (!mounted) return;
     }
     Navigator.of(context).pushReplacementNamed(widget.targetRoute);

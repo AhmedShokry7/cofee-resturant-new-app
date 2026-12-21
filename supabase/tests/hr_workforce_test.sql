@@ -50,9 +50,10 @@
 --      are already critical without a client change
 --
 -- WHAT IS NOT TESTED HERE
---   Concurrency (the advisory locks in set_compensation, save_schedule and
---   generate_payroll) and Realtime. A single session cannot observe a lock: a
---   test that re-reads its own row twice passes whether the lock existed or not.
+--   Concurrent-session behavior of the advisory and row locks in
+--   set_compensation, save_schedule and generate_payroll, and Realtime. A
+--   single session cannot observe a lock: a test that re-reads its own row twice
+--   passes whether the lock existed or not.
 --
 -- FOUR CONTRACT FACTS THIS REHEARSAL ESTABLISHED, BECAUSE THEY ARE NOT OBVIOUS
 --   a  The denial the authenticated role gets on any hr table or hr.* function
@@ -75,8 +76,8 @@
 begin;
 
 -- ---------------------------------------------------------------------------
--- Fixtures: two branches, six staff with six different reaches, one customer,
--- one open drawer.
+-- Fixtures: two branches, seven staff with distinct reaches (including a
+-- separate global payroll approver), one customer, one open drawer.
 -- ---------------------------------------------------------------------------
 insert into core.branches (id, brand_id, code, name_ar, name_en, address, is_active, settings)
 values
@@ -91,7 +92,9 @@ values
   ('5d000000-0000-4000-8000-000000000004', 'hr-cashier-one@test.local'),
   ('5d000000-0000-4000-8000-000000000005', 'hr-cashier-two@test.local'),
   ('5d000000-0000-4000-8000-000000000006', 'hr-approver@test.local'),
-  ('5d000000-0000-4000-8000-000000000007', 'hr-customer@test.local');
+  ('5d000000-0000-4000-8000-000000000007', 'hr-customer@test.local'),
+  ('5d000000-0000-4000-8000-000000000008', 'hr-payroll-global@test.local'),
+  ('5d000000-0000-4000-8000-000000000009', 'hr-scope-shared@test.local');
 
 insert into identity.profiles (id, full_name, email, phone)
 values ('5d000000-0000-4000-8000-000000000007', 'HR Customer', 'hr-customer@test.local', '0500000007')
@@ -104,7 +107,21 @@ values
   ('6d000000-0000-4000-8000-000000000003', '5d000000-0000-4000-8000-000000000003', 'active', 'HR Branch Manager', 'hr-branch-manager@test.local'),
   ('6d000000-0000-4000-8000-000000000004', '5d000000-0000-4000-8000-000000000004', 'active', 'HR Cashier One',   'hr-cashier-one@test.local'),
   ('6d000000-0000-4000-8000-000000000005', '5d000000-0000-4000-8000-000000000005', 'active', 'HR Cashier Two',   'hr-cashier-two@test.local'),
-  ('6d000000-0000-4000-8000-000000000006', '5d000000-0000-4000-8000-000000000006', 'active', 'HR Approver',      'hr-approver@test.local');
+  ('6d000000-0000-4000-8000-000000000006', '5d000000-0000-4000-8000-000000000006', 'active', 'HR No Branch',      'hr-approver@test.local'),
+  ('6d000000-0000-4000-8000-000000000007', '5d000000-0000-4000-8000-000000000008', 'active', 'HR Payroll Approver', 'hr-payroll-global@test.local'),
+  ('6d100000-0000-4000-8000-000000000001', '5d000000-0000-4000-8000-000000000009', 'active', 'HR Shared Scope Fixture', 'hr-scope-shared@test.local');
+
+update hr.employment_records e
+   set hired_on = date '2026-01-01'
+ where e.staff_id in (
+   '6d000000-0000-4000-8000-000000000001',
+   '6d000000-0000-4000-8000-000000000002',
+   '6d000000-0000-4000-8000-000000000003',
+   '6d000000-0000-4000-8000-000000000004',
+   '6d000000-0000-4000-8000-000000000005',
+   '6d000000-0000-4000-8000-000000000006',
+   '6d000000-0000-4000-8000-000000000007'
+ );
 
 -- A NULL branch on staff_roles is what identity.manages_all_branches() reads, so
 -- it is the difference between a brand manager and a manager who answers for one
@@ -127,6 +144,12 @@ insert into identity.staff_roles (staff_id, role_id, branch_id)
 select '6d000000-0000-4000-8000-000000000004', r.id, '4e100000-0000-4000-8000-000000000001' from identity.roles r where r.code = 'cashier';
 insert into identity.staff_roles (staff_id, role_id, branch_id)
 select '6d000000-0000-4000-8000-000000000005', r.id, '4e200000-0000-4000-8000-000000000002' from identity.roles r where r.code = 'cashier';
+-- A separate fixture employee belongs to both branches. A branch 2 HR reader
+-- may see the shared employee but not the branch 1 name or role.
+insert into identity.staff_roles (staff_id, role_id, branch_id)
+select '6d100000-0000-4000-8000-000000000001', r.id, '4e200000-0000-4000-8000-000000000002' from identity.roles r where r.code = 'cashier';
+insert into identity.staff_roles (staff_id, role_id, branch_id)
+select '6d100000-0000-4000-8000-000000000001', r.id, '4e100000-0000-4000-8000-000000000001' from identity.roles r where r.code = 'staff';
 
 -- 212 deliberately leaves hr.payroll.approve and hr.payroll.pay with the owner,
 -- because identity.has_permission short-circuits that role. A test role holding
@@ -145,8 +168,18 @@ select r.id, p.id
   )
  where r.code = 'hr_test_approver';
 
+-- The test-only permission role stays branch-scoped. The production branch
+-- guard permits all-branch assignments only for owner or manager roles. A
+-- separate synthetic payroll actor carries the existing global manager scope
+-- plus this test role, while the no-branch employee above stays unassigned.
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select '6d000000-0000-4000-8000-000000000006', r.id, null from identity.roles r where r.code = 'hr_test_approver';
+select '6d000000-0000-4000-8000-000000000007', r.id, null
+  from identity.roles r where r.code = 'manager';
+
+insert into identity.staff_roles (staff_id, role_id, branch_id)
+select '6d000000-0000-4000-8000-000000000007', r.id,
+       '4e100000-0000-4000-8000-000000000001'
+  from identity.roles r where r.code = 'hr_test_approver';
 
 -- The drawer section 10 closes. It stays open until the privileged update there,
 -- which is what fires tr_pos_shift_discrepancy.
@@ -425,8 +458,9 @@ begin
    where e ->> 'staff_id' like '6d000000%';
   if seen <> '6d000000-0000-4000-8000-000000000001,6d000000-0000-4000-8000-000000000002,'
           || '6d000000-0000-4000-8000-000000000003,6d000000-0000-4000-8000-000000000004,'
-          || '6d000000-0000-4000-8000-000000000005,6d000000-0000-4000-8000-000000000006' then
-    raise exception 'FAIL 3a: the brand manager sees %, expected all six fixture staff', seen;
+          || '6d000000-0000-4000-8000-000000000005,6d000000-0000-4000-8000-000000000006,'
+          || '6d000000-0000-4000-8000-000000000007' then
+    raise exception 'FAIL 3a: the brand manager sees %, expected all seven fixture staff', seen;
   end if;
   if not jsonb_path_exists(v, '$[*] ? (@.staff_id == "6d000000-0000-4000-8000-000000000004")') then
     raise exception 'FAIL 3a: the brand manager cannot see the branch 1 cashier';
@@ -487,6 +521,52 @@ begin
   if seen <> '6d000000-0000-4000-8000-000000000003,6d000000-0000-4000-8000-000000000005' then
     raise exception 'FAIL 3b: the branch 2 manager sees %, expected only their own branch staff', seen;
   end if;
+
+  if exists (
+    select 1
+      from jsonb_array_elements(v) e,
+           jsonb_array_elements(e -> 'branches') branch
+     where e ->> 'staff_id' = '6d100000-0000-4000-8000-000000000001'
+       and branch ->> 'id' = '4e100000-0000-4000-8000-000000000001'
+  ) then
+    raise exception 'FAIL 3b: branch 2 manager saw the shared employee branch 1 metadata';
+  end if;
+  if exists (
+    select 1
+      from jsonb_array_elements(v) e,
+           jsonb_array_elements(e -> 'roles') role_row
+     where e ->> 'staff_id' = '6d100000-0000-4000-8000-000000000001'
+       and role_row ->> 'branch_id' = '4e100000-0000-4000-8000-000000000001'
+  ) then
+    raise exception 'FAIL 3b: branch 2 manager saw the shared employee branch 1 role';
+  end if;
+
+  v := public.admin_hr_employee('6d100000-0000-4000-8000-000000000001');
+  if exists (
+    select 1 from jsonb_array_elements(v -> 'branches') branch
+     where branch ->> 'id' = '4e100000-0000-4000-8000-000000000001'
+  ) or exists (
+    select 1 from jsonb_array_elements(v -> 'roles') role_row
+     where role_row ->> 'branch_id' = '4e100000-0000-4000-8000-000000000001'
+  ) then
+    raise exception 'FAIL 3b: branch 2 employee file included out-of-scope branch metadata';
+  end if;
+
+  -- A staff member still sees their own complete branch and role affiliations.
+  perform set_config('request.jwt.claims',
+    '{"sub":"5d000000-0000-4000-8000-000000000009","role":"authenticated","aud":"authenticated"}', true);
+  v := public.admin_hr_employee('6d100000-0000-4000-8000-000000000001');
+  if not exists (
+    select 1 from jsonb_array_elements(v -> 'branches') branch
+     where branch ->> 'id' = '4e100000-0000-4000-8000-000000000001'
+  ) or not exists (
+    select 1 from jsonb_array_elements(v -> 'branches') branch
+     where branch ->> 'id' = '4e200000-0000-4000-8000-000000000002'
+  ) then
+    raise exception 'FAIL 3b: employee self file hid an authorized branch affiliation';
+  end if;
+  perform set_config('request.jwt.claims',
+    '{"sub":"5d000000-0000-4000-8000-000000000003","role":"authenticated","aud":"authenticated"}', true);
 end $$;
 
 -- Reaching across the branch is refused with the scope message, before any
@@ -631,7 +711,7 @@ do $$
 declare v jsonb;
 begin
   -- No branch on the row means there is nothing to record attendance against.
-  -- The target is the test approver: unlike the brand manager, who now also
+  -- The target is a no-branch employee: unlike the brand manager, who also
   -- works a branch 1 shift, this fixture has no branch role row at all.
   perform set_config('request.jwt.claims',
     '{"sub":"5d000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}', true);
@@ -1099,7 +1179,9 @@ begin
       if sqlerrm not like '%invalid payroll month%' then raise; end if;
   end;
   begin
-    perform public.admin_hr_generate_payroll(2026, 12);
+    perform public.admin_hr_generate_payroll(
+      extract(year from date_trunc('month', current_date) + interval '1 month')::integer,
+      extract(month from date_trunc('month', current_date) + interval '1 month')::integer);
     raise exception 'FAIL 7: a period that has not started was calculated';
   exception
     when others then
@@ -1125,7 +1207,7 @@ end $$;
 -- The run itself is approved by the role that holds the code, never the
 -- calculator: this one did not calculate it.
 select set_config('request.jwt.claims',
-  '{"sub":"5d000000-0000-4000-8000-000000000006","role":"authenticated","aud":"authenticated"}', true);
+  '{"sub":"5d000000-0000-4000-8000-000000000008","role":"authenticated","aud":"authenticated"}', true);
 
 do $$
 declare v jsonb;
@@ -1309,7 +1391,7 @@ begin
 
   -- A run that was only calculated cannot be paid.
   perform set_config('request.jwt.claims',
-    '{"sub":"5d000000-0000-4000-8000-000000000006","role":"authenticated","aud":"authenticated"}', true);
+    '{"sub":"5d000000-0000-4000-8000-000000000008","role":"authenticated","aud":"authenticated"}', true);
   begin
     perform public.admin_hr_pay_payroll(current_setting('test.run9')::uuid, 'بلا اعتماد');
     raise exception 'FAIL 8: a calculated run was marked paid';
@@ -1694,12 +1776,12 @@ end $$;
 -- (fixture dating) the deduct stamps effective_date = current_date; pin it into October so the run month matches the fixture window regardless of when the rehearsal runs.
 update hr.adjustments set effective_date = make_date(2026,10,15) where id = current_setting('test.shortage')::uuid;
 
--- October: the shortage is approved and the switch is on, but the cap is 0.4
--- percent of a 6500 gross, which is 26.00. An approved deduction the cap cannot
--- cover stays out of the payslip rather than being paid at a smaller amount.
+-- October: September's approved payroll run already owns the remaining advance
+-- installment. A second open run must not snapshot that advance again; the
+-- approved cashier shortage is the only new deduction in October.
 set local role authenticated;
 select set_config('request.jwt.claims',
-  '{"sub":"5d000000-0000-4000-8000-000000000006","role":"authenticated","aud":"authenticated"}', true);
+  '{"sub":"5d000000-0000-4000-8000-000000000008","role":"authenticated","aud":"authenticated"}', true);
 
 do $$
 declare v jsonb;
@@ -1708,14 +1790,12 @@ begin
   if v is null then
     raise exception 'FAIL 9: October did not calculate';
   end if;
-  -- D4 means the deduction only exists because the 5 percent cap can carry it,
-  -- so October's first generation already books the shortage.
-  if (v ->> 'total_deductions')::numeric <> 330 then
-    raise exception 'FAIL 9: October deducted %; expected 330 with the collectable shortage',
+  if (v ->> 'total_deductions')::numeric <> 30 then
+    raise exception 'FAIL 9: October deducted %; expected only the 30 shortage because September owns the advance installment',
       v ->> 'total_deductions';
   end if;
-  if (v ->> 'total_net')::numeric <> 6170 then
-    raise exception 'FAIL 9: October net is %; expected 6170', v ->> 'total_net';
+  if (v ->> 'total_net')::numeric <> 6470 then
+    raise exception 'FAIL 9: October net is %; expected 6470 after the shortage only', v ->> 'total_net';
   end if;
   perform set_config('test.run10', v ->> 'run_id', true);
 
@@ -1752,10 +1832,10 @@ begin
   end if;
 
   perform set_config('request.jwt.claims',
-    '{"sub":"5d000000-0000-4000-8000-000000000006","role":"authenticated","aud":"authenticated"}', true);
+    '{"sub":"5d000000-0000-4000-8000-000000000008","role":"authenticated","aud":"authenticated"}', true);
   v := public.admin_hr_generate_payroll(2026, 10, 'أكتوبر بسقف ٥٪');
-  if (v ->> 'total_deductions')::numeric <> 330 or (v ->> 'total_net')::numeric <> 6170 then
-    raise exception 'FAIL 9: October with a 5 percent cap is net % and deductions %; expected 6170 / 330',
+  if (v ->> 'total_deductions')::numeric <> 30 or (v ->> 'total_net')::numeric <> 6470 then
+    raise exception 'FAIL 9: October recalculation is net % and deductions %; expected 6470 / 30 without a duplicate advance installment',
       v ->> 'total_net', v ->> 'total_deductions';
   end if;
   if (v ->> 'run_id') <> current_setting('test.run10') then
@@ -1782,8 +1862,8 @@ begin
   if v -> 'categories' ? 'cashier_shortage' is not true then
     raise exception 'FAIL 9: October payslip lines are %, with no cashier_shortage', v -> 'categories';
   end if;
-  if v -> 'categories' ? 'advance' is not true then
-    raise exception 'FAIL 9: October payslip lines lost the advance installment: %', v -> 'categories';
+  if v -> 'categories' ? 'advance' is true then
+    raise exception 'FAIL 9: October duplicated the advance installment already held by the approved September run: %', v -> 'categories';
   end if;
 end $$;
 

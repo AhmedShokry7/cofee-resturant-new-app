@@ -13,6 +13,9 @@ class ProfileMenuTile extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.opensPage = true,
+    this.showDivider = true,
+    this.iconColor,
+    this.labelColor,
   });
 
   final IconData icon;
@@ -26,6 +29,9 @@ class ProfileMenuTile extends StatelessWidget {
   /// dialog. The chevron means "there is a page behind this", so it must not
   /// promise one for a control that closes again on the same screen.
   final bool opensPage;
+  final bool showDivider;
+  final Color? iconColor;
+  final Color? labelColor;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +61,7 @@ class ProfileMenuTile extends StatelessWidget {
                       AppIcon(
                         icon,
                         size: AppIconSize.xxl,
-                        color: AppColor.primaryColor,
+                        color: iconColor ?? AppColor.primaryColor,
                       ),
                       SizedBox(width: AppSpacing.md),
                       Expanded(
@@ -66,7 +72,8 @@ class ProfileMenuTile extends StatelessWidget {
                             ExcludeSemantics(
                               child: Text(
                                 label,
-                                style: AppFonts.regular16(context),
+                                style: AppFonts.regular16(context)
+                                    .copyWith(color: labelColor),
                               ),
                             ),
                             if (subtitle != null) ...[
@@ -97,7 +104,14 @@ class ProfileMenuTile extends StatelessWidget {
             ),
           ),
         ),
-        const Divider(height: AppSizes.px1),
+        if (showDivider)
+          Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: AppSpacing.lg,
+              end: AppSpacing.lg,
+            ),
+            child: const Divider(height: AppSizes.px1),
+          ),
       ],
     );
   }

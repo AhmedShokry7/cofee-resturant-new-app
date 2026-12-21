@@ -296,6 +296,7 @@ abstract final class AppDimensions {
   static const double productOptionDialogMaxHeight = 620.0;
   static const double searchFieldWidth = 320.0;
   static const double searchFieldWidthCompact = 240.0;
+  static const double toolbarActionHeight = AppSizes.px42;
   static const double dialogButtonHeight = AppSizes.px40;
   static const double placeholderIconBox = 72.0;
 

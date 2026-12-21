@@ -116,7 +116,12 @@ class AdminCreateButton extends StatelessWidget {
               border: Border.all(color: AppColor.primaryColor),
               borderRadius: borderRadius,
             ),
-            child: content,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppDimensions.toolbarActionHeight,
+              ),
+              child: content,
+            ),
           ),
         ),
       ),

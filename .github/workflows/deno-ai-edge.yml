@@ -5,10 +5,36 @@ on:
     paths:
       - ".github/workflows/deno-ai-edge.yml"
       - "supabase/functions/**"
+      - "lib/features/assistant/**"
+      - "test/assistant*_test.dart"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "analysis_options.yaml"
+      - "app/admin_app/lib/features/admin_assistant/**"
+      - "app/admin_app/lib/features/ai_knowledge/**"
+      - "app/admin_app/test/admin_assistant*_test.dart"
+      - "app/admin_app/test/ai_knowledge*_test.dart"
+      - "app/admin_app/test/assistant_launcher_button_test.dart"
+      - "app/admin_app/pubspec.yaml"
+      - "app/admin_app/pubspec.lock"
+      - "app/admin_app/analysis_options.yaml"
   pull_request:
     paths:
       - ".github/workflows/deno-ai-edge.yml"
       - "supabase/functions/**"
+      - "lib/features/assistant/**"
+      - "test/assistant*_test.dart"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "analysis_options.yaml"
+      - "app/admin_app/lib/features/admin_assistant/**"
+      - "app/admin_app/lib/features/ai_knowledge/**"
+      - "app/admin_app/test/admin_assistant*_test.dart"
+      - "app/admin_app/test/ai_knowledge*_test.dart"
+      - "app/admin_app/test/assistant_launcher_button_test.dart"
+      - "app/admin_app/pubspec.yaml"
+      - "app/admin_app/pubspec.lock"
+      - "app/admin_app/analysis_options.yaml"
   workflow_dispatch:
 
 permissions:
@@ -64,3 +90,45 @@ jobs:
           supabase/functions/admin-ai-agent/request.test.ts
           supabase/functions/_shared/assistant-guard.ts
           supabase/functions/_shared/moyasar.ts
+
+  flutter-ai-regression:
+    name: Customer and Admin AI Flutter regressions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960c326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install customer dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Test Customer AI
+        run: flutter test test/assistant_*_test.dart
+
+      - name: Analyze Customer AI
+        run: flutter analyze lib/features/assistant test/assistant_*_test.dart
+
+      - name: Install Admin AI dependencies
+        working-directory: app/admin_app
+        run: flutter pub get --enforce-lockfile
+
+      - name: Test Admin AI
+        working-directory: app/admin_app
+        run: >-
+          flutter test test/admin_assistant*_test.dart
+          test/ai_knowledge*_test.dart
+          test/assistant_launcher_button_test.dart
+
+      - name: Analyze Admin AI
+        working-directory: app/admin_app
+        run: >-
+          flutter analyze lib/features/admin_assistant
+          lib/features/ai_knowledge
+          test/admin_assistant*_test.dart
+          test/ai_knowledge*_test.dart
+          test/assistant_launcher_button_test.dart

@@ -60,6 +60,13 @@ abstract class AuthRepository {
   bool get lastSignUpNeedsEmailConfirmation => false;
 }
 
+/// Local session cleanup after the server has already deleted the identity.
+/// Implementations use local scope so a revoked refresh token cannot leave the
+/// customer on the account screen after deletion succeeded.
+abstract interface class AccountDeletionSessionCleaner {
+  Future<void> signOutAfterAccountDeletion();
+}
+
 /// The current Supabase identity's phone-linking flow, separate from sign-in.
 abstract interface class PhoneIdentityRepository {
   Future<void> sendPhoneChangeCode({required String phone});

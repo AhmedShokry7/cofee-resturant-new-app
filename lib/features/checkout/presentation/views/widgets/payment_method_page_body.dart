@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
@@ -95,8 +96,16 @@ class PaymentMethodPageBody extends StatelessWidget {
                 SizedBox(height: AppSpacing.md),
                 if (MoyasarCheckoutConfig.isConfigured)
                   AddCardTile(
-                    onTap: () =>
-                        Navigator.of(context).pushNamed(AddCardPage.routeName),
+                    onTap: () async {
+                      final added = await Navigator.of(context)
+                          .pushNamed<bool>(AddCardPage.routeName);
+                      if (!context.mounted ||
+                          added == true ||
+                          !SupabaseService.isSignedIn) {
+                        return;
+                      }
+                      await context.read<SavedCardsCubit>().load();
+                    },
                   ),
                 // Saved cards first, so a customer who already saved one sees it
                 // before anything else. Selecting one makes the checkout charge it

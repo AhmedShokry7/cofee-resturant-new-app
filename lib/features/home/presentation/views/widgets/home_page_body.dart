@@ -300,17 +300,10 @@ double _gapBetween(Widget previous, Widget current) {
       (previousKind == _GreenKind.header && currentKind == _GreenKind.search) ||
       (previousKind == _GreenKind.search && currentKind == _GreenKind.header);
   if (fused) return AppSpacing.none;
-  // حول البانر مسافة أصغر قليلًا من فراغات الصفحة المعتادة (فوقه
-  // `sm` وتحته `md`): تنفس خفيف بلا إسراف، وبغير ذلك يبقى الفراغ
-  // الكبير المعتاد بين أقسام الصفحة.
-  if (previousKind == _GreenKind.search && currentKind == _GreenKind.banner) {
+  // المسافة قبل البانر وبعده 8dp، أقل قليلًا من المسافة المعتادة بين
+  // أقسام الصفحة.
+  if (currentKind == _GreenKind.banner || previousKind == _GreenKind.banner) {
     return AppSpacing.sm;
-  }
-  if (previousKind == _GreenKind.banner) return AppSpacing.md;
-  // Keep an inline banner close to the category strip directly above it.
-  if (previousKind == _GreenKind.categories &&
-      currentKind == _GreenKind.banner) {
-    return AppSpacing.md;
   }
   // فوق «الأكثر طلبًا» نفس فراغ ما فوق «ترشيحات لك» (تحت البانر):
   // مسافتان متساويتان على توكن واحد.

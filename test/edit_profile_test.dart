@@ -12,6 +12,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/config/app_config.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
@@ -127,6 +128,19 @@ Future<_FakeAuthRepository> _openEditor(
   return repository;
 }
 
+Future<void> _scrollUntilVisible(WidgetTester tester, Finder target) async {
+  await tester.scrollUntilVisible(
+    target,
+    220,
+    scrollable: find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+}
+
 Widget _harness(AuthRepository repository) {
   return RepositoryProvider<AuthRepository>.value(
     value: repository,
@@ -221,6 +235,12 @@ void main() {
       );
 
       expect(saved, isFalse);
+      if (!AppConfig.phoneOtpEnabled) {
+        expect(cubit.state.errorCopy, S.profilePhoneChangeUnavailable);
+        expect(repository.updateCalls, isZero);
+        expect(repository.requestedPhone, isNull);
+        return;
+      }
       expect(cubit.state.phoneVerificationPending, isTrue);
       expect(repository.requestedPhone, '+966501234567');
     });
@@ -261,7 +281,9 @@ void main() {
       await tester.tap(find.text(S.retry));
       await tester.pumpAndSettle();
 
+      await _scrollUntilVisible(tester, find.text(S.save));
       expect(find.text(S.save), findsOneWidget);
+      await _scrollUntilVisible(tester, _field(0));
       expect(tester.widget<EditableText>(_editor(0)).controller.text, 'Ahmed');
     });
 
@@ -285,6 +307,7 @@ void main() {
 
       await tester.enterText(_field(0), 'Ahmed');
       await tester.enterText(_field(1), 'Shokry');
+      await _scrollUntilVisible(tester, find.text(S.save));
       await tester.tap(find.text(S.save));
       await tester.pumpAndSettle();
 
@@ -298,6 +321,7 @@ void main() {
     ) async {
       await _openEditor(tester, _FakeAuthRepository());
 
+      await _scrollUntilVisible(tester, find.text(S.save));
       await tester.tap(find.text(S.save));
       await tester.pumpAndSettle();
 
@@ -314,6 +338,7 @@ void main() {
       final repository = _FakeAuthRepository()..failSave = true;
       await _openEditor(tester, repository);
 
+      await _scrollUntilVisible(tester, find.text(S.save));
       await tester.tap(find.text(S.save));
       await tester.pumpAndSettle();
 
@@ -329,6 +354,7 @@ void main() {
       await _openEditor(tester, repository);
 
       await tester.enterText(_field(0), '');
+      await _scrollUntilVisible(tester, find.text(S.save));
       await tester.tap(find.text(S.save));
       await tester.pumpAndSettle();
 
@@ -345,6 +371,7 @@ void main() {
       // The account itself holds a valid number, so this is the customer's edit
       // being refused, not a blank field.
       await tester.enterText(_field(3), '12345');
+      await _scrollUntilVisible(tester, find.text(S.save));
       await tester.tap(find.text(S.save));
       await tester.pumpAndSettle();
 
@@ -361,9 +388,16 @@ void main() {
       await _openEditor(tester, repository);
 
       await tester.enterText(_field(3), '0501234567');
+      await _scrollUntilVisible(tester, find.text(S.save));
       await tester.tap(find.text(S.save));
       await tester.pumpAndSettle();
 
+      if (!AppConfig.phoneOtpEnabled) {
+        expect(repository.requestedPhone, isNull);
+        expect(find.text('verify test phone'), findsNothing);
+        expect(find.text(S.profilePhoneChangeUnavailable), findsOneWidget);
+        return;
+      }
       expect(repository.requestedPhone, '+966501234567');
       expect(find.text('verify test phone'), findsOneWidget);
       await tester.tap(find.text('verify test phone'));
@@ -377,6 +411,7 @@ void main() {
         final repository = _FakeAuthRepository()..saveGate = Completer<void>();
         await _openEditor(tester, repository);
 
+        await _scrollUntilVisible(tester, find.text(S.save));
         await tester.tap(find.text(S.save));
         await tester.pump();
 
@@ -398,6 +433,7 @@ void main() {
         final repository = _FakeAuthRepository();
         await _openEditor(tester, repository);
 
+        await _scrollUntilVisible(tester, find.text(S.changePassword));
         await tester.tap(find.text(S.changePassword));
         await tester.pumpAndSettle();
 

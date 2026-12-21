@@ -147,8 +147,18 @@ class _SavedCardsView extends StatelessWidget {
               CustomBtn(
                 text: S.addNewCard,
                 variant: BtnVariant.outlined,
-                onPressed: () =>
-                    Navigator.of(context).pushNamed(AddCardPage.routeName),
+                onPressed: () async {
+                  final added = await Navigator.of(context)
+                      .pushNamed<bool>(AddCardPage.routeName);
+                  if (!context.mounted ||
+                      added == true ||
+                      !SupabaseService.isSignedIn) {
+                    return;
+                  }
+                  // Returning from an uncertain save retries pending-token
+                  // reconciliation before showing the current card list.
+                  await context.read<SavedCardsCubit>().load();
+                },
               ),
             ],
           );

@@ -376,27 +376,6 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     }
   }
 
-  /// Reuse a quote only while it still describes the visible and synchronized
-  /// server cart. Re-fetching an already-current quote at payment time cleared
-  /// the price UI and repeated cart synchronization unnecessarily.
-  bool _hasCurrentCheckoutQuote(List<CartItem> items) {
-    final quote = state.checkoutQuote;
-    if (quote == null ||
-        state.quoteLoading ||
-        state.quoteError != null ||
-        _requestedQuoteSignature != _quoteSignature(items)) {
-      return false;
-    }
-    if (state.demoModeAuthorized || _orders is! CheckoutQuoteRepository) {
-      return true;
-    }
-    final cart = _cartCubit;
-    return cart != null &&
-        !cart.hasPendingServerChanges &&
-        quote.cartRevision != null &&
-        quote.cartRevision == cart.serverRevision;
-  }
-
   CheckoutQuote _localPreviewQuote(List<CartItem> items) {
     final subtotal = items.fold<double>(0, (sum, item) => sum + item.total);
     final discount = discountFor(subtotal);
@@ -993,16 +972,21 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// from a client recomputation, so the shown figure is the amount charged.
   Future<bool> applyCoupon(String code, {required List<CartItem> items}) async {
     final normalized = code.trim();
-    if (normalized.isEmpty || isClosed) return false;
+    if (normalized.isEmpty || isClosed || state.isApplyingCoupon) return false;
     final signature = _cartSignature(items);
     final generation = ++_couponGeneration;
     _latestCartSignature = signature;
     final subtotal = items.fold<double>(0, (sum, item) => sum + item.total);
+    final branch = branchId?.trim() ?? '';
+    emit(state.copyWith(isApplyingCoupon: true, clearCouponError: true));
     try {
+      if (branch.isEmpty) {
+        throw StateError('A branch must be selected before coupon validation.');
+      }
       final cartCubit = _cartCubit;
       int? expectedCartRevision;
       if (cartCubit != null) {
-        await cartCubit.flushServerSync();
+        await cartCubit.flushServerSync().timeout(_checkoutRequestTimeout);
         if (cartCubit.hasPendingServerChanges ||
             cartCubit.serverRevision == null) {
           throw StateError(
@@ -1011,15 +995,15 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         }
         expectedCartRevision = cartCubit.serverRevision;
       }
-      final branch = branchId?.trim() ?? '';
-      if (branch.isEmpty) return false;
-      final validated = await _coupons.validateForCart(
-        code: normalized,
-        subtotal: subtotal,
-        branchId: branch,
-        lines: _lines(items),
-        expectedCartRevision: expectedCartRevision,
-      );
+      final validated = await _coupons
+          .validateForCart(
+            code: normalized,
+            subtotal: subtotal,
+            branchId: branch,
+            lines: _lines(items),
+            expectedCartRevision: expectedCartRevision,
+          )
+          .timeout(_checkoutRequestTimeout);
       if (expectedCartRevision != null && validated.cartRevision == null) {
         throw StateError('Coupon validation did not return a cart revision.');
       }
@@ -1029,18 +1013,23 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       if (isClosed || generation != _couponGeneration) return false;
       // The cart changed while the server was answering: the approval is for a
       // cart the shopper no longer has, so it is not applied.
-      if (_latestCartSignature != signature) return false;
+      if (_latestCartSignature != signature ||
+          _cartSignature(items) != signature) {
+        throw StateError('Cart changed during coupon validation.');
+      }
       _appliedCartSignature = signature;
 
       // The approval lands first so the discount shows immediately; the
       // per-line explanation follows. Losing it must not lose the discount.
       emit(state.copyWith(appliedCoupon: validated, clearCouponError: true));
-      final breakdown = await _coupons.lineBreakdown(
-        code: normalized,
-        branchId: branch,
-        subtotal: subtotal,
-        lines: _lines(items),
-      );
+      final breakdown = await _coupons
+          .lineBreakdown(
+            code: normalized,
+            branchId: branch,
+            subtotal: subtotal,
+            lines: _lines(items),
+          )
+          .timeout(_checkoutRequestTimeout, onTimeout: () => const []);
       if (isClosed || generation != _couponGeneration) return true;
       // Only meaningful while the same coupon is still applied.
       if (state.appliedCoupon?.coupon.code != validated.coupon.code) {
@@ -1049,14 +1038,23 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       emit(state.copyWith(appliedCoupon: validated.copyWithLines(breakdown)));
       return true;
     } on CouponRejectedException catch (error) {
-      if (isClosed) return false;
+      if (isClosed || generation != _couponGeneration) return false;
+      if (_latestCartSignature != signature ||
+          _cartSignature(items) != signature) {
+        emit(state.copyWith(couponError: AppCopy.couponCheckFailed));
+        return false;
+      }
       emit(state.copyWith(couponRejection: error));
       return false;
     } catch (error, stackTrace) {
-      if (isClosed) return false;
+      if (isClosed || generation != _couponGeneration) return false;
       emit(state.copyWith(couponError: AppCopy.couponCheckFailed));
       addError(error, stackTrace);
       return false;
+    } finally {
+      if (!isClosed && generation == _couponGeneration) {
+        emit(state.copyWith(isApplyingCoupon: false));
+      }
     }
   }
 
@@ -1196,13 +1194,12 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       emit(state.copyWith(orderError: AppCopy.signIn));
       return false;
     }
-    // Reuse the displayed quote when it still matches the synchronized cart.
-    // Refresh only after a cart change or a stale quote; the order RPC checks
-    // the revision again when it commits.
+    // Re-read the server cart immediately before placing an order. A quote can
+    // still match the app's cached revision after another session changes the
+    // server cart, so checkout must refresh that revision before submission.
     if (!state.demoModeAuthorized &&
         _cartCubit != null &&
-        _orders is CheckoutQuoteRepository &&
-        !_hasCurrentCheckoutQuote(items)) {
+        _orders is CheckoutQuoteRepository) {
       _orderSubmissionInProgress = true;
       try {
         await refreshCheckoutQuote(items, forceRetry: true);

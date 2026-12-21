@@ -249,11 +249,13 @@ class CartCubit extends Cubit<CartState> {
         identical(previous, _serverSnapshot) &&
         !hasPendingServerChanges;
     final fresh = await _cartRepository.fetchSnapshot(branchId: branch);
-    if (fresh == null || !unchanged())
+    if (fresh == null || !unchanged()) {
       throw StateError('Cart snapshot unavailable.');
+    }
     if (fresh.revision == previous?.revision &&
-        fresh.cartId == previous?.cartId)
+        fresh.cartId == previous?.cartId) {
       return;
+    }
     final entries = mergeServerLines(
       fresh.lines,
       _entriesForItems(state.items),
@@ -1075,8 +1077,9 @@ class CartCubit extends Cubit<CartState> {
           changes: mutation.changes,
         );
         _pendingMutations[0] = mutation;
-        if (mutation.branchId == (branchId?.trim() ?? ''))
+        if (mutation.branchId == (branchId?.trim() ?? '')) {
           _serverSnapshot = null;
+        }
         await _persist();
         if (!stillCurrent()) return;
         if (!_lastPersistenceSucceeded || ++conflicts > 1) rethrow;

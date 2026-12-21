@@ -15,7 +15,7 @@ import 'package:new_coffee/features/auth/presentation/manager/phone_auth/phone_a
 import 'package:new_coffee/features/auth/presentation/views/widgets/login_page_body.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/main/presentation/views/main_page.dart';
-import 'package:new_coffee/shared/widgets/skip_btn.dart';
+import 'package:new_coffee/features/auth/presentation/views/widgets/auth_top_actions.dart';
 
 import 'support/pump_harness.dart';
 import 'support/fake_design_repository.dart';
@@ -321,7 +321,13 @@ void main() {
       addTearDown(cubit.close);
       await pumpLogin(tester, cubit);
 
-      expect(find.byType(SkipBtn), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AuthTopActions),
+          matching: find.text(S.skip),
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text(S.skip));
       await tester.pumpAndSettle();
 

@@ -194,7 +194,7 @@ void main() {
     expect(find.text(S.language), findsOneWidget);
   });
 
-  testWidgets('the Language entry sits directly below Notifications', (
+  testWidgets('the language preference appears before the account sections', (
     tester,
   ) async {
     await _setSurface(tester);
@@ -216,14 +216,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // The settings tile shows the preferences wording, not the page title.
+    // Language and theme are global controls at the top of the account page.
     final notificationsY = tester
         .getTopLeft(find.text(S.notificationPreferences))
         .dy;
     final languageY = tester.getTopLeft(find.text(S.language)).dy;
     final helpY = tester.getTopLeft(find.text(S.help)).dy;
 
-    expect(languageY, greaterThan(notificationsY));
+    expect(languageY, lessThan(notificationsY));
     expect(helpY, greaterThan(languageY));
   });
 

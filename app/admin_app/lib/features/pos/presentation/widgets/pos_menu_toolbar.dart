@@ -257,7 +257,7 @@ class _CategoryCard extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: theme.colorScheme.surface,
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
                             border: Border.all(
                               color: adminCardBorderColor(theme),
                             ),
