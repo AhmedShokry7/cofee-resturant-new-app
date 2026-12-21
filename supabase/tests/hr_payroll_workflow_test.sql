@@ -449,7 +449,11 @@ begin
     raise exception 'FAIL 7d: payroll policy version table has row security disabled';
   end if;
   if has_table_privilege(
-       'authenticated', 'hr.payroll_proration_policy_versions', 'select') then
+       'authenticated',
+       (select c.oid from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'hr'
+           and c.relname = 'payroll_proration_policy_versions'),
+       'select') then
     raise exception 'FAIL 7d: authenticated can read policy versions directly';
   end if;
   begin
