@@ -57,6 +57,11 @@ jobs:
         with:
           deno-version: v2.x
 
+      - name: Test payment preparation, verification and recovery
+        run: >-
+          deno test --frozen --config supabase/functions/deno.json --allow-env
+          supabase/functions/moyasar-*/index.test.ts
+
       - name: Run Edge Function unit tests
         run: >-
           deno test --config supabase/functions/deno.json --allow-env
@@ -96,7 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@11d5960c326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
