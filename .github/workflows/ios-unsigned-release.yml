@@ -88,13 +88,17 @@ jobs:
         run: |
           set -euo pipefail
           resolved="ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+          cloned_packages="build/ios/SourcePackages"
+          mkdir -p "$cloned_packages"
           if [[ -s "$resolved" ]]; then
             cp "$resolved" "$RUNNER_TEMP/customer-ios-Package.resolved.baseline"
             xcodebuild -resolvePackageDependencies -disableAutomaticPackageResolution \
+              -clonedSourcePackagesDirPath "$cloned_packages" \
               -project ios/Runner.xcodeproj -scheme Runner \
               2>&1 | tee build-logs/xcode-package-resolution.log
           else
             xcodebuild -resolvePackageDependencies \
+              -clonedSourcePackagesDirPath "$cloned_packages" \
               -project ios/Runner.xcodeproj -scheme Runner \
               2>&1 | tee build-logs/xcode-package-resolution.log
           fi
