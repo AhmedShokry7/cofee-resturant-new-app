@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/shared/widgets/category_image_dialog.dart';
+
+import 'support/toastification_test_setup.dart';
 
 /// The removal the dialog is told to run, with a gate the test controls.
 class _Removal {
@@ -23,21 +26,23 @@ class _Removal {
 
 Future<_Removal> _openDelete(WidgetTester tester, _Removal removal) async {
   await tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (context) => CategoryImageDialog(
-                currentImageUrl:
-                    'https://project.supabase.co/storage/v1/object/public/'
-                    'product-images/products/category-c1/old.jpg',
-                onApply: (_) async {},
-                onRemove: removal.call,
+    ToastificationWrapper(
+      child: MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (context) => CategoryImageDialog(
+                  currentImageUrl:
+                      'https://project.supabase.co/storage/v1/object/public/'
+                      'product-images/products/category-c1/old.jpg',
+                  onApply: (_) async {},
+                  onRemove: removal.call,
+                ),
               ),
+              child: const Text('open'),
             ),
-            child: const Text('open'),
           ),
         ),
       ),
@@ -54,6 +59,9 @@ Future<_Removal> _openDelete(WidgetTester tester, _Removal removal) async {
 }
 
 void main() {
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
+
   testWidgets('the dialog stays open while the removal runs', (tester) async {
     final removal = await _openDelete(tester, _Removal());
 
@@ -62,7 +70,8 @@ void main() {
     expect(find.byType(CategoryImageDialog), findsOneWidget);
 
     removal.finish.complete();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(CategoryImageDialog), findsNothing);
   });
 
@@ -72,9 +81,11 @@ void main() {
     final removal = await _openDelete(tester, _Removal(fail: true));
 
     removal.finish.complete();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(CategoryImageDialog), findsOneWidget);
-    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text(S.imageActionFailed), findsOneWidget);
   });
 }

@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,7 +66,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
         cart?.add(product, unitPrice: 0, note: S.loyaltyRewardNote);
       }
     }
-    messenger.showSnackBar(
+    messenger.showAppToast(
       SnackBar(content: Text(_redeemMessage(outcome, reward, wasGuest))),
     );
   }
@@ -116,7 +117,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
           if (state.rewards.isEmpty) return;
           // What the server said stays out of the sentence — the customer needs
           // to know the points on screen may be old, not which table refused.
-          ScaffoldMessenger.of(context).showSnackBar(
+          ScaffoldMessenger.of(context).showAppToast(
             SnackBar(
               content: DesignText(
                 S.couldNotRefreshWallet,

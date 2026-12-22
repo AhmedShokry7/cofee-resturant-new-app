@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -59,7 +60,7 @@ class SettingsView extends StatelessWidget {
               ).pushNamedAndRemoveUntil(AuthPage.routeName, (route) => false);
             } else if (state is AuthFailure) {
               ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text(state.message)));
+                  .showAppToast(SnackBar(content: Text(state.message)));
             }
           },
           child: BlocListener<ProfileCubit, ProfileState>(
@@ -67,7 +68,7 @@ class SettingsView extends StatelessWidget {
                 current.error != null && current.error != previous.error,
             listener: (context, state) {
               ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text(state.errorCopy!)));
+                  .showAppToast(SnackBar(content: Text(state.errorCopy!)));
             },
             child: _SettingsEntries(),
           ),
@@ -270,32 +271,13 @@ class _SettingsPreferenceRow extends StatelessWidget {
       if (themeCubit != null) _ThemePreferenceTile(cubit: themeCubit!),
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final largeText =
-            MediaQuery.textScalerOf(context).scale(AppFontSizes.size14) >=
-            AppFontSizes.size20;
-        if (constraints.maxWidth < AppSizes.px350 || largeText) {
-          return Column(
-            children: [
-              for (var index = 0; index < preferences.length; index++) ...[
-                preferences[index],
-                if (index < preferences.length - 1)
-                  SizedBox(height: AppSpacing.sm),
-              ],
-            ],
-          );
-        }
-
-        return Row(
-          children: [
-            for (var index = 0; index < preferences.length; index++) ...[
-              if (index > 0) SizedBox(width: _settingsCardGap),
-              Expanded(child: preferences[index]),
-            ],
-          ],
-        );
-      },
+    return Row(
+      children: [
+        for (var index = 0; index < preferences.length; index++) ...[
+          if (index > 0) SizedBox(width: _settingsCardGap),
+          Expanded(child: preferences[index]),
+        ],
+      ],
     );
   }
 }
@@ -405,32 +387,38 @@ class _SettingsShortcuts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _SettingsShortcut(
-            icon: AppIcons.package,
-            label: S.myOrders,
-            onTap: () => Navigator.of(context).pushNamed(OrdersPage.routeName),
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _SettingsShortcut(
+              icon: AppIcons.package,
+              label: S.myOrders,
+              onTap: () =>
+                  Navigator.of(context).pushNamed(OrdersPage.routeName),
+            ),
           ),
-        ),
-        SizedBox(width: _settingsCardGap),
-        Expanded(
-          child: _SettingsShortcut(
-            icon: AppIcons.star,
-            label: S.loyaltyPoints,
-            onTap: () => Navigator.of(context).pushNamed(LoyaltyPage.routeName),
+          SizedBox(width: _settingsCardGap),
+          Expanded(
+            child: _SettingsShortcut(
+              icon: AppIcons.star,
+              label: S.loyaltyPoints,
+              onTap: () =>
+                  Navigator.of(context).pushNamed(LoyaltyPage.routeName),
+            ),
           ),
-        ),
-        SizedBox(width: _settingsCardGap),
-        Expanded(
-          child: _SettingsShortcut(
-            icon: AppIcons.coupon,
-            label: S.coupon,
-            onTap: () => Navigator.of(context).pushNamed(CouponPage.routeName),
+          SizedBox(width: _settingsCardGap),
+          Expanded(
+            child: _SettingsShortcut(
+              icon: AppIcons.coupon,
+              label: S.coupon,
+              onTap: () =>
+                  Navigator.of(context).pushNamed(CouponPage.routeName),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -476,6 +464,8 @@ class _SettingsShortcut extends StatelessWidget {
                   ExcludeSemantics(
                     child: Text(
                       label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: AppFonts.semiBold14(context),
                     ),

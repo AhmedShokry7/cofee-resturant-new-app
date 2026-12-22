@@ -11,12 +11,14 @@ class PrimaryBottomBar extends StatelessWidget {
     super.key,
     required this.text,
     required this.onPressed,
+    this.loadingText,
     this.isLoading = false,
     this.enabled = true,
   });
 
   final String text;
   final VoidCallback onPressed;
+  final String? loadingText;
   final bool isLoading;
   final bool enabled;
 
@@ -30,6 +32,7 @@ class PrimaryBottomBar extends StatelessWidget {
       ),
       child: CustomBtn(
         text: text,
+        loadingText: loadingText,
         onPressed: onPressed,
         isLoading: isLoading,
         enabled: enabled,

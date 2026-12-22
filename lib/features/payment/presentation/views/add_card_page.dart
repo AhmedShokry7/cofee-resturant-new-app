@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -128,7 +129,7 @@ class _AddCardPageState extends State<AddCardPage> {
 
     if (card == null) {
       // The cubit already produced a message in the app's language.
-      message.showSnackBar(
+      message.showAppToast(
         SnackBar(
           content: Text(
             context.read<SavedCardsCubit>().state.saveErrorCopy ??
@@ -139,7 +140,7 @@ class _AddCardPageState extends State<AddCardPage> {
       return;
     }
     navigator.pop(true);
-    message.showSnackBar(
+    message.showAppToast(
       SnackBar(
         content: DesignText(S.cardAdded, page: 'add_card', label: 'cardAdded'),
       ),

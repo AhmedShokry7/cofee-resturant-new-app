@@ -24,7 +24,9 @@ class _Payments implements PaymentRepository, MoyasarPaymentOperations {
     verified: true,
     orderPaymentStatus: 'paid',
   );
+  Completer<MoyasarPaymentIntent>? prepareGate;
   Completer<PaymentChargeResult>? savedCardGate;
+  Completer<PaymentVerificationResult>? verificationGate;
 
   @override
   Future<MoyasarPaymentIntent> preparePayment({
@@ -34,6 +36,8 @@ class _Payments implements PaymentRepository, MoyasarPaymentOperations {
   }) async {
     prepareCalls++;
     preparedMethods.add(checkoutDraft?['payment_method_code']?.toString());
+    final gate = prepareGate;
+    if (gate != null) return gate.future;
     return preparedIntent;
   }
 
@@ -53,6 +57,8 @@ class _Payments implements PaymentRepository, MoyasarPaymentOperations {
   @override
   Future<PaymentVerificationResult> verifyCharge(String chargeId) async {
     verifyCalls++;
+    final gate = verificationGate;
+    if (gate != null) return gate.future;
     return verification;
   }
 }
@@ -72,6 +78,25 @@ void main() {
     expect(cubit.state.chargeId, 'pay_123');
     expect(cubit.state.paymentAmountMinor, 1045);
   });
+
+  test(
+    'a stalled payment preparation fails instead of spinning forever',
+    () async {
+      final payments = _Payments()
+        ..prepareGate = Completer<MoyasarPaymentIntent>();
+      final cubit = CardPaymentCubit(
+        repository: payments,
+        requestTimeout: const Duration(milliseconds: 5),
+      )..start(checkoutDraft: {'idempotency_key': 'checkout-1'});
+      addTearDown(cubit.close);
+
+      await cubit.prepareMoyasarPayment();
+
+      expect(cubit.state.status, CardPaymentStatus.paymentFailed);
+      expect(payments.prepareCalls, 1);
+      payments.prepareGate!.complete(payments.preparedIntent);
+    },
+  );
 
   test(
     'a reused pending intent reopens the provider form with the same ID',
@@ -171,6 +196,24 @@ void main() {
     expect(cubit.state.status, CardPaymentStatus.paymentPending);
   });
 
+  test(
+    'a timed-out payment verification stays recoverable as pending',
+    () async {
+      final payments = _Payments()
+        ..verificationGate = Completer<PaymentVerificationResult>();
+      final cubit = CardPaymentCubit(
+        repository: payments,
+        requestTimeout: const Duration(milliseconds: 5),
+      )..start(orderId: 'o1');
+      addTearDown(cubit.close);
+      await cubit.prepareMoyasarPayment();
+
+      expect(await cubit.verifyCharge(), PaymentOutcome.pending);
+      expect(cubit.state.status, CardPaymentStatus.paymentPending);
+      payments.verificationGate!.complete(payments.verification);
+    },
+  );
+
   test('a response for another payment is rejected', () async {
     final payments = _Payments()
       ..verification = const PaymentVerificationResult(
@@ -204,5 +247,27 @@ void main() {
     );
     await first;
     expect(cubit.state.status, CardPaymentStatus.chargeCreated);
+  });
+
+  test('a stalled saved-card charge releases the busy state', () async {
+    final payments = _Payments()
+      ..savedCardGate = Completer<PaymentChargeResult>();
+    final cubit =
+        CardPaymentCubit(
+          repository: payments,
+          requestTimeout: const Duration(milliseconds: 5),
+        )..start(
+          savedCardId: 'card-1',
+          checkoutDraft: {'idempotency_key': 'checkout-1'},
+        );
+    addTearDown(cubit.close);
+
+    await cubit.chargeSavedCard();
+
+    expect(cubit.state.status, CardPaymentStatus.paymentFailed);
+    expect(payments.savedCardCalls, 1);
+    payments.savedCardGate!.complete(
+      const PaymentChargeResult(chargeId: 'pay_123', status: 'initiated'),
+    );
   });
 }

@@ -46,11 +46,12 @@ evaluation RPCs.
 `ai_eval` holds synthetic fixture records. Authenticated evaluation identities
 and branch/capability scopes are checked by scoped read-only RPCs. Direct table
 access is denied. Service-role-only routines provision/clean up non-staff
-synthetic identities. This identity model does not match the current staff-only
-diagnostic request: a separately gated route must retain operator authorization
-and use a genuine short-lived synthetic Auth JWT for only the scoped RPCs.
-Genuine hosted Auth provisioning previously returned HTTP 401, so no positive
-Auth-to-Edge-to-RPC path is proven.
+synthetic identities. This identity model does not match the fixture-only
+`syntheticDiagnostic` request. A separately gated `syntheticEvaluation` route
+now retains operator authorization and forwards a second short-lived synthetic
+Auth JWT only to the scoped RPC client. Local handler and adapter tests verify
+the route shape and exact RPC boundary. Genuine hosted Auth provisioning
+previously returned HTTP 401, so no positive Auth-to-Edge-to-RPC path is proven.
 
 ## Production database path
 

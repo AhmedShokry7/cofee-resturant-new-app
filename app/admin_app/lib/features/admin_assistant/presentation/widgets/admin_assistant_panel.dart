@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -123,6 +124,18 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                     theme,
                     isLatest: index == state.messages.length - 1,
                   ),
+                if (state.authoritativeExecutionTasks.isNotEmpty)
+                  _authoritativeExecutionTasksCard(
+                    state.authoritativeExecutionTasks,
+                    theme,
+                    isArabic,
+                  ),
+                if (state.authoritativeAgentTaskRuns.isNotEmpty)
+                  _authoritativeAgentTaskRunsCard(
+                    state.authoritativeAgentTaskRuns,
+                    theme,
+                    isArabic,
+                  ),
                 if (state.executionReceipts.isNotEmpty)
                   ExpansionTile(
                     title: Text(
@@ -198,7 +211,15 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        if (state.historyUnavailable)
+                        if (state.isRestoringHistory)
+                          const Padding(
+                            padding: EdgeInsets.only(top: AppSpacing.sm),
+                            child: SizedBox(
+                              width: 140,
+                              child: LinearProgressIndicator(),
+                            ),
+                          )
+                        else if (state.historyUnavailable)
                           TextButton(
                             onPressed: () => context
                                 .read<AdminAssistantCubit>()
@@ -260,7 +281,18 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
           ),
           BlocBuilder<AdminAssistantCubit, AdminAssistantState>(
             builder: (context, state) =>
-                state.historyUnavailable && state.conversations.isNotEmpty
+                state.isRestoringHistory && state.conversations.isNotEmpty
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xs,
+                    ),
+                    child: LinearProgressIndicator(
+                      semanticsLabel: isArabic
+                          ? 'جارٍ تحديث المحادثات المحفوظة'
+                          : 'Refreshing saved conversations',
+                    ),
+                  )
+                : state.historyUnavailable && state.conversations.isNotEmpty
                 ? TextButton(
                     onPressed: () => context
                         .read<AdminAssistantCubit>()
@@ -480,7 +512,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
         .read<AdminAssistantCubit>()
         .deleteConversation(id);
     if (!mounted || deleted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showAppToast(
       SnackBar(
         content: Text(
           arabic ? 'تعذر حذف المحادثة' : 'Could not delete conversation',
@@ -575,15 +607,9 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
     ThemeData theme,
   ) {
     final arabic = Directionality.of(context) == TextDirection.rtl;
-    final heading = switch (progress.state) {
-      'completed' => arabic ? 'اكتملت خطوات المهمة' : 'Task steps completed',
-      'partially_completed' =>
-        arabic ? 'اكتمل جزء من المهمة' : 'Task partially completed',
-      'blocked' => arabic ? 'تعذّر إكمال المهمة' : 'Task could not complete',
-      'pending_confirmation' =>
-        arabic ? 'بانتظار موافقتك' : 'Waiting for your approval',
-      _ => arabic ? 'تقدّم المهمة' : 'Task progress',
-    };
+    final heading = arabic
+        ? 'تقدّم أبلغ عنه المساعد'
+        : 'Assistant-reported progress';
     final toolLabels = arabic
         ? const <String, String>{
             'search_orders': 'البحث في الطلبات',
@@ -608,6 +634,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
             'get_loyalty_overview': 'ملخص برنامج الولاء',
             'get_abandoned_cart_metrics': 'مؤشرات السلال المتروكة',
             'get_subscription_metrics': 'مؤشرات الاشتراكات',
+            'get_hr_workforce_summary': 'ملخص القوى العاملة',
             'get_marketing_campaign_metrics': 'مؤشرات الحملات التسويقية',
             'get_notification_metrics': 'مؤشرات الإشعارات',
             'get_financial_reconciliation': 'المطابقة المالية',
@@ -655,6 +682,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
             'get_loyalty_overview': 'Loyalty program overview',
             'get_abandoned_cart_metrics': 'Abandoned cart metrics',
             'get_subscription_metrics': 'Subscription health metrics',
+            'get_hr_workforce_summary': 'Workforce summary',
             'get_marketing_campaign_metrics': 'Marketing campaign metrics',
             'get_notification_metrics': 'Notification metrics',
             'get_financial_reconciliation': 'Financial reconciliation',
@@ -754,6 +782,15 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                 ),
               ),
           ],
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            arabic
+                ? 'هذا وصف لمسار المساعد، ولا يثبت وحده تنفيذ عملية محفوظة.'
+                : 'This is the assistant task trace. It does not by itself prove a saved business operation.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
           if (progress.taskId case final taskId?) ...[
             const SizedBox(height: AppSpacing.xs),
             SelectableText(
@@ -765,6 +802,16 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
               ),
             ),
           ],
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              key: const ValueKey('admin_assistant_task_details'),
+              onPressed: () =>
+                  _showTaskInspector(progress, toolLabels, theme, arabic),
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: Text(arabic ? 'تفاصيل المهمة' : 'Task details'),
+            ),
+          ),
           if (progress.results.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.xs),
             for (final result in progress.results)
@@ -797,6 +844,442 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
           ],
         ],
       ),
+    );
+  }
+
+  Future<void> _showTaskInspector(
+    AdminAssistantTaskProgress progress,
+    Map<String, String> toolLabels,
+    ThemeData theme,
+    bool arabic,
+  ) => showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      final stateLabel = switch (progress.state) {
+        'completed' => arabic ? 'مكتملة' : 'Completed',
+        'partially_completed' =>
+          arabic ? 'مكتملة جزئيًا' : 'Partially completed',
+        'blocked' => arabic ? 'متعذرة' : 'Blocked',
+        'pending_confirmation' =>
+          arabic ? 'بانتظار الموافقة' : 'Awaiting approval',
+        _ => arabic ? 'قيد المراجعة' : 'In progress',
+      };
+      final reasonLabel = switch (progress.recoveryReason) {
+        'provider_rate_limited' =>
+          arabic ? 'حدّ المزوّد عدد الطلبات' : 'Provider rate limit',
+        'provider_timeout' =>
+          arabic ? 'انتهت مهلة المزوّد' : 'Provider timed out',
+        'provider_network_error' =>
+          arabic ? 'تعذر الاتصال بالمزوّد' : 'Provider network error',
+        'invalid_provider_response' =>
+          arabic ? 'استجابة النموذج غير صالحة' : 'Invalid model response',
+        'invalid_provider_tool_call' =>
+          arabic ? 'طلب العملية غير صالح' : 'Invalid tool request',
+        'invalid_structured_plan' =>
+          arabic ? 'خطة التنفيذ غير صالحة' : 'Invalid task plan',
+        'structured_plan_empty' =>
+          arabic ? 'لم تتضمن الخطة خطوات' : 'The plan had no steps',
+        'model_omitted_tool_call' =>
+          arabic ? 'لم يحدد النموذج عملية' : 'Model omitted an operation',
+        'deterministic_recovery_unclassified' =>
+          arabic ? 'تم استخدام استرداد محدود' : 'Bounded recovery was used',
+        _ => null,
+      };
+      final sourceLabels = arabic
+          ? const <String, String>{
+              'native_tool_call': 'استدعاء أداة من النموذج',
+              'structured_model': 'خطة منظّمة من النموذج',
+              'deterministic_recovery': 'استرداد محدد مسبقًا',
+            }
+          : const <String, String>{
+              'native_tool_call': 'Model tool call',
+              'structured_model': 'Structured model plan',
+              'deterministic_recovery': 'Deterministic recovery',
+            };
+      return AlertDialog(
+        key: const ValueKey('admin_assistant_task_inspector'),
+        title: Text(arabic ? 'تفاصيل المهمة' : 'Task details'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 560),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    progress.state == 'blocked'
+                        ? Icons.error_outline
+                        : progress.state == 'pending_confirmation'
+                        ? Icons.pending_outlined
+                        : Icons.task_alt,
+                    color: progress.state == 'blocked'
+                        ? theme.colorScheme.error
+                        : theme.colorScheme.primary,
+                  ),
+                  title: Text(arabic ? 'الحالة' : 'Status'),
+                  subtitle: Text(stateLabel),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.loop),
+                  title: Text(arabic ? 'جولات التخطيط' : 'Planning rounds'),
+                  subtitle: Text('${progress.iterations}'),
+                ),
+                if (progress.taskId case final taskId?)
+                  SelectableText(
+                    arabic
+                        ? 'أثر محادثة من العميل، وليس إثبات تنفيذ: $taskId'
+                        : 'Client conversation trace, not execution proof: $taskId',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                if (progress.retryAfterSeconds case final seconds?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: Text(
+                      arabic
+                          ? 'مدة إعادة المحاولة المقترحة: $seconds ثانية'
+                          : 'Suggested retry delay: $seconds seconds',
+                    ),
+                  ),
+                if (reasonLabel != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: Text(
+                      '${arabic ? 'سبب الاسترداد' : 'Recovery reason'}: $reasonLabel',
+                    ),
+                  ),
+                if (progress.planningSources.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    arabic ? 'مصادر التخطيط' : 'Planning sources',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  for (final source in progress.planningSources)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.account_tree_outlined),
+                      title: Text(sourceLabels[source] ?? source),
+                    ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  arabic ? 'خطوات العمليات' : 'Operation steps',
+                  style: theme.textTheme.titleSmall,
+                ),
+                if (progress.executions.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.xs),
+                    child: Text(
+                      arabic ? 'لا توجد خطوات مسجلة.' : 'No steps recorded.',
+                    ),
+                  )
+                else
+                  for (final (index, step) in progress.executions.indexed)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        step.succeeded
+                            ? Icons.check_circle_outline
+                            : Icons.cancel_outlined,
+                        color: step.succeeded
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.error,
+                      ),
+                      title: Text(
+                        toolLabels[step.tool] ?? step.tool,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${arabic ? 'الخطوة' : 'Step'} ${index + 1} · '
+                        '${step.succeeded ? (arabic ? 'نجحت' : 'Succeeded') : (arabic ? 'لم تنجح' : 'Did not succeed')}',
+                      ),
+                    ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  arabic
+                      ? 'بطاقات النتائج: ${progress.results.length}'
+                      : 'Result cards: ${progress.results.length}',
+                  style: theme.textTheme.titleSmall,
+                ),
+                for (final result in progress.results)
+                  _structuredResultCard(result, toolLabels, theme, arabic),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(arabic ? 'إغلاق' : 'Close'),
+          ),
+        ],
+      );
+    },
+  );
+
+  Widget _authoritativeExecutionTasksCard(
+    List<Map<String, dynamic>> tasks,
+    ThemeData theme,
+    bool arabic,
+  ) => ExpansionTile(
+    key: const ValueKey('admin_assistant_authoritative_tasks'),
+    leading: const Icon(Icons.verified_user_outlined),
+    title: Text(
+      arabic ? 'حالة التنفيذ المحفوظة على الخادم' : 'Server execution state',
+    ),
+    subtitle: Text(
+      arabic
+          ? 'مصدر مستقل عن آثار المحادثة'
+          : 'Separate from conversation traces',
+    ),
+    children: [
+      for (final task in tasks)
+        _authoritativeExecutionTaskTile(task, theme, arabic),
+    ],
+  );
+
+  Widget _authoritativeAgentTaskRunsCard(
+    List<Map<String, dynamic>> tasks,
+    ThemeData theme,
+    bool arabic,
+  ) => ExpansionTile(
+    key: const ValueKey('admin_assistant_server_agent_task_runs'),
+    leading: const Icon(Icons.account_tree_outlined),
+    title: Text(
+      arabic ? 'خطة التنفيذ ونقاط حفظ الخادم' : 'Server plan checkpoints',
+    ),
+    subtitle: Text(
+      arabic
+          ? 'خطوات نفذها الخادم؛ لا تحتوي على معاملات أو بيانات النتائج'
+          : 'Server observed tool steps; arguments and result data are omitted',
+    ),
+    children: [
+      for (final task in tasks)
+        _authoritativeAgentTaskRunTile(task, theme, arabic),
+    ],
+  );
+
+  Widget _authoritativeAgentTaskRunTile(
+    Map<String, dynamic> task,
+    ThemeData theme,
+    bool arabic,
+  ) {
+    final taskId = task['task_id'] as String;
+    final state = '${task['state'] ?? 'unknown'}';
+    final steps = (task['steps'] as List? ?? const [])
+        .whereType<Map>()
+        .map(Map<String, dynamic>.from)
+        .toList(growable: false);
+    final canCancel = state == 'running' || state == 'pending_confirmation';
+    final canResume =
+        state != 'cancelled' &&
+        task['request_message_ordinal'] is int &&
+        steps.isNotEmpty &&
+        steps.every((step) => step['risk'] == 'read_only') &&
+        steps.any(
+          (step) => const {
+            'planned',
+            'running',
+            'failed',
+            'blocked',
+          }.contains(step['state']),
+        );
+    String stateLabel(String value) => switch (value) {
+      'running' => arabic ? 'جارٍ التنفيذ' : 'Running',
+      'pending_confirmation' =>
+        arabic ? 'بانتظار تأكيد صريح' : 'Awaiting explicit confirmation',
+      'completed' => arabic ? 'مكتمل' : 'Completed',
+      'partially_completed' => arabic ? 'مكتمل جزئيًا' : 'Partially completed',
+      'blocked' => arabic ? 'متعذر' : 'Blocked',
+      'cancelled' => arabic ? 'ملغى' : 'Cancelled',
+      _ => arabic ? 'غير معروف' : 'Unknown',
+    };
+
+    return ExpansionTile(
+      key: ValueKey('admin_assistant_server_agent_run_$taskId'),
+      title: Text(
+        '${stateLabel(state)} · ${steps.length} ${arabic ? 'خطوات' : 'steps'}',
+      ),
+      subtitle: SelectableText('Task ID: $taskId'),
+      children: [
+        for (final step in steps)
+          ListTile(
+            dense: true,
+            leading: Icon(
+              step['receipt_verified'] == true
+                  ? Icons.verified_outlined
+                  : Icons.task_alt_outlined,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            title: Text(
+              '${step['tool'] ?? 'tool'} · ${stateLabel('${step['state'] ?? 'unknown'}')}',
+            ),
+            subtitle: Text(
+              step['receipt_verified'] == true
+                  ? (arabic
+                        ? 'تحقق إيصال العملية من قاعدة البيانات'
+                        : 'Database execution receipt verified')
+                  : step['risk'] == 'write_preview' &&
+                        step['state'] == 'pending_confirmation'
+                  ? (arabic
+                        ? 'لم تنفذ العملية حتى الآن'
+                        : 'The business operation has not run yet')
+                  : (arabic
+                        ? 'نقطة حفظ خادمية'
+                        : 'Server execution checkpoint'),
+            ),
+          ),
+        if (canCancel)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                end: AppSpacing.md,
+                bottom: AppSpacing.sm,
+              ),
+              child: TextButton.icon(
+                key: ValueKey('admin_assistant_cancel_agent_run_$taskId'),
+                onPressed: () async {
+                  final cubit = context.read<AdminAssistantCubit>();
+                  final success = await cubit.cancelAuthoritativeAgentTaskRun(
+                    taskId,
+                  );
+                  if (!mounted || success) return;
+                  final isRtl = Directionality.of(context) == TextDirection.rtl;
+                  ScaffoldMessenger.of(context).showAppToast(
+                    SnackBar(
+                      content: Text(
+                        isRtl
+                            ? 'لا يمكن إلغاء الخطوة أثناء تنفيذها أو قبل التحقق من إيصال العملية.'
+                            : 'The plan cannot be cancelled while a step is active or a receipt needs verification.',
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.cancel_outlined),
+                label: Text(arabic ? 'إلغاء الخطة' : 'Cancel plan'),
+              ),
+            ),
+          ),
+        if (canResume)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                end: AppSpacing.md,
+                bottom: AppSpacing.sm,
+              ),
+              child: TextButton.icon(
+                key: ValueKey('admin_assistant_resume_agent_run_$taskId'),
+                onPressed: () async {
+                  final cubit = context.read<AdminAssistantCubit>();
+                  final success = await cubit.resumeAuthoritativeAgentTaskRun(
+                    task,
+                  );
+                  if (!mounted || success) return;
+                  final isRtl = Directionality.of(context) == TextDirection.rtl;
+                  ScaffoldMessenger.of(context).showAppToast(
+                    SnackBar(
+                      content: Text(
+                        isRtl
+                            ? 'تعذّر استئناف الخطة المحفوظة؛ تحقّق من صلاحية الرسالة وحالة الخطوات.'
+                            : 'The saved plan could not resume. Check the saved request and step state.',
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.play_arrow_outlined),
+                label: Text(
+                  arabic ? 'استئناف خطوات القراءة' : 'Resume read steps',
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _authoritativeExecutionTaskTile(
+    Map<String, dynamic> task,
+    ThemeData theme,
+    bool arabic,
+  ) {
+    final taskId = task['task_id'] as String;
+    final state = '${task['state'] ?? 'unknown'}';
+    final receiptVerified = task['receipt_verified'] == true;
+    final sourceConsumed = task['source_consumed'] == true;
+    final stateLabel = switch (state) {
+      'pending_confirmation' when sourceConsumed =>
+        arabic
+            ? 'سُجل التأكيد · يجري التحقق من الإيصال'
+            : 'Confirmation recorded · verifying the receipt',
+      'pending_confirmation' =>
+        arabic
+            ? 'بانتظار التأكيد · لم يُنفذ بعد'
+            : 'Awaiting confirmation · not executed',
+      'completed' when receiptVerified =>
+        arabic
+            ? 'مكتمل · تحقق إيصال العملية'
+            : 'Completed · execution receipt verified',
+      'completed' =>
+        arabic
+            ? 'مكتمل دون إيصال متاح'
+            : 'Completed without an available receipt',
+      'cancelled' => arabic ? 'ملغى' : 'Cancelled',
+      'expired' => arabic ? 'منتهي الصلاحية' : 'Expired',
+      'partially_completed' => arabic ? 'مكتمل جزئيًا' : 'Partially completed',
+      'blocked' => arabic ? 'متعذر' : 'Blocked',
+      _ => arabic ? 'غير معروف' : 'Unknown',
+    };
+    final operation = '${task['source_operation'] ?? ''}';
+    return ListTile(
+      key: ValueKey('admin_assistant_server_task_$taskId'),
+      leading: Icon(
+        receiptVerified ? Icons.verified_outlined : Icons.task_alt_outlined,
+        color: receiptVerified
+            ? theme.colorScheme.primary
+            : theme.colorScheme.onSurfaceVariant,
+      ),
+      title: Text(operation),
+      subtitle: SelectableText('$stateLabel\nTask ID: $taskId'),
+      isThreeLine: true,
+      trailing: state == 'pending_confirmation'
+          ? TextButton(
+              key: ValueKey(
+                sourceConsumed
+                    ? 'admin_assistant_recover_server_task_$taskId'
+                    : 'admin_assistant_cancel_server_task_$taskId',
+              ),
+              onPressed: () async {
+                final cubit = context.read<AdminAssistantCubit>();
+                final success = sourceConsumed
+                    ? await cubit.retryAuthoritativeTaskRecovery(taskId)
+                    : await cubit.cancelAuthoritativeExecutionTask(taskId);
+                if (!mounted || success) return;
+                final isRtl = Directionality.of(context) == TextDirection.rtl;
+                ScaffoldMessenger.of(context).showAppToast(
+                  SnackBar(
+                    content: Text(
+                      isRtl
+                          ? 'تعذّر تحديث حالة المهمة على الخادم.'
+                          : 'The server could not update this task state.',
+                    ),
+                  ),
+                );
+              },
+              child: Text(
+                sourceConsumed
+                    ? (arabic ? 'تحقق مجددًا' : 'Verify again')
+                    : (arabic ? 'إلغاء' : 'Cancel'),
+              ),
+            )
+          : null,
     );
   }
 
@@ -874,7 +1357,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                       .read<AdminAssistantCubit>()
                       .retryExecutionReceipt(receipt);
                   if (!stored && mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    ScaffoldMessenger.of(context).showAppToast(
                       SnackBar(
                         content: Text(
                           arabic
@@ -916,12 +1399,12 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
         _ => await AdminAssistantReportExporter.save(cards),
       };
       if (!mounted || !saved) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(content: Text(arabic ? 'تم حفظ التقرير' : 'Report saved')),
       );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(arabic ? 'تعذر حفظ التقرير' : 'Could not save report'),
         ),
@@ -1009,6 +1492,9 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
             'unknown_delivery_total': 'نتيجة تسليم غير معروفة',
             'unknown_total': 'نتيجة غير معروفة',
             'total': 'الإجمالي',
+            'probation': 'فترة التجربة',
+            'on_leave': 'في إجازة',
+            'terminated': 'انتهت خدماتهم',
             'unread': 'غير المقروءة',
             'today': 'اليوم',
             'this_month': 'هذا الشهر',
@@ -1158,6 +1644,9 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
             'unknown_delivery_total': 'Unknown delivery outcome',
             'unknown_total': 'Unknown outcome',
             'total': 'Total',
+            'probation': 'Probation',
+            'on_leave': 'On leave',
+            'terminated': 'Terminated',
             'unread': 'Unread',
             'today': 'Today',
             'this_month': 'This month',

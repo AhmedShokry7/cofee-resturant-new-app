@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -1025,7 +1026,7 @@ class _BannerDraftControlsState extends State<_BannerDraftControls> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(adminErrorMessage(error))));
+            .showAppToast(SnackBar(content: Text(adminErrorMessage(error))));
       }
     } finally {
       if (mounted) setState(() => _uploadingIndex = null);

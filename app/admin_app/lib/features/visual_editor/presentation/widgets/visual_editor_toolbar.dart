@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -481,7 +482,7 @@ Future<void> confirmVisualEditorDiscard(
   final ok = await cubit.discardDraft();
   if (ok && context.mounted) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(S.visualEditorDiscardDone)));
+        .showAppToast(SnackBar(content: Text(S.visualEditorDiscardDone)));
   }
 }
 
@@ -746,7 +747,7 @@ class _VersionsDialogState extends State<_VersionsDialog> {
       final restored = await widget.cubit.restoreVersion(version.id);
       if (!mounted || !context.mounted) return;
       if (restored == null) {
-        messenger.showSnackBar(
+        messenger.showAppToast(
           SnackBar(content: Text(S.visualEditorVersionRestoreFailed)),
         );
         return;
@@ -754,7 +755,7 @@ class _VersionsDialogState extends State<_VersionsDialog> {
       await widget.cubit.previewVersion(restored.id);
       if (!mounted || !context.mounted) return;
       Navigator.of(context).pop();
-      messenger.showSnackBar(
+      messenger.showAppToast(
         SnackBar(content: Text(S.visualEditorVersionRestored)),
       );
     } finally {
@@ -771,14 +772,14 @@ class _VersionsDialogState extends State<_VersionsDialog> {
         _notes[version.id]!.text,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(content: Text(S.visualEditorVersionDetailsSaved)),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(S.visualEditorVersionNoteFailed)));
+      ).showAppToast(SnackBar(content: Text(S.visualEditorVersionNoteFailed)));
     } finally {
       if (mounted) setState(() => _busy.remove(version.id));
     }
@@ -817,11 +818,11 @@ class _VersionsDialogState extends State<_VersionsDialog> {
         _busy.remove(version.id);
       });
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.visualEditorVersionDeleted)));
+          .showAppToast(SnackBar(content: Text(S.visualEditorVersionDeleted)));
     } catch (_) {
       if (!mounted || !context.mounted) return;
       setState(() => _busy.remove(version.id));
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(content: Text(S.visualEditorVersionDeleteFailed)),
       );
     }

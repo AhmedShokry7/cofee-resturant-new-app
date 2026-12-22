@@ -9,14 +9,21 @@ abstract final class HrEmployeeStrings {
   static String get fileTitle => _ar ? 'ملف الموظف' : 'Employee file';
   static String get overview => _ar ? 'نظرة عامة' : 'Overview';
   static String get employment => _ar ? 'العمل' : 'Employment';
+  static String get employmentHistory =>
+      _ar ? 'سجل العمل' : 'Employment history';
   static String get organization => _ar ? 'التنظيم' : 'Organization';
   static String get attendance => _ar ? 'الحضور' : 'Attendance';
   static String get leave => _ar ? 'الإجازات' : 'Leave';
   static String get payAndFinance => _ar ? 'الأجور والماليات' : 'Pay & finance';
+  static String get performanceAndRelations =>
+      _ar ? 'الأداء والعلاقات' : 'Performance & relations';
   static String get documents => _ar ? 'المستندات' : 'Documents';
   static String get documentsPrivateHelp => _ar
-      ? 'مستندات خاصة محفوظة مع سجل الإصدارات. الملفات المتاحة PDF أو JPEG أو PNG حتى 10 ميغابايت.'
-      : 'Private documents with retained version history. PDF, JPEG or PNG files up to 10 MB.';
+      ? 'مستندات خاصة بصلاحيات وصول محددة. الملفات المتاحة PDF أو JPEG أو PNG حتى 20 ميغابايت.'
+      : 'Private documents with scoped access. PDF, JPEG or PNG files up to 20 MB.';
+  static String get documentsRestricted => _ar
+      ? 'لا تملك صلاحية عرض مستندات الموظف.'
+      : 'You do not have permission to view employee documents.';
   static String get noDocuments =>
       _ar ? 'لا توجد مستندات محفوظة' : 'No documents have been saved';
   static String get uploadDocument => _ar ? 'رفع مستند' : 'Upload document';
@@ -35,6 +42,7 @@ abstract final class HrEmployeeStrings {
   static String get documentVersion => _ar ? 'الإصدار' : 'Version';
   static String get documentUploadedBy => _ar ? 'رفعه' : 'Uploaded by';
   static String get documentActive => _ar ? 'ساري' : 'Active';
+  static String get documentReady => _ar ? 'جاهز' : 'Ready';
   static String get documentSuperseded =>
       _ar ? 'إصدار سابق' : 'Previous version';
   static String get documentArchivedStatus => _ar ? 'مؤرشف' : 'Archived';
@@ -128,4 +136,34 @@ abstract final class HrEmployeeStrings {
   static String get outstanding => _ar ? 'المتبقي' : 'Outstanding';
   static String get effectiveFrom => _ar ? 'ساري من' : 'Effective from';
   static String get effectiveTo => _ar ? 'ساري حتى' : 'Effective to';
+  static String get historyEffectiveOn => _ar ? 'تاريخ الأثر' : 'Effective on';
+  static String get historyRecorded => _ar ? 'سُجّل' : 'Recorded';
+  static String get historyChangedBy => _ar ? 'عدّله' : 'Changed by';
+  static String get historyChange =>
+      _ar ? 'تغيير بيانات العمل' : 'Employment terms changed';
+  static String get historyLoading =>
+      _ar ? 'جارٍ تحميل سجل العمل…' : 'Loading employment history…';
+  static String get historyLoadFailed => _ar
+      ? 'تعذر تحميل سجل العمل. تحقق من الاتصال والصلاحية ثم أعد المحاولة.'
+      : 'Could not load employment history. Check access and connection, then retry.';
+  static String get historyEmpty => _ar
+      ? 'لم تُسجّل تغييرات على بيانات العمل بعد.'
+      : 'No employment term changes have been recorded yet.';
+  static String get employmentEffectiveHelp => _ar
+      ? 'يُسجّل هذا التاريخ كتاريخ سريان للتغيير. تُطبّق البيانات الحالية فور الحفظ؛ التواريخ المستقبلية غير متاحة.'
+      : 'Records when the change took effect. Current details update on save; future effective dates are unavailable.';
+  static String get futureEffectiveDate => _ar
+      ? 'اختر تاريخ اليوم أو تاريخًا سابقًا. جدولة التغييرات المستقبلية غير متاحة.'
+      : 'Choose today or an earlier date. Future changes cannot be scheduled yet.';
+
+  static String historyFieldLabel(String key) => switch (key) {
+    'employee_number' => employeeNumber,
+    'department' => department,
+    'job_title' => jobTitle,
+    'employment_type' => employmentType,
+    'employment_status' => employmentStatus,
+    'hired_on' => hireDate,
+    'terminated_on' => terminationDate,
+    _ => key,
+  };
 }

@@ -197,7 +197,7 @@ begin
   -- The policy row ships with every rate at zero and the deduction switch off.
   if (select count(*) from hr.settings where id = 1
         and absence_day_rate = 0 and late_minute_rate = 0 and early_minute_rate = 0
-        and max_salary_deduction_percent = 0 and cashier_deduction_allowed = false) <> 1 then
+        and max_salary_deduction_percent = 0 and cashier_deduction_allowed = false) IS DISTINCT FROM 1 then
     raise exception 'FAIL 0: hr.settings did not start as a no-money-movement policy';
   end if;
 end $$;
@@ -285,13 +285,16 @@ begin
   end if;
   if (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname = 'hr' and c.relkind = 'r'
-          and has_table_privilege('authenticated', c.oid, 'SELECT')) <> 0 then
+          and has_table_privilege('authenticated', c.oid, 'SELECT')) IS DISTINCT FROM 0 then
     raise exception 'FAIL 1: authenticated reads at least one hr table directly';
   end if;
   if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'hr'
           and has_function_privilege('authenticated', p.oid, 'EXECUTE')
-          and p.oid <> 'hr.employee_document_storage_allowed(text,text,boolean,boolean)'::regprocedure) <> 0 then
+          and p.oid not in (
+            'hr.employee_document_storage_allowed(text,text,boolean,boolean)'::regprocedure,
+            'hr.employee_document_live_storage_allowed(text,text,boolean,boolean)'::regprocedure
+          )) IS DISTINCT FROM 0 then
     raise exception 'FAIL 1: authenticated executes an unapproved hr internal function';
   end if;
   if not has_function_privilege('authenticated',
@@ -299,6 +302,12 @@ begin
      or has_function_privilege('anon',
        'hr.employee_document_storage_allowed(text,text,boolean,boolean)', 'EXECUTE') then
     raise exception 'FAIL 1: the narrowly scoped storage policy helper grants are incorrect';
+  end if;
+  if not has_function_privilege('authenticated',
+       'hr.employee_document_live_storage_allowed(text,text,boolean,boolean)', 'EXECUTE')
+     or has_function_privilege('anon',
+       'hr.employee_document_live_storage_allowed(text,text,boolean,boolean)', 'EXECUTE') then
+    raise exception 'FAIL 1: the deployed private-storage policy helper grants are incorrect';
   end if;
   if not has_function_privilege('authenticated',
        'public.admin_hr_employees(text,uuid,text,text)', 'EXECUTE') then
@@ -322,7 +331,7 @@ begin
     raise exception 'FAIL 2a: a cashier read the employee directory';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%missing permission: hr.employee.read%' then raise; end if;
   end;
   begin
@@ -330,7 +339,7 @@ begin
     raise exception 'FAIL 2a: a cashier generated a payroll run';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%missing permission: hr.payroll.manage%' then raise; end if;
   end;
   begin
@@ -338,7 +347,7 @@ begin
     raise exception 'FAIL 2a: a cashier approved a payroll run';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%missing permission: hr.payroll.approve%' then raise; end if;
   end;
   begin
@@ -346,7 +355,7 @@ begin
     raise exception 'FAIL 2a: a cashier marked a run paid';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%missing permission: hr.payroll.pay%' then raise; end if;
   end;
   begin
@@ -354,7 +363,7 @@ begin
     raise exception 'FAIL 2a: a cashier read the adjustments ledger';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       -- The ledger opens for either payroll.read or finance.adjust; the cashier
       -- holds neither, so the refusal names the code it checked first.
       if sqlerrm not like '%missing permission: hr.payroll.read%' then raise; end if;
@@ -364,7 +373,7 @@ begin
     raise exception 'FAIL 2a: a cashier edited the HR policy';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%missing permission: hr.settings.manage%' then raise; end if;
   end;
   -- The permission arm runs before the scope arm, so this names the code the
@@ -375,7 +384,7 @@ begin
     raise exception 'FAIL 2a: a cashier set a salary';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%missing permission: hr.compensation.manage%' then raise; end if;
   end;
 end $$;
@@ -391,7 +400,7 @@ begin
     raise exception 'FAIL 2b: a customer read the employee directory';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%not authenticated%' then raise; end if;
   end;
   -- The self-service surface a cashier legitimately owns still refuses them.
@@ -400,7 +409,7 @@ begin
     raise exception 'FAIL 2b: a customer clocked in';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%not authenticated%' then raise; end if;
   end;
   begin
@@ -409,7 +418,7 @@ begin
     raise exception 'FAIL 2b: a customer requested leave';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%not authenticated%' then raise; end if;
   end;
 end $$;
@@ -426,7 +435,7 @@ begin
     raise exception 'FAIL 2c: anon read the employee directory';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%permission denied for function admin_hr_employees%' then raise; end if;
   end;
   begin
@@ -435,7 +444,7 @@ begin
     raise exception 'FAIL 2c: anon reviewed a cashier discrepancy';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%permission denied for function admin_hr_review_discrepancy%' then raise; end if;
   end;
 end $$;
@@ -463,7 +472,7 @@ begin
     into seen
     from jsonb_array_elements(v) e
    where e ->> 'staff_id' like '6d000000%';
-  if seen <> '6d000000-0000-4000-8000-000000000001,6d000000-0000-4000-8000-000000000002,'
+  if seen IS DISTINCT FROM '6d000000-0000-4000-8000-000000000001,6d000000-0000-4000-8000-000000000002,'
           || '6d000000-0000-4000-8000-000000000003,6d000000-0000-4000-8000-000000000004,'
           || '6d000000-0000-4000-8000-000000000005,6d000000-0000-4000-8000-000000000006,'
           || '6d000000-0000-4000-8000-000000000007' then
@@ -486,7 +495,7 @@ begin
     into seen
     from jsonb_array_elements(v) e
    where e ->> 'staff_id' like '6d000000%';
-  if seen <> '6d000000-0000-4000-8000-000000000003,6d000000-0000-4000-8000-000000000005' then
+  if seen IS DISTINCT FROM '6d000000-0000-4000-8000-000000000003,6d000000-0000-4000-8000-000000000005' then
     raise exception 'FAIL 3a: the branch 2 filter answers %, expected the branch 2 manager and cashier', seen;
   end if;
 end $$;
@@ -499,7 +508,7 @@ begin
     raise exception 'FAIL 3a: an unknown employment status was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%invalid employment status%' then raise; end if;
   end;
 end $$;
@@ -525,7 +534,7 @@ begin
     into seen
     from jsonb_array_elements(v) e
    where e ->> 'staff_id' like '6d000000%';
-  if seen <> '6d000000-0000-4000-8000-000000000003,6d000000-0000-4000-8000-000000000005' then
+  if seen IS DISTINCT FROM '6d000000-0000-4000-8000-000000000003,6d000000-0000-4000-8000-000000000005' then
     raise exception 'FAIL 3b: the branch 2 manager sees %, expected only their own branch staff', seen;
   end if;
 
@@ -587,7 +596,7 @@ begin
     raise exception 'FAIL 3b: the branch 2 manager scheduled a branch 1 employee';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%staff member out of scope%' then raise; end if;
   end;
   -- A staff member they DO reach, scheduled into a branch they do not reach:
@@ -600,7 +609,7 @@ begin
     raise exception 'FAIL 3b: a branch 2 manager scheduled into branch 1';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%branch out of scope%' then raise; end if;
   end;
   -- Compensation is a manager code, and this fixture holds the manager role on
@@ -615,7 +624,7 @@ begin
     raise exception 'FAIL 3b: a branch-scoped manager set a salary outside their branch';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%staff member out of scope%' then raise; end if;
   end;
 end $$;
@@ -634,7 +643,7 @@ begin
     raise exception 'FAIL 4: a cashier clocked in on another branch';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%branch out of scope%' then raise; end if;
   end;
 
@@ -656,7 +665,7 @@ begin
     raise exception 'FAIL 4: a second open session was created';
   exception
     when others then
-      if sqlstate <> '23505' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23505' then raise; end if;
       if sqlerrm not like '%already clocked in%' then raise; end if;
   end;
 end $$;
@@ -673,7 +682,7 @@ begin
     raise exception 'FAIL 4: a correction without a reason was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%needs a reason%' then raise; end if;
   end;
   begin
@@ -682,17 +691,17 @@ begin
     raise exception 'FAIL 4: a correction with no change was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%no change proposed%' then raise; end if;
   end;
 
   v := public.admin_hr_request_attendance_correction(
     '6d000000-0000-4000-8000-000000000004', current_setting('test.session')::uuid,
     null, '2026-12-31T18:00:00Z', 'نسيت أسجل الخروج');
-  if v is null or (v ->> 'status') <> 'pending' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'pending' then
     raise exception 'FAIL 4: the correction request is not pending';
   end if;
-  if (v ->> 'session_id') <> current_setting('test.session') then
+  if (v ->> 'session_id') IS DISTINCT FROM current_setting('test.session') then
     raise exception 'FAIL 4: the correction lost the session it disputes';
   end if;
   perform set_config('test.correction', v ->> 'id', true);
@@ -706,7 +715,7 @@ begin
     raise exception 'FAIL 4: a second pending correction on the same session was accepted';
   exception
     when others then
-      if sqlstate <> '23505' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23505' then raise; end if;
   end;
 end $$;
 
@@ -729,7 +738,7 @@ begin
     raise exception 'FAIL 4: a correction was accepted for an employee with no branch';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%no branch to record attendance in%' then raise; end if;
   end;
 
@@ -749,8 +758,8 @@ begin
     raise exception 'FAIL 4: a manager approved their own attendance correction';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
-      if sqlerrm not like '%cannot approve your own attendance correction%' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
+      if sqlerrm not like '%attendance request preparer cannot review it%' then raise; end if;
   end;
 end $$;
 
@@ -766,10 +775,10 @@ begin
     raise exception 'FAIL 4: the pending correction already rewrote the session';
   end if;
   select status into v_status from hr.attendance_corrections where id = current_setting('test.correction')::uuid;
-  if v_status <> 'pending' then
+  if v_status IS DISTINCT FROM 'pending' then
     raise exception 'FAIL 4: the correction row is % before any review', v_status;
   end if;
-  if (select count(*) from hr.attendance_sessions where staff_id in ('6d000000-0000-4000-8000-000000000004','6d000000-0000-4000-8000-000000000003')) <> 1 then
+  if (select count(*) from hr.attendance_sessions where staff_id in ('6d000000-0000-4000-8000-000000000004','6d000000-0000-4000-8000-000000000003')) IS DISTINCT FROM 1 then
     raise exception 'FAIL 4: a request created an attendance session of its own';
   end if;
 end $$;
@@ -786,7 +795,7 @@ declare v jsonb;
 begin
   v := public.admin_hr_review_attendance_correction(
     current_setting('test.correction')::uuid, true, 'مقبول');
-  if v is null or (v ->> 'status') <> 'approved' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'approved' then
     raise exception 'FAIL 4: the cashier correction was not approved';
   end if;
 end $$;
@@ -803,7 +812,7 @@ begin
     raise exception 'FAIL 4: a reviewed correction was reviewed again';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%already reviewed%' then raise; end if;
   end;
 end $$;
@@ -830,7 +839,7 @@ begin
     raise exception 'FAIL 4: a clock-out closed a session that was already closed';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%no open attendance session%' then raise; end if;
   end;
 end $$;
@@ -839,11 +848,11 @@ reset role;
 do $$
 declare v_out timestamptz;
 begin
-  if (select count(*) from hr.attendance_sessions where staff_id in ('6d000000-0000-4000-8000-000000000004','6d000000-0000-4000-8000-000000000003')) <> 2 then
+  if (select count(*) from hr.attendance_sessions where staff_id in ('6d000000-0000-4000-8000-000000000004','6d000000-0000-4000-8000-000000000003')) IS DISTINCT FROM 2 then
     raise exception 'FAIL 4: expected two attendance sessions after the two approvals, found %',
       (select count(*) from hr.attendance_sessions);
   end if;
-  if (select count(*) from hr.attendance_sessions where clock_out is null and staff_id in ('6d000000-0000-4000-8000-000000000004','6d000000-0000-4000-8000-000000000003')) <> 0 then
+  if (select count(*) from hr.attendance_sessions where clock_out is null and staff_id in ('6d000000-0000-4000-8000-000000000004','6d000000-0000-4000-8000-000000000003')) IS DISTINCT FROM 0 then
     raise exception 'FAIL 4: an approval left a session open';
   end if;
 
@@ -872,7 +881,7 @@ begin
   if v is null or (v ->> 'id') is null then
     raise exception 'FAIL 5: the first schedule was not created';
   end if;
-  if (v ->> 'status') <> 'published' then
+  if (v ->> 'status') IS DISTINCT FROM 'published' then
     raise exception 'FAIL 5: the schedule lost the status it was given';
   end if;
   perform set_config('test.schedule', v ->> 'id', true);
@@ -885,7 +894,7 @@ begin
     raise exception 'FAIL 5: an overlapping schedule was accepted';
   exception
     when others then
-      if sqlstate <> '23505' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23505' then raise; end if;
       if sqlerrm not like '%overlapping work schedule%' then raise; end if;
   end;
 
@@ -897,7 +906,7 @@ begin
     raise exception 'FAIL 5: a schedule ending before it starts was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%invalid schedule window%' then raise; end if;
   end;
   begin
@@ -907,7 +916,7 @@ begin
     raise exception 'FAIL 5: a schedule longer than 24 hours was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%cannot exceed 24 hours%' then raise; end if;
   end;
   begin
@@ -917,7 +926,7 @@ begin
     raise exception 'FAIL 5: a break longer than the shift was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%invalid break length%' then raise; end if;
   end;
   begin
@@ -927,7 +936,7 @@ begin
     raise exception 'FAIL 5: an unknown schedule status was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%invalid schedule status%' then raise; end if;
   end;
 
@@ -941,7 +950,7 @@ begin
     raise exception 'FAIL 5: a schedule was written for a branch that does not exist';
   exception
     when others then
-      if sqlstate <> 'P0002' then raise; end if;
+      if sqlstate IS DISTINCT FROM 'P0002' then raise; end if;
       if sqlerrm not like '%branch not found or inactive%' then raise; end if;
   end;
 
@@ -961,7 +970,7 @@ declare v jsonb;
 begin
   v := public.admin_hr_set_schedule_status(
     current_setting('test.schedule')::uuid, 'cancelled');
-  if v is null or (v ->> 'status') <> 'cancelled' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'cancelled' then
     raise exception 'FAIL 5: cancelling the published schedule returned %', v;
   end if;
 
@@ -987,7 +996,7 @@ begin
     raise exception 'FAIL 6: a negative basic salary was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%invalid basic salary%' then raise; end if;
   end;
   begin
@@ -996,13 +1005,13 @@ begin
     raise exception 'FAIL 6: a negative allowance was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%allowances cannot be negative%' then raise; end if;
   end;
 
   v := public.admin_hr_set_compensation(
     '6d000000-0000-4000-8000-000000000004', 5000, 1000, 500, 0, '2026-01-01', 'راتب البداية');
-  if v is null or (v ->> 'basic_salary')::numeric <> 5000 then
+  if v is null or (v ->> 'basic_salary')::numeric IS DISTINCT FROM 5000 then
     raise exception 'FAIL 6: the first salary record did not land';
   end if;
 
@@ -1012,7 +1021,7 @@ begin
     raise exception 'FAIL 6: two salary records start on the same date';
   exception
     when others then
-      if sqlstate <> '23505' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23505' then raise; end if;
       if sqlerrm not like '%already starts on this date%' then raise; end if;
   end;
 
@@ -1029,7 +1038,7 @@ begin
     raise exception 'FAIL 6: a salary record was backdated behind a later one';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%cannot backdate before a later compensation record%' then raise; end if;
   end;
 end $$;
@@ -1037,18 +1046,18 @@ end $$;
 reset role;
 do $$
 begin
-  if (select count(*) from hr.compensations where staff_id = '6d000000-0000-4000-8000-000000000004') <> 2 then
+  if (select count(*) from hr.compensations where staff_id = '6d000000-0000-4000-8000-000000000004') IS DISTINCT FROM 2 then
     raise exception 'FAIL 6: the salary history is not two records';
   end if;
   if (select effective_to from hr.compensations
        where staff_id = '6d000000-0000-4000-8000-000000000004' and effective_from = '2026-01-01')
-     <> date '2026-05-31' then
+     IS DISTINCT FROM date '2026-05-31' then
     raise exception 'FAIL 6: the new record did not close the one it replaces';
   end if;
   -- Gross stays 6500 through every period this test generates.
   if (select basic_salary + housing_allowance + transport_allowance + other_allowance
         from hr.compensations
-       where staff_id = '6d000000-0000-4000-8000-000000000004' and effective_from = '2026-06-01') <> 6500 then
+       where staff_id = '6d000000-0000-4000-8000-000000000004' and effective_from = '2026-06-01') IS DISTINCT FROM 6500 then
     raise exception 'FAIL 6: the gross used by the arithmetic below is not 6500';
   end if;
 end $$;
@@ -1069,7 +1078,7 @@ begin
     raise exception 'FAIL 7: a zero advance request was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%advance amount must be positive%' then raise; end if;
   end;
   begin
@@ -1077,7 +1086,7 @@ begin
     raise exception 'FAIL 7: an advance without a reason was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%needs a reason%' then raise; end if;
   end;
   begin
@@ -1085,12 +1094,12 @@ begin
     raise exception 'FAIL 7: an installment larger than the advance was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%installment must be positive and no larger%' then raise; end if;
   end;
 
   v := public.hr_request_advance(1200, 300, 'ظرف عائلي');
-  if v is null or (v ->> 'status') <> 'pending' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'pending' then
     raise exception 'FAIL 7: the advance request did not open as pending';
   end if;
   perform set_config('test.advance', v ->> 'id', true);
@@ -1100,7 +1109,7 @@ begin
     raise exception 'FAIL 7: a second open advance request was accepted';
   exception
     when others then
-      if sqlstate <> '23505' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23505' then raise; end if;
       if sqlerrm not like '%advance request is already open%' then raise; end if;
   end;
 
@@ -1111,7 +1120,7 @@ begin
     raise exception 'FAIL 7: a cashier reviewed an advance';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%missing permission: hr.finance.adjust%' then raise; end if;
   end;
 end $$;
@@ -1128,12 +1137,12 @@ begin
     raise exception 'FAIL 7: an installment above the outstanding amount was approved';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%installment must be positive and no larger than the outstanding%' then raise; end if;
   end;
 
   v := public.admin_hr_review_advance(current_setting('test.advance')::uuid, true, 300, 'معتمد');
-  if v is null or (v ->> 'status') <> 'approved' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'approved' then
     raise exception 'FAIL 7: the advance was not approved';
   end if;
 
@@ -1147,7 +1156,7 @@ begin
     raise exception 'FAIL 7: a disbursed advance was disbursed again';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%only an approved advance can be disbursed%' then raise; end if;
   end;
 
@@ -1160,7 +1169,7 @@ begin
     raise exception 'FAIL 7: a manager approved their own advance request';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%cannot review your own advance request%' then raise; end if;
   end;
 end $$;
@@ -1174,7 +1183,7 @@ begin
     raise exception 'FAIL 7: a payroll year of 1999 was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%invalid payroll year%' then raise; end if;
   end;
   begin
@@ -1182,7 +1191,7 @@ begin
     raise exception 'FAIL 7: a payroll month of 13 was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%invalid payroll month%' then raise; end if;
   end;
   begin
@@ -1192,19 +1201,19 @@ begin
     raise exception 'FAIL 7: a period that has not started was calculated';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%has not started yet%' then raise; end if;
   end;
 
   v := public.admin_hr_generate_payroll(2026, 8, 'احتساب أغسطس');
-  if v is null or (v ->> 'status') <> 'calculated' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'calculated' then
     raise exception 'FAIL 7: the August run did not calculate';
   end if;
-  if (v ->> 'statement_count')::int <> 1 then
+  if (v ->> 'statement_count')::int IS DISTINCT FROM 1 then
     raise exception 'FAIL 7: August pays % employees, expected only the cashier with a salary',
       v ->> 'statement_count';
   end if;
-  if (v ->> 'total_deductions')::numeric <> 300 or (v ->> 'total_net')::numeric <> 6200 then
+  if (v ->> 'total_deductions')::numeric IS DISTINCT FROM 300 or (v ->> 'total_net')::numeric IS DISTINCT FROM 6200 then
     raise exception 'FAIL 7: August is net % with deductions %; expected 6200 / 300',
       v ->> 'total_net', v ->> 'total_deductions';
   end if;
@@ -1220,11 +1229,11 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_approve_payroll(current_setting('test.run8')::uuid, 'اعتماد أغسطس');
-  if v is null or (v ->> 'status') <> 'approved' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'approved' then
     raise exception 'FAIL 7: the August run was not approved';
   end if;
   v := public.admin_hr_pay_payroll(current_setting('test.run8')::uuid, 'صُرف');
-  if v is null or (v ->> 'status') <> 'paid' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'paid' then
     raise exception 'FAIL 7: the approved August run was not marked paid';
   end if;
 end $$;
@@ -1234,16 +1243,16 @@ do $$
 declare v hr.salary_advances%rowtype;
 begin
   select * into v from hr.salary_advances where id = current_setting('test.advance')::uuid;
-  if v.status <> 'disbursed' or v.settled_amount <> 300 or round(v.amount - v.settled_amount, 2) <> 900 then
+  if v.status IS DISTINCT FROM 'disbursed' or v.settled_amount IS DISTINCT FROM 300 or round(v.amount - v.settled_amount, 2) IS DISTINCT FROM 900 then
     raise exception 'FAIL 7: approving August settled the advance as % / % of %',
       v.status, v.settled_amount, v.amount;
   end if;
   if (select count(*) from hr.payroll_line_items where payroll_run_id = current_setting('test.run8')::uuid
-        and source_type = 'salary_advance') <> 1 then
+        and source_type = 'salary_advance') IS DISTINCT FROM 1 then
     raise exception 'FAIL 7: the August run has no advance line to settle from';
   end if;
   if (select count(*) from hr.payroll_line_items where payroll_run_id = current_setting('test.run8')::uuid
-        and kind = 'deduction' and source_type = 'adjustment') <> 0 then
+        and kind = 'deduction' and source_type = 'adjustment') IS DISTINCT FROM 0 then
     raise exception 'FAIL 7: August deducted an adjustment that no one approved';
   end if;
 end $$;
@@ -1264,7 +1273,7 @@ begin
     raise exception 'FAIL 8: an adjustment with no employee was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%staff member is required%' then raise; end if;
   end;
   begin
@@ -1273,7 +1282,7 @@ begin
     raise exception 'FAIL 8: an unknown adjustment kind was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%invalid adjustment kind%' then raise; end if;
   end;
   begin
@@ -1282,7 +1291,7 @@ begin
     raise exception 'FAIL 8: an adjustment of zero was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%adjustment amount must be positive%' then raise; end if;
   end;
   begin
@@ -1291,7 +1300,7 @@ begin
     raise exception 'FAIL 8: an adjustment without a reason was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%adjustment needs a reason%' then raise; end if;
   end;
   begin
@@ -1300,13 +1309,13 @@ begin
     raise exception 'FAIL 8: a negative quantity was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%quantity must be positive%' then raise; end if;
   end;
 
   v := public.admin_hr_create_adjustment(
     '6d000000-0000-4000-8000-000000000004', 'deduction', 500, 'خصم مخالفة', '2026-09-15', null);
-  if v is null or (v ->> 'status') <> 'pending' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'pending' then
     raise exception 'FAIL 8: the adjustment did not open as pending';
   end if;
   perform set_config('test.adjustment', v ->> 'id', true);
@@ -1318,17 +1327,17 @@ begin
     raise exception 'FAIL 8: a manager approved their own adjustment';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%cannot approve your own adjustment%' then raise; end if;
   end;
 
   -- And while it is pending, the money does not move.
   v := public.admin_hr_generate_payroll(2026, 9, 'قبل الاعتماد');
-  if (v ->> 'total_deductions')::numeric <> 300 then
+  if (v ->> 'total_deductions')::numeric IS DISTINCT FROM 300 then
     raise exception 'FAIL 8: September deducted % before the adjustment was approved; only the 300 advance installment is allowed',
       v ->> 'total_deductions';
   end if;
-  if (v ->> 'total_net')::numeric <> 6200 then
+  if (v ->> 'total_net')::numeric IS DISTINCT FROM 6200 then
     raise exception 'FAIL 8: an unapproved adjustment changed the net to %', v ->> 'total_net';
   end if;
   perform set_config('test.run9', v ->> 'run_id', true);
@@ -1341,7 +1350,7 @@ declare
   v_adj uuid := current_setting('test.adjustment')::uuid;
 begin
   if (select count(*) from hr.payroll_line_items l
-        where l.payroll_run_id = v_run and l.source_type = 'adjustment') <> 0 then
+        where l.payroll_run_id = v_run and l.source_type = 'adjustment') IS DISTINCT FROM 0 then
     raise exception 'FAIL 8: a pending adjustment was written into the payslip';
   end if;
   if (select payroll_run_id from hr.adjustments where id = v_adj) is not null then
@@ -1357,7 +1366,7 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_review_adjustment(current_setting('test.adjustment')::uuid, true, 'معتمد بعد المراجعة');
-  if v is null or (v ->> 'status') <> 'approved' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'approved' then
     raise exception 'FAIL 8: the owner could not approve the pending adjustment';
   end if;
 end $$;
@@ -1369,11 +1378,11 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_generate_payroll(2026, 9, 'بعد الاعتماد');
-  if (v ->> 'total_deductions')::numeric <> 800 or (v ->> 'total_net')::numeric <> 5700 then
+  if (v ->> 'total_deductions')::numeric IS DISTINCT FROM 800 or (v ->> 'total_net')::numeric IS DISTINCT FROM 5700 then
     raise exception 'FAIL 8: September after approval is net % with deductions %; expected 5700 / 800',
       v ->> 'total_net', v ->> 'total_deductions';
   end if;
-  if (v ->> 'run_id') <> current_setting('test.run9') then
+  if (v ->> 'run_id') IS DISTINCT FROM current_setting('test.run9') then
     raise exception 'FAIL 8: recalculating a period opened a second run instead of replacing it';
   end if;
 
@@ -1384,7 +1393,7 @@ begin
     raise exception 'FAIL 8: a manager approved a payroll run';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%missing permission: hr.payroll.approve%' then raise; end if;
   end;
   begin
@@ -1392,7 +1401,7 @@ begin
     raise exception 'FAIL 8: a manager marked a payroll run paid';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%missing permission: hr.payroll.pay%' then raise; end if;
   end;
 
@@ -1404,12 +1413,12 @@ begin
     raise exception 'FAIL 8: a calculated run was marked paid';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%only an approved run can be marked paid%' then raise; end if;
   end;
 
   v := public.admin_hr_approve_payroll(current_setting('test.run9')::uuid, 'معتمد');
-  if v is null or (v ->> 'status') <> 'approved' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'approved' then
     raise exception 'FAIL 8: the approver role could not approve a calculated run';
   end if;
 
@@ -1422,7 +1431,7 @@ begin
     raise exception 'FAIL 8: an adjustment inside a payroll snapshot was reversed';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%already in a payroll snapshot; create a correction%' then raise; end if;
   end;
 
@@ -1432,7 +1441,7 @@ begin
     raise exception 'FAIL 8: an approved period was recalculated';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%already approved; use a correction%' then raise; end if;
   end;
 end $$;
@@ -1449,7 +1458,7 @@ begin
     raise exception 'FAIL 8: a branch-scoped manager calculated a brand payroll run';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%need all-branch scope%' then raise; end if;
   end;
 end $$;
@@ -1465,7 +1474,7 @@ begin
     raise exception 'FAIL 8: a reversal without a reason was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%a reversal needs a reason%' then raise; end if;
   end;
   begin
@@ -1473,7 +1482,7 @@ begin
     raise exception 'FAIL 8: an unknown adjustment was reversed';
   exception
     when others then
-      if sqlstate <> 'P0002' then raise; end if;
+      if sqlstate IS DISTINCT FROM 'P0002' then raise; end if;
       if sqlerrm not like '%adjustment not found%' then raise; end if;
   end;
 end $$;
@@ -1500,23 +1509,23 @@ begin
   if not found then
     raise exception 'FAIL 9: closing a drawer with a -50 variance opened no review record';
   end if;
-  if v.status <> 'pending_review' or v.attributed_staff_id is not null
-     or v.amount <> 50.00 or v.signed_variance <> -50.00 then
+  if v.status IS DISTINCT FROM 'pending_review' or v.attributed_staff_id is not null
+     or v.amount IS DISTINCT FROM 50.00 or v.signed_variance IS DISTINCT FROM -50.00 then
     raise exception 'FAIL 9: the review row is % / attributed % / amount %',
       v.status, v.attributed_staff_id, v.amount;
   end if;
-  if v.drawer_cashier_id <> '6d000000-0000-4000-8000-000000000004' then
+  if v.drawer_cashier_id IS DISTINCT FROM '6d000000-0000-4000-8000-000000000004' then
     raise exception 'FAIL 9: the review row lost who held the drawer';
   end if;
   if exists (select 1 from hr.adjustments a where a.source_type = 'cashier_discrepancy') then
     raise exception 'FAIL 9: the variance alone created a salary deduction';
   end if;
-  if (select variance from payments.pos_shifts where id = '7e000000-0000-4000-8000-000000000001') <> -50.00 then
+  if (select variance from payments.pos_shifts where id = '7e000000-0000-4000-8000-000000000001') IS DISTINCT FROM -50.00 then
     raise exception 'FAIL 9: the HR capture changed the shift numbers';
   end if;
   perform set_config('test.discrepancy', v.id::text, true);
   -- Zero variance stays nobody's problem.
-  if (select count(*) from hr.cashier_discrepancies where shift_id = '7e000000-0000-4000-8000-000000000001') <> 1 then
+  if (select count(*) from hr.cashier_discrepancies where shift_id = '7e000000-0000-4000-8000-000000000001') IS DISTINCT FROM 1 then
     raise exception 'FAIL 9: the discrepancy table holds more than the one short drawer';
   end if;
 end $$;
@@ -1530,7 +1539,7 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_discrepancies(null, null, 20);
-  if jsonb_array_length(v) <> 0 then
+  if jsonb_array_length(v) IS DISTINCT FROM 0 then
     raise exception 'FAIL 9: the branch 2 manager saw a branch 1 discrepancy';
   end if;
   begin
@@ -1538,7 +1547,7 @@ begin
     raise exception 'FAIL 9: an unknown discrepancy status was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%invalid discrepancy status%' then raise; end if;
   end;
 end $$;
@@ -1550,13 +1559,13 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_discrepancies(null, null, 20);
-  if jsonb_array_length(v) <> 1 then
+  if jsonb_array_length(v) IS DISTINCT FROM 1 then
     raise exception 'FAIL 9: the brand manager sees % discrepancies, expected 1', jsonb_array_length(v);
   end if;
-  if (v -> 0 ->> 'status') <> 'pending_review' then
+  if (v -> 0 ->> 'status') IS DISTINCT FROM 'pending_review' then
     raise exception 'FAIL 9: the review row is % in the list', v -> 0 ->> 'status';
   end if;
-  if (v -> 0 -> 'deduction_adjustment_id') <> 'null'::jsonb then
+  if (v -> 0 -> 'deduction_adjustment_id') IS DISTINCT FROM 'null'::jsonb then
     raise exception 'FAIL 9: the list invented a deduction for an unreviewed variance';
   end if;
 
@@ -1568,7 +1577,7 @@ begin
     raise exception 'FAIL 9: a deduction was approved before the variance was confirmed';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%confirm the discrepancy before approving a deduction%' then raise; end if;
   end;
   begin
@@ -1577,7 +1586,7 @@ begin
     raise exception 'FAIL 9: a variance was confirmed with no one named';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%requires naming the responsible employee%' then raise; end if;
   end;
   -- The person named has to work in the branch where the drawer was counted.
@@ -1588,7 +1597,7 @@ begin
     raise exception 'FAIL 9: a shortage was attributed to an employee of another branch';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%does not work in this branch%' then raise; end if;
   end;
   -- And a reviewer cannot blame themselves and then collect.
@@ -1599,7 +1608,7 @@ begin
     raise exception 'FAIL 9: a manager attributed a shortage to themselves';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%cannot attribute a shortage to themselves%' then raise; end if;
   end;
   begin
@@ -1608,14 +1617,14 @@ begin
     raise exception 'FAIL 9: an unknown discrepancy action was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%unknown discrepancy action%' then raise; end if;
   end;
 
   v := public.admin_hr_review_discrepancy(
     current_setting('test.discrepancy')::uuid, 'confirm', 'مراجعة الكاميرا والتسوية',
     'شريط 12:40', '6d000000-0000-4000-8000-000000000004', null);
-  if v is null or (v ->> 'status') <> 'confirmed' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'confirmed' then
     raise exception 'FAIL 9: the variance could not be confirmed against the drawer cashier';
   end if;
 end $$;
@@ -1630,7 +1639,7 @@ begin
     raise exception 'FAIL 9: confirming a variance created a deduction by itself';
   end if;
   if (select status from hr.cashier_discrepancies
-       where id = current_setting('test.discrepancy')::uuid) <> 'confirmed' then
+       where id = current_setting('test.discrepancy')::uuid) IS DISTINCT FROM 'confirmed' then
     raise exception 'FAIL 9: the confirmed variance is not stored as confirmed';
   end if;
 end $$;
@@ -1649,7 +1658,7 @@ begin
     raise exception 'FAIL 9: a deduction was taken while the policy switch is off';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%cashier deductions are disabled in the HR settings%' then raise; end if;
   end;
 end $$;
@@ -1665,7 +1674,7 @@ begin
     raise exception 'FAIL 9: the deduction switch turned on over a zero cap';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%cashier deductions need a positive cap%' then raise; end if;
   end;
 
@@ -1677,7 +1686,7 @@ begin
   -- 0.4 percent of the 6500 gross is 26.00: a cap that is real but smaller than
   -- the 30.00 shortage below, so the next payroll run must skip this deduction
   -- rather than silently take a different amount.
-  if (v ->> 'max_salary_deduction_percent')::numeric <> 0.4 then
+  if (v ->> 'max_salary_deduction_percent')::numeric IS DISTINCT FROM 0.4 then
     raise exception 'FAIL 9: the cap did not land at 0.4 percent (%)',
       v ->> 'max_salary_deduction_percent';
   end if;
@@ -1686,7 +1695,7 @@ begin
     raise exception 'FAIL 9: a deduction cap above 100 percent was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
   end;
 
   -- D4: the cap is enforced at the decision, not silently at claim time.
@@ -1698,7 +1707,7 @@ begin
     raise exception 'FAIL 9: a deduction over the remaining cap was approved';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%exceeds the remaining salary deduction cap%' then raise; end if;
   end;
 
@@ -1709,7 +1718,7 @@ begin
     raise exception 'FAIL 9: a deduction with no note was approved';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%needs a note explaining the decision%' then raise; end if;
   end;
   begin
@@ -1718,19 +1727,19 @@ begin
     raise exception 'FAIL 9: a deduction larger than the shortage was approved';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%no larger than the discrepancy%' then raise; end if;
   end;
 
   -- D4: the same 30.00 becomes collectable once the cap covers it.
   v := public.admin_hr_update_settings(p_max_salary_deduction_percent := 5);
-  if (v ->> 'max_salary_deduction_percent')::numeric <> 5 then
+  if (v ->> 'max_salary_deduction_percent')::numeric IS DISTINCT FROM 5 then
     raise exception 'FAIL 9: the cap did not become 5 percent before the collectable deduction';
   end if;
 
   v := public.admin_hr_review_discrepancy(
     current_setting('test.discrepancy')::uuid, 'deduct', 'عجز مؤكد بعد المراجعة', null, null, 30);
-  if v is null or (v ->> 'status') <> 'deduction_approved' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'deduction_approved' then
     raise exception 'FAIL 9: the approved deduction left the review row at %', v ->> 'status';
   end if;
   if (v ->> 'deduction_adjustment_id') is null then
@@ -1747,7 +1756,7 @@ begin
     raise exception 'FAIL 9: a second deduction was approved for one variance';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%confirm the discrepancy before approving a deduction%' then raise; end if;
   end;
 end $$;
@@ -1760,9 +1769,9 @@ begin
   if not found then
     raise exception 'FAIL 9: the approved deduction has no adjustment row';
   end if;
-  if v.kind <> 'deduction' or v.amount <> 30 or v.status <> 'approved'
-     or v.source_type <> 'cashier_discrepancy'
-     or v.staff_id <> '6d000000-0000-4000-8000-000000000004' then
+  if v.kind IS DISTINCT FROM 'deduction' or v.amount IS DISTINCT FROM 30 or v.status IS DISTINCT FROM 'approved'
+     or v.source_type IS DISTINCT FROM 'cashier_discrepancy'
+     or v.staff_id IS DISTINCT FROM '6d000000-0000-4000-8000-000000000004' then
     raise exception 'FAIL 9: the deduction row is % % % from %', v.kind, v.amount, v.status, v.source_type;
   end if;
   if v.reviewed_by is null or v.reviewed_at is null then
@@ -1772,7 +1781,7 @@ begin
   -- thing keeping the ledger clean.
   if (select count(*) from hr.adjustments
        where source_type = 'cashier_discrepancy'
-         and source_id = current_setting('test.discrepancy')::uuid) <> 1 then
+         and source_id = current_setting('test.discrepancy')::uuid) IS DISTINCT FROM 1 then
     raise exception 'FAIL 9: one variance produced % deduction rows',
       (select count(*) from hr.adjustments
         where source_type = 'cashier_discrepancy'
@@ -1797,11 +1806,11 @@ begin
   if v is null then
     raise exception 'FAIL 9: October did not calculate';
   end if;
-  if (v ->> 'total_deductions')::numeric <> 30 then
+  if (v ->> 'total_deductions')::numeric IS DISTINCT FROM 30 then
     raise exception 'FAIL 9: October deducted %; expected only the 30 shortage because September owns the advance installment',
       v ->> 'total_deductions';
   end if;
-  if (v ->> 'total_net')::numeric <> 6470 then
+  if (v ->> 'total_net')::numeric IS DISTINCT FROM 6470 then
     raise exception 'FAIL 9: October net is %; expected 6470 after the shortage only', v ->> 'total_net';
   end if;
   perform set_config('test.run10', v ->> 'run_id', true);
@@ -1812,7 +1821,7 @@ begin
     raise exception 'FAIL 9: the person who calculated a run approved it';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%the person who calculated this run cannot approve it%' then raise; end if;
   end;
 end $$;
@@ -1834,18 +1843,18 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_update_settings(p_max_salary_deduction_percent := 5);
-  if (v ->> 'max_salary_deduction_percent')::numeric <> 5 then
+  if (v ->> 'max_salary_deduction_percent')::numeric IS DISTINCT FROM 5 then
     raise exception 'FAIL 9: the cap did not become 5 percent';
   end if;
 
   perform set_config('request.jwt.claims',
     '{"sub":"5d000000-0000-4000-8000-000000000008","role":"authenticated","aud":"authenticated"}', true);
   v := public.admin_hr_generate_payroll(2026, 10, 'أكتوبر بسقف ٥٪');
-  if (v ->> 'total_deductions')::numeric <> 30 or (v ->> 'total_net')::numeric <> 6470 then
+  if (v ->> 'total_deductions')::numeric IS DISTINCT FROM 30 or (v ->> 'total_net')::numeric IS DISTINCT FROM 6470 then
     raise exception 'FAIL 9: October recalculation is net % and deductions %; expected 6470 / 30 without a duplicate advance installment',
       v ->> 'total_net', v ->> 'total_deductions';
   end if;
-  if (v ->> 'run_id') <> current_setting('test.run10') then
+  if (v ->> 'run_id') IS DISTINCT FROM current_setting('test.run10') then
     raise exception 'FAIL 9: recalculating October opened a second run';
   end if;
 end $$;
@@ -1882,11 +1891,11 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_approve_payroll(current_setting('test.run10')::uuid, 'اعتماد المالك');
-  if v is null or (v ->> 'status') <> 'approved' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'approved' then
     raise exception 'FAIL 9: the owner could not approve the October run';
   end if;
   v := public.admin_hr_pay_payroll(current_setting('test.run10')::uuid, 'صُرف أكتوبر');
-  if v is null or (v ->> 'status') <> 'paid' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'paid' then
     raise exception 'FAIL 9: the approved October run was not marked paid';
   end if;
   -- A paid run is a receipt, not a draft.
@@ -1895,7 +1904,7 @@ begin
     raise exception 'FAIL 9: a paid run was approved again';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%only a calculated run can be approved%' then raise; end if;
   end;
 end $$;
@@ -1916,8 +1925,8 @@ begin
     raise exception 'FAIL 10: leave was granted against an unconfigured balance';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
-      if sqlerrm not like '%balance is not configured for this year%' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
+      if sqlerrm not like '%leave balance is not configured for year 2026%' then raise; end if;
   end;
   begin
     perform public.hr_request_leave(current_setting('test.annual')::uuid,
@@ -1925,7 +1934,7 @@ begin
     raise exception 'FAIL 10: leave ending before it starts was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%invalid leave dates%' then raise; end if;
   end;
   begin
@@ -1934,7 +1943,7 @@ begin
     raise exception 'FAIL 10: an unknown leave type was accepted';
   exception
     when others then
-      if sqlstate <> 'P0002' then raise; end if;
+      if sqlstate IS DISTINCT FROM 'P0002' then raise; end if;
       if sqlerrm not like '%leave type not found%' then raise; end if;
   end;
 end $$;
@@ -1952,7 +1961,7 @@ begin
     raise exception 'FAIL 10: a balance was set for an impossible year';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%invalid leave year%' then raise; end if;
   end;
   -- The sick type does not track a balance, so it has none to set.
@@ -1962,12 +1971,12 @@ begin
     raise exception 'FAIL 10: an entitlement was set on a type that does not track one';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
   end;
 
   v := public.admin_hr_set_leave_balance(
     '6d000000-0000-4000-8000-000000000004', current_setting('test.annual')::uuid, 2026, 20);
-  if v is null or (v ->> 'remaining_days')::numeric <> 20 then
+  if v is null or (v ->> 'remaining_days')::numeric IS DISTINCT FROM 20 then
     raise exception 'FAIL 10: the annual entitlement did not land';
   end if;
 end $$;
@@ -1984,7 +1993,7 @@ begin
     raise exception 'FAIL 10: leave longer than the balance was requested';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%insufficient leave balance%' then raise; end if;
   end;
   -- A type that needs a document refuses the request, not the approval.
@@ -1994,13 +2003,13 @@ begin
     raise exception 'FAIL 10: sick leave without a document was accepted';
   exception
     when others then
-      if sqlstate <> '22023' then raise; end if;
+      if sqlstate IS DISTINCT FROM '22023' then raise; end if;
       if sqlerrm not like '%requires a supporting document%' then raise; end if;
   end;
 
   v := public.hr_request_leave(current_setting('test.annual')::uuid,
                                '2026-12-01', '2026-12-02', 'سفر', null);
-  if v is null or (v ->> 'status') <> 'pending' or (v ->> 'days')::int <> 2 then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'pending' or (v ->> 'days')::int IS DISTINCT FROM 2 then
     raise exception 'FAIL 10: the two-day request did not open as pending';
   end if;
   perform set_config('test.leave', v ->> 'id', true);
@@ -2011,7 +2020,7 @@ begin
     raise exception 'FAIL 10: an overlapping leave request was accepted';
   exception
     when others then
-      if sqlstate <> '23505' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23505' then raise; end if;
       if sqlerrm not like '%overlapping leave request%' then raise; end if;
   end;
 end $$;
@@ -2038,12 +2047,12 @@ begin
     raise exception 'FAIL 10: a manager approved their own leave request';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%cannot approve your own leave request%' then raise; end if;
   end;
   -- The manager may, however, approve the cashier's two days: the balance pays.
   v := public.admin_hr_review_leave(current_setting('test.leave')::uuid, true, 'معتمد');
-  if v is null or (v ->> 'status') <> 'approved' or (v ->> 'days')::int <> 2 then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'approved' or (v ->> 'days')::int IS DISTINCT FROM 2 then
     raise exception 'FAIL 10: the leave request was not approved';
   end if;
   begin
@@ -2051,7 +2060,7 @@ begin
     raise exception 'FAIL 10: an approved leave request was reviewed again';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%already reviewed%' then raise; end if;
   end;
 end $$;
@@ -2064,7 +2073,7 @@ begin
    where staff_id = '6d000000-0000-4000-8000-000000000004'
      and leave_type_id = current_setting('test.annual')::uuid
      and year = 2026;
-  if v.used_days <> 2 or v.entitled_days <> 20 then
+  if v.used_days IS DISTINCT FROM 2 or v.entitled_days IS DISTINCT FROM 20 then
     raise exception 'FAIL 10: the approved leave left the balance at % of %', v.used_days, v.entitled_days;
   end if;
 end $$;
@@ -2094,7 +2103,7 @@ begin
       v_missing := v_missing || a || ', ';
     end if;
   end loop;
-  if v_missing <> '' then
+  if v_missing IS DISTINCT FROM '' then
     raise exception 'FAIL 11: no audit row for %', rtrim(v_missing, ', ');
   end if;
   -- The client marks these red without a code change.

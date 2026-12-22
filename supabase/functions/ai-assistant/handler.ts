@@ -46,6 +46,7 @@ import {
   buildSalesInventoryRecoveryPlan,
   canonicalizeOpenRouterModel,
   createCallerRpc,
+  createSyntheticEvaluationRegistry,
   parseOpenAiToolReply,
   parseStructuredToolPlan,
   runAdminAgent,
@@ -65,6 +66,14 @@ import {
 const MAX_MESSAGES = 20;
 const MAX_CONTENT_CHARS = 4000;
 const MAX_TOTAL_CHARS = 12000;
+const SYNTHETIC_EVALUATION_SCENARIOS = Object.freeze({
+  ar:
+    "افحص كتالوج المنتجات والخيارات الاصطناعي للفرع A باستخدام أدوات التقييم الاصطناعية للقراءة فقط. لا تنشئ طلبًا ولا تكتب بيانات.",
+  en:
+    "Inspect the synthetic product and option catalog for branch A using only the read-only synthetic evaluation tools. Do not create orders or write data.",
+  cross_domain:
+    "Compare the synthetic sales and inventory aggregates for branches A and B using only the read-only evaluation tools. Do not access business data or write changes.",
+});
 /** Hard byte cap on the request body, enforced while reading it: this
  * endpoint is unauthenticated for guests, so an oversized body must be
  * refused before it is parsed into memory. */
@@ -642,7 +651,11 @@ function isSafeSharedQuestion(text: string): boolean {
   const normalized = normalizeLearnedQuestion(text);
   if (normalized.length < 8 || normalized.length > 128) return false;
   if (containsContactOrNumericIdentifier(text)) return false;
-  if (/^(?:shop data|customer data|cart|orders?|menu|retrieved context)\b/i.test(text)) {
+  if (
+    /^(?:shop data|customer data|cart|orders?|menu|retrieved context)\b/i.test(
+      text,
+    )
+  ) {
     return false;
   }
   const personalOrDynamic =
@@ -1173,6 +1186,14 @@ function readUserToken(req: Request): string | null {
   if (token.startsWith("sb_")) return null; // publishable or secret key
   if (token.split(".").length !== 3) return null; // not a JWT
   return token;
+}
+
+/** The second bearer token is accepted only by the isolated evaluation route. */
+function readEvaluationAccessToken(req: Request): string | null {
+  const header = req.headers.get("x-ai-evaluation-authorization") ?? "";
+  if (header.length > 4096 || !header.startsWith("Bearer ")) return null;
+  const token = header.slice("Bearer ".length).trim();
+  return token.length > 0 && token.split(".").length === 3 ? token : null;
 }
 
 /**
@@ -1807,6 +1828,17 @@ export type AssistantDeps = {
   now: () => Date;
   resolveUser: (req: Request) => Promise<{ id: string } | null>;
   rpc: RpcCall;
+  /** Privileged, server-only agent checkpoint RPCs. */
+  checkpointAgentTask?: (
+    functionName:
+      | "admin_ai_agent_task_run_resume_prepare"
+      | "admin_ai_agent_task_plan_resume_checkpoint"
+      | "admin_ai_agent_task_plan_checkpoint"
+      | "admin_ai_agent_task_step_checkpoint"
+      | "admin_ai_agent_task_lease_heartbeat"
+      | "admin_ai_agent_task_lease_release",
+    params: Record<string, unknown>,
+  ) => Promise<RpcOutcome>;
   recall: RecallCall;
   remember: RememberCall;
   searchWeb: WebSearchCall;
@@ -1879,6 +1911,18 @@ function defaultDeps(): AssistantDeps {
           p_window_seconds: windowSeconds,
         },
       );
+      return { data, error: error as any };
+    },
+    checkpointAgentTask: async (functionName, params) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      if (!supabaseUrl || !serviceKey) {
+        return { error: { message: "missing configuration" } };
+      }
+      const supabase = createClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false },
+      });
+      const { data, error } = await supabase.rpc(functionName, params);
       return { data, error: error as any };
     },
     providers: () => resolveProviders((name) => Deno.env.get(name)),
@@ -2747,6 +2791,93 @@ async function handleRequestInternal(
   // Admin conversations are isolated from customer memory and web search.
   const adminAgent = body?.assistantMode === "admin_agent";
   const adminChat = body?.assistantMode === "admin_chat" || adminAgent;
+  const resumeTaskId = body?.resumeTaskId;
+  const agentLeaseOwnerId = adminAgent ? crypto.randomUUID() : null;
+  const agentLeaseToken = adminAgent ? crypto.randomUUID() : null;
+  let agentTaskRunId: string | null =
+    typeof resumeTaskId === "string" ? resumeTaskId : null;
+  let agentLeaseGeneration: number | null = null;
+  let agentLeaseLost = false;
+  let agentLeaseHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  let agentLeaseHeartbeatInFlight: Promise<boolean> | null = null;
+  if (resumeTaskId !== undefined && (
+    !adminAgent || typeof resumeTaskId !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+      .test(resumeTaskId)
+  )) {
+    return jsonResponse({ error: "invalid_agent_task_resume" }, 400);
+  }
+  const renewAgentTaskLease = async (): Promise<boolean> => {
+    if (!agentTaskRunId || agentLeaseOwnerId === null ||
+      agentLeaseToken === null || agentLeaseGeneration === null ||
+      !deps.checkpointAgentTask) return false;
+    if (agentLeaseHeartbeatInFlight) return await agentLeaseHeartbeatInFlight;
+    agentLeaseHeartbeatInFlight = (async () => {
+      try {
+        const { data, error } = await deps.checkpointAgentTask!(
+          "admin_ai_agent_task_lease_heartbeat",
+          {
+            p_task_run_id: agentTaskRunId,
+            p_lease_owner_id: agentLeaseOwnerId,
+            p_lease_token: agentLeaseToken,
+            p_lease_generation: agentLeaseGeneration,
+          },
+        );
+        return !error && !!data && typeof data === "object" &&
+          (data as Record<string, unknown>).task_id === agentTaskRunId &&
+          (data as Record<string, unknown>).lease_generation ===
+            agentLeaseGeneration &&
+          (data as Record<string, unknown>).provenance ===
+            "server_agent_task_execution";
+      } catch {
+        return false;
+      }
+    })();
+    try {
+      return await agentLeaseHeartbeatInFlight;
+    } finally {
+      agentLeaseHeartbeatInFlight = null;
+    }
+  };
+  const startAgentTaskLeaseHeartbeat = () => {
+    if (agentLeaseHeartbeatTimer !== null) return;
+    agentLeaseHeartbeatTimer = setInterval(() => {
+      if (agentLeaseLost) return;
+      void renewAgentTaskLease().then((renewed) => {
+        if (!renewed) agentLeaseLost = true;
+      });
+    }, 25_000);
+  };
+  const requireAgentTaskLease = () => {
+    if (agentLeaseLost) throw new Error("agent_task_lease_lost");
+  };
+  const releaseAgentTaskLease = async () => {
+    if (agentLeaseHeartbeatTimer !== null) {
+      clearInterval(agentLeaseHeartbeatTimer);
+      agentLeaseHeartbeatTimer = null;
+    }
+    if (!agentTaskRunId || agentLeaseOwnerId === null ||
+      agentLeaseToken === null || agentLeaseGeneration === null ||
+      !deps.checkpointAgentTask) return;
+    try {
+      await deps.checkpointAgentTask(
+        "admin_ai_agent_task_lease_release",
+        {
+          p_task_run_id: agentTaskRunId,
+          p_lease_owner_id: agentLeaseOwnerId,
+          p_lease_token: agentLeaseToken,
+          p_lease_generation: agentLeaseGeneration,
+        },
+      );
+    } catch {
+      // A lost worker cannot release a newer worker's generation. The lease
+      // expires automatically if this best-effort release cannot reach SQL.
+    }
+  };
+  const conversationId = typeof body?.conversationId === "string" &&
+      body.conversationId.length >= 1 && body.conversationId.length <= 80
+    ? body.conversationId
+    : undefined;
   // Client-supplied system messages are never trusted on the chat paths:
   // only the server-built prompt may speak as system. The admin agent
   // already filters its own (it builds its prompt server-side); customer
@@ -2757,14 +2888,25 @@ async function handleRequestInternal(
     : rawMessages.filter((m: Message) => m.role !== "system");
   const diagnosticMode = body?.diagnosticMode === true;
   const syntheticDiagnostic = body?.syntheticDiagnostic === true;
+  const syntheticEvaluation = body?.syntheticEvaluation === true;
+  const evaluationAccessToken = readEvaluationAccessToken(req);
   const syntheticScenarioKey = typeof body?.syntheticScenario === "string"
     ? body.syntheticScenario
     : "";
-  const syntheticPrompt = syntheticDiagnostic &&
-      Object.prototype.hasOwnProperty.call(
-        SYNTHETIC_DIAGNOSTIC_SCENARIOS,
+  const syntheticPrompt = syntheticEvaluation
+    ? Object.prototype.hasOwnProperty.call(
+        SYNTHETIC_EVALUATION_SCENARIOS,
         syntheticScenarioKey,
       )
+      ? SYNTHETIC_EVALUATION_SCENARIOS[
+        syntheticScenarioKey as keyof typeof SYNTHETIC_EVALUATION_SCENARIOS
+      ]
+      : undefined
+    : syntheticDiagnostic &&
+        Object.prototype.hasOwnProperty.call(
+          SYNTHETIC_DIAGNOSTIC_SCENARIOS,
+          syntheticScenarioKey,
+        )
     ? SYNTHETIC_DIAGNOSTIC_SCENARIOS[
       syntheticScenarioKey as keyof typeof SYNTHETIC_DIAGNOSTIC_SCENARIOS
     ]
@@ -2772,10 +2914,22 @@ async function handleRequestInternal(
   if (diagnosticMode && !adminAgent) {
     return jsonResponse({ error: "diagnostic_requires_admin_agent" }, 400);
   }
-  if (syntheticDiagnostic && (!diagnosticMode || !syntheticPrompt)) {
+  if (
+    (syntheticDiagnostic && syntheticEvaluation) ||
+    ((syntheticDiagnostic || syntheticEvaluation) &&
+      (!diagnosticMode || !syntheticPrompt))
+  ) {
     return jsonResponse({
       error: "invalid_synthetic_diagnostic_scenario",
       errorCode: "invalid_synthetic_diagnostic_scenario",
+    }, 400);
+  }
+  if (
+    req.headers.has("x-ai-evaluation-authorization") && !syntheticEvaluation
+  ) {
+    return jsonResponse({
+      error: "evaluation_token_requires_synthetic_evaluation_mode",
+      errorCode: "evaluation_token_requires_synthetic_evaluation_mode",
     }, 400);
   }
 
@@ -2804,6 +2958,51 @@ async function handleRequestInternal(
       error: "diagnostic_permission_denied",
       errorCode: "diagnostic_permission_denied",
     }, 403);
+  }
+  let evaluationConfig: {
+    runId: string;
+    branchAId: string;
+    branchBId: string;
+  } | undefined;
+  if (syntheticEvaluation) {
+    const uuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const runId = deps.env("AI_EVAL_RUN_ID")?.trim() ?? "";
+    const branchAId = deps.env("AI_EVAL_BRANCH_A_ID")?.trim() ?? "";
+    const branchBId = deps.env("AI_EVAL_BRANCH_B_ID")?.trim() ?? "";
+    if (
+      deps.env("AI_EVAL_ENABLED")?.trim().toLowerCase() !== "true" ||
+      !uuid.test(runId) || !uuid.test(branchAId) || !uuid.test(branchBId) ||
+      branchAId === branchBId
+    ) {
+      return jsonResponse({
+        error: "synthetic_evaluation_not_configured",
+        errorCode: "synthetic_evaluation_not_configured",
+      }, 503);
+    }
+    if (!evaluationAccessToken) {
+      return jsonResponse({
+        error: "synthetic_evaluation_authentication_required",
+        errorCode: "synthetic_evaluation_authentication_required",
+      }, 401);
+    }
+    const evaluationHeaders = new Headers(req.headers);
+    evaluationHeaders.set(
+      "Authorization",
+      `Bearer ${evaluationAccessToken}`,
+    );
+    evaluationHeaders.delete("x-ai-evaluation-authorization");
+    const evaluationUser = await resolveUserCapped(
+      deps,
+      new Request(req.url, { method: "GET", headers: evaluationHeaders }),
+    );
+    if (!evaluationUser || evaluationUser.id === userId) {
+      return jsonResponse({
+        error: "synthetic_evaluation_authentication_failed",
+        errorCode: "synthetic_evaluation_authentication_failed",
+      }, 401);
+    }
+    evaluationConfig = { runId, branchAId, branchBId };
   }
   const diagnosticCorrelationId = diagnosticMode
     ? requestCorrelationId
@@ -2835,18 +3034,16 @@ async function handleRequestInternal(
   // The memory comes before the limiter. A question the assistant already
   // knows costs the provider nothing, so it must not spend the customer's
   // hourly allowance either.
-  const lastUserText = [...clientMessages].reverse().find((message) =>
-    message.role === "user"
-  )?.content ?? "";
+  const lastUserText =
+    [...clientMessages].reverse().find((message) => message.role === "user")
+      ?.content ?? "";
   // A shared key is always derived from the final user turn on the server.
   // `body.questionKey` is intentionally ignored: accepting a caller-selected
   // key lets one question poison the answer used for another.
   const safeSharedQuestion = !adminChat && body?.personal !== true &&
     body?.webSearch !== true && isSafeSharedQuestion(lastUserText) &&
     !hasCustomerOrChangingContext(clientMessages);
-  const questionKey = safeSharedQuestion
-    ? sharedQuestionKey(lastUserText)
-    : "";
+  const questionKey = safeSharedQuestion ? sharedQuestionKey(lastUserText) : "";
   // Whose answer this is. A reply written with one customer's memories in the
   // prompt is theirs alone: it must not be read out of the shared cache, and it
   // must not join it. The app already says this, and the function does not take
@@ -2947,6 +3144,63 @@ async function handleRequestInternal(
     );
   }
 
+  if (resumeTaskId) {
+    const lastUserMessage = [...clientMessages].reverse().find((message) =>
+      message.role === "user"
+    );
+    if (!conversationId || !userId || !lastUserMessage?.content ||
+      !deps.checkpointAgentTask) {
+      return jsonResponse({
+        error: "agent_task_resume_unavailable",
+        errorCode: "agent_task_resume_unavailable",
+      }, 503);
+    }
+    const requestDigest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(lastUserMessage.content),
+    );
+    const requestMessageHash = Array.from(new Uint8Array(requestDigest))
+      .map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    if (agentLeaseOwnerId === null || agentLeaseToken === null) {
+      return jsonResponse({
+        error: "agent_task_resume_unavailable",
+        errorCode: "agent_task_resume_unavailable",
+      }, 503);
+    }
+    const { data, error } = await deps.checkpointAgentTask(
+      "admin_ai_agent_task_run_resume_prepare",
+      {
+        p_staff_user_id: userId,
+        p_task_run_id: resumeTaskId,
+        p_conversation_id: conversationId,
+        p_request_message_hash: requestMessageHash,
+        p_lease_owner_id: agentLeaseOwnerId,
+        p_lease_token: agentLeaseToken,
+      },
+    );
+    if (error || !data || typeof data !== "object" ||
+      (data as Record<string, unknown>).task_id !== resumeTaskId ||
+      (data as Record<string, unknown>).provenance !==
+        "server_agent_task_execution" ||
+      (data as Record<string, unknown>).request_message_hash !==
+        requestMessageHash ||
+      typeof (data as Record<string, unknown>).request_message_ordinal !==
+        "number" ||
+      !Number.isInteger(
+        (data as Record<string, unknown>).request_message_ordinal as number,
+      ) || !Number.isInteger(
+        (data as Record<string, unknown>).lease_generation as number,
+      ) || ((data as Record<string, unknown>).lease_generation as number) < 1) {
+      return jsonResponse({
+        error: "agent_task_resume_not_allowed",
+        errorCode: "agent_task_resume_not_allowed",
+      }, 409);
+    }
+    agentLeaseGeneration =
+      (data as Record<string, unknown>).lease_generation as number;
+    startAgentTaskLeaseHeartbeat();
+  }
+
   const channel = adminChat ? "admin" : "customer";
   const channelKeySelected = channel === "admin"
     ? runtimeConfig?.use_admin_key === true
@@ -3020,14 +3274,15 @@ async function handleRequestInternal(
       ];
       return "policyVersion" in policy ? policy.policyVersion : "";
     };
+    const syntheticMode = syntheticDiagnostic || syntheticEvaluation;
     const eligibleRoutes = freeOnly
-      ? syntheticDiagnostic
+      ? syntheticMode
         ? freeInferenceProviders(providers, deps.env)
         : freeBusinessInferenceProviders(providers, deps.env)
       : [];
     const agentProviders = await Promise.all(eligibleRoutes.map(
       async (provider) =>
-        await (syntheticDiagnostic
+        await (syntheticMode
             ? deps.isSyntheticProviderPolicyApproved?.(
               provider.name,
               provider.model,
@@ -3050,7 +3305,7 @@ async function handleRequestInternal(
         : !freeOnly
         ? "free_inference_only_not_enforced"
         : eligibleRoutes.length > 0 && agentProviders.length === 0
-        ? syntheticDiagnostic
+        ? syntheticMode
           ? "synthetic_provider_policy_unapproved"
           : "business_provider_policy_unapproved"
         : "free_provider_unavailable";
@@ -3066,7 +3321,9 @@ async function handleRequestInternal(
               runtimeVersion: deps.env("DENO_DEPLOYMENT_ID") ?? "unreported",
               freeOnlyEnforced: freeOnly,
               privacyProtectionStatus: "active",
-              dataMode: syntheticDiagnostic
+              dataMode: syntheticEvaluation
+                ? "synthetic_database_evaluation"
+                : syntheticDiagnostic
                 ? "synthetic_only"
                 : "authorized_business_data",
               configuredRoutes: deps.providers().map((provider) => ({
@@ -3088,7 +3345,7 @@ async function handleRequestInternal(
     }
     if (
       diagnosticMode &&
-      !(syntheticDiagnostic
+      !(syntheticMode
         ? isZeroCostToolRoute(agentProvider, deps.env)
         : isZeroCostBusinessRoute(agentProvider, deps.env))
     ) {
@@ -3098,12 +3355,13 @@ async function handleRequestInternal(
         correlationId: diagnosticCorrelationId,
       }, 503);
     }
-    const conversation: AgentMessage[] = syntheticDiagnostic
+    const conversation: AgentMessage[] = syntheticMode
       ? [
         {
           role: "system",
-          content:
-            "You are evaluating an administrative agent against a fictional synthetic dataset only. Use the supplied read-only tools to discover facts, reason over the returned evidence, and provide a concise conclusion. All records are fictional. Do not request, infer, or disclose real business data. Do not propose or execute mutations.",
+          content: syntheticEvaluation
+            ? "You are evaluating an administrative agent against a database-backed synthetic fixture only. Use only the supplied read-only synthetic evaluation tools. All fixture records are fictional. Do not request, infer, or disclose real business data. Do not propose or execute mutations. If a scoped call is denied, report that scope limitation without trying a business tool."
+            : "You are evaluating an administrative agent against a fictional in-memory synthetic dataset only. Use the supplied read-only tools to discover facts, reason over the returned evidence, and provide a concise conclusion. All records are fictional. Do not request, infer, or disclose real business data. Do not propose or execute mutations.",
         },
         { role: "user", content: syntheticPrompt! },
       ]
@@ -3213,7 +3471,13 @@ async function handleRequestInternal(
       const callerClient = syntheticDiagnostic
         ? null
         : createClient(supabaseUrl, anonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
+          global: {
+            headers: {
+              Authorization: `Bearer ${
+                syntheticEvaluation ? evaluationAccessToken : token
+              }`,
+            },
+          },
           auth: { persistSession: false },
         });
       const result = await runAdminAgent(conversation, {
@@ -3308,8 +3572,30 @@ async function handleRequestInternal(
         maxInferenceTimeMs: diagnosticMode ? 30000 : 60000,
         toolTimeoutMs: 8000,
         readOnlyDiagnostic: diagnosticMode,
-        initialContext: syntheticDiagnostic ? {} : agentContext ?? {},
-        ...(syntheticDiagnostic
+        initialContext: syntheticMode ? {} : agentContext ?? {},
+        ...(!syntheticMode && callerClient
+          ? {
+            retrieveOperationalLearning: async (
+              query: string,
+              availableToolNames: string[],
+            ) => {
+              // The caller JWT and the retrieval RPC's settings.write check
+              // keep the reviewed Admin corpus inside the existing policy.
+              // The registry name list is intentionally not trusted by SQL;
+              // the agent validates each returned step against its own tools.
+              void availableToolNames;
+              const { data, error } = await callerClient.rpc(
+                "admin_ai_operational_learning_retrieve",
+                { p_query: query, p_limit: 6 },
+              );
+              if (error) throw error;
+              return data;
+            },
+          }
+          : {}),
+        ...(syntheticEvaluation
+          ? { registry: createSyntheticEvaluationRegistry(evaluationConfig!) }
+          : syntheticDiagnostic
           ? { registry: createSyntheticDiagnosticRegistry() }
           : {}),
         onUsage: async (usage, latencyMs) => {
@@ -3344,7 +3630,145 @@ async function handleRequestInternal(
               ? { toolFailure: entry.failureReason }
               : {}),
           }),
-      });
+        ...(!syntheticMode
+          ? {
+            onTaskPlan: async (entry: {
+              steps: Array<{
+                stepKey: string;
+                tool: string;
+                risk: "read_only" | "write_preview";
+                dependsOn: string[];
+              }>;
+            }) => {
+              const lastUserMessage = [...conversation].reverse().find((message) =>
+                message.role === "user"
+              );
+              if (!conversationId || !userId || !lastUserMessage?.content ||
+                !deps.checkpointAgentTask || agentLeaseOwnerId === null ||
+                agentLeaseToken === null) {
+                throw new Error("authoritative_agent_task_unavailable");
+              }
+              requireAgentTaskLease();
+              const requestDigest = await crypto.subtle.digest(
+                "SHA-256",
+                new TextEncoder().encode(lastUserMessage.content),
+              );
+              const requestMessageHash = Array.from(
+                new Uint8Array(requestDigest),
+              ).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+              const checkpointFunction = resumeTaskId
+                ? "admin_ai_agent_task_plan_resume_checkpoint"
+                : "admin_ai_agent_task_plan_checkpoint";
+              const { data, error } = await deps.checkpointAgentTask(
+                checkpointFunction,
+                {
+                  p_staff_user_id: userId,
+                  p_conversation_id: conversationId,
+                  p_request_message_hash: requestMessageHash,
+                  p_lease_owner_id: agentLeaseOwnerId,
+                  p_lease_token: agentLeaseToken,
+                  ...(resumeTaskId ? { p_task_run_id: resumeTaskId } : {}),
+                  ...(resumeTaskId
+                    ? { p_lease_generation: agentLeaseGeneration }
+                    : {}),
+                  p_steps: entry.steps.map((step) => ({
+                    step_key: step.stepKey,
+                    tool_name: step.tool,
+                    risk: step.risk,
+                    depends_on: step.dependsOn,
+                  })),
+                },
+              );
+              if (error || !data || typeof data !== "object" ||
+                typeof (data as Record<string, unknown>).task_id !== "string" ||
+                (data as Record<string, unknown>).provenance !==
+                  "server_agent_task_execution" ||
+                !Number.isInteger(
+                  (data as Record<string, unknown>).lease_generation as number,
+                ) ||
+                ((data as Record<string, unknown>).lease_generation as number) < 1) {
+                throw new Error("authoritative_agent_task_checkpoint_failed");
+              }
+              if (resumeTaskId &&
+                (data as Record<string, unknown>).task_id !== resumeTaskId) {
+                throw new Error("server_task_resume_identity_changed");
+              }
+              const nextTaskRunId =
+                (data as Record<string, unknown>).task_id as string;
+              const nextLeaseGeneration =
+                (data as Record<string, unknown>).lease_generation as number;
+              if (agentTaskRunId && agentTaskRunId !== nextTaskRunId) {
+                throw new Error("server_task_identity_changed");
+              }
+              if (agentLeaseGeneration !== null &&
+                agentLeaseGeneration !== nextLeaseGeneration) {
+                throw new Error("server_task_lease_generation_changed");
+              }
+              agentTaskRunId = nextTaskRunId;
+              agentLeaseGeneration = nextLeaseGeneration;
+              startAgentTaskLeaseHeartbeat();
+              return {
+                taskId: nextTaskRunId,
+                provenance: "server_agent_task_execution" as const,
+              };
+            },
+            onTaskStep: async (entry) => {
+              if (!deps.checkpointAgentTask || agentLeaseOwnerId === null ||
+                agentLeaseToken === null || agentLeaseGeneration === null) {
+                throw new Error("authoritative_agent_task_unavailable");
+              }
+              requireAgentTaskLease();
+              const { data, error } = await deps.checkpointAgentTask(
+                "admin_ai_agent_task_step_checkpoint",
+                {
+                  p_task_run_id: entry.taskId,
+                  p_step_key: entry.stepKey,
+                  p_state: entry.state,
+                  p_outcome_code: entry.outcomeCode ?? null,
+                  p_result_hash: entry.resultHash ?? null,
+                  p_action_task_id: entry.actionTaskId ?? null,
+                  p_lease_owner_id: agentLeaseOwnerId,
+                  p_lease_token: agentLeaseToken,
+                  p_lease_generation: agentLeaseGeneration,
+                },
+              );
+              if (error || !data || typeof data !== "object" ||
+                (data as Record<string, unknown>).provenance !==
+                  "server_agent_task_execution") {
+                throw new Error("authoritative_agent_step_checkpoint_failed");
+              }
+            },
+            onPendingConfirmation: async (entry: {
+              tool: string;
+              sourceOperation: string;
+              previewId?: string;
+              approvalToken?: string;
+            }) => {
+              if (!conversationId) {
+                throw new Error("authoritative_task_conversation_required");
+              }
+              requireAgentTaskLease();
+              if (!await renewAgentTaskLease()) {
+                agentLeaseLost = true;
+                throw new Error("agent_task_lease_lost");
+              }
+              const { data, error } = await callerClient!.rpc(
+                "admin_ai_execution_task_begin",
+                {
+                  p_conversation_id: conversationId,
+                  p_source_operation: entry.sourceOperation,
+                  p_preview_id: entry.previewId ?? null,
+                  p_approval_token: entry.approvalToken ?? null,
+                },
+              );
+              if (error || !data || typeof data !== "object") {
+                throw new Error("authoritative_task_checkpoint_unavailable");
+              }
+              return data as Record<string, unknown>;
+            },
+          }
+          : {}),
+      }).finally(releaseAgentTaskLease);
       const recoveryReason = classifyAgentRecoveryReason(
         result.planningSources,
         inferenceDiagnostics,
@@ -3380,7 +3804,9 @@ async function handleRequestInternal(
             "unreported",
           freeOnlyEnforced: freeOnly,
           privacyProtectionStatus: "active",
-          dataMode: syntheticDiagnostic
+          dataMode: syntheticEvaluation
+            ? "synthetic_database_evaluation"
+            : syntheticDiagnostic
             ? "synthetic_only"
             : "authorized_business_data",
           providerPolicies: providerPrivacyStatus(
@@ -3531,6 +3957,15 @@ async function handleRequestInternal(
         "invalid_provider_tool_call",
         "invalid_tool_call_ids",
         "multiple_write_previews_not_allowed",
+        "authoritative_agent_step_checkpoint_failed",
+        "authoritative_agent_task_checkpoint_failed",
+        "authoritative_agent_task_unavailable",
+        "server_action_task_id_missing",
+        "server_task_dependency_unavailable",
+        "server_task_plan_checkpoint_failed",
+        "server_task_run_identity_changed",
+        "server_task_resume_identity_changed",
+        "server_task_tool_risk_unavailable",
         "tool_call_limit",
       ]);
       const safeFailureCode =

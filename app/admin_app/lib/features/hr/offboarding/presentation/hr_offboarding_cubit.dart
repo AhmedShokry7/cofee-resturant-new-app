@@ -126,7 +126,56 @@ class HrOffboardingCubit extends Cubit<HrOffboardingState> {
   Future<bool> suspendAccess({required String caseId, String note = ''}) =>
       _mutate(() => _repository.suspendAccess(caseId: caseId, note: note));
 
-  Future<bool> _mutate(Future<HrOffboardingCase> Function() action) async {
+  Future<List<HrSettlementPolicyOption>> settlementPolicies(
+    String caseId,
+  ) async {
+    try {
+      return await _repository.settlementPolicies(caseId);
+    } catch (error) {
+      if (!isClosed) emit(state.copyWith(error: adminErrorMessage(error)));
+      return const [];
+    }
+  }
+
+  Future<bool> prepareSettlement({
+    required String caseId,
+    required String policyId,
+    required List<Map<String, dynamic>> items,
+    String note = '',
+  }) => _mutate(
+    () => _repository.prepareSettlement(
+      caseId: caseId,
+      policyId: policyId,
+      items: items,
+      note: note,
+    ),
+  );
+
+  Future<bool> reviewSettlement({
+    required String settlementId,
+    required bool approve,
+    String note = '',
+  }) => _mutate(
+    () => _repository.reviewSettlement(
+      settlementId: settlementId,
+      approve: approve,
+      note: note,
+    ),
+  );
+
+  Future<bool> paySettlement({
+    required String settlementId,
+    required DateTime paidOn,
+    required String paymentReference,
+  }) => _mutate(
+    () => _repository.paySettlement(
+      settlementId: settlementId,
+      paidOn: paidOn,
+      paymentReference: paymentReference,
+    ),
+  );
+
+  Future<bool> _mutate<T>(Future<T> Function() action) async {
     if (state.saving || isClosed) return false;
     emit(state.copyWith(saving: true, clearError: true));
     try {

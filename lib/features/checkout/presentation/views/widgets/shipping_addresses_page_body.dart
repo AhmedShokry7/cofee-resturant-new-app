@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -23,7 +24,7 @@ class ShippingAddressesPageBody extends StatelessWidget {
           current.error != null && previous.error != current.error,
       listener: (context, state) {
         if (state.error == null) return;
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showAppToast(
           SnackBar(content: Text(state.errorCopy ?? S.addressSaveFailed)),
         );
         context.read<CheckoutCubit>().clearError();

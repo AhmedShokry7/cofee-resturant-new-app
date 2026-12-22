@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -136,7 +137,7 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
       requestedEndAt = requestedEndAt.add(const Duration(days: 1));
     }
     if (!reservedFor.isAfter(DateTime.now())) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: DesignText(
             S.reservationMustBeFuture,
@@ -149,7 +150,7 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
     }
     final durationMinutes = requestedEndAt.difference(reservedFor).inMinutes;
     if (durationMinutes < 30 || durationMinutes > 480) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: DesignText(
             S.reservationDurationInvalid,
@@ -177,7 +178,7 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
         reservationType: _reservationType,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: DesignText(
             demoCompleted ? S.demoCompletionIsolation : S.reservationSubmitted,
@@ -189,7 +190,7 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
       Navigator.of(context).pop(true);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: DesignText(
             S.couldNotSubmitReservation,

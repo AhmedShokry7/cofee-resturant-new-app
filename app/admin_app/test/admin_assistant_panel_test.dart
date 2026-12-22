@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/features/admin_assistant/data/admin_assistant_repository.dart';
 import 'package:admin_app/features/admin_assistant/presentation/manager/admin_assistant_cubit.dart';
@@ -8,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 class _ReplyingRepository extends AdminAssistantRepository {
   int replies = 0;
+  String? lastConversationId;
   String? lastPageContext;
   Map<String, dynamic>? lastAgentContext;
   Map<String, dynamic> responseAgentContext = {
@@ -22,13 +25,17 @@ class _ReplyingRepository extends AdminAssistantRepository {
   Future<String> reply({
     required List<Map<String, String>> history,
     required String query,
+    String? conversationId,
     String? pageContext,
     Map<String, dynamic>? agentContext,
     bool diagnosticMode = false,
     bool syntheticDiagnostic = false,
+    bool syntheticEvaluation = false,
+    String? syntheticEvaluationToken,
     String? syntheticScenario,
   }) async {
     replies++;
+    lastConversationId = conversationId;
     lastPageContext = pageContext;
     lastAgentContext = agentContext;
     return 'رد تجريبي: $query';
@@ -43,6 +50,14 @@ class _PersistedRepository extends _ReplyingRepository {
   final deleted = <String>[];
   bool emitTaskProgress = false;
   final capturedTaskOrdinals = <int>[];
+  List<Map<String, dynamic>> authoritativeTasks = const [];
+  List<Map<String, dynamic>> serverAgentTaskRuns = const [];
+  String? cancelledTaskId;
+  String? cancelledAgentRunId;
+  String? resumedAgentRunId;
+  String? resumedQuery;
+  List<Map<String, String>> resumedHistory = const [];
+  final recoveredTaskIds = <String>[];
 
   @override
   Future<String?> captureConversationTask({
@@ -65,6 +80,110 @@ class _PersistedRepository extends _ReplyingRepository {
           },
         ]
       : const [];
+
+  @override
+  Future<List<Map<String, dynamic>>> loadAuthoritativeExecutionTasks(
+    String conversationId,
+  ) async => authoritativeTasks;
+
+  @override
+  Future<List<Map<String, dynamic>>> loadAuthoritativeAgentTaskRuns(
+    String conversationId,
+  ) async => serverAgentTaskRuns;
+
+  @override
+  Future<Map<String, dynamic>?> cancelAuthoritativeAgentTaskRun(
+    String taskId,
+  ) async {
+    cancelledAgentRunId = taskId;
+    serverAgentTaskRuns = [
+      for (final task in serverAgentTaskRuns)
+        if (task['task_id'] == taskId)
+          {...task, 'state': 'cancelled'}
+        else
+          task,
+    ];
+    return {
+      'task_id': taskId,
+      'state': 'cancelled',
+      'cancelled': true,
+      'provenance': 'server_agent_task_execution',
+    };
+  }
+
+  @override
+  Future<String> resumeAuthoritativeAgentTaskRun({
+    required List<Map<String, String>> history,
+    required String query,
+    required String conversationId,
+    required String taskId,
+  }) async {
+    resumedAgentRunId = taskId;
+    resumedQuery = query;
+    resumedHistory = history;
+    serverAgentTaskRuns = [
+      for (final task in serverAgentTaskRuns)
+        if (task['task_id'] == taskId)
+          {
+            ...task,
+            'state': 'completed',
+            'steps': [
+              for (final step in task['steps'] as List)
+                {
+                  ...Map<String, dynamic>.from(step as Map),
+                  'state': 'completed',
+                },
+            ],
+          }
+        else
+          task,
+    ];
+    return 'Resumed from the saved read checkpoint.';
+  }
+
+  @override
+  Future<Map<String, dynamic>?> cancelAuthoritativeExecutionTask(
+    String taskId,
+  ) async {
+    cancelledTaskId = taskId;
+    authoritativeTasks = [
+      for (final task in authoritativeTasks)
+        if (task['task_id'] == taskId)
+          {...task, 'state': 'cancelled', 'receipt_verified': false}
+        else
+          task,
+    ];
+    return {
+      'task_id': taskId,
+      'state': 'cancelled',
+      'provenance': 'server_action_lifecycle',
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>?> recoverAuthoritativeExecutionTask(
+    String taskId,
+  ) async {
+    recoveredTaskIds.add(taskId);
+    authoritativeTasks = [
+      for (final task in authoritativeTasks)
+        if (task['task_id'] == taskId)
+          {
+            ...task,
+            'state': 'completed',
+            'receipt_verified': true,
+            'source_consumed': true,
+          }
+        else
+          task,
+    ];
+    return {
+      'task_id': taskId,
+      'state': 'completed',
+      'receipt_verified': true,
+      'provenance': 'server_action_lifecycle',
+    };
+  }
 
   @override
   Map<String, dynamic>? takeTaskProgress() => emitTaskProgress
@@ -123,10 +242,13 @@ class _OfflineRepository extends AdminAssistantRepository {
   Future<String> reply({
     required List<Map<String, String>> history,
     required String query,
+    String? conversationId,
     String? pageContext,
     Map<String, dynamic>? agentContext,
     bool diagnosticMode = false,
     bool syntheticDiagnostic = false,
+    bool syntheticEvaluation = false,
+    String? syntheticEvaluationToken,
     String? syntheticScenario,
   }) async => throw const AdminAssistantProviderException();
 
@@ -145,6 +267,21 @@ class _RecoveringRepository extends _PersistedRepository {
     loads++;
     if (loads == 1) throw const AdminAssistantHistoryUnavailableException();
     return super.loadConversations();
+  }
+}
+
+class _SlowHistoryRepository extends _PersistedRepository {
+  final loaded = Completer<List<Map<String, dynamic>>>();
+  int loadCalls = 0;
+
+  @override
+  Future<List<Map<String, dynamic>>> loadConversations() {
+    loadCalls++;
+    return loaded.future;
+  }
+
+  Future<void> releaseSavedHistory() async {
+    loaded.complete(await super.loadConversations());
   }
 }
 
@@ -249,10 +386,13 @@ class _PreviewingRepository extends AdminAssistantRepository {
   Future<String> reply({
     required List<Map<String, String>> history,
     required String query,
+    String? conversationId,
     String? pageContext,
     Map<String, dynamic>? agentContext,
     bool diagnosticMode = false,
     bool syntheticDiagnostic = false,
+    bool syntheticEvaluation = false,
+    String? syntheticEvaluationToken,
     String? syntheticScenario,
   }) async => query.contains('أكد') ? 'تم التنفيذ والتحقق.' : 'راجع المعاينة.';
 
@@ -269,10 +409,13 @@ class _TaskRepository extends AdminAssistantRepository {
   Future<String> reply({
     required List<Map<String, String>> history,
     required String query,
+    String? conversationId,
     String? pageContext,
     Map<String, dynamic>? agentContext,
     bool diagnosticMode = false,
     bool syntheticDiagnostic = false,
+    bool syntheticEvaluation = false,
+    String? syntheticEvaluationToken,
     String? syntheticScenario,
   }) async => 'تمت مراجعة البيانات المتاحة.';
 
@@ -285,6 +428,9 @@ class _TaskRepository extends AdminAssistantRepository {
       {'tool': 'get_order_metrics', 'ok': false},
       {'tool': 'get_notification_metrics', 'ok': true},
     ],
+    'planningSources': ['structured_model'],
+    'retryAfterSeconds': 30,
+    'recoveryReason': 'provider_timeout',
     'results': [
       {
         'tool': 'get_order_metrics',
@@ -354,6 +500,20 @@ class _TaskRepository extends AdminAssistantRepository {
             'push_failed_30d': 4,
             'push_success_rate': 96.2,
           },
+        },
+      },
+      {
+        'tool': 'get_hr_workforce_summary',
+        'component': 'metrics',
+        'data': {
+          'metrics': {
+            'total': 12,
+            'active': 10,
+            'probation': 1,
+            'on_leave': 1,
+            'terminated': 0,
+          },
+          'rows': [],
         },
       },
     ],
@@ -462,6 +622,22 @@ void main() {
     },
   );
 
+  test('coalesces overlapping saved-history restores', () async {
+    final repository = _SlowHistoryRepository();
+    final cubit = AdminAssistantCubit(repository: repository);
+    addTearDown(cubit.close);
+    expect(cubit.state.isRestoringHistory, isTrue);
+    await cubit.retryConversationRestore();
+    expect(repository.loadCalls, 1);
+    expect(cubit.state.isRestoringHistory, isTrue);
+
+    await repository.releaseSavedHistory();
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.isRestoringHistory, isFalse);
+    expect(cubit.state.activeConversationId, 'conversation-7');
+    expect(repository.loadCalls, 1);
+  });
+
   testWidgets('shows a structured verified execution receipt', (tester) async {
     final cubit = AdminAssistantCubit(repository: _ReceiptRepository());
     addTearDown(cubit.close);
@@ -519,6 +695,7 @@ void main() {
     addTearDown(cubit.close);
     await Future<void>.delayed(Duration.zero);
     await cubit.send('Create campaign draft');
+    expect(repository.lastConversationId, 'conversation-7');
     expect(repository.capturedConversation, 'conversation-7');
     expect(
       cubit.state.messages.last.executionReceipt?['record'],
@@ -529,6 +706,415 @@ void main() {
       '123e4567-e89b-42d3-a456-426614174002',
     );
   });
+
+  testWidgets('shows server task state separately from client task traces', (
+    tester,
+  ) async {
+    AppLocale.instance.debugSet(AppLanguage.english);
+    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.arabic));
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const taskId = '123e4567-e89b-42d3-a456-426614174070';
+    final repository = _PersistedRepository()
+      ..authoritativeTasks = const [
+        {
+          'task_id': taskId,
+          'source_operation': 'banner_state',
+          'state': 'pending_confirmation',
+          'receipt_verified': false,
+          'provenance': 'server_action_lifecycle',
+        },
+      ];
+    final cubit = AdminAssistantCubit(repository: repository);
+    addTearDown(cubit.close);
+    await tester.pump();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: AdminAssistantPanel(onClose: () {}),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Server execution state'), findsOneWidget);
+    await tester.tap(find.text('Server execution state'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Awaiting confirmation · not executed'),
+      findsOneWidget,
+    );
+    expect(find.text('Assistant-reported progress'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'does not by itself prove a saved business operation',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(ValueKey('admin_assistant_cancel_server_task_$taskId')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('server task cancellation refreshes its authoritative state', (
+    tester,
+  ) async {
+    AppLocale.instance.debugSet(AppLanguage.english);
+    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.arabic));
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const taskId = '123e4567-e89b-42d3-a456-426614174071';
+    final repository = _PersistedRepository()
+      ..authoritativeTasks = const [
+        {
+          'task_id': taskId,
+          'source_operation': 'banner_state',
+          'state': 'pending_confirmation',
+          'receipt_verified': false,
+          'provenance': 'server_action_lifecycle',
+        },
+      ];
+    final cubit = AdminAssistantCubit(repository: repository);
+    addTearDown(cubit.close);
+    await tester.pump();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: AdminAssistantPanel(onClose: () {}),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Server execution state'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(ValueKey('admin_assistant_cancel_server_task_$taskId')),
+    );
+    await tester.pumpAndSettle();
+    expect(repository.cancelledTaskId, taskId);
+    expect(
+      cubit.state.authoritativeExecutionTasks.single['state'],
+      'cancelled',
+    );
+    expect(find.textContaining('Cancelled'), findsOneWidget);
+  });
+
+  testWidgets(
+    'renders server agent steps separately from conversation traces',
+    (tester) async {
+      AppLocale.instance.debugSet(AppLanguage.english);
+      addTearDown(() => AppLocale.instance.debugSet(AppLanguage.arabic));
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const taskId = '123e4567-e89b-42d3-a456-426614174075';
+      final repository = _PersistedRepository()
+        ..serverAgentTaskRuns = const [
+          {
+            'task_id': taskId,
+            'state': 'completed',
+            'provenance': 'server_agent_task_execution',
+            'steps': [
+              {
+                'tool': 'get_product_performance',
+                'state': 'completed',
+                'risk': 'read_only',
+                'receipt_verified': false,
+              },
+            ],
+          },
+        ];
+      final cubit = AdminAssistantCubit(repository: repository);
+      addTearDown(cubit.close);
+      await tester.pump();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BlocProvider.value(
+              value: cubit,
+              child: AdminAssistantPanel(onClose: () {}),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Server plan checkpoints'), findsOneWidget);
+      await tester.tap(find.text('Server plan checkpoints'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Server observed tool steps'), findsOneWidget);
+      await tester.tap(find.textContaining('Completed · 1 steps'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('get_product_performance · Completed'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Server execution checkpoint'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('cancels a durable server agent run from the workspace', (
+    tester,
+  ) async {
+    AppLocale.instance.debugSet(AppLanguage.english);
+    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.arabic));
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const taskId = '123e4567-e89b-42d3-a456-426614174076';
+    final repository = _PersistedRepository()
+      ..serverAgentTaskRuns = const [
+        {
+          'task_id': taskId,
+          'state': 'pending_confirmation',
+          'provenance': 'server_agent_task_execution',
+          'steps': [
+            {
+              'tool': 'prepare_banner_state',
+              'state': 'pending_confirmation',
+              'risk': 'write_preview',
+              'receipt_verified': false,
+            },
+          ],
+        },
+      ];
+    final cubit = AdminAssistantCubit(repository: repository);
+    addTearDown(cubit.close);
+    await tester.pump();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: AdminAssistantPanel(onClose: () {}),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Server plan checkpoints'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Awaiting explicit confirmation'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(ValueKey('admin_assistant_cancel_agent_run_$taskId')),
+    );
+    await tester.pumpAndSettle();
+    expect(repository.cancelledAgentRunId, taskId);
+    expect(cubit.state.authoritativeAgentTaskRuns.single['state'], 'cancelled');
+  });
+
+  testWidgets('resumes a saved read plan with its original user turn', (
+    tester,
+  ) async {
+    AppLocale.instance.debugSet(AppLanguage.english);
+    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.arabic));
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const taskId = '123e4567-e89b-42d3-a456-426614174077';
+    final repository = _PersistedRepository()
+      ..serverAgentTaskRuns = const [
+        {
+          'task_id': taskId,
+          'request_message_ordinal': 1,
+          'state': 'blocked',
+          'provenance': 'server_agent_task_execution',
+          'steps': [
+            {
+              'tool': 'get_product_performance',
+              'state': 'failed',
+              'risk': 'read_only',
+              'attempt_count': 1,
+              'receipt_verified': false,
+            },
+          ],
+        },
+      ];
+    final cubit = AdminAssistantCubit(repository: repository);
+    addTearDown(cubit.close);
+    await cubit.send('Check sales for the last week');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: AdminAssistantPanel(onClose: () {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server plan checkpoints'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Blocked · 1 steps'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(ValueKey('admin_assistant_resume_agent_run_$taskId')),
+    );
+    await tester.pumpAndSettle();
+    expect(repository.resumedAgentRunId, taskId);
+    expect(repository.resumedQuery, 'Check sales for the last week');
+    expect(repository.resumedHistory, isEmpty);
+    expect(
+      cubit.state.messages.last.text,
+      'Resumed from the saved read checkpoint.',
+    );
+    expect(cubit.state.authoritativeAgentTaskRuns.single['state'], 'completed');
+  });
+
+  test('automatic recovery selects only stale, incomplete read-only plans', () {
+    final now = DateTime.utc(2026, 12, 22, 12);
+    Map<String, dynamic> task({
+      String state = 'blocked',
+      String risk = 'read_only',
+      String stepState = 'failed',
+      DateTime? updatedAt,
+    }) => {
+      'task_id': '123e4567-e89b-42d3-a456-426614174081',
+      'request_message_ordinal': 1,
+      'state': state,
+      'updated_at': (updatedAt ?? now.subtract(const Duration(minutes: 3)))
+          .toIso8601String(),
+      'steps': [
+        {'tool': 'get_product_performance', 'risk': risk, 'state': stepState},
+      ],
+    };
+
+    expect(
+      AdminAssistantCubit.canAutomaticallyResumeReadOnlyAgentTask(
+        task(),
+        now: now,
+      ),
+      isTrue,
+    );
+    expect(
+      AdminAssistantCubit.canAutomaticallyResumeReadOnlyAgentTask(
+        task(updatedAt: now.subtract(const Duration(seconds: 119))),
+        now: now,
+      ),
+      isFalse,
+    );
+    expect(
+      AdminAssistantCubit.canAutomaticallyResumeReadOnlyAgentTask(
+        task(risk: 'write_preview'),
+        now: now,
+      ),
+      isFalse,
+    );
+    expect(
+      AdminAssistantCubit.canAutomaticallyResumeReadOnlyAgentTask(
+        task(state: 'completed', stepState: 'completed'),
+        now: now,
+      ),
+      isFalse,
+    );
+  });
+
+  test(
+    'restoring a conversation auto-resumes a stale read-only server run',
+    () async {
+      const readRunId = '123e4567-e89b-42d3-a456-426614174082';
+      const writeRunId = '123e4567-e89b-42d3-a456-426614174083';
+      final stale = DateTime.now()
+          .toUtc()
+          .subtract(const Duration(minutes: 3))
+          .toIso8601String();
+      final repository = _PersistedRepository()
+        ..serverAgentTaskRuns = [
+          {
+            'task_id': writeRunId,
+            'request_message_ordinal': 1,
+            'updated_at': stale,
+            'state': 'partially_completed',
+            'provenance': 'server_agent_task_execution',
+            'steps': [
+              {
+                'tool': 'prepare_banner_state',
+                'state': 'failed',
+                'risk': 'write_preview',
+              },
+            ],
+          },
+          {
+            'task_id': readRunId,
+            'request_message_ordinal': 1,
+            'updated_at': stale,
+            'state': 'blocked',
+            'provenance': 'server_agent_task_execution',
+            'steps': [
+              {
+                'tool': 'get_product_performance',
+                'state': 'failed',
+                'risk': 'read_only',
+              },
+            ],
+          },
+        ];
+      final cubit = AdminAssistantCubit(repository: repository);
+      addTearDown(cubit.close);
+
+      final deadline = DateTime.now().add(const Duration(seconds: 1));
+      while (repository.resumedAgentRunId == null &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+
+      expect(repository.resumedAgentRunId, readRunId);
+      expect(repository.resumedQuery, 'Earlier request');
+      expect(
+        cubit.state.messages.last.text,
+        'Resumed from the saved read checkpoint.',
+      );
+      expect(
+        repository.serverAgentTaskRuns.first['state'],
+        'partially_completed',
+      );
+    },
+  );
+
+  test(
+    'restores a consumed server action through receipt verification only',
+    () async {
+      const taskId = '123e4567-e89b-42d3-a456-426614174072';
+      final repository = _PersistedRepository()
+        ..authoritativeTasks = const [
+          {
+            'task_id': taskId,
+            'source_operation': 'banner_state',
+            'state': 'pending_confirmation',
+            'source_consumed': true,
+            'source_expired': false,
+            'receipt_verified': false,
+            'provenance': 'server_action_lifecycle',
+          },
+        ];
+      final cubit = AdminAssistantCubit(repository: repository);
+      addTearDown(cubit.close);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(repository.recoveredTaskIds, [taskId]);
+      expect(
+        cubit.state.authoritativeExecutionTasks.single['state'],
+        'completed',
+      );
+      expect(
+        cubit.state.authoritativeExecutionTasks.single['receipt_verified'],
+        isTrue,
+      );
+    },
+  );
 
   testWidgets('restored pending approval requires a fresh preview', (
     tester,
@@ -733,7 +1319,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('اكتمل جزء من المهمة'), findsOneWidget);
+    expect(find.text('تقدّم أبلغ عنه المساعد'), findsOneWidget);
     expect(find.text('البحث في الطلبات'), findsOneWidget);
     expect(find.text('مؤشرات الطلبات'), findsAtLeastNWidgets(2));
     expect(find.text('مخزون المنتجات بالفرع'), findsOneWidget);
@@ -752,9 +1338,30 @@ void main() {
     expect(find.text('مؤشرات الإشعارات'), findsAtLeastNWidgets(2));
     expect(find.textContaining('فشلت خلال 30 يومًا'), findsOneWidget);
     expect(find.textContaining('96.2'), findsOneWidget);
+    expect(find.text('ملخص القوى العاملة'), findsOneWidget);
+    expect(find.textContaining('فترة التجربة'), findsOneWidget);
+    expect(find.textContaining('انتهت خدماتهم'), findsOneWidget);
     expect(find.text('CSV'), findsOneWidget);
     expect(find.text('PDF'), findsOneWidget);
     expect(cubit.state.messages.last.taskProgress?.executions, hasLength(3));
+    expect(
+      cubit.state.messages.last.taskProgress?.recoveryReason,
+      'provider_timeout',
+    );
+    final detailsButton = find.byKey(
+      const ValueKey('admin_assistant_task_details'),
+    );
+    await tester.ensureVisible(detailsButton);
+    await tester.tap(detailsButton);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('admin_assistant_task_inspector')),
+      findsOneWidget,
+    );
+    expect(find.text('مصادر التخطيط'), findsOneWidget);
+    expect(find.textContaining('انتهت مهلة المزوّد'), findsOneWidget);
+    expect(find.text('جولات التخطيط'), findsOneWidget);
+    expect(find.text('تصدير Excel'), findsAtLeastNWidgets(1));
   });
 
   testWidgets('suggestion buttons use dark theme contrast colors', (

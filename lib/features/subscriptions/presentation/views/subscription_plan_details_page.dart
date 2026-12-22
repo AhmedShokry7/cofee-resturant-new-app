@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -58,7 +59,7 @@ class _PlanDetailsView extends StatelessWidget {
     if (autoRenew == null) return;
     final subscription = await cubit.subscribe(plan, autoRenew: autoRenew);
     if (subscription == null) {
-      messenger.showSnackBar(
+      messenger.showAppToast(
         SnackBar(content: Text(S.couldNotStartSubscription)),
       );
       return;

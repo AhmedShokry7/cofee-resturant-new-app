@@ -968,6 +968,52 @@ void main() {
       expect(serialized, contains('متوسط قيمة الطلب'));
     });
 
+    test('keeps complete latest context turns within the history budget', () {
+      final latestUser = List.filled(4000, 'u').join();
+      final latestAssistant = List.filled(2500, 'a').join();
+      final safe = AdminAssistantRepository.boundedModelHistory([
+        {'role': 'user', 'content': 'older request'},
+        {'role': 'assistant', 'content': 'older answer'},
+        {'role': 'user', 'content': latestUser},
+        {'role': 'assistant', 'content': latestAssistant},
+      ]);
+
+      expect(safe.map((item) => item['role']), ['user', 'assistant']);
+      expect(safe.first['content'], latestUser);
+      expect(safe.last['content'], latestAssistant);
+      expect(
+        safe.fold<int>(0, (total, item) => total + item['content']!.length),
+        lessThanOrEqualTo(6500),
+      );
+      expect(
+        safe.map((item) => item['content']).join(),
+        isNot(contains('older answer')),
+      );
+    });
+
+    test('marks an oversized prior answer and preserves its ending', () {
+      final latestUser = List.filled(4000, 'u').join();
+      final latestAssistant = '${List.filled(3497, 'a').join()}END';
+      final safe = AdminAssistantRepository.boundedModelHistory([
+        {'role': 'user', 'content': latestUser},
+        {'role': 'assistant', 'content': latestAssistant},
+      ]);
+
+      expect(safe, hasLength(2));
+      expect(safe.first['content'], latestUser);
+      expect(
+        safe.last['content'],
+        startsWith(
+          '[Earlier answer shortened for context; this is its ending.]',
+        ),
+      );
+      expect(safe.last['content'], endsWith('END'));
+      expect(
+        safe.fold<int>(0, (total, item) => total + item['content']!.length),
+        lessThanOrEqualTo(6500),
+      );
+    });
+
     test('keeps unattributed loyalty and unreadable coupons unavailable to branch staff', () async {
       const session = AdminSession(
         staffId: 'staff-1',

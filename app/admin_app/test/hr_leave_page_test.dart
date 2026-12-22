@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/features/hr/leave/domain/models/hr_leave_models.dart';
 import 'package:admin_app/features/hr/leave/domain/repositories/hr_leave_repository.dart';
@@ -37,6 +38,7 @@ class _LeaveRepository implements HrLeaveRepository {
     status: 'pending',
     reason: 'Family trip',
     tracksBalance: true,
+    publishedScheduleConflict: true,
     balance: const {
       'year': 2026,
       'entitled_days': 21,
@@ -78,6 +80,7 @@ class _LeaveRepository implements HrLeaveRepository {
       reviewNote: note,
       tracksBalance: request.tracksBalance,
       balance: request.balance,
+      publishedScheduleConflict: request.publishedScheduleConflict,
     );
   }
 
@@ -105,12 +108,14 @@ void main() {
     await cubit.load();
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: HrLeavePage(
-            canReview: true,
-            canManageTypes: true,
-            cubit: cubit,
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(
+            body: HrLeavePage(
+              canReview: true,
+              canManageTypes: true,
+              cubit: cubit,
+            ),
           ),
         ),
       ),
@@ -121,6 +126,7 @@ void main() {
     expect(find.text(HrLeaveStrings.approve), findsOneWidget);
     expect(find.text(HrLeaveStrings.balance), findsOneWidget);
     expect(find.text(HrLeaveStrings.leaveTypes), findsOneWidget);
+    expect(find.text(HrLeaveStrings.scheduleConflict), findsOneWidget);
 
     await tester.tap(find.text(HrLeaveStrings.approve));
     await tester.pumpAndSettle();

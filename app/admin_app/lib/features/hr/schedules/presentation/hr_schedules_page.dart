@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -601,6 +602,13 @@ class _HrSchedulesPageState extends State<HrSchedulesPage> {
             fontSize: AppFontSizes.size12,
           ),
         ),
+        if (schedule.approvedLeaveConflict) ...[
+          const SizedBox(height: AppSpacing.xs),
+          AdminStatusBadge(
+            label: S.hrScheduleLeaveConflict,
+            color: AppColor.adminWarning,
+          ),
+        ],
         if (showBranch) ...[
           const SizedBox(height: 2),
           Text(
@@ -813,7 +821,7 @@ class _HrSchedulesPageState extends State<HrSchedulesPage> {
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        .showAppToast(SnackBar(content: Text(message)));
   }
 
   String _day(DateTime date) =>
@@ -1190,7 +1198,7 @@ class _HrScheduleDialogState extends State<_HrScheduleDialog> {
     final end = _end;
     if (!end.isAfter(_start) || end.difference(_start).inHours > 24) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.hrScheduleInvalidRange)));
+          .showAppToast(SnackBar(content: Text(S.hrScheduleInvalidRange)));
       return;
     }
     Navigator.pop(

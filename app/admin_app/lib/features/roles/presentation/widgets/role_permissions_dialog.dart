@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -23,7 +24,7 @@ Future<void> showRolePermissionsDialog({
     try {
       allPermissions = await cubit.loadPermissions();
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(S.permissionsLoadFailed)));
+      messenger.showAppToast(SnackBar(content: Text(S.permissionsLoadFailed)));
       return;
     }
   } else {

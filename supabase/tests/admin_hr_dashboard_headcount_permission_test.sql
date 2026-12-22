@@ -50,14 +50,14 @@ begin
     raise exception 'FAIL: branch-manager fixture must hold hr.employee.read';
   end if;
   result := public.admin_hr_dashboard(null);
-  if result #>> '{headcount,total}' <> '2' then
+  if result #>> '{headcount,total}' IS DISTINCT FROM '2' then
     raise exception 'FAIL: branch-scoped headcount expected 2, got %', result #> '{headcount,total}';
   end if;
   begin
     perform public.admin_hr_dashboard('a5100000-0000-4000-8000-000000000002'::uuid);
     raise exception 'FAIL: branch manager read dashboard for an out-of-scope branch';
   exception when others then
-    if sqlstate <> '42501' or sqlerrm not like '%branch out of scope%' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' or sqlerrm not like '%branch out of scope%' then raise; end if;
   end;
 end $$;
 
@@ -72,7 +72,7 @@ begin
     raise exception 'FAIL: cashier fixture unexpectedly holds hr.employee.read';
   end if;
   result := public.admin_hr_dashboard(null);
-  if result ? 'headcount' and result->'headcount' <> 'null'::jsonb then
+  if result ? 'headcount' and result->'headcount' IS DISTINCT FROM 'null'::jsonb then
     raise exception 'FAIL: employee without hr.employee.read received headcount: %', result->'headcount';
   end if;
 end $$;

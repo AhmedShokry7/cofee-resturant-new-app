@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
@@ -19,6 +20,9 @@ import 'package:new_coffee/features/payment/data/repositories/saved_cards_reposi
 import 'package:new_coffee/features/payment/presentation/manager/saved_cards/saved_cards_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/views/add_card_page.dart';
 import 'package:new_coffee/features/payment/presentation/views/saved_cards_page.dart';
+
+import 'support/toastification_test_setup.dart';
+
 import 'package:new_coffee/features/payment/presentation/views/widgets/saved_card_tile.dart';
 
 /// A card store the screen can be pointed at, with the failures a real provider
@@ -121,28 +125,30 @@ Future<void> _pumpPage(
     // them, so an Arabic run of this screen really is a right-to-left one.
     BlocProvider(
       create: (_) => SavedCardsCubit(repository: repository),
-      child: MaterialApp(
-        locale: AppLocale.instance.locale,
-        supportedLocales: const [Locale('ar'), Locale('en')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        builder: (context, child) => Directionality(
-          textDirection: AppLocale.instance.textDirection,
-          child: child ?? const SizedBox.shrink(),
+      child: ToastificationWrapper(
+        child: MaterialApp(
+          locale: AppLocale.instance.locale,
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          builder: (context, child) => Directionality(
+            textDirection: AppLocale.instance.textDirection,
+            child: child ?? const SizedBox.shrink(),
+          ),
+          routes: {AddCardPage.routeName: (context) => const AddCardPage()},
+          home: const SavedCardsPage(),
         ),
-        routes: {AddCardPage.routeName: (context) => const AddCardPage()},
-        home: const SavedCardsPage(),
       ),
     ),
   );
 }
 
-/// Lets the snackbar expire so no timer outlives the test.
-Future<void> _expireSnackBar(WidgetTester tester) async {
-  await tester.pump(const Duration(seconds: 5));
+/// Lets the longest error toast expire so no timer outlives the test.
+Future<void> _expireToast(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 7));
 }
 
 void main() {
@@ -150,8 +156,10 @@ void main() {
     AppLocale.instance.debugSet(AppLanguage.english);
     SupabaseService.debugSetSignedIn(true);
   });
+  setUp(resetToastificationForTest);
 
   tearDown(SupabaseService.debugReset);
+  tearDown(resetToastificationForTest);
 
   testWidgets('opening the screen reads the cards again', (tester) async {
     await _setSurface(tester);
@@ -316,7 +324,8 @@ void main() {
     await tester.tap(find.byIcon(AppIcons.delete).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text(S.delete));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(repository.deleteCalls, 1);
     expect(find.text('**** **** **** 4242'), findsNothing);
@@ -339,7 +348,7 @@ void main() {
     // The card is still on the account, so the row stays and the reason shows.
     expect(find.text('**** **** **** 4242'), findsOneWidget);
     expect(find.text(S.cardDeleteFailed), findsOneWidget);
-    await _expireSnackBar(tester);
+    await _expireToast(tester);
   });
 
   testWidgets('a default that cannot be saved keeps the old one', (
@@ -353,7 +362,9 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(AppIcons.star));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text(S.saveCardFailed), findsOneWidget);
     expect(
@@ -363,7 +374,7 @@ void main() {
           .map((tile) => tile.card.id),
       ['2222'],
     );
-    await _expireSnackBar(tester);
+    await _expireToast(tester);
   });
 
   testWidgets('the add-card button opens the form', (tester) async {

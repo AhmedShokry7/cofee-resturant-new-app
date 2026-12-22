@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -67,7 +68,7 @@ class _OrderInvoiceCardState extends State<OrderInvoiceCard> {
     }
     if (!mounted || opened) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(S.invoiceDownloadFailed)));
+        .showAppToast(SnackBar(content: Text(S.invoiceDownloadFailed)));
   }
 
   @override

@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -25,11 +26,11 @@ class CouponCard extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await Clipboard.setData(ClipboardData(text: coupon.code));
-      messenger.showSnackBar(
+      messenger.showAppToast(
         SnackBar(content: Text(S.codeCopied(coupon.code))),
       );
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(S.couldNotCopyCode)));
+      messenger.showAppToast(SnackBar(content: Text(S.couldNotCopyCode)));
     }
   }
 

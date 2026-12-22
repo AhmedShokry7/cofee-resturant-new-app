@@ -1,3 +1,5 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
+
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -56,8 +58,8 @@ void _showShiftMessage(
 }) {
   final messenger = ScaffoldMessenger.of(context);
   messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
+    ..dismissAppToasts()
+    ..showAppToast(
       SnackBar(
         content: Text(message),
         backgroundColor: error ? AppColor.errorColor : null,

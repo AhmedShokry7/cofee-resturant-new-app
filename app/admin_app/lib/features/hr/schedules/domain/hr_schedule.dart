@@ -10,6 +10,7 @@ class HrSchedule {
     required this.breakMinutes,
     required this.status,
     this.note = '',
+    this.approvedLeaveConflict = false,
   });
 
   final String id;
@@ -22,6 +23,7 @@ class HrSchedule {
   final int breakMinutes;
   final String status;
   final String note;
+  final bool approvedLeaveConflict;
 
   factory HrSchedule.fromJson(Map<String, dynamic> json) => HrSchedule(
     id: '${json['id'] ?? ''}',
@@ -35,6 +37,7 @@ class HrSchedule {
     breakMinutes: int.tryParse('${json['break_minutes'] ?? 0}') ?? 0,
     status: '${json['status'] ?? 'draft'}',
     note: '${json['note'] ?? ''}',
+    approvedLeaveConflict: json['approved_leave_conflict'] == true,
   );
 }
 

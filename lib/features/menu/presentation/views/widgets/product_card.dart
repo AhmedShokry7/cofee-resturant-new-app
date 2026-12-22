@@ -420,7 +420,7 @@ class ProductCard extends StatelessWidget {
       // No Hero, no shared-element slot and no fly-to-cart GlobalKey may be
       // registered for a placeholder. The real image container still lays
       // out at its production size so Skeletonizer can shape it.
-      return ProductImageView(product: product);
+      return ProductImageView(product: product, fit: BoxFit.fill);
     }
     if (slotTag != null) {
       // Expandable path: the image flies as a shared-element slot instead
@@ -434,7 +434,7 @@ class ProductCard extends StatelessWidget {
       // returns on collapse.
       final slot = AppExpandableSlot(
         tag: slotTag,
-        child: ProductImageView(product: product),
+        child: ProductImageView(product: product, fit: BoxFit.fill),
       );
       final anchored = suppressGlobalKeys ? slot : animationAnchor.wrap(slot);
       // The editorial Hero stays in the resting tree (hosts that read it and
@@ -447,7 +447,9 @@ class ProductCard extends StatelessWidget {
         child: Hero(tag: heroTag, child: anchored),
       );
     }
-    final image = animationAnchor.wrap(ProductImageView(product: product));
+    final image = animationAnchor.wrap(
+      ProductImageView(product: product, fit: BoxFit.fill),
+    );
     if (!editorial || DesignMotionScope.isReduced(context)) return image;
     return HeroMode(
       enabled: true,
@@ -485,10 +487,13 @@ class ProductCard extends StatelessWidget {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(cardRadius),
                 child: slotTag == null
-                    ? ProductImageView(product: product)
+                    ? ProductImageView(product: product, fit: BoxFit.fill)
                     : AppExpandableSlot(
                         tag: slotTag,
-                        child: ProductImageView(product: product),
+                        child: ProductImageView(
+                          product: product,
+                          fit: BoxFit.fill,
+                        ),
                       ),
               ),
             ),

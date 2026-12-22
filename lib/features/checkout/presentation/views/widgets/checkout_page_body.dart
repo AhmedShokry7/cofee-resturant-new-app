@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -58,7 +59,9 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
 
   void _routeChanged() {
     final isCurrentRoute = _isCurrentRoute;
-    if (isCurrentRoute && _routeWasCovered) _scheduleQuote();
+    if (isCurrentRoute && _routeWasCovered) {
+      _scheduleQuote(forceRetry: true);
+    }
     _routeWasCovered = !isCurrentRoute;
   }
 
@@ -79,10 +82,10 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
       _lastCheckoutQuoteInputs = inputs;
       _scheduleQuote();
     });
-    _scheduleQuote();
+    _scheduleQuote(forceRetry: checkout.state.quoteError != null);
   }
 
-  void _scheduleQuote() {
+  void _scheduleQuote({bool forceRetry = false}) {
     if (_quoteScheduled || !mounted || !_isCurrentRoute) return;
     _quoteScheduled = true;
     scheduleMicrotask(() {
@@ -91,9 +94,10 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
       final checkout = context.read<CheckoutCubit>();
       checkout.refreshCheckoutQuote(
         context.read<CartCubit>().state.items,
-        // CheckoutCubit outlives this route. Reopening Checkout must retry a
-        // failed quote instead of leaving the last screen's error in place.
-        forceRetry: checkout.state.quoteError != null,
+        // Only opening/re-entering the route retries a failed quote by itself.
+        // Cart error emissions can otherwise start an endless sync/quote loop;
+        // the bottom Retry button remains the explicit recovery path.
+        forceRetry: forceRetry,
       );
     });
   }
@@ -294,7 +298,7 @@ class _CouponSectionState extends State<_CouponSection> {
                   ? S.invalidCouponCode
                   : S.couponCheckFailed);
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        .showAppToast(SnackBar(content: Text(message)));
     if (applied) _promoController.clear();
   }
 

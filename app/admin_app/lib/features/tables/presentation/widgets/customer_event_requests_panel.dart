@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
@@ -302,7 +303,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
     if (reason == null || reason.isEmpty || !context.mounted) return;
     final rejected = await onReject(id, reason);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showAppToast(
       SnackBar(
         content: Text(
           rejected ? S.eventRequestRejected : S.eventRequestRejectFailed,
@@ -393,7 +394,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
     if (deleteRequest == null) return;
     final deleted = await deleteRequest(id);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showAppToast(
       SnackBar(
         content: Text(deleted ? 'تم حذف طلب المناسبة.' : 'تعذر حذف الطلب.'),
       ),
@@ -413,7 +414,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
         )
         .toList();
     if (available.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         const SnackBar(
           content: Text(
             'لا توجد غرفة أو طاولة نشطة تكفي عدد الضيوف لهذا الطلب.',
@@ -577,7 +578,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
           !startAt.isAfter(DateTime.now()) ||
           endAt.difference(startAt).inMinutes < 30 ||
           endAt.difference(startAt).inMinutes > 480) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showAppToast(
           const SnackBar(
             content: Text(
               'تحقق من السعر والموعد؛ المدة يجب أن تكون بين 30 دقيقة و8 ساعات.',
@@ -586,7 +587,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
         );
       } else {
         if (chosenSpaces.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          ScaffoldMessenger.of(context).showAppToast(
             const SnackBar(
               content: Text('اختر مكانًا واحدًا على الأقل للعميل.'),
             ),
@@ -604,7 +605,7 @@ class CustomerEventRequestsPanel extends StatelessWidget {
           note: note.text.trim().isEmpty ? null : note.text.trim(),
         );
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          ScaffoldMessenger.of(context).showAppToast(
             SnackBar(
               content: Text(
                 ok

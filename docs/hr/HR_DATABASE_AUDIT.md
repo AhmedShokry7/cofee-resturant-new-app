@@ -11,9 +11,15 @@ The `hr` schema is intended to remain unexposed through PostgREST. Migration `21
 - `payroll_runs`, `payroll_statements`, `payroll_line_items`;
 - `salary_advances`, `adjustments`, `cashier_discrepancies`;
 - `offboarding_cases`, `offboarding_steps` from migration 241.
-- `employee_documents`, `employee_document_events` and the private
-  `hr-employee-documents` Storage bucket from migration
-  `20261221200000_hr_private_employee_documents.sql`.
+- `employee_documents` and its private Storage contract. The local migration
+  `20261221200000_hr_private_employee_documents.sql` defines a 10 MiB
+  `hr-employee-documents` bucket plus explicit version metadata. The connected
+  Production project instead has a 20 MiB `hr-private-documents` bucket and a
+  two-phase upload API over a different table shape. New local bridge
+  migration `20261222110000_hr_employee_documents_deployed_contract_bridge.sql`
+  reconciles the deployed bucket/RPC shape against the existing isolated HR
+  schema while keeping the prior migration unchanged. It has not been applied
+  remotely or validated against a remote-shaped fixture.
 
 ## Existing integrity controls observed in source
 
@@ -35,17 +41,20 @@ These source-level observations do not prove the effective hosted schema. The mi
    competing insert, and closes the prior version without overlap.
 4. Payroll workflows are spread across migrations 212, 240, 242 and follow-up migrations. Review the final definition in ledger order, including locking, retry idempotency, corrections, closed periods and history snapshots.
 5. Offboarding final settlement is a note/sign-off workflow. No verified legal calculator is present.
-6. HR documents now use a non-public bucket, a 10 MiB PDF/JPEG/PNG allowlist,
-   scoped Storage read/upload policies, RLS-protected metadata, retained
-   versions, access/archive audit events, and 90-second signed URL creation
-   from the Admin client. The local SQL authorization contract passes. Actual
-   byte upload/download through a running Storage service remains unverified;
-   malware scanning and an approved retention schedule are not configured.
+6. The original isolated migration contract used a private 10 MiB bucket;
+   the forward bridge keeps legacy paths, creates the deployed-style private
+   20 MiB bucket for new uploads and adds scoped reserve/complete/cancel RPCs.
+   Local SQL verifies upload reservations, stored type/size, version ordering,
+   role scope and audit events. The Admin client follows the connected RPC
+   response, accepts its direct JSON-array list, preserves `ready`, and does
+   not infer version numbers the API omits. Actual Storage bytes and signed
+   URL access remain unverified; malware scanning and an approved retention
+   schedule are not configured.
 7. Branch filtering and permission-gated JSON need tests against every nested object, not just top-level rows. The directory and employee-file branch/role aggregates were confirmed to reveal affiliations outside the caller's branch scope. Forward-only migration `20261221150000_hr_employee_branch_metadata_scope.sql` now limits non-self nested metadata to branches the caller manages while retaining complete self affiliations; the regression passed on an isolated clone.
-8. Nine HR SQL contract files pass on the isolated PostgreSQL 17.12 clone and
-   roll back their fixtures. A separate two-session runner proves same-period
-   generation, cross-period salary-advance claims, and compensation-date
-   concurrency. Hosted schema verification remains open.
+8. Sixteen HR SQL contract files pass on the isolated PostgreSQL 17.12 clone
+   and roll back their fixtures. Four two-session cases cover same-period
+   generation, cross-period salary-advance claims, compensation-date and
+   attendance-correction concurrency. Hosted schema verification remains open.
 
 ## Confirmed payroll defect and local correction
 
@@ -66,7 +75,8 @@ remain open.
 
 ## Safe next steps
 
-- Read-only inspect the exact project, migration ledger, deployed functions, grants and backup/restore evidence before any hosted change.
+- Reconcile the 28-table hosted contract against the isolated 26-table schema
+  and migration ledger; the live project has no verified backup/restore drill.
 - Use synthetic fixtures in a local/isolated database to test constraints and RPC denials.
 - Add a two-session advance-approval race and extend reconciliation/reversal
   checks; the generation, cross-period claim and compensation overlap races
@@ -77,8 +87,11 @@ remain open.
 
 ## Latest isolated authorization counts
 
-The isolated clone reports 20/20 HR tables with RLS enabled and none disabled.
-The `admin_hr_*` RPC audit reports 0 anonymously executable wrappers and 53
-authenticated-callable wrappers. Three HR Storage policies cover scoped read,
-upload and cleanup of unregistered uploads. Authenticated direct reads of the
-document metadata and audit tables are denied.
+The isolated clone reports RLS enabled on 26/26 HR tables, no anon-executable
+`admin_hr_*` wrapper, no direct authenticated/anon table grants, and only the
+explicitly approved Storage helper executable by authenticated. Its bridge
+keeps the old 10 MiB bucket/path contract for legacy rows and uses the deployed
+20 MiB bucket for new uploads. The connected project reports RLS on 28/28 HR
+tables, 116 authenticated-only HR RPC overloads and that 20 MiB bucket. Those
+catalog checks and local simulated claims do not prove real role-token or
+Storage HTTP behavior.

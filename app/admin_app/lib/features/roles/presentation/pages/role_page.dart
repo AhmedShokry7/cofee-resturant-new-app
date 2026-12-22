@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -118,8 +119,8 @@ class _RolePageState extends State<RolePage> {
       await _cubit.deleteRole(role.id);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(S.roleDeleted)));
+        ..dismissAppToasts()
+        ..showAppToast(SnackBar(content: Text(S.roleDeleted)));
       await _cubit.load();
     } catch (error) {
       if (!context.mounted) return;

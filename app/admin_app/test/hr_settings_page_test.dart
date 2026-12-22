@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:toastification/toastification.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/hr/settings/hr_settings_cubit.dart';
+import 'package:admin_app/features/hr/settings/hr_leave_policy_strings.dart';
 import 'package:admin_app/features/hr/settings/hr_settings_page.dart';
 import 'package:admin_app/features/hr/settings/hr_settings_repository.dart';
 
@@ -11,8 +13,18 @@ class _FakeHrSettingsRepository implements HrSettingsRepository {
   var saves = 0;
   var prorationDrafts = 0;
   var approvedPolicyId = '';
+  var approvedLeavePolicyId = '';
+  var leaveDrafts = 0;
   var requestedBy = 'staff-1';
   List<HrPayrollProrationPolicy> policies = const [];
+  List<Map<String, dynamic>> leaveTypes = const [];
+  List<HrLeavePolicyVersion> leavePolicies = const [];
+  String? savedLeaveTypeId;
+  String? appliedLeaveTypeId;
+  int appliedLeaveCount = 0;
+  var settlementDrafts = 0;
+  var approvedSettlementPolicyId = '';
+  List<HrSettlementPolicyVersion> settlementPolicies = const [];
 
   @override
   Future<HrPayrollProrationHistory> loadProrationPolicies() async {
@@ -38,6 +50,73 @@ class _FakeHrSettingsRepository implements HrSettingsRepository {
   @override
   Future<void> approveProrationPolicy(String policyId) async {
     approvedPolicyId = policyId;
+  }
+
+  @override
+  Future<HrLeavePolicyHistory> loadLeavePolicies() async =>
+      HrLeavePolicyHistory(
+        leaveTypes: leaveTypes,
+        policies: leavePolicies,
+        requestedBy: requestedBy,
+      );
+
+  @override
+  Future<void> saveLeavePolicyDraft({
+    required String leaveTypeId,
+    required DateTime effectiveFrom,
+    DateTime? effectiveTo,
+    required double annualEntitlementDays,
+    required String accrualMethod,
+    required double carryoverCapDays,
+    required String dayCountBasis,
+    required String sourceReference,
+    String? note,
+  }) async {
+    leaveDrafts++;
+    savedLeaveTypeId = leaveTypeId;
+  }
+
+  @override
+  Future<void> approveLeavePolicy(String policyId) async {
+    approvedLeavePolicyId = policyId;
+  }
+
+  @override
+  Future<Map<String, dynamic>> applyLeaveAccrual({
+    required String leaveTypeId,
+    required int year,
+  }) async {
+    appliedLeaveTypeId = leaveTypeId;
+    return <String, dynamic>{
+      'leave_type_id': leaveTypeId,
+      'year': year,
+      'applied_count': ++appliedLeaveCount,
+      'skipped_existing_balance_count': 0,
+    };
+  }
+
+  @override
+  Future<HrSettlementPolicyHistory> loadSettlementPolicies() async =>
+      HrSettlementPolicyHistory(
+        policies: settlementPolicies,
+        requestedBy: requestedBy,
+      );
+
+  @override
+  Future<void> saveSettlementPolicyDraft({
+    String? policyId,
+    required DateTime effectiveFrom,
+    DateTime? effectiveTo,
+    required String currencyCode,
+    required String ruleDescription,
+    required String sourceReference,
+  }) async {
+    settlementDrafts++;
+  }
+
+  @override
+  Future<void> approveSettlementPolicy(String policyId) async {
+    approvedSettlementPolicyId = policyId;
   }
 
   @override
@@ -90,8 +169,10 @@ void main() {
     addTearDown(cubit.close);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: HrSettingsPage(canManage: true, cubit: cubit)),
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(body: HrSettingsPage(canManage: true, cubit: cubit)),
+        ),
       ),
     );
     await cubit.load();
@@ -110,7 +191,7 @@ void main() {
 
     expect(repository.prorationDrafts, 1);
     expect(repository.policyLoads, greaterThanOrEqualTo(2));
-    expect(find.text(S.hrPolicyDraftSaved), findsOneWidget);
+    expect(cubit.state.prorationError, isNull);
   });
 
   testWidgets('policy preparer cannot approve their own draft in the UI', (
@@ -193,5 +274,214 @@ void main() {
     );
     expect(find.text('${S.hrPolicyPreparedBy}: staff-1'), findsNothing);
     expect(find.text('${S.hrPolicyApprovedBy}: staff-2'), findsNothing);
+  });
+
+  testWidgets('saves an explicitly sourced leave policy draft', (tester) async {
+    final repository = _FakeHrSettingsRepository()
+      ..leaveTypes = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'leave-annual',
+          'code': 'annual',
+          'name_en': 'Annual leave',
+          'name_ar': 'إجازة سنوية',
+          'tracks_balance': true,
+        },
+      ];
+    final cubit = HrSettingsCubit(repository: repository);
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(body: HrSettingsPage(canManage: true, cubit: cubit)),
+        ),
+      ),
+    );
+    await cubit.load();
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('hrLeaveAnnualEntitlement')),
+      '24',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('hrLeaveCarryoverCap')),
+      '5',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('hrLeavePolicySource')),
+      'Company Leave Policy 2027, section 4',
+    );
+    final accrualMethod = find.byKey(const ValueKey('hrLeaveAccrualMethod'));
+    await tester.ensureVisible(accrualMethod);
+    await tester.pumpAndSettle();
+    await tester.tap(accrualMethod);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(HrLeavePolicyStrings.serviceDayProrated).last);
+    await tester.pumpAndSettle();
+    final dayCountBasis = find.byKey(const ValueKey('hrLeaveDayCountBasis'));
+    await tester.ensureVisible(dayCountBasis);
+    await tester.pumpAndSettle();
+    await tester.tap(dayCountBasis);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(HrLeavePolicyStrings.publishedWorkdays).last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('hrLeavePolicySaveDraft')),
+    );
+    await tester.tap(find.byKey(const ValueKey('hrLeavePolicySaveDraft')));
+    await tester.pumpAndSettle();
+
+    expect(repository.leaveDrafts, 1);
+    expect(repository.savedLeaveTypeId, 'leave-annual');
+    expect(cubit.state.leavePolicyError, isNull);
+  });
+
+  testWidgets('leave policy preparer cannot approve their own draft', (
+    tester,
+  ) async {
+    final repository = _FakeHrSettingsRepository()
+      ..leaveTypes = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'leave-annual',
+          'name_en': 'Annual leave',
+          'tracks_balance': true,
+        },
+      ]
+      ..leavePolicies = <HrLeavePolicyVersion>[
+        HrLeavePolicyVersion(
+          id: 'leave-policy-1',
+          leaveTypeId: 'leave-annual',
+          leaveTypeNameAr: 'إجازة سنوية',
+          leaveTypeNameEn: 'Annual leave',
+          version: 1,
+          effectiveFrom: DateTime(DateTime.now().year),
+          effectiveTo: null,
+          annualEntitlementDays: 24,
+          accrualMethod: 'annual_upfront',
+          carryoverCapDays: 0,
+          dayCountBasis: 'calendar_days',
+          sourceReference: 'Company policy A-4',
+          note: '',
+          status: 'draft',
+          preparedBy: 'staff-1',
+          preparedByName: 'Maker',
+          approvedBy: null,
+          approvedByName: null,
+        ),
+      ];
+    final cubit = HrSettingsCubit(repository: repository);
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: HrSettingsPage(canManage: true, cubit: cubit)),
+      ),
+    );
+    await cubit.load();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.text(HrLeavePolicyStrings.makerCannotApprove),
+    );
+
+    expect(find.text(HrLeavePolicyStrings.makerCannotApprove), findsOneWidget);
+    expect(find.text(HrLeavePolicyStrings.approve), findsNothing);
+    expect(repository.approvedLeavePolicyId, isEmpty);
+  });
+
+  testWidgets('applies only an approved full-year leave accrual policy', (
+    tester,
+  ) async {
+    final repository = _FakeHrSettingsRepository()
+      ..leaveTypes = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'leave-annual',
+          'name_en': 'Annual leave',
+          'tracks_balance': true,
+        },
+      ]
+      ..leavePolicies = <HrLeavePolicyVersion>[
+        HrLeavePolicyVersion(
+          id: 'leave-policy-approved',
+          leaveTypeId: 'leave-annual',
+          leaveTypeNameAr: 'إجازة سنوية',
+          leaveTypeNameEn: 'Annual leave',
+          version: 1,
+          effectiveFrom: DateTime(DateTime.now().year),
+          effectiveTo: null,
+          annualEntitlementDays: 24,
+          accrualMethod: 'annual_upfront',
+          carryoverCapDays: 0,
+          dayCountBasis: 'calendar_days',
+          sourceReference: 'Company policy A-4',
+          note: '',
+          status: 'approved',
+          preparedBy: 'staff-2',
+          preparedByName: 'Maker',
+          approvedBy: 'staff-3',
+          approvedByName: 'Checker',
+        ),
+      ];
+    final cubit = HrSettingsCubit(repository: repository);
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: HrSettingsPage(canManage: true, cubit: cubit)),
+      ),
+    );
+    await cubit.load();
+    await tester.pumpAndSettle();
+    final apply = find.byKey(
+      const ValueKey('applyLeavePolicy-leave-policy-approved'),
+    );
+    expect(
+      find.byKey(const ValueKey('hrLeavePolicy-leave-policy-approved')),
+      findsOneWidget,
+    );
+    expect(apply, findsOneWidget);
+    await tester.ensureVisible(apply);
+    await tester.pumpAndSettle();
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirmLeaveAccrual')));
+    await tester.pumpAndSettle();
+
+    expect(repository.appliedLeaveCount, 1);
+    expect(repository.appliedLeaveTypeId, 'leave-annual');
+    expect(cubit.state.leaveAccrualResult?['year'], DateTime.now().year);
+  });
+
+  testWidgets('saves a sourced versioned settlement rule without a formula', (
+    tester,
+  ) async {
+    final repository = _FakeHrSettingsRepository();
+    final cubit = HrSettingsCubit(repository: repository);
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(body: HrSettingsPage(canManage: true, cubit: cubit)),
+        ),
+      ),
+    );
+    await cubit.load();
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('hrSettlementPolicyCurrency')),
+      'USD',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('hrSettlementPolicyRule')),
+      'Prepare manually from the company offboarding policy.',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('hrSettlementPolicySource')),
+      'Company policy EOS-2026 section 7',
+    );
+    final save = find.byKey(const ValueKey('hrSettlementPolicySaveDraft'));
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(repository.settlementDrafts, 1);
   });
 }

@@ -1,3 +1,5 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -126,7 +128,7 @@ mixin _AddToCartInteraction<T extends StatefulWidget> on State<T> {
         handler(error);
       } else {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.failedToAddToCart)));
+            .showAppToast(SnackBar(content: Text(S.failedToAddToCart)));
       }
 
       await _delay(_errorHold);

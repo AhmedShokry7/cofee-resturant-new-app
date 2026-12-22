@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -71,7 +72,7 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
           perm == LocationPermission.deniedForever) {
         if (!mounted) return;
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.locationPermissionDenied)));
+            .showAppToast(SnackBar(content: Text(S.locationPermissionDenied)));
         setState(() => _isLocating = false);
         return;
       }
@@ -100,7 +101,7 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.couldNotGetLocation)));
+          .showAppToast(SnackBar(content: Text(S.couldNotGetLocation)));
       setState(() => _isLocating = false);
     }
   }
@@ -135,7 +136,7 @@ class _AdminLocationPickerState extends State<AdminLocationPicker> {
     }
     if (address == null && mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.addressLookupFailed)));
+          .showAppToast(SnackBar(content: Text(S.addressLookupFailed)));
     }
     return address;
   }

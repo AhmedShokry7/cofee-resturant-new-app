@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:latlong2/latlong.dart';
@@ -115,7 +116,7 @@ class _AddressFormBodyState extends State<AddressFormBody> {
 
   void _warn(String message) =>
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+          .showAppToast(SnackBar(content: Text(message)));
 
   Future<void> _confirm() async {
     final label = _nameController.text.trim();
@@ -160,7 +161,7 @@ class _AddressFormBodyState extends State<AddressFormBody> {
     if (!mounted) return;
     setState(() => _isSaving = false);
     if (failure != null) {
-      messenger.showSnackBar(SnackBar(content: Text(failure)));
+      messenger.showAppToast(SnackBar(content: Text(failure)));
       return;
     }
     navigator.pop();

@@ -117,11 +117,11 @@ begin
     raise exception 'FAIL 1: a branch-1 reviewer cancelled a branch-2 leave request';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%staff member out of scope%' then raise; end if;
   end;
 
-  if (select status from hr.leave_requests where id = current_setting('test.p2')::uuid) <> 'pending' then
+  if (select status from hr.leave_requests where id = current_setting('test.p2')::uuid) IS DISTINCT FROM 'pending' then
     raise exception 'FAIL 1: the refused cancel changed the request';
   end if;
 end $$;
@@ -136,12 +136,12 @@ select public.hr_cancel_leave_request(
 
 do $$
 begin
-  if (select status from hr.leave_requests where id = current_setting('test.p2')::uuid) <> 'cancelled' then
+  if (select status from hr.leave_requests where id = current_setting('test.p2')::uuid) IS DISTINCT FROM 'cancelled' then
     raise exception 'FAIL 2: the in-scope cancel did not take';
   end if;
   if (select count(*) from identity.audit_log
        where action = 'hr.leave.cancel'
-         and entity_id = current_setting('test.p2')::uuid) <> 1 then
+         and entity_id = current_setting('test.p2')::uuid) IS DISTINCT FROM 1 then
     raise exception 'FAIL 2: the cancel is not audited';
   end if;
 end $$;
@@ -155,14 +155,14 @@ select public.hr_cancel_leave_request(
 do $$
 declare v_used numeric(6,2);
 begin
-  if (select status from hr.leave_requests where id = current_setting('test.a2')::uuid) <> 'cancelled' then
+  if (select status from hr.leave_requests where id = current_setting('test.a2')::uuid) IS DISTINCT FROM 'cancelled' then
     raise exception 'FAIL 3: the approved cancel did not take';
   end if;
   select used_days into v_used from hr.leave_balances
    where staff_id = '6b100000-0000-4000-8000-000000000005'
      and year = 2027
      and leave_type_id = (select id from hr.leave_types where code = 'annual');
-  if v_used <> 0 then
+  if v_used IS DISTINCT FROM 0 then
     raise exception 'FAIL 3: the approved cancel left used_days = %', v_used;
   end if;
 end $$;
@@ -196,7 +196,7 @@ begin
     raise exception 'FAIL 4: a branch-1 reviewer cancelled an approved branch-2 leave';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%staff member out of scope%' then raise; end if;
   end;
 
@@ -204,7 +204,7 @@ begin
    where staff_id = '6b100000-0000-4000-8000-000000000005'
      and year = 2027
      and leave_type_id = (select id from hr.leave_types where code = 'annual');
-  if v_used <> 2 then
+  if v_used IS DISTINCT FROM 2 then
     raise exception 'FAIL 4: the refused approved cancel left used_days = %; expected 2 (a3 days)', v_used;
   end if;
 end $$;
@@ -219,7 +219,7 @@ select public.hr_cancel_leave_request(
 
 do $$
 begin
-  if (select status from hr.leave_requests where id = current_setting('test.p1')::uuid) <> 'cancelled' then
+  if (select status from hr.leave_requests where id = current_setting('test.p1')::uuid) IS DISTINCT FROM 'cancelled' then
     raise exception 'FAIL 5: the self-cancel did not take';
   end if;
 end $$;
@@ -237,7 +237,7 @@ begin
     raise exception 'FAIL 6: a rejected request was cancellable';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%cannot be cancelled in its current state%' then raise; end if;
   end;
 end $$;
@@ -255,7 +255,7 @@ begin
     raise exception 'FAIL 7: a cancelled request was cancellable';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm like '%staff member out of scope%' then
         raise exception 'FAIL 7: the guard refused a global caller';
       end if;
@@ -273,7 +273,7 @@ begin
     raise exception 'FAIL 8: an unknown request was cancellable';
   exception
     when others then
-      if sqlstate <> 'P0002' then raise; end if;
+      if sqlstate IS DISTINCT FROM 'P0002' then raise; end if;
   end;
 end $$;
 
@@ -287,7 +287,7 @@ begin
     raise exception 'FAIL 8: a customer cancelled a leave request';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%not authenticated%' then raise; end if;
   end;
 end $$;

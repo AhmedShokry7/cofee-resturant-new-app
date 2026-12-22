@@ -25,6 +25,7 @@ class DbCachedNetworkImage extends DbNetworkImage {
     super.height,
     super.memCacheWidth,
     super.memCacheHeight,
+    super.cacheKey,
     required super.iconSize,
     super.fallbackBuilder,
   });
@@ -37,6 +38,7 @@ class DbCachedNetworkImage extends DbNetworkImage {
       alignment: alignment,
       width: width,
       height: height,
+      cacheKey: cacheKey,
       memCacheWidth:
           memCacheWidth ??
           (width != null && width!.isFinite && width! > 0

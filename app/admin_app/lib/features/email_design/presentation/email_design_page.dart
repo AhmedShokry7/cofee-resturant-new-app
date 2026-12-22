@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -120,7 +121,7 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
       };
       await _db.rpc('admin_email_design_save', params: {'p_config': config});
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showAppToast(
           SnackBar(
             content: Text(
               _tr('تم حفظ تصميم رسالة التحقق.', 'OTP email design saved.'),

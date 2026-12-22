@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -279,8 +280,8 @@ class ProductPageView extends StatelessWidget {
     final message = state.errorMessage ?? state.notice;
     if (message == null) return;
     final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
+    messenger.dismissAppToasts();
+    messenger.showAppToast(
       SnackBar(
         content: Text(message),
         backgroundColor: state.errorMessage != null

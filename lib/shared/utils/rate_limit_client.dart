@@ -44,18 +44,20 @@ class RateLimitClient {
     final client = SupabaseService.client;
 
     try {
-      final response = await client.functions.invoke(
-        'rate-limit',
-        body: <String, dynamic>{
-          // The bucket is derived from the caller's identity by the function
-          // itself, from the token the platform attaches. A user id in the
-          // body is ignored there on purpose: a caller that may name another
-          // customer could exhaust their quota.
-          'endpoint': endpoint,
-          'cost': 1,
-        },
-        // أن الوصول إلى هذا المسار يتطلب مصادقة؛ Supabase يرفق JWT تلقائيًا.
-      );
+      final response = await client.functions
+          .invoke(
+            'rate-limit',
+            body: <String, dynamic>{
+              // The bucket is derived from the caller's identity by the function
+              // itself, from the token the platform attaches. A user id in the
+              // body is ignored there on purpose: a caller that may name another
+              // customer could exhaust their quota.
+              'endpoint': endpoint,
+              'cost': 1,
+            },
+            // أن الوصول إلى هذا المسار يتطلب مصادقة؛ Supabase يرفق JWT تلقائيًا.
+          )
+          .timeout(const Duration(seconds: 5));
 
       final data = _asJsonMap(response.data);
       if (data == null) return RateLimitCheckResult.unavailable;

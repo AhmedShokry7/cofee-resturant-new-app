@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/app_dependencies.dart';
@@ -126,8 +127,8 @@ class _BranchProductPricingDialogState
     );
     if (saved != true || !mounted) return;
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(S.saved)));
+      ..dismissAppToasts()
+      ..showAppToast(SnackBar(content: Text(S.saved)));
   }
 
   @override

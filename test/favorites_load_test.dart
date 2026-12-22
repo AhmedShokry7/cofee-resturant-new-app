@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
@@ -17,6 +18,7 @@ import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 
 import 'support/mock_product_repository.dart';
+import 'support/toastification_test_setup.dart';
 
 /// Holds both id reads open until the test says so.
 ///
@@ -149,6 +151,8 @@ class _RefusingSyncFavorites implements FavoritesRepository {
 
 void main() {
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
 
   group('favourites load shape', () {
     test('the device hearts and the server hearts are read together', () async {
@@ -251,13 +255,15 @@ void main() {
       addTearDown(cart.close);
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: MultiBlocProvider(
-            providers: [
-              BlocProvider.value(value: cart),
-              BlocProvider.value(value: cubit),
-            ],
-            child: const FavoritesPage(),
+        ToastificationWrapper(
+          child: MaterialApp(
+            home: MultiBlocProvider(
+              providers: [
+                BlocProvider.value(value: cart),
+                BlocProvider.value(value: cubit),
+              ],
+              child: const FavoritesPage(),
+            ),
           ),
         ),
       );
@@ -265,9 +271,9 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
 
-    /// The snack bar hides itself on a timer; a test that leaves it running
+    /// The toast hides itself on a timer; a test that leaves it running
     /// ends with a pending timer.
-    Future<void> expireSnackBar(WidgetTester tester) async {
+    Future<void> expireToast(WidgetTester tester) async {
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(seconds: 1));
       }
@@ -319,12 +325,12 @@ void main() {
       await pumpPage(tester, cubit, cartCatalog: catalog);
       // The mirror fails once the page is listening.
       gate.complete();
-      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
 
       expect(find.text('Espresso'), findsWidgets);
       expect(find.text(S.favoritesSyncFailed), findsOneWidget);
 
-      await expireSnackBar(tester);
+      await expireToast(tester);
     });
   });
 }

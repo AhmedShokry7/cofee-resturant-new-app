@@ -103,12 +103,14 @@ class _OrderDetailsViewState extends State<OrderDetailsView> {
               key: ValueKey('refund-${order.orderId}'),
               orderId: order.orderId,
             ),
-          if (order.orderId.isNotEmpty)
+          if (order.orderId.isNotEmpty) ...[
+            SizedBox(height: AppSpacing.lg),
             OrderIssuePanel(
               key: ValueKey(order.orderId),
               order: order.orderId,
               lines: lines,
             ),
+          ],
           if (order.orderId.isNotEmpty && widget.invoiceRepository != null) ...[
             SizedBox(height: AppSpacing.md),
             OrderInvoiceCard(

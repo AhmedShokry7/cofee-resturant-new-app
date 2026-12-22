@@ -6,6 +6,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_localizations
     show GlobalWidgetsLocalizations;
+import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/core/di/app_providers.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
@@ -20,6 +21,7 @@ import 'package:new_coffee/core/theme/theme_class.dart';
 import 'package:new_coffee/core/theme/design_motion_scope.dart';
 import 'package:new_coffee/core/theme/theme_mode_cubit.dart';
 import 'package:new_coffee/core/theme/theme_rebuild.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/design/data/design_applier.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
@@ -115,93 +117,106 @@ class _MyAppState extends State<MyApp> with TickerProviderStateMixin {
                         context.read<ThemeModeCubit>().syncRoles();
                         // `ThemeRebuild` walks the tree after the mode flips so the
                         // screens that read `AppColor` directly repaint too.
-                        return ThemeRebuild(
-                          child: MaterialApp(
-                            // الاسم الذي نصّه الموظف يعلو على اسم الكود، ويُقرأ من لغة الهاتف.
-                            title:
-                                design.brandName(AppLocale.instance.isArabic) ??
-                                S.appName,
-                            themeMode: themeMode,
-                            darkTheme: ThemeClass.dark(
-                              radiusScale: design.theme.radiusScale,
-                              spacingScale: design.theme.spacingScale,
-                              preset: design.theme.preset,
-                            ),
-                            locale: AppLocale.instance.locale,
-                            supportedLocales: const [
-                              Locale('ar'),
-                              Locale('en'),
-                            ],
-                            localizationsDelegates: const [
-                              GlobalMaterialLocalizations.delegate,
-                              flutter_localizations
-                                  .GlobalWidgetsLocalizations
-                                  .delegate,
-                              GlobalCupertinoLocalizations.delegate,
-                            ],
-                            debugShowCheckedModeBanner: false,
-                            theme: ThemeClass.light(
-                              radiusScale: design.theme.radiusScale,
-                              spacingScale: design.theme.spacingScale,
-                              preset: design.theme.preset,
-                            ),
-                            builder: (context, child) {
-                              final dark =
-                                  Theme.of(context).brightness ==
-                                  Brightness.dark;
-                              final overlay =
-                                  (dark
-                                          ? SystemUiOverlayStyle.light
-                                          : SystemUiOverlayStyle.dark)
-                                      .copyWith(
-                                        statusBarColor: Theme.of(context)
-                                            .scaffoldBackgroundColor,
-                                      );
-                              return AnnotatedRegion<SystemUiOverlayStyle>(
-                                value: overlay,
-                                // One inherited Skeletonizer configuration for
-                                // the whole customer app. It follows the active
-                                // theme brightness, not the platform setting.
-                                child: AppSkeletonConfig.install(
-                                  context: context,
-                                  child: DesignMotionScope(
-                                  preset: design.theme.motionPreset,
-                                  child: CartAnimationScope(
-                                    controller: _cartAnimationController,
-                                    child: applyDesignTextScale(
-                                      context: context,
-                                      factor: design.textFactor,
-                                      child: Directionality(
-                                        textDirection:
-                                            AppLocale.instance.textDirection,
-                                        child: child ?? const SizedBox.shrink(),
+                        return ToastificationWrapper(
+                          config: const ToastificationConfig(
+                            alignment: AlignmentDirectional.topCenter,
+                            itemWidth: AppDimensions.toastWidth,
+                            maxToastLimit: 4,
+                          ),
+                          child: ThemeRebuild(
+                            child: MaterialApp(
+                              // الاسم الذي نصّه الموظف يعلو على اسم الكود، ويُقرأ من لغة الهاتف.
+                              title:
+                                  design.brandName(
+                                    AppLocale.instance.isArabic,
+                                  ) ??
+                                  S.appName,
+                              themeMode: themeMode,
+                              darkTheme: ThemeClass.dark(
+                                radiusScale: design.theme.radiusScale,
+                                spacingScale: design.theme.spacingScale,
+                                preset: design.theme.preset,
+                              ),
+                              locale: AppLocale.instance.locale,
+                              supportedLocales: const [
+                                Locale('ar'),
+                                Locale('en'),
+                              ],
+                              localizationsDelegates: const [
+                                GlobalMaterialLocalizations.delegate,
+                                flutter_localizations
+                                    .GlobalWidgetsLocalizations
+                                    .delegate,
+                                GlobalCupertinoLocalizations.delegate,
+                              ],
+                              debugShowCheckedModeBanner: false,
+                              theme: ThemeClass.light(
+                                radiusScale: design.theme.radiusScale,
+                                spacingScale: design.theme.spacingScale,
+                                preset: design.theme.preset,
+                              ),
+                              builder: (context, child) {
+                                final dark =
+                                    Theme.of(context).brightness ==
+                                    Brightness.dark;
+                                final overlay =
+                                    (dark
+                                            ? SystemUiOverlayStyle.light
+                                            : SystemUiOverlayStyle.dark)
+                                        .copyWith(
+                                          statusBarColor: Theme.of(context)
+                                              .scaffoldBackgroundColor,
+                                        );
+                                return AnnotatedRegion<SystemUiOverlayStyle>(
+                                  value: overlay,
+                                  // One inherited Skeletonizer configuration for
+                                  // the whole customer app. It follows the active
+                                  // theme brightness, not the platform setting.
+                                  child: AppSkeletonConfig.install(
+                                    context: context,
+                                    child: DesignMotionScope(
+                                      preset: design.theme.motionPreset,
+                                      child: CartAnimationScope(
+                                        controller: _cartAnimationController,
+                                        child: applyDesignTextScale(
+                                          context: context,
+                                          factor: design.textFactor,
+                                          child: Directionality(
+                                            textDirection: AppLocale
+                                                .instance
+                                                .textDirection,
+                                            child:
+                                                child ??
+                                                const SizedBox.shrink(),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
+                                );
+                              },
+                              navigatorKey: rootNavigatorKey,
+                              scaffoldMessengerKey: rootScaffoldMessengerKey,
+                              // The assistant FAB is owned by the Home page scaffold, not by
+                              // a global overlay, so it can never duplicate or leak onto
+                              // other screens.
+                              navigatorObservers: [AppRouteObserver.instance],
+                              // The splash owns the brand mark because the Android 12+ system
+                              // splash clamps its icon to a fixed circle. It hands over to the
+                              // saved entry route once it is done.
+                              initialRoute: SplashView.routeName,
+                              onGenerateRoute:
+                                  AppRouteGenerator.onGenerateRoute,
+                              routes: {
+                                SplashView.routeName: (context) => SplashView(
+                                  targetRoute: AppRoutes.initialRouteName(
+                                    widget.currentRoute,
+                                    onboardingDone: widget.onboardingDone,
                                   ),
                                 ),
-                              );
-                            },
-                            navigatorKey: rootNavigatorKey,
-                            scaffoldMessengerKey: rootScaffoldMessengerKey,
-                            // The assistant FAB is owned by the Home page scaffold, not by
-                            // a global overlay, so it can never duplicate or leak onto
-                            // other screens.
-                            navigatorObservers: [AppRouteObserver.instance],
-                            // The splash owns the brand mark because the Android 12+ system
-                            // splash clamps its icon to a fixed circle. It hands over to the
-                            // saved entry route once it is done.
-                            initialRoute: SplashView.routeName,
-                            onGenerateRoute: AppRouteGenerator.onGenerateRoute,
-                            routes: {
-                              SplashView.routeName: (context) => SplashView(
-                                targetRoute: AppRoutes.initialRouteName(
-                                  widget.currentRoute,
-                                  onboardingDone: widget.onboardingDone,
-                                ),
-                              ),
-                              ...AppRoutes.routes,
-                            },
+                                ...AppRoutes.routes,
+                              },
+                            ),
                           ),
                         );
                       },

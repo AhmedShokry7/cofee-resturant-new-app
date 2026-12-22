@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 import 'dart:async';
@@ -104,7 +105,7 @@ class _HomePersonalBundlesSectionState
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.couldNotAddPersonalBundle)));
+            .showAppToast(SnackBar(content: Text(S.couldNotAddPersonalBundle)));
       }
       rethrow;
     } finally {
@@ -287,7 +288,12 @@ class _PersonalBundleCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              animationAnchor.wrap(_BundleHeroImage(imageUrl: bundle.imageUrl)),
+              animationAnchor.wrap(
+                _BundleHeroImage(
+                  imageUrl: bundle.imageUrl,
+                  cacheKey: bundle.imageCacheKey,
+                ),
+              ),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
@@ -411,9 +417,10 @@ class _PersonalBundleCard extends StatelessWidget {
 }
 
 class _BundleHeroImage extends StatelessWidget {
-  const _BundleHeroImage({required this.imageUrl});
+  const _BundleHeroImage({required this.imageUrl, this.cacheKey});
 
   final String? imageUrl;
+  final String? cacheKey;
 
   @override
   Widget build(BuildContext context) {
@@ -429,6 +436,7 @@ class _BundleHeroImage extends StatelessWidget {
             return hasImage
                 ? DbImage(
                     image: imageUrl,
+                    cacheKey: cacheKey,
                     fit: BoxFit.fitWidth,
                     width: width,
                     height: AppDimensions.personalBundleHeroHeight,

@@ -88,6 +88,63 @@ class SupabaseHrOffboardingRepository implements HrOffboardingRepository {
     'p_note': note,
   });
 
+  @override
+  Future<List<HrSettlementPolicyOption>> settlementPolicies(
+    String caseId,
+  ) async {
+    final raw = _map(
+      await client.rpc(
+        'admin_hr_settlement_policies_for_case',
+        params: {'p_case_id': caseId},
+      ),
+    );
+    return _rows(raw['policies'])
+        .map(HrSettlementPolicyOption.fromJson)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<HrEmployeeSettlement> prepareSettlement({
+    required String caseId,
+    required String policyId,
+    required List<Map<String, dynamic>> items,
+    String note = '',
+  }) => _settlement('admin_hr_prepare_employee_settlement', {
+    'p_case_id': caseId,
+    'p_policy_id': policyId,
+    'p_items': items,
+    'p_note': note,
+  });
+
+  @override
+  Future<HrEmployeeSettlement> reviewSettlement({
+    required String settlementId,
+    required bool approve,
+    String note = '',
+  }) => _settlement('admin_hr_review_employee_settlement', {
+    'p_settlement_id': settlementId,
+    'p_approve': approve,
+    'p_note': note,
+  });
+
+  @override
+  Future<HrEmployeeSettlement> paySettlement({
+    required String settlementId,
+    required DateTime paidOn,
+    required String paymentReference,
+  }) => _settlement('admin_hr_pay_employee_settlement', {
+    'p_settlement_id': settlementId,
+    'p_paid_on': _day(paidOn),
+    'p_payment_reference': paymentReference.trim(),
+  });
+
+  Future<HrEmployeeSettlement> _settlement(
+    String function,
+    Map<String, dynamic> params,
+  ) async => HrEmployeeSettlement.fromJson(
+    _map(await client.rpc(function, params: params)),
+  );
+
   Future<HrOffboardingCase> _case(
     String function,
     Map<String, dynamic> params,

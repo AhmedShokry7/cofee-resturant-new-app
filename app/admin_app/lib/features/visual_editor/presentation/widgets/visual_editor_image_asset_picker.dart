@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -230,8 +231,7 @@ class _ImageAssetPickerDialogState extends State<_ImageAssetPickerDialog> {
     final policy = switch (asset.kind) {
       VisualEditorImageAssetKind.banner =>
         ImageCompressionPolicies.marketingBanner,
-      VisualEditorImageAssetKind.category =>
-        ImageCompressionPolicies.category,
+      VisualEditorImageAssetKind.category => ImageCompressionPolicies.category,
       _ => ImageCompressionPolicies.product,
     };
     await showDialog<void>(
@@ -254,8 +254,8 @@ class _ImageAssetPickerDialogState extends State<_ImageAssetPickerDialog> {
 
   void _showError(Object error) {
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(adminErrorMessage(error))));
+      ..dismissAppToasts()
+      ..showAppToast(SnackBar(content: Text(adminErrorMessage(error))));
   }
 }
 

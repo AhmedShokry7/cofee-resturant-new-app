@@ -34,6 +34,10 @@ const Map<String, String> kPermissionNameEn = <String, String>{
   'tables.manage': 'Manage tables & rooms',
   'hr.employee.read': 'View employee files',
   'hr.employee.write': 'Edit employee files',
+  'hr.operations.read': 'View contracts, assets and documents',
+  'hr.operations.manage': 'Manage contracts, assets and documents',
+  'hr.organization.read': 'View organization structure',
+  'hr.organization.manage': 'Manage organization structure',
   'hr.attendance.read': 'View attendance',
   'hr.attendance.manage': 'Manage attendance',
   'hr.attendance.correction': 'Request attendance correction',
@@ -83,6 +87,10 @@ const Map<String, String> kPermissionNameAr = <String, String>{
   'tables.manage': 'إدارة الطاولات والغرف',
   'hr.employee.read': 'عرض ملفات الموظفين',
   'hr.employee.write': 'تعديل ملفات الموظفين',
+  'hr.operations.read': 'عرض العقود والعهد والوثائق',
+  'hr.operations.manage': 'إدارة العقود والعهد والوثائق',
+  'hr.organization.read': 'عرض الهيكل التنظيمي',
+  'hr.organization.manage': 'إدارة الهيكل التنظيمي',
   'hr.attendance.read': 'عرض الحضور',
   'hr.attendance.manage': 'إدارة الحضور',
   'hr.attendance.correction': 'طلب تصحيح حضور',
@@ -132,6 +140,13 @@ const Map<String, String> kPermissionDescEn = <String, String>{
   'tables.manage': 'Manage tables, rooms and guest bookings.',
   'hr.employee.read': 'Open the employee directory and read files in scope.',
   'hr.employee.write': 'Maintain employment details, department and status.',
+  'hr.operations.read':
+      'Read employee contracts, assets and documents within branch scope.',
+  'hr.operations.manage': 'Create and update employee contracts, assets and documents within branch scope.',
+  'hr.organization.read':
+      'Read departments, positions and dated assignments within staff scope.',
+  'hr.organization.manage':
+      'Maintain departments, positions and effective dated staff assignments.',
   'hr.attendance.read':
       'See clock-in, clock-out and daily attendance in scope.',
   'hr.attendance.manage': 'Review and approve attendance corrections and submit new attendance records in scope.',
@@ -185,6 +200,12 @@ const Map<String, String> kPermissionDescAr = <String, String>{
   'tables.manage': 'إدارة الطاولات والغرف وحجوزات الضيوف.',
   'hr.employee.read': 'فتح دليل الموظفين وقراءة الملفات داخل النطاق.',
   'hr.employee.write': 'تحرير بيانات التعاقد والقسم والمسمى والحالة.',
+  'hr.operations.read': 'عرض عقود الموظفين وعهدهم ومستنداتهم داخل نطاق الفرع.',
+  'hr.operations.manage':
+      'إنشاء وتعديل عقود الموظفين وعهدهم ومستنداتهم داخل نطاق الفرع.',
+  'hr.organization.read':
+      'قراءة الأقسام والوظائف والتعيينات المؤرخة ضمن النطاق.',
+  'hr.organization.manage': 'إدارة الأقسام والوظائف وتعيينات الموظفين المؤرخة.',
   'hr.attendance.read': 'عرض البصمة والحضور اليومي لمن في النطاق.',
   'hr.attendance.manage': 'مراجعة طلبات تصحيح الحضور واعتمادها وإرسال سجلات حضور جديدة للمراجعة ضمن النطاق.',
   'hr.attendance.correction': 'طلب تصحيح حضور نيابة عن موظف آخر.',

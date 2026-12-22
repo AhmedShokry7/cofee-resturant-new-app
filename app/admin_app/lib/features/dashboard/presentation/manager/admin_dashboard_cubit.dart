@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/error/admin_error_message.dart';
+import 'package:admin_app/core/services/postgres_changes_feed.dart';
 import 'package:admin_app/features/dashboard/di/dashboard_dependencies.dart';
 import 'package:admin_app/features/dashboard/domain/repositories/dashboard_repository.dart';
 import 'package:admin_app/features/dashboard/domain/usecases/load_dashboard_metrics.dart';
@@ -14,18 +17,45 @@ import 'package:admin_app/features/dashboard/presentation/manager/admin_dashboar
 /// حفظ الهدف تُعاد القراءة بدل تعديل الرقم محليًا، فالقاعدة هي التي تقرّب
 /// المبلغ وهي التي تعرف هل انكتب أصلًا.
 class AdminDashboardCubit extends Cubit<AdminDashboardState> {
-  AdminDashboardCubit({DashboardRepository? repository})
-    : _loadMetrics = LoadDashboardMetricsUseCase(
-        repository ?? DashboardDependencies.repository,
-      ),
-      _saveTarget = SaveRevenueTargetUseCase(
-        repository ?? DashboardDependencies.repository,
-      ),
-      super(const AdminDashboardState());
+  AdminDashboardCubit({
+    DashboardRepository? repository,
+    PostgresChangesFeed? liveFeed,
+  }) : _loadMetrics = LoadDashboardMetricsUseCase(
+         repository ?? DashboardDependencies.repository,
+       ),
+       _saveTarget = SaveRevenueTargetUseCase(
+         repository ?? DashboardDependencies.repository,
+       ),
+       _liveFeed = liveFeed ?? DashboardDependencies.newLiveFeed(),
+       super(const AdminDashboardState());
 
   final LoadDashboardMetricsUseCase _loadMetrics;
   final SaveRevenueTargetUseCase _saveTarget;
+  final PostgresChangesFeed? _liveFeed;
   int _loadRequest = 0;
+  bool _liveStarted = false;
+  bool _isShown = true;
+
+  /// Watches order changes while the dashboard is mounted.
+  ///
+  /// The shared feed debounces write bursts and reconnects after a dropped
+  /// socket. Hidden dashboards ignore events and reconcile when shown again.
+  void startLiveUpdates() {
+    if (isClosed || _liveStarted) return;
+    _liveStarted = true;
+    _liveFeed?.start(() {
+      if (isClosed || !_isShown) return;
+      unawaited(load());
+    });
+  }
+
+  /// The AdminShell keeps visited pages mounted offstage. Refresh the board
+  /// when its shell tab becomes visible so order changes cannot leave old data.
+  void setShown(bool shown) {
+    if (isClosed || shown == _isShown) return;
+    _isShown = shown;
+    if (shown) unawaited(load());
+  }
 
   Future<void> load() async {
     if (isClosed) return;
@@ -85,5 +115,11 @@ class AdminDashboardCubit extends Cubit<AdminDashboardState> {
     emit(state.copyWith(targetStatus: AdminDashboardTargetStatus.idle));
     await load();
     return true;
+  }
+
+  @override
+  Future<void> close() async {
+    await _liveFeed?.dispose();
+    return super.close();
   }
 }

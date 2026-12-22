@@ -1,3 +1,5 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -35,14 +37,14 @@ Future<void> showProfileImagePicker(BuildContext context) async {
   } on PlatformException {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(S.imagePickerFailed)));
+        .showAppToast(SnackBar(content: Text(S.imagePickerFailed)));
   } on ImageCompressionException {
     // The picked file could not be made safe/sized for upload (corrupt,
     // oversized, or an unsupported container). The generic picker message
     // is the customer-facing answer; the reason stays in the exception.
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(S.imagePickerFailed)));
+        .showAppToast(SnackBar(content: Text(S.imagePickerFailed)));
   }
 }
 

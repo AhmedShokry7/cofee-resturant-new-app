@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/error/admin_error_message.dart';
@@ -42,7 +43,7 @@ Future<void> showCategoryDataDialog({
           if (!context.mounted) return;
           Navigator.of(context).pop(category);
         } catch (error) {
-          messenger.showSnackBar(
+          messenger.showAppToast(
             SnackBar(content: Text(adminErrorMessage(error))),
           );
         }

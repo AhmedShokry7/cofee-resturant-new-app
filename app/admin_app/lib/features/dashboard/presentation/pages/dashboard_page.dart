@@ -1,3 +1,7 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
+
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -11,9 +15,8 @@ import 'package:admin_app/shared/widgets/admin_state_view.dart';
 
 /// صفحة لوحة التحكم: مسار وحياتها فقط.
 ///
-/// تقرأ الأرقام مرة عند الفتح ومرة عند التحديث، وتمرّر اسم الموظف وقرار من
-/// يملك كتابة الهدف من الترويسة التي تعرف الجلسة: لا الصفحة تسأل القاعدة عن
-/// صلاحية، ولا بطاقة تقرأ حالة الدخول.
+/// تقرأ الأرقام عند الفتح والعودة للواجهة، وتستقبل تغييرات الطلبات الحية، ثم
+/// تمرّر اسم الموظف وصلاحية الهدف من الجلسة: لا بطاقة تقرأ حالة الدخول.
 class DashboardPage extends StatefulWidget {
   const DashboardPage({
     super.key,
@@ -22,6 +25,7 @@ class DashboardPage extends StatefulWidget {
     required this.canManageTarget,
     required this.canAddProduct,
     this.cubit,
+    this.isShown = true,
   });
 
   static const String routeName = '/dashboard';
@@ -33,12 +37,14 @@ class DashboardPage extends StatefulWidget {
   final bool canManageTarget;
   final bool canAddProduct;
   final AdminDashboardCubit? cubit;
+  final bool isShown;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
-class _DashboardPageState extends State<DashboardPage> {
+class _DashboardPageState extends State<DashboardPage>
+    with WidgetsBindingObserver {
   late final AdminDashboardCubit _cubit;
   late final bool _ownsCubit;
 
@@ -47,13 +53,17 @@ class _DashboardPageState extends State<DashboardPage> {
     super.initState();
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? AdminDashboardCubit();
-    if (_ownsCubit) _cubit.load();
+    _cubit.setShown(widget.isShown);
+    WidgetsBinding.instance.addObserver(this);
+    if (_ownsCubit) {
+      if (widget.isShown) _cubit.load();
+      _cubit.startLiveUpdates();
+    }
     widget.searchController.bind(_cubit.search);
   }
 
-  /// The shell keeps this page alive: when it is shown again it
-  /// receives a fresh widget, so it rebinds the search of the shell
-  /// here instead of on a remount that would refetch everything.
+  /// The shell keeps this page alive. A fresh widget rebinds its search and
+  /// tells the cubit when the board becomes visible so it can refresh metrics.
   @override
   void didUpdateWidget(DashboardPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -61,12 +71,25 @@ class _DashboardPageState extends State<DashboardPage> {
       oldWidget.searchController.bind(null);
     }
     widget.searchController.bind(_cubit.search);
+    if (widget.isShown != oldWidget.isShown) {
+      _cubit.setShown(widget.isShown);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (widget.isShown && state == AppLifecycleState.resumed) {
+      unawaited(_cubit.load());
+    }
   }
 
   @override
   void dispose() {
     widget.searchController.bind(null);
-    if (_ownsCubit) _cubit.close();
+    WidgetsBinding.instance.removeObserver(this);
+    if (_ownsCubit) {
+      unawaited(_cubit.close());
+    }
     super.dispose();
   }
 
@@ -77,7 +100,7 @@ class _DashboardPageState extends State<DashboardPage> {
     if (!mounted) return;
     messenger
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(S.dashboardTargetSaved)));
+      ..showAppToast(SnackBar(content: Text(S.dashboardTargetSaved)));
   }
 
   @override

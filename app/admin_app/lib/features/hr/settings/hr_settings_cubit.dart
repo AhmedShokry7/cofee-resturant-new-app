@@ -15,6 +15,14 @@ class HrSettingsState {
     this.prorationRequestedBy,
     this.prorationError,
     this.policySaving = false,
+    this.leavePolicyTypes = const [],
+    this.leavePolicies = const [],
+    this.leavePolicyRequestedBy,
+    this.leavePolicyError,
+    this.leaveAccrualResult,
+    this.settlementPolicies = const [],
+    this.settlementPolicyRequestedBy,
+    this.settlementPolicyError,
   });
   final HrSettingsStatus status;
   final Map<String, dynamic> values;
@@ -24,6 +32,14 @@ class HrSettingsState {
   final String? prorationRequestedBy;
   final String? prorationError;
   final bool policySaving;
+  final List<Map<String, dynamic>> leavePolicyTypes;
+  final List<HrLeavePolicyVersion> leavePolicies;
+  final String? leavePolicyRequestedBy;
+  final String? leavePolicyError;
+  final Map<String, dynamic>? leaveAccrualResult;
+  final List<HrSettlementPolicyVersion> settlementPolicies;
+  final String? settlementPolicyRequestedBy;
+  final String? settlementPolicyError;
 
   HrSettingsState copyWith({
     HrSettingsStatus? status,
@@ -36,6 +52,17 @@ class HrSettingsState {
     String? prorationError,
     bool clearProrationError = false,
     bool? policySaving,
+    List<Map<String, dynamic>>? leavePolicyTypes,
+    List<HrLeavePolicyVersion>? leavePolicies,
+    String? leavePolicyRequestedBy,
+    String? leavePolicyError,
+    bool clearLeavePolicyError = false,
+    Map<String, dynamic>? leaveAccrualResult,
+    bool clearLeaveAccrualResult = false,
+    List<HrSettlementPolicyVersion>? settlementPolicies,
+    String? settlementPolicyRequestedBy,
+    String? settlementPolicyError,
+    bool clearSettlementPolicyError = false,
   }) => HrSettingsState(
     status: status ?? this.status,
     values: values ?? this.values,
@@ -47,6 +74,22 @@ class HrSettingsState {
         ? null
         : prorationError ?? this.prorationError,
     policySaving: policySaving ?? this.policySaving,
+    leavePolicyTypes: leavePolicyTypes ?? this.leavePolicyTypes,
+    leavePolicies: leavePolicies ?? this.leavePolicies,
+    leavePolicyRequestedBy:
+        leavePolicyRequestedBy ?? this.leavePolicyRequestedBy,
+    leavePolicyError: clearLeavePolicyError
+        ? null
+        : leavePolicyError ?? this.leavePolicyError,
+    leaveAccrualResult: clearLeaveAccrualResult
+        ? null
+        : leaveAccrualResult ?? this.leaveAccrualResult,
+    settlementPolicies: settlementPolicies ?? this.settlementPolicies,
+    settlementPolicyRequestedBy:
+        settlementPolicyRequestedBy ?? this.settlementPolicyRequestedBy,
+    settlementPolicyError: clearSettlementPolicyError
+        ? null
+        : settlementPolicyError ?? this.settlementPolicyError,
   );
 }
 
@@ -84,6 +127,39 @@ class HrSettingsCubit extends Cubit<HrSettingsState> {
       } catch (error) {
         if (!isClosed) {
           emit(state.copyWith(prorationError: adminErrorMessage(error)));
+        }
+      }
+      try {
+        final history = await _repository.loadLeavePolicies();
+        if (!isClosed) {
+          emit(
+            state.copyWith(
+              leavePolicyTypes: history.leaveTypes,
+              leavePolicies: history.policies,
+              leavePolicyRequestedBy: history.requestedBy,
+              clearLeavePolicyError: true,
+            ),
+          );
+        }
+      } catch (error) {
+        if (!isClosed) {
+          emit(state.copyWith(leavePolicyError: adminErrorMessage(error)));
+        }
+      }
+      try {
+        final history = await _repository.loadSettlementPolicies();
+        if (!isClosed) {
+          emit(
+            state.copyWith(
+              settlementPolicies: history.policies,
+              settlementPolicyRequestedBy: history.requestedBy,
+              clearSettlementPolicyError: true,
+            ),
+          );
+        }
+      } catch (error) {
+        if (!isClosed) {
+          emit(state.copyWith(settlementPolicyError: adminErrorMessage(error)));
         }
       }
     } catch (error) {
@@ -158,6 +234,161 @@ class HrSettingsCubit extends Cubit<HrSettingsState> {
 
   Future<bool> approveProrationPolicy(String policyId) =>
       _runPolicyAction(() => _repository.approveProrationPolicy(policyId));
+
+  Future<bool> saveLeavePolicyDraft({
+    required String leaveTypeId,
+    required DateTime effectiveFrom,
+    DateTime? effectiveTo,
+    required double annualEntitlementDays,
+    required String accrualMethod,
+    required double carryoverCapDays,
+    required String dayCountBasis,
+    required String sourceReference,
+    String? note,
+  }) => _runLeavePolicyAction(
+    () => _repository.saveLeavePolicyDraft(
+      leaveTypeId: leaveTypeId,
+      effectiveFrom: effectiveFrom,
+      effectiveTo: effectiveTo,
+      annualEntitlementDays: annualEntitlementDays,
+      accrualMethod: accrualMethod,
+      carryoverCapDays: carryoverCapDays,
+      dayCountBasis: dayCountBasis,
+      sourceReference: sourceReference,
+      note: note,
+    ),
+  );
+
+  Future<bool> approveLeavePolicy(String policyId) =>
+      _runLeavePolicyAction(() => _repository.approveLeavePolicy(policyId));
+
+  Future<bool> _runLeavePolicyAction(Future<void> Function() action) async {
+    emit(
+      state.copyWith(
+        policySaving: true,
+        clearLeavePolicyError: true,
+        clearLeaveAccrualResult: true,
+      ),
+    );
+    try {
+      await action();
+      final history = await _repository.loadLeavePolicies();
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            policySaving: false,
+            leavePolicyTypes: history.leaveTypes,
+            leavePolicies: history.policies,
+            leavePolicyRequestedBy: history.requestedBy,
+            clearLeavePolicyError: true,
+          ),
+        );
+      }
+      return true;
+    } catch (error) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            policySaving: false,
+            leavePolicyError: adminErrorMessage(error),
+          ),
+        );
+      }
+      return false;
+    }
+  }
+
+  Future<bool> applyLeaveAccrual({
+    required String leaveTypeId,
+    required int year,
+  }) async {
+    emit(
+      state.copyWith(
+        policySaving: true,
+        clearLeavePolicyError: true,
+        clearLeaveAccrualResult: true,
+      ),
+    );
+    try {
+      final result = await _repository.applyLeaveAccrual(
+        leaveTypeId: leaveTypeId,
+        year: year,
+      );
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            policySaving: false,
+            leaveAccrualResult: result,
+            clearLeavePolicyError: true,
+          ),
+        );
+      }
+      return true;
+    } catch (error) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            policySaving: false,
+            leavePolicyError: adminErrorMessage(error),
+          ),
+        );
+      }
+      return false;
+    }
+  }
+
+  Future<bool> saveSettlementPolicyDraft({
+    required DateTime effectiveFrom,
+    DateTime? effectiveTo,
+    required String currencyCode,
+    required String ruleDescription,
+    required String sourceReference,
+  }) => _runSettlementPolicyAction(
+    () => _repository.saveSettlementPolicyDraft(
+      effectiveFrom: effectiveFrom,
+      effectiveTo: effectiveTo,
+      currencyCode: currencyCode,
+      ruleDescription: ruleDescription,
+      sourceReference: sourceReference,
+    ),
+  );
+
+  Future<bool> approveSettlementPolicy(String policyId) =>
+      _runSettlementPolicyAction(
+        () => _repository.approveSettlementPolicy(policyId),
+      );
+
+  Future<bool> _runSettlementPolicyAction(
+    Future<void> Function() action,
+  ) async {
+    if (state.policySaving) return false;
+    emit(state.copyWith(policySaving: true, clearSettlementPolicyError: true));
+    try {
+      await action();
+      final history = await _repository.loadSettlementPolicies();
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            policySaving: false,
+            settlementPolicies: history.policies,
+            settlementPolicyRequestedBy: history.requestedBy,
+            clearSettlementPolicyError: true,
+          ),
+        );
+      }
+      return true;
+    } catch (error) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            policySaving: false,
+            settlementPolicyError: adminErrorMessage(error),
+          ),
+        );
+      }
+      return false;
+    }
+  }
 
   Future<bool> _runPolicyAction(Future<void> Function() action) async {
     emit(state.copyWith(policySaving: true, clearProrationError: true));

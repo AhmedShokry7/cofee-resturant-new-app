@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -7,8 +8,8 @@ import 'package:admin_app/core/theme/app_color.dart';
 /// Shows the failure of an action to the admin, replacing the last message.
 void showErrorSnackBar(BuildContext context, String message) {
   final messenger = ScaffoldMessenger.of(context);
-  messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(
+  messenger.dismissAppToasts();
+  messenger.showAppToast(
     SnackBar(content: Text(message), backgroundColor: AppColor.errorColor),
   );
 }
@@ -90,13 +91,13 @@ Future<void> confirmBulkDelete(
   if (!context.mounted) return;
 
   final messenger = ScaffoldMessenger.of(context);
-  messenger.hideCurrentSnackBar();
+  messenger.dismissAppToasts();
   if (outcome.failed == 0) {
-    messenger.showSnackBar(
+    messenger.showAppToast(
       SnackBar(content: Text(deletedMessage(outcome.deleted))),
     );
   } else {
-    messenger.showSnackBar(
+    messenger.showAppToast(
       SnackBar(
         content: Text(partialMessage(outcome.failed)),
         backgroundColor: AppColor.errorColor,

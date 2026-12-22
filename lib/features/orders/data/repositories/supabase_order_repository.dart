@@ -360,7 +360,7 @@ class SupabaseOrdersRepository
         'p_expected_cart_revision': expectedCartRevision,
         'p_payment_method_code': paymentMethodCode.trim().toLowerCase(),
       },
-    );
+    ).timeout(const Duration(seconds: 20));
 
     final rows = response is List ? response : const [];
     if (rows.isEmpty) {

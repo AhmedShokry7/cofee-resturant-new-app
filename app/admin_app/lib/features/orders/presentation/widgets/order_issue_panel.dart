@@ -1,3 +1,5 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
+
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -80,7 +82,7 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.issueRetry)));
+            .showAppToast(SnackBar(content: Text(S.issueRetry)));
       }
     } finally {
       if (mounted) setState(() => busy = false);

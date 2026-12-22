@@ -1,3 +1,5 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -151,8 +153,8 @@ class _KitchenPageState extends State<KitchenPage> with WidgetsBindingObserver {
   void _showMessage(String message, {bool error = false}) {
     final messenger = ScaffoldMessenger.of(context);
     messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+      ..dismissAppToasts()
+      ..showAppToast(
         SnackBar(
           content: Text(message),
           backgroundColor: error ? AppColor.errorColor : null,

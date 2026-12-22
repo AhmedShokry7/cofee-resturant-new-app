@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -112,7 +113,7 @@ class _MoyasarRecoveryBannerState extends State<MoyasarRecoveryBanner>
                       // Keep the unresolved attempt visible and retryable.
                     }
                     if (!opened && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      ScaffoldMessenger.of(context).showAppToast(
                         SnackBar(content: Text(S.paymentRetryLater)),
                       );
                     }

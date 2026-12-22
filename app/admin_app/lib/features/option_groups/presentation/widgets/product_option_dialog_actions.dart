@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -49,5 +50,5 @@ Future<void> saveProductOptionPrices(
   // الرفض يعرضه الجسم في الأعلى والكتابة تبقى في الحقل ينتظرها الأدمن.
   draft.fill(cubit.state.groups);
   ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(S.productOptionsSavedMessage)));
+      .showAppToast(SnackBar(content: Text(S.productOptionsSavedMessage)));
 }

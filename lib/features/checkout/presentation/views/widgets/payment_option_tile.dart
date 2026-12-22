@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -35,7 +36,7 @@ class PaymentOptionTile extends StatelessWidget {
             ? onTap
             : () =>
                   ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(reason))),
+                      .showAppToast(SnackBar(content: Text(reason))),
         child: AnimatedContainer(
           duration: MotionTokens.stateChange,
           margin: EdgeInsets.only(bottom: AppSpacing.md),
@@ -131,11 +132,8 @@ class _PaymentMethodArtwork extends StatelessWidget {
           asset,
           fit: BoxFit.contain,
           excludeFromSemantics: true,
-          errorBuilder: (context, error, stackTrace) => Icon(
-            method.icon,
-            size: AppSpacing.xl,
-            color: color,
-          ),
+          errorBuilder: (context, error, stackTrace) =>
+              Icon(method.icon, size: AppSpacing.xl, color: color),
         ),
       ),
     );

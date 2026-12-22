@@ -1,19 +1,35 @@
 # HR Policy Matrix
 
-| Policy area | Current storage or behavior | Current ownership | Required versioning/validation | Status |
-|---|---|---|---|---|
-| Business time zone | `hr.settings.business_time_zone` (default currently `Asia/Riyadh`) | `hr.settings.manage`; backend time formatting | Validate supported IANA zones; effective date and historical interpretation | Partial; verify all timestamps and migrations |
-| Attendance grace/deductions | `late_grace_minutes`, late/early minute rates, absence day rate, maximum salary deduction percent | Settings RPC; payroll calculation | Effective-dated policy; independent examples; legal/company policy source | Exists as current values; policy versioning not demonstrated |
-| Cashier discrepancy | `cashier_deduction_allowed`, deduction cap and separate discrepancy review | Finance permission and backend review | Evidence, employee response, lawful review, approval and no duplicate deduction | Safeguards exist; end-to-end verification pending |
-| Leave types | Active types, paid flag, document requirement, balance tracking, default annual days | `hr.settings.manage` | Effective dates, jurisdiction/group scope, holiday calendar, accrual/carryover rules | Partial configuration |
-| Leave balance | Year, entitlement and used days | Leave review RPC | Ledgered adjustments and deterministic accrual/usage source | Manual balance exists; complete ledger/accrual not demonstrated |
-| Schedules | Draft/published/cancelled; schedule patterns and effective range | `hr.schedule.manage` | Availability, rest, overtime, holidays, coverage and leave conflict rules | Partial |
-| Compensation | Basic, housing, transport, other allowance, currency, effective dates | `hr.compensation.manage` | Effective-dated approvals and overlap/concurrency tests | Partial; history and approval need end-to-end verification |
-| Payroll | Period-based calculated snapshots, approvals, pay record and close | Separate payroll manage/approve/pay permissions | Versioned calculation rules, statutory policy, maker-checker, reversal and reconciliation | Workflow exists; core acceptance tests pending |
-| Offboarding | Checklist; final settlement note; separate access suspension | Employee write permission | Jurisdiction- and contract-specific settlement, notice and approval policy | Workflow partial; settlement calculation absent |
-| Documents | No HR document policy/storage model found in inspected migrations | Not established | Private bucket, metadata, versions, expiry and retention | Not verified / missing in inspected schema |
-| Notifications | No complete HR alert routing contract established in inspected files | Existing app notifications need audit | Permission-aware recipients, deduplication, preferences, audit | Not verified |
+No legal or company-specific financial rule is seeded as approved by these
+changes. Policy values require a source reference, effective date, independent
+approval, and explicit application before they affect employee outcomes.
 
-## Precedence target
+| Policy area | Current storage or behavior | Authorization and versioning | Status / remaining decision |
+|---|---|---|---|
+| Business time zone | `hr.settings.business_time_zone`, current setting used by attendance and schedule date interpretation | `hr.settings.manage`; not effective-dated | Configurable, but historical time-zone policy is not versioned |
+| Attendance grace and deductions | Current `hr.settings` fields for grace and deduction rates/caps feed payroll attendance calculations | Current settings RPC; not a complete effective-dated policy version | Existing behavior remains; legal/company rate review and independent effective-date snapshots are open |
+| Cashier discrepancy | Evidence-backed discrepancy review can create a payroll adjustment only after separate review | Finance permission, audit events and linked source; payroll claim is unique | SQL regressions pass; legal deductions/applicability remain unapproved and disabled by default |
+| Leave types | Existing leave types retain paid, document and balance tracking configuration | `hr.settings.manage`; type settings are current-state values | Configurable, but type-level effective history is incomplete |
+| Leave entitlement and accrual | `hr.leave_policy_versions` records source, effective dates, method, annual days, carryover cap and day-count basis; `hr.leave_accrual_runs` is unique by employee/type/year | Policy drafter cannot approve own draft; only approved covering versions can accrue | Versioning and local accrual workflow pass. No policy is seeded; approved company/legal source and holiday calendar are required |
+| Leave day count | Policy can select calendar days or published workdays; request charge is saved and used for charge/refund | Approved policy chosen per day with deterministic effective-date precedence | Cross-year and refund tests pass. Public holidays, partial days, statutory groups and workweek rules are not inferred |
+| Schedules and conflicts | Draft/published/cancelled schedules; approved leave/schedule conflicts are returned as localized diagnostic flags | Schedule/leave permissions and branch scope; no silent payroll treatment | Conflict visibility passes; overtime, rest and holiday rules await approved company/legal policy |
+| Compensation | Compensation rows are effective-dated; same-date competing writes serialize and prevent overlaps | `hr.compensation.manage`; local two-session overlap check passes | Effective-date calculation and concurrent overlap are covered; full employment transfer and approval matrix remains |
+| Payroll proration | `hr.payroll_proration_policy_versions` stores method, source, effective period and maker/checker; preview chooses approved covering policy | Separate `.payroll.manage`, `.payroll.approve`, `.payroll.pay` gates; preparer cannot approve own rule | No policy is seeded or activated. Date segments, preview/statement and concurrency contracts pass locally |
+| Payroll deductions and payment | Payroll snapshots numeric statement rows; adjustments and advances are claimed transactionally and duplicate claims prevented | Maker/checker separation and permission-scoped RPCs | Local SQL and concurrency coverage passes; payment rail reconciliation and complete reversal evidence remain |
+| Final settlement | `hr.settlement_policy_versions` stores source, effective dates, currency and a manual review description; statements store explicit itemized credits/deductions and numeric totals | Policy maker/checker, statement maker/checker and independent payment recorder; duplicate payment reference rejected | Operational manual settlement workflow passes. No statutory end-of-service formula is activated without legal/company approval |
+| Employee documents | Original local schema used private `hr-employee-documents` (10 MiB) with explicit version fields; forward bridge maps the existing isolated schema to deployed-style private `hr-private-documents` (20 MiB), two-phase upload and expiry RPCs. Connected Production list API still omits explicit versions. | Document RPCs use `hr.operations.read/manage` and employee branch scope. Local Storage policies require a reserved upload row; direct HTTP bytes remain unverified. | The bridge and restricted-role SQL contract pass on the existing isolated schema. Admin preserves server `ready` states and only shows versions returned by the database. Remote migration, signed URL isolation and retention approval remain open |
+| Performance and discipline | `hr.employee_case_records` stores factual `performance` and `disciplinary` records with source/evidence and closure audit | Employee scope, HR write/read RPCs, no direct client table access | Local CRUD/authorization tests pass; company rubric and legal retention rules need approval |
+| Notifications and alerts | Dashboard includes permission-scoped pending work counts and links to related existing pages | Source RPCs apply module permission and branch scope | Full alert routing, recipient preferences, delivery retry and deduplication are not established |
 
-The current settings model is a single-row policy, so it cannot represent explicit version precedence. Before adding overrides, define one deterministic order, for example: jurisdiction/statutory rule → company policy → employee-group/branch override, with each record effective-dated. This is a design requirement, not current behavior.
+## Precedence and activation
+
+The approved payroll-proration and leave policy RPCs select the latest
+effective version that covers the requested date. Drafts do not affect
+calculations. A future-dated employment change is rejected until an activation
+workflow exists. Settlement is manual and itemized; policy text is informational
+and the database does not calculate a statutory formula.
+
+Before any statutory or company rule is activated, record jurisdiction,
+employee applicability, official or company source, source version, effective
+date, approval actor, and worked examples. The current settings rows for
+attendance rates and timezone are not yet a complete versioned policy engine.

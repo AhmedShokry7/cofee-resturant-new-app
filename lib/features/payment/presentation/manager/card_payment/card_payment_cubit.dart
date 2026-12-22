@@ -7,10 +7,13 @@ import 'package:new_coffee/features/payment/data/repositories/moyasar_payment_re
 import 'card_payment_state.dart';
 
 class CardPaymentCubit extends Cubit<CardPaymentState> {
-  CardPaymentCubit({required this.repository})
-    : super(const CardPaymentState());
+  CardPaymentCubit({
+    required this.repository,
+    this.requestTimeout = const Duration(seconds: 20),
+  }) : super(const CardPaymentState());
 
   final PaymentRepository repository;
+  final Duration requestTimeout;
 
   /// The order or subscription being paid. Set once it has been created.
   String? _orderId;
@@ -99,11 +102,13 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
       ),
     );
     try {
-      final intent = await moyasarRepository.preparePayment(
-        orderId: _orderId,
-        subscriptionId: _subscriptionId,
-        checkoutDraft: _checkoutDraft,
-      );
+      final intent = await moyasarRepository
+          .preparePayment(
+            orderId: _orderId,
+            subscriptionId: _subscriptionId,
+            checkoutDraft: _checkoutDraft,
+          )
+          .timeout(requestTimeout);
       if (isClosed || attempt != _attempt) return;
       if (intent.paymentId.isEmpty || intent.amount < 100) {
         throw StateError('Invalid payment intent');
@@ -199,7 +204,8 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
             subscriptionId: subscriptionId,
             checkoutDraft: _checkoutDraft,
             savedCardId: savedCardId,
-          );
+          )
+          .timeout(requestTimeout);
       if (isClosed || attempt != _attempt) return;
       emit(
         state.copyWith(
@@ -237,7 +243,7 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
     emit(state.copyWith(status: CardPaymentStatus.verifying, clearError: true));
 
     try {
-      final result = await repository.verifyCharge(id);
+      final result = await repository.verifyCharge(id).timeout(requestTimeout);
       if (isClosed || attempt != _attempt || state.chargeId != id) return null;
 
       if (result.chargeId != id) {

@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -29,7 +30,7 @@ Future<void> showCustomerDetailDialog({
   try {
     details = await cubit.loadCustomerDetails(customer.id);
   } catch (_) {
-    messenger.showSnackBar(
+    messenger.showAppToast(
       SnackBar(content: Text(S.customerHistoryLoadFailed)),
     );
     return;
@@ -131,7 +132,7 @@ class _CustomerDetailDialogState extends State<CustomerDetailDialog> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.customerSaveFailed)));
+          .showAppToast(SnackBar(content: Text(S.customerSaveFailed)));
     }
   }
 

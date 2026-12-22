@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -327,7 +328,7 @@ class _HrCompensationPageState extends State<HrCompensationPage> {
       note: data.note,
     );
     if (!context.mounted || !saved) return;
-    messenger.showSnackBar(SnackBar(content: Text(S.hrCompensationSaved)));
+    messenger.showAppToast(SnackBar(content: Text(S.hrCompensationSaved)));
   }
 }
 
@@ -468,7 +469,7 @@ class _CompensationDialogState extends State<_CompensationDialog> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
     if (_dateConflicts()) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(content: Text(S.hrEffectiveDateDuplicateOrBackdated)),
       );
       return;

@@ -20,6 +20,15 @@ class AiActivitySummary {
     required this.pending,
     required this.toolSteps,
     required this.failedSteps,
+    this.serverRuns,
+    this.serverCompleted,
+    this.serverPartial,
+    this.serverBlocked,
+    this.serverPending,
+    this.serverRunning,
+    this.serverCancelled,
+    this.serverSteps,
+    this.serverFailedSteps,
   });
 
   final int conversations;
@@ -29,8 +38,20 @@ class AiActivitySummary {
   final int pending;
   final int toolSteps;
   final int failedSteps;
+  final int? serverRuns;
+  final int? serverCompleted;
+  final int? serverPartial;
+  final int? serverBlocked;
+  final int? serverPending;
+  final int? serverRunning;
+  final int? serverCancelled;
+  final int? serverSteps;
+  final int? serverFailedSteps;
 
-  static AiActivitySummary fromConversations(List<dynamic> rows) {
+  static AiActivitySummary fromConversations(
+    List<dynamic> rows, {
+    Map<String, dynamic>? serverSummary,
+  }) {
     var completed = 0;
     var partial = 0;
     var blocked = 0;
@@ -70,7 +91,22 @@ class AiActivitySummary {
       pending: pending,
       toolSteps: steps,
       failedSteps: failed,
+      serverRuns: _serverCount(serverSummary, 'runs'),
+      serverCompleted: _serverCount(serverSummary, 'completed'),
+      serverPartial: _serverCount(serverSummary, 'partial'),
+      serverBlocked: _serverCount(serverSummary, 'blocked'),
+      serverPending: _serverCount(serverSummary, 'pending'),
+      serverRunning: _serverCount(serverSummary, 'running'),
+      serverCancelled: _serverCount(serverSummary, 'cancelled'),
+      serverSteps: _serverCount(serverSummary, 'steps'),
+      serverFailedSteps: _serverCount(serverSummary, 'failed_steps'),
     );
+  }
+
+  static int? _serverCount(Map<String, dynamic>? summary, String key) {
+    if (summary?['provenance'] != 'server_agent_task_execution') return null;
+    final value = summary?[key];
+    return value is int && value >= 0 ? value : null;
   }
 }
 
@@ -135,7 +171,23 @@ class AiKnowledgeRepository {
   Future<AiActivitySummary> loadActivitySummary() async {
     final raw = await _db.rpc('admin_ai_conversations_list');
     if (raw is! List) throw const FormatException('Invalid conversation list');
-    return AiActivitySummary.fromConversations(raw);
+    Map<String, dynamic>? serverSummary;
+    try {
+      final summary = await _db.rpc(
+        'admin_ai_agent_task_activity_summary',
+        params: const <String, dynamic>{'p_conversation_limit': 30},
+      );
+      if (summary is Map) {
+        serverSummary = Map<String, dynamic>.from(summary);
+      }
+    } catch (_) {
+      // Client-reported conversation activity remains available if the
+      // additive server checkpoint migration has not been installed.
+    }
+    return AiActivitySummary.fromConversations(
+      raw,
+      serverSummary: serverSummary,
+    );
   }
 
   Future<Map<String, dynamic>> loadCapabilities() async {

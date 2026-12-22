@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -282,8 +283,8 @@ class _CategoryImageDialogState extends State<CategoryImageDialog> {
 
   void _showMessage(String message, {bool isError = false}) {
     final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
+    messenger.dismissAppToasts();
+    messenger.showAppToast(
       SnackBar(
         content: Text(message),
         backgroundColor: isError ? AppColor.errorColor : null,

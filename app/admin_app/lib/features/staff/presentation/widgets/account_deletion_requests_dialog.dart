@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -66,13 +67,13 @@ class _AccountDeletionRequestsDialogState
       await widget.repository.process(id);
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.deletionCompleted)));
+            .showAppToast(SnackBar(content: Text(S.deletionCompleted)));
       }
       await load();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.deletionFailed)));
+            .showAppToast(SnackBar(content: Text(S.deletionFailed)));
       }
       await load();
     } finally {

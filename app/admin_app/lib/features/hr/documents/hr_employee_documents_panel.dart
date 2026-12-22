@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -19,11 +20,13 @@ class HrEmployeeDocumentsPanel extends StatefulWidget {
     super.key,
     required this.staffId,
     required this.canWrite,
+    this.canRead = true,
     this.repository,
   });
 
   final String staffId;
   final bool canWrite;
+  final bool canRead;
   final HrEmployeeDocumentsRepository? repository;
 
   @override
@@ -39,7 +42,8 @@ class _HrEmployeeDocumentsPanelState extends State<HrEmployeeDocumentsPanel> {
     super.initState();
     _cubit = HrEmployeeDocumentsCubit(
       repository: widget.repository ?? SupabaseHrEmployeeDocumentsRepository(),
-    )..load(widget.staffId);
+    );
+    if (widget.canRead) _cubit.load(widget.staffId);
   }
 
   @override
@@ -74,7 +78,6 @@ class _HrEmployeeDocumentsPanelState extends State<HrEmployeeDocumentsPanel> {
         fileName: file.name,
         bytes: bytes,
         expiresOn: details.expiresOn,
-        sourceReference: details.sourceReference,
       );
       if (saved && mounted) _showMessage(HrEmployeeStrings.documentUploaded);
     } catch (_) {
@@ -113,8 +116,8 @@ class _HrEmployeeDocumentsPanelState extends State<HrEmployeeDocumentsPanel> {
   }
 
   void _showMessage(String message) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..dismissAppToasts()
+    ..showAppToast(SnackBar(content: Text(message)));
 
   @override
   Widget build(BuildContext context) => BlocProvider.value(
@@ -138,7 +141,7 @@ class _HrEmployeeDocumentsPanelState extends State<HrEmployeeDocumentsPanel> {
                     style: const TextStyle(fontSize: AppFontSizes.size10_5),
                   ),
                 ),
-                if (widget.canWrite) ...[
+                if (widget.canRead && widget.canWrite) ...[
                   const SizedBox(width: AppSpacing.md),
                   FilledButton.icon(
                     onPressed: state.saving ? null : _pickDocument,
@@ -156,7 +159,14 @@ class _HrEmployeeDocumentsPanelState extends State<HrEmployeeDocumentsPanel> {
             ),
           if (state.saving) const LinearProgressIndicator(minHeight: 2),
           Expanded(
-            child: state.loading && state.documents.isEmpty
+            child: !widget.canRead
+                ? Center(
+                    child: Text(
+                      HrEmployeeStrings.documentsRestricted,
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                : state.loading && state.documents.isEmpty
                 ? const Center(child: CircularProgressIndicator())
                 : state.documents.isEmpty
                 ? Center(
@@ -172,7 +182,9 @@ class _HrEmployeeDocumentsPanelState extends State<HrEmployeeDocumentsPanel> {
                         const SizedBox(height: AppSpacing.sm),
                     itemBuilder: (context, index) {
                       final document = state.documents[index];
-                      final active = document.status == 'active';
+                      final available =
+                          document.status == 'active' ||
+                          document.status == 'ready';
                       return Card(
                         margin: EdgeInsets.zero,
                         child: Padding(
@@ -203,18 +215,14 @@ class _HrEmployeeDocumentsPanelState extends State<HrEmployeeDocumentsPanel> {
                                 spacing: AppSpacing.md,
                                 runSpacing: AppSpacing.xs,
                                 children: [
-                                  Text(
-                                    '${HrEmployeeStrings.documentVersion} ${document.version}',
-                                  ),
+                                  if (document.version != null)
+                                    Text(
+                                      '${HrEmployeeStrings.documentVersion} ${document.version}',
+                                    ),
                                   Text(_size(document.sizeBytes)),
                                   if (document.expiresOn != null)
                                     Text(
                                       '${HrEmployeeStrings.documentExpires}: ${_date(document.expiresOn!)}',
-                                    ),
-                                  if ((document.sourceReference ?? '')
-                                      .isNotEmpty)
-                                    Text(
-                                      '${HrEmployeeStrings.documentSource}: ${document.sourceReference}',
                                     ),
                                   if ((document.uploadedByName ?? '')
                                       .isNotEmpty)
@@ -229,17 +237,20 @@ class _HrEmployeeDocumentsPanelState extends State<HrEmployeeDocumentsPanel> {
                                 spacing: AppSpacing.sm,
                                 runSpacing: AppSpacing.xs,
                                 children: [
-                                  OutlinedButton.icon(
-                                    onPressed: state.saving
-                                        ? null
-                                        : () => _open(document.id),
-                                    icon: const AppIcon(
-                                      AppIcons.arrowUpRight01,
-                                      size: AppSizes.px18,
+                                  if (available)
+                                    OutlinedButton.icon(
+                                      onPressed: state.saving
+                                          ? null
+                                          : () => _open(document.id),
+                                      icon: const AppIcon(
+                                        AppIcons.arrowUpRight01,
+                                        size: AppSizes.px18,
+                                      ),
+                                      label: Text(
+                                        HrEmployeeStrings.openDocument,
+                                      ),
                                     ),
-                                    label: Text(HrEmployeeStrings.openDocument),
-                                  ),
-                                  if (widget.canWrite && active)
+                                  if (widget.canWrite && available)
                                     TextButton.icon(
                                       onPressed: state.saving
                                           ? null
@@ -283,11 +294,12 @@ class _DocumentStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = switch (status) {
       'active' => HrEmployeeStrings.documentActive,
+      'ready' => HrEmployeeStrings.documentReady,
       'superseded' => HrEmployeeStrings.documentSuperseded,
       'archived' => HrEmployeeStrings.documentArchivedStatus,
       _ => status,
     };
-    final color = status == 'active'
+    final color = status == 'active' || status == 'ready'
         ? AppColor.adminAccent
         : AppColor.adminDate;
     return DecoratedBox(
@@ -314,13 +326,11 @@ class _DocumentUploadDetails {
     required this.documentKey,
     required this.title,
     this.expiresOn,
-    this.sourceReference,
   });
 
   final String documentKey;
   final String title;
   final DateTime? expiresOn;
-  final String? sourceReference;
 }
 
 class _DocumentUploadDialog extends StatefulWidget {
@@ -334,7 +344,6 @@ class _DocumentUploadDialog extends StatefulWidget {
 
 class _DocumentUploadDialogState extends State<_DocumentUploadDialog> {
   final _title = TextEditingController();
-  final _source = TextEditingController();
   String _key = 'employment_contract';
   DateTime? _expiresOn;
 
@@ -349,7 +358,6 @@ class _DocumentUploadDialogState extends State<_DocumentUploadDialog> {
   @override
   void dispose() {
     _title.dispose();
-    _source.dispose();
     super.dispose();
   }
 
@@ -372,9 +380,6 @@ class _DocumentUploadDialogState extends State<_DocumentUploadDialog> {
         documentKey: _key,
         title: title,
         expiresOn: _expiresOn,
-        sourceReference: _source.text.trim().isEmpty
-            ? null
-            : _source.text.trim(),
       ),
     );
   }
@@ -423,17 +428,10 @@ class _DocumentUploadDialogState extends State<_DocumentUploadDialog> {
             const SizedBox(height: AppSpacing.sm),
             TextField(
               controller: _title,
-              maxLength: 160,
+              maxLength: 120,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: HrEmployeeStrings.documentTitle,
-              ),
-            ),
-            TextField(
-              controller: _source,
-              maxLength: 300,
-              decoration: InputDecoration(
-                labelText: HrEmployeeStrings.documentSource,
               ),
             ),
             OutlinedButton.icon(

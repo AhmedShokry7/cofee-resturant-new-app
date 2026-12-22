@@ -107,6 +107,7 @@ void main() {
             end: now.add(const Duration(hours: 16)),
             breakMinutes: 30,
             status: 'published',
+            approvedLeaveConflict: true,
           ),
           HrSchedule(
             id: 'shift-2',
@@ -145,6 +146,7 @@ void main() {
       ),
       findsNWidgets(2),
     );
+    expect(find.text(S.hrScheduleLeaveConflict), findsOneWidget);
     expect(tester.takeException(), isNull);
     await cubit.close();
   });

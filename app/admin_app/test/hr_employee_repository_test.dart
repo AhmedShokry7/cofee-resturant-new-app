@@ -44,6 +44,7 @@ void main() {
         'employment_status': 'active',
         'hired_on': '2025-03-04',
         'terminated_on': null,
+        'effective_on': '2025-03-04',
         'phone': '+966500000000',
         'emergency_contact_name': 'Contact',
         'emergency_contact_phone': '123',
@@ -55,6 +56,7 @@ void main() {
       department: 'Operations',
       jobTitle: 'Lead',
       hiredOn: DateTime(2025, 3, 4),
+      effectiveOn: DateTime(2025, 3, 4),
       phone: '+966500000000',
       emergencyContactName: 'Contact',
       emergencyContactPhone: '123',
@@ -64,7 +66,7 @@ void main() {
     final saved = await SupabaseHrEmployeeRepository(client)
         .saveEmployment(staffId: 'staff-1', employment: draft);
 
-    expect(client.lastRpc, 'admin_hr_save_employment');
+    expect(client.lastRpc, 'admin_hr_save_employment_effective');
     expect(client.lastParams, <String, dynamic>{
       'p_staff_id': 'staff-1',
       'p_employee_number': 'E-13',
@@ -74,6 +76,7 @@ void main() {
       'p_employment_status': 'active',
       'p_hired_on': '2025-03-04',
       'p_terminated_on': null,
+      'p_effective_on': '2025-03-04',
       'p_phone': '+966500000000',
       'p_emergency_contact_name': 'Contact',
       'p_emergency_contact_phone': '123',

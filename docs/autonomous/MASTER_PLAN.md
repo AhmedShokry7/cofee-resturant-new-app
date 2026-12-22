@@ -12,9 +12,10 @@
 3. Keep the full Customer and Admin suites green after follow-up code changes;
    inspect screenshot diffs before changing goldens.
 4. Keep both analyzers clean and verify Customer/Admin builds.
-5. Complete local AI evaluation wiring and deterministic authorization tests;
-   obtain genuine-session evidence only when a project-scoped Auth Admin
-   capability is available.
+5. Continue Admin AI Assistant implementation and deterministic authorization
+   tests. The separate synthetic evaluation route is implemented locally; obtain
+   genuine-session evidence only when project-scoped Auth Admin access and the
+   provider cost gate are available.
 6. Review each business module across UI, state, repository, backend, database,
    and permissions; retain prior reports as evidence only when their scope and
    date match the current implementation.
@@ -46,9 +47,11 @@
 - **P1 dashboard usability:** Restored the dashboard refresh action using the
   shared component; focused Admin layout test passed 30/30. Also restored
   refresh actions on delivery and nine HR pages.
-- **AI evaluation:** Database scoped RPCs exist, but Edge evaluation still uses
-  an in-memory synthetic fixture. Genuine Auth identities and hosted provider
-  cost controls remain blocked/unverified.
+- **AI evaluation:** The older `syntheticDiagnostic` route uses in-memory
+  fixtures. The new separately gated `syntheticEvaluation` route uses a
+  synthetic JWT for scoped read-only RPCs in local code; its adapter tests pass,
+  but genuine hosted Auth, database, provider, and cost behavior remain blocked
+  or unverified.
 - **Customer RPC security:** Read-only ACL review confirmed three anonymous
   SECURITY DEFINER execution defects: customer-memory recall, customer-memory
   write, and aggregate coupon availability. A forward revoke migration and

@@ -77,6 +77,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     this.currentUserIdProvider,
     this.branchId,
     this.deferInitialLoad = false,
+    this.requestTimeout = _checkoutRequestTimeout,
     MarketingEventRecorder? marketingEventRecorder,
   }) : _addresses = addresses,
        _demoMode = demoModeRepository ?? DemoModeRepository(),
@@ -99,6 +100,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   final OrdersRepository _orders;
   final CartCubit? _cartCubit;
   final bool deferInitialLoad;
+  final Duration requestTimeout;
   final String? Function()? currentUserIdProvider;
   final MarketingEventRecorder _marketingEvents;
 
@@ -270,12 +272,10 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         if (cartCubit.branchId?.trim() != branch) {
           throw StateError('The cart branch does not match checkout.');
         }
-        await cartCubit.flushServerSync().timeout(_checkoutRequestTimeout);
+        await cartCubit.flushServerSync().timeout(requestTimeout);
         if (isClosed || generation != _quoteGeneration) return;
         if (forceRetry && !cartCubit.hasPendingServerChanges) {
-          await cartCubit.refreshSnapshotForQuote().timeout(
-            _checkoutRequestTimeout,
-          );
+          await cartCubit.refreshSnapshotForQuote().timeout(requestTimeout);
           if (isClosed || generation != _quoteGeneration) return;
         }
         if (cartCubit.hasPendingServerChanges ||
@@ -354,7 +354,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
                   couponCode: state.appliedCoupon?.coupon.code,
                   expectedCartRevision: cartRevision!,
                 )
-                .timeout(_checkoutRequestTimeout)
+                .timeout(requestTimeout)
           : _localPreviewQuote(items);
       if (serverQuoteRepository != null &&
           (quote.cartRevision == null ||
@@ -997,7 +997,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       final cartCubit = _cartCubit;
       int? expectedCartRevision;
       if (cartCubit != null) {
-        await cartCubit.flushServerSync().timeout(_checkoutRequestTimeout);
+        await cartCubit.flushServerSync().timeout(requestTimeout);
         if (cartCubit.hasPendingServerChanges ||
             cartCubit.serverRevision == null) {
           throw StateError(
@@ -1014,7 +1014,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
             lines: _lines(items),
             expectedCartRevision: expectedCartRevision,
           )
-          .timeout(_checkoutRequestTimeout);
+          .timeout(requestTimeout);
       if (expectedCartRevision != null && validated.cartRevision == null) {
         throw StateError('Coupon validation did not return a cart revision.');
       }
@@ -1040,7 +1040,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
             subtotal: subtotal,
             lines: _lines(items),
           )
-          .timeout(_checkoutRequestTimeout, onTimeout: () => const []);
+          .timeout(requestTimeout, onTimeout: () => const []);
       if (isClosed || generation != _couponGeneration) return true;
       // Only meaningful while the same coupon is still applied.
       if (state.appliedCoupon?.coupon.code != validated.coupon.code) {
@@ -1293,7 +1293,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       ),
     );
     try {
-      final idempotencyKey = await _orderAttemptFor(requestSignature);
+      final idempotencyKey = await _orderAttemptFor(requestSignature)
+          .timeout(requestTimeout);
       unawaited(
         _marketingEvents.record(
           eventType: 'checkout_started',
@@ -1322,29 +1323,33 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         couponCode: state.appliedCoupon?.coupon.code,
       );
       final placed = quoteAware is CheckoutQuoteRepository
-          ? await (quoteAware as CheckoutQuoteRepository).placeOrderWithQuote(
-              branchId: orderArgs.branchId,
-              lines: orderArgs.lines,
-              idempotencyKey: orderArgs.idempotencyKey,
-              expectedTotal: expectedQuote!.grandTotal,
-              fulfillmentType: orderArgs.fulfillmentType,
-              deliveryZoneId: orderArgs.deliveryZoneId,
-              addressId: orderArgs.addressId,
-              couponCode: orderArgs.couponCode,
-              scheduledPickupAt: state.scheduledPickup,
-              subscriptionRunId: _subscriptionRunId,
-              expectedCartRevision: expectedQuote.cartRevision!,
-              paymentMethodCode: orderArgs.paymentMethodCode,
-            )
-          : await _orders.placeOrder(
-              branchId: orderArgs.branchId,
-              lines: orderArgs.lines,
-              idempotencyKey: orderArgs.idempotencyKey,
-              fulfillmentType: orderArgs.fulfillmentType,
-              deliveryZoneId: orderArgs.deliveryZoneId,
-              addressId: orderArgs.addressId,
-              couponCode: orderArgs.couponCode,
-            );
+          ? await (quoteAware as CheckoutQuoteRepository)
+                .placeOrderWithQuote(
+                  branchId: orderArgs.branchId,
+                  lines: orderArgs.lines,
+                  idempotencyKey: orderArgs.idempotencyKey,
+                  expectedTotal: expectedQuote!.grandTotal,
+                  fulfillmentType: orderArgs.fulfillmentType,
+                  deliveryZoneId: orderArgs.deliveryZoneId,
+                  addressId: orderArgs.addressId,
+                  couponCode: orderArgs.couponCode,
+                  scheduledPickupAt: state.scheduledPickup,
+                  subscriptionRunId: _subscriptionRunId,
+                  expectedCartRevision: expectedQuote.cartRevision!,
+                  paymentMethodCode: orderArgs.paymentMethodCode,
+                )
+                .timeout(requestTimeout)
+          : await _orders
+                .placeOrder(
+                  branchId: orderArgs.branchId,
+                  lines: orderArgs.lines,
+                  idempotencyKey: orderArgs.idempotencyKey,
+                  fulfillmentType: orderArgs.fulfillmentType,
+                  deliveryZoneId: orderArgs.deliveryZoneId,
+                  addressId: orderArgs.addressId,
+                  couponCode: orderArgs.couponCode,
+                )
+                .timeout(requestTimeout);
       if (isClosed) return false;
       final address = state.selectedAddress;
       final approvedCoupon = state.appliedCoupon;
@@ -1490,29 +1495,31 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       ),
     );
     try {
-      if (!await _isCurrentDemoCustomerAuthorized()) {
+      if (!await _isCurrentDemoCustomerAuthorized().timeout(requestTimeout)) {
         throw StateError('Demo Mode authorization is unavailable.');
       }
-      final response = await _demoMode.createWorkflow(
-        workflowType: 'checkout',
-        idempotencyKey: _pendingDemoIdempotencyKey!,
-        payload: {
-          'branch_id': branch,
-          'fulfillment_type': state.fulfillment.value,
-          'payment_method': paymentMethodCode == 'demo_cash'
-              ? 'cash_on_delivery'
-              : 'sandbox_online',
-          'items': [
-            for (final line in _lines(items))
-              {'product_id': line.productId, 'quantity': line.quantity},
-          ],
-          'display_total': quote.grandTotal,
-          if (state.fulfillment.isDelivery)
-            'address_id': state.selectedAddress!.id,
-          if (state.fulfillment.isDelivery)
-            'delivery_zone_id': state.selectedDeliveryZone!.id,
-        },
-      );
+      final response = await _demoMode
+          .createWorkflow(
+            workflowType: 'checkout',
+            idempotencyKey: _pendingDemoIdempotencyKey!,
+            payload: {
+              'branch_id': branch,
+              'fulfillment_type': state.fulfillment.value,
+              'payment_method': paymentMethodCode == 'demo_cash'
+                  ? 'cash_on_delivery'
+                  : 'sandbox_online',
+              'items': [
+                for (final line in _lines(items))
+                  {'product_id': line.productId, 'quantity': line.quantity},
+              ],
+              'display_total': quote.grandTotal,
+              if (state.fulfillment.isDelivery)
+                'address_id': state.selectedAddress!.id,
+              if (state.fulfillment.isDelivery)
+                'delivery_zone_id': state.selectedDeliveryZone!.id,
+            },
+          )
+          .timeout(requestTimeout);
       if (!isClosed) {
         emit(state.copyWith(isPlacingOrder: false, clearOrderError: true));
       }
@@ -1597,7 +1604,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     if (_requestedQuoteSignature != requestSignature) {
       throw StateError('The checkout quote no longer matches this cart.');
     }
-    final idempotencyKey = await _orderAttemptFor(signature);
+    final idempotencyKey = await _orderAttemptFor(signature)
+        .timeout(requestTimeout);
     return <String, dynamic>{
       'branch_id': branch,
       'lines': _lines(items).map((line) => line.toJson()).toList(),
@@ -1675,6 +1683,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   /// Maps backend/technical failures to a customer-facing message while the
   /// original error is still reported through [addError] for diagnostics.
   AppCopy _customerFacingOrderError(Object error) {
+    if (error is TimeoutException) return AppCopy.checkoutRequestTimedOut;
     final text = error.toString().toLowerCase();
     if (text.contains('valid contact phone required') ||
         text.contains('contact phone required')) {
@@ -1731,10 +1740,16 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     if (!isClosed) emit(state.copyWith(clearSelectedSavedCard: true));
     final userId = _currentOrderUserId;
     if (userId != null) {
-      await SharedPref.setValue(
-        key: _orderAttemptStorageKey(userId),
-        value: '',
-      );
+      try {
+        await SharedPref.setValue(
+          key: _orderAttemptStorageKey(userId),
+          value: '',
+        ).timeout(requestTimeout);
+      } catch (error, stackTrace) {
+        // The order is already confirmed. A local cleanup failure must not
+        // keep the customer on the checkout spinner or hide their receipt.
+        if (!isClosed) addError(error, stackTrace);
+      }
     }
   }
 
@@ -1750,7 +1765,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     if (userId != null && _loadedAttemptUserId != userId) {
       final stored = await SharedPref.getValue(
         key: _orderAttemptStorageKey(userId),
-      );
+      ).timeout(requestTimeout);
       _loadedAttemptUserId = userId;
       if (stored != null && stored.isNotEmpty) {
         try {
@@ -1779,7 +1794,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       await SharedPref.setValue(
         key: _orderAttemptStorageKey(userId),
         value: jsonEncode({'signature': requestSignature, 'key': key}),
-      );
+      ).timeout(requestTimeout);
     }
     return key;
   }

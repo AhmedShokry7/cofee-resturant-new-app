@@ -28,7 +28,7 @@ class SupabaseHrEmployeeRepository implements HrEmployeeRepository {
     required HrEmploymentDraft employment,
   }) async {
     final raw = await _client.rpc<Object?>(
-      'admin_hr_save_employment',
+      'admin_hr_save_employment_effective',
       params: employment.toJson(staffId: staffId),
     );
     if (raw is! Map) throw const FormatException('Invalid employment result');

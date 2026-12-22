@@ -8,12 +8,12 @@ extension _OrderPageExport on _OrderPageState {
       final saved = await OrderExcelExporter.save(orders);
       if (saved && mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.ordersExportSuccess)));
+            .showAppToast(SnackBar(content: Text(S.ordersExportSuccess)));
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.orderExportFailed)));
+            .showAppToast(SnackBar(content: Text(S.orderExportFailed)));
       }
     } finally {
       if (mounted) _exporting.value = false;

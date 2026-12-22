@@ -12,6 +12,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart' as fl;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:toastification/toastification.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' as mui;
 
 import 'package:new_coffee/core/locale/app_locale.dart';
@@ -33,6 +34,7 @@ import 'package:new_coffee/features/loyalty/presentation/views/loyalty_page.dart
 import 'package:new_coffee/features/loyalty/presentation/views/widgets/reward_card.dart';
 
 import 'support/mock_product_repository.dart';
+import 'support/toastification_test_setup.dart';
 
 class _FakeLoyaltyRepository implements LoyaltyRepository {
   _FakeLoyaltyRepository({
@@ -174,33 +176,35 @@ Future<_Page> _pumpPage(
   }
 
   await tester.pumpWidget(
-    LocaleRebuild(
-      child: MultiBlocProvider(
-        providers: [
-          BlocProvider.value(value: cart),
-          if (design != null) BlocProvider.value(value: design),
-        ],
-        child: MaterialApp(
-          theme: ThemeClass.light(
-            radiusScale: theme?.radiusScale ?? DesignRadiusScale.defaultScale,
-            spacingScale: theme?.spacingScale ?? DesignSpacingScale.balanced,
-          ),
-          locale: Locale(AppLocale.instance.language.code),
-          supportedLocales: const [Locale('ar'), Locale('en')],
-          localizationsDelegates: [
-            GlobalMaterialLocalizations.delegate,
-            fl.GlobalWidgetsLocalizations.delegate,
-            mui.GlobalCupertinoLocalizations.delegate,
+    ToastificationWrapper(
+      child: LocaleRebuild(
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: cart),
+            if (design != null) BlocProvider.value(value: design),
           ],
-          home: Builder(
-            builder: (context) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(disableAnimations: reducedMotion),
-              child: BlocProvider.value(
-                value: cubit,
-                child: RepaintBoundary(
-                  key: _loyaltyCaptureKey,
-                  child: const LoyaltyPage(),
+          child: MaterialApp(
+            theme: ThemeClass.light(
+              radiusScale: theme?.radiusScale ?? DesignRadiusScale.defaultScale,
+              spacingScale: theme?.spacingScale ?? DesignSpacingScale.balanced,
+            ),
+            locale: Locale(AppLocale.instance.language.code),
+            supportedLocales: const [Locale('ar'), Locale('en')],
+            localizationsDelegates: [
+              GlobalMaterialLocalizations.delegate,
+              fl.GlobalWidgetsLocalizations.delegate,
+              mui.GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(disableAnimations: reducedMotion),
+                child: BlocProvider.value(
+                  value: cubit,
+                  child: RepaintBoundary(
+                    key: _loyaltyCaptureKey,
+                    child: const LoyaltyPage(),
+                  ),
                 ),
               ),
             ),
@@ -257,7 +261,9 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     AppLocale.instance.debugSet(AppLanguage.english);
+    resetToastificationForTest();
   });
+  tearDown(resetToastificationForTest);
 
   testWidgets('one tap spends once and a second tap does nothing', (
     tester,
@@ -329,7 +335,8 @@ void main() {
           (widget) =>
               widget is Container &&
               widget.decoration is BoxDecoration &&
-              (widget.decoration! as BoxDecoration).gradient is LinearGradient &&
+              (widget.decoration! as BoxDecoration).gradient
+                  is LinearGradient &&
               (widget.decoration! as BoxDecoration).borderRadius ==
                   BorderRadius.circular(AppRadius.r20),
         ),
@@ -394,7 +401,8 @@ void main() {
           (widget) =>
               widget is Container &&
               widget.decoration is BoxDecoration &&
-              (widget.decoration! as BoxDecoration).gradient is LinearGradient &&
+              (widget.decoration! as BoxDecoration).gradient
+                  is LinearGradient &&
               (widget.decoration! as BoxDecoration).borderRadius ==
                   BorderRadius.circular(AppRadius.r20 * 1.25),
         ),

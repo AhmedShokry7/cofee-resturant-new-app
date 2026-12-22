@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,7 +40,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         .deleteNotifications(selectedIds.toList());
     if (!mounted) return;
     cubit.clearSelection();
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showAppToast(
       SnackBar(
         content: Text(
           deleted > 0
@@ -82,7 +83,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         .deleteAllNotifications();
     if (!mounted) return;
     context.read<NotificationsCubit>().clearSelection();
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showAppToast(
       SnackBar(
         content: Text(
           deleted > 0

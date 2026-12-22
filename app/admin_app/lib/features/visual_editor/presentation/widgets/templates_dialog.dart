@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -166,7 +167,7 @@ class _TemplatesDialogState extends State<TemplatesDialog> {
     if (ok) {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.visualEditorTemplateApplied)));
+          .showAppToast(SnackBar(content: Text(S.visualEditorTemplateApplied)));
     }
   }
 
@@ -192,7 +193,7 @@ class _TemplatesDialogState extends State<TemplatesDialog> {
     final ok = await widget.cubit.deleteTemplate(template.id);
     if (ok && mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.visualEditorTemplateDeleted)));
+          .showAppToast(SnackBar(content: Text(S.visualEditorTemplateDeleted)));
       _load();
     }
   }
@@ -204,7 +205,7 @@ class _TemplatesDialogState extends State<TemplatesDialog> {
     setState(() => _saving = false);
     if (template != null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.visualEditorTemplateSaved)));
+          .showAppToast(SnackBar(content: Text(S.visualEditorTemplateSaved)));
       _load();
     }
   }

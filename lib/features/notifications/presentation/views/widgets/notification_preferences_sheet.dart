@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -114,7 +115,7 @@ class _EmailSwitchRow extends StatelessWidget {
         );
         if (saved || !context.mounted) return;
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.preferenceNotSaved)));
+            .showAppToast(SnackBar(content: Text(S.preferenceNotSaved)));
       },
       title: Text(S.preferenceEmail, style: AppFonts.semiBold16(context)),
       subtitle: Text(
@@ -161,7 +162,7 @@ class _PreferenceRow extends StatelessWidget {
             .setTypePreference(preference, requested);
         if (saved || !context.mounted) return;
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.preferenceNotSaved)));
+            .showAppToast(SnackBar(content: Text(S.preferenceNotSaved)));
       },
       title: Text(title, style: AppFonts.semiBold16(context)),
       subtitle: Text(

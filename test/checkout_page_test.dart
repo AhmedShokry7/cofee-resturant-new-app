@@ -21,6 +21,7 @@ import 'package:new_coffee/features/checkout/data/model/payment_method_model.dar
 import 'package:new_coffee/features/checkout/data/repositories/payment_method_repository.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/checkout_page.dart';
+import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/main/presentation/views/main_page.dart';
 import 'package:new_coffee/features/coupon/data/model/coupon_model.dart';
 import 'package:new_coffee/features/coupon/data/repositories/coupon_repository.dart';
@@ -173,9 +174,10 @@ class _ReentryCheckoutCubit extends CheckoutCubit {
     List<CartItem> items, {
     bool forceRetry = false,
   }) async {
+    if (state.quoteError != null && !forceRetry) return;
     if (!forceRetry && state.quoteLoading) return;
     quoteRetries.add(forceRetry);
-    emit(state.copyWith(quoteLoading: true, clearQuoteError: true));
+    emit(state.copyWith(quoteLoading: false, quoteError: 'failed'));
   }
 }
 
@@ -351,6 +353,52 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(checkout.quoteRetries, [true, true]);
+    },
+  );
+
+  testWidgets(
+    'cart state errors do not automatically retry a failed checkout quote',
+    (tester) async {
+      final cart = CartCubit(
+        cartRepository: LocalCartRepository(),
+        catalogRepository: const MockProductRepository(),
+      );
+      final checkout = _ReentryCheckoutCubit();
+      addTearDown(cart.close);
+      addTearDown(checkout.close);
+      await cart.settled;
+      cart.add(
+        const ProductModel(
+          id: 'product-1',
+          name: 'Coffee',
+          price: 20,
+          image: '',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<CartCubit>.value(value: cart),
+            BlocProvider<CheckoutCubit>.value(value: checkout),
+          ],
+          child: MaterialApp(
+            theme: ThemeClass.light(),
+            home: const CheckoutPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(checkout.quoteRetries, [false]);
+
+      cart.incrementLine(cart.state.items.single.lineId);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(checkout.quoteRetries, [false]);
+      expect(checkout.state.quoteLoading, isFalse);
+      expect(checkout.state.quoteError, 'failed');
+      expect(tester.takeException(), isNull);
     },
   );
 }

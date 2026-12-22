@@ -103,6 +103,14 @@ class CustomerBundle {
   final String? imageUrl;
   final List<CustomerBundleItem> items;
 
+  /// Stable cache identity for the private image, independent of its rotating
+  /// signed URL. Keep it owner-scoped so two customers cannot share entries.
+  String? get imageCacheKey {
+    final path = imagePath?.trim();
+    if (path == null || path.isEmpty) return null;
+    return 'customer-bundle:$userId:$path';
+  }
+
   double get estimatedTotal =>
       items.fold<double>(0, (s, i) => s + (i.unitPrice ?? 0) * i.quantity);
 

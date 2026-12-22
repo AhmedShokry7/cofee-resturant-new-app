@@ -33,4 +33,21 @@ abstract interface class HrOffboardingRepository {
     required String caseId,
     String note = '',
   });
+  Future<List<HrSettlementPolicyOption>> settlementPolicies(String caseId);
+  Future<HrEmployeeSettlement> prepareSettlement({
+    required String caseId,
+    required String policyId,
+    required List<Map<String, dynamic>> items,
+    String note = '',
+  });
+  Future<HrEmployeeSettlement> reviewSettlement({
+    required String settlementId,
+    required bool approve,
+    String note = '',
+  });
+  Future<HrEmployeeSettlement> paySettlement({
+    required String settlementId,
+    required DateTime paidOn,
+    required String paymentReference,
+  });
 }

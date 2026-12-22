@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -39,7 +40,7 @@ Future<void> runCategoryExport(
   if (!context.mounted) return;
   if (saved) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(S.exportSuccess)));
+        .showAppToast(SnackBar(content: Text(S.exportSuccess)));
     return;
   }
   final error = excel.lastError;
@@ -54,5 +55,5 @@ Future<void> runCategorySampleDownload(
   final saved = await excel.downloadSample();
   if (!saved || !context.mounted) return;
   ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(S.exportSuccess)));
+      .showAppToast(SnackBar(content: Text(S.exportSuccess)));
 }

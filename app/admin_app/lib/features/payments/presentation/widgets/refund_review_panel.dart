@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -277,7 +278,7 @@ Future<void> editRefundAllocationPolicy(
       },
     );
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             _label('Item refund policy saved', 'تم حفظ سياسة استرداد المنتجات'),
@@ -287,7 +288,7 @@ Future<void> editRefundAllocationPolicy(
     }
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             _label(
@@ -424,13 +425,13 @@ Future<void> editRefundPolicy(BuildContext context, String branch) async {
       },
     );
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(content: Text(_label('Policy saved', 'تم حفظ السياسة'))),
       );
     }
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             _label(
@@ -492,7 +493,7 @@ Future<String?> requestRefundReview(
   if (!context.mounted) return null;
   if (response['decision'] == 'unconfigured') return operation;
   if (response['decision'] == 'pending') {
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showAppToast(
       SnackBar(
         content: Text(
           _label(
@@ -569,7 +570,7 @@ class _RefundReviewPanelState extends State<RefundReviewPanel> {
       if (mounted) refresh(0);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showAppToast(
           SnackBar(
             content: Text(
               _label(

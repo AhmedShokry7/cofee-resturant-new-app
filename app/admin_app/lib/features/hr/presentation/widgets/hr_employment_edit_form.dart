@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/utils/saudi_phone.dart';
 import 'package:admin_app/features/hr/domain/entities/hr_employment_draft.dart';
 import 'package:admin_app/features/hr/presentation/strings/hr_employee_strings.dart';
@@ -38,6 +40,7 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
   late final TextEditingController _jobTitle;
   late final TextEditingController _hireDate;
   late final TextEditingController _terminationDate;
+  late final TextEditingController _effectiveDate;
   late final TextEditingController _phone;
   late final TextEditingController _emergencyName;
   late final TextEditingController _emergencyPhone;
@@ -56,6 +59,9 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
     _terminationDate = TextEditingController(
       text: _formatDate(value.terminatedOn),
     );
+    _effectiveDate = TextEditingController(
+      text: _formatDate(value.effectiveOn ?? DateTime.now()),
+    );
     _phone = TextEditingController(text: saudiPhoneForInput(value.phone));
     _emergencyName = TextEditingController(text: value.emergencyContactName);
     _emergencyPhone = TextEditingController(
@@ -73,6 +79,7 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
     _jobTitle.dispose();
     _hireDate.dispose();
     _terminationDate.dispose();
+    _effectiveDate.dispose();
     _phone.dispose();
     _emergencyName.dispose();
     _emergencyPhone.dispose();
@@ -94,6 +101,20 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
       return null;
     }
     return HrEmployeeStrings.invalidDate;
+  }
+
+  String? _effectiveDateValidator(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return HrEmployeeStrings.invalidDate;
+    }
+    final date = _parsedDate(value);
+    if (date == null) return HrEmployeeStrings.invalidDate;
+    final selected = DateTime(date.year, date.month, date.day);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return selected.isAfter(today)
+        ? HrEmployeeStrings.futureEffectiveDate
+        : null;
   }
 
   String? _terminationValidator(String? value) {
@@ -124,6 +145,22 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
     _formKey.currentState?.validate();
   }
 
+  Future<void> _pickEffectiveDate() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final parsed = _parsedDate(_effectiveDate.text);
+    final initial = parsed == null || parsed.isAfter(today) ? today : parsed;
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1900),
+      lastDate: today,
+    );
+    if (selected == null || !mounted) return;
+    _effectiveDate.text = _formatDate(selected);
+    _formKey.currentState?.validate();
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final result = await widget.onSave(
@@ -137,6 +174,7 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
         employmentStatus: _status,
         hiredOn: _parsedDate(_hireDate.text),
         terminatedOn: _parsedDate(_terminationDate.text),
+        effectiveOn: _parsedDate(_effectiveDate.text),
         phone: saudiPhoneForStorage(_phone.text),
         emergencyContactName: _emergencyName.text.trim(),
         emergencyContactPhone: saudiPhoneForStorage(_emergencyPhone.text),
@@ -179,6 +217,12 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
                           HrEmployeeStrings.jobTitle,
                           _jobTitle,
                           maxLength: 80,
+                        ),
+                        _dateField(
+                          HrEmployeeStrings.historyEffectiveOn,
+                          _effectiveDate,
+                          _effectiveDateValidator,
+                          onPick: _pickEffectiveDate,
                         ),
                         _dropdown(
                           HrEmployeeStrings.employmentType,
@@ -258,6 +302,14 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
                     );
                   },
                 ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  HrEmployeeStrings.employmentEffectiveHelp,
+                  style: const TextStyle(
+                    color: AppColor.adminDate,
+                    fontSize: AppFontSizes.size10_5,
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.md),
                 TextFormField(
                   controller: _notes,
@@ -309,12 +361,13 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
   Widget _dateField(
     String label,
     TextEditingController controller,
-    FormFieldValidator<String> validator,
-  ) => TextFormField(
+    FormFieldValidator<String> validator, {
+    Future<void> Function()? onPick,
+  }) => TextFormField(
     controller: controller,
     readOnly: true,
     validator: validator,
-    onTap: () => _pickDate(controller),
+    onTap: onPick ?? () => _pickDate(controller),
     decoration:
         adminDialogFieldDecoration(
           context,
@@ -323,7 +376,7 @@ class _HrEmploymentEditFormState extends State<HrEmploymentEditForm> {
         ).copyWith(
           suffixIcon: IconButton(
             tooltip: HrEmployeeStrings.date,
-            onPressed: () => _pickDate(controller),
+            onPressed: onPick ?? () => _pickDate(controller),
             icon: const AppIcon(AppIcons.calendar01, size: 18),
           ),
         ),

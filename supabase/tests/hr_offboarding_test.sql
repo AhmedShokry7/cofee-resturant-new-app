@@ -23,7 +23,8 @@ values
   ('5e300000-0000-4000-8000-000000000002', 'of-leaver@test.local'),
   ('5e300000-0000-4000-8000-000000000003', 'of-leaver2@test.local'),
   ('5e300000-0000-4000-8000-000000000004', 'of-cashier@test.local'),
-  ('5e300000-0000-4000-8000-000000000005', 'of-customer@test.local');
+  ('5e300000-0000-4000-8000-000000000005', 'of-customer@test.local'),
+  ('5e300000-0000-4000-8000-000000000006', 'of-checker@test.local');
 
 insert into identity.profiles (id, full_name, email, phone)
 values ('5e300000-0000-4000-8000-000000000005', 'OF Customer', 'of-customer@test.local', '0500000013')
@@ -34,7 +35,8 @@ values
   ('6e300000-0000-4000-8000-000000000001', '5e300000-0000-4000-8000-000000000001', 'active', 'OF Owner',   'of-owner@test.local'),
   ('6e300000-0000-4000-8000-000000000002', '5e300000-0000-4000-8000-000000000002', 'active', 'OF Leaver',  'of-leaver@test.local'),
   ('6e300000-0000-4000-8000-000000000003', '5e300000-0000-4000-8000-000000000003', 'active', 'OF Leaver2', 'of-leaver2@test.local'),
-  ('6e300000-0000-4000-8000-000000000004', '5e300000-0000-4000-8000-000000000004', 'active', 'OF Cashier', 'of-cashier@test.local');
+  ('6e300000-0000-4000-8000-000000000004', '5e300000-0000-4000-8000-000000000004', 'active', 'OF Cashier', 'of-cashier@test.local'),
+  ('6e300000-0000-4000-8000-000000000005', '5e300000-0000-4000-8000-000000000006', 'active', 'OF Checker', 'of-checker@test.local');
 
 insert into identity.staff_roles (staff_id, role_id, branch_id)
 select '6e300000-0000-4000-8000-000000000001', r.id, null from identity.roles r where r.code = 'owner';
@@ -44,6 +46,8 @@ insert into identity.staff_roles (staff_id, role_id, branch_id)
 select '6e300000-0000-4000-8000-000000000003', r.id, '4e300000-0000-4000-8000-000000000001' from identity.roles r where r.code = 'cashier';
 insert into identity.staff_roles (staff_id, role_id, branch_id)
 select '6e300000-0000-4000-8000-000000000004', r.id, '4e300000-0000-4000-8000-000000000001' from identity.roles r where r.code = 'cashier';
+insert into identity.staff_roles (staff_id, role_id, branch_id)
+select '6e300000-0000-4000-8000-000000000005', r.id, null from identity.roles r where r.code = 'owner';
 
 insert into identity.staff_roles (staff_id, role_id, branch_id)
 select '6e300000-0000-4000-8000-000000000002', r.id, '4e300000-0000-4000-8000-000000000001' from identity.roles r where r.code = 'manager';
@@ -71,7 +75,7 @@ begin
   exception
     when others then
       -- an employee without hr.employee.write is refused before anything else
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
   end;
 end $$;
 
@@ -82,17 +86,44 @@ select set_config('test.case',
      '6e300000-0000-4000-8000-000000000002'::uuid, '2026-12-15'::date, 'استقالة')
    ->> 'case_id'), true);
 
+-- A sourced settlement is prepared and independently approved before the
+-- checklist/finalization gate is exercised.
+select set_config('test.settlement_policy',
+  (public.admin_hr_save_settlement_policy_draft(
+    null, '2026-01-01', null, 'USD',
+    'Manual itemized review under this test company policy; no statutory formula.',
+    'Test Company Offboarding Policy v1') ->> 'id'), true);
+select set_config('request.jwt.claims',
+  '{"sub":"5e300000-0000-4000-8000-000000000006","role":"authenticated","aud":"authenticated"}', true);
+select public.admin_hr_approve_settlement_policy(current_setting('test.settlement_policy')::uuid);
+
+select set_config('request.jwt.claims',
+  '{"sub":"5e300000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+select set_config('test.settlement',
+  (public.admin_hr_prepare_employee_settlement(
+    current_setting('test.case')::uuid,
+    current_setting('test.settlement_policy')::uuid,
+    '[{"kind":"credit","description":"Company benefit","amount":500}]'::jsonb,
+    'Prepared from the approved company source') ->> 'id'), true);
+select set_config('request.jwt.claims',
+  '{"sub":"5e300000-0000-4000-8000-000000000006","role":"authenticated","aud":"authenticated"}', true);
+select public.admin_hr_review_employee_settlement(
+  current_setting('test.settlement')::uuid, true, 'Independent settlement review');
+
+select set_config('request.jwt.claims',
+  '{"sub":"5e300000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+
 do $$
 declare v jsonb;
 begin
   v := public.admin_hr_offboarding_cases('6e300000-0000-4000-8000-000000000002');
-  if jsonb_array_length(v) <> 1 then
+  if jsonb_array_length(v) IS DISTINCT FROM 1 then
     raise exception 'FAIL 1b: the case list shows % cases', jsonb_array_length(v);
   end if;
-  if (v -> 0 -> 'status') <> '"open"'::jsonb then
+  if (v -> 0 -> 'status') IS DISTINCT FROM '"open"'::jsonb then
     raise exception 'FAIL 1b: the new case is %', v -> 0 -> 'status';
   end if;
-  if jsonb_array_length(v -> 0 -> 'steps') <> 6 then
+  if jsonb_array_length(v -> 0 -> 'steps') IS DISTINCT FROM 6 then
     raise exception 'FAIL 1b: the checklist holds % steps', jsonb_array_length(v -> 0 -> 'steps');
   end if;
   perform set_config('test.case_history', (v -> 0 ->> 'status'), true);
@@ -110,7 +141,7 @@ begin
     raise exception 'FAIL 2: finalize succeeded over pending steps';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%checklist still has pending steps%' then raise; end if;
   end;
 end $$;
@@ -126,7 +157,7 @@ begin
     raise exception 'FAIL 2b: an employee finalized their own case';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%finalize your own offboarding%' then raise; end if;
   end;
 end $$;
@@ -144,10 +175,6 @@ select public.admin_hr_set_offboarding_step(
   current_setting('test.case')::uuid, 'finance_review', 'done', 'لا مستحقات معلقة');
 select public.admin_hr_set_offboarding_step(
   current_setting('test.case')::uuid, 'obligations', 'done', 'لا سلف ولا فروق');
-select public.admin_hr_set_offboarding_step(
-  current_setting('test.case')::uuid, 'final_settlement', 'done',
-  'التسوية النهائية: بدل إجازة غير مستنفدة بمعدل معتمد من المالك — سياسة EOS قيد القرار');
-
 -- ---------------------------------------------------------------------------
 -- 3) Finalize executes the termination decision.
 -- ---------------------------------------------------------------------------
@@ -159,12 +186,12 @@ declare v jsonb; e record; r jsonb;
 begin
   v := public.admin_hr_offboarding_cases('6e300000-0000-4000-8000-000000000002');
   perform set_config('test.finalized_status', (v -> 0 ->> 'status'), true);
-  if (v -> 0 ->> 'status') <> 'closed' then
+  if (v -> 0 ->> 'status') IS DISTINCT FROM 'closed' then
     raise exception 'FAIL 3: the case is % after finalize', v -> 0 -> 'status';
   end if;
   select * into e from hr.employment_records
    where staff_id = '6e300000-0000-4000-8000-000000000002';
-  if e.employment_status <> 'terminated' or e.terminated_on <> '2026-12-15' then
+  if e.employment_status IS DISTINCT FROM 'terminated' or e.terminated_on IS DISTINCT FROM '2026-12-15' then
     raise exception 'FAIL 3b: employment is % / %', e.employment_status, e.terminated_on;
   end if;
   -- History stays readable: the directory still returns the terminated file.
@@ -182,7 +209,7 @@ begin
     raise exception 'FAIL 3d: a closed case was finalized twice';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
   end;
 end $$;
 
@@ -199,7 +226,7 @@ begin
   select status into st from identity.staff_members
    where id = '6e300000-0000-4000-8000-000000000002';
   perform set_config('test.suspended_login', st, true);
-  if st <> 'suspended' then
+  if st IS DISTINCT FROM 'suspended' then
     raise exception 'FAIL 4b: the login identity is %', st;
   end if;
   begin
@@ -208,7 +235,7 @@ begin
     raise exception 'FAIL 4c: access suspension ran twice';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
   end;
 end $$;
 
@@ -229,14 +256,14 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_offboarding_cases('6e300000-0000-4000-8000-000000000003');
-  if jsonb_array_length(v) <> 2 then
+  if jsonb_array_length(v) IS DISTINCT FROM 2 then
     raise exception 'FAIL 5: the restart produced % cases (cancelled + open)', jsonb_array_length(v);
   end if;
   perform set_config('test.steps_after_cancel',
     (select count(*)::text from hr.offboarding_steps
       where case_id = current_setting('test.case2')::uuid and status = 'pending'), true);
   if (select count(*) from hr.offboarding_steps
-       where case_id = current_setting('test.case2b')::uuid) <> 6 then
+       where case_id = current_setting('test.case2b')::uuid) IS DISTINCT FROM 6 then
     raise exception 'FAIL 5b: the restarted checklist is not fresh';
   end if;
 end $$;
@@ -253,7 +280,7 @@ begin
     raise exception 'FAIL 6: a cashier read the offboarding cases';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%missing permission: hr.employee.read%' then raise; end if;
   end;
 end $$;
@@ -267,7 +294,7 @@ begin
     raise exception 'FAIL 6b: a customer read the offboarding cases';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%not authenticated%' then raise; end if;
   end;
 end $$;
@@ -278,7 +305,7 @@ select
   current_setting('test.finalized_status', true) as finalized_status,
   current_setting('test.suspended_login', true) as suspended_login,
   current_setting('test.case_history', true) as case_history,
-  (current_setting('test.steps_after_cancel', true) <> '0') as cancelled_steps_preserved,
+  (current_setting('test.steps_after_cancel', true) IS DISTINCT FROM '0') as cancelled_steps_preserved,
   exists (
     select 1 from hr.offboarding_cases
      where id = current_setting('test.case2b')::uuid and status = 'open'

@@ -111,5 +111,24 @@ void main() {
       );
       expect(rolePermissionEntries(_roles[2]), isEmpty);
     });
+
+    test('localizes permissions exposed by the connected HR role catalog', () {
+      expect(
+        permissionName('hr.operations.read', isArabic: false),
+        'View contracts, assets and documents',
+      );
+      expect(
+        permissionName('hr.organization.manage', isArabic: false),
+        'Manage organization structure',
+      );
+      expect(
+        permissionName('hr.operations.read', isArabic: true),
+        'عرض العقود والعهد والوثائق',
+      );
+      expect(
+        permissionName('hr.organization.manage', isArabic: true),
+        'إدارة الهيكل التنظيمي',
+      );
+    });
   });
 }

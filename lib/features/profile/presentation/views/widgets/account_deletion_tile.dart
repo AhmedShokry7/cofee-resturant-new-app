@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -93,7 +94,7 @@ class _AccountDeletionTileState extends State<AccountDeletionTile>
       await widget.repository.deleteAccountImmediately();
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.deleteAccountDeleted)));
+          .showAppToast(SnackBar(content: Text(S.deleteAccountDeleted)));
       await widget.onDeleted?.call();
     } catch (error) {
       if (!mounted) return;
@@ -105,7 +106,7 @@ class _AccountDeletionTileState extends State<AccountDeletionTile>
           ? S.identityMethodsCodeInvalid
           : S.deleteAccountRequestFailed;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+          .showAppToast(SnackBar(content: Text(message)));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -176,7 +177,7 @@ class _AccountDeletionTileState extends State<AccountDeletionTile>
       subtitle: _loading ? S.deleteAccountSubmitting : subtitle,
       opensPage: false,
       onTap: status == 'completed'
-          ? () => ScaffoldMessenger.of(context).showSnackBar(
+          ? () => ScaffoldMessenger.of(context).showAppToast(
               SnackBar(content: Text(subtitle ?? S.deleteAccountPending)),
             )
           : _requestDeletion,

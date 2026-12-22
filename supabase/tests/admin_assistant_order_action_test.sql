@@ -53,7 +53,7 @@ returns integer language sql security definer set search_path = ''
 as $$ select count(*)::integer from identity.audit_log where entity_id = p_order and action = p_action $$;
 
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"97f20000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"97f20000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated","session_id":"97f50000-0000-4000-8000-000000000001"}', true);
 
 do $$
 declare
@@ -62,6 +62,10 @@ declare
   v_token text;
   v_receipt jsonb;
   v_receipt_replay jsonb;
+  v_task jsonb;
+  v_recovery jsonb;
+  v_cancel_task jsonb;
+  v_cancel_recovery jsonb;
   v_events_before integer;
   v_audits_before integer;
   v_events_after integer;
@@ -74,6 +78,12 @@ begin
     raise exception 'FAIL: status preview did not include the expected before/after values: %', v_preview;
   end if;
   v_token := v_preview->>'approval_token';
+  v_task := public.admin_ai_execution_task_begin(
+    'order-receipt-test', 'order_status', null, v_token);
+  if v_task->>'state' <> 'pending_confirmation'
+     or v_task->>'provenance' <> 'server_action_lifecycle' then
+    raise exception 'order lifecycle checkpoint was not created: %', v_task;
+  end if;
   perform set_config('request.jwt.claims', '{"sub":"97f20000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated","session_id":"different-session"}', true);
   begin
     perform public.admin_assistant_order_action_execute(v_token);
@@ -81,10 +91,16 @@ begin
   exception when others then
     if sqlstate <> '42501' then raise; end if;
   end;
-  perform set_config('request.jwt.claims', '{"sub":"97f20000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+  perform set_config('request.jwt.claims', '{"sub":"97f20000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated","session_id":"97f50000-0000-4000-8000-000000000001"}', true);
   v_result := public.admin_assistant_order_action_execute(v_token);
   if v_result->>'new_status' <> 'preparing' or not (v_result->>'ok')::boolean then
     raise exception 'FAIL: approved status update did not complete: %', v_result;
+  end if;
+  v_recovery := public.admin_ai_execution_task_recover((v_task->>'task_id')::uuid);
+  if v_recovery->>'state' <> 'completed'
+     or v_recovery->>'receipt_verified' <> 'true'
+     or v_recovery#>>'{receipt,record}' <> 'AI-ORDER-275-STATUS' then
+    raise exception 'consumed order task was not safely recovered: %', v_recovery;
   end if;
   v_receipt := public.admin_ai_order_execution_receipt_capture(
     'order-receipt-test', 'order_status', v_token);
@@ -129,9 +145,19 @@ begin
 
   v_preview := public.admin_assistant_order_action_preview('AI-ORDER-275-CANCEL', 'cancel', null, 'customer requested');
   v_token := v_preview->>'approval_token';
+  v_cancel_task := public.admin_ai_execution_task_begin(
+    'order-receipt-test', 'order_cancel', null, v_token);
   v_result := public.admin_assistant_order_action_execute(v_token);
   if v_result->>'new_status' <> 'cancelled' then
     raise exception 'FAIL: cancellation did not complete: %', v_result;
+  end if;
+  v_cancel_recovery := public.admin_ai_execution_task_recover(
+    (v_cancel_task->>'task_id')::uuid);
+  if v_cancel_recovery->>'state' <> 'completed'
+     or v_cancel_recovery->>'receipt_verified' <> 'true'
+     or v_cancel_recovery#>>'{receipt,status}' <> 'cancelled' then
+    raise exception 'consumed order cancellation task did not recover: %',
+      v_cancel_recovery;
   end if;
   v_receipt := public.admin_ai_order_execution_receipt_capture(
     'order-receipt-test', 'order_cancel', v_token);
@@ -170,7 +196,7 @@ update orders.admin_assistant_order_action_previews
    'hex'
  );
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"97f20000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"97f20000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated","session_id":"97f50000-0000-4000-8000-000000000001"}', true);
 do $$ begin
   begin
     perform public.admin_assistant_order_action_execute(current_setting('test.assistant_order_expiry_token'));
@@ -218,7 +244,7 @@ using identity.roles r, identity.permissions p
 where rp.role_id = r.id and rp.permission_id = p.id
   and r.code = 'assistant_order_admin' and p.code = 'orders.status.update';
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"97f20000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"97f20000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated","session_id":"97f50000-0000-4000-8000-000000000001"}', true);
 do $$
 declare v_receipts jsonb;
 begin

@@ -1575,6 +1575,8 @@ class S {
   static String get hrSchedulesSubtitle => _ar
       ? 'أدر ورديات الموظفين وانشرها ليظهر جدول كل موظف في خدماتي الوظيفية.'
       : 'Manage employee shifts and publish them to each employee’s My HR page.';
+  static String get hrScheduleLeaveConflict =>
+      _ar ? 'تتداخل مع إجازة معتمدة' : 'Overlaps approved leave';
   static String get hrShiftStart => _ar ? 'بداية الوردية' : 'Shift starts';
   static String get hrShiftEnd => _ar ? 'نهاية الوردية' : 'Shift ends';
   static String get hrBreakMinutes =>
@@ -1734,6 +1736,8 @@ class S {
   static String get hrDashboardSubtitle => _ar
       ? 'مؤشرات الموارد البشرية والمهام المعلقة ضمن صلاحياتك.'
       : 'HR metrics and pending work within your permissions.';
+  static String get hrDashboardOpenRelated =>
+      _ar ? 'فتح الوجهة المرتبطة' : 'Open related destination';
   static String get hrPeopleOverview =>
       _ar ? 'ملخص الموظفين' : 'People overview';
   static String get hrPeopleStatusChartSubtitle => _ar

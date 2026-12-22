@@ -175,9 +175,12 @@ class AdminAssistantState {
     this.conversations = const [],
     this.activeConversationId = 'conversation-1',
     this.isSending = false,
+    this.isRestoringHistory = false,
     this.hasPendingConfirmation = false,
     this.historyUnavailable = false,
     this.executionReceipts = const [],
+    this.authoritativeExecutionTasks = const [],
+    this.authoritativeAgentTaskRuns = const [],
     this.failure = AdminAssistantFailure.none,
   });
 
@@ -185,9 +188,12 @@ class AdminAssistantState {
   final List<AdminAssistantConversation> conversations;
   final String activeConversationId;
   final bool isSending;
+  final bool isRestoringHistory;
   final bool hasPendingConfirmation;
   final bool historyUnavailable;
   final List<Map<String, dynamic>> executionReceipts;
+  final List<Map<String, dynamic>> authoritativeExecutionTasks;
+  final List<Map<String, dynamic>> authoritativeAgentTaskRuns;
   final AdminAssistantFailure failure;
   bool get hasError => failure != AdminAssistantFailure.none;
 
@@ -196,24 +202,34 @@ class AdminAssistantState {
     List<AdminAssistantConversation>? conversations,
     String? activeConversationId,
     bool? isSending,
+    bool? isRestoringHistory,
     bool? hasPendingConfirmation,
     bool? historyUnavailable,
     List<Map<String, dynamic>>? executionReceipts,
+    List<Map<String, dynamic>>? authoritativeExecutionTasks,
+    List<Map<String, dynamic>>? authoritativeAgentTaskRuns,
     AdminAssistantFailure? failure,
   }) => AdminAssistantState(
     messages: messages ?? this.messages,
     conversations: conversations ?? this.conversations,
     activeConversationId: activeConversationId ?? this.activeConversationId,
     isSending: isSending ?? this.isSending,
+    isRestoringHistory: isRestoringHistory ?? this.isRestoringHistory,
     hasPendingConfirmation:
         hasPendingConfirmation ?? this.hasPendingConfirmation,
     historyUnavailable: historyUnavailable ?? this.historyUnavailable,
     executionReceipts: executionReceipts ?? this.executionReceipts,
+    authoritativeExecutionTasks:
+        authoritativeExecutionTasks ?? this.authoritativeExecutionTasks,
+    authoritativeAgentTaskRuns:
+        authoritativeAgentTaskRuns ?? this.authoritativeAgentTaskRuns,
     failure: failure ?? this.failure,
   );
 }
 
 enum AdminAssistantFailure { none, provider, session, network }
+
+const _automaticAgentReadRecoveryDelay = Duration(seconds: 120);
 
 class AdminAssistantCubit extends Cubit<AdminAssistantState> {
   AdminAssistantCubit({
@@ -227,8 +243,13 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
   final AdminAssistantRepository _repository;
   int _conversationSequence = 1;
   Future<void> _persistenceQueue = Future<void>.value();
+  bool _isRestoringHistory = false;
   bool _isDeletingConversation = false;
   bool _isCapturingReceipt = false;
+  bool _isCancellingExecutionTask = false;
+  bool _isAutomaticallyResumingAgentTask = false;
+  final Set<String> _attemptedTaskRecoveryIds = {};
+  final Set<String> _attemptedAgentReadRecoveryIds = {};
   String? _pageContext;
   Map<String, dynamic> _agentContext = const {};
   final Map<String, Map<String, dynamic>> _conversationAgentContexts = {};
@@ -247,98 +268,108 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
   }
 
   Future<void> _restoreConversations() async {
-    List<Map<String, dynamic>> rows;
+    if (_isRestoringHistory || isClosed) return;
+    _isRestoringHistory = true;
+    emit(state.copyWith(isRestoringHistory: true));
     try {
-      rows = await _repository.loadConversations();
-    } on AdminAssistantHistoryUnavailableException {
-      if (!isClosed) emit(state.copyWith(historyUnavailable: true));
-      return;
-    }
-    if (!isClosed && state.historyUnavailable) {
-      emit(state.copyWith(historyUnavailable: false));
-    }
-    if (isClosed || rows.isEmpty) return;
-    final restored = <AdminAssistantConversation>[];
-    for (final row in rows.take(30)) {
-      final id = row['id'];
-      final rawMessages = row['messages'];
-      if (id is! String || rawMessages is! List) continue;
-      final messages = rawMessages
-          .whereType<Map>()
-          .map((raw) {
-            final message = Map<String, dynamic>.from(raw);
-            return AdminAssistantMessage(
-              role: message['role'] is String
-                  ? message['role'] as String
-                  : 'assistant',
-              text: message['text'] is String ? message['text'] as String : '',
-              taskProgress: message['task'] is Map
-                  ? AdminAssistantTaskProgress.fromJson(
-                      Map<String, dynamic>.from(message['task'] as Map),
-                    )
-                  : null,
+      final rows = await _repository.loadConversations();
+      if (!isClosed && state.historyUnavailable) {
+        emit(state.copyWith(historyUnavailable: false));
+      }
+      if (isClosed || rows.isEmpty) return;
+      final restored = <AdminAssistantConversation>[];
+      for (final row in rows.take(30)) {
+        final id = row['id'];
+        final rawMessages = row['messages'];
+        if (id is! String || rawMessages is! List) continue;
+        final messages = rawMessages
+            .whereType<Map>()
+            .map((raw) {
+              final message = Map<String, dynamic>.from(raw);
+              return AdminAssistantMessage(
+                role: message['role'] is String
+                    ? message['role'] as String
+                    : 'assistant',
+                text: message['text'] is String
+                    ? message['text'] as String
+                    : '',
+                taskProgress: message['task'] is Map
+                    ? AdminAssistantTaskProgress.fromJson(
+                        Map<String, dynamic>.from(message['task'] as Map),
+                      )
+                    : null,
+              );
+            })
+            .where(
+              (message) =>
+                  const {'user', 'assistant'}.contains(message.role) &&
+                  message.text.isNotEmpty,
+            )
+            .take(100)
+            .toList(growable: false);
+        final updated =
+            DateTime.tryParse('${row['updated_at'] ?? ''}') ?? DateTime.now();
+        restored.add(
+          AdminAssistantConversation(
+            id: id,
+            title: row['title'] is String
+                ? row['title'] as String
+                : 'New conversation',
+            messages: List.unmodifiable(messages),
+            updatedAt: updated,
+          ),
+        );
+      }
+      if (restored.isEmpty || isClosed) return;
+      final existing = state.messages.isEmpty
+          ? state.conversations
+          : _upsertConversation(
+              state.conversations,
+              state.activeConversationId,
+              state.messages,
             );
-          })
-          .where(
-            (message) =>
-                const {'user', 'assistant'}.contains(message.role) &&
-                message.text.isNotEmpty,
-          )
-          .take(100)
-          .toList(growable: false);
-      final updated =
-          DateTime.tryParse('${row['updated_at'] ?? ''}') ?? DateTime.now();
-      restored.add(
-        AdminAssistantConversation(
-          id: id,
-          title: row['title'] is String
-              ? row['title'] as String
-              : 'New conversation',
-          messages: List.unmodifiable(messages),
-          updatedAt: updated,
+      final seenIds = existing.map((item) => item.id).toSet();
+      final merged = [
+        ...existing,
+        ...restored.where((item) => !seenIds.contains(item.id)),
+      ].take(30).toList(growable: false);
+      final preserveActive =
+          state.messages.isNotEmpty ||
+          state.activeConversationId != 'conversation-1';
+      final numericIds = merged.map(
+        (conversation) =>
+            int.tryParse(
+              conversation.id.startsWith('conversation-')
+                  ? conversation.id.substring('conversation-'.length)
+                  : '',
+            ) ??
+            1,
+      );
+      _conversationSequence = numericIds.fold<int>(
+        1,
+        (maxId, id) => id > maxId ? id : maxId,
+      );
+      emit(
+        state.copyWith(
+          conversations: merged,
+          messages: preserveActive ? state.messages : merged.first.messages,
+          activeConversationId: preserveActive
+              ? state.activeConversationId
+              : merged.first.id,
         ),
       );
+      await _loadExecutionReceipts(state.activeConversationId);
+      await _loadAuthoritativeExecutionTasks(state.activeConversationId);
+      await _loadAuthoritativeAgentTaskRuns(state.activeConversationId);
+      await _loadConversationTasks(state.activeConversationId);
+    } on AdminAssistantHistoryUnavailableException {
+      if (!isClosed) emit(state.copyWith(historyUnavailable: true));
+    } catch (_) {
+      if (!isClosed) emit(state.copyWith(historyUnavailable: true));
+    } finally {
+      _isRestoringHistory = false;
+      if (!isClosed) emit(state.copyWith(isRestoringHistory: false));
     }
-    if (restored.isEmpty || isClosed) return;
-    final existing = state.messages.isEmpty
-        ? state.conversations
-        : _upsertConversation(
-            state.conversations,
-            state.activeConversationId,
-            state.messages,
-          );
-    final seenIds = existing.map((item) => item.id).toSet();
-    final merged = [
-      ...existing,
-      ...restored.where((item) => !seenIds.contains(item.id)),
-    ].take(30).toList(growable: false);
-    final preserveActive =
-        state.messages.isNotEmpty ||
-        state.activeConversationId != 'conversation-1';
-    final numericIds = merged.map(
-      (conversation) =>
-          int.tryParse(
-            conversation.id.startsWith('conversation-')
-                ? conversation.id.substring('conversation-'.length)
-                : '',
-          ) ??
-          1,
-    );
-    _conversationSequence = numericIds.fold<int>(
-      1,
-      (maxId, id) => id > maxId ? id : maxId,
-    );
-    emit(
-      state.copyWith(
-        conversations: merged,
-        messages: preserveActive ? state.messages : merged.first.messages,
-        activeConversationId: preserveActive
-            ? state.activeConversationId
-            : merged.first.id,
-      ),
-    );
-    await _loadExecutionReceipts(state.activeConversationId);
-    await _loadConversationTasks(state.activeConversationId);
   }
 
   Future<void> retryConversationRestore() => _restoreConversations();
@@ -349,6 +380,267 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
     emit(
       state.copyWith(executionReceipts: rows.take(30).toList(growable: false)),
     );
+  }
+
+  Future<void> _loadAuthoritativeExecutionTasks(String conversationId) async {
+    var rows = await _repository.loadAuthoritativeExecutionTasks(
+      conversationId,
+    );
+    final recoverable = rows
+        .where(
+          (task) =>
+              task['state'] == 'pending_confirmation' &&
+              (task['source_consumed'] == true ||
+                  task['source_expired'] == true) &&
+              task['task_id'] is String &&
+              !_attemptedTaskRecoveryIds.contains(task['task_id']),
+        )
+        .take(5)
+        .toList(growable: false);
+    for (final task in recoverable) {
+      final taskId = task['task_id'] as String;
+      _attemptedTaskRecoveryIds.add(taskId);
+      await _repository.recoverAuthoritativeExecutionTask(taskId);
+    }
+    if (recoverable.isNotEmpty) {
+      rows = await _repository.loadAuthoritativeExecutionTasks(conversationId);
+    }
+    if (isClosed || state.activeConversationId != conversationId) return;
+    emit(
+      state.copyWith(
+        authoritativeExecutionTasks: rows.take(50).toList(growable: false),
+      ),
+    );
+  }
+
+  Future<void> _loadAuthoritativeAgentTaskRuns(String conversationId) async {
+    final rows = await _repository.loadAuthoritativeAgentTaskRuns(
+      conversationId,
+    );
+    if (isClosed || state.activeConversationId != conversationId) return;
+    emit(
+      state.copyWith(
+        authoritativeAgentTaskRuns: rows.take(50).toList(growable: false),
+      ),
+    );
+    if (_isAutomaticallyResumingAgentTask ||
+        state.isSending ||
+        state.hasPendingConfirmation ||
+        _isCancellingExecutionTask) {
+      return;
+    }
+    final candidate = rows.cast<Map<String, dynamic>?>().firstWhere(
+      (task) =>
+          task != null &&
+          !_attemptedAgentReadRecoveryIds.contains(task['task_id']) &&
+          canAutomaticallyResumeReadOnlyAgentTask(task),
+      orElse: () => null,
+    );
+    if (candidate == null || candidate['task_id'] is! String) return;
+    final taskId = candidate['task_id'] as String;
+    _attemptedAgentReadRecoveryIds.add(taskId);
+    _isAutomaticallyResumingAgentTask = true;
+    unawaited(_automaticallyResumeReadOnlyAgentTask(conversationId, candidate));
+  }
+
+  /// Client state only selects an old read-only run for a resume request. The
+  /// server's fenced lease, saved-turn hash, owner, current permissions, and
+  /// persisted plan remain authoritative and can reject the recovery.
+  static bool canAutomaticallyResumeReadOnlyAgentTask(
+    Map<String, dynamic> task, {
+    DateTime? now,
+  }) {
+    if (!const {
+      'running',
+      'partially_completed',
+      'blocked',
+    }.contains(task['state'])) {
+      return false;
+    }
+    if (task['task_id'] is! String ||
+        task['request_message_ordinal'] is! int ||
+        (task['request_message_ordinal'] as int) < 1) {
+      return false;
+    }
+    final updatedAt = DateTime.tryParse('${task['updated_at'] ?? ''}');
+    final lastUpdate = updatedAt?.toUtc();
+    if (lastUpdate == null ||
+        (now ?? DateTime.now().toUtc()).toUtc().difference(lastUpdate) <
+            _automaticAgentReadRecoveryDelay) {
+      return false;
+    }
+    final rawSteps = task['steps'];
+    if (rawSteps is! List || rawSteps.isEmpty) return false;
+    var hasIncompleteRead = false;
+    for (final rawStep in rawSteps) {
+      if (rawStep is! Map) return false;
+      final step = Map<String, dynamic>.from(rawStep);
+      if (step['risk'] != 'read_only') return false;
+      if (const {
+        'planned',
+        'running',
+        'failed',
+        'blocked',
+      }.contains(step['state'])) {
+        hasIncompleteRead = true;
+      }
+    }
+    return hasIncompleteRead;
+  }
+
+  Future<void> _automaticallyResumeReadOnlyAgentTask(
+    String conversationId,
+    Map<String, dynamic> task,
+  ) async {
+    try {
+      if (isClosed || state.activeConversationId != conversationId) return;
+      await resumeAuthoritativeAgentTaskRun(task);
+    } finally {
+      _isAutomaticallyResumingAgentTask = false;
+    }
+  }
+
+  Future<bool> cancelAuthoritativeExecutionTask(String taskId) async {
+    if (isClosed || _isCancellingExecutionTask || state.isSending) return false;
+    final conversationId = state.activeConversationId;
+    _isCancellingExecutionTask = true;
+    try {
+      final cancelled = await _repository.cancelAuthoritativeExecutionTask(
+        taskId,
+      );
+      if (cancelled == null ||
+          isClosed ||
+          state.activeConversationId != conversationId) {
+        return false;
+      }
+      await _loadAuthoritativeExecutionTasks(conversationId);
+      await _loadAuthoritativeAgentTaskRuns(conversationId);
+      return true;
+    } finally {
+      _isCancellingExecutionTask = false;
+    }
+  }
+
+  Future<bool> cancelAuthoritativeAgentTaskRun(String taskId) async {
+    if (isClosed || _isCancellingExecutionTask || state.isSending) return false;
+    final conversationId = state.activeConversationId;
+    _isCancellingExecutionTask = true;
+    try {
+      final result = await _repository.cancelAuthoritativeAgentTaskRun(taskId);
+      if (result == null ||
+          isClosed ||
+          state.activeConversationId != conversationId) {
+        return false;
+      }
+      final stateValue = result['state'];
+      final cancelled =
+          result['cancelled'] == true || stateValue == 'partially_completed';
+      await _loadAuthoritativeExecutionTasks(conversationId);
+      await _loadAuthoritativeAgentTaskRuns(conversationId);
+      return cancelled;
+    } finally {
+      _isCancellingExecutionTask = false;
+    }
+  }
+
+  Future<bool> resumeAuthoritativeAgentTaskRun(
+    Map<String, dynamic> task,
+  ) async {
+    if (isClosed || _isCancellingExecutionTask || state.isSending) return false;
+    final taskId = task['task_id'];
+    final ordinal = task['request_message_ordinal'];
+    if (taskId is! String || ordinal is! int || ordinal < 1) return false;
+    final messageIndex = ordinal - 1;
+    if (messageIndex >= state.messages.length ||
+        state.messages[messageIndex].role != 'user') {
+      return false;
+    }
+    final originalQuery = state.messages[messageIndex].text;
+    final history = state.messages
+        .take(messageIndex)
+        .map((message) => message.toPromptMessage())
+        .toList(growable: false);
+    final conversationId = state.activeConversationId;
+    _isCancellingExecutionTask = true;
+    emit(state.copyWith(isSending: true, failure: AdminAssistantFailure.none));
+    try {
+      await _persistenceQueue;
+      if (isClosed || state.activeConversationId != conversationId) {
+        return false;
+      }
+      final answer = await _repository.resumeAuthoritativeAgentTaskRun(
+        history: history,
+        query: originalQuery,
+        conversationId: conversationId,
+        taskId: taskId,
+      );
+      if (isClosed || state.activeConversationId != conversationId) {
+        return false;
+      }
+      final continuation = _repository.takeAgentContext();
+      if (continuation != null) {
+        _agentContext = continuation;
+        _conversationAgentContexts[conversationId] = continuation;
+      }
+      _appendReply(state.messages, answer, taskProgress: _takeTaskProgress());
+      unawaited(_loadAuthoritativeAgentTaskRuns(conversationId));
+      return true;
+    } on AdminAssistantSessionException {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            isSending: false,
+            failure: AdminAssistantFailure.session,
+          ),
+        );
+      }
+      return false;
+    } on AdminAssistantProviderException {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            isSending: false,
+            failure: AdminAssistantFailure.provider,
+          ),
+        );
+      }
+      return false;
+    } catch (_) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            isSending: false,
+            failure: AdminAssistantFailure.network,
+          ),
+        );
+      }
+      return false;
+    } finally {
+      _isCancellingExecutionTask = false;
+    }
+  }
+
+  Future<bool> retryAuthoritativeTaskRecovery(String taskId) async {
+    if (isClosed || _isCancellingExecutionTask || state.isSending) return false;
+    final conversationId = state.activeConversationId;
+    _isCancellingExecutionTask = true;
+    try {
+      _attemptedTaskRecoveryIds.remove(taskId);
+      final recovered = await _repository.recoverAuthoritativeExecutionTask(
+        taskId,
+      );
+      _attemptedTaskRecoveryIds.add(taskId);
+      if (recovered == null ||
+          isClosed ||
+          state.activeConversationId != conversationId) {
+        return false;
+      }
+      await _loadAuthoritativeExecutionTasks(conversationId);
+      await _loadAuthoritativeAgentTaskRuns(conversationId);
+      return true;
+    } finally {
+      _isCancellingExecutionTask = false;
+    }
   }
 
   Future<void> _loadConversationTasks(String conversationId) async {
@@ -457,6 +749,8 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
         ),
       );
       unawaited(_loadExecutionReceipts(conversationId));
+      unawaited(_loadAuthoritativeExecutionTasks(conversationId));
+      unawaited(_loadAuthoritativeAgentTaskRuns(conversationId));
       return true;
     } catch (_) {
       return false;
@@ -552,7 +846,9 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
       state.activeConversationId,
       state.messages,
     );
-    _conversationAgentContexts[state.activeConversationId] = _agentContext;
+    final previousConversationId = state.activeConversationId;
+    final previousMessages = state.messages;
+    _conversationAgentContexts[previousConversationId] = _agentContext;
     _agentContext = const {};
     _conversationSequence++;
     final id = 'conversation-$_conversationSequence';
@@ -562,10 +858,12 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
         conversations: conversations,
         activeConversationId: id,
         executionReceipts: const [],
+        authoritativeExecutionTasks: const [],
+        authoritativeAgentTaskRuns: const [],
         failure: AdminAssistantFailure.none,
       ),
     );
-    _persistConversation(state.activeConversationId, state.messages);
+    _persistConversation(previousConversationId, previousMessages);
     return true;
   }
 
@@ -582,7 +880,9 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
       state.activeConversationId,
       state.messages,
     );
-    _conversationAgentContexts[state.activeConversationId] = _agentContext;
+    final previousConversationId = state.activeConversationId;
+    final previousMessages = state.messages;
+    _conversationAgentContexts[previousConversationId] = _agentContext;
     final selected = conversations.where((item) => item.id == id).firstOrNull;
     if (selected == null) {
       return false;
@@ -594,11 +894,15 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
         conversations: conversations,
         activeConversationId: id,
         executionReceipts: const [],
+        authoritativeExecutionTasks: const [],
+        authoritativeAgentTaskRuns: const [],
         failure: AdminAssistantFailure.none,
       ),
     );
-    _persistConversation(state.activeConversationId, state.messages);
+    _persistConversation(previousConversationId, previousMessages);
     unawaited(_loadExecutionReceipts(id));
+    unawaited(_loadAuthoritativeExecutionTasks(id));
+    unawaited(_loadAuthoritativeAgentTaskRuns(id));
     unawaited(_loadConversationTasks(id));
     return true;
   }
@@ -628,6 +932,8 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
             conversations: remaining,
             activeConversationId: 'conversation-$_conversationSequence',
             executionReceipts: const [],
+            authoritativeExecutionTasks: const [],
+            authoritativeAgentTaskRuns: const [],
             failure: AdminAssistantFailure.none,
           ),
         );
@@ -704,11 +1010,17 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
     _persistConversation(state.activeConversationId, pendingMessages);
 
     try {
+      // A confirmation-gated server task is bound to an owned conversation.
+      // Wait until the latest user turn is saved before asking the Edge
+      // Function to create that authoritative pending task.
+      await _persistenceQueue;
+      if (isClosed) return;
       final answer = await _repository.reply(
         history: recentMessages
             .map((message) => message.toPromptMessage())
             .toList(growable: false),
         query: query,
+        conversationId: state.activeConversationId,
         pageContext: _pageContext,
         agentContext: _agentContext,
       );
@@ -737,6 +1049,8 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
         taskProgress: _takeTaskProgress(),
         executionReceipt: serverReceipt ?? receipt,
       );
+      unawaited(_loadAuthoritativeExecutionTasks(state.activeConversationId));
+      unawaited(_loadAuthoritativeAgentTaskRuns(state.activeConversationId));
       if (serverReceipt != null) {
         unawaited(_loadExecutionReceipts(state.activeConversationId));
       }

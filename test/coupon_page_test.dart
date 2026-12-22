@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
@@ -16,6 +17,8 @@ import 'package:new_coffee/features/coupon/presentation/manager/coupons/coupons_
 import 'package:new_coffee/features/coupon/presentation/views/coupon_page.dart';
 import 'package:new_coffee/features/coupon/presentation/views/widgets/coupon_card.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
+
+import 'support/toastification_test_setup.dart';
 
 /// The offers page is read on its own, from Settings, with no cart in front of
 /// it: what it says about a code has to be true at the moment it is said.
@@ -87,11 +90,13 @@ Future<void> _pumpPage(WidgetTester tester, CouponRepository repo) async {
   );
   addTearDown(checkout.close);
   await tester.pumpWidget(
-    MultiRepositoryProvider(
-      providers: [RepositoryProvider<CouponRepository>.value(value: repo)],
-      child: MultiBlocProvider(
-        providers: [BlocProvider.value(value: checkout)],
-        child: const MaterialApp(home: CouponPage()),
+    ToastificationWrapper(
+      child: MultiRepositoryProvider(
+        providers: [RepositoryProvider<CouponRepository>.value(value: repo)],
+        child: MultiBlocProvider(
+          providers: [BlocProvider.value(value: checkout)],
+          child: const MaterialApp(home: CouponPage()),
+        ),
       ),
     ),
   );
@@ -107,6 +112,8 @@ void main() {
   });
 
   tearDown(() => _ClipboardRecorder.uninstall());
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
 
   testWidgets('a failed read is the customer\'s sentence, not the server\'s', (
     tester,
@@ -251,7 +258,6 @@ void main() {
       isNull,
       reason: 'a code the customer cannot use is not offered for copying',
     );
-    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('a coupon with uses left is counted, not greyed', (tester) async {

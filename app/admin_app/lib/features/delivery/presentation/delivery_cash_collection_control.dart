@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -108,12 +109,12 @@ class _DeliveryCashCollectionControlState
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.deliveryCashConfirmRecorded)));
+          .showAppToast(SnackBar(content: Text(S.deliveryCashConfirmRecorded)));
       widget.onSaved();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.deliveryCashConfirmFailed)));
+            .showAppToast(SnackBar(content: Text(S.deliveryCashConfirmFailed)));
       }
     } finally {
       if (mounted) setState(() => _saving = false);

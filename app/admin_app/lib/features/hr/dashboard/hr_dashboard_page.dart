@@ -31,8 +31,16 @@ import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
 
 class HrDashboardPage extends StatefulWidget {
-  const HrDashboardPage({super.key, this.cubit});
+  const HrDashboardPage({
+    super.key,
+    this.cubit,
+    this.onOpenDestination,
+    this.canOpenDestination,
+  });
   final HrDashboardCubit? cubit;
+  final void Function(String destinationId, String? branchId)?
+  onOpenDestination;
+  final bool Function(String destinationId)? canOpenDestination;
 
   @override
   State<HrDashboardPage> createState() => _HrDashboardPageState();
@@ -106,7 +114,18 @@ class _HrDashboardPageState extends State<HrDashboardPage> {
                   onRetry: _cubit.load,
                 ),
               const SizedBox(height: AppSpacing.md),
-              Expanded(child: _DashboardContent(data: state.data)),
+              Expanded(
+                child: _DashboardContent(
+                  data: state.data,
+                  onOpenDestination: widget.onOpenDestination == null
+                      ? null
+                      : (destinationId) => widget.onOpenDestination!(
+                          destinationId,
+                          state.branchId,
+                        ),
+                  canOpenDestination: widget.canOpenDestination,
+                ),
+              ),
             ],
           ),
         );
@@ -148,17 +167,19 @@ const _financeTone = _Tone(
 /// One count shown in a section: the label, the key in the API payload and
 /// the icon that names it.
 class _Stat {
-  const _Stat(this.label, this.key, this.icon);
+  const _Stat(this.label, this.key, this.icon, this.destinationId);
   final String label;
   final String key;
   final IconData icon;
+  final String destinationId;
 }
 
 class _ChartMetric {
-  const _ChartMetric(this.label, this.value, this.color);
+  const _ChartMetric(this.label, this.value, this.color, this.destinationId);
   final String label;
   final int value;
   final Color color;
+  final String destinationId;
 }
 
 int? _count(Object? value) {
@@ -168,8 +189,14 @@ int? _count(Object? value) {
 }
 
 class _DashboardContent extends StatelessWidget {
-  const _DashboardContent({required this.data});
+  const _DashboardContent({
+    required this.data,
+    required this.onOpenDestination,
+    required this.canOpenDestination,
+  });
   final Map<String, dynamic> data;
+  final ValueChanged<String>? onOpenDestination;
+  final bool Function(String destinationId)? canOpenDestination;
 
   @override
   Widget build(BuildContext context) {
@@ -182,10 +209,15 @@ class _DashboardContent extends StatelessWidget {
     final peopleStatuses = _chartMetrics(
       headcount,
       [
-        _Stat(S.hrActiveEmployees, 'active', AppIcons.userCheck01),
-        _Stat(S.hrProbationEmployees, 'probation', AppIcons.time01),
-        _Stat(S.hrOnLeaveEmployees, 'on_leave', AppIcons.calendar01),
-        _Stat(S.hrTerminatedEmployees, 'terminated', AppIcons.userBlock01),
+        _Stat(S.hrActiveEmployees, 'active', AppIcons.userCheck01, 'staff'),
+        _Stat(S.hrProbationEmployees, 'probation', AppIcons.time01, 'staff'),
+        _Stat(S.hrOnLeaveEmployees, 'on_leave', AppIcons.calendar01, 'staff'),
+        _Stat(
+          S.hrTerminatedEmployees,
+          'terminated',
+          AppIcons.userBlock01,
+          'staff',
+        ),
       ],
       colors: const [
         AppColor.trendPositive,
@@ -197,11 +229,26 @@ class _DashboardContent extends StatelessWidget {
     final attendanceMetrics = _chartMetrics(
       attendance,
       [
-        _Stat(S.hrScheduledToday, 'scheduled', AppIcons.calendarAdd01),
-        _Stat(S.hrPresentToday, 'present', AppIcons.userCheck01),
-        _Stat(S.hrOpenAttendance, 'open', AppIcons.alarmClock),
-        _Stat(S.hrLateToday, 'late', AppIcons.time01),
-        _Stat(S.hrOnLeaveEmployees, 'on_leave', AppIcons.calendar01),
+        _Stat(
+          S.hrScheduledToday,
+          'scheduled',
+          AppIcons.calendarAdd01,
+          'hrAttendance',
+        ),
+        _Stat(
+          S.hrPresentToday,
+          'present',
+          AppIcons.userCheck01,
+          'hrAttendance',
+        ),
+        _Stat(S.hrOpenAttendance, 'open', AppIcons.alarmClock, 'hrAttendance'),
+        _Stat(S.hrLateToday, 'late', AppIcons.time01, 'hrAttendance'),
+        _Stat(
+          S.hrOnLeaveEmployees,
+          'on_leave',
+          AppIcons.calendar01,
+          'hrAttendance',
+        ),
       ],
       colors: const [
         AppColor.adminInfo,
@@ -212,15 +259,40 @@ class _DashboardContent extends StatelessWidget {
       ],
     );
     final pendingMetrics = _chartMetrics(pending, [
-      _Stat(S.hrPendingLeave, 'leave_requests', AppIcons.calendar01),
-      _Stat(S.hrPendingCorrections, 'attendance_corrections', AppIcons.edit01),
-      _Stat(S.hrPendingAdvances, 'advances', AppIcons.wallet01),
-      _Stat(S.hrPendingAdjustments, 'adjustments', AppIcons.money01),
-      _Stat(S.hrPendingDiscrepancies, 'discrepancies', AppIcons.alert),
+      _Stat(S.hrPendingLeave, 'leave_requests', AppIcons.calendar01, 'hrLeave'),
+      _Stat(
+        S.hrPendingCorrections,
+        'attendance_corrections',
+        AppIcons.edit01,
+        'hrAttendance',
+      ),
+      _Stat(S.hrPendingAdvances, 'advances', AppIcons.wallet01, 'hrFinance'),
+      _Stat(
+        S.hrPendingAdjustments,
+        'adjustments',
+        AppIcons.money01,
+        'hrFinance',
+      ),
+      _Stat(
+        S.hrPendingDiscrepancies,
+        'discrepancies',
+        AppIcons.alert,
+        'hrFinance',
+      ),
     ], colors: List<Color>.filled(5, _pendingTone.color));
     final financeStats = [
-      _Stat(S.hrOutstandingAdvances, 'advances_outstanding', AppIcons.wallet01),
-      _Stat(S.hrOpenDiscrepancies, 'open_discrepancies', AppIcons.alert),
+      _Stat(
+        S.hrOutstandingAdvances,
+        'advances_outstanding',
+        AppIcons.wallet01,
+        'hrFinance',
+      ),
+      _Stat(
+        S.hrOpenDiscrepancies,
+        'open_discrepancies',
+        AppIcons.alert,
+        'hrFinance',
+      ),
     ];
     final hasPeopleData = headcount['total'] != null;
     final hasFinanceData = financeStats.any(
@@ -261,6 +333,8 @@ class _DashboardContent extends StatelessWidget {
                         context,
                         headcount,
                         peopleStatuses,
+                        onOpenDestination: onOpenDestination,
+                        canOpenDestination: canOpenDestination,
                       ),
                     ),
                   if (attendanceMetrics.isNotEmpty)
@@ -273,6 +347,8 @@ class _DashboardContent extends StatelessWidget {
                         icon: AppIcons.alarmClock,
                         tone: _attendanceTone,
                         metrics: attendanceMetrics,
+                        onOpenDestination: onOpenDestination,
+                        canOpenDestination: canOpenDestination,
                       ),
                     ),
                 ],
@@ -289,6 +365,8 @@ class _DashboardContent extends StatelessWidget {
             icon: AppIcons.alert,
             tone: _pendingTone,
             metrics: pendingMetrics,
+            onOpenDestination: onOpenDestination,
+            canOpenDestination: canOpenDestination,
           ),
         ],
         if (hasFinanceData) ...[
@@ -300,6 +378,8 @@ class _DashboardContent extends StatelessWidget {
             tone: _financeTone,
             source: finance,
             stats: financeStats,
+            onOpenDestination: onOpenDestination,
+            canOpenDestination: canOpenDestination,
           ),
         ],
         if (payroll.isNotEmpty) const SizedBox(height: AppSpacing.lg),
@@ -309,7 +389,13 @@ class _DashboardContent extends StatelessWidget {
             title: S.hrPayrollCurrentPeriod,
             icon: AppIcons.money01,
             tone: _peopleTone,
-            body: _payrollPanel(context, payroll, run),
+            body: _payrollPanel(
+              context,
+              payroll,
+              run,
+              onOpenDestination: onOpenDestination,
+              canOpenDestination: canOpenDestination,
+            ),
           ),
       ],
     );
@@ -322,14 +408,21 @@ class _DashboardContent extends StatelessWidget {
   }) => [
     for (var i = 0; i < stats.length; i++)
       if (_count(source[stats[i].key]) != null)
-        _ChartMetric(stats[i].label, _count(source[stats[i].key])!, colors[i]),
+        _ChartMetric(
+          stats[i].label,
+          _count(source[stats[i].key])!,
+          colors[i],
+          stats[i].destinationId,
+        ),
   ];
 
   Widget _peopleChartCard(
     BuildContext context,
     Map<String, dynamic> source,
-    List<_ChartMetric> statuses,
-  ) {
+    List<_ChartMetric> statuses, {
+    required ValueChanged<String>? onOpenDestination,
+    required bool Function(String destinationId)? canOpenDestination,
+  }) {
     final theme = Theme.of(context);
     final total = _count(source['total']) ?? 0;
     final visibleStatuses = statuses
@@ -434,6 +527,9 @@ class _DashboardContent extends StatelessWidget {
                               localizeDigits(status.value.toString()),
                             ),
                         ],
+                        destinationId: metric.destinationId,
+                        onOpenDestination: onOpenDestination,
+                        canOpenDestination: canOpenDestination,
                       ),
                     ),
                 ],
@@ -452,6 +548,8 @@ class _DashboardContent extends StatelessWidget {
     required IconData icon,
     required _Tone tone,
     required List<_ChartMetric> metrics,
+    required ValueChanged<String>? onOpenDestination,
+    required bool Function(String destinationId)? canOpenDestination,
   }) {
     final theme = Theme.of(context);
     final maximum = metrics.fold<int>(
@@ -476,6 +574,8 @@ class _DashboardContent extends StatelessWidget {
               scale,
               groupTitle: title,
               allMetrics: metrics,
+              onOpenDestination: onOpenDestination,
+              canOpenDestination: canOpenDestination,
             ),
         ],
       ),
@@ -530,6 +630,8 @@ class _DashboardContent extends StatelessWidget {
     double maximum, {
     required String groupTitle,
     required List<_ChartMetric> allMetrics,
+    required ValueChanged<String>? onOpenDestination,
+    required bool Function(String destinationId)? canOpenDestination,
   }) {
     final theme = Theme.of(context);
     return InkWell(
@@ -543,6 +645,9 @@ class _DashboardContent extends StatelessWidget {
           for (final entry in allMetrics)
             MapEntry(entry.label, localizeDigits(entry.value.toString())),
         ],
+        destinationId: metric.destinationId,
+        onOpenDestination: onOpenDestination,
+        canOpenDestination: canOpenDestination,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
@@ -639,6 +744,8 @@ class _DashboardContent extends StatelessWidget {
     required _Tone tone,
     required Map<String, dynamic> source,
     required List<_Stat> stats,
+    required ValueChanged<String>? onOpenDestination,
+    required bool Function(String destinationId)? canOpenDestination,
   }) => _section(
     context,
     title: title,
@@ -648,7 +755,15 @@ class _DashboardContent extends StatelessWidget {
       children: [
         for (final stat in stats)
           if (source[stat.key] != null)
-            _metric(context, title, stat, source, tone),
+            _metric(
+              context,
+              title,
+              stat,
+              source,
+              tone,
+              onOpenDestination: onOpenDestination,
+              canOpenDestination: canOpenDestination,
+            ),
       ],
     ),
   );
@@ -660,8 +775,10 @@ class _DashboardContent extends StatelessWidget {
     String groupTitle,
     _Stat stat,
     Map<String, dynamic> source,
-    _Tone tone,
-  ) {
+    _Tone tone, {
+    required ValueChanged<String>? onOpenDestination,
+    required bool Function(String destinationId)? canOpenDestination,
+  }) {
     final value = source[stat.key];
     if (value == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
@@ -694,6 +811,9 @@ class _DashboardContent extends StatelessWidget {
                           localizeDigits(entry.value.toString()),
                         ),
                   ],
+                  destinationId: stat.destinationId,
+                  onOpenDestination: onOpenDestination,
+                  canOpenDestination: canOpenDestination,
                 ),
               ),
             ),
@@ -707,8 +827,10 @@ class _DashboardContent extends StatelessWidget {
   Widget _payrollPanel(
     BuildContext context,
     Map<String, dynamic> payroll,
-    Map<String, dynamic> run,
-  ) {
+    Map<String, dynamic> run, {
+    required ValueChanged<String>? onOpenDestination,
+    required bool Function(String destinationId)? canOpenDestination,
+  }) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
@@ -744,6 +866,9 @@ class _DashboardContent extends StatelessWidget {
                   localizeDigits(formatAmount(netTotal)),
                 ),
             ],
+            destinationId: 'hrPayroll',
+            onOpenDestination: onOpenDestination,
+            canOpenDestination: canOpenDestination,
           ),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -831,8 +956,11 @@ class _DashboardContent extends StatelessWidget {
     String groupTitle,
     String title,
     String value,
-    List<MapEntry<String, String>> details,
-  ) {
+    List<MapEntry<String, String>> details, {
+    required String? destinationId,
+    required ValueChanged<String>? onOpenDestination,
+    required bool Function(String destinationId)? canOpenDestination,
+  }) {
     final theme = Theme.of(context);
     showDialog<void>(
       context: context,
@@ -935,8 +1063,21 @@ class _DashboardContent extends StatelessWidget {
                 ),
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text(S.close),
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop();
+                    if (destinationId != null &&
+                        onOpenDestination != null &&
+                        (canOpenDestination?.call(destinationId) ?? true)) {
+                      onOpenDestination(destinationId);
+                    }
+                  },
+                  child: Text(
+                    destinationId != null &&
+                            onOpenDestination != null &&
+                            (canOpenDestination?.call(destinationId) ?? true)
+                        ? S.hrDashboardOpenRelated
+                        : S.close,
+                  ),
                 ),
               ),
             ],

@@ -1,3 +1,5 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
+
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -201,7 +203,7 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
   void _showThemePresetMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        .showAppToast(SnackBar(content: Text(message)));
   }
 
   String _defaultColor(DesignColorRole role, DesignPreset preset) {
@@ -883,7 +885,7 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
                   final theme = _currentTheme;
                   widget.cubit.updateTheme(theme);
                   Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.of(context).showAppToast(
                     SnackBar(content: Text(S.visualEditorThemeApplied)),
                   );
                 }
@@ -915,10 +917,10 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.visualEditorThemeExported)));
+          .showAppToast(SnackBar(content: Text(S.visualEditorThemeExported)));
     } on PlatformException {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(content: Text(S.visualEditorThemeClipboardUnavailable)),
       );
     }
@@ -981,15 +983,15 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
       });
       widget.cubit.updateTheme(imported);
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.visualEditorThemeImported)));
+          .showAppToast(SnackBar(content: Text(S.visualEditorThemeImported)));
     } on FormatException {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(S.visualEditorThemeImportInvalid)));
+      ).showAppToast(SnackBar(content: Text(S.visualEditorThemeImportInvalid)));
     } on PlatformException {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(content: Text(S.visualEditorThemeClipboardUnavailable)),
       );
     }
@@ -1041,7 +1043,7 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
       _applyThemeLive();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showAppToast(
           SnackBar(
             content: Text(
               adminErrorMessage(error, fallback: S.imageCouldNotBeOpened),

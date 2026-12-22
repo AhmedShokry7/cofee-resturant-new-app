@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -28,8 +29,8 @@ class WelcomePage extends StatelessWidget {
           }
           if (state.saveFailed) {
             ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(content: Text(S.tryAgainLater)));
+              ..dismissAppToasts()
+              ..showAppToast(SnackBar(content: Text(S.tryAgainLater)));
           }
         },
         child: const Scaffold(body: WelcomePageBody()),

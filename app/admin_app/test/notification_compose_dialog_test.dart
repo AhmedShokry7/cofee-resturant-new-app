@@ -3,8 +3,10 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:admin_app/core/catalog/admin_product_exception.dart';
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/models/admin_product_image.dart';
@@ -18,6 +20,8 @@ import 'package:admin_app/features/notifications/presentation/manager/admin_noti
 import 'package:admin_app/features/notifications/presentation/widgets/notification_compose_dialog.dart';
 import 'package:admin_app/shared/widgets/category_image_dialog.dart';
 import 'package:admin_app/shared/widgets/custom_text_form_field.dart';
+
+import 'support/toastification_test_setup.dart';
 
 class _FakeComposeRepository extends AdminNotificationsRepository {
   AdminNotificationDraft? sentDraft;
@@ -136,20 +140,22 @@ Future<void> _openComposer(
   Future<ProductImageSource?> Function()? onPickPicture,
 }) async {
   await tester.pumpWidget(
-    MaterialApp(
-      theme: ThemeClass.light(),
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: Center(
-            child: ElevatedButton(
-              onPressed: () => showDialog<AdminSendResult>(
-                context: context,
-                builder: (_) => NotificationComposeDialog(
-                  cubit: cubit,
-                  onPickPicture: onPickPicture,
+    ToastificationWrapper(
+      child: MaterialApp(
+        theme: ThemeClass.light(),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => showDialog<AdminSendResult>(
+                  context: context,
+                  builder: (_) => NotificationComposeDialog(
+                    cubit: cubit,
+                    onPickPicture: onPickPicture,
+                  ),
                 ),
+                child: const Text('open'),
               ),
-              child: const Text('open'),
             ),
           ),
         ),
@@ -166,7 +172,9 @@ Future<void> _attachPicture(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('notification-compose-image-button')));
   await tester.pumpAndSettle();
   await tester.tap(find.text(S.uploadFromDevice));
-  await tester.pumpAndSettle();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 500));
 }
 
 Future<void> _writeCampaign(WidgetTester tester) async {
@@ -200,6 +208,8 @@ Future<void> _enter(WidgetTester tester, String label, String value) async {
 void main() {
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
   tearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
 
   testWidgets('a bilingual campaign is sent and the dialog closes', (
     tester,
@@ -291,6 +301,7 @@ void main() {
 
   testWidgets('a picture the bucket refuses is named and the message still '
       'sends as text', (tester) async {
+    AdminToastification.disableAutoCloseForTests = false;
     _setViewport(tester, 1200);
     final repository = _FakeComposeRepository()..uploadFails = true;
     final cubit = AdminNotificationsCubit(repository: repository);
@@ -301,7 +312,7 @@ void main() {
     await _attachPicture(tester);
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text('the bucket refused it'), findsOneWidget);
     expect(find.byKey(const Key('notification-compose-image')), findsNothing);
 
     // The chooser names the refusal and stays open for another try; the
@@ -315,10 +326,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CategoryImageDialog), findsNothing);
 
-    // The bar is let go before the send is pressed: it sits over the footer.
-    await tester.pump(const Duration(seconds: 5));
+    // The error toast auto-closes before the send action.
+    await tester.pump(const Duration(seconds: 7));
     await tester.pumpAndSettle();
-    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text('the bucket refused it'), findsNothing);
 
     await _writeCampaign(tester);
     await tester.tap(find.byKey(const Key('notification-compose-send')));

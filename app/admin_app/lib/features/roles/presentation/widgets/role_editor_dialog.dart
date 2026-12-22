@@ -1,3 +1,5 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +25,7 @@ Future<void> showRoleEditorDialog({
   try {
     catalog = await cubit.loadPermissions();
   } catch (_) {
-    messenger.showSnackBar(SnackBar(content: Text(S.permissionsLoadFailed)));
+    messenger.showAppToast(SnackBar(content: Text(S.permissionsLoadFailed)));
     return;
   }
   if (!context.mounted) return;
@@ -35,7 +37,7 @@ Future<void> showRoleEditorDialog({
   );
   if (saved != true) return;
 
-  messenger.showSnackBar(
+  messenger.showAppToast(
     SnackBar(content: Text(role == null ? S.roleCreated : S.roleUpdated)),
   );
   await cubit.load();

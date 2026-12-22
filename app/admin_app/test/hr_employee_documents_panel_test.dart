@@ -47,11 +47,39 @@ void main() {
     expect(find.text(HrEmployeeStrings.uploadDocument), findsNothing);
     expect(find.text(HrEmployeeStrings.noDocuments), findsOneWidget);
   });
+
+  testWidgets('viewer without document scope sees a permission state', (
+    tester,
+  ) async {
+    final repository = _Repository();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HrEmployeeDocumentsPanel(
+            staffId: 'staff-1',
+            canRead: false,
+            canWrite: true,
+            repository: repository,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(HrEmployeeStrings.documentsRestricted), findsOneWidget);
+    expect(find.text(HrEmployeeStrings.uploadDocument), findsNothing);
+    expect(repository.loadCalls, 0);
+  });
 }
 
 class _Repository implements HrEmployeeDocumentsRepository {
+  int loadCalls = 0;
+
   @override
-  Future<List<HrEmployeeDocument>> load(String staffId) async => const [];
+  Future<List<HrEmployeeDocument>> load(String staffId) async {
+    loadCalls++;
+    return const [];
+  }
 
   @override
   Future<void> upload({

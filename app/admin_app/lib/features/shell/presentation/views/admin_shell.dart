@@ -113,6 +113,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
 
   bool _assistantOpen = false;
   bool _assistantExpanded = false;
+  String? _hrAttendanceDashboardBranchId;
 
   /// The page a destination built last, and the locale it was built under.
   /// A cached page is reused untouched while its locale stands, so counter
@@ -233,8 +234,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         _pageCache.remove(_selectedId);
         _selectedId = id;
         // The kept-alive page shows again: its state survives, and the fresh
-        // widget makes it rebind the search of the shell inside
-        // `didUpdateWidget` — no remount, no refetch.
+        // widget rebinds search and reconciles data changed while it was hidden.
         _pageCache.remove(id);
       }
       // The page that is leaving receives the empty query while it is still
@@ -263,6 +263,14 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
     _select('products');
     _searchController.update(query);
     _assistantCubit.setPageContext('products', selectedRecord: query);
+  }
+
+  void _openHrDashboardDestination(String destinationId, String? branchId) {
+    if (!_canSelect(destinationId)) return;
+    _hrAttendanceDashboardBranchId = destinationId == 'hrAttendance'
+        ? branchId
+        : null;
+    _select(destinationId);
   }
 
   /// يفتح حوار أحجام مشروب واحد وإضافاته من أي بطاقة منتج.
@@ -314,8 +322,8 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   ///
   /// A fresh widget is made when the destination is opened for the first
   /// time, when the panel language changed since it was built, or when the
-  /// destination becomes the visible one again — the last one lets the page
-  /// rebind the search in `didUpdateWidget` without refetching its data.
+  /// destination becomes visible again — that lets the page rebind search and
+  /// refresh data that changed while it was hidden.
   Widget _cachedPage(String id, Locale locale) {
     final cached = _pageCache[id];
     if (cached != null && cached.$2 == locale) return cached.$1;
@@ -364,6 +372,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         return DashboardPage(
           searchController: _searchController,
           staffName: widget.session.fullName,
+          isShown: destination.id == _selectedId,
           canManageTarget:
               widget.session.canManageAllBranches &&
               widget.session.hasPermission('settings.write'),
@@ -487,16 +496,28 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           canWriteEmployeeFiles: widget.session.hasPermission(
             'hr.employee.write',
           ),
+          canReadEmployeeDocuments: widget.session.hasPermission(
+            'hr.operations.read',
+          ),
+          canManageEmployeeDocuments: widget.session.hasPermission(
+            'hr.operations.manage',
+          ),
         );
       case 'hrAttendance':
+        final dashboardBranchId = _hrAttendanceDashboardBranchId;
+        _hrAttendanceDashboardBranchId = null;
         return HrAttendancePage(
           searchController: _searchController,
           canReview: widget.session.hasPermission('hr.attendance.manage'),
+          initialBranchId: dashboardBranchId,
         );
       case 'hrSelfService':
         return HrSelfServicePage(staffId: widget.session.staffId);
       case 'hrDashboard':
-        return const HrDashboardPage();
+        return HrDashboardPage(
+          onOpenDestination: _openHrDashboardDestination,
+          canOpenDestination: _canSelect,
+        );
       case 'hrSchedules':
         return HrSchedulesPage(
           canManage: widget.session.hasPermission('hr.schedule.manage'),
@@ -518,6 +539,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         return HrOffboardingPage(
           canRead: widget.session.hasPermission('hr.employee.read'),
           canWrite: widget.session.hasPermission('hr.employee.write'),
+          canPay: widget.session.hasPermission('hr.finance.adjust'),
         );
       case 'hrFinance':
         return HrFinancePage(

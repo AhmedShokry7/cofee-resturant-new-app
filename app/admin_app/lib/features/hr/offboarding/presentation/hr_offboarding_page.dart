@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -22,6 +23,7 @@ import '../../../../shared/widgets/admin_empty_state.dart';
 import '../../../../shared/widgets/admin_state_view.dart';
 import '../domain/offboarding_models.dart';
 import '../domain/offboarding_repository.dart';
+import '../../settings/hr_settlement_policy_strings.dart';
 import 'hr_offboarding_cubit.dart';
 import 'hr_offboarding_strings.dart';
 
@@ -32,11 +34,13 @@ class HrOffboardingPage extends StatelessWidget {
     super.key,
     required this.canRead,
     required this.canWrite,
+    this.canPay = false,
     this.repository,
   });
 
   final bool canRead;
   final bool canWrite;
+  final bool canPay;
   final HrOffboardingRepository? repository;
 
   @override
@@ -48,14 +52,15 @@ class HrOffboardingPage extends StatelessWidget {
     }
     return BlocProvider(
       create: (_) => HrOffboardingCubit(repository: repository)..load(),
-      child: _OffboardingBody(canWrite: canWrite),
+      child: _OffboardingBody(canWrite: canWrite, canPay: canPay),
     );
   }
 }
 
 class _OffboardingBody extends StatelessWidget {
-  const _OffboardingBody({required this.canWrite});
+  const _OffboardingBody({required this.canWrite, required this.canPay});
   final bool canWrite;
+  final bool canPay;
 
   @override
   Widget build(BuildContext context) =>
@@ -116,6 +121,7 @@ class _OffboardingBody extends StatelessWidget {
                               item: state.cases[index],
                               people: state.people,
                               canWrite: canWrite,
+                              canPay: canPay,
                               saving: state.saving,
                             ),
                           ),
@@ -141,7 +147,7 @@ class _OffboardingBody extends StatelessWidget {
         .toList();
     if (choices.isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(HrOffboardingStrings.noPeople)));
+          .showAppToast(SnackBar(content: Text(HrOffboardingStrings.noPeople)));
       return;
     }
     final data = await showDialog<_StartData>(
@@ -198,11 +204,13 @@ class _CaseCard extends StatelessWidget {
     required this.item,
     required this.people,
     required this.canWrite,
+    required this.canPay,
     required this.saving,
   });
   final HrOffboardingCase item;
   final List<HrOffboardingPerson> people;
   final bool canWrite;
+  final bool canPay;
   final bool saving;
 
   @override
@@ -260,7 +268,10 @@ class _CaseCard extends StatelessWidget {
                 step: step,
                 people: people,
                 canWrite:
-                    canWrite && item.isOpen && step.code != 'access_suspension',
+                    canWrite &&
+                    item.isOpen &&
+                    step.code != 'access_suspension' &&
+                    step.code != 'final_settlement',
                 saving: saving,
               ),
             if (item.settlementNote.isNotEmpty)
@@ -269,6 +280,8 @@ class _CaseCard extends StatelessWidget {
                 title: Text(HrOffboardingStrings.finalSettlement),
                 subtitle: Text(item.settlementNote),
               ),
+            for (final settlement in item.settlements)
+              _settlementCard(context, cubit, settlement),
             if (item.finalizedByName != null)
               ListTile(
                 dense: true,
@@ -277,6 +290,24 @@ class _CaseCard extends StatelessWidget {
               ),
             if (item.isOpen && canWrite) ...[
               const Divider(),
+              if (!item.settlements.any(
+                (settlement) =>
+                    settlement.status == 'draft' ||
+                    settlement.status == 'approved' ||
+                    settlement.status == 'paid',
+              ))
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    key: ValueKey('prepareSettlement-${item.caseId}'),
+                    onPressed: saving
+                        ? null
+                        : () => _prepareSettlement(context, cubit),
+                    icon: const AppIcon(AppIcons.add01, size: 17),
+                    label: Text(HrOffboardingStrings.prepareSettlement),
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.xs,
@@ -315,7 +346,10 @@ class _CaseCard extends StatelessWidget {
   }
 
   bool get _readyToFinalize =>
-      item.step('final_settlement')?.status == 'done' &&
+      item.settlements.any(
+        (settlement) =>
+            settlement.status == 'approved' || settlement.status == 'paid',
+      ) &&
       item.steps
           .where(
             (step) =>
@@ -351,6 +385,217 @@ class _CaseCard extends StatelessWidget {
     );
     if (success && context.mounted) _snack(context, HrOffboardingStrings.saved);
   }
+
+  Widget _settlementCard(
+    BuildContext context,
+    HrOffboardingCubit cubit,
+    HrEmployeeSettlement settlement,
+  ) {
+    final canReview =
+        item.isOpen &&
+        canWrite &&
+        settlement.status == 'draft' &&
+        settlement.preparedBy != item.viewerStaffId;
+    final canPayNow =
+        canPay &&
+        settlement.status == 'approved' &&
+        settlement.preparedBy != item.viewerStaffId &&
+        settlement.reviewedBy != item.viewerStaffId;
+    return Card(
+      key: ValueKey('settlement-${settlement.id}'),
+      margin: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                Text(
+                  '${HrOffboardingStrings.settlementVersion} ${settlement.version}',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                Chip(label: Text(_settlementStatus(settlement.status))),
+                Text(settlement.currencyCode),
+              ],
+            ),
+            for (final line in settlement.items)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text('${line['description'] ?? ''}'),
+                subtitle: Text(
+                  '${line['kind'] == 'credit' ? HrOffboardingStrings.credit : HrOffboardingStrings.deduction}: ${line['amount'] ?? ''} ${settlement.currencyCode}',
+                ),
+              ),
+            Text(
+              '${HrOffboardingStrings.totalCredits}: ${settlement.totalCredits} ${settlement.currencyCode}',
+            ),
+            Text(
+              '${HrOffboardingStrings.totalDeductions}: ${settlement.totalDeductions} ${settlement.currencyCode}',
+            ),
+            Text(
+              '${HrOffboardingStrings.netAmount}: ${settlement.netAmount} ${settlement.currencyCode}',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            Text(
+              '${HrOffboardingStrings.settlementPreparedBy}: ${settlement.preparedByName ?? settlement.preparedBy ?? HrOffboardingStrings.noOwner}',
+            ),
+            if (settlement.reviewedByName != null)
+              Text(
+                '${HrOffboardingStrings.settlementReviewedBy}: ${settlement.reviewedByName}',
+              ),
+            if (settlement.status == 'rejected' &&
+                settlement.reviewNote.isNotEmpty)
+              Text(settlement.reviewNote),
+            if (settlement.status == 'paid') ...[
+              Text(
+                '${HrOffboardingStrings.settlementPaidBy}: ${settlement.paidByName ?? HrOffboardingStrings.noOwner}',
+              ),
+              Text(
+                '${HrOffboardingStrings.paymentReference}: ${settlement.paymentReference}',
+              ),
+              if (settlement.paidOn != null)
+                Text(
+                  '${HrOffboardingStrings.paidOn}: ${_date(settlement.paidOn)}',
+                ),
+            ],
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                if (canReview)
+                  OutlinedButton.icon(
+                    key: ValueKey('reviewSettlement-${settlement.id}'),
+                    onPressed: saving
+                        ? null
+                        : () => _reviewSettlement(context, cubit, settlement),
+                    icon: const AppIcon(AppIcons.checkmarkCircle01, size: 17),
+                    label: Text(HrOffboardingStrings.reviewSettlement),
+                  ),
+                if (canPayNow)
+                  OutlinedButton.icon(
+                    key: ValueKey('paySettlement-${settlement.id}'),
+                    onPressed: saving
+                        ? null
+                        : () => _recordSettlementPayment(
+                            context,
+                            cubit,
+                            settlement,
+                          ),
+                    icon: const AppIcon(AppIcons.checkmarkCircle01, size: 17),
+                    label: Text(HrOffboardingStrings.recordPayment),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _prepareSettlement(
+    BuildContext context,
+    HrOffboardingCubit cubit,
+  ) async {
+    final policies = await cubit.settlementPolicies(item.caseId);
+    if (!context.mounted) return;
+    if (policies.isEmpty) {
+      _snack(context, HrOffboardingStrings.noSettlementPolicy);
+      return;
+    }
+    final draft = await showDialog<_SettlementDraft>(
+      context: context,
+      builder: (_) => _SettlementPrepareDialog(policies: policies),
+    );
+    if (draft == null || !context.mounted) return;
+    final success = await cubit.prepareSettlement(
+      caseId: item.caseId,
+      policyId: draft.policyId,
+      items: draft.items,
+      note: draft.note,
+    );
+    if (success && context.mounted) _snack(context, HrOffboardingStrings.saved);
+  }
+
+  Future<void> _reviewSettlement(
+    BuildContext context,
+    HrOffboardingCubit cubit,
+    HrEmployeeSettlement settlement,
+  ) async {
+    final approve = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(HrOffboardingStrings.reviewSettlement),
+        content: Text(HrOffboardingStrings.settlementInstruction),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(HrOffboardingStrings.cancel),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(HrOffboardingStrings.rejectSettlement),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(HrOffboardingStrings.approveSettlement),
+          ),
+        ],
+      ),
+    );
+    if (approve == null || !context.mounted) return;
+    var note = '';
+    if (!approve) {
+      final entered = await _noteDialog(
+        context,
+        HrOffboardingStrings.settlementOutcome,
+      );
+      if (entered == null || !context.mounted) return;
+      note = entered;
+    }
+    final success = await cubit.reviewSettlement(
+      settlementId: settlement.id,
+      approve: approve,
+      note: note,
+    );
+    if (success && context.mounted) _snack(context, HrOffboardingStrings.saved);
+  }
+
+  Future<void> _recordSettlementPayment(
+    BuildContext context,
+    HrOffboardingCubit cubit,
+    HrEmployeeSettlement settlement,
+  ) async {
+    final paidOn = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100, 12, 31),
+    );
+    if (paidOn == null || !context.mounted) return;
+    final reference = await _noteDialog(
+      context,
+      HrOffboardingStrings.paymentReference,
+    );
+    if (reference == null || !context.mounted) return;
+    final success = await cubit.paySettlement(
+      settlementId: settlement.id,
+      paidOn: paidOn,
+      paymentReference: reference,
+    );
+    if (success && context.mounted) _snack(context, HrOffboardingStrings.saved);
+  }
+
+  String _settlementStatus(String status) => switch (status) {
+    'draft' => HrOffboardingStrings.openSettlement,
+    'approved' => HrOffboardingStrings.approvedSettlement,
+    'rejected' => HrOffboardingStrings.rejectedSettlement,
+    'paid' => HrOffboardingStrings.paidSettlement,
+    _ => status,
+  };
 
   Future<void> _suspend(BuildContext context, HrOffboardingCubit cubit) async {
     final confirmed = await showDialog<bool>(
@@ -673,6 +918,257 @@ class _StepUpdateDialogState extends State<_StepUpdateDialog> {
   );
 }
 
+class _SettlementDraft {
+  const _SettlementDraft({
+    required this.policyId,
+    required this.items,
+    required this.note,
+  });
+  final String policyId;
+  final List<Map<String, dynamic>> items;
+  final String note;
+}
+
+class _SettlementLineEditor {
+  String kind = 'credit';
+  final description = TextEditingController();
+  final amount = TextEditingController();
+
+  void dispose() {
+    description.dispose();
+    amount.dispose();
+  }
+}
+
+class _SettlementPrepareDialog extends StatefulWidget {
+  const _SettlementPrepareDialog({required this.policies});
+  final List<HrSettlementPolicyOption> policies;
+
+  @override
+  State<_SettlementPrepareDialog> createState() =>
+      _SettlementPrepareDialogState();
+}
+
+class _SettlementPrepareDialogState extends State<_SettlementPrepareDialog> {
+  final _note = TextEditingController();
+  final _lines = <_SettlementLineEditor>[_SettlementLineEditor()];
+  late String? _policyId;
+
+  @override
+  void initState() {
+    super.initState();
+    _policyId = widget.policies.isEmpty ? null : widget.policies.first.id;
+  }
+
+  @override
+  void dispose() {
+    _note.dispose();
+    for (final line in _lines) {
+      line.dispose();
+    }
+    super.dispose();
+  }
+
+  bool get _valid =>
+      _policyId != null &&
+      _lines.isNotEmpty &&
+      _lines.every((line) {
+        final amount = double.tryParse(line.amount.text.trim());
+        return line.description.text.trim().isNotEmpty &&
+            amount != null &&
+            amount > 0 &&
+            amount <= 9999999999.99 &&
+            RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(line.amount.text.trim());
+      });
+
+  HrSettlementPolicyOption? get _policy {
+    for (final policy in widget.policies) {
+      if (policy.id == _policyId) return policy;
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(HrOffboardingStrings.prepareSettlement),
+    content: SizedBox(
+      width: AppDimensions.dialogWideWidth,
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(HrOffboardingStrings.settlementInstruction),
+            const SizedBox(height: AppSpacing.sm),
+            DropdownButtonFormField<String>(
+              initialValue: _policyId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: HrSettlementPolicyStrings.source,
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                for (final policy in widget.policies)
+                  DropdownMenuItem(
+                    value: policy.id,
+                    child: Text(
+                      '${HrOffboardingStrings.settlementVersion} ${policy.version} · ${policy.currencyCode} · ${policy.sourceReference}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _policyId = value),
+            ),
+            if (_policy != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(_policy!.ruleDescription),
+              Text(
+                '${HrSettlementPolicyStrings.source}: ${_policy!.sourceReference}',
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            for (var index = 0; index < _lines.length; index++)
+              _lineEditor(index),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const ValueKey('addSettlementItem'),
+                onPressed: _lines.length >= 100
+                    ? null
+                    : () => setState(() => _lines.add(_SettlementLineEditor())),
+                icon: const AppIcon(AppIcons.add01, size: 17),
+                label: Text(HrOffboardingStrings.addItem),
+              ),
+            ),
+            TextField(
+              key: const ValueKey('settlementPreparationNote'),
+              controller: _note,
+              maxLength: 1000,
+              decoration: InputDecoration(
+                labelText: HrOffboardingStrings.note,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(HrOffboardingStrings.cancel),
+      ),
+      FilledButton(
+        key: const ValueKey('saveSettlementDraft'),
+        onPressed: !_valid
+            ? null
+            : () => Navigator.pop(
+                context,
+                _SettlementDraft(
+                  policyId: _policyId!,
+                  items: [
+                    for (final line in _lines)
+                      <String, dynamic>{
+                        'kind': line.kind,
+                        'description': line.description.text.trim(),
+                        'amount': double.parse(line.amount.text.trim()),
+                      },
+                  ],
+                  note: _note.text.trim(),
+                ),
+              ),
+        child: Text(HrOffboardingStrings.prepareSettlement),
+      ),
+    ],
+  );
+
+  Widget _lineEditor(int index) {
+    final line = _lines[index];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 520;
+          final width = wide
+              ? (constraints.maxWidth - AppSpacing.sm) / 2
+              : constraints.maxWidth;
+          return Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              SizedBox(
+                width: width,
+                child: DropdownButtonFormField<String>(
+                  initialValue: line.kind,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: HrOffboardingStrings.lineType,
+                    border: const OutlineInputBorder(),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: 'credit',
+                      child: Text(HrOffboardingStrings.credit),
+                    ),
+                    DropdownMenuItem(
+                      value: 'deduction',
+                      child: Text(HrOffboardingStrings.deduction),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => line.kind = value);
+                  },
+                ),
+              ),
+              SizedBox(
+                width: width,
+                child: TextField(
+                  key: ValueKey('settlementDescription-$index'),
+                  controller: line.description,
+                  maxLength: 160,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: HrOffboardingStrings.description,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: width,
+                child: TextField(
+                  key: ValueKey('settlementAmount-$index'),
+                  controller: line.amount,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: HrOffboardingStrings.amount,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              if (_lines.length > 1)
+                IconButton(
+                  key: ValueKey('removeSettlementItem-$index'),
+                  tooltip: HrOffboardingStrings.removeItem,
+                  onPressed: () {
+                    final removed = _lines.removeAt(index);
+                    setState(() {});
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      removed.dispose();
+                    });
+                  },
+                  icon: const AppIcon(AppIcons.cancel01, size: 17),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _FinalizeData {
   const _FinalizeData(this.date, this.settlementNote);
   final DateTime date;
@@ -821,5 +1317,5 @@ String? _date(DateTime? value) => value == null
     : '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
 void _snack(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.of(context).showAppToast(SnackBar(content: Text(message)));
 }

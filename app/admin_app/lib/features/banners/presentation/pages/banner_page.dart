@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -71,7 +72,7 @@ class _BannerPageState extends State<BannerPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(adminErrorMessage(error))));
+          .showAppToast(SnackBar(content: Text(adminErrorMessage(error))));
     }
   }
 
@@ -84,7 +85,7 @@ class _BannerPageState extends State<BannerPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(adminErrorMessage(error))));
+          .showAppToast(SnackBar(content: Text(adminErrorMessage(error))));
     }
   }
 

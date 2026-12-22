@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/services/postgres_changes_feed.dart';
 import 'package:admin_app/features/dashboard/domain/entities/admin_dashboard_metrics.dart';
 import 'package:admin_app/features/dashboard/domain/repositories/dashboard_repository.dart';
 import 'package:admin_app/features/dashboard/presentation/manager/admin_dashboard_cubit.dart';
@@ -52,6 +53,25 @@ class _FakeDashboardRepository implements DashboardRepository {
   }
 }
 
+class _FakeDashboardLiveFeed extends PostgresChangesFeed {
+  _FakeDashboardLiveFeed()
+    : super(tables: const [], channelPrefix: 'test-dashboard');
+
+  void Function()? _onChanged;
+  bool disposed = false;
+
+  @override
+  void start(void Function() onChanged) => _onChanged = onChanged;
+
+  void publish() => _onChanged?.call();
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+    _onChanged = null;
+  }
+}
+
 void main() {
   group('dashboard cubit', () {
     test('load publishes what the database returned', () async {
@@ -62,6 +82,54 @@ void main() {
       expect(cubit.state.status, AdminDashboardStatus.ready);
       expect(cubit.state.metrics.todayRevenue, 211.71);
       expect(cubit.state.errorMessage, isNull);
+      await cubit.close();
+    });
+
+    test('a live order event reloads dashboard metrics', () async {
+      final repository = _FakeDashboardRepository();
+      final liveFeed = _FakeDashboardLiveFeed();
+      final cubit = AdminDashboardCubit(
+        repository: repository,
+        liveFeed: liveFeed,
+      );
+      await cubit.load();
+      cubit.startLiveUpdates();
+
+      final refreshed = cubit.stream.firstWhere(
+        (state) =>
+            state.status == AdminDashboardStatus.ready && repository.loads == 2,
+      );
+      liveFeed.publish();
+      await refreshed;
+
+      expect(repository.loads, 2);
+      await cubit.close();
+      expect(liveFeed.disposed, isTrue);
+    });
+
+    test('hidden dashboards defer live reload until shown again', () async {
+      final repository = _FakeDashboardRepository();
+      final liveFeed = _FakeDashboardLiveFeed();
+      final cubit = AdminDashboardCubit(
+        repository: repository,
+        liveFeed: liveFeed,
+      );
+      await cubit.load();
+      cubit.setShown(false);
+      cubit.startLiveUpdates();
+
+      liveFeed.publish();
+      await Future<void>.delayed(Duration.zero);
+      expect(repository.loads, 1);
+
+      final refreshed = cubit.stream.firstWhere(
+        (state) =>
+            state.status == AdminDashboardStatus.ready && repository.loads == 2,
+      );
+      cubit.setShown(true);
+      await refreshed;
+
+      expect(repository.loads, 2);
       await cubit.close();
     });
 

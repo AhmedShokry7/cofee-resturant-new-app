@@ -1,3 +1,5 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -323,8 +325,8 @@ class _CodeBlock extends StatelessWidget {
     if (!context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(S.notificationsSetupCopied)));
+      ..dismissAppToasts()
+      ..showAppToast(SnackBar(content: Text(S.notificationsSetupCopied)));
   }
 
   @override

@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -224,13 +225,13 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
           _deliveryTaxable = values['delivery_fee_taxable'] as bool;
         });
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.financeSaved)));
+            .showAppToast(SnackBar(content: Text(S.financeSaved)));
       }
       _load();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.financeLoadFailed)));
+            .showAppToast(SnackBar(content: Text(S.financeLoadFailed)));
       }
     }
   }
@@ -374,7 +375,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.financeInvoiceUnavailable)));
+            .showAppToast(SnackBar(content: Text(S.financeInvoiceUnavailable)));
       }
     }
   }

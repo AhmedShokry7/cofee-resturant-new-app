@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
 import 'package:new_coffee/features/orders/presentation/views/widgets/order_invoice_card.dart';
+
+import 'support/toastification_test_setup.dart';
 
 class _InvoiceRepository implements OrderInvoiceRepository {
   _InvoiceRepository(this.result);
@@ -38,22 +41,26 @@ OrderInvoice _invoice({
 Widget _app(
   OrderInvoiceRepository repository, {
   Future<bool> Function(Uri)? open,
-}) => MaterialApp(
-  home: Scaffold(
-    body: ListView(
-      children: [
-        const Text('Order receipt remains visible'),
-        OrderInvoiceCard(
-          orderId: 'order-1',
-          repository: repository,
-          openDocument: open,
-        ),
-      ],
+}) => ToastificationWrapper(
+  child: MaterialApp(
+    home: Scaffold(
+      body: ListView(
+        children: [
+          const Text('Order receipt remains visible'),
+          OrderInvoiceCard(
+            orderId: 'order-1',
+            repository: repository,
+            openDocument: open,
+          ),
+        ],
+      ),
     ),
   ),
 );
 
 void main() {
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
   testWidgets('shows a recoverable message when the document launcher throws', (
     tester,
   ) async {

@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/refresh_on_return.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -83,8 +84,8 @@ class _MyBundlesView extends StatelessWidget {
         listener: (context, state) {
           if (state.error != null) {
             ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(content: Text(state.error!)));
+              ..dismissAppToasts()
+              ..showAppToast(SnackBar(content: Text(state.error!)));
           }
         },
         builder: (context, state) {
@@ -141,6 +142,7 @@ class _MyBundlesView extends StatelessWidget {
                       child: b.imageUrl != null && b.imageUrl!.isNotEmpty
                           ? DbImage(
                               image: b.imageUrl,
+                              cacheKey: b.imageCacheKey,
                               fit: BoxFit.cover,
                               width: AppSizes.px48,
                               height: AppSizes.px48,

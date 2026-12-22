@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
@@ -11,6 +12,9 @@ import 'package:new_coffee/features/payment/data/model/saved_card_model.dart';
 import 'package:new_coffee/features/payment/data/repositories/saved_cards_repository.dart';
 import 'package:new_coffee/features/payment/presentation/manager/saved_cards/saved_cards_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/views/add_card_page.dart';
+
+import 'support/toastification_test_setup.dart';
+
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// The card form checked against the two things it is for: it asks each brand
@@ -89,15 +93,17 @@ Future<void> _pumpForm(
   await tester.pumpWidget(
     BlocProvider(
       create: (_) => SavedCardsCubit(repository: repository),
-      child: MaterialApp(
-        routes: {AddCardPage.routeName: (context) => const AddCardPage()},
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                onPressed: () =>
-                    Navigator.of(context).pushNamed(AddCardPage.routeName),
-                child: const Text('open-form'),
+      child: ToastificationWrapper(
+        child: MaterialApp(
+          routes: {AddCardPage.routeName: (context) => const AddCardPage()},
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed(AddCardPage.routeName),
+                  child: const Text('open-form'),
+                ),
               ),
             ),
           ),
@@ -130,12 +136,14 @@ Future<void> _type(
 /// button share [S.addCard], so the button is found by its type.
 Future<void> _tapSave(WidgetTester tester) async {
   await tester.tap(find.byType(CustomBtn));
-  await tester.pumpAndSettle();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 500));
 }
 
-/// Lets the snackbar expire so no timer outlives the test.
-Future<void> _expireSnackBar(WidgetTester tester) async {
-  await tester.pump(const Duration(seconds: 5));
+/// Lets the longest error toast expire so no timer outlives the test.
+Future<void> _expireToast(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 7));
 }
 
 /// The four fields of this form are told apart by the hint they were built
@@ -155,8 +163,10 @@ void main() {
     AppLocale.instance.debugSet(AppLanguage.english);
     SupabaseService.debugSetSignedIn(true);
   });
+  setUp(resetToastificationForTest);
 
   tearDown(SupabaseService.debugReset);
+  tearDown(resetToastificationForTest);
 
   testWidgets('a complete Visa saves, closes the form and says so', (
     tester,
@@ -180,7 +190,7 @@ void main() {
     expect(repository.savedYears.single, '30');
     expect(find.byType(AddCardPage), findsNothing);
     expect(find.text(S.cardAdded), findsOneWidget);
-    await _expireSnackBar(tester);
+    await _expireToast(tester);
   });
 
   testWidgets('a fifteen-digit Amex is accepted', (tester) async {
@@ -317,7 +327,7 @@ void main() {
       tester.widget<TextField>(_field(S.cardNumber)).controller!.text,
       '4242 4242 4242 4242',
     );
-    await _expireSnackBar(tester);
+    await _expireToast(tester);
   });
 
   testWidgets('an empty form saves nothing', (tester) async {

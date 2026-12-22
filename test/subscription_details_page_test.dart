@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -16,6 +17,7 @@ import 'package:new_coffee/features/payment/presentation/manager/saved_cards/sav
 import 'package:new_coffee/features/payment/presentation/views/card_payment_page.dart';
 
 import 'support/empty_saved_cards_repository.dart';
+import 'support/toastification_test_setup.dart';
 
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
@@ -220,26 +222,29 @@ Future<void> _pumpPage(
   final branch = BranchCubit(repository: _FakeBranchRepository());
   addTearDown(branch.close);
   await tester.pumpWidget(
-    MultiRepositoryProvider(
-      providers: [
-        RepositoryProvider<SubscriptionRepository>.value(value: repo),
-        RepositoryProvider<PaymentRepository>.value(value: _FakePayment()),
-      ],
-      child: BlocProvider(
-        create: (_) => SavedCardsCubit(repository: EmptySavedCardsRepository()),
-        child: MaterialApp(
-          routes: {
-            SubscriptionPlansPage.routeName: (context) =>
-                const Scaffold(body: Text('plans page')),
-          },
-          home: BlocProvider.value(
-            value: branch,
-            child: SubscriptionDetailsPage(
-              initialSubscriptionId: openSubscription
-                  ? repo.subscriptionToReturn?.id
-                  : null,
-              preorderRepository: SubscriptionPreorderRepository(
-                rpc: (name, params) async => const <dynamic>[],
+    ToastificationWrapper(
+      child: MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<SubscriptionRepository>.value(value: repo),
+          RepositoryProvider<PaymentRepository>.value(value: _FakePayment()),
+        ],
+        child: BlocProvider(
+          create: (_) =>
+              SavedCardsCubit(repository: EmptySavedCardsRepository()),
+          child: MaterialApp(
+            routes: {
+              SubscriptionPlansPage.routeName: (context) =>
+                  const Scaffold(body: Text('plans page')),
+            },
+            home: BlocProvider.value(
+              value: branch,
+              child: SubscriptionDetailsPage(
+                initialSubscriptionId: openSubscription
+                    ? repo.subscriptionToReturn?.id
+                    : null,
+                preorderRepository: SubscriptionPreorderRepository(
+                  rpc: (name, params) async => const <dynamic>[],
+                ),
               ),
             ),
           ),
@@ -256,9 +261,11 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     AppLocale.instance.debugSet(AppLanguage.english);
+    resetToastificationForTest();
   });
 
   tearDown(() => SupabaseService.debugReset());
+  tearDown(resetToastificationForTest);
 
   testWidgets('a guest is asked to sign in and no read is made', (
     tester,
@@ -411,7 +418,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text(S.showQrCode));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text(S.couldNotShowQr), findsOneWidget);
     expect(
@@ -437,7 +444,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byType(SwitchListTile));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text(S.couldNotSaveAutoRenew), findsOneWidget);
     expect(find.text('Monthly plan'), findsOneWidget);
@@ -541,8 +548,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(OutlinedButton, S.renew));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
 
     expect(find.text(S.couldNotPriceRenewal), findsOneWidget);
     expect(

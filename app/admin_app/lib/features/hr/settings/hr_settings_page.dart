@@ -1,7 +1,9 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/constants/app_dimensions.dart';
+import '../../../core/locale/app_locale.dart';
 import '../../../core/locale/app_strings.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../shared/widgets/admin_directory_panel.dart';
@@ -11,6 +13,8 @@ import '../../../shared/widgets/admin_page_header.dart';
 import '../../../shared/widgets/admin_state_view.dart';
 import '../../../shared/widgets/app_icon.dart';
 import 'hr_settings_cubit.dart';
+import 'hr_leave_policy_strings.dart';
+import 'hr_settlement_policy_strings.dart';
 import 'hr_settings_repository.dart';
 
 class HrSettingsPage extends StatefulWidget {
@@ -36,16 +40,32 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
   final _unpaid = TextEditingController();
   final _prorationSource = TextEditingController();
   final _prorationNote = TextEditingController();
+  final _leaveAnnual = TextEditingController();
+  final _leaveCarryover = TextEditingController();
+  final _leaveSource = TextEditingController();
+  final _leaveNote = TextEditingController();
+  final _settlementCurrency = TextEditingController();
+  final _settlementRule = TextEditingController();
+  final _settlementSource = TextEditingController();
   bool _cashierDeductions = false;
   bool _seeded = false;
   DateTime _prorationStart = _nextMonth();
   DateTime? _prorationEnd;
   String _prorationMethod = 'calendar_days';
+  String? _leavePolicyTypeId;
+  DateTime _leaveEffectiveFrom = _currentYearStart();
+  DateTime? _leaveEffectiveTo;
+  String? _leaveAccrualMethod;
+  String? _leaveDayCountBasis;
+  DateTime _settlementEffectiveFrom = _currentYearStart();
+  DateTime? _settlementEffectiveTo;
 
   static DateTime _nextMonth() {
     final now = DateTime.now();
     return DateTime(now.year, now.month + 1);
   }
+
+  static DateTime _currentYearStart() => DateTime(DateTime.now().year);
 
   @override
   void initState() {
@@ -67,6 +87,13 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
     _unpaid.dispose();
     _prorationSource.dispose();
     _prorationNote.dispose();
+    _leaveAnnual.dispose();
+    _leaveCarryover.dispose();
+    _leaveSource.dispose();
+    _leaveNote.dispose();
+    _settlementCurrency.dispose();
+    _settlementRule.dispose();
+    _settlementSource.dispose();
     super.dispose();
   }
 
@@ -204,6 +231,10 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
                               ),
                               const SizedBox(height: AppSpacing.md),
                               _prorationPolicyPanel(state),
+                              const SizedBox(height: AppSpacing.md),
+                              _leavePolicyPanel(state),
+                              const SizedBox(height: AppSpacing.md),
+                              _settlementPolicyPanel(state),
                               const SizedBox(height: AppSpacing.xxl),
                             ],
                           ),
@@ -439,6 +470,724 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
     );
   }
 
+  Widget _leavePolicyPanel(HrSettingsState state) {
+    final types = state.leavePolicyTypes;
+    final selectedId =
+        types.any((type) => type['id']?.toString() == _leavePolicyTypeId)
+        ? _leavePolicyTypeId
+        : types.isEmpty
+        ? null
+        : types.first['id']?.toString();
+    final currentYear = DateTime.now().year;
+    final yearStart = DateTime(currentYear);
+    final yearEnd = DateTime(currentYear, 12, 31);
+
+    return AdminDirectoryPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _section(HrLeavePolicyStrings.title),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: Text(
+              HrLeavePolicyStrings.help,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+          if (types.isEmpty)
+            Text(state.leavePolicyError ?? HrLeavePolicyStrings.historyEmpty)
+          else ...[
+            DropdownButtonFormField<String>(
+              initialValue: selectedId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: HrLeavePolicyStrings.leaveType,
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                for (final type in types)
+                  DropdownMenuItem(
+                    value: type['id']?.toString(),
+                    child: Text(_leaveTypeName(type)),
+                  ),
+              ],
+              onChanged: state.policySaving
+                  ? null
+                  : (value) => setState(() => _leavePolicyTypeId = value),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: state.policySaving ? null : _chooseLeaveStart,
+                  icon: const AppIcon(AppIcons.calendar03, size: 17),
+                  label: Text(
+                    '${HrLeavePolicyStrings.effectiveFrom}: ${_monthLabel(_leaveEffectiveFrom)}',
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: state.policySaving ? null : _chooseLeaveEnd,
+                  icon: const AppIcon(AppIcons.calendar03, size: 17),
+                  label: Text(
+                    _leaveEffectiveTo == null
+                        ? HrLeavePolicyStrings.noEndDate
+                        : '${HrLeavePolicyStrings.effectiveTo}: ${_monthLabel(_leaveEffectiveTo!)}',
+                  ),
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey('hrLeavePolicyClearEndDate'),
+                  onPressed: state.policySaving || _leaveEffectiveTo == null
+                      ? null
+                      : () => setState(() => _leaveEffectiveTo = null),
+                  icon: const AppIcon(AppIcons.cancelCircle, size: 17),
+                  label: Text(S.hrPolicyClearEndDate),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 620;
+                final width = wide
+                    ? (constraints.maxWidth - AppSpacing.sm) / 2
+                    : constraints.maxWidth;
+                return Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    SizedBox(
+                      width: width,
+                      child: TextField(
+                        key: const ValueKey('hrLeaveAnnualEntitlement'),
+                        controller: _leaveAnnual,
+                        enabled: !state.policySaving,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: HrLeavePolicyStrings.annualEntitlement,
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: width,
+                      child: TextField(
+                        key: const ValueKey('hrLeaveCarryoverCap'),
+                        controller: _leaveCarryover,
+                        enabled: !state.policySaving,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: HrLeavePolicyStrings.carryoverCap,
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: width,
+                      child: DropdownButtonFormField<String>(
+                        key: const ValueKey('hrLeaveAccrualMethod'),
+                        initialValue: _leaveAccrualMethod,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: HrLeavePolicyStrings.accrualMethod,
+                          border: const OutlineInputBorder(),
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'annual_upfront',
+                            child: Text(HrLeavePolicyStrings.annualUpfront),
+                          ),
+                          DropdownMenuItem(
+                            value: 'service_day_prorated',
+                            child: Text(
+                              HrLeavePolicyStrings.serviceDayProrated,
+                            ),
+                          ),
+                          DropdownMenuItem(
+                            value: 'manual',
+                            child: Text(HrLeavePolicyStrings.manual),
+                          ),
+                        ],
+                        onChanged: state.policySaving
+                            ? null
+                            : (value) =>
+                                  setState(() => _leaveAccrualMethod = value),
+                      ),
+                    ),
+                    SizedBox(
+                      width: width,
+                      child: DropdownButtonFormField<String>(
+                        key: const ValueKey('hrLeaveDayCountBasis'),
+                        initialValue: _leaveDayCountBasis,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: HrLeavePolicyStrings.dayCountBasis,
+                          border: const OutlineInputBorder(),
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'calendar_days',
+                            child: Text(HrLeavePolicyStrings.calendarDays),
+                          ),
+                          DropdownMenuItem(
+                            value: 'published_workdays',
+                            child: Text(HrLeavePolicyStrings.publishedWorkdays),
+                          ),
+                        ],
+                        onChanged: state.policySaving
+                            ? null
+                            : (value) =>
+                                  setState(() => _leaveDayCountBasis = value),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              key: const ValueKey('hrLeavePolicySource'),
+              controller: _leaveSource,
+              enabled: !state.policySaving,
+              maxLength: 500,
+              decoration: InputDecoration(
+                labelText: HrLeavePolicyStrings.sourceReference,
+                helperText: HrLeavePolicyStrings.sourceHelp,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              controller: _leaveNote,
+              enabled: !state.policySaving,
+              maxLength: 1000,
+              minLines: 2,
+              maxLines: 4,
+              decoration: InputDecoration(
+                labelText: HrLeavePolicyStrings.note,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            if (state.leavePolicyError != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              AdminInlineError(message: state.leavePolicyError!),
+            ],
+            if (state.leaveAccrualResult case final result?)
+              if (result['leave_type_id']?.toString() == selectedId)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: Text(
+                    HrLeavePolicyStrings.accrualResult(
+                      int.tryParse(result['applied_count']?.toString() ?? '') ??
+                          0,
+                      int.tryParse(
+                            result['skipped_existing_balance_count']
+                                    ?.toString() ??
+                                '',
+                          ) ??
+                          0,
+                    ),
+                  ),
+                ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.icon(
+                key: const ValueKey('hrLeavePolicySaveDraft'),
+                onPressed: state.policySaving
+                    ? null
+                    : () => _saveLeavePolicyDraft(selectedId),
+                icon: state.policySaving
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const AppIcon(AppIcons.note01, size: 17),
+                label: Text(HrLeavePolicyStrings.saveDraft),
+              ),
+            ),
+            const Divider(height: AppSpacing.xxl),
+            _section(HrLeavePolicyStrings.history),
+            if (state.leavePolicies.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                child: Text(HrLeavePolicyStrings.historyEmpty),
+              )
+            else
+              ...state.leavePolicies.map((policy) {
+                final canApprove =
+                    policy.status == 'draft' &&
+                    policy.preparedBy != state.leavePolicyRequestedBy &&
+                    state.leavePolicyRequestedBy != null;
+                final coversCurrentYear =
+                    !policy.effectiveFrom.isAfter(yearStart) &&
+                    (policy.effectiveTo == null ||
+                        !policy.effectiveTo!.isBefore(yearEnd));
+                return Card(
+                  key: ValueKey('hrLeavePolicy-${policy.id}'),
+                  margin: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.xs,
+                          children: [
+                            Text(
+                              '${_typeNameForPolicy(policy)} · ${S.hrPolicyVersion} ${policy.version}',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            Chip(
+                              label: Text(
+                                policy.status == 'approved'
+                                    ? HrLeavePolicyStrings.approved
+                                    : HrLeavePolicyStrings.draft,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          '${HrLeavePolicyStrings.effectiveFrom}: ${_monthLabel(policy.effectiveFrom)} · ${HrLeavePolicyStrings.effectiveTo}: ${policy.effectiveTo == null ? HrLeavePolicyStrings.noEndDate : _monthLabel(policy.effectiveTo!)}',
+                        ),
+                        Text(
+                          '${HrLeavePolicyStrings.annualEntitlement}: ${policy.annualEntitlementDays} · ${HrLeavePolicyStrings.carryoverCap}: ${policy.carryoverCapDays}',
+                        ),
+                        Text(
+                          '${HrLeavePolicyStrings.accrualMethod}: ${_leaveAccrualLabel(policy.accrualMethod)} · '
+                          '${HrLeavePolicyStrings.dayCountBasis}: ${_leaveBasisLabel(policy.dayCountBasis)}',
+                        ),
+                        Text(
+                          '${HrLeavePolicyStrings.sourceReference}: ${policy.sourceReference}',
+                        ),
+                        Text(
+                          '${HrLeavePolicyStrings.preparedBy}: ${policy.preparedByName ?? policy.preparedBy ?? S.auditUnknownActor}',
+                        ),
+                        if (policy.approvedBy != null)
+                          Text(
+                            '${HrLeavePolicyStrings.approvedBy}: ${policy.approvedByName ?? policy.approvedBy}',
+                          ),
+                        if (policy.status == 'draft' && !canApprove)
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.xs),
+                            child: Text(
+                              HrLeavePolicyStrings.makerCannotApprove,
+                            ),
+                          ),
+                        Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.sm,
+                          children: [
+                            if (canApprove)
+                              OutlinedButton.icon(
+                                key: ValueKey(
+                                  'approveLeavePolicy-${policy.id}',
+                                ),
+                                onPressed: state.policySaving
+                                    ? null
+                                    : () => _approveLeavePolicy(policy),
+                                icon: const AppIcon(
+                                  AppIcons.checkmarkCircle01,
+                                  size: 17,
+                                ),
+                                label: Text(HrLeavePolicyStrings.approve),
+                              ),
+                            if (policy.status == 'approved' &&
+                                coversCurrentYear &&
+                                policy.accrualMethod != 'manual' &&
+                                policy.leaveTypeId == selectedId &&
+                                types.any(
+                                  (type) =>
+                                      type['id']?.toString() == selectedId &&
+                                      type['tracks_balance'] == true,
+                                ))
+                              OutlinedButton.icon(
+                                key: ValueKey('applyLeavePolicy-${policy.id}'),
+                                onPressed: state.policySaving
+                                    ? null
+                                    : () => _applyLeaveAccrual(policy),
+                                icon: const AppIcon(
+                                  AppIcons.checkmarkCircle01,
+                                  size: 17,
+                                ),
+                                label: Text(
+                                  '${HrLeavePolicyStrings.applyCurrentYear} ($currentYear)',
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _settlementPolicyPanel(HrSettingsState state) => AdminDirectoryPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _section(HrSettlementPolicyStrings.title),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          child: Text(HrSettlementPolicyStrings.help),
+        ),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            OutlinedButton.icon(
+              key: const ValueKey('hrSettlementPolicyEffectiveFrom'),
+              onPressed: state.policySaving ? null : _chooseSettlementStart,
+              icon: const AppIcon(AppIcons.calendar03, size: 17),
+              label: Text(
+                '${S.hrPolicyEffectiveFrom}: ${_monthLabel(_settlementEffectiveFrom)}',
+              ),
+            ),
+            OutlinedButton.icon(
+              key: const ValueKey('hrSettlementPolicyEffectiveTo'),
+              onPressed: state.policySaving ? null : _chooseSettlementEnd,
+              icon: const AppIcon(AppIcons.calendar03, size: 17),
+              label: Text(
+                _settlementEffectiveTo == null
+                    ? S.hrPolicyNoEndDate
+                    : '${S.hrPolicyEffectiveTo}: ${_monthLabel(_settlementEffectiveTo!)}',
+              ),
+            ),
+            OutlinedButton.icon(
+              key: const ValueKey('hrSettlementPolicyClearEndDate'),
+              onPressed: state.policySaving || _settlementEffectiveTo == null
+                  ? null
+                  : () => setState(() => _settlementEffectiveTo = null),
+              icon: const AppIcon(AppIcons.cancelCircle, size: 17),
+              label: Text(S.hrPolicyClearEndDate),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        TextField(
+          key: const ValueKey('hrSettlementPolicyCurrency'),
+          controller: _settlementCurrency,
+          enabled: !state.policySaving,
+          maxLength: 3,
+          textCapitalization: TextCapitalization.characters,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: HrSettlementPolicyStrings.currency,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        TextField(
+          key: const ValueKey('hrSettlementPolicyRule'),
+          controller: _settlementRule,
+          enabled: !state.policySaving,
+          minLines: 2,
+          maxLines: 5,
+          maxLength: 4000,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: HrSettlementPolicyStrings.rule,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        TextField(
+          key: const ValueKey('hrSettlementPolicySource'),
+          controller: _settlementSource,
+          enabled: !state.policySaving,
+          maxLength: 500,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: HrSettlementPolicyStrings.source,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        if (state.settlementPolicyError != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          AdminInlineError(message: state.settlementPolicyError!),
+        ],
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilledButton.icon(
+            key: const ValueKey('hrSettlementPolicySaveDraft'),
+            onPressed:
+                state.policySaving ||
+                    _settlementCurrency.text.trim().length != 3 ||
+                    _settlementRule.text.trim().isEmpty ||
+                    _settlementSource.text.trim().isEmpty
+                ? null
+                : _saveSettlementPolicyDraft,
+            icon: state.policySaving
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const AppIcon(AppIcons.note01, size: 17),
+            label: Text(HrSettlementPolicyStrings.saveDraft),
+          ),
+        ),
+        const Divider(height: AppSpacing.xxl),
+        _section(S.hrPolicyHistory),
+        if (state.settlementPolicies.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Text(
+              state.settlementPolicyError == null
+                  ? HrSettlementPolicyStrings.noVersions
+                  : S.hrPolicyHistoryUnavailable,
+            ),
+          )
+        else
+          ...state.settlementPolicies.map(
+            (policy) => _settlementPolicyRow(policy, state),
+          ),
+      ],
+    ),
+  );
+
+  Widget _settlementPolicyRow(
+    HrSettlementPolicyVersion policy,
+    HrSettingsState state,
+  ) {
+    final canApprove =
+        policy.status == 'draft' &&
+        policy.preparedBy != state.settlementPolicyRequestedBy &&
+        state.settlementPolicyRequestedBy != null;
+    return Card(
+      key: ValueKey('hrSettlementPolicy-${policy.id}'),
+      margin: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                Text('${S.hrPolicyVersion} ${policy.version}'),
+                Chip(
+                  label: Text(
+                    policy.status == 'approved'
+                        ? HrSettlementPolicyStrings.approved
+                        : HrSettlementPolicyStrings.draft,
+                  ),
+                ),
+                Text(policy.currencyCode),
+              ],
+            ),
+            Text(
+              '${S.hrPolicyEffectiveFrom}: ${_monthLabel(policy.effectiveFrom)} · '
+              '${S.hrPolicyEffectiveTo}: ${policy.effectiveTo == null ? S.hrPolicyNoEndDate : _monthLabel(policy.effectiveTo!)}',
+            ),
+            Text(
+              '${HrSettlementPolicyStrings.rule}: ${policy.ruleDescription}',
+            ),
+            Text(
+              '${HrSettlementPolicyStrings.source}: ${policy.sourceReference}',
+            ),
+            Text(
+              '${S.hrPolicyPreparedBy}: ${policy.preparedByName ?? policy.preparedBy ?? S.auditUnknownActor}',
+            ),
+            if (policy.approvedBy != null)
+              Text(
+                '${S.hrPolicyApprovedBy}: ${policy.approvedByName ?? policy.approvedBy}',
+              ),
+            if (canApprove)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  key: ValueKey('approveSettlementPolicy-${policy.id}'),
+                  onPressed: state.policySaving
+                      ? null
+                      : () => _approveSettlementPolicy(policy),
+                  icon: const AppIcon(AppIcons.checkmarkCircle01, size: 17),
+                  label: Text(HrSettlementPolicyStrings.approve),
+                ),
+              )
+            else if (policy.status == 'draft')
+              Text(HrSettlementPolicyStrings.makerCannotApprove),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _chooseSettlementStart() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _settlementEffectiveFrom,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100, 12, 31),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _settlementEffectiveFrom = picked;
+        if (_settlementEffectiveTo != null &&
+            _settlementEffectiveTo!.isBefore(picked)) {
+          _settlementEffectiveTo = null;
+        }
+      });
+    }
+  }
+
+  Future<void> _chooseSettlementEnd() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _settlementEffectiveTo ?? _settlementEffectiveFrom,
+      firstDate: _settlementEffectiveFrom,
+      lastDate: DateTime(2100, 12, 31),
+    );
+    if (picked != null && mounted) {
+      setState(() => _settlementEffectiveTo = picked);
+    }
+  }
+
+  Future<void> _saveSettlementPolicyDraft() async {
+    final saved = await _cubit.saveSettlementPolicyDraft(
+      effectiveFrom: _settlementEffectiveFrom,
+      effectiveTo: _settlementEffectiveTo,
+      currencyCode: _settlementCurrency.text.trim().toUpperCase(),
+      ruleDescription: _settlementRule.text,
+      sourceReference: _settlementSource.text,
+    );
+    if (saved && mounted) {
+      _settlementCurrency.clear();
+      _settlementRule.clear();
+      _settlementSource.clear();
+      setState(() {});
+      ScaffoldMessenger.of(context).showAppToast(
+        SnackBar(content: Text(HrSettlementPolicyStrings.draftSaved)),
+      );
+    }
+  }
+
+  Future<void> _approveSettlementPolicy(
+    HrSettlementPolicyVersion policy,
+  ) async {
+    await _cubit.approveSettlementPolicy(policy.id);
+  }
+
+  String _leaveTypeName(Map<String, dynamic> type) =>
+      AppLocale.instance.isArabic
+      ? '${type['name_ar'] ?? type['code'] ?? ''}'
+      : '${type['name_en'] ?? type['code'] ?? ''}';
+
+  String _typeNameForPolicy(HrLeavePolicyVersion policy) =>
+      AppLocale.instance.isArabic
+      ? policy.leaveTypeNameAr
+      : policy.leaveTypeNameEn;
+
+  String _leaveAccrualLabel(String method) => switch (method) {
+    'annual_upfront' => HrLeavePolicyStrings.annualUpfront,
+    'service_day_prorated' => HrLeavePolicyStrings.serviceDayProrated,
+    'manual' => HrLeavePolicyStrings.manual,
+    _ => method,
+  };
+
+  String _leaveBasisLabel(String basis) => switch (basis) {
+    'calendar_days' => HrLeavePolicyStrings.calendarDays,
+    'published_workdays' => HrLeavePolicyStrings.publishedWorkdays,
+    _ => basis,
+  };
+
+  Future<void> _chooseLeaveStart() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _leaveEffectiveFrom,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100, 12, 31),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _leaveEffectiveFrom = picked;
+        if (_leaveEffectiveTo != null &&
+            _leaveEffectiveTo!.isBefore(_leaveEffectiveFrom)) {
+          _leaveEffectiveTo = null;
+        }
+      });
+    }
+  }
+
+  Future<void> _chooseLeaveEnd() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _leaveEffectiveTo ?? _leaveEffectiveFrom,
+      firstDate: _leaveEffectiveFrom,
+      lastDate: DateTime(2100, 12, 31),
+    );
+    if (picked != null && mounted) setState(() => _leaveEffectiveTo = picked);
+  }
+
+  Future<void> _saveLeavePolicyDraft(String? leaveTypeId) async {
+    final annual = double.tryParse(_leaveAnnual.text.trim());
+    final carryover = double.tryParse(_leaveCarryover.text.trim());
+    if (leaveTypeId == null ||
+        annual == null ||
+        carryover == null ||
+        _leaveAccrualMethod == null ||
+        _leaveDayCountBasis == null ||
+        _leaveSource.text.trim().isEmpty) {
+      return;
+    }
+    final saved = await _cubit.saveLeavePolicyDraft(
+      leaveTypeId: leaveTypeId,
+      effectiveFrom: _leaveEffectiveFrom,
+      effectiveTo: _leaveEffectiveTo,
+      annualEntitlementDays: annual,
+      accrualMethod: _leaveAccrualMethod!,
+      carryoverCapDays: carryover,
+      dayCountBasis: _leaveDayCountBasis!,
+      sourceReference: _leaveSource.text,
+      note: _leaveNote.text,
+    );
+    if (saved && mounted) {
+      _leaveSource.clear();
+      _leaveNote.clear();
+      ScaffoldMessenger.of(context).showAppToast(
+        SnackBar(content: Text(HrLeavePolicyStrings.policyDraftSaved)),
+      );
+    }
+  }
+
+  Future<void> _approveLeavePolicy(HrLeavePolicyVersion policy) async {
+    await _cubit.approveLeavePolicy(policy.id);
+  }
+
+  Future<void> _applyLeaveAccrual(HrLeavePolicyVersion policy) async {
+    final year = DateTime.now().year;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(HrLeavePolicyStrings.applyCurrentYear),
+        content: Text(HrLeavePolicyStrings.applyHelp),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(S.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('confirmLeaveAccrual'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(HrLeavePolicyStrings.applyCurrentYear),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _cubit.applyLeaveAccrual(leaveTypeId: policy.leaveTypeId, year: year);
+  }
+
   Future<void> _chooseProrationStart() async {
     final now = DateTime.now();
     final firstMonth = DateTime(now.year, now.month + 1);
@@ -477,7 +1226,7 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
   Future<void> _saveProrationDraft() async {
     if (_prorationSource.text.trim().isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.hrPolicySourceRequired)));
+          .showAppToast(SnackBar(content: Text(S.hrPolicySourceRequired)));
       return;
     }
     final saved = await _cubit.saveProrationDraft(
@@ -491,7 +1240,7 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
       _prorationSource.clear();
       _prorationNote.clear();
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.hrPolicyDraftSaved)));
+          .showAppToast(SnackBar(content: Text(S.hrPolicyDraftSaved)));
     }
   }
 
@@ -499,7 +1248,7 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
     final approved = await _cubit.approveProrationPolicy(policy.id);
     if (approved && mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.hrPolicyApproved)));
+          .showAppToast(SnackBar(content: Text(S.hrPolicyApproved)));
     }
   }
 
@@ -575,7 +1324,7 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
     final cap = _nullableNumber(_cap.text);
     if (_cashierDeductions && (cap ?? 0) <= 0) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.hrAmountInvalid)));
+          .showAppToast(SnackBar(content: Text(S.hrAmountInvalid)));
       return;
     }
     final saved = await _cubit.save(
@@ -590,7 +1339,7 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
     );
     if (saved && mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.hrSettingsSaved)));
+          .showAppToast(SnackBar(content: Text(S.hrSettingsSaved)));
     }
   }
 

@@ -93,19 +93,19 @@ begin
   v := public.admin_hr_finance_exceptions();
 
   if (select count(*) from jsonb_array_elements(v -> 'deferred_adjustments')
-       where value ->> 'id' = current_setting('test.adj_past')::text) <> 1 then
+       where value ->> 'id' = current_setting('test.adj_past')::text) IS DISTINCT FROM 1 then
     raise exception 'FAIL 1: the deferred adjustment is missing from the report';
   end if;
   if (select count(*) from jsonb_array_elements(v -> 'upcoming_adjustments')
-       where value ->> 'id' = current_setting('test.adj_future')::text) <> 1 then
+       where value ->> 'id' = current_setting('test.adj_future')::text) IS DISTINCT FROM 1 then
     raise exception 'FAIL 2: the upcoming adjustment is missing from the report';
   end if;
   if (select count(*) from jsonb_array_elements(v -> 'outstanding_advances')
        where value ->> 'id' = current_setting('test.adv')::text
-         and (value ->> 'outstanding')::numeric = 1200) <> 1 then
+         and (value ->> 'outstanding')::numeric = 1200) IS DISTINCT FROM 1 then
     raise exception 'FAIL 3: the outstanding advance is missing or wrong';
   end if;
-  if jsonb_array_length(v -> 'terminated_open') <> 0 then
+  if jsonb_array_length(v -> 'terminated_open') IS DISTINCT FROM 0 then
     raise exception 'FAIL 4: no terminated employee exists in the fixture';
   end if;
   perform set_config('test.deferred_seen', '1', true);
@@ -125,7 +125,7 @@ begin
     raise exception 'FAIL 5: a cashier read the finance exceptions report';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%missing permission: hr.finance.adjust%' then raise; end if;
   end;
 end $$;
@@ -140,7 +140,7 @@ begin
     raise exception 'FAIL 6: a customer read the finance exceptions report';
   exception
     when others then
-      if sqlstate <> '42501' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' then raise; end if;
       if sqlerrm not like '%not authenticated%' then raise; end if;
   end;
 end $$;

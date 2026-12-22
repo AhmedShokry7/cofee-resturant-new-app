@@ -5,10 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/payment/data/repositories/moyasar_recovery_repository.dart';
 import 'package:new_coffee/features/payment/presentation/views/widgets/moyasar_recovery_banner.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'support/toastification_test_setup.dart';
 
 class _RecoveryFixture extends MoyasarRecoveryRepository {
   _RecoveryFixture(this.url)
@@ -36,6 +39,9 @@ class _RecoveryFixture extends MoyasarRecoveryRepository {
 }
 
 void main() {
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
+
   testWidgets('failed challenge launch preserves the recovery action', (
     tester,
   ) async {
@@ -58,11 +64,13 @@ void main() {
     });
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: MoyasarRecoveryBanner(
-            repository: _RecoveryFixture(
-              'https://api.moyasar.com/v1/transactions/fixture',
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(
+            body: MoyasarRecoveryBanner(
+              repository: _RecoveryFixture(
+                'https://api.moyasar.com/v1/transactions/fixture',
+              ),
             ),
           ),
         ),
@@ -70,7 +78,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text(S.paymentContinueAuthentication));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(launches, 1);
     expect(find.text(S.paymentRetryLater), findsOneWidget);
@@ -83,13 +91,15 @@ void main() {
   ) async {
     final captureKey = GlobalKey();
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: RepaintBoundary(
-            key: captureKey,
-            child: MoyasarRecoveryBanner(
-              repository: _RecoveryFixture(
-                'https://api.moyasar.com/v1/transactions/fixture',
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(
+            body: RepaintBoundary(
+              key: captureKey,
+              child: MoyasarRecoveryBanner(
+                repository: _RecoveryFixture(
+                  'https://api.moyasar.com/v1/transactions/fixture',
+                ),
               ),
             ),
           ),
@@ -110,12 +120,14 @@ void main() {
     }
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: MoyasarRecoveryBanner(
-            key: const ValueKey('untrusted'),
-            repository: _RecoveryFixture(
-              'https://attacker.example/transaction',
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(
+            body: MoyasarRecoveryBanner(
+              key: const ValueKey('untrusted'),
+              repository: _RecoveryFixture(
+                'https://attacker.example/transaction',
+              ),
             ),
           ),
         ),

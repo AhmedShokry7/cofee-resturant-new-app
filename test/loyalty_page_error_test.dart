@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:toastification/toastification.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -20,6 +21,8 @@ import 'package:new_coffee/features/loyalty/data/repositories/loyalty_repository
 import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty_cubit.dart';
 import 'package:new_coffee/features/loyalty/presentation/views/loyalty_page.dart';
 import 'package:new_coffee/features/main/presentation/views/main_page.dart';
+
+import 'support/toastification_test_setup.dart';
 
 class _LoyaltyRepositoryDouble implements LoyaltyRepository {
   _LoyaltyRepositoryDouble({
@@ -60,7 +63,11 @@ final _reward = RewardModel(
 );
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    resetToastificationForTest();
+  });
+  tearDown(resetToastificationForTest);
 
   Future<void> pumpPage(
     WidgetTester tester,
@@ -73,20 +80,22 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      MaterialApp(
-        locale: locale,
-        supportedLocales: const [Locale('ar'), Locale('en')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-          flutter_localizations.GlobalWidgetsLocalizations.delegate,
-        ],
-        home: BlocProvider.value(value: cubit, child: LoyaltyPage()),
-        onGenerateRoute: (settings) => settings.name == MainPage.routeName
-            ? MaterialPageRoute<void>(
-                builder: (_) => Text('destination:${settings.arguments}'),
-              )
-            : null,
+      ToastificationWrapper(
+        child: MaterialApp(
+          locale: locale,
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            flutter_localizations.GlobalWidgetsLocalizations.delegate,
+          ],
+          home: BlocProvider.value(value: cubit, child: LoyaltyPage()),
+          onGenerateRoute: (settings) => settings.name == MainPage.routeName
+              ? MaterialPageRoute<void>(
+                  builder: (_) => Text('destination:${settings.arguments}'),
+                )
+              : null,
+        ),
       ),
     );
     await tester.pump();
@@ -153,8 +162,7 @@ void main() {
 
     repository.walletError = true;
     await cubit.load();
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
 
     expect(
       find.text('Free bundle'),

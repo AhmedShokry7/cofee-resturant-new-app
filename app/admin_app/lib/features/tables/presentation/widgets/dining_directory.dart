@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -136,8 +137,8 @@ class _DiningDirectoryState extends State<DiningDirectory> {
 
   void _showUnsavedLayoutNotice() {
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+      ..dismissAppToasts()
+      ..showAppToast(
         SnackBar(
           content: Text(
             AppLocale.instance.isArabic

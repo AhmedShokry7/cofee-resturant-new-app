@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -53,13 +54,13 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
         ? selectedCard
         : null;
     if (selectedMethod == null) {
-      messenger.showSnackBar(SnackBar(content: Text(S.noPaymentMethods)));
+      messenger.showAppToast(SnackBar(content: Text(S.noPaymentMethods)));
       return;
     }
     if (checkout.state.demoModeAuthorized) {
       final code = selectedMethod.code;
       if (code != 'demo_cash' && code != 'demo_sandbox') {
-        messenger.showSnackBar(SnackBar(content: Text(S.noPaymentMethods)));
+        messenger.showAppToast(SnackBar(content: Text(S.noPaymentMethods)));
         return;
       }
       final result = await checkout.completeDemoCheckout(
@@ -68,7 +69,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
       );
       if (!context.mounted) return;
       if (result == null) {
-        messenger.showSnackBar(
+        messenger.showAppToast(
           SnackBar(
             content: Text(checkout.state.orderErrorCopy ?? S.orderFailed),
           ),
@@ -89,11 +90,11 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
     }
     final unavailableReason = selectedMethod.unavailableReason;
     if (unavailableReason != null) {
-      messenger.showSnackBar(SnackBar(content: Text(unavailableReason)));
+      messenger.showAppToast(SnackBar(content: Text(unavailableReason)));
       return;
     }
     if (!selectedMethod.isOnline && selectedMethod.code != 'cash') {
-      messenger.showSnackBar(SnackBar(content: Text(S.noPaymentMethods)));
+      messenger.showAppToast(SnackBar(content: Text(S.noPaymentMethods)));
       return;
     }
     // An online card method cannot be treated like cash when the app was
@@ -103,7 +104,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
     if (selectedMethod.isOnline &&
         selectedMethod.isCardMethod &&
         !MoyasarCheckoutConfig.isConfigured) {
-      messenger.showSnackBar(
+      messenger.showAppToast(
         SnackBar(content: Text(S.onlinePaymentsBuildDisabled)),
       );
       return;
@@ -116,7 +117,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
           'apple_pay',
           'samsung_pay',
         }.contains(selectedMethod.code)) {
-      messenger.showSnackBar(SnackBar(content: Text(S.noPaymentMethods)));
+      messenger.showAppToast(SnackBar(content: Text(S.noPaymentMethods)));
       return;
     }
 
@@ -129,7 +130,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
       try {
         checkoutDraft = await checkout.createMoyasarCheckoutDraft(items);
       } catch (_) {
-        messenger.showSnackBar(SnackBar(content: Text(S.paymentRetryLater)));
+        messenger.showAppToast(SnackBar(content: Text(S.paymentRetryLater)));
         return;
       }
       if (!context.mounted) return;
@@ -147,14 +148,14 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
                     attempt.checkoutKey != checkoutKey),
           );
           if (conflicting) {
-            messenger.showSnackBar(
+            messenger.showAppToast(
               SnackBar(content: Text(S.paymentRecoveryPending)),
             );
             return;
           }
         } catch (_) {
           if (!context.mounted) return;
-          messenger.showSnackBar(
+          messenger.showAppToast(
             SnackBar(content: Text(S.paymentRecoveryUnavailable)),
           );
           return;
@@ -171,7 +172,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
         await chargeCubit.chargeSavedCard();
         if (!context.mounted) return;
         if (chargeCubit.state.status != CardPaymentStatus.chargeCreated) {
-          messenger.showSnackBar(
+          messenger.showAppToast(
             SnackBar(
               content: Text(
                 chargeCubit.state.errorMessageCopy ?? S.paymentRetryLater,
@@ -207,7 +208,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
       );
       if (!context.mounted) return;
       if (paid != true) {
-        messenger.showSnackBar(
+        messenger.showAppToast(
           SnackBar(
             content: Text(
               chargeCubit.state.errorMessageCopy ?? S.paymentNotCompleted,
@@ -218,7 +219,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
       }
       final verifiedOrder = chargeCubit.state.finalizedOrder;
       if (verifiedOrder == null) {
-        messenger.showSnackBar(
+        messenger.showAppToast(
           SnackBar(content: Text(S.paymentVerificationFailed)),
         );
         return;
@@ -226,7 +227,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
       try {
         checkout.acceptVerifiedMoyasarOrder(order: verifiedOrder, items: items);
       } catch (_) {
-        messenger.showSnackBar(
+        messenger.showAppToast(
           SnackBar(content: Text(S.paymentVerificationFailed)),
         );
         return;
@@ -237,13 +238,13 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
       if (!context.mounted) return;
       if (!placed) {
         final message = checkout.state.orderErrorCopy ?? S.orderFailed;
-        messenger.showSnackBar(SnackBar(content: Text(message)));
+        messenger.showAppToast(SnackBar(content: Text(message)));
         return;
       }
       order = checkout.state.lastOrder;
       final warning = checkout.state.orderWarningCopy;
       if (warning != null && warning.isNotEmpty) {
-        messenger.showSnackBar(SnackBar(content: Text(warning)));
+        messenger.showAppToast(SnackBar(content: Text(warning)));
       }
     }
 
@@ -280,6 +281,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
           previous.deliveryBlocked != current.deliveryBlocked,
       builder: (context, state) => PrimaryBottomBar(
         text: S.confirmPayment,
+        loadingText: S.confirmingOrder,
         isLoading: _confirming || state.isPlacingOrder,
         enabled:
             !_confirming &&

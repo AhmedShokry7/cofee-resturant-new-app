@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -290,7 +291,7 @@ class _HrScheduleTemplatesDialogState
 
   void _showError() {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(S.hrScheduleTemplateSaveFailed)));
+        .showAppToast(SnackBar(content: Text(S.hrScheduleTemplateSaveFailed)));
   }
 
   String _weekdaySummary(List<int> weekdays) {

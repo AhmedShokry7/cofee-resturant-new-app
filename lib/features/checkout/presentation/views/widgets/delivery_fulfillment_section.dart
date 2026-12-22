@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -84,7 +85,7 @@ class DeliveryFulfillmentSection extends StatelessWidget {
                   canChooseManually: state.deliveryZones.length > 1,
                   onChooseManually: () =>
                       _chooseZoneManually(context, cubit, state.deliveryZones),
-                )
+                ),
             ],
           ],
         );
@@ -101,8 +102,8 @@ class DeliveryFulfillmentSection extends StatelessWidget {
     final message = cubit.state.orderErrorCopy;
     if (message != null) {
       messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+        ..dismissAppToasts()
+        ..showAppToast(SnackBar(content: Text(message)));
     }
   }
 
@@ -218,4 +219,3 @@ class _FulfillmentOption extends StatelessWidget {
     );
   }
 }
-

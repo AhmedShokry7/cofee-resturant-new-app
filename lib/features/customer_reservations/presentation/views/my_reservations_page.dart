@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/refresh_on_return.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -324,8 +325,8 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
         listener: (context, state) {
           if (state.error != null) {
             ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(content: Text(state.error!)));
+              ..dismissAppToasts()
+              ..showAppToast(SnackBar(content: Text(state.error!)));
           }
         },
         builder: (context, state) {

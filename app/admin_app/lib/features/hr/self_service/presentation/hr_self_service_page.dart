@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -259,8 +260,8 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
 
   void _showActionResult(bool completed, String success, String error) {
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(completed ? success : error)));
+      ..dismissAppToasts()
+      ..showAppToast(SnackBar(content: Text(completed ? success : error)));
   }
 
   Future<void> _confirmClockOut() async {
@@ -293,8 +294,8 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
     final completed = await action();
     if (!mounted || !completed) return;
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(success)));
+      ..dismissAppToasts()
+      ..showAppToast(SnackBar(content: Text(success)));
   }
 }
 

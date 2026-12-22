@@ -73,8 +73,42 @@ abstract final class HrPayrollCsv {
 
   static String _text(Object? value) => value == null ? '' : '$value';
 
-  static String _money(Object? value) =>
-      value is num ? value.toDouble().toStringAsFixed(2) : '0.00';
+  static String _money(Object? value) {
+    final raw = value?.toString().trim() ?? '';
+    final match = RegExp(r'^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$')
+        .firstMatch(raw);
+    if (match == null) return '0.00';
+
+    final negative = match.group(1) == '-';
+    final whole = match.group(2)!;
+    final fraction = match.group(3) ?? '';
+    final exponent = int.tryParse(match.group(4) ?? '0');
+    if (exponent == null || exponent.abs() > 24) return '0.00';
+
+    final digits = '$whole$fraction';
+    final decimalPosition = whole.length + exponent;
+    final expandedWhole = decimalPosition <= 0
+        ? '0'
+        : decimalPosition >= digits.length
+        ? '$digits${List.filled(decimalPosition - digits.length, '0').join()}'
+        : digits.substring(0, decimalPosition);
+    final expandedFraction = decimalPosition <= 0
+        ? '${List.filled(-decimalPosition, '0').join()}$digits'
+        : decimalPosition >= digits.length
+        ? ''
+        : digits.substring(decimalPosition);
+
+    final centsDigits = expandedFraction.padRight(3, '0');
+    var cents =
+        BigInt.parse(expandedWhole) * BigInt.from(100) +
+        BigInt.parse(centsDigits.substring(0, 2));
+    if (centsDigits.codeUnitAt(2) >= 53) cents += BigInt.one;
+
+    final wholeCents = (cents ~/ BigInt.from(100)).toString();
+    final fractionCents = (cents % BigInt.from(100)).toString().padLeft(2, '0');
+    final sign = negative && cents != BigInt.zero ? '-' : '';
+    return '$sign$wholeCents.$fractionCents';
+  }
 
   static String _cell(String value) {
     final numeric = RegExp(r'^-?[0-9]+(?:\.[0-9]+)?$').hasMatch(value);

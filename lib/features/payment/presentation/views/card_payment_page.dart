@@ -1,3 +1,5 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
+
 import 'dart:async';
 
 import 'package:moyasar/moyasar.dart';
@@ -285,7 +287,7 @@ class _CardPaymentPageState extends State<CardPaymentPage>
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        .showAppToast(SnackBar(content: Text(message)));
   }
 
   /// Leaves the payment screen.

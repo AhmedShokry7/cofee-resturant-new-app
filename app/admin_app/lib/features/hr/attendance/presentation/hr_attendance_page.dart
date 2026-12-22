@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -39,11 +40,13 @@ class HrAttendancePage extends StatefulWidget {
     required this.searchController,
     required this.canReview,
     this.cubit,
+    this.initialBranchId,
   });
 
   final AdminSearchController searchController;
   final bool canReview;
   final HrAttendanceCubit? cubit;
+  final String? initialBranchId;
 
   @override
   State<HrAttendancePage> createState() => _HrAttendancePageState();
@@ -60,7 +63,12 @@ class _HrAttendancePageState extends State<HrAttendancePage> {
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? HrAttendanceCubit(canReview: widget.canReview);
     _search = widget.searchController.query.trim().toLowerCase();
-    if (_ownsCubit) _cubit.load();
+    if (_ownsCubit) {
+      _cubit.load(
+        branchId: widget.initialBranchId,
+        clearBranch: widget.initialBranchId == null,
+      );
+    }
     widget.searchController.bind(_onSearch);
   }
 
@@ -188,8 +196,8 @@ class _HrAttendancePageState extends State<HrAttendancePage> {
     );
     if (created != true || !mounted) return;
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(S.hrAttendanceEntryRequested)));
+      ..dismissAppToasts()
+      ..showAppToast(SnackBar(content: Text(S.hrAttendanceEntryRequested)));
   }
 
   String _branchName(Map<String, dynamic> branch) {
@@ -1093,8 +1101,8 @@ class _CorrectionCard extends StatelessWidget {
     );
     if (!reviewed || !context.mounted) return;
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(S.hrCorrectionReviewed)));
+      ..dismissAppToasts()
+      ..showAppToast(SnackBar(content: Text(S.hrCorrectionReviewed)));
   }
 }
 

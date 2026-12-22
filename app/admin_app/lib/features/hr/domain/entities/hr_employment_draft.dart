@@ -7,6 +7,7 @@ class HrEmploymentDraft {
     this.employmentStatus = 'active',
     this.hiredOn,
     this.terminatedOn,
+    this.effectiveOn,
     this.phone = '',
     this.emergencyContactName = '',
     this.emergencyContactPhone = '',
@@ -20,6 +21,7 @@ class HrEmploymentDraft {
   final String employmentStatus;
   final DateTime? hiredOn;
   final DateTime? terminatedOn;
+  final DateTime? effectiveOn;
   final String phone;
   final String emergencyContactName;
   final String emergencyContactPhone;
@@ -37,6 +39,7 @@ class HrEmploymentDraft {
       employmentStatus: '${json?['employment_status'] ?? 'active'}',
       hiredOn: date(json?['hired_on']),
       terminatedOn: date(json?['terminated_on']),
+      effectiveOn: date(json?['effective_on']),
       phone: '${json?['phone'] ?? ''}',
       emergencyContactName: '${json?['emergency_contact_name'] ?? ''}',
       emergencyContactPhone: '${json?['emergency_contact_phone'] ?? ''}',
@@ -53,6 +56,7 @@ class HrEmploymentDraft {
     'p_employment_status': employmentStatus,
     'p_hired_on': _dateOnly(hiredOn),
     'p_terminated_on': _dateOnly(terminatedOn),
+    'p_effective_on': _dateOnly(effectiveOn ?? DateTime.now()),
     'p_phone': phone,
     'p_emergency_contact_name': emergencyContactName,
     'p_emergency_contact_phone': emergencyContactPhone,

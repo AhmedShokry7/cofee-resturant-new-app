@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:new_coffee/core/constant/app_images.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -14,6 +15,8 @@ import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
 import 'package:new_coffee/features/orders/presentation/manager/order_cancellation/order_cancellation_cubit.dart';
 import 'package:new_coffee/features/orders/presentation/views/track_order_page.dart';
+
+import 'support/toastification_test_setup.dart';
 
 /// The only write an order screen offers the customer: cancelling it.
 ///
@@ -96,18 +99,19 @@ Future<void> _pumpApp(
   addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
-    RepositoryProvider<OrdersRepository>.value(
-      value: repository,
-      child: MaterialApp(
-        onGenerateRoute: AppRouteGenerator.onGenerateRoute,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                onPressed: () =>
-                    Navigator.of(context)
-                        .pushNamed(TrackOrderPage.routeName, arguments: order),
-                child: const Text('open'),
+    ToastificationWrapper(
+      child: RepositoryProvider<OrdersRepository>.value(
+        value: repository,
+        child: MaterialApp(
+          onGenerateRoute: AppRouteGenerator.onGenerateRoute,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => Navigator.of(context)
+                      .pushNamed(TrackOrderPage.routeName, arguments: order),
+                  child: const Text('open'),
+                ),
               ),
             ),
           ),
@@ -119,6 +123,8 @@ Future<void> _pumpApp(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
 
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
 

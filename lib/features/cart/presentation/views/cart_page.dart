@@ -1,5 +1,4 @@
-import 'dart:async';
-
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -28,7 +27,7 @@ import 'package:new_coffee/shared/utils/optional_provider.dart';
 class CartPage extends StatelessWidget {
   const CartPage({super.key});
 
-  /// Minus on the last piece removes the line, with an Undo snackbar
+  /// Minus on the last piece removes the line, with an Undo toast
   /// instead of a blocking warning (fast to use, forgiving on mistakes).
   void _decrementOrRemove(BuildContext context, CartItem item) {
     final cart = context.read<CartCubit>();
@@ -37,7 +36,7 @@ class CartPage extends StatelessWidget {
       return;
     }
     cart.decrementLine(item.lineId);
-    final snackBarController = ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showAppToast(
       SnackBar(
         content: Text(S.removedFromCart(item.product.name)),
         duration: MotionTokens.messageHold,
@@ -79,10 +78,6 @@ class CartPage extends StatelessWidget {
         ),
       ),
     );
-    // Snackbars with actions may remain visible indefinitely when accessibility
-    // navigation is enabled; close this undo snackbar on the same length the
-    // snackbar was given, so the two never disagree about when it is over.
-    Timer(MotionTokens.messageHold, snackBarController.close);
   }
 
   @override
@@ -97,7 +92,7 @@ class CartPage extends StatelessWidget {
               current.error != null && current.error != previous.error,
           listener: (context, state) {
             ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(state.errorCopy!)));
+                .showAppToast(SnackBar(content: Text(state.errorCopy!)));
           },
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -198,7 +193,7 @@ class CartPage extends StatelessWidget {
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.couldNotLoadBundles)));
+          .showAppToast(SnackBar(content: Text(S.couldNotLoadBundles)));
     }
   }
 }

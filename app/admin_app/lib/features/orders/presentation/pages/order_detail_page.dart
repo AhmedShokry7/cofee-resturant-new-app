@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -78,7 +79,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
 
   void _showMessage(String message) =>
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+          .showAppToast(SnackBar(content: Text(message)));
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +133,8 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                             _controller,
                             order.refundMethod!,
                           ),
-                          onPartialRefund: () => partialRefundOrder(context, _controller),
+                          onPartialRefund: () =>
+                              partialRefundOrder(context, _controller),
                           onRemoveItem: (itemId) =>
                               removeOrderLine(context, _controller, itemId),
                           onAddProduct: () =>

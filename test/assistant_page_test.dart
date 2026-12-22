@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
@@ -30,6 +31,7 @@ import 'package:new_coffee/features/orders/data/model/order_status.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
 
 import 'support/mock_product_repository.dart';
+import 'support/toastification_test_setup.dart';
 
 const _chatsKey = 'assistant_conversations_v2_guest';
 
@@ -70,18 +72,20 @@ String _storedChat({
 
 Future<void> _pumpPage(WidgetTester tester) async {
   await tester.pumpWidget(
-    MaterialApp(
-      home: MultiBlocProvider(
-        providers: [
-          BlocProvider(
-            create: (_) => BranchCubit(repository: _FakeBranchRepository()),
-          ),
-          RepositoryProvider<CatalogRepository>(
-            create: (_) => const MockProductRepository(),
-          ),
-          RepositoryProvider<OrdersRepository>(create: (_) => _NoOrders()),
-        ],
-        child: const AssistantPage(),
+    ToastificationWrapper(
+      child: MaterialApp(
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider(
+              create: (_) => BranchCubit(repository: _FakeBranchRepository()),
+            ),
+            RepositoryProvider<CatalogRepository>(
+              create: (_) => const MockProductRepository(),
+            ),
+            RepositoryProvider<OrdersRepository>(create: (_) => _NoOrders()),
+          ],
+          child: const AssistantPage(),
+        ),
       ),
     ),
   );
@@ -98,6 +102,8 @@ void main() {
   setUp(() {
     AppLocale.instance.debugSet(AppLanguage.arabic);
   });
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
 
   group('the assistant page', () {
     testWidgets(
@@ -197,7 +203,9 @@ void main() {
       await _openDrawer(tester);
 
       await tester.tap(find.byTooltip(S.assistantChatDelete));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 500));
 
       // A delete from inside the list closes the list, which is what makes the
       // message it leaves behind readable and its undo reachable.
@@ -251,22 +259,24 @@ void main() {
         addTearDown(cart.close);
 
         await tester.pumpWidget(
-          MaterialApp(
-            home: MultiBlocProvider(
-              providers: [
-                BlocProvider(
-                  create: (_) =>
-                      BranchCubit(repository: _FakeBranchRepository()),
-                ),
-                BlocProvider<CartCubit>.value(value: cart),
-                RepositoryProvider<CatalogRepository>(
-                  create: (_) => const MockProductRepository(),
-                ),
-                RepositoryProvider<OrdersRepository>(
-                  create: (_) => _NoOrders(),
-                ),
-              ],
-              child: const AssistantPage(),
+          ToastificationWrapper(
+            child: MaterialApp(
+              home: MultiBlocProvider(
+                providers: [
+                  BlocProvider(
+                    create: (_) =>
+                        BranchCubit(repository: _FakeBranchRepository()),
+                  ),
+                  BlocProvider<CartCubit>.value(value: cart),
+                  RepositoryProvider<CatalogRepository>(
+                    create: (_) => const MockProductRepository(),
+                  ),
+                  RepositoryProvider<OrdersRepository>(
+                    create: (_) => _NoOrders(),
+                  ),
+                ],
+                child: const AssistantPage(),
+              ),
             ),
           ),
         );

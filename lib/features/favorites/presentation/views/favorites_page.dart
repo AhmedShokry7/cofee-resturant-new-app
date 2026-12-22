@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -26,7 +27,7 @@ class FavoritesPage extends StatelessWidget {
             // as a snackbar would print the same words twice.
             if (state.favoriteProducts.isEmpty) return;
             ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(state.errorCopy!)));
+                .showAppToast(SnackBar(content: Text(state.errorCopy!)));
           },
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

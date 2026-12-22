@@ -58,4 +58,28 @@ void main() {
     expect(csv, contains('"فترة الرواتب","2026-01"'));
     expect(csv, contains('"اسم الموظف","الرقم الوظيفي"'));
   });
+
+  test(
+    'rounds decimal text and numeric payloads without binary float drift',
+    () {
+      final csv = utf8.decode(
+        HrPayrollCsv.encode(
+          year: 2026,
+          month: 2,
+          arabic: false,
+          statements: const [
+            {
+              'staff_name': 'Rounding fixture',
+              'basic_salary': 1.005,
+              'allowances_total': '2.675',
+              'additions_total': -1.005,
+              'currency_code': 'SAR',
+            },
+          ],
+        ),
+      );
+
+      expect(csv, contains('"1.01","2.68","-1.01"'));
+    },
+  );
 }

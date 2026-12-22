@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -18,6 +19,7 @@ import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 
 import 'support/empty_saved_cards_repository.dart';
+import 'support/toastification_test_setup.dart';
 
 /// The plan page is where a customer decides to pay, so every line it prints
 /// has to be a sentence they can read and the one button it offers has to
@@ -115,14 +117,17 @@ Future<void> _pumpPage(
   SubscriptionPlan plan,
 ) async {
   await tester.pumpWidget(
-    MultiRepositoryProvider(
-      providers: [
-        RepositoryProvider<SubscriptionRepository>.value(value: repo),
-        RepositoryProvider<PaymentRepository>(create: (_) => _FakePayment()),
-      ],
-      child: BlocProvider(
-        create: (_) => SavedCardsCubit(repository: EmptySavedCardsRepository()),
-        child: MaterialApp(home: SubscriptionPlanDetailsPage(plan: plan)),
+    ToastificationWrapper(
+      child: MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<SubscriptionRepository>.value(value: repo),
+          RepositoryProvider<PaymentRepository>(create: (_) => _FakePayment()),
+        ],
+        child: BlocProvider(
+          create: (_) =>
+              SavedCardsCubit(repository: EmptySavedCardsRepository()),
+          child: MaterialApp(home: SubscriptionPlanDetailsPage(plan: plan)),
+        ),
       ),
     ),
   );
@@ -131,7 +136,11 @@ Future<void> _pumpPage(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
+  setUp(() {
+    AppLocale.instance.debugSet(AppLanguage.english);
+    resetToastificationForTest();
+  });
+  tearDown(resetToastificationForTest);
 
   testWidgets('the plan is printed as sentences, not as column values', (
     tester,
@@ -280,8 +289,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text(S.couldNotStartSubscription), findsOneWidget);
     expect(find.byType(CardPaymentPage), findsNothing);

@@ -66,6 +66,8 @@ class HrOffboardingCase {
     this.finalizedAt,
     this.cancelledNote = '',
     this.createdAt,
+    this.settlements = const [],
+    this.viewerStaffId,
   });
 
   final String caseId;
@@ -81,6 +83,8 @@ class HrOffboardingCase {
   final String cancelledNote;
   final DateTime? createdAt;
   final List<HrOffboardingStep> steps;
+  final List<HrEmployeeSettlement> settlements;
+  final String? viewerStaffId;
 
   bool get isOpen => status == 'open';
   bool get isClosed => status == 'closed';
@@ -115,6 +119,109 @@ class HrOffboardingCase {
                   )
                   .toList(growable: false)
             : const [],
+        settlements: json['settlements'] is List
+            ? (json['settlements'] as List)
+                  .whereType<Map>()
+                  .map(
+                    (row) => HrEmployeeSettlement.fromJson(
+                      Map<String, dynamic>.from(row),
+                    ),
+                  )
+                  .toList(growable: false)
+            : const [],
+        viewerStaffId: _optional(json['viewer_staff_id']),
+      );
+}
+
+class HrSettlementPolicyOption {
+  const HrSettlementPolicyOption({
+    required this.id,
+    required this.version,
+    required this.currencyCode,
+    required this.ruleDescription,
+    required this.sourceReference,
+  });
+
+  final String id;
+  final int version;
+  final String currencyCode;
+  final String ruleDescription;
+  final String sourceReference;
+
+  factory HrSettlementPolicyOption.fromJson(Map<String, dynamic> json) =>
+      HrSettlementPolicyOption(
+        id: '${json['id'] ?? ''}',
+        version: int.tryParse('${json['version'] ?? ''}') ?? 0,
+        currencyCode: '${json['currency_code'] ?? ''}',
+        ruleDescription: '${json['rule_description'] ?? ''}',
+        sourceReference: '${json['source_reference'] ?? ''}',
+      );
+}
+
+class HrEmployeeSettlement {
+  const HrEmployeeSettlement({
+    required this.id,
+    required this.version,
+    required this.currencyCode,
+    required this.items,
+    required this.totalCredits,
+    required this.totalDeductions,
+    required this.netAmount,
+    required this.note,
+    required this.status,
+    required this.preparedBy,
+    required this.preparedByName,
+    required this.reviewedBy,
+    required this.reviewedByName,
+    required this.reviewNote,
+    required this.paidByName,
+    required this.paidOn,
+    required this.paymentReference,
+  });
+
+  final String id;
+  final int version;
+  final String currencyCode;
+  final List<Map<String, dynamic>> items;
+  final double totalCredits;
+  final double totalDeductions;
+  final double netAmount;
+  final String note;
+  final String status;
+  final String? preparedBy;
+  final String? preparedByName;
+  final String? reviewedBy;
+  final String? reviewedByName;
+  final String reviewNote;
+  final String? paidByName;
+  final DateTime? paidOn;
+  final String paymentReference;
+
+  factory HrEmployeeSettlement.fromJson(Map<String, dynamic> json) =>
+      HrEmployeeSettlement(
+        id: '${json['id'] ?? ''}',
+        version: int.tryParse('${json['version'] ?? ''}') ?? 0,
+        currencyCode: '${json['currency_code'] ?? ''}',
+        items: json['items'] is List
+            ? (json['items'] as List)
+                  .whereType<Map>()
+                  .map((item) => Map<String, dynamic>.from(item))
+                  .toList(growable: false)
+            : const [],
+        totalCredits: double.tryParse('${json['total_credits'] ?? ''}') ?? 0,
+        totalDeductions:
+            double.tryParse('${json['total_deductions'] ?? ''}') ?? 0,
+        netAmount: double.tryParse('${json['net_amount'] ?? ''}') ?? 0,
+        note: '${json['note'] ?? ''}',
+        status: '${json['status'] ?? ''}',
+        preparedBy: _optional(json['prepared_by']),
+        preparedByName: _optional(json['prepared_by_name']),
+        reviewedBy: _optional(json['reviewed_by']),
+        reviewedByName: _optional(json['reviewed_by_name']),
+        reviewNote: '${json['review_note'] ?? ''}',
+        paidByName: _optional(json['paid_by_name']),
+        paidOn: _date(json['paid_on']),
+        paymentReference: '${json['payment_reference'] ?? ''}',
       );
 }
 

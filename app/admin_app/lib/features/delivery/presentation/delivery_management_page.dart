@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -1882,7 +1883,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
   };
   void _snack(String message) =>
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+          .showAppToast(SnackBar(content: Text(message)));
 }
 
 class _Metrics extends StatelessWidget {

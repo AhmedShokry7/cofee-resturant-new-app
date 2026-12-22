@@ -1,3 +1,5 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
+
 import 'dart:typed_data';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -340,8 +342,8 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
 
   void _showImageMessage(String message) {
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..dismissAppToasts()
+      ..showAppToast(SnackBar(content: Text(message)));
   }
 
   Widget _bundleImagePreview() {
@@ -484,7 +486,7 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
       final products = await SupabaseProductRepository().getByIds([productId]);
       if (!mounted) return;
       if (products.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showAppToast(
           SnackBar(
             content: DesignText(
               S.productUnavailable,
@@ -499,7 +501,7 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
           .pushNamed(ProductDetailsPage.routeName, arguments: products.first);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: DesignText(
             S.couldNotLoadProduct,
@@ -513,7 +515,7 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
 
   Future<void> _submit() async {
     if (_items.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: DesignText(
             S.addAtLeastOneBundleProduct,
@@ -553,7 +555,7 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
         );
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: DesignText(
             S.bundleSaved,
@@ -565,7 +567,7 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
       Navigator.of(context).pop(true);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: DesignText(
             S.couldNotSaveBundle,

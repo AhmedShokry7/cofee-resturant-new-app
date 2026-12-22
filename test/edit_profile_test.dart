@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/config/app_config.dart';
@@ -19,6 +20,8 @@ import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart'
 import 'package:new_coffee/features/auth/presentation/views/otp_page.dart';
 import 'package:new_coffee/features/profile/presentation/manager/account_details/account_details_cubit.dart';
 import 'package:new_coffee/features/profile/presentation/views/edit_profile_page.dart';
+
+import 'support/toastification_test_setup.dart';
 
 /// The account the tests hand back, in the shape the server stores it.
 const AuthUser _ahmed = AuthUser(
@@ -144,22 +147,24 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder target) async {
 Widget _harness(AuthRepository repository) {
   return RepositoryProvider<AuthRepository>.value(
     value: repository,
-    child: MaterialApp(
-      routes: {
-        EditProfilePage.routeName: (_) => const EditProfilePage(),
-        OtpPage.routeName: (context) => Scaffold(
-          body: TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('verify test phone'),
+    child: ToastificationWrapper(
+      child: MaterialApp(
+        routes: {
+          EditProfilePage.routeName: (_) => const EditProfilePage(),
+          OtpPage.routeName: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('verify test phone'),
+            ),
           ),
-        ),
-      },
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: TextButton(
-            onPressed: () =>
-                Navigator.of(context).pushNamed(EditProfilePage.routeName),
-            child: const Text('open'),
+        },
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () =>
+                  Navigator.of(context).pushNamed(EditProfilePage.routeName),
+              child: const Text('open'),
+            ),
           ),
         ),
       ),
@@ -177,6 +182,8 @@ Finder _editor(int index) => find
     .first;
 
 void main() {
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
   setUp(() => SupabaseService.debugSetSignedIn(true));
   tearDown(() => SupabaseService.debugSetSignedIn(false));
 
@@ -237,7 +244,13 @@ void main() {
       expect(saved, isFalse);
       if (!AppConfig.phoneOtpEnabled) {
         expect(cubit.state.errorCopy, S.profilePhoneChangeUnavailable);
-        expect(repository.updateCalls, isZero);
+        // The name remains independently saveable when phone verification is
+        // disabled. The unverified number must stay unchanged.
+        expect(repository.updateCalls, 1);
+        expect(repository.savedFullName, 'Ahmed Shokry');
+        expect(repository.savedPhone, isNull);
+        expect(repository.user?.phone, _ahmed.phone);
+        expect(cubit.state.phone, _ahmed.phone);
         expect(repository.requestedPhone, isNull);
         return;
       }

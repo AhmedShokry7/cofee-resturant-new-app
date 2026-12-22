@@ -34,8 +34,46 @@ abstract final class HrOffboardingStrings {
   static String get finalSettlement =>
       _ar ? 'التسوية النهائية' : 'Final settlement';
   static String get settlementInstruction => _ar
-      ? 'أدخل نتيجة المراجعة البشرية المعتمدة ومراجعها. لا يحسب النظام مكافأة نهاية الخدمة هنا.'
-      : 'Record the human-reviewed settlement and its reference. No end-of-service formula is calculated here.';
+      ? 'أدخل بنود التسوية يدويًا وفق سياسة شركة معتمدة المصدر. لا يحسب النظام أي معادلة نظامية.'
+      : 'Enter settlement items manually from an approved company policy source. No statutory formula is calculated.';
+  static String get prepareSettlement =>
+      _ar ? 'إعداد كشف التسوية' : 'Prepare settlement statement';
+  static String get noSettlementPolicy => _ar
+      ? 'لا توجد سياسة تسوية معتمدة سارية لهذا التاريخ.'
+      : 'No approved settlement policy covers this date.';
+  static String get settlementVersion =>
+      _ar ? 'إصدار التسوية' : 'Settlement version';
+  static String get credit => _ar ? 'مستحق' : 'Credit';
+  static String get deduction => _ar ? 'خصم' : 'Deduction';
+  static String get description => _ar ? 'وصف البند' : 'Item description';
+  static String get amount => _ar ? 'المبلغ' : 'Amount';
+  static String get lineType => _ar ? 'نوع البند' : 'Item type';
+  static String get addItem => _ar ? 'إضافة بند' : 'Add item';
+  static String get removeItem => _ar ? 'حذف البند' : 'Remove item';
+  static String get totalCredits => _ar ? 'إجمالي المستحقات' : 'Total credits';
+  static String get totalDeductions =>
+      _ar ? 'إجمالي الخصومات' : 'Total deductions';
+  static String get netAmount => _ar ? 'الصافي' : 'Net amount';
+  static String get reviewSettlement =>
+      _ar ? 'مراجعة الكشف' : 'Review statement';
+  static String get approveSettlement =>
+      _ar ? 'اعتماد التسوية' : 'Approve settlement';
+  static String get rejectSettlement => _ar ? 'رفض الكشف' : 'Reject statement';
+  static String get settlementOutcome =>
+      _ar ? 'ملاحظة المراجعة' : 'Review note';
+  static String get recordPayment =>
+      _ar ? 'تسجيل دليل الدفع' : 'Record payment evidence';
+  static String get paymentReference =>
+      _ar ? 'مرجع الدفع' : 'Payment reference';
+  static String get paidOn => _ar ? 'تاريخ الدفع' : 'Paid on';
+  static String get openSettlement => _ar ? 'مسودة' : 'Draft';
+  static String get approvedSettlement => _ar ? 'معتمد' : 'Approved';
+  static String get rejectedSettlement => _ar ? 'مرفوض' : 'Rejected';
+  static String get paidSettlement => _ar ? 'مدفوع' : 'Paid';
+  static String get settlementPreparedBy => _ar ? 'أعد الكشف' : 'Prepared by';
+  static String get settlementReviewedBy => _ar ? 'راجعه' : 'Reviewed by';
+  static String get settlementPaidBy =>
+      _ar ? 'سجل الدفع' : 'Payment recorded by';
   static String get finalize =>
       _ar ? 'اعتماد انتهاء الخدمة' : 'Finalize termination';
   static String get terminatedOn =>

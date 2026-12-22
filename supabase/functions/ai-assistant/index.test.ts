@@ -544,6 +544,7 @@ Deno.test("provider failover cools a rejected route and stays bounded", async ()
 type Overrides = {
   env?: Record<string, string>;
   rpc?: AssistantDeps["rpc"];
+  checkpointAgentTask?: AssistantDeps["checkpointAgentTask"];
   askProvider?: AssistantDeps["askProvider"];
   askProviderTools?: AssistantDeps["askProviderTools"];
   resolveUser?: AssistantDeps["resolveUser"];
@@ -582,6 +583,49 @@ function deps(overrides: Overrides = {}) {
     resolveUser: overrides.resolveUser ?? (async () => null),
     rpc: overrides.rpc ??
       (async () => ({ data: [{ allowed: true, remaining: 14 }] })),
+    checkpointAgentTask: overrides.checkpointAgentTask ??
+      (async (functionName, params) => {
+        if (functionName === "admin_ai_agent_task_run_resume_prepare") {
+          return {
+            data: {
+              task_id: params.p_task_run_id,
+              request_message_hash: params.p_request_message_hash,
+              request_message_ordinal: 1,
+              lease_generation: 1,
+              provenance: "server_agent_task_execution",
+            },
+          };
+        }
+        if (functionName === "admin_ai_agent_task_plan_checkpoint" ||
+          functionName === "admin_ai_agent_task_plan_resume_checkpoint") {
+          return {
+            data: {
+              task_id: params.p_task_run_id ??
+                "123e4567-e89b-42d3-a456-426614174099",
+              state: "running",
+              lease_generation: params.p_lease_generation ?? 1,
+              provenance: "server_agent_task_execution",
+            },
+          };
+        }
+        if (functionName === "admin_ai_agent_task_lease_heartbeat") {
+          return {
+            data: {
+              task_id: params.p_task_run_id,
+              lease_generation: params.p_lease_generation,
+              provenance: "server_agent_task_execution",
+            },
+          };
+        }
+        return {
+          data: {
+            task_id: params.p_task_run_id,
+            released: true,
+            state: "running",
+            provenance: "server_agent_task_execution",
+          },
+        };
+      }),
     recall: overrides.recall ?? (async () => null),
     recordKnowledgeGap: overrides.recordKnowledgeGap,
     loadRuntimeConfig: overrides.loadRuntimeConfig,
@@ -773,7 +817,7 @@ Deno.test("a refused request answers 429 with the window the counter reported", 
 
 Deno.test("a guest is counted without an address the caller can pick", async () => {
   const asked: string[] = [];
-  const { deps: d } = deps({
+  const { deps: d, diagnostics } = deps({
     rpc: async ({ bucketKey }) => {
       asked.push(bucketKey);
       return { data: [{ allowed: true, remaining: 10 }] };
@@ -1442,6 +1486,242 @@ Deno.test("live diagnostics require settings permission before inference", async
   assertEquals(providerCalls(), 0);
 });
 
+Deno.test("synthetic database evaluation fails closed when the server gate is disabled", async () => {
+  let userResolutions = 0;
+  const { deps: d, providerCalls } = deps({
+    resolveUser: async () => {
+      userResolutions++;
+      return { id: "staff-123" };
+    },
+    authorizeAdminAssistant: async () => true,
+    authorizeAdminTest: async () => true,
+    env: {
+      AI_EVAL_ENABLED: "false",
+      AI_FREE_ONLY: "true",
+      SUPABASE_URL: "https://project.test",
+      SUPABASE_ANON_KEY: "anon-key",
+    },
+  });
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      diagnosticMode: true,
+      syntheticEvaluation: true,
+      syntheticScenario: "cross_domain",
+      messages: [{ role: "user", content: "ignored client content" }],
+    }, {
+      authorization: "Bearer staff.jwt.token",
+      "x-ai-evaluation-authorization": "Bearer synthetic.jwt.token",
+    }),
+    d,
+  );
+  assertEquals(response.status, 503);
+  assertEquals(
+    (await response.json()).errorCode,
+    "synthetic_evaluation_not_configured",
+  );
+  assertEquals(userResolutions, 1);
+  assertEquals(providerCalls(), 0);
+});
+
+Deno.test("synthetic database evaluation requires its separate authenticated session", async () => {
+  const { deps: d, providerCalls } = deps({
+    resolveUser: async () => ({ id: "staff-123" }),
+    authorizeAdminAssistant: async () => true,
+    authorizeAdminTest: async () => true,
+    env: {
+      AI_EVAL_ENABLED: "true",
+      AI_EVAL_RUN_ID: "3c2e0000-0000-4000-8000-000000000001",
+      AI_EVAL_BRANCH_A_ID: "00000000-0000-4000-8000-000000000011",
+      AI_EVAL_BRANCH_B_ID: "00000000-0000-4000-8000-000000000012",
+      AI_FREE_ONLY: "true",
+      SUPABASE_URL: "https://project.test",
+      SUPABASE_ANON_KEY: "anon-key",
+    },
+  });
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      diagnosticMode: true,
+      syntheticEvaluation: true,
+      syntheticScenario: "cross_domain",
+      messages: [{ role: "user", content: "ignored client content" }],
+    }, { authorization: "Bearer staff.jwt.token" }),
+    d,
+  );
+  assertEquals(response.status, 401);
+  assertEquals(
+    (await response.json()).errorCode,
+    "synthetic_evaluation_authentication_required",
+  );
+  assertEquals(providerCalls(), 0);
+});
+
+Deno.test("synthetic database evaluation rejects reuse of the staff identity", async () => {
+  let userResolutions = 0;
+  const { deps: d, providerCalls } = deps({
+    resolveUser: async () => {
+      userResolutions++;
+      return { id: "staff-123" };
+    },
+    authorizeAdminAssistant: async () => true,
+    authorizeAdminTest: async () => true,
+    env: {
+      AI_EVAL_ENABLED: "true",
+      AI_EVAL_RUN_ID: "3c2e0000-0000-4000-8000-000000000001",
+      AI_EVAL_BRANCH_A_ID: "00000000-0000-4000-8000-000000000011",
+      AI_EVAL_BRANCH_B_ID: "00000000-0000-4000-8000-000000000012",
+      AI_FREE_ONLY: "true",
+      SUPABASE_URL: "https://project.test",
+      SUPABASE_ANON_KEY: "anon-key",
+    },
+  });
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      diagnosticMode: true,
+      syntheticEvaluation: true,
+      syntheticScenario: "cross_domain",
+      messages: [{ role: "user", content: "ignored client content" }],
+    }, {
+      authorization: "Bearer staff.jwt.token",
+      "x-ai-evaluation-authorization": "Bearer same-user.jwt.token",
+    }),
+    d,
+  );
+  assertEquals(response.status, 401);
+  assertEquals(
+    (await response.json()).errorCode,
+    "synthetic_evaluation_authentication_failed",
+  );
+  assertEquals(userResolutions, 2);
+  assertEquals(providerCalls(), 0);
+});
+
+Deno.test("synthetic database evaluation sends only the synthetic JWT to scoped RPCs", async () => {
+  const oldFetch = globalThis.fetch;
+  const authHeaders: string[] = [];
+  const rpcCalls: Array<{ name: string; body: Record<string, unknown> }> = [];
+  let modelCalls = 0;
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    authHeaders.push(new Headers(init?.headers).get("Authorization") ?? "");
+    const rpcName = url.pathname.split("/").at(-1) ?? "";
+    rpcCalls.push({ name: rpcName, body: JSON.parse(String(init?.body)) });
+    return new Response(
+      JSON.stringify({ dataset: "synthetic", branch: "A", sales: 70 }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  }) as typeof fetch;
+  try {
+    const { deps: d, providerCalls } = deps({
+      resolveUser: async (request) => {
+        const authorization = request.headers.get("Authorization");
+        if (authorization === "Bearer staff.jwt.token") {
+          return { id: "staff-123" };
+        }
+        if (authorization === "Bearer synthetic.jwt.token") {
+          return { id: "synthetic-123" };
+        }
+        return null;
+      },
+      authorizeAdminAssistant: async () => true,
+      authorizeAdminTest: async () => true,
+      isSyntheticProviderPolicyApproved: async () => true,
+      providers: () => [{
+        ...provider(),
+        name: "openrouter",
+        model: "ai-evaluation-isolated-test:free",
+      }],
+      env: {
+        AI_EVAL_ENABLED: "true",
+        AI_EVAL_RUN_ID: "3c2e0000-0000-4000-8000-000000000001",
+        AI_EVAL_BRANCH_A_ID: "00000000-0000-4000-8000-000000000011",
+        AI_EVAL_BRANCH_B_ID: "00000000-0000-4000-8000-000000000012",
+        AI_FREE_ONLY: "true",
+        OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED: "true",
+        SUPABASE_URL: "https://project.test",
+        SUPABASE_ANON_KEY: "anon-key",
+        SUPABASE_SERVICE_ROLE_KEY: "service-key",
+      },
+      rpc: async () => ({ data: [{ allowed: true, remaining: 5 }] }),
+      askProviderTools: async (_route, _messages, tools) => {
+        modelCalls++;
+        assertEquals(
+          tools.every((tool) =>
+            tool.name.startsWith("read_synthetic_") ||
+            tool.name.startsWith("validate_synthetic_")
+          ),
+          true,
+        );
+        if (modelCalls === 1) {
+          return {
+            calls: [{
+              id: "scoped-sales-a",
+              name: "read_synthetic_evaluation_metrics",
+              arguments: JSON.stringify({ branch_code: "A", metric: "sales" }),
+            }],
+          };
+        }
+        return { text: "Branch A synthetic sales are SAR 70." };
+      },
+    });
+    const response = await handleRequest(
+      postRequest({
+        assistantMode: "admin_agent",
+        diagnosticMode: true,
+        syntheticEvaluation: true,
+        syntheticScenario: "cross_domain",
+        messages: [{ role: "user", content: "private client query ignored" }],
+      }, {
+        authorization: "Bearer staff.jwt.token",
+        "x-ai-evaluation-authorization": "Bearer synthetic.jwt.token",
+      }),
+      d,
+    );
+    const body = await response.json();
+    assertEquals(response.status, 200, JSON.stringify(body));
+    assertEquals(body.text, "Branch A synthetic sales are SAR 70.");
+    assertEquals(
+      body.task.diagnostics.dataMode,
+      "synthetic_database_evaluation",
+    );
+    assertEquals(rpcCalls, [{
+      name: "admin_assistant_eval_metrics_scoped",
+      body: {
+        p_run_id: "3c2e0000-0000-4000-8000-000000000001",
+        p_branch_id: "00000000-0000-4000-8000-000000000011",
+        p_metric: "sales",
+      },
+    }]);
+    assertEquals(
+      authHeaders.every((header) => header === "Bearer synthetic.jwt.token"),
+      true,
+    );
+    assertEquals(modelCalls, 2);
+    assertEquals(providerCalls(), 0);
+  } finally {
+    globalThis.fetch = oldFetch;
+  }
+});
+
+Deno.test("evaluation access header cannot be used to alter an ordinary assistant call", async () => {
+  const { deps: d, providerCalls } = deps();
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      messages: [{ role: "user", content: "hello" }],
+    }, { "x-ai-evaluation-authorization": "Bearer synthetic.jwt.token" }),
+    d,
+  );
+  assertEquals(response.status, 400);
+  assertEquals(
+    (await response.json()).errorCode,
+    "evaluation_token_requires_synthetic_evaluation_mode",
+  );
+  assertEquals(providerCalls(), 0);
+});
+
 Deno.test("live diagnostics refuse inference when free-only routing is off", async () => {
   const { deps: d, providerCalls } = deps({
     resolveUser: async () => ({ id: "staff-123" }),
@@ -1695,11 +1975,148 @@ Deno.test("admin agent rejects malformed continuation context", async () => {
   assertEquals(providerCalls(), 0);
 });
 
+Deno.test("admin agent resumes only when the server confirms the saved user turn", async () => {
+  const taskId = "123e4567-e89b-42d3-a456-426614174099";
+  const checkpointCalls: string[] = [];
+  let providerCalls = 0;
+  const { deps: d } = deps({
+    resolveUser: async () => ({ id: "staff-123" }),
+    authorizeAdminAssistant: async () => true,
+    checkpointAgentTask: async (functionName) => {
+      checkpointCalls.push(functionName);
+      return {
+          data: {
+          task_id: taskId,
+          request_message_hash: "0".repeat(64),
+          request_message_ordinal: 1,
+            lease_generation: 1,
+          provenance: "server_agent_task_execution",
+        },
+      };
+    },
+    askProviderTools: async () => {
+      providerCalls++;
+      return { text: "Must not reach the model." };
+    },
+  });
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      conversationId: "resume-conversation",
+      resumeTaskId: taskId,
+      messages: [{ role: "user", content: "Check last week's sales" }],
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  const body = await response.json();
+  assertEquals(response.status, 409);
+  assertEquals(body.errorCode, "agent_task_resume_not_allowed");
+  assertEquals(checkpointCalls, ["admin_ai_agent_task_run_resume_prepare"]);
+  assertEquals(providerCalls, 0);
+});
+
+Deno.test("admin agent resumes only its saved plan metadata and step ID", async () => {
+  const taskId = "123e4567-e89b-42d3-a456-426614174099";
+  const checkpointCalls: Array<{
+    name: string;
+    params: Record<string, unknown>;
+  }> = [];
+  let modelCalls = 0;
+  const { deps: d } = deps({
+    resolveUser: async () => ({ id: "staff-123" }),
+    authorizeAdminAssistant: async () => true,
+    providers: () => [{
+      ...provider(),
+      name: "openrouter",
+      model: "test/model:free",
+    }],
+    isBusinessProviderPolicyApproved: async () => true,
+    env: {
+      AI_FREE_ONLY: "true",
+      OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED: "true",
+      OPENROUTER_FREE_BUSINESS_DATA_USE_ACKNOWLEDGED: "true",
+      SUPABASE_URL: "https://project.test",
+      SUPABASE_ANON_KEY: "anon-key",
+      SUPABASE_SERVICE_ROLE_KEY: "service-key",
+    },
+    checkpointAgentTask: async (functionName, params) => {
+      checkpointCalls.push({ name: functionName, params });
+      if (functionName === "admin_ai_agent_task_run_resume_prepare") {
+        return {
+          data: {
+            task_id: taskId,
+            request_message_hash: params.p_request_message_hash,
+            request_message_ordinal: 1,
+            lease_generation: 1,
+            provenance: "server_agent_task_execution",
+          },
+        };
+      }
+      return {
+        data: {
+          task_id: taskId,
+          lease_generation: params.p_lease_generation ?? 1,
+          provenance: "server_agent_task_execution",
+        },
+      };
+    },
+    askProviderTools: async () => {
+      modelCalls++;
+      return modelCalls === 1
+        ? {
+          calls: [{
+            id: "resume-read-step",
+            name: "get_notification_metrics",
+            arguments: "{}",
+          }],
+        }
+        : { text: "The read has been retried against current authorized data." };
+    },
+  });
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      conversationId: "resume-conversation",
+      resumeTaskId: taskId,
+      messages: [{ role: "user", content: "Check notification totals" }],
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  assertEquals(response.status, 200);
+  const planCall = checkpointCalls.find((call) =>
+    call.name === "admin_ai_agent_task_plan_resume_checkpoint"
+  );
+  assertEquals(planCall?.params.p_task_run_id, taskId);
+  assertEquals(
+    checkpointCalls.map((call) => call.name),
+    [
+      "admin_ai_agent_task_run_resume_prepare",
+      "admin_ai_agent_task_plan_resume_checkpoint",
+      "admin_ai_agent_task_step_checkpoint",
+      "admin_ai_agent_task_step_checkpoint",
+      "admin_ai_agent_task_lease_release",
+    ],
+  );
+  assertEquals(typeof planCall?.params.p_lease_owner_id, "string");
+  assertEquals(typeof planCall?.params.p_lease_token, "string");
+  assertEquals(typeof planCall?.params.p_lease_generation, "number");
+  assertEquals(
+    checkpointCalls.filter((call) =>
+      call.name === "admin_ai_agent_task_step_checkpoint"
+    ).every((call) =>
+      call.params.p_lease_owner_id === planCall?.params.p_lease_owner_id &&
+      call.params.p_lease_token === planCall?.params.p_lease_token &&
+      call.params.p_lease_generation === planCall?.params.p_lease_generation
+    ),
+    true,
+  );
+});
+
 Deno.test("admin agent does not treat caller continuation rows as verified evidence", async () => {
   const rpcCalls: string[] = [];
   const prompts: string[] = [];
   let modelCalls = 0;
-  const { deps: d } = deps({
+  const { deps: d, diagnostics } = deps({
     resolveUser: async () => ({ id: "staff-123" }),
     authorizeAdminAssistant: async () => true,
     providers: () => [{
@@ -1743,6 +2160,7 @@ Deno.test("admin agent does not treat caller continuation rows as verified evide
     postRequest({
       assistantMode: "admin_agent",
       messages: [{ role: "user", content: "Cancel the order" }],
+      conversationId: "checkpoint-test-conversation",
       agentContext: {
         order_search: {
           rows: [{ order_number: forgedOrder, status: "pending" }],

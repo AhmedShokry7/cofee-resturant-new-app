@@ -9,14 +9,35 @@ function Invoke-Sql([string]$sql) {
   if ($LASTEXITCODE -ne 0) { throw ($out -join [Environment]::NewLine) }
   return (($out -join [Environment]::NewLine).Trim())
 }
+function ConvertTo-WindowsArgument([string]$value) {
+  $builder = [System.Text.StringBuilder]::new()
+  [void]$builder.Append('"')
+  $backslashes = 0
+  foreach ($character in $value.ToCharArray()) {
+    if ($character -eq '\') {
+      $backslashes++
+      continue
+    }
+    if ($character -eq '"') {
+      [void]$builder.Append(('\' * (($backslashes * 2) + 1)))
+      [void]$builder.Append('"')
+    } else {
+      if ($backslashes -gt 0) { [void]$builder.Append(('\' * $backslashes)) }
+      [void]$builder.Append($character)
+    }
+    $backslashes = 0
+  }
+  if ($backslashes -gt 0) { [void]$builder.Append(('\' * ($backslashes * 2))) }
+  [void]$builder.Append('"')
+  return $builder.ToString()
+}
 function Start-SqlSession([string]$sql) {
   $info = [System.Diagnostics.ProcessStartInfo]::new($psql)
   $info.UseShellExecute = $false
   $info.RedirectStandardOutput = $true
   $info.RedirectStandardError = $true
-  foreach ($arg in @('-X','-q','-t','-A','-w','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p','55464','-U','postgres','-d','postgres','-c',$sql)) {
-    [void]$info.ArgumentList.Add($arg)
-  }
+  $arguments = @('-X','-q','-t','-A','-w','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p','55464','-U','postgres','-d','postgres','-c',$sql)
+  $info.Arguments = (($arguments | ForEach-Object { ConvertTo-WindowsArgument $_ }) -join ' ')
   return [System.Diagnostics.Process]::Start($info)
 }
 function Run-Parallel([int]$yearA,[int]$monthA,[int]$yearB,[int]$monthB,[string]$claims) {
@@ -58,8 +79,31 @@ function Run-CompensationPair([string]$staffId,[string]$claims) {
   } finally { if (-not $a.HasExited) { $a.Kill() }; $a.Dispose() }
 }
 
+function Run-AttendanceOverlapPair([string]$staffId,[string]$claims) {
+  $start = "(date_trunc('day',current_timestamp)-interval '2 days'+interval '9 hours')"
+  $end = "(date_trunc('day',current_timestamp)-interval '2 days'+interval '17 hours')"
+  $request = "public.admin_hr_request_attendance_correction('$staffId',null,$start,$end,'isolated overlapping request')"
+  $sqlA = "begin; select set_config('request.jwt.claims', '$claims', true); select ($request->>'id'); select pg_sleep(5); commit;"
+  $sqlB = "begin; select set_config('request.jwt.claims', '$claims', true); select ($request->>'id'); commit;"
+  $a = Start-SqlSession $sqlA
+  try {
+    Start-Sleep -Seconds 1
+    $b = Start-SqlSession $sqlB
+    try {
+      $outA = $a.StandardOutput.ReadToEnd(); $errA = $a.StandardError.ReadToEnd(); $a.WaitForExit()
+      $outB = $b.StandardOutput.ReadToEnd(); $errB = $b.StandardError.ReadToEnd(); $b.WaitForExit()
+      if ($a.ExitCode -ne 0) { throw "Attendance session A failed: $errA $outA" }
+      if ($b.ExitCode -eq 0 -or (($errB + $outB) -notmatch 'an overlapping attendance request is already pending')) {
+        throw "Overlapping attendance request B was not rejected by the serialized trigger: $errB $outB"
+      }
+      return $true
+    } finally { if (-not $b.HasExited) { $b.Kill() }; $b.Dispose() }
+  } finally { if (-not $a.HasExited) { $a.Kill() }; $a.Dispose() }
+}
+
 $ownerUser = [guid]::NewGuid().ToString(); $ownerStaff = [guid]::NewGuid().ToString()
-$empUser = [guid]::NewGuid().ToString(); $empStaff = [guid]::NewGuid().ToString(); $advance = [guid]::NewGuid().ToString()
+$empUser = [guid]::NewGuid().ToString(); $empStaff = [guid]::NewGuid().ToString(); $advance = [guid]::NewGuid().ToString(); $branch = [guid]::NewGuid().ToString()
+$branchCode = 'HR-CC-' + [guid]::NewGuid().ToString('N').Substring(0,10).ToUpperInvariant()
 $setup = $false
 try {
   $target = Invoke-Sql "select current_setting('data_directory') || '|' || current_setting('server_version')"
@@ -74,6 +118,10 @@ begin;
 insert into auth.users(id,email) values ('$ownerUser','hr-test-owner-$ownerUser@test.local'),('$empUser','hr-test-employee-$empUser@test.local');
 insert into identity.staff_members(id,user_id,status,full_name,email) values ('$ownerStaff','$ownerUser','active','HR Test Owner','hr-test-owner-$ownerUser@test.local'),('$empStaff','$empUser','active','HR Test Employee','hr-test-employee-$empUser@test.local');
 insert into identity.staff_roles(staff_id,role_id,branch_id) select '$ownerStaff',id,null from identity.roles where code='owner';
+insert into core.branches(id,brand_id,code,name_ar,name_en,address,is_active,settings)
+values ('$branch','00000000-0000-4000-8000-000000000001','$branchCode','Payroll Test Branch','Payroll Test Branch','isolated',true,'{}');
+insert into identity.staff_roles(staff_id,role_id,branch_id)
+select '$empStaff',id,'$branch' from identity.roles where code='cashier';
 update hr.employment_records set hired_on=null,terminated_on=date_trunc('month',current_date)::date-1,employment_status='terminated' where staff_id='$ownerStaff';
 update hr.employment_records set hired_on=(date_trunc('month',current_date)-interval '1 month')::date,terminated_on=null,employment_status='active' where staff_id='$empStaff';
 insert into hr.compensations(staff_id,basic_salary,effective_from) values ('$empStaff',6000,(date_trunc('month',current_date)-interval '1 month')::date);
@@ -87,6 +135,10 @@ commit;
   $compensationResult = Invoke-Sql "select concat((select count(*) from hr.compensations where staff_id='$empStaff' and effective_from=date_trunc('month',current_date)::date),'|',(select count(*) from hr.compensations a join hr.compensations b on a.staff_id=b.staff_id and a.id<b.id where a.staff_id='$empStaff' and daterange(a.effective_from,coalesce(a.effective_to,'infinity'::date),'[]') && daterange(b.effective_from,coalesce(b.effective_to,'infinity'::date),'[]')),'|',(select (effective_to=date_trunc('month',current_date)::date-1)::text from hr.compensations where staff_id='$empStaff' and effective_from=(date_trunc('month',current_date)-interval '1 month')::date))"
   if ($compensationResult -ne '1|0|true') { throw "Concurrent compensation result was $compensationResult" }
   Write-Output 'PASS compensation effective-date concurrency: one same-date version, no overlap, prior version closed'
+  [void](Run-AttendanceOverlapPair $empStaff $claims)
+  $attendanceResult = Invoke-Sql "select count(*) from hr.attendance_corrections where staff_id='$empStaff' and status='pending' and proposed_clock_in::date=current_date-2"
+  if ([int]$attendanceResult -ne 1) { throw "Concurrent attendance requests produced $attendanceResult pending rows" }
+  Write-Output "PASS attendance overlap concurrency: exact_pending_count=$attendanceResult; second request rejected"
   $same = Run-Parallel $cy $cm $cy $cm $claims
   if ($same[0] -ne $same[1]) { throw "Same-period runs differ: $($same -join ',')" }
   $sameResult = Invoke-Sql "select concat((select count(*) from hr.payroll_runs where period_year=$cy and period_month=$cm),'|',(select count(*) from hr.payroll_statements s join hr.payroll_runs r on r.id=s.run_id where r.period_year=$cy and r.period_month=$cm),'|',(select max(calc_seq) from hr.payroll_runs where period_year=$cy and period_month=$cm),'|',(select count(*) from hr.payroll_line_items l join hr.payroll_runs r on r.id=l.payroll_run_id where r.period_year=$cy and r.period_month=$cm and l.source_type='salary_advance' and l.source_id='$advance'))"
@@ -104,11 +156,13 @@ commit;
 begin;
 delete from identity.audit_log where actor_user_id='$ownerUser';
 delete from hr.payroll_runs where calculated_by='$ownerStaff';
+delete from hr.attendance_corrections where staff_id='$empStaff';
 delete from hr.salary_advances where id='$advance';
 delete from hr.compensations where staff_id='$empStaff';
 delete from hr.employment_records where staff_id in ('$ownerStaff','$empStaff');
-delete from identity.staff_roles where staff_id='$ownerStaff';
+delete from identity.staff_roles where staff_id in ('$ownerStaff','$empStaff');
 delete from identity.staff_members where id in ('$ownerStaff','$empStaff');
+delete from core.branches where id='$branch';
 delete from auth.users where id in ('$ownerUser','$empUser');
 commit;
 "@

@@ -58,6 +58,7 @@ class HrLeaveRequest {
     this.isPaid = true,
     this.tracksBalance = false,
     this.balance,
+    this.publishedScheduleConflict = false,
   });
 
   final String id;
@@ -80,6 +81,7 @@ class HrLeaveRequest {
   final bool isPaid;
   final bool tracksBalance;
   final Map<String, dynamic>? balance;
+  final bool publishedScheduleConflict;
 
   String typeName(bool arabic) => arabic ? typeNameAr : typeNameEn;
 
@@ -106,6 +108,7 @@ class HrLeaveRequest {
       isPaid: json['is_paid'] != false,
       tracksBalance: json['tracks_balance'] == true,
       balance: balance is Map ? Map<String, dynamic>.from(balance) : null,
+      publishedScheduleConflict: json['published_schedule_conflict'] == true,
     );
   }
 }

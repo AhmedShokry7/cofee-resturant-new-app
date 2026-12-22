@@ -1,3 +1,5 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -182,7 +184,7 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
     if (branch == null) return;
     final contactPhone = AuthFormRules.e164Of(_contactPhone.text);
     if (contactPhone == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             _contactPhone.text.trim().isEmpty
@@ -195,7 +197,7 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
     }
     if (_occasion == 'other' && _occasionName.text.trim().isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.eventFormNameRequired)));
+          .showAppToast(SnackBar(content: Text(S.eventFormNameRequired)));
       return;
     }
     var startAt = _at(_start), endAt = _at(_end);
@@ -205,7 +207,7 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
         duration.inMinutes < 30 ||
         duration.inMinutes > 480) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.eventFormInvalidTime)));
+          .showAppToast(SnackBar(content: Text(S.eventFormInvalidTime)));
       return;
     }
     setState(() => _saving = true);
@@ -228,7 +230,7 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
       _debounce?.cancel();
       if (_draftKey != null) unawaited(_prefs?.remove(_draftKey!));
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             demoCompleted ? S.demoCompletionIsolation : S.eventFormSubmitted,
@@ -239,7 +241,7 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.eventFormSubmitFailed)));
+            .showAppToast(SnackBar(content: Text(S.eventFormSubmitFailed)));
       }
     } finally {
       if (mounted) setState(() => _saving = false);

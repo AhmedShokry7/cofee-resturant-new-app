@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:admin_app/features/hr/offboarding/domain/offboarding_models.dart';
 import 'package:admin_app/features/hr/offboarding/domain/offboarding_repository.dart';
 import 'package:admin_app/features/hr/offboarding/presentation/hr_offboarding_page.dart';
@@ -19,12 +20,14 @@ void main() {
       _case('closed-1', 'Closed employee', 'closed', accessStatus: 'pending'),
     ]);
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: HrOffboardingPage(
-            canRead: true,
-            canWrite: true,
-            repository: repository,
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(
+            body: HrOffboardingPage(
+              canRead: true,
+              canWrite: true,
+              repository: repository,
+            ),
           ),
         ),
       ),
@@ -95,6 +98,77 @@ void main() {
     expect(find.text(HrOffboardingStrings.accessDenied), findsOneWidget);
     expect(repository.loadCalls, 0);
   });
+
+  testWidgets('prepares itemized settlement from a sourced policy', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _FakeOffboardingRepository([
+      HrOffboardingCase(
+        caseId: 'open-settlement',
+        staffId: 'staff-employee',
+        staffName: 'Settlement employee',
+        status: 'open',
+        employmentStatus: 'active',
+        viewerStaffId: 'checker',
+        steps: [
+          for (final code in const [
+            'manager_review',
+            'hr_review',
+            'finance_review',
+            'obligations',
+            'final_settlement',
+            'access_suspension',
+          ])
+            HrOffboardingStep(code: code, status: 'done', note: 'Checked'),
+        ],
+      ),
+    ]);
+    await tester.pumpWidget(
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(
+            body: HrOffboardingPage(
+              canRead: true,
+              canWrite: true,
+              repository: repository,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settlement employee'));
+    await tester.pumpAndSettle();
+    final prepare = find.byKey(
+      const ValueKey('prepareSettlement-open-settlement'),
+    );
+    await tester.ensureVisible(prepare);
+    await tester.pumpAndSettle();
+    await tester.tap(prepare);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('settlementDescription-0')),
+      'Documented company credit',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('settlementAmount-0')),
+      '1250.00',
+    );
+    await tester.pumpAndSettle();
+    final save = find.byKey(const ValueKey('saveSettlementDraft'));
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(repository.settlementPrepareCalls, 1);
+    expect(repository.preparedItems?.single['kind'], 'credit');
+    expect(repository.preparedItems?.single['amount'], 1250.0);
+  });
 }
 
 HrOffboardingCase _case(
@@ -110,6 +184,7 @@ HrOffboardingCase _case(
   employmentStatus: status == 'closed' ? 'terminated' : 'active',
   lastWorkingOn: DateTime(2026, 12, 1),
   settlementNote: status == 'closed' ? 'Reviewed; signed memo FIN-12.' : '',
+  viewerStaffId: 'reviewer',
   steps: [
     for (final code in const [
       'manager_review',
@@ -125,12 +200,43 @@ HrOffboardingCase _case(
       ),
     HrOffboardingStep(code: 'access_suspension', status: accessStatus),
   ],
+  settlements: status == 'open'
+      ? const [
+          HrEmployeeSettlement(
+            id: 'settlement-1',
+            version: 1,
+            currencyCode: 'USD',
+            items: <Map<String, dynamic>>[
+              <String, dynamic>{
+                'kind': 'credit',
+                'description': 'Company item',
+                'amount': 500,
+              },
+            ],
+            totalCredits: 500,
+            totalDeductions: 0,
+            netAmount: 500,
+            note: '',
+            status: 'approved',
+            preparedBy: 'maker',
+            preparedByName: 'Maker',
+            reviewedBy: 'reviewer',
+            reviewedByName: 'Checker',
+            reviewNote: '',
+            paidByName: null,
+            paidOn: null,
+            paymentReference: '',
+          ),
+        ]
+      : const [],
 );
 
 class _FakeOffboardingRepository implements HrOffboardingRepository {
   _FakeOffboardingRepository(this.cases);
   final List<HrOffboardingCase> cases;
   int loadCalls = 0;
+  int settlementPrepareCalls = 0;
+  List<Map<String, dynamic>>? preparedItems;
 
   @override
   Future<List<HrOffboardingCase>> loadCases() async {
@@ -188,4 +294,61 @@ class _FakeOffboardingRepository implements HrOffboardingRepository {
     required String caseId,
     String note = '',
   }) async => cases.first;
+
+  @override
+  Future<List<HrSettlementPolicyOption>> settlementPolicies(
+    String caseId,
+  ) async => const [
+    HrSettlementPolicyOption(
+      id: 'policy-1',
+      version: 1,
+      currencyCode: 'USD',
+      ruleDescription: 'Manual company rule.',
+      sourceReference: 'Policy section 1',
+    ),
+  ];
+
+  @override
+  Future<HrEmployeeSettlement> prepareSettlement({
+    required String caseId,
+    required String policyId,
+    required List<Map<String, dynamic>> items,
+    String note = '',
+  }) async {
+    settlementPrepareCalls++;
+    preparedItems = items;
+    return const HrEmployeeSettlement(
+      id: 'prepared-statement',
+      version: 1,
+      currencyCode: 'USD',
+      items: [],
+      totalCredits: 0,
+      totalDeductions: 0,
+      netAmount: 0,
+      note: '',
+      status: 'draft',
+      preparedBy: 'maker',
+      preparedByName: 'Maker',
+      reviewedBy: null,
+      reviewedByName: null,
+      reviewNote: '',
+      paidByName: null,
+      paidOn: null,
+      paymentReference: '',
+    );
+  }
+
+  @override
+  Future<HrEmployeeSettlement> reviewSettlement({
+    required String settlementId,
+    required bool approve,
+    String note = '',
+  }) async => cases.first.settlements.first;
+
+  @override
+  Future<HrEmployeeSettlement> paySettlement({
+    required String settlementId,
+    required DateTime paidOn,
+    required String paymentReference,
+  }) async => cases.first.settlements.first;
 }

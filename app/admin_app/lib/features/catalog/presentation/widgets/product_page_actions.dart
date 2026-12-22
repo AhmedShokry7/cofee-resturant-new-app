@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -19,7 +20,7 @@ Future<void> showProductImagesDialog({
 }) async {
   if (product.isDraft) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(S.saveProductFirst)));
+        .showAppToast(SnackBar(content: Text(S.saveProductFirst)));
     return;
   }
 

@@ -33,12 +33,12 @@ extension _OrderPageActions on _OrderPageState {
       final applied = await _cubit.refundAndCancelOrder(order.id, refundMethod);
       if (applied || !mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.orderRefundFailed)));
+          .showAppToast(SnackBar(content: Text(S.orderRefundFailed)));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(orderRefundErrorMessage(error))));
+      ).showAppToast(SnackBar(content: Text(orderRefundErrorMessage(error))));
     }
   }
 
@@ -54,10 +54,10 @@ extension _OrderPageActions on _OrderPageState {
       final applied = await _cubit.updateOrderStatus(order.id, status);
       if (applied || !mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.orderActionFailed)));
+          .showAppToast(SnackBar(content: Text(S.orderActionFailed)));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             adminErrorMessage(

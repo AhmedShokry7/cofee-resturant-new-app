@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -31,7 +32,7 @@ class AssistantHistoryDrawer extends StatelessWidget {
     Navigator.of(context).pop();
     final removed = await cubit.deleteChat(chatId);
     if (removed == null) return;
-    messenger.showSnackBar(
+    messenger.showAppToast(
       SnackBar(
         content: Text(S.assistantChatDeleted),
         persist: false,

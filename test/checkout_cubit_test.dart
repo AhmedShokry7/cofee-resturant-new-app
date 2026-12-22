@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -21,6 +22,9 @@ import 'package:new_coffee/features/checkout/data/repositories/pickup_schedule_r
 import 'package:new_coffee/features/checkout/data/repositories/payment_method_repository.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/shipping_addresses_page_body.dart';
+
+import 'support/toastification_test_setup.dart';
+
 import 'package:new_coffee/features/coupon/data/model/coupon_model.dart';
 import 'package:new_coffee/features/coupon/data/repositories/coupon_repository.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
@@ -434,6 +438,7 @@ CheckoutCubit _cubit(
   List<PaymentMethodModel> paymentMethods = const [],
   CartCubit? cartCubit,
   bool deferInitialLoad = false,
+  Duration requestTimeout = const Duration(seconds: 20),
 }) {
   return CheckoutCubit(
     coupons: coupons ?? _FakeCoupons(),
@@ -446,6 +451,7 @@ CheckoutCubit _cubit(
     cartCubit: cartCubit,
     pickupScheduleRepository: pickupScheduleRepository,
     deferInitialLoad: deferInitialLoad,
+    requestTimeout: requestTimeout,
   );
 }
 
@@ -515,6 +521,9 @@ ValidatedCoupon _validated(
 );
 
 void main() {
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
+
   test('failed pickup-day read remains retryable instead of empty', () async {
     var shouldFail = true;
     final cubit = _cubit(
@@ -960,6 +969,33 @@ void main() {
       expect(cubit.state.isPlacingOrder, isFalse);
       expect(cubit.state.lastOrder, isNull);
       expect(cubit.state.orderErrorCopy, S.orderFailed);
+
+      await cubit.close();
+    },
+  );
+
+  test(
+    'a timed-out placement releases loading and retries the same order key',
+    () async {
+      final orders = _FakeOrders(result: _placed())
+        ..pendingPlace = Completer<PlacedOrder>();
+      final cubit = _cubit(
+        orders,
+        branchId: 'branch-1',
+        requestTimeout: const Duration(milliseconds: 5),
+      );
+      await cubit.load();
+
+      expect(await cubit.placeOrder(items: [_line('p1')]), isFalse);
+      final firstKey = orders.idempotencyKeys.single;
+      expect(cubit.state.isPlacingOrder, isFalse);
+      expect(cubit.state.orderErrorCopy, S.checkoutRequestTimedOut);
+
+      // The first request may have reached the server after the client timed
+      // out. A retry with the unchanged cart must replay that exact attempt.
+      orders.pendingPlace!.complete(_placed());
+      expect(await cubit.placeOrder(items: [_line('p1')]), isTrue);
+      expect(orders.idempotencyKeys, [firstKey, firstKey]);
 
       await cubit.close();
     },
@@ -1606,37 +1642,40 @@ void main() {
   );
 
   testWidgets(
-    'a failed set-default shows a snackbar on the shipping addresses screen',
+    'a failed set-default shows a toast on the shipping addresses screen',
     (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          home: BlocProvider<CheckoutCubit>(
-            create: (_) => _cubit(
-              _FakeOrders(result: _placed()),
-              addressesRepository: _FakeAddresses([
-                const AddressModel(
-                  id: 'a1',
-                  label: 'Home',
-                  details: 'Street 1',
-                  isDefault: true,
-                ),
-                const AddressModel(
-                  id: 'a2',
-                  label: 'Work',
-                  details: 'Street 2',
-                ),
-              ])..setDefaultError = StateError('rpc failed'),
+        ToastificationWrapper(
+          child: MaterialApp(
+            home: BlocProvider<CheckoutCubit>(
+              create: (_) => _cubit(
+                _FakeOrders(result: _placed()),
+                addressesRepository: _FakeAddresses([
+                  const AddressModel(
+                    id: 'a1',
+                    label: 'Home',
+                    details: 'Street 1',
+                    isDefault: true,
+                  ),
+                  const AddressModel(
+                    id: 'a2',
+                    label: 'Work',
+                    details: 'Street 2',
+                  ),
+                ])..setDefaultError = StateError('rpc failed'),
+              ),
+              child: const Scaffold(body: ShippingAddressesPageBody()),
             ),
-            child: const Scaffold(body: ShippingAddressesPageBody()),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
       await tester.tap(find.text(S.setDefaultAddress));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.byType(SnackBar), findsOneWidget);
       expect(find.text(S.addressSaveFailed), findsOneWidget);
     },
   );

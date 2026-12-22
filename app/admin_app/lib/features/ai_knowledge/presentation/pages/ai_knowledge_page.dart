@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/auth/admin_session.dart';
@@ -9,6 +10,7 @@ import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/ai_knowledge/data/ai_knowledge_repository.dart';
+import 'package:admin_app/features/ai_knowledge/presentation/widgets/ai_learning_center.dart';
 import 'package:admin_app/features/ai_knowledge/presentation/widgets/live_ai_diagnostics_workspace.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
@@ -787,6 +789,13 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
           : 'Safe real assistant and model runs',
       AppIcons.chartLineData01,
     ),
+    (
+      AppLocale.instance.isArabic ? 'مركز التعلم' : 'Learning Center',
+      AppLocale.instance.isArabic
+          ? 'أمثلة تشغيلية بإصدارات ومراجعة'
+          : 'Reviewed, versioned operational examples',
+      AppIcons.note01,
+    ),
   ];
 
   Widget _desktopNavigation() {
@@ -951,6 +960,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
       canManage: widget.canManage,
       session: widget.session,
     ),
+    7 => AiLearningCenter(canManage: widget.canManage),
     _ => _settingsSection(),
   };
 
@@ -2029,6 +2039,62 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
                   style: _usageBodyStyle(),
                 ),
               ],
+              const SizedBox(height: AppSpacing.md),
+              const Divider(height: 1),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                arabic
+                    ? 'نقاط التنفيذ المحفوظة على الخادم'
+                    : 'Server execution checkpoints',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              if (activity == null || activity.serverRuns == null)
+                Text(
+                  arabic
+                      ? 'مقاييس التنفيذ الخادمية غير متاحة. قد يتطلب ذلك تثبيت ترحيل نقاط الحفظ.'
+                      : 'Server execution metrics are unavailable. The checkpoint migration may be missing.',
+                  style: _usageBodyStyle(),
+                )
+              else ...[
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    _usageMetric(
+                      arabic ? 'مهام خادمية' : 'Server tasks',
+                      activity.serverRuns!,
+                    ),
+                    _usageMetric(
+                      arabic ? 'مكتملة خادميًا' : 'Server completed',
+                      activity.serverCompleted ?? 0,
+                    ),
+                    _usageMetric(
+                      arabic ? 'بانتظار التأكيد' : 'Awaiting confirmation',
+                      activity.serverPending ?? 0,
+                    ),
+                    _usageMetric(
+                      arabic ? 'خطط ملغاة' : 'Cancelled plans',
+                      activity.serverCancelled ?? 0,
+                    ),
+                    _usageMetric(
+                      arabic ? 'خطوات محفوظة' : 'Checkpointed steps',
+                      activity.serverSteps ?? 0,
+                    ),
+                    _usageMetric(
+                      arabic ? 'خطوات خادمية فاشلة' : 'Server failed steps',
+                      activity.serverFailedSteps ?? 0,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  arabic
+                      ? 'هذه المقاييس مصدرها سجل التنفيذ الخادمي. تحفظ خطوات القراءة بصمة نتيجة فقط، ولا تكتمل خطوة الكتابة إلا بعد تحقق إيصال قاعدة البيانات.'
+                      : 'These counts come from the server execution ledger. Read steps retain only a result hash; write steps complete only after a database receipt is verified.',
+                  style: _usageBodyStyle(),
+                ),
+              ],
               const SizedBox(height: AppSpacing.sm),
               Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -2299,13 +2365,13 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
   void _notice(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        .showAppToast(SnackBar(content: Text(message)));
   }
 
   void _showError(Object error) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(adminErrorMessage(error))));
+        .showAppToast(SnackBar(content: Text(adminErrorMessage(error))));
   }
 }
 

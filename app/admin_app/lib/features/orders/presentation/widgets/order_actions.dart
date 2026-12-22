@@ -1,3 +1,5 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
+
 import 'dart:math';
 
 import 'package:admin_app/features/payments/presentation/widgets/refund_review_panel.dart';
@@ -50,7 +52,7 @@ Future<bool> _partialRefundFromAllocation(
   }
   if (preview['compatibility'] == 'legacy_manual_review') {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             AppLocale.instance.isArabic
@@ -64,7 +66,7 @@ Future<bool> _partialRefundFromAllocation(
   }
   if (preview['compatibility'] != 'snapshot_v1') {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             AppLocale.instance.isArabic
@@ -79,7 +81,7 @@ Future<bool> _partialRefundFromAllocation(
   final policy = Map<String, dynamic>.from(preview['policy'] as Map? ?? {});
   if (policy['configured'] != true || policy['enabled'] != true) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             AppLocale.instance.isArabic
@@ -95,7 +97,7 @@ Future<bool> _partialRefundFromAllocation(
   if (approved != null) {
     if (approved['decision'] == 'pending') {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showAppToast(
           SnackBar(
             content: Text(
               AppLocale.instance.isArabic
@@ -154,7 +156,7 @@ Future<bool> _partialRefundFromAllocation(
       final effects = await repository.applyMoyasarRefundEffects(refundId);
       await controller.reload();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showAppToast(
           SnackBar(
             content: Text(
               effects['status'] == 'review_required'
@@ -175,7 +177,7 @@ Future<bool> _partialRefundFromAllocation(
   }
   if (preview['unresolved_provider_refund'] == true) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             AppLocale.instance.isArabic
@@ -196,7 +198,7 @@ Future<bool> _partialRefundFromAllocation(
       final result = await repository.applyMoyasarRefundEffects(refundId);
       await controller.reload();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showAppToast(
           SnackBar(
             content: Text(
               result['status'] == 'review_required'
@@ -457,7 +459,7 @@ Future<bool> _partialRefundFromAllocation(
     );
     if (!context.mounted) return true;
     if (result['decision'] == 'pending') {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             AppLocale.instance.isArabic
@@ -491,7 +493,7 @@ Future<bool> _partialRefundFromAllocation(
     final adjustment = await repository.applyMoyasarRefundEffects(refundId);
     await controller.reload();
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             adjustment['status'] == 'review_required'
@@ -592,7 +594,7 @@ Future<void> partialRefundOrder(
     await controller.reload();
     if (context.mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.orderPartialRefundSuccess)));
+          .showAppToast(SnackBar(content: Text(S.orderPartialRefundSuccess)));
     }
   } catch (error) {
     if (context.mounted) {

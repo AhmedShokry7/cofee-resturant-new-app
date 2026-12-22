@@ -17,27 +17,84 @@
 - The local machine previously lacked the Supabase extension runtime needed for
   full migration replay. An isolated supported environment is needed for the
   view-policy regression test and migration replay.
+- New Admin AI migrations `20261222000000`, `20261222020000`,
+  `20261222030000`, `20261222060000`, `20261222070000`, `20261222080000`, and
+  `20261222090000` remain local. The
+  latest local SQL tests pass, but the
+  hosted migration ledger is divergent and a restorable backup/recovery path
+  has not been verified. Do not apply these migrations to the authorized
+  production project.
+
+## Admin AI Assistant execution
+
+- The server task ledger now checkpoints planned steps, dependency metadata,
+  observed RPC outcomes and write receipt linkage; it is distinct from
+  client-reported conversation traces. Local Deno, Flutter and loopback SQL
+  contracts pass. The lease layer uses 90-second leases, 25-second heartbeats,
+  token hashes and monotonically increasing fencing generations, with a cap of
+  five total lease claims (including initial acquisition) and three starts per
+  read step. Local real concurrent PostgreSQL sessions
+  now verify active lease contention and both confirmation/cancellation race
+  orders.
+- Explicit cross-invocation resume for fully checkpointed read-only plans is
+  implemented locally. The server verifies owner, conversation, saved-turn
+  hash and original tool/dependency metadata, then re-runs authorized reads to
+  rebuild dependent context while retaining attempt hashes only. Write plans
+  remain on the existing confirmation and receipt-recovery path. Owner-scoped
+  cancellation refuses active calls and consumed or missing previews needing
+  receipt recovery; cancellation locks the source preview before checking and
+  deleting it. Workspace restore now requests one automatic resume for a
+  server-listed run that is at least 120 seconds stale and whose incomplete
+  steps are all read-only. Database leases and current caller authorization
+  still decide whether that request proceeds. This local change still needs
+  genuine Auth and hosted UI-to-DB verification. There is no scheduled worker
+  that dispatches tasks after the Edge request process exits.
+- True response streaming and durable semantic conversation summaries are
+  still local implementation gaps. The existing bounded context/history path
+  and read-plan resume do not satisfy those acceptance criteria. Broad business
+  tool coverage also remains local work, including HR write/read operations,
+  delivery/content/report operations, additional order/review workflows and
+  branch schedule edits; each requires its own permission, risk and audit
+  review before being exposed.
+- A real UI-to-Edge-to-Supabase integration run needs genuine staff Auth
+  credentials for the isolated project, and live model evaluation needs a
+  verified provider route/cost gate. Synthetic credentials must not be
+  fabricated, and production must not be used as a test target.
 
 ## Verification
 
-- Full Customer suite now passes (1,962 passed, 44 skipped, 0 failed), and the
-  full Admin suite passes (1,831 passed, 5 skipped, 0 failed). Customer widget
-  tests now follow the scrollable profile layout, target the shared auth skip
+- Full Customer suite now passes (1,962 passed, 44 skipped, 0 failed). The
+  latest full Admin serial run ended at 1,837 passed, 46 failed, and 5 skipped
+  (1,888 total); captured failures include missing Toastification wrappers in
+  legacy widget tests and POS/visual-editor cases. The 10-file Admin Assistant
+  and AI knowledge set passed 114/114 after the current recovery change. The
+  latest full Admin analyzer passed with no issues in 47.0s, and the current
+  Admin Web build passed in 116.9s with the Wasm dry run succeeding. Customer
+  widget tests now follow the scrollable profile layout, target the shared auth skip
   control through its Material button, and assert the duplicate coupon guard.
   Admin delivery/shared golden differences were reviewed and test scroll-state
   leakage was fixed.
 - Root and Admin analyzers pass with no issues. Latest durations were 89.4s
-  (root, excluding `.tmp_flutter_sdk` and `third_party/moyasar`) and 18.0s
-  (Admin).
+  (root, excluding `.tmp_flutter_sdk` and `third_party/moyasar`) and 47.0s
+  (full Admin).
 - GitHub Actions results have not been observed during this pass.
 - Live Customer/Admin AI, authenticated branch/customer isolation, provider
   behavior, sandbox payment, and real notification delivery are not verified.
+- Exact latest Admin AI local runs: 218/218 Deno tests, full listed Deno type
+  check, all 114 Admin assistant/AI knowledge Flutter tests, and current
+  targeted analysis of the task Cubit and panel test passed. Four rollback-only
+  PostgreSQL contracts and the multi-session psql race harness passed on
+  loopback PostgreSQL 17.12. This is local evidence only, not hosted or
+  production acceptance. The full Admin suite result above predates the latest
+  automatic-recovery change; no current full Admin rerun has been observed.
 - Read-only function review confirmed anonymous execution of the customer
   memory recall/write RPCs and `coupon_availability()`. Their local revoke
   migration and contract passed, but hosted grants have not been changed.
-- Admin synthetic diagnostics currently require a staff operator, use in-memory
-  fixtures, and do not call the scoped `ai_eval` RPCs. A genuine synthetic,
-  non-staff Auth session is required for a positive scoped evaluation path.
+- The older `syntheticDiagnostic` route requires a staff operator and uses
+  in-memory fixtures. A separate `syntheticEvaluation` route now forwards a
+  second synthetic JWT only to scoped read-only `ai_eval` RPCs in local code;
+  mock tests pass, but a genuine project-scoped synthetic Auth session and
+  positive hosted Edge-to-RPC result are still unavailable.
 - The Customer debug build failed during `copyFlutterApksDebug` because Gradle
   reported missing `output-metadata.json`. A generated APK was installed and
   rendered manually. A later `flutter build apk --debug --no-pub` completed and

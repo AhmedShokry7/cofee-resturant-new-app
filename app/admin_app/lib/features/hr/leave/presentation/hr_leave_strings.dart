@@ -24,6 +24,9 @@ abstract final class HrLeaveStrings {
   static String get reason => _ar ? 'السبب' : 'Reason';
   static String get supportingDocument =>
       _ar ? 'يوجد مستند مرفق' : 'Supporting document provided';
+  static String get scheduleConflict => _ar
+      ? 'هناك وردية منشورة في هذه الفترة؛ راجع تغطية الفرع.'
+      : 'A published shift overlaps this leave; review branch coverage.';
   static String get paid => _ar ? 'مدفوعة' : 'Paid';
   static String get unpaid => _ar ? 'غير مدفوعة' : 'Unpaid';
   static String get balance => _ar ? 'رصيد الإجازة' : 'Leave balance';

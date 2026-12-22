@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -8,6 +9,9 @@ import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/addresses/presentation/manager/addresses/addresses_cubit.dart';
 import 'package:new_coffee/features/addresses/presentation/views/address_form_page.dart';
 import 'package:new_coffee/features/addresses/presentation/views/addresses_page.dart';
+
+import 'support/toastification_test_setup.dart';
+
 import 'package:new_coffee/features/addresses/data/model/address_model.dart';
 import 'package:new_coffee/features/addresses/data/repositories/address_repository.dart';
 import 'package:new_coffee/features/location/data/model/place_suggestion.dart';
@@ -151,22 +155,24 @@ Future<void> _pumpPage(
       // pushed route (the add/edit form) can read the same cubit instance.
       child: BlocProvider(
         create: (_) => AddressesCubit(repository: repository),
-        child: MaterialApp(
-          // Mirrors AppRoutes: the add/edit form is pushed by name, so the
-          // test app must register it too.
-          routes: {
-            AddressFormPage.routeName: (context) => const AddressFormPage(),
-          },
-          home: const AddressesPage(),
+        child: ToastificationWrapper(
+          child: MaterialApp(
+            // Mirrors AppRoutes: the add/edit form is pushed by name, so the
+            // test app must register it too.
+            routes: {
+              AddressFormPage.routeName: (context) => const AddressFormPage(),
+            },
+            home: const AddressesPage(),
+          ),
         ),
       ),
     ),
   );
 }
 
-/// Lets the snackbar fully expire so no timer outlives the test.
-Future<void> _expireSnackBar(WidgetTester tester) async {
-  await tester.pump(const Duration(seconds: 5));
+/// Lets the longest error toast expire so no timer outlives the test.
+Future<void> _expireToast(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 7));
 }
 
 void main() {
@@ -176,12 +182,14 @@ void main() {
     AppLocale.instance.debugSet(AppLanguage.english);
     SupabaseService.debugSetSignedIn(true);
   });
+  setUp(resetToastificationForTest);
 
   tearDown(() {
     SupabaseService.debugReset();
   });
+  tearDown(resetToastificationForTest);
 
-  testWidgets('a failed delete shows an error snackbar when addresses exist', (
+  testWidgets('a failed delete shows an error toast when addresses exist', (
     tester,
   ) async {
     await _setSurface(tester);
@@ -196,18 +204,20 @@ void main() {
     await tester.tap(find.byIcon(AppIcons.delete));
     await tester.pumpAndSettle();
     await tester.tap(find.text(S.delete));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(repository.removeCalls, 1);
     expect(find.text(S.addressDeleteFailed), findsOneWidget);
     // The failed address stays in the list.
     expect(find.text('Home a1'), findsOneWidget);
 
-    await _expireSnackBar(tester);
+    await _expireToast(tester);
   });
 
   testWidgets(
-    'a failed set-default shows an error snackbar when addresses exist',
+    'a failed set-default shows an error toast when addresses exist',
     (tester) async {
       await _setSurface(tester);
       // No address is pre-defaulted: the AddressTile label row (label +
@@ -224,16 +234,18 @@ void main() {
 
       // Both addresses are non-default, so both offer "Set default".
       await tester.tap(find.text(S.setDefaultAddress).first);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 500));
 
       expect(repository.setDefaultCalls, 1);
       expect(find.text(S.addressSaveFailed), findsOneWidget);
 
-      await _expireSnackBar(tester);
+      await _expireToast(tester);
     },
   );
 
-  testWidgets('a successful delete shows no error snackbar', (tester) async {
+  testWidgets('a successful delete shows no error toast', (tester) async {
     await _setSurface(tester);
     final repository = _FakeAddressRepository(addresses: [_address('a1')]);
 
@@ -243,10 +255,10 @@ void main() {
     await tester.tap(find.byIcon(AppIcons.delete));
     await tester.pumpAndSettle();
     await tester.tap(find.text(S.delete));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text(S.addressDeleteFailed), findsNothing);
-    expect(find.byType(SnackBar), findsNothing);
     expect(find.text(S.noAddresses), findsOneWidget);
   });
 
@@ -408,7 +420,6 @@ void main() {
       // The picker wrote the resolved place name into the field, so confirming
       // must not warn about a missing location.
       expect(find.text(S.addAddressLocation), findsNothing);
-      expect(find.byType(SnackBar), findsNothing);
       expect(find.text('Work'), findsOneWidget);
     },
   );
@@ -426,7 +437,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(S.addAddressName), findsOneWidget);
-    await _expireSnackBar(tester);
+    await _expireToast(tester);
   });
 
   testWidgets('editing an address through the form updates the list entry', (
@@ -473,14 +484,14 @@ void main() {
     await tester.tap(find.text(S.delete));
     await tester.pumpAndSettle();
 
-    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text(S.addressDeleteFailed), findsOneWidget);
 
     // Rebuild the tree several times; the consumed error must not resurface.
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text(S.addressDeleteFailed), findsOneWidget);
 
-    await _expireSnackBar(tester);
+    await _expireToast(tester);
   });
 }

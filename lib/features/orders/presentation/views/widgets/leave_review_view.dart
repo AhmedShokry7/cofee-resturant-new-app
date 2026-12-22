@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -39,7 +40,7 @@ class _LeaveReviewViewState extends State<LeaveReviewView> {
     FocusScope.of(context).unfocus();
     if (_rating == 0) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.selectRating)));
+          .showAppToast(SnackBar(content: Text(S.selectRating)));
       return;
     }
     final cubit = context.read<ReviewCubit>();
@@ -68,10 +69,10 @@ class _LeaveReviewViewState extends State<LeaveReviewView> {
         final navigator = Navigator.of(context);
         if (state.submitted) {
           navigator.pop(true);
-          messenger.showSnackBar(SnackBar(content: Text(S.reviewSubmitted)));
+          messenger.showAppToast(SnackBar(content: Text(S.reviewSubmitted)));
           return;
         }
-        messenger.showSnackBar(SnackBar(content: Text(state.errorCopy!)));
+        messenger.showAppToast(SnackBar(content: Text(state.errorCopy!)));
       },
       child: Scaffold(
         appBar: AppBar(

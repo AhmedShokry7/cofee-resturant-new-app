@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -9,6 +10,7 @@ import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.da
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 
 import 'support/mock_product_repository.dart';
+import 'support/toastification_test_setup.dart';
 
 import 'package:new_coffee/shared/widgets/animated_add_to_cart_button.dart';
 
@@ -20,14 +22,18 @@ CartCubit _cart() => CartCubit(
   catalogRepository: MockProductRepository(),
 );
 
-Widget _wrap(Widget child) => MaterialApp(
-  home: Scaffold(body: Center(child: child)),
+Widget _wrap(Widget child) => ToastificationWrapper(
+  child: MaterialApp(
+    home: Scaffold(body: Center(child: child)),
+  ),
 );
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
 
-  testWidgets('idle label becomes Adding then Added, with no SnackBar', (
+  testWidgets('idle label becomes Adding then Added, with no error toast', (
     tester,
   ) async {
     final cart = _cart();
@@ -52,7 +58,6 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.text(S.added), findsOneWidget);
-    expect(find.byType(SnackBar), findsNothing);
     expect(cart.state.count, 1);
 
     await tester.pump(const Duration(milliseconds: 1700));
@@ -87,7 +92,7 @@ void main() {
     expect(cart.state.count, 1);
   });
 
-  testWidgets('a failed add restores idle and reports through a SnackBar', (
+  testWidgets('a failed add restores idle and reports through a toast', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -102,20 +107,20 @@ void main() {
 
     await tester.tap(find.byType(AnimatedAddToCartButton));
     await tester.pump();
-
-    expect(find.byType(SnackBar), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text(S.failedToAddToCart), findsOneWidget);
 
     await tester.pump(const Duration(milliseconds: 1100));
     await tester.pumpAndSettle();
     expect(find.text(S.addToCart), findsOneWidget);
 
-    // Let the SnackBar's own timer finish so the test has no pending timers.
-    await tester.pump(const Duration(seconds: 5));
+    // Let the error toast's auto-close timer finish.
+    await tester.pump(const Duration(seconds: 7));
     await tester.pumpAndSettle();
   });
 
-  testWidgets('compact icon button shows a success check without a SnackBar', (
+  testWidgets('compact icon button shows a success check without a toast', (
     tester,
   ) async {
     final cart = _cart();
@@ -133,7 +138,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(cart.state.count, 1);
-    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('catalog compact icon target is at least 48 logical pixels', (

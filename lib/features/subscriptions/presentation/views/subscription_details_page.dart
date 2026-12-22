@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
@@ -444,7 +445,7 @@ class _SubscriptionBody extends StatelessWidget {
   Future<void> _setAutoRenew(BuildContext context, bool value) async {
     final messenger = ScaffoldMessenger.of(context);
     if (await cubit.setAutoRenew(value)) return;
-    messenger.showSnackBar(
+    messenger.showAppToast(
       SnackBar(
         content: DesignText(
           S.couldNotSaveAutoRenew,
@@ -462,7 +463,7 @@ class _SubscriptionBody extends StatelessWidget {
   Future<void> _showQr(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     if (!await cubit.showQr()) {
-      messenger.showSnackBar(
+      messenger.showAppToast(
         SnackBar(
           content: DesignText(
             S.couldNotShowQr,
@@ -527,7 +528,7 @@ class _SubscriptionBody extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final renewed = await cubit.renew();
     if (renewed == null) {
-      messenger.showSnackBar(
+      messenger.showAppToast(
         SnackBar(
           content: DesignText(
             S.couldNotRenewSubscription,
@@ -540,7 +541,7 @@ class _SubscriptionBody extends StatelessWidget {
     }
     final plan = cubit.renewalPlan;
     if (plan == null) {
-      messenger.showSnackBar(
+      messenger.showAppToast(
         SnackBar(
           content: DesignText(
             S.couldNotPriceRenewal,
@@ -566,7 +567,7 @@ class _SubscriptionBody extends StatelessWidget {
   Future<void> _cancel(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     if (await cubit.cancel()) return;
-    messenger.showSnackBar(
+    messenger.showAppToast(
       SnackBar(
         content: DesignText(
           S.couldNotCancelSubscription,

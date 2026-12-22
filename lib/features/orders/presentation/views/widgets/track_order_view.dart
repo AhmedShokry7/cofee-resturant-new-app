@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -28,10 +29,10 @@ class TrackOrderView extends StatelessWidget {
         final navigator = Navigator.of(context);
         if (state.cancelled) {
           navigator.pop(true);
-          messenger.showSnackBar(SnackBar(content: Text(S.orderCancelled)));
+          messenger.showAppToast(SnackBar(content: Text(S.orderCancelled)));
           return;
         }
-        messenger.showSnackBar(SnackBar(content: Text(state.errorCopy!)));
+        messenger.showAppToast(SnackBar(content: Text(state.errorCopy!)));
       },
       child: Scaffold(
         appBar: AppBar(

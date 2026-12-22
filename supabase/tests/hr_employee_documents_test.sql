@@ -113,11 +113,11 @@ begin
   perform public.admin_hr_employee_document_access(v_second);
   perform public.admin_hr_archive_employee_document(v_second);
   v_rows := public.admin_hr_employee_documents('6d500000-0000-4000-8000-000000000003');
-  select count(*) into v_count from jsonb_array_elements(v_rows -> 'documents');
+  select count(*) into v_count from jsonb_array_elements(v_rows);
   if v_count is distinct from 2 then raise exception 'FAIL documents: history missing %', v_rows; end if;
-  if not exists (select 1 from jsonb_array_elements(v_rows -> 'documents') d
+  if not exists (select 1 from jsonb_array_elements(v_rows) d
       where d ->> 'id' = v_first::text and d ->> 'status' = 'superseded')
-     or not exists (select 1 from jsonb_array_elements(v_rows -> 'documents') d
+     or not exists (select 1 from jsonb_array_elements(v_rows) d
       where d ->> 'id' = v_second::text and d ->> 'status' = 'archived') then
     raise exception 'FAIL documents: archive/version history is inconsistent: %', v_rows;
   end if;
@@ -137,7 +137,7 @@ begin
     perform public.admin_hr_employee_documents('6d500000-0000-4000-8000-000000000003');
     raise exception 'FAIL documents: cashier read the employee document index';
   exception when others then
-    if sqlstate <> '42501' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' then raise; end if;
   end;
 
   -- A different branch manager cannot list, open, or archive another branch file.
@@ -147,13 +147,13 @@ begin
     perform public.admin_hr_employee_documents('6d500000-0000-4000-8000-000000000003');
     raise exception 'FAIL documents: out-of-scope manager listed documents';
   exception when others then
-    if sqlstate <> '42501' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' then raise; end if;
   end;
   begin
     perform public.admin_hr_employee_document_access(v_first);
     raise exception 'FAIL documents: out-of-scope manager opened document';
   exception when others then
-    if sqlstate <> '42501' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' then raise; end if;
   end;
 end $$;
 

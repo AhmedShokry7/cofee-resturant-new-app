@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
@@ -589,8 +590,8 @@ class _LoyaltyRewardDialogState extends State<LoyaltyRewardDialog> {
         final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop();
         messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(S.loyaltyRewardSaved)));
+          ..dismissAppToasts()
+          ..showAppToast(SnackBar(content: Text(S.loyaltyRewardSaved)));
         break;
       case LoyaltyRewardSaveOutcome.duplicateTarget:
         setState(() => _error = S.loyaltyRewardDuplicateTarget);

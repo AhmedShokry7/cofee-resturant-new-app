@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:new_coffee/core/constant/app_images.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -15,6 +16,8 @@ import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
 import 'package:new_coffee/features/orders/presentation/views/orders_page.dart';
 import 'package:new_coffee/features/orders/presentation/views/track_order_page.dart';
+
+import 'support/toastification_test_setup.dart';
 
 class _FakeOrdersRepository implements OrdersRepository {
   _FakeOrdersRepository({List<OrderItemModel>? orders, this.fail = false})
@@ -107,11 +110,13 @@ Future<void> _pumpPage(WidgetTester tester, OrdersRepository repository) {
   // The repository sits above the navigator because a pushed route is built by
   // the root navigator and never inherits a screen-level provider.
   return tester.pumpWidget(
-    RepositoryProvider<OrdersRepository>.value(
-      value: repository,
-      child: MaterialApp(
-        onGenerateRoute: AppRouteGenerator.onGenerateRoute,
-        home: const OrdersPage(),
+    ToastificationWrapper(
+      child: RepositoryProvider<OrdersRepository>.value(
+        value: repository,
+        child: MaterialApp(
+          onGenerateRoute: AppRouteGenerator.onGenerateRoute,
+          home: const OrdersPage(),
+        ),
       ),
     ),
   );
@@ -122,7 +127,9 @@ void main() {
 
   setUp(() {
     AppLocale.instance.debugSet(AppLanguage.english);
+    resetToastificationForTest();
   });
+  tearDown(resetToastificationForTest);
 
   testWidgets('renders one card per order with number, items and total', (
     tester,

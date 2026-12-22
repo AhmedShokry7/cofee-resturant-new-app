@@ -1,3 +1,5 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
+
 import 'payment_report_page.dart';
 import 'refund_review_panel.dart';
 
@@ -156,13 +158,13 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
           .requestRecheck(paymentId);
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.moyasarRecheckQueued)));
+            .showAppToast(SnackBar(content: Text(S.moyasarRecheckQueued)));
         _refresh();
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.moyasarRecheckFailed)));
+            .showAppToast(SnackBar(content: Text(S.moyasarRecheckFailed)));
       }
     } finally {
       if (mounted) setState(() => _busyPaymentId = null);
@@ -222,7 +224,7 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
         reason: reason,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showAppToast(
           SnackBar(
             content: Text(
               suspend ? S.paymentControlSuspended : S.paymentControlActive,
@@ -234,7 +236,7 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.paymentControlSaveFailed)));
+            .showAppToast(SnackBar(content: Text(S.paymentControlSaveFailed)));
       }
     } finally {
       if (mounted) setState(() => _controlMutationBusy = false);
@@ -270,13 +272,13 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
       );
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.paymentControlSaved)));
+            .showAppToast(SnackBar(content: Text(S.paymentControlSaved)));
         _refresh();
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.paymentControlSaveFailed)));
+            .showAppToast(SnackBar(content: Text(S.paymentControlSaveFailed)));
       }
     } finally {
       if (mounted) setState(() => _controlMutationBusy = false);
@@ -331,7 +333,7 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.paymentControlLoadFailed)));
+            .showAppToast(SnackBar(content: Text(S.paymentControlLoadFailed)));
       }
     }
   }
@@ -408,7 +410,7 @@ class _MoyasarReliabilityPanelState extends State<MoyasarReliabilityPanel> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.paymentsExportFailed)));
+            .showAppToast(SnackBar(content: Text(S.paymentsExportFailed)));
       }
     } finally {
       if (mounted) setState(() => _exporting = false);

@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -24,7 +25,7 @@ Future<void> setPushAndReport(BuildContext context, bool requested) async {
   final cubit = context.read<NotificationsCubit>();
   final saved = await cubit.setPushEnabled(requested);
   if (!context.mounted || saved) return;
-  ScaffoldMessenger.of(context).showSnackBar(
+  ScaffoldMessenger.of(context).showAppToast(
     SnackBar(
       content: Text(
         requested ? S.notificationPushNotSaved : S.preferenceNotSaved,

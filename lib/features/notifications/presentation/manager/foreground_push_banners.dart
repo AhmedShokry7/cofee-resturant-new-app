@@ -1,3 +1,5 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
+
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -5,8 +7,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/navigation/app_route_observer.dart';
 import 'package:new_coffee/core/navigation/notification_routes.dart';
 import 'package:new_coffee/core/navigation/root_navigator.dart';
+import 'package:new_coffee/features/checkout/presentation/views/payment_success_page.dart';
 import 'package:new_coffee/features/notifications/data/services/push_service.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -35,6 +39,17 @@ class ForegroundPushBanners {
   }
 
   void _show(RemoteMessage message) {
+    final isOrderStatus =
+        message.data['related_entity_type'] == 'order' ||
+        message.data['type'] == 'order_status';
+    if (isOrderStatus &&
+        AppRouteObserver.instance.currentRouteName.value ==
+            PaymentSuccessPage.routeName) {
+      // The freshly created order is already being confirmed on this page.
+      // Keep its push from covering the in-page success celebration.
+      return;
+    }
+
     final arabic = AppLocale.instance.isArabic;
     final title =
         message.data[arabic ? 'title_ar' : 'title_en'] ??
@@ -58,8 +73,8 @@ class ForegroundPushBanners {
         message.notification?.android?.imageUrl ??
         message.data['image_url'];
     messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+      ..dismissAppToasts()
+      ..showAppToast(
         SnackBar(
           persist: false,
           content: Row(

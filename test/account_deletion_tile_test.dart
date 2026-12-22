@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/auth/data/repositories/identity_linking_repository.dart';
 import 'package:new_coffee/features/profile/data/repositories/account_deletion_repository.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/account_deletion_tile.dart';
+
+import 'support/toastification_test_setup.dart';
 
 class _IdentityRepository implements IdentityLinkingRepository {
   final calls = <String>[];
@@ -37,6 +40,9 @@ class _IdentityRepository implements IdentityLinkingRepository {
 }
 
 void main() {
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
+
   testWidgets('refreshes deletion status when the app resumes', (tester) async {
     var reads = 0;
     final repository = AccountDeletionRepository(
@@ -49,7 +55,9 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: AccountDeletionTile(repository: repository)),
+      ToastificationWrapper(
+        child: MaterialApp(home: AccountDeletionTile(repository: repository)),
+      ),
     );
     await tester.pumpAndSettle();
     expect(reads, 1);
@@ -78,7 +86,9 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: AccountDeletionTile(repository: repository)),
+      ToastificationWrapper(
+        child: MaterialApp(home: AccountDeletionTile(repository: repository)),
+      ),
     );
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
@@ -105,7 +115,9 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: AccountDeletionTile(repository: repository)),
+      ToastificationWrapper(
+        child: MaterialApp(home: AccountDeletionTile(repository: repository)),
+      ),
     );
     await tester.pumpAndSettle();
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -130,11 +142,13 @@ void main() {
       processRequest: (requestId) async => processed.add(requestId),
     );
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: AccountDeletionTile(
-            repository: repository,
-            identityRepository: identity,
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(
+            body: AccountDeletionTile(
+              repository: repository,
+              identityRepository: identity,
+            ),
           ),
         ),
       ),

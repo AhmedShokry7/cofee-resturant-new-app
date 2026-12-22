@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -97,7 +98,7 @@ class _AddressesView extends StatelessWidget {
         final message = state.errorCopy;
         if (message == null) return;
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
+            .showAppToast(SnackBar(content: Text(message)));
         context.read<AddressesCubit>().clearError();
       },
       child: BlocBuilder<AddressesCubit, AddressesState>(

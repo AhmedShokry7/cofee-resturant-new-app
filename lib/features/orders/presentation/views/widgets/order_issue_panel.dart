@@ -1,3 +1,5 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
+
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -99,7 +101,7 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
                           );
                       if (processed.bytes.length > 300000) {
                         if (dialog.mounted) {
-                          ScaffoldMessenger.of(dialog).showSnackBar(
+                          ScaffoldMessenger.of(dialog).showAppToast(
                             SnackBar(content: Text(S.issuePhotoLarge)),
                           );
                         }
@@ -109,7 +111,7 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
                       if (dialog.mounted) update(() => photo = encoded);
                     } on ImageCompressionException {
                       if (dialog.mounted) {
-                        ScaffoldMessenger.of(dialog).showSnackBar(
+                        ScaffoldMessenger.of(dialog).showAppToast(
                           SnackBar(content: Text(S.issuePhotoLarge)),
                         );
                       }
@@ -117,7 +119,7 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
                       if (dialog.mounted) {
                         ScaffoldMessenger.of(
                           dialog,
-                        ).showSnackBar(SnackBar(content: Text(S.issueRetry)));
+                        ).showAppToast(SnackBar(content: Text(S.issueRetry)));
                       }
                     }
                   },
@@ -155,7 +157,7 @@ class _OrderIssuePanelState extends State<OrderIssuePanel> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.issueRetry)));
+            .showAppToast(SnackBar(content: Text(S.issueRetry)));
       }
     } finally {
       if (mounted) setState(() => busy = false);

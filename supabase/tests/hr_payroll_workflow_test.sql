@@ -194,7 +194,7 @@ begin
     raise exception 'FAIL 4: an empty run was approved';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%no statements; nothing to approve%' then raise; end if;
   end;
   perform set_config('test.empty_approve_refused', 'true', true);
@@ -214,7 +214,7 @@ begin
     raise exception 'FAIL 5: an unpaid run was closed';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%only a paid run can be closed%' then raise; end if;
   end;
   perform set_config('test.close_before_paid_refused', 'true', true);
@@ -242,7 +242,7 @@ begin
     raise exception 'FAIL 5c: a correction slipped into a closed period';
   exception
     when others then
-      if sqlstate <> '23514' then raise; end if;
+      if sqlstate IS DISTINCT FROM '23514' then raise; end if;
       if sqlerrm not like '%payroll period is already closed%' then raise; end if;
   end;
   perform set_config('test.closed_correction_refused', 'true', true);
@@ -260,7 +260,7 @@ begin
     (select id::uuid from hr.adjustments where reason = 'مكافأة متأخرة')::uuid, true, 'اعتماد متأخر');
 exception
   when others then
-    if sqlstate <> '42501' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' then raise; end if;
     raise exception 'FAIL 6 setup: the owner must be able to review; got %', sqlerrm;
 end $$;
 
@@ -476,13 +476,13 @@ begin
       'TEST-ONLY: restricted scope fixture', null);
     raise exception 'FAIL 7d: branch-scoped manager prepared a global payroll policy';
   exception when others then
-    if sqlstate <> '42501' or sqlerrm not like '%all-branch scope%' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' or sqlerrm not like '%all-branch scope%' then raise; end if;
   end;
   begin
     perform public.admin_hr_payroll_proration_policies();
     raise exception 'FAIL 7d: branch-scoped manager read global payroll policy history';
   exception when others then
-    if sqlstate <> '42501' or sqlerrm not like '%all-branch scope%' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' or sqlerrm not like '%all-branch scope%' then raise; end if;
   end;
 
   perform set_config('request.jwt.claims',
@@ -499,7 +499,7 @@ begin
     raise exception 'FAIL 7d: the policy preparer approved their own policy';
   exception
     when others then
-      if sqlstate <> '42501' or sqlerrm not like '%preparer cannot approve%' then raise; end if;
+      if sqlstate IS DISTINCT FROM '42501' or sqlerrm not like '%preparer cannot approve%' then raise; end if;
   end;
 
   perform set_config('request.jwt.claims',

@@ -24,6 +24,7 @@ class DbImage extends StatelessWidget {
     this.height,
     this.memCacheWidth,
     this.memCacheHeight,
+    this.cacheKey,
     this.borderRadius,
     this.iconSize = 24,
     this.respectFit = true,
@@ -49,6 +50,11 @@ class DbImage extends StatelessWidget {
   /// changing the widget's constraints. Web's HTML image path ignores them.
   final int? memCacheWidth;
   final int? memCacheHeight;
+
+  /// Optional stable identity when the transport URL changes, such as a
+  /// signed URL for an immutable private Storage object. The cached network
+  /// implementation uses it; direct browser `<img>` rendering ignores it.
+  final String? cacheKey;
   final BorderRadiusGeometry? borderRadius;
   final double iconSize;
   final WidgetBuilder? fallbackBuilder;
@@ -157,6 +163,7 @@ class DbImage extends StatelessWidget {
                 height: height,
                 memCacheWidth: decodeWidth,
                 memCacheHeight: decodeHeight,
+                cacheKey: cacheKey,
                 iconSize: iconSize,
                 fallbackBuilder: fallbackBuilder,
               )
@@ -168,6 +175,7 @@ class DbImage extends StatelessWidget {
                 height: height,
                 memCacheWidth: decodeWidth,
                 memCacheHeight: decodeHeight,
+                cacheKey: cacheKey,
                 iconSize: iconSize,
                 fallbackBuilder: fallbackBuilder,
               );

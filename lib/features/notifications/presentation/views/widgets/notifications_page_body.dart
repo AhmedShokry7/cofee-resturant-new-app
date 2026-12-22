@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -125,7 +126,7 @@ class NotificationsPageBody extends StatelessWidget {
             if (!context.mounted || deleted) return deleted;
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(SnackBar(content: Text(S.notificationDeleteFailed)));
+            ).showAppToast(SnackBar(content: Text(S.notificationDeleteFailed)));
             return false;
           },
           child: NotificationTile(

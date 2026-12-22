@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -218,7 +219,7 @@ class _ProductSubscriptionsView extends StatelessWidget {
       if (context.mounted) context.read<ProductSubscriptionsCubit>().load();
     } catch (_) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(content: Text(S.couldNotPrepareSubscriptionOrder)),
       );
     }
@@ -242,8 +243,8 @@ class _ProductSubscriptionsView extends StatelessWidget {
         listener: (context, state) {
           if (state.error == ProductSubscriptionsError.action) {
             ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
+              ..dismissAppToasts()
+              ..showAppToast(
                 SnackBar(content: Text(S.productSubscriptionUpdateFailed)),
               );
           }

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -25,6 +26,7 @@ import 'package:new_coffee/features/subscriptions/presentation/views/subscriptio
 import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_plan_card.dart';
 
 import 'support/empty_saved_cards_repository.dart';
+import 'support/toastification_test_setup.dart';
 
 /// The plans page is the customer's first look at a paid product, so its two
 /// failure modes matter more than its happy path: a guest must not be sent a
@@ -177,25 +179,28 @@ Future<BranchCubit> _pumpPage(
   final branch = BranchCubit(repository: _FakeBranchRepository(branches));
   addTearDown(branch.close);
   await tester.pumpWidget(
-    MultiRepositoryProvider(
-      providers: [
-        RepositoryProvider<SubscriptionRepository>.value(value: repo),
-        RepositoryProvider<PaymentRepository>.value(value: _FakePayment()),
-      ],
-      child: BlocProvider(
-        create: (_) => SavedCardsCubit(repository: EmptySavedCardsRepository()),
-        child: MaterialApp(
-          routes: {
-            SubscriptionPlanDetailsPage.routeName: (context) {
-              final plan =
-                  ModalRoute.of(context)!.settings.arguments
-                      as SubscriptionPlan;
-              return SubscriptionPlanDetailsPage(plan: plan);
+    ToastificationWrapper(
+      child: MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<SubscriptionRepository>.value(value: repo),
+          RepositoryProvider<PaymentRepository>.value(value: _FakePayment()),
+        ],
+        child: BlocProvider(
+          create: (_) =>
+              SavedCardsCubit(repository: EmptySavedCardsRepository()),
+          child: MaterialApp(
+            routes: {
+              SubscriptionPlanDetailsPage.routeName: (context) {
+                final plan =
+                    ModalRoute.of(context)!.settings.arguments
+                        as SubscriptionPlan;
+                return SubscriptionPlanDetailsPage(plan: plan);
+              },
             },
-          },
-          home: BlocProvider.value(
-            value: branch,
-            child: const SubscriptionPlansPage(),
+            home: BlocProvider.value(
+              value: branch,
+              child: const SubscriptionPlansPage(),
+            ),
           ),
         ),
       ),
@@ -216,9 +221,11 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     AppLocale.instance.debugSet(AppLanguage.english);
+    resetToastificationForTest();
   });
 
   tearDown(() => SupabaseService.debugReset());
+  tearDown(resetToastificationForTest);
 
   testWidgets('a signed-out customer is asked to sign in, not shown an error', (
     tester,
@@ -370,7 +377,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text(S.couldNotStartSubscription), findsOneWidget);
     expect(

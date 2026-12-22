@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -76,12 +77,12 @@ class _EditProfileViewState extends State<EditProfileView> {
       );
       if (verified != true || !mounted) return;
       navigator.pop();
-      messenger.showSnackBar(SnackBar(content: Text(S.profileUpdated)));
+      messenger.showAppToast(SnackBar(content: Text(S.profileUpdated)));
       return;
     }
     if (!saved || !mounted) return;
     navigator.pop();
-    messenger.showSnackBar(SnackBar(content: Text(S.profileUpdated)));
+    messenger.showAppToast(SnackBar(content: Text(S.profileUpdated)));
   }
 
   /// Asks for the three password entries, then moves the account's password.
@@ -98,7 +99,7 @@ class _EditProfileViewState extends State<EditProfileView> {
         );
     if (!changedOnServer || !mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(S.passwordChanged)));
+        .showAppToast(SnackBar(content: Text(S.passwordChanged)));
   }
 
   @override
@@ -112,7 +113,7 @@ class _EditProfileViewState extends State<EditProfileView> {
           _seeded && current.error != null && current.error != previous.error,
       listener: (context, state) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(state.errorCopy!)));
+            .showAppToast(SnackBar(content: Text(state.errorCopy!)));
         context.read<AccountDetailsCubit>().clearError();
       },
       child: Scaffold(
@@ -161,7 +162,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                 } else if (authCubit.state is AuthFailure) {
                   final failure = authCubit.state as AuthFailure;
                   if (messenger.mounted) {
-                    messenger.showSnackBar(
+                    messenger.showAppToast(
                       SnackBar(content: Text(failure.message)),
                     );
                   }

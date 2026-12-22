@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -213,7 +214,7 @@ class _DeliveryHandoverPanelState extends State<DeliveryHandoverPanel> {
   void _message(String value) {
     if (mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(value)));
+          .showAppToast(SnackBar(content: Text(value)));
     }
   }
 

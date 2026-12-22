@@ -3,7 +3,7 @@ import { type AssistantDeps, handleRequest } from "../ai-assistant/handler.ts";
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-correlation-id",
+    "authorization, x-client-info, apikey, content-type, x-correlation-id, x-ai-evaluation-authorization",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 

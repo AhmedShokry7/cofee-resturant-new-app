@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -123,7 +124,7 @@ class _SubscriptionDetailsDialogState extends State<SubscriptionDetailsDialog> {
       case SubscriptionRemoveOutcome.removed:
         final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop();
-        messenger.showSnackBar(
+        messenger.showAppToast(
           SnackBar(content: Text(S.subscriptionsRemoveSuccess)),
         );
         break;
@@ -182,7 +183,7 @@ class _SubscriptionDetailsDialogState extends State<SubscriptionDetailsDialog> {
       case SubscriptionCancelOutcome.cancelled:
         final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop();
-        messenger.showSnackBar(
+        messenger.showAppToast(
           SnackBar(content: Text(S.subscriptionsCancelledSuccess)),
         );
         break;
@@ -203,8 +204,8 @@ class _SubscriptionDetailsDialogState extends State<SubscriptionDetailsDialog> {
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..dismissAppToasts()
+      ..showAppToast(SnackBar(content: Text(message)));
   }
 
   @override

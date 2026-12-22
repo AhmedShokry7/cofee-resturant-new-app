@@ -15,6 +15,34 @@ http.Response _json(Object body, http.Request request) => http.Response(
 );
 
 void main() {
+  test('personal bundle image cache identity ignores signed URL rotation', () {
+    final first = CustomerBundle.fromJson({
+      'id': 'bundle-1',
+      'user_id': 'customer-1',
+      'name': 'Morning coffee',
+      'image_path': 'customer-1/bundles/hero.webp',
+      'image_url': 'https://storage.test/hero.webp?token=first',
+    });
+    final refreshed = CustomerBundle.fromJson({
+      'id': 'bundle-1',
+      'user_id': 'customer-1',
+      'name': 'Morning coffee',
+      'image_path': 'customer-1/bundles/hero.webp',
+      'image_url': 'https://storage.test/hero.webp?token=rotated',
+    });
+    final otherCustomer = CustomerBundle.fromJson({
+      'id': 'bundle-1',
+      'user_id': 'customer-2',
+      'name': 'Morning coffee',
+      'image_path': 'customer-2/bundles/hero.webp',
+      'image_url': 'https://storage.test/hero.webp?token=rotated',
+    });
+
+    expect(first.imageUrl, isNot(refreshed.imageUrl));
+    expect(first.imageCacheKey, refreshed.imageCacheKey);
+    expect(first.imageCacheKey, isNot(otherCustomer.imageCacheKey));
+  });
+
   test('bundle aggregate mutations use one owner-scoped RPC each', () async {
     const bundleId = 'bundle-1';
     const firstProduct = 'product-1';

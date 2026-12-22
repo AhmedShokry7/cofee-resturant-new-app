@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -31,8 +32,8 @@ class StaffCodeBlock extends StatelessWidget {
     if (!context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(S.staffInviteCodeCopied)));
+      ..dismissAppToasts()
+      ..showAppToast(SnackBar(content: Text(S.staffInviteCodeCopied)));
   }
 
   Future<void> _copyLink(BuildContext context) async {
@@ -46,16 +47,16 @@ class StaffCodeBlock extends StatelessWidget {
     if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(S.staffInviteLinkUnavailable)));
+        ..dismissAppToasts()
+        ..showAppToast(SnackBar(content: Text(S.staffInviteLinkUnavailable)));
       return;
     }
     await Clipboard.setData(ClipboardData(text: uri.toString()));
     if (!context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(S.staffInviteLinkCopied)));
+      ..dismissAppToasts()
+      ..showAppToast(SnackBar(content: Text(S.staffInviteLinkCopied)));
   }
 
   @override

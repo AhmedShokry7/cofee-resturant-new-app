@@ -8,7 +8,9 @@ import {
   canonicalizeOpenRouterModel,
   createCallerRpc,
   createProviderPrivacyContext,
+  createSyntheticEvaluationRegistry,
   getAvailableAgentTools,
+  getServerTaskSource,
   parseOpenAiToolReply,
   parseStructuredToolPlan,
   parseToolArguments,
@@ -22,10 +24,80 @@ import {
 } from "./admin-agent.ts";
 import { buildAdminAgentSystemPrompt } from "./admin-agent-prompt.ts";
 import {
+  renderOperationalLearningContext,
+  selectOperationalLearningExamples,
+} from "./operational-learning.ts";
+import {
   createSyntheticDiagnosticRegistry,
   executeSyntheticDiagnosticTool,
   SYNTHETIC_ADMIN_DIAGNOSTIC_DATA,
 } from "./test-fixtures/synthetic-business.ts";
+
+Deno.test("synthetic evaluation registry exposes only branch-scoped read RPCs", async () => {
+  const config = {
+    runId: "3c2e0000-0000-4000-8000-000000000001",
+    branchAId: "00000000-0000-4000-8000-000000000011",
+    branchBId: "00000000-0000-4000-8000-000000000012",
+  };
+  const registry = createSyntheticEvaluationRegistry(config);
+  assertEquals(registry.all().map((tool) => tool.rpc), [
+    "admin_assistant_eval_metrics_scoped",
+    "admin_assistant_eval_customer_catalog_scoped",
+    "admin_assistant_eval_validate_options_scoped",
+  ]);
+  assertEquals(registry.all().every((tool) => tool.risk === "read_only"), true);
+  assertEquals(
+    registry.all().some((tool) => tool.name === "search_orders"),
+    false,
+  );
+
+  const metrics = registry.find("read_synthetic_evaluation_metrics");
+  assert(metrics);
+  assertEquals(metrics.args({ branch_code: "A", metric: "sales" }), {
+    p_run_id: config.runId,
+    p_branch_id: config.branchAId,
+    p_metric: "sales",
+  });
+  assertEquals(metrics.args({ branch_code: "B", metric: "inventory" }), {
+    p_run_id: config.runId,
+    p_branch_id: config.branchBId,
+    p_metric: "inventory",
+  });
+  let calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const rpc = createCallerRpc({
+    rpc: (name, args) => {
+      calls.push({ name, args });
+      return Promise.resolve({ data: { dataset: "synthetic" }, error: null });
+    },
+  });
+  await rpc(metrics, { branch_code: "B", metric: "sales" });
+  assertEquals(calls, [{
+    name: "admin_assistant_eval_metrics_scoped",
+    args: {
+      p_run_id: config.runId,
+      p_branch_id: config.branchBId,
+      p_metric: "sales",
+    },
+  }]);
+  let invalidBranchRejected = false;
+  try {
+    metrics.args({ branch_code: "C", metric: "sales" });
+  } catch {
+    invalidBranchRejected = true;
+  }
+  assertEquals(invalidBranchRejected, true);
+
+  let invalidScopeRejected = false;
+  try {
+    createSyntheticEvaluationRegistry({
+      ...config,
+      branchBId: config.branchAId,
+    });
+  } catch {
+    invalidScopeRejected = true;
+  }
+  assertEquals(invalidScopeRejected, true);
+});
 
 Deno.test("synthetic diagnostic dataset is clearly isolated and complete", () => {
   assertEquals(
@@ -51,6 +123,105 @@ Deno.test("synthetic diagnostic dataset is clearly isolated and complete", () =>
     JSON.stringify(SYNTHETIC_ADMIN_DIAGNOSTIC_DATA).includes("@"),
     false,
   );
+});
+
+Deno.test("operational learning accepts only safe examples for offered tools", () => {
+  const valid = {
+    knowledge_key: "orders_search_en_v1",
+    payload: {
+      learning_schema_version: 1,
+      intent: "orders.search",
+      dialect: "en",
+      label: "positive",
+      question_ar: "ابحث عن الطلب رقم مثال",
+      question_en: "Find the example order by its number",
+      expected_steps: [{
+        tool: "search_orders",
+        arguments: { query: "<order_number>", limit: 10 },
+      }],
+      required_permissions: ["orders.read"],
+      preconditions: ["Use the exact order number supplied by the staff member."],
+      common_misunderstandings: ["A search does not change order state."],
+    },
+  };
+  const examples = selectOperationalLearningExamples(
+    [
+      { ...valid, knowledge_key: "unoffered_tool", payload: {
+        ...valid.payload,
+        expected_steps: [{
+          tool: "prepare_order_action",
+          arguments: { order_number: "<order_number>", action: "cancel" },
+        }],
+      } },
+      { ...valid, knowledge_key: "evaluation_fixture", payload: {
+        ...valid.payload,
+        learning_schema_version: 2,
+      } },
+      valid,
+    ],
+    new Set(["search_orders"]),
+    (tool, args) => {
+      try {
+        parseToolArguments(JSON.stringify(args), tool, ADMIN_CAPABILITY_REGISTRY);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  );
+  assertEquals(examples.length, 1);
+  assertEquals(examples[0].expectedSteps[0].tool, "search_orders");
+  const context = renderOperationalLearningContext(examples);
+  assert(context?.includes("Current permission checks"));
+  assert(context?.includes("<order_number>"));
+});
+
+Deno.test("agent applies approved learning as advisory context and fails open safely", async () => {
+  let providerRequest = "";
+  let requestedToolNames: string[] = [];
+  await runAdminAgent([{ role: "user", content: "Can you help me find an order?" }], {
+    retrieveOperationalLearning: async (_query, toolNames) => {
+      requestedToolNames = toolNames;
+      return [{
+        knowledge_key: "orders_search_en_v1",
+        payload: {
+          learning_schema_version: 1,
+          intent: "orders.search",
+          dialect: "en",
+          label: "positive",
+          question_ar: "ابحث عن الطلب رقم مثال",
+          question_en: "Find the example order by its number",
+          expected_steps: [{
+            tool: "search_orders",
+            arguments: { query: "<order_number>" },
+          }],
+          required_permissions: ["orders.read"],
+          preconditions: [],
+          common_misunderstandings: [],
+        },
+      }];
+    },
+    ask: async (messages) => {
+      providerRequest = JSON.stringify(messages);
+      return { text: "Please send the order number." };
+    },
+    execute: async () => { throw new Error("unexpected_tool_execution"); },
+  });
+  assert(requestedToolNames.includes("search_orders"));
+  assert(providerRequest.includes("Reviewed Admin AI learning examples"));
+  assert(providerRequest.includes("Current permission checks"));
+  assert(providerRequest.includes("<order_number>"));
+
+  let unavailableContext = "";
+  await runAdminAgent([{ role: "user", content: "Hello" }], {
+    retrieveOperationalLearning: async () => { throw new Error("rpc_unavailable"); },
+    ask: async (messages) => {
+      unavailableContext = JSON.stringify(messages);
+      return { text: "Hello." };
+    },
+    execute: async () => { throw new Error("unexpected_tool_execution"); },
+  });
+  assert(!unavailableContext.includes("Reviewed Admin AI learning examples"));
 });
 
 Deno.test("production orchestrator executes a model-planned synthetic cross-domain read", async () => {
@@ -435,9 +606,9 @@ function assertEquals(actual: unknown, expected: unknown) {
 }
 
 Deno.test("admin registry exposes reviewed read tools and confirmation-gated previews", () => {
-  assertEquals(ADMIN_AGENT_TOOLS.length, 52);
+  assertEquals(ADMIN_AGENT_TOOLS.length, 53);
   assert(
-    ADMIN_AGENT_TOOLS.filter((tool) => tool.risk === "read_only").length === 35,
+    ADMIN_AGENT_TOOLS.filter((tool) => tool.risk === "read_only").length === 36,
   );
   assertEquals(
     ADMIN_AGENT_TOOLS.filter((tool) => tool.risk === "write_preview").length,
@@ -446,8 +617,97 @@ Deno.test("admin registry exposes reviewed read tools and confirmation-gated pre
   assert(
     ADMIN_AGENT_TOOLS.filter((tool) => tool.risk === "write_preview").every((
       tool,
-    ) => tool.rpc.includes("prepare") || tool.rpc.includes("preview")),
+    ) =>
+      (tool.rpc.includes("prepare") || tool.rpc.includes("preview")) &&
+      tool.serverTaskSource !== undefined
+    ),
   );
+});
+
+Deno.test("write previews map to opaque server task sources", () => {
+  const order = ADMIN_CAPABILITY_REGISTRY.find("prepare_order_action")!;
+  assertEquals(
+    getServerTaskSource(order, { action: "cancel" }, {
+      approval_token: "a".repeat(64),
+    }),
+    {
+      sourceOperation: "order_cancel",
+      approvalToken: "a".repeat(64),
+    },
+  );
+  const banner = ADMIN_CAPABILITY_REGISTRY.find("prepare_banner_state")!;
+  assertEquals(
+    getServerTaskSource(banner, {}, {
+      preview_id: "123e4567-e89b-42d3-a456-426614174000",
+    }),
+    {
+      sourceOperation: "banner_state",
+      previewId: "123e4567-e89b-42d3-a456-426614174000",
+    },
+  );
+  assertEquals(
+    getServerTaskSource(banner, {}, { preview_id: "not-a-uuid" }),
+    undefined,
+  );
+});
+
+Deno.test("HR workforce summary is permission scoped and strips dashboard data", () => {
+  const tool = ADMIN_CAPABILITY_REGISTRY.find("get_hr_workforce_summary");
+  assert(tool);
+  assertEquals([tool.permission, tool.risk, tool.rpc], [
+    "hr.employee.read",
+    "read_only",
+    "admin_hr_dashboard",
+  ]);
+  assertEquals(tool.args({}), { p_branch_id: null });
+  assertEquals(
+    tool.normalizeResult?.({
+      headcount: {
+        total: 12,
+        active: 10,
+        probation: 1,
+        on_leave: 1,
+        terminated: 0,
+      },
+      today_attendance: { present: 8 },
+      finance: { open_discrepancy_amount: 500 },
+      payroll: { total_net: 7000 },
+      me: { staff_id: "private-staff-id" },
+    }),
+    {
+      total: 12,
+      active: 10,
+      probation: 1,
+      on_leave: 1,
+      terminated: 0,
+    },
+  );
+  assertEquals(
+    buildAgentResultCard(tool.name, {
+      total: 12,
+      active: 10,
+      probation: 1,
+      on_leave: 1,
+      terminated: 0,
+    })?.data,
+    {
+      metrics: {
+        total: 12,
+        active: 10,
+        probation: 1,
+        on_leave: 1,
+        terminated: 0,
+      },
+      rows: [],
+    },
+  );
+  let missingPermissionDataRejected = false;
+  try {
+    tool.normalizeResult?.({ headcount: null, me: { staff_id: "private" } });
+  } catch {
+    missingPermissionDataRejected = true;
+  }
+  assertEquals(missingPermissionDataRejected, true);
 });
 
 Deno.test("banner directory is bounded and strips image and linked record data", () => {
@@ -2387,6 +2647,17 @@ Deno.test("structured plan scheduler waits for verified evidence dependencies", 
   const productId = "123e4567-e89b-42d3-a456-426614174000";
   const branchId = "223e4567-e89b-42d3-a456-426614174000";
   const executed: string[] = [];
+  const checkpointedPlan: Array<{
+    stepKey: string;
+    tool: string;
+    risk: "read_only" | "write_preview";
+    dependsOn: string[];
+  }> = [];
+  const checkpointedSteps: Array<{
+    stepKey: string;
+    state: string;
+    resultHash?: string;
+  }> = [];
   const plan = {
     version: 2,
     objective: "Analyze product sales and inventory",
@@ -2417,6 +2688,16 @@ Deno.test("structured plan scheduler waits for verified evidence dependencies", 
       return { text: "Sales and stock evidence are verified." };
     },
     askStructuredPlan: async () => ({ text: JSON.stringify(plan) }),
+    onTaskPlan: async ({ steps }) => {
+      checkpointedPlan.push(...steps);
+      return {
+        taskId: "123e4567-e89b-42d3-a456-426614174000",
+        provenance: "server_agent_task_execution",
+      };
+    },
+    onTaskStep: async ({ stepKey, state, resultHash }) => {
+      checkpointedSteps.push({ stepKey, state, resultHash });
+    },
     execute: async (tool) => {
       executed.push(tool.name);
       if (tool.name === "get_product_performance") {
@@ -2438,6 +2719,17 @@ Deno.test("structured plan scheduler waits for verified evidence dependencies", 
   assertEquals(executed[2], "get_product_stock");
   assertEquals(result.state, "completed");
   assert(result.planningSources.includes("structured_model"));
+  assertEquals(checkpointedPlan.length, 3);
+  assertEquals(checkpointedPlan[2].dependsOn.length, 2);
+  assertEquals(
+    checkpointedSteps.filter((step) => step.state === "completed").length,
+    3,
+  );
+  assert(
+    checkpointedSteps.filter((step) => step.state === "completed").every(
+      (step) => /^[a-f0-9]{64}$/.test(step.resultHash ?? ""),
+    ),
+  );
 });
 
 Deno.test("malformed native tool response recovers only through validated structured plan", async () => {
@@ -3666,6 +3958,8 @@ Deno.test("agent requires catalog duplicate search before product preview", asyn
 Deno.test("model can search, then prepare a product preview and stop pending confirmation", async () => {
   let asks = 0;
   let rpcCalls = 0;
+  let taskStarts = 0;
+  let taskStart: Record<string, unknown> | undefined;
   const result = await runAdminAgent([{
     role: "user",
     content: "Add iced latte for 22",
@@ -3689,8 +3983,20 @@ Deno.test("model can search, then prepare a product preview and stop pending con
     execute: async (tool) => {
       rpcCalls++;
       return tool.risk === "write_preview"
-        ? { preview_id: "opaque-preview", expires_at: "2026-11-30T12:00:00Z" }
+        ? {
+          preview_id: "123e4567-e89b-42d3-a456-426614174000",
+          expires_at: "2026-11-30T12:00:00Z",
+        }
         : { products: [], categories: [] };
+    },
+    onPendingConfirmation: async (entry) => {
+      taskStarts++;
+      taskStart = entry;
+      return {
+        task_id: "123e4567-e89b-42d3-a456-426614174099",
+        state: "pending_confirmation",
+        provenance: "server_action_lifecycle",
+      };
     },
   });
   assertEquals(asks, 2);
@@ -3701,8 +4007,19 @@ Deno.test("model can search, then prepare a product preview and stop pending con
   ]);
   assert(result.pendingConfirmation !== undefined);
   const confirmation = result.pendingConfirmation as Record<string, any>;
-  assertEquals(confirmation.preview_id, "opaque-preview");
+  assertEquals(confirmation.preview_id, "123e4567-e89b-42d3-a456-426614174000");
   assertEquals(confirmation.proposal.name_ar, "آيس لاتيه");
+  assertEquals(taskStarts, 1);
+  assertEquals(taskStart, {
+    tool: "prepare_product_creation",
+    sourceOperation: "catalog_product_save",
+    previewId: "123e4567-e89b-42d3-a456-426614174000",
+  });
+  assertEquals(confirmation.server_task, {
+    task_id: "123e4567-e89b-42d3-a456-426614174099",
+    state: "pending_confirmation",
+    provenance: "server_action_lifecycle",
+  });
 });
 
 Deno.test("campaign draft uses a confirmation preview without audience targeting", async () => {

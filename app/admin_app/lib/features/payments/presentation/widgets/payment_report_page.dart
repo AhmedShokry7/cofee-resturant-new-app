@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
@@ -170,7 +171,7 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showAppToast(
           SnackBar(
             content: Text(
               _s(

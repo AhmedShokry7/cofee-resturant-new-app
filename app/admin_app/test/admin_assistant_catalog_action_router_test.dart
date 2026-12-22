@@ -3,6 +3,42 @@ import 'package:admin_app/features/admin_assistant/data/admin_assistant_reposito
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'catalog preview actions map into server lifecycle source operations',
+    () {
+      expect(
+        AdminAssistantCatalogActionRouter.sourceOperationForActionType(
+          'catalog.product.save',
+        ),
+        'catalog_product_save',
+      );
+      expect(
+        AdminAssistantCatalogActionRouter.sourceOperationForActionType(
+          'catalog.category.save',
+        ),
+        'catalog_category_save',
+      );
+      expect(
+        AdminAssistantCatalogActionRouter.sourceOperationForActionType(
+          'marketing.coupon.save',
+        ),
+        'coupon_draft',
+      );
+      expect(
+        AdminAssistantCatalogActionRouter.sourceOperationForActionType(
+          'marketing.coupon.activate',
+        ),
+        'coupon_state',
+      );
+      expect(
+        AdminAssistantCatalogActionRouter.sourceOperationForActionType(
+          'unreviewed.operation',
+        ),
+        isNull,
+      );
+    },
+  );
+
   group('AdminAssistantCatalogActionParser', () {
     test('parses bilingual product creation and Arabic price', () {
       final command = AdminAssistantCatalogActionParser.parse(

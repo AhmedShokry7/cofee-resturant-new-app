@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -11,6 +12,8 @@ import 'package:new_coffee/features/addresses/data/model/address_model.dart';
 import 'package:new_coffee/features/location/data/model/place_suggestion.dart';
 import 'package:new_coffee/features/location/data/repositories/place_search_repository.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
+
+import 'support/toastification_test_setup.dart';
 
 class _FakePlaceSearch implements PlaceSearchRepository {
   List<PlaceSuggestion> results = [];
@@ -47,6 +50,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
 
   late _FakePlaceSearch search;
 
@@ -67,22 +72,24 @@ void main() {
 
     search = _FakePlaceSearch();
     await tester.pumpWidget(
-      MaterialApp(
-        home: const Scaffold(body: Text('ROOT')),
-        routes: {
-          'form': (_) => RepositoryProvider<PlaceSearchRepository>.value(
-            value: search,
-            child: Scaffold(
-              body: AddressFormBody(
-                address: address,
-                onSave: (draft) async {
-                  captured?.call(draft);
-                  return save == null ? null : await save(draft);
-                },
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: const Scaffold(body: Text('ROOT')),
+          routes: {
+            'form': (_) => RepositoryProvider<PlaceSearchRepository>.value(
+              value: search,
+              child: Scaffold(
+                body: AddressFormBody(
+                  address: address,
+                  onSave: (draft) async {
+                    captured?.call(draft);
+                    return save == null ? null : await save(draft);
+                  },
+                ),
               ),
             ),
-          ),
-        },
+          },
+        ),
       ),
     );
     tester.state<NavigatorState>(find.byType(Navigator)).pushNamed('form');

@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -191,8 +192,8 @@ class _ReviewsPageState extends State<ReviewsPage> {
   void _showMessage(String message, {bool error = false}) {
     final messenger = ScaffoldMessenger.of(context);
     messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+      ..dismissAppToasts()
+      ..showAppToast(
         SnackBar(
           content: Text(message),
           backgroundColor: error ? AppColor.errorColor : null,

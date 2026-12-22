@@ -28,11 +28,39 @@ class AdminAssistantCatalogActionRouter {
   final AdminAssistantCatalogActionService _actions;
   bool _hasPendingPreview = false;
   AdminAssistantCatalogCommand? _missingCommand;
+  Map<String, dynamic>? _pendingTaskSource;
+  Map<String, dynamic>? _lastVerifiedAction;
 
   bool get hasPendingPreview => _hasPendingPreview;
 
   /// هل ثمة أمر كتالوج بانتظار بيانات ناقصة يكملها المستخدم؟
   bool get hasMissingCommand => _missingCommand != null;
+
+  static String? sourceOperationForActionType(String actionType) =>
+      switch (actionType) {
+        'catalog.product.save' => 'catalog_product_save',
+        'catalog.category.save' => 'catalog_category_save',
+        'marketing.coupon.save' => 'coupon_draft',
+        'marketing.coupon.activate' => 'coupon_state',
+        _ => null,
+      };
+
+  Map<String, dynamic>? takePendingTaskSource() {
+    final source = _pendingTaskSource;
+    return source == null ? null : Map<String, dynamic>.from(source);
+  }
+
+  Map<String, dynamic>? takeVerifiedAction() {
+    final action = _lastVerifiedAction;
+    _lastVerifiedAction = null;
+    return action;
+  }
+
+  Future<void> cancelPendingPreview() async {
+    await _actions.cancelPreparedAction();
+    _hasPendingPreview = false;
+    _pendingTaskSource = null;
+  }
 
   Future<String?> handle(String input) async {
     final normalized = AdminAssistantCatalogActionParser.normalize(input);
@@ -70,6 +98,7 @@ class AdminAssistantCatalogActionRouter {
     if (AdminAssistantCatalogActionParser.isCancel(query)) {
       await _actions.cancelPreparedAction();
       _hasPendingPreview = false;
+      _pendingTaskSource = null;
       return _ar
           ? 'ألغيت المعاينة. لم أغيّر بيانات المنتج أو التصنيف أو الكوبون.'
           : 'I cancelled the preview. No product, category, or coupon data was changed.';
@@ -82,6 +111,16 @@ class AdminAssistantCatalogActionRouter {
     try {
       final result = await _actions.confirmPreparedAction();
       _hasPendingPreview = false;
+      final source = _pendingTaskSource;
+      _pendingTaskSource = null;
+      if (result.succeeded && source != null) {
+        _lastVerifiedAction = {
+          ...source,
+          'operation': result.actionType,
+          'record': result.entityId,
+          'status': 'verified',
+        };
+      }
       return result.succeeded
           ? '${_actionName(result.actionType)} · ${result.entityId}'
           : (_ar
@@ -89,6 +128,7 @@ class AdminAssistantCatalogActionRouter {
                 : 'The system rejected the change: ${_friendlyReason(result.reason)}. I cannot confirm it succeeded.');
     } on AdminAssistantActionException catch (error) {
       _hasPendingPreview = false;
+      _pendingTaskSource = null;
       return error.code == 'preview_expired_or_data_changed'
           ? (_ar
                 ? 'انتهت المعاينة أو تغيّرت البيانات؛ رفض الخادم التنفيذ. اطلب التغيير مجددًا لمعاينة جديدة.'
@@ -282,6 +322,13 @@ class AdminAssistantCatalogActionRouter {
 
   String _showPreview(AdminAssistantActionPreview preview, {String? note}) {
     _hasPendingPreview = true;
+    final sourceOperation = sourceOperationForActionType(preview.actionType);
+    _pendingTaskSource = sourceOperation == null
+        ? null
+        : {
+            'source_operation': sourceOperation,
+            'source_preview_id': preview.id,
+          };
     final oldValues = _formatServerOldValues(preview);
     final proposed = preview.details.isEmpty
         ? (_ar ? 'لا توجد قيم مقترحة.' : 'No proposed values.')

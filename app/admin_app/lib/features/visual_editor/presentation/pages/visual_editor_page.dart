@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -111,8 +112,8 @@ class _VisualEditorPageState extends State<VisualEditorPage> {
           } else if (error != _lastShownError) {
             _lastShownError = error;
             ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
+              ..dismissAppToasts()
+              ..showAppToast(
                 SnackBar(
                   content: Text(error),
                   duration: const Duration(seconds: 6),

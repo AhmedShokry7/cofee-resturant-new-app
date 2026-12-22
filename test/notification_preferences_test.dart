@@ -1,13 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_preferences.dart';
 import 'package:new_coffee/features/notifications/data/repositories/notification_repository.dart';
 import 'package:new_coffee/features/notifications/data/repositories/push_repository.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/notifications/presentation/manager/notifications/notifications_cubit.dart';
 import 'package:new_coffee/features/notifications/presentation/views/widgets/notification_preferences_sheet.dart';
+
+import 'support/toastification_test_setup.dart';
 
 /// The switches of one customer, held in memory.
 ///
@@ -102,6 +106,9 @@ NotificationsCubit _cubit(_FakePushRepository push) => NotificationsCubit(
 );
 
 void main() {
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
+
   group('NotificationPreferences', () {
     test('a missing row allows every type and opens no channel', () {
       const preferences = NotificationPreferences();
@@ -365,7 +372,6 @@ void main() {
       expect(push.writeCount, 1);
       expect(push.emailEnabled, isTrue);
       expect(push.pushEnabled, isFalse);
-      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets(
@@ -383,7 +389,9 @@ void main() {
         // Push and mail come first; order updates is the third switch.
         await tester.ensureVisible(find.byType(SwitchListTile).at(2));
         await tester.tap(find.byType(Switch).at(2));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(push.orderStatus, isTrue);
         final rows = tester
@@ -392,7 +400,7 @@ void main() {
         expect(rows[2].value, isTrue);
         // The customer is told, rather than left with a switch that moved and
         // silently moved back.
-        expect(find.byType(SnackBar), findsOneWidget);
+        expect(find.text(S.preferenceNotSaved), findsOneWidget);
       },
     );
   });
@@ -401,13 +409,15 @@ void main() {
 /// The sheet needs a customer and a scaffold to open over.
 Widget _harness(NotificationsCubit cubit) => BlocProvider.value(
   value: cubit,
-  child: MaterialApp(
-    home: Scaffold(
-      body: Builder(
-        builder: (context) => TextButton(
-          key: const Key('open-preferences'),
-          onPressed: () => showNotificationPreferencesSheet(context),
-          child: const Text('open'),
+  child: ToastificationWrapper(
+    child: MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            key: const Key('open-preferences'),
+            onPressed: () => showNotificationPreferencesSheet(context),
+            child: const Text('open'),
+          ),
         ),
       ),
     ),

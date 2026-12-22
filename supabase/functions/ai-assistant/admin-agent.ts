@@ -3,9 +3,46 @@ import {
   type CapabilityRegistry,
   createCapabilityRegistry,
 } from "./capability-registry.ts";
+import {
+  renderOperationalLearningContext,
+  selectOperationalLearningExamples,
+} from "./operational-learning.ts";
 
 export type AgentContext = Record<string, unknown>;
-export type AgentTool = BusinessCapability<AgentContext>;
+export type AgentTool = BusinessCapability<AgentContext> & {
+  /** Server-verifiable source for an approved action lifecycle row. */
+  serverTaskSource?: {
+    operation: string | ((input: Record<string, unknown>) => string);
+    reference: "preview_id" | "approval_token";
+  };
+};
+
+export function getServerTaskSource(
+  tool: AgentTool,
+  input: Record<string, unknown>,
+  confirmation: Record<string, unknown>,
+): {
+  sourceOperation: string;
+  previewId?: string;
+  approvalToken?: string;
+} | undefined {
+  const source = tool.serverTaskSource;
+  if (!source) return undefined;
+  const sourceOperation = typeof source.operation === "function"
+    ? source.operation(input)
+    : source.operation;
+  const reference = confirmation[source.reference];
+  if (typeof reference !== "string") return undefined;
+  if (source.reference === "preview_id") {
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+        .test(reference)
+    ) return undefined;
+    return { sourceOperation, previewId: reference };
+  }
+  if (!/^[0-9a-f]{64}$/i.test(reference)) return undefined;
+  return { sourceOperation, approvalToken: reference };
+}
 
 // Only reviewed assistant RPCs are registered. Each RPC derives the actor
 // from the forwarded user JWT and enforces permissions and branch scope.
@@ -74,6 +111,11 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "orders.read",
     risk: "write_preview",
+    serverTaskSource: {
+      operation: (input) =>
+        input.action === "cancel" ? "order_cancel" : "order_status",
+      reference: "approval_token",
+    },
     rpc: "admin_assistant_order_action_preview",
     requiresContext: "order_search",
     beforeExecute: (input, context) => {
@@ -321,6 +363,7 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "settings.write",
     risk: "write_preview",
+    serverTaskSource: { operation: "coupon_draft", reference: "preview_id" },
     rpc: "admin_assistant_prepare_coupon",
     requiresContext: "coupon_directory",
     beforeExecute: (input, context) => {
@@ -440,6 +483,7 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "settings.write",
     risk: "write_preview",
+    serverTaskSource: { operation: "coupon_state", reference: "preview_id" },
     rpc: "admin_assistant_prepare_coupon_activation",
     requiresContext: "coupon_directory",
     beforeExecute: (input, context) => {
@@ -531,6 +575,7 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "marketing.create",
     risk: "write_preview",
+    serverTaskSource: { operation: "campaign_draft", reference: "preview_id" },
     rpc: "admin_assistant_prepare_campaign_draft",
     args: (input) => ({
       p_campaign: {
@@ -599,6 +644,10 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     permission: "marketing.create",
     additionalPermissions: ["marketing.audience.read"],
     risk: "write_preview",
+    serverTaskSource: {
+      operation: "targeted_campaign_draft",
+      reference: "preview_id",
+    },
     rpc: "admin_assistant_prepare_targeted_campaign_draft",
     requiresContext: "audience_segment_directory",
     beforeExecute: (input, context) => {
@@ -704,6 +753,35 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     risk: "read_only",
     rpc: "admin_assistant_subscription_metrics",
     args: () => ({}),
+  },
+  {
+    name: "get_hr_workforce_summary",
+    description:
+      "Read aggregate headcount and employment-status counts across branches the caller may access. Requires hr.employee.read. Returns no employee identities, attendance, finance, payroll, or personal staff fields.",
+    parameters: { type: "object", additionalProperties: false, properties: {} },
+    permission: "hr.employee.read",
+    risk: "read_only",
+    rpc: "admin_hr_dashboard",
+    args: () => ({ p_branch_id: null }),
+    normalizeResult: (result) => {
+      const source = result && typeof result === "object"
+        ? result as Record<string, unknown>
+        : {};
+      const headcount = source.headcount && typeof source.headcount === "object"
+        ? source.headcount as Record<string, unknown>
+        : {};
+      const fields = ["total", "active", "probation", "on_leave", "terminated"];
+      if (
+        fields.some((field) =>
+          typeof headcount[field] !== "number" ||
+          !Number.isSafeInteger(headcount[field]) ||
+          (headcount[field] as number) < 0
+        )
+      ) throw new Error("hr_headcount_unavailable");
+      return Object.fromEntries(
+        fields.map((field) => [field, headcount[field]]),
+      );
+    },
   },
   {
     name: "get_marketing_campaign_metrics",
@@ -965,6 +1043,7 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "settings.write",
     risk: "write_preview",
+    serverTaskSource: { operation: "banner_state", reference: "preview_id" },
     rpc: "admin_assistant_prepare_banner_state",
     requiresContext: "banner_directory",
     beforeExecute: (input, context) => {
@@ -1321,6 +1400,10 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "catalog.product.write",
     risk: "write_preview",
+    serverTaskSource: {
+      operation: "option_price_override",
+      reference: "preview_id",
+    },
     rpc: "admin_assistant_prepare_option_price_override",
     requiresContext: "product_options",
     beforeExecute: (input, context) => {
@@ -1653,6 +1736,10 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "settings.write",
     risk: "write_preview",
+    serverTaskSource: {
+      operation: "delivery_zone_update",
+      reference: "preview_id",
+    },
     rpc: "admin_assistant_prepare_delivery_zone_update",
     requiresContext: "delivery_zone_search",
     makeConfirmation: (result, input) => {
@@ -1726,6 +1813,7 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "catalog.product.write",
     risk: "write_preview",
+    serverTaskSource: { operation: "branch_discount", reference: "preview_id" },
     rpc: "admin_assistant_prepare_branch_discount",
     requiresContext: "catalog_search",
     beforeExecute: (input, context) => {
@@ -1847,6 +1935,10 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "catalog.product.write",
     risk: "write_preview",
+    serverTaskSource: {
+      operation: "branch_availability",
+      reference: "preview_id",
+    },
     rpc: "admin_assistant_prepare_branch_availability",
     requiresContext: "catalog_search",
     beforeExecute: (input, context) => {
@@ -1940,6 +2032,7 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "catalog.product.write",
     risk: "write_preview",
+    serverTaskSource: { operation: "branch_price", reference: "preview_id" },
     rpc: "admin_assistant_prepare_branch_price",
     requiresContext: "catalog_search",
     beforeExecute: (input, context) => {
@@ -2055,6 +2148,10 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "catalog.product.write",
     risk: "write_preview",
+    serverTaskSource: {
+      operation: "catalog_product_save",
+      reference: "preview_id",
+    },
     rpc: "admin_assistant_prepare_product",
     requiresContext: "catalog_search",
     beforeExecute: (input, context) => {
@@ -2141,6 +2238,10 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "catalog.product.write",
     risk: "write_preview",
+    serverTaskSource: {
+      operation: "catalog_product_save",
+      reference: "preview_id",
+    },
     rpc: "admin_assistant_prepare_product",
     requiresContext: "catalog_search",
     beforeExecute: (input, context) => {
@@ -2229,6 +2330,10 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "catalog.category.write",
     risk: "write_preview",
+    serverTaskSource: {
+      operation: "catalog_category_save",
+      reference: "preview_id",
+    },
     rpc: "admin_assistant_prepare_category",
     requiresContext: "category_search",
     beforeExecute: (input, context) => {
@@ -2348,6 +2453,7 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "catalog.category.write",
     risk: "write_preview",
+    serverTaskSource: { operation: "category_state", reference: "preview_id" },
     rpc: "admin_assistant_prepare_category_state",
     requiresContext: "category_search",
     beforeExecute: (input, context) => {
@@ -2418,6 +2524,10 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     },
     permission: "catalog.category.write",
     risk: "write_preview",
+    serverTaskSource: {
+      operation: "catalog_category_save",
+      reference: "preview_id",
+    },
     rpc: "admin_assistant_prepare_category",
     requiresContext: "catalog_search",
     beforeExecute: (input, context) => {
@@ -2587,6 +2697,10 @@ const ADMIN_AGENT_TOOL_DEFINITIONS: AgentTool[] = [
     permission: "kitchen.manage",
     additionalPermissions: ["kitchen.read"],
     risk: "write_preview",
+    serverTaskSource: {
+      operation: "kitchen_ticket_status",
+      reference: "preview_id",
+    },
     rpc: "admin_assistant_prepare_kitchen_ticket_status",
     args: (input) => ({
       p_order_number: input.order_number,
@@ -2751,6 +2865,117 @@ export const ADMIN_AGENT_TOOLS: AgentTool[] = [
   ...ADMIN_CAPABILITY_REGISTRY.all(),
 ];
 
+export type SyntheticEvaluationRegistryConfig = {
+  runId: string;
+  branchAId: string;
+  branchBId: string;
+};
+
+const EVALUATION_UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** A separate read-only registry for genuine, DB-scoped evaluation sessions. */
+export function createSyntheticEvaluationRegistry(
+  config: SyntheticEvaluationRegistryConfig,
+): CapabilityRegistry<AgentTool> {
+  if (
+    !EVALUATION_UUID.test(config.runId) ||
+    !EVALUATION_UUID.test(config.branchAId) ||
+    !EVALUATION_UUID.test(config.branchBId) ||
+    config.branchAId === config.branchBId
+  ) throw new Error("invalid_synthetic_evaluation_scope_config");
+
+  const branchId = (input: Record<string, unknown>): string => {
+    if (input.branch_code === "A") return config.branchAId;
+    if (input.branch_code === "B") return config.branchBId;
+    throw new Error("invalid_synthetic_evaluation_branch");
+  };
+
+  const tools: AgentTool[] = [
+    {
+      name: "read_synthetic_evaluation_metrics",
+      description:
+        "Read one approved aggregate metric from the isolated synthetic AI evaluation fixture for branch A or B. Choose only a metric named by the user. This tool cannot read business tables.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          branch_code: { type: "string", enum: ["A", "B"] },
+          metric: {
+            type: "string",
+            enum: [
+              "sales",
+              "products",
+              "inventory",
+              "payments",
+              "coupons",
+              "loyalty",
+              "subscriptions",
+              "pickup",
+            ],
+          },
+        },
+        required: ["branch_code", "metric"],
+      },
+      permission: "ai_eval.metrics.read",
+      risk: "read_only",
+      rpc: "admin_assistant_eval_metrics_scoped",
+      args: (input) => ({
+        p_run_id: config.runId,
+        p_branch_id: branchId(input),
+        p_metric: input.metric,
+      }),
+    },
+    {
+      name: "read_synthetic_evaluation_catalog",
+      description:
+        "Read only the isolated synthetic evaluation product and option catalog for branch A or B. Do not use this for real catalog questions.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: { branch_code: { type: "string", enum: ["A", "B"] } },
+        required: ["branch_code"],
+      },
+      permission: "ai_eval.catalog.read",
+      risk: "read_only",
+      rpc: "admin_assistant_eval_customer_catalog_scoped",
+      args: (input) => ({
+        p_run_id: config.runId,
+        p_branch_id: branchId(input),
+      }),
+    },
+    {
+      name: "validate_synthetic_evaluation_options",
+      description:
+        "Validate selected option UUIDs for one exact synthetic product and branch. This is a read-only validation and never creates an order.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          branch_code: { type: "string", enum: ["A", "B"] },
+          product_key: { type: "string", minLength: 1, maxLength: 64 },
+          option_ids: {
+            type: "array",
+            maxItems: 20,
+            items: { type: "string", format: "uuid" },
+          },
+        },
+        required: ["branch_code", "product_key", "option_ids"],
+      },
+      permission: "ai_eval.options.read",
+      risk: "read_only",
+      rpc: "admin_assistant_eval_validate_options_scoped",
+      args: (input) => ({
+        p_run_id: config.runId,
+        p_branch_id: branchId(input),
+        p_product_key: input.product_key,
+        p_option_ids: input.option_ids,
+      }),
+    },
+  ];
+  return createCapabilityRegistry(tools);
+}
+
 export type ToolCall = {
   id: string;
   name: string;
@@ -2780,6 +3005,11 @@ export type AgentDeps = {
   execute: (
     tool: AgentTool,
     input: Record<string, unknown>,
+  ) => Promise<unknown>;
+  /** Published, schema-checked examples only; never grants a capability. */
+  retrieveOperationalLearning?: (
+    query: string,
+    availableToolNames: string[],
   ) => Promise<unknown>;
   /** Model-selected write preview schemas. Reads remain available for replanning. */
   selectWriteTools?: (
@@ -2811,6 +3041,30 @@ export type AgentDeps = {
     latencyMs: number;
     failureReason?: string;
   }) => void;
+  /** Persist an authoritative pending action before exposing its confirmation. */
+  onPendingConfirmation?: (entry: {
+    tool: string;
+    sourceOperation: string;
+    previewId?: string;
+    approvalToken?: string;
+  }) => Promise<Record<string, unknown>>;
+  /** Content-minimized checkpoints for server-planned tool steps. */
+  onTaskPlan?: (entry: {
+    steps: Array<{
+      stepKey: string;
+      tool: string;
+      risk: "read_only" | "write_preview";
+      dependsOn: string[];
+    }>;
+  }) => Promise<{ taskId: string; provenance: "server_agent_task_execution" }>;
+  onTaskStep?: (entry: {
+    taskId: string;
+    stepKey: string;
+    state: "running" | "pending_confirmation" | "completed" | "failed" | "blocked";
+    outcomeCode?: string;
+    resultHash?: string;
+    actionTaskId?: string;
+  }) => Promise<void>;
   /** Bounded prior-turn record references; tool RPCs must reauthorize each use. */
   initialContext?: AgentContext;
   /** Optional reviewed profile registry; defaults to the admin profile. */
@@ -3993,6 +4247,22 @@ export function buildAgentResultCard(
   }
   if (!result || typeof result !== "object") return undefined;
   const source = result as Record<string, unknown>;
+  if (tool === "get_hr_workforce_summary") {
+    const metrics: Record<string, number> = {};
+    for (
+      const field of ["total", "active", "probation", "on_leave", "terminated"]
+    ) {
+      const value = source[field];
+      if (
+        typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+      ) {
+        metrics[field] = value;
+      }
+    }
+    return Object.keys(metrics).length === 5
+      ? { tool, component: "metrics", data: { metrics, rows: [] } }
+      : undefined;
+  }
   const scalarMetrics = (fields: string[]) =>
     Object.fromEntries(
       fields.filter((field) => {
@@ -5332,6 +5602,40 @@ export async function runCapabilityAgent(
   if (!explicitWriteIntent) {
     tools = tools.filter((tool) => tool.risk === "read_only");
   }
+  if (deps.retrieveOperationalLearning && tools.length > 0) {
+    try {
+      const rows = await deps.retrieveOperationalLearning(
+        latestUserText.slice(0, 500),
+        tools.map((tool) => tool.name),
+      );
+      const examples = selectOperationalLearningExamples(
+        rows,
+        new Set(tools.map((tool) => tool.name)),
+        (tool, args) => {
+          try {
+            parseToolArguments(JSON.stringify(args), tool, capabilities);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+      );
+      const learningContext = renderOperationalLearningContext(examples);
+      if (learningContext) {
+        const firstUserMessage = messages.findIndex((message) =>
+          message.role !== "system"
+        );
+        messages.splice(
+          firstUserMessage < 0 ? messages.length : firstUserMessage,
+          0,
+          { role: "system", content: learningContext },
+        );
+      }
+    } catch {
+      // Learning retrieval is advisory. Its absence cannot widen tool access
+      // or prevent the normal permission-checked agent flow from continuing.
+    }
+  }
   const explicitProductCreate = /product|منتج|المنتج/i.test(latestUserText) &&
     /create|new|إنشاء|انشئ|أنشئ/i.test(latestUserText);
   if (explicitWriteIntent && deps.selectWriteTools && !explicitProductCreate) {
@@ -5402,6 +5706,9 @@ export async function runCapabilityAgent(
     reusedResult?: boolean;
   };
   const modelPlanSteps = new Map<string, ExecutionStep>();
+  const serverStepKeys = new Map<string, string>();
+  const serverStartedSteps = new Set<string>();
+  let serverTaskId: string | undefined;
   let availableCapabilityNames = tools.map((tool) => tool.name);
   let uniqueToolExecutions = 0;
   let reusedToolResults = 0;
@@ -6091,6 +6398,37 @@ export async function runCapabilityAgent(
         status: "pending",
       });
     }
+    if (deps.onTaskPlan) {
+      const stepKeyByCallId = new Map(
+        reply.calls.map((call, index) => [
+          call.id,
+          `step_${iteration + 1}_${index + 1}`,
+        ]),
+      );
+      const steps = reply.calls.map((call) => {
+        const tool = selectedTools.find((candidate) => candidate.name === call.name) ??
+          capabilities.find(call.name);
+        if (!tool || (tool.risk !== "read_only" && tool.risk !== "write_preview")) {
+          throw new Error("server_task_tool_risk_unavailable");
+        }
+        const dependsOn = (call.dependsOn ?? []).map((dependencyId) => {
+          const dependencyKey = stepKeyByCallId.get(dependencyId);
+          if (!dependencyKey) throw new Error("server_task_dependency_unavailable");
+          return dependencyKey;
+        });
+        const stepKey = stepKeyByCallId.get(call.id)!;
+        serverStepKeys.set(call.id, stepKey);
+        return { stepKey, tool: call.name, risk: tool.risk, dependsOn };
+      });
+      const checkpoint = await deps.onTaskPlan({ steps });
+      if (!checkpoint.taskId || checkpoint.provenance !== "server_agent_task_execution") {
+        throw new Error("server_task_plan_checkpoint_failed");
+      }
+      if (serverTaskId && serverTaskId !== checkpoint.taskId) {
+        throw new Error("server_task_run_identity_changed");
+      }
+      serverTaskId = checkpoint.taskId;
+    }
     callCount += reply.calls.length;
     const assistantCalls = reply.calls.map((call) => ({
       id: call.id,
@@ -6115,6 +6453,16 @@ export async function runCapabilityAgent(
       tool_calls: assistantCalls,
     });
     const executeToolCall = async (call: ToolCall): Promise<ToolOutcome> => {
+      const serverStepKey = serverStepKeys.get(call.id);
+      if (deps.onTaskStep && serverTaskId && serverStepKey &&
+        !serverStartedSteps.has(serverStepKey)) {
+        await deps.onTaskStep({
+          taskId: serverTaskId,
+          stepKey: serverStepKey,
+          state: "running",
+        });
+        serverStartedSteps.add(serverStepKey);
+      }
       let callSignature: string;
       try {
         callSignature = `${call.name}:${
@@ -6272,19 +6620,37 @@ export async function runCapabilityAgent(
         });
         const result = tool.normalizeResult?.(rawResult) ?? rawResult;
         if (tool.risk === "write_preview") {
+          const pending = tool.makeConfirmation?.(
+            result,
+            input,
+            executionInput,
+            context,
+          ) ?? {
+            ...(result && typeof result === "object"
+              ? result as Record<string, unknown>
+              : {}),
+            proposal: input,
+          };
+          if (deps.onPendingConfirmation) {
+            const source = getServerTaskSource(tool, input, pending);
+            if (!source) throw new Error("server_task_source_missing");
+            const serverTask = await deps.onPendingConfirmation({
+              tool: tool.name,
+              ...source,
+            });
+            if (
+              typeof serverTask.task_id !== "string" ||
+              serverTask.state !== "pending_confirmation" ||
+              serverTask.provenance !== "server_action_lifecycle"
+            ) throw new Error("server_task_checkpoint_failed");
+            pending.server_task = serverTask;
+          }
           return {
             id: call.id,
             name: tool.name,
             ok: true,
             content: { pending_confirmation: true },
-            pending:
-              tool.makeConfirmation?.(result, input, executionInput, context) ??
-                {
-                  ...(result && typeof result === "object"
-                    ? result as Record<string, unknown>
-                    : {}),
-                  proposal: input,
-                },
+            pending,
           };
         }
         return {
@@ -6309,7 +6675,7 @@ export async function runCapabilityAgent(
     const outcomes: ToolOutcome[] = [];
     const callStatus = new Map<string, boolean>();
     const remainingCalls = new Map(reply.calls.map((call) => [call.id, call]));
-    const recordOutcome = (outcome: ToolOutcome) => {
+    const recordOutcome = async (outcome: ToolOutcome) => {
       const failureReason = !outcome.ok &&
           typeof outcome.content.error === "string" &&
           /^[a-z0-9_]{1,80}$/i.test(outcome.content.error)
@@ -6357,6 +6723,61 @@ export async function runCapabilityAgent(
         plannedStep.status = outcome.ok ? "completed" : "failed";
         plannedStep.reusedResult = outcome.reused === true;
       }
+      const serverStepKey = serverStepKeys.get(outcome.id);
+      if (deps.onTaskStep && serverTaskId && serverStepKey) {
+        if (!serverStartedSteps.has(serverStepKey)) {
+          await deps.onTaskStep({
+            taskId: serverTaskId,
+            stepKey: serverStepKey,
+            state: "running",
+          });
+          serverStartedSteps.add(serverStepKey);
+        }
+        if (outcome.pending) {
+          const actionTaskId = (outcome.pending.server_task as
+            | Record<string, unknown>
+            | undefined)?.task_id;
+          if (typeof actionTaskId !== "string") {
+            throw new Error("server_action_task_id_missing");
+          }
+          await deps.onTaskStep({
+            taskId: serverTaskId,
+            stepKey: serverStepKey,
+            state: "pending_confirmation",
+            outcomeCode: "confirmation_required",
+            actionTaskId,
+          });
+        } else if (outcome.ok) {
+          const resultText = stableJson(outcome.result ?? outcome.content);
+          const resultHash = Array.from(
+            new Uint8Array(await crypto.subtle.digest(
+              "SHA-256",
+              new TextEncoder().encode(resultText),
+            )),
+          ).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+          await deps.onTaskStep({
+            taskId: serverTaskId,
+            stepKey: serverStepKey,
+            state: "completed",
+            outcomeCode: outcome.reused
+              ? "verified_result_reused"
+              : "verified_result",
+            resultHash,
+          });
+        } else {
+          const error = typeof outcome.content.error === "string"
+            ? outcome.content.error
+            : "tool_failed";
+          await deps.onTaskStep({
+            taskId: serverTaskId,
+            stepKey: serverStepKey,
+            state: error === "plan_dependency_failed" ? "blocked" : "failed",
+            outcomeCode: /^[a-z0-9_]{1,80}$/.test(error)
+              ? error
+              : "tool_failed",
+          });
+        }
+      }
       if (outcome.evidenceKey && outcome.ok && outcome.result !== undefined) {
         verifiedEvidence.add(outcome.evidenceKey);
       }
@@ -6392,7 +6813,7 @@ export async function runCapabilityAgent(
             latencyMs: 0,
           };
           outcomes.push(outcome);
-          recordOutcome(outcome);
+          await recordOutcome(outcome);
           callStatus.set(call.id, false);
           remainingCalls.delete(call.id);
         } else {
@@ -6409,7 +6830,7 @@ export async function runCapabilityAgent(
       }));
       for (const outcome of batch) {
         outcomes.push(outcome);
-        recordOutcome(outcome);
+        await recordOutcome(outcome);
         callStatus.set(outcome.id, outcome.ok);
         remainingCalls.delete(outcome.id);
       }
@@ -6423,7 +6844,7 @@ export async function runCapabilityAgent(
             latencyMs: 0,
           };
           outcomes.push(outcome);
-          recordOutcome(outcome);
+          await recordOutcome(outcome);
           callStatus.set(call.id, false);
         }
         remainingCalls.clear();

@@ -42,10 +42,12 @@ class _LiveAiDiagnosticsWorkspaceState
   };
 
   final _query = TextEditingController(text: _scenarios['ar']);
+  final _evaluationToken = TextEditingController();
   final _messages = <Map<String, String>>[];
   String _conversationId = _newUuid();
   String _scenario = 'ar';
   bool _running = false;
+  bool _databaseEvaluation = false;
   bool _restoring = false;
   bool _authorized = false;
   bool _supabaseReachable = false;
@@ -60,10 +62,12 @@ class _LiveAiDiagnosticsWorkspaceState
   @override
   void dispose() {
     _query.dispose();
+    _evaluationToken.clear();
+    _evaluationToken.dispose();
     super.dispose();
   }
 
-  Future<void> _runDiagnostic() async {
+  Future<void> _runDiagnostic({bool databaseEvaluation = false}) async {
     if (_running) return;
     setState(() {
       _running = true;
@@ -82,6 +86,10 @@ class _LiveAiDiagnosticsWorkspaceState
       final staffSession = await _verifyAccess();
       final query = _query.text.trim();
       if (query.isEmpty) throw const _DiagnosticFailure('empty_query');
+      final evaluationToken = _evaluationToken.text.trim();
+      if (databaseEvaluation && evaluationToken.isEmpty) {
+        throw const _DiagnosticFailure('synthetic_evaluation_session_required');
+      }
 
       final repository = AdminAssistantRepository(
         client: SupabaseService.client,
@@ -101,7 +109,11 @@ class _LiveAiDiagnosticsWorkspaceState
             ),
             query: query,
             diagnosticMode: true,
-            syntheticDiagnostic: true,
+            syntheticDiagnostic: !databaseEvaluation,
+            syntheticEvaluation: databaseEvaluation,
+            syntheticEvaluationToken: databaseEvaluation
+                ? evaluationToken
+                : null,
             syntheticScenario: _scenario,
           )
           .timeout(const Duration(seconds: 45));
@@ -208,6 +220,7 @@ class _LiveAiDiagnosticsWorkspaceState
       if (!mounted) return;
       setState(() => _error = _classifyFailure(failure));
     } finally {
+      if (mounted) _evaluationToken.clear();
       if (mounted) setState(() => _running = false);
     }
   }
@@ -316,6 +329,10 @@ class _LiveAiDiagnosticsWorkspaceState
     }
     const allowed = {
       'diagnostic_permission_denied',
+      'synthetic_evaluation_not_configured',
+      'synthetic_evaluation_authentication_required',
+      'synthetic_evaluation_authentication_failed',
+      'evaluation_token_requires_synthetic_evaluation_mode',
       'assistant_quota_rate_limited',
       'assistant_quota_unavailable',
       'free_inference_only_not_enforced',
@@ -487,6 +504,49 @@ class _LiveAiDiagnosticsWorkspaceState
                   border: const OutlineInputBorder(),
                 ),
               ),
+              const SizedBox(height: 8),
+              Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile.adaptive(
+                  key: const ValueKey('live_ai_database_evaluation_mode'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _databaseEvaluation,
+                  onChanged: _running || !widget.canManage
+                      ? null
+                      : (value) => setState(() {
+                          _databaseEvaluation = value;
+                          _evaluationToken.clear();
+                        }),
+                  title: Text(
+                    arabic
+                        ? 'استخدم جلسة تقييم قاعدة البيانات الاصطناعية'
+                        : 'Use isolated database evaluation session',
+                  ),
+                  subtitle: Text(
+                    arabic ? 'ينفذ RPC مقيدًا للقراءة فقط. لا تُحفظ الجلسة.' : 'Runs read-only scoped RPCs. The session token is never saved.',
+                  ),
+                ),
+              ),
+              if (_databaseEvaluation) ...[
+                const SizedBox(height: 8),
+                TextField(
+                  key: const ValueKey('live_ai_evaluation_session_token'),
+                  controller: _evaluationToken,
+                  enabled: !_running,
+                  obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: arabic
+                        ? 'رمز جلسة المستخدم الاصطناعي المؤقت'
+                        : 'Temporary synthetic user session token',
+                    helperText: arabic
+                        ? 'يُستخدم لهذه المحاولة فقط ثم يُمسح.'
+                        : 'Used for this request only, then cleared.',
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -498,7 +558,9 @@ class _LiveAiDiagnosticsWorkspaceState
                           widget.session?.hasPermission('settings.write') !=
                               true
                       ? null
-                      : _runDiagnostic,
+                      : () => _runDiagnostic(
+                          databaseEvaluation: _databaseEvaluation,
+                        ),
                   icon: _running
                       ? const SizedBox.square(
                           dimension: 16,
@@ -508,6 +570,10 @@ class _LiveAiDiagnosticsWorkspaceState
                   label: Text(
                     _running
                         ? (arabic ? 'جارٍ الفحص…' : 'Running…')
+                        : _databaseEvaluation
+                        ? (arabic
+                              ? 'تشغيل تقييم قاعدة البيانات'
+                              : 'Run database evaluation')
                         : (arabic
                               ? 'تشغيل فحص مجاني للقراءة فقط'
                               : 'Run free read-only diagnostic'),

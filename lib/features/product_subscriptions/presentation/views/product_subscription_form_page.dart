@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
@@ -113,22 +114,22 @@ class _ProductSubscriptionFormPageState
     );
     if (!firstRunAt.isAfter(DateTime.now())) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.firstRunMustBeFuture)));
+          .showAppToast(SnackBar(content: Text(S.firstRunMustBeFuture)));
       return;
     }
     if (_branchId == null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.selectBranchFirst)));
+          .showAppToast(SnackBar(content: Text(S.selectBranchFirst)));
       return;
     }
     if (_quantities.isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.selectProductsFirst)));
+          .showAppToast(SnackBar(content: Text(S.selectProductsFirst)));
       return;
     }
     if (_fulfillment == 'delivery' && _deliveryAddressId == null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.addDeliveryAddress)));
+          .showAppToast(SnackBar(content: Text(S.addDeliveryAddress)));
       return;
     }
     final name = _name.text.trim();
@@ -150,11 +151,11 @@ class _ProductSubscriptionFormPageState
       }, idempotencyKey: _idempotencyKey);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.createSubscription)));
+          .showAppToast(SnackBar(content: Text(S.createSubscription)));
       Navigator.of(context).pop(true);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(content: Text(S.couldNotCreateProductSubscription)),
       );
     } finally {

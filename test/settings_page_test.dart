@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/navigation/app_routes.dart';
+import 'package:new_coffee/core/theme/theme_mode_cubit.dart';
 import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/profile/presentation/manager/profile/profile_cubit.dart';
@@ -133,6 +134,52 @@ void main() {
     // The tile shows the currently selected language.
     expect(find.text(S.languageValue(true)), findsOneWidget);
   });
+
+  testWidgets(
+    'settings keeps preferences side-by-side and shortcut cards equal at 320 dp',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 900) * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        _settingsApp(
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider(
+                create: (_) => ThemeModeCubit(initialMode: ThemeMode.light),
+              ),
+              BlocProvider(
+                create: (_) =>
+                    ProfileCubit(repository: InMemoryProfilePhotoRepository()),
+              ),
+            ],
+            child: RepositoryProvider<AuthRepository>(
+              create: (_) => _FakeAuthRepository(),
+              child: const SettingsPage(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final languageY = tester.getTopLeft(find.text(S.language)).dy;
+      final appearanceY = tester.getTopLeft(find.text(S.appearance)).dy;
+      expect(appearanceY, closeTo(languageY, 1));
+
+      final shortcutHeights = [S.myOrders, S.loyaltyPoints, S.coupon]
+          .map((label) {
+            final tile = find
+                .ancestor(of: find.text(label), matching: find.byType(InkWell))
+                .first;
+            return tester.getSize(tile).height;
+          })
+          .toList(growable: false);
+      expect(shortcutHeights[0], closeTo(shortcutHeights[1], 0.5));
+      expect(shortcutHeights[1], closeTo(shortcutHeights[2], 0.5));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('selecting English in the dialog updates locale and persists', (
     tester,

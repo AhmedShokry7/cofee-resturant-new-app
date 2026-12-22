@@ -156,6 +156,5 @@ void main() {
     expect(cart.state.count, 0);
     expect(state.activeFlightCount, 0);
     expect(tester.widgetList<RawImage>(find.byType(RawImage)).length, 1);
-    expect(find.byType(SnackBar), findsNothing);
   });
 }

@@ -857,6 +857,47 @@ void main() {
       await cubit.close();
     });
 
+    testWidgets('returning to the dashboard reloads its metrics', (
+      tester,
+    ) async {
+      _setViewport(tester, 1280);
+      final repository = _FakeDashboardRepository();
+      final cubit = AdminDashboardCubit(repository: repository);
+      await cubit.load();
+      var isShown = false;
+      late StateSetter setVisibility;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeClass.light(),
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              setVisibility = setState;
+              return AdminNavigator(
+                onSelect: (_) {},
+                child: DashboardPage(
+                  searchController: AdminSearchController(),
+                  staffName: 'Ahmed',
+                  canManageTarget: true,
+                  canAddProduct: true,
+                  cubit: cubit,
+                  isShown: isShown,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await _reveal(tester);
+      expect(repository.loads, 1);
+
+      setVisibility(() => isShown = true);
+      await tester.pumpAndSettle();
+
+      expect(repository.loads, 2);
+      await cubit.close();
+    });
+
     testWidgets('the shell search field filters the board through the cubit', (
       tester,
     ) async {

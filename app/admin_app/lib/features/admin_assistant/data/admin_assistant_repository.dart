@@ -61,10 +61,12 @@ class AdminAssistantRepository {
   late final AdminAssistantCatalogActionRouter _catalogActionRouter =
       AdminAssistantCatalogActionRouter(client: _db, session: session);
   Map<String, dynamic>? _agentPendingConfirmation;
+  Map<String, dynamic>? _catalogPendingServerTask;
   Map<String, dynamic>? _lastActionPreview;
   Map<String, dynamic>? _lastTaskProgress;
   Map<String, dynamic>? _lastExecutionReceipt;
   Map<String, dynamic>? _lastAgentContext;
+  String? _resumeTaskIdForNextReply;
 
   /// History is stored only by the staff-scoped database RPCs. Older or
   /// not-yet-migrated databases return an empty result so the chat remains usable.
@@ -196,6 +198,141 @@ class AdminAssistantRepository {
     }
   }
 
+  /// Server-owned task lifecycle is separate from client-reported history
+  /// traces. Only this ledger and its linked receipt can establish execution.
+  Future<List<Map<String, dynamic>>> loadAuthoritativeExecutionTasks(
+    String conversationId,
+  ) async {
+    try {
+      if (_db.auth.currentSession == null) return const [];
+      final result = await _db.rpc(
+        'admin_ai_execution_tasks_list',
+        params: {'p_conversation_id': conversationId},
+      );
+      return result is List
+          ? result
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .where(
+                  (task) =>
+                      task['task_id'] is String &&
+                      task['provenance'] == 'server_action_lifecycle' &&
+                      const {
+                        'pending_confirmation',
+                        'completed',
+                        'partially_completed',
+                        'blocked',
+                        'cancelled',
+                        'expired',
+                      }.contains(task['state']),
+                )
+                .take(50)
+                .toList(growable: false)
+          : const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Server-owned multi-step plan checkpoints, separate from client traces and
+  /// from write-action receipt tasks. The RPC exposes step metadata only.
+  Future<List<Map<String, dynamic>>> loadAuthoritativeAgentTaskRuns(
+    String conversationId,
+  ) async {
+    try {
+      if (_db.auth.currentSession == null) return const [];
+      final result = await _db.rpc(
+        'admin_ai_agent_task_runs_list',
+        params: {'p_conversation_id': conversationId},
+      );
+      return result is List
+          ? result
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .where(
+                  (task) =>
+                      task['task_id'] is String &&
+                      task['provenance'] == 'server_agent_task_execution' &&
+                      task['steps'] is List,
+                )
+                .toList(growable: false)
+          : const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Cancels only this staff member's durable agent run. The RPC refuses to
+  /// report cancellation while a recent tool call is active or after a write
+  /// preview has been consumed and needs receipt recovery.
+  Future<Map<String, dynamic>?> cancelAuthoritativeAgentTaskRun(
+    String taskId,
+  ) async {
+    try {
+      if (_db.auth.currentSession == null) return null;
+      final result = await _db.rpc(
+        'admin_ai_agent_task_run_cancel',
+        params: {'p_task_run_id': taskId},
+      );
+      if (result is! Map ||
+          result['task_id'] != taskId ||
+          result['provenance'] != 'server_agent_task_execution' ||
+          result['state'] is! String ||
+          result['cancelled'] is! bool) {
+        return null;
+      }
+      return Map<String, dynamic>.from(result);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> cancelAuthoritativeExecutionTask(
+    String taskId,
+  ) async {
+    try {
+      if (_db.auth.currentSession == null) return null;
+      final result = await _db.rpc(
+        'admin_ai_execution_task_cancel',
+        params: {'p_task_id': taskId},
+      );
+      if (result is! Map ||
+          result['task_id'] != taskId ||
+          result['provenance'] != 'server_action_lifecycle' ||
+          result['state'] != 'cancelled') {
+        return null;
+      }
+      return Map<String, dynamic>.from(result);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Retries only receipt verification for a consumed server checkpoint. The
+  /// database re-reads the actor-bound preview and saved business row; it does
+  /// not invoke the business operation again.
+  Future<Map<String, dynamic>?> recoverAuthoritativeExecutionTask(
+    String taskId,
+  ) async {
+    try {
+      if (_db.auth.currentSession == null) return null;
+      final result = await _db.rpc(
+        'admin_ai_execution_task_recover',
+        params: {'p_task_id': taskId},
+      );
+      if (result is! Map ||
+          result['task_id'] != taskId ||
+          result['provenance'] != 'server_action_lifecycle' ||
+          result['state'] is! String ||
+          result['receipt_verified'] is! bool) {
+        return null;
+      }
+      return Map<String, dynamic>.from(result);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<bool> deleteConversation(String id) async {
     if (_db.auth.currentSession == null) return false;
     try {
@@ -271,15 +408,43 @@ class AdminAssistantRepository {
     );
   }
 
+  /// Replays an existing read-only plan using its original saved user turn.
+  /// The server verifies ownership, message provenance and the persisted plan
+  /// before allowing the registered reads to rebuild current context.
+  Future<String> resumeAuthoritativeAgentTaskRun({
+    required List<Map<String, String>> history,
+    required String query,
+    required String conversationId,
+    required String taskId,
+  }) {
+    if (!RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+      caseSensitive: false,
+    ).hasMatch(taskId)) {
+      throw const AdminAssistantProviderException();
+    }
+    _resumeTaskIdForNextReply = taskId;
+    return reply(
+      history: history,
+      query: query,
+      conversationId: conversationId,
+    );
+  }
+
   Future<String> reply({
     required List<Map<String, String>> history,
     required String query,
+    String? conversationId,
     String? pageContext,
     Map<String, dynamic>? agentContext,
     bool diagnosticMode = false,
     bool syntheticDiagnostic = false,
+    bool syntheticEvaluation = false,
+    String? syntheticEvaluationToken,
     String? syntheticScenario,
   }) async {
+    final resumeTaskId = _resumeTaskIdForNextReply;
+    _resumeTaskIdForNextReply = null;
     _lastActionPreview = null;
     _lastTaskProgress = null;
     _lastExecutionReceipt = null;
@@ -287,7 +452,7 @@ class AdminAssistantRepository {
     if (_db.auth.currentSession == null) {
       throw const AdminAssistantSessionException();
     }
-    if (!diagnosticMode) {
+    if (!diagnosticMode && resumeTaskId == null) {
       final pendingConfirmation = _agentPendingConfirmation;
       if (pendingConfirmation != null) {
         return _resolveAgentConfirmation(query, pendingConfirmation);
@@ -299,7 +464,10 @@ class AdminAssistantRepository {
       // السحابة، وإلا علقت أو ابتلعها الوكيل كمحادثة جديدة.
       if (_catalogActionRouter.hasPendingPreview ||
           _catalogActionRouter.hasMissingCommand) {
-        final catalogReply = await _catalogActionRouter.handle(query);
+        final catalogReply = await _handleLocalCatalogAction(
+          query,
+          conversationId: conversationId,
+        );
         if (catalogReply != null) return catalogReply;
       }
       final orderActionReply = await _orderAction.handle(query);
@@ -311,7 +479,10 @@ class AdminAssistantRepository {
     );
     AdminAssistantBusinessData? businessData;
     Future<String> groundedFallback() async {
-      final catalogActionReply = await _catalogActionRouter.handle(query);
+      final catalogActionReply = await _handleLocalCatalogAction(
+        query,
+        conversationId: conversationId,
+      );
       if (catalogActionReply != null) return catalogActionReply;
       businessData ??= await _businessData(contextualQuery);
       return AdminAssistantOfflineResponder(_db).reply(
@@ -334,7 +505,18 @@ class AdminAssistantRepository {
     if (syntheticDiagnostic && !diagnosticMode) {
       throw ArgumentError('Synthetic diagnostics require diagnostic mode.');
     }
-    final messages = syntheticDiagnostic
+    if (syntheticDiagnostic && syntheticEvaluation) {
+      throw ArgumentError('Choose one synthetic diagnostic mode.');
+    }
+    if (syntheticEvaluation &&
+        (!diagnosticMode ||
+            syntheticEvaluationToken?.trim().isEmpty != false)) {
+      throw ArgumentError(
+        'Database evaluation requires diagnostic mode and its isolated session.',
+      );
+    }
+    final syntheticMode = syntheticDiagnostic || syntheticEvaluation;
+    final messages = syntheticMode
         ? <Map<String, String>>[
             {
               'role': 'system',
@@ -356,12 +538,24 @@ class AdminAssistantRepository {
       final response = await _db.functions
           .invoke(
             'admin-ai-agent',
+            headers: syntheticEvaluation
+                ? {
+                    'x-ai-evaluation-authorization':
+                        'Bearer ${syntheticEvaluationToken!.trim()}',
+                  }
+                : null,
             body: <String, dynamic>{
               'messages': messages,
               'assistantMode': 'admin_agent',
+              'conversationId': ?conversationId,
+              'resumeTaskId': ?resumeTaskId,
               if (diagnosticMode) 'diagnosticMode': true,
               if (syntheticDiagnostic) ...{
                 'syntheticDiagnostic': true,
+                'syntheticScenario': syntheticScenario,
+              },
+              if (syntheticEvaluation) ...{
+                'syntheticEvaluation': true,
                 'syntheticScenario': syntheticScenario,
               },
               // Keep admin chat out of shared learned answers, customer memory,
@@ -481,20 +675,116 @@ class AdminAssistantRepository {
           throw const AdminAssistantProviderException();
         }
         _agentPendingConfirmation = Map<String, dynamic>.from(confirmation);
+        final serverTask = confirmation['server_task'];
+        if (serverTask is Map &&
+            serverTask['task_id'] is String &&
+            serverTask['state'] == 'pending_confirmation' &&
+            serverTask['provenance'] == 'server_action_lifecycle') {
+          _lastTaskProgress = {
+            ...?_lastTaskProgress,
+            'serverTask': Map<String, dynamic>.from(serverTask),
+          };
+        }
         _lastActionPreview = _actionPreviewData(_agentPendingConfirmation!);
         return _formatAgentPreview(_agentPendingConfirmation!);
       }
       return text.trim();
     } on FunctionException catch (error) {
-      if (diagnosticMode) rethrow;
+      if (diagnosticMode || resumeTaskId != null) rethrow;
       if (error.status == 502 || error.status == 503) {
         return groundedFallback();
       }
       return groundedFallback();
     } catch (_) {
-      if (diagnosticMode) rethrow;
+      if (diagnosticMode || resumeTaskId != null) rethrow;
       return groundedFallback();
     }
+  }
+
+  Future<String?> _handleLocalCatalogAction(
+    String query, {
+    required String? conversationId,
+  }) async {
+    final hadPendingPreview = _catalogActionRouter.hasPendingPreview;
+    final reply = await _catalogActionRouter.handle(query);
+    if (reply == null) return null;
+    final source = _catalogActionRouter.takePendingTaskSource();
+    if (source != null) {
+      final sourceOperation = source['source_operation'];
+      final previewId = source['source_preview_id'];
+      if (conversationId == null ||
+          sourceOperation is! String ||
+          previewId is! String) {
+        await _catalogActionRouter.cancelPendingPreview();
+        return AppLocale.instance.isArabic
+            ? 'تعذّر حفظ نقطة تأكيد المهمة على الخادم؛ ألغيت المعاينة ولم يتغير شيء.'
+            : 'The server could not save the task checkpoint. The preview was cancelled and nothing changed.';
+      }
+      try {
+        final result = await _db.rpc(
+          'admin_ai_execution_task_begin',
+          params: {
+            'p_conversation_id': conversationId,
+            'p_source_operation': sourceOperation,
+            'p_preview_id': previewId,
+            'p_approval_token': null,
+          },
+        );
+        if (result is! Map ||
+            result['task_id'] is! String ||
+            result['state'] != 'pending_confirmation' ||
+            result['provenance'] != 'server_action_lifecycle') {
+          throw const AdminAssistantProviderException();
+        }
+        _catalogPendingServerTask = {
+          ...source,
+          'task_id': result['task_id'],
+          'state': result['state'],
+          'provenance': result['provenance'],
+        };
+        _lastTaskProgress = {
+          'state': 'pending_confirmation',
+          'iterations': 0,
+          'executions': const [],
+          'serverTask': _catalogPendingServerTask,
+        };
+      } catch (_) {
+        await _catalogActionRouter.cancelPendingPreview();
+        return AppLocale.instance.isArabic
+            ? 'تعذّر حفظ نقطة تأكيد المهمة على الخادم؛ ألغيت المعاينة ولم يتغير شيء.'
+            : 'The server could not save the task checkpoint. The preview was cancelled and nothing changed.';
+      }
+      return reply;
+    }
+
+    if (hadPendingPreview &&
+        AdminAssistantCatalogActionParser.isCancel(
+          AdminAssistantCatalogActionParser.normalize(query),
+        )) {
+      final taskId = _catalogPendingServerTask?['task_id'];
+      if (taskId is String &&
+          await cancelAuthoritativeExecutionTask(taskId) == null) {
+        _catalogPendingServerTask = null;
+        return AppLocale.instance.isArabic
+            ? 'ألغيت المعاينة، لكن لم أتمكن من تحديث حالة المهمة المحفوظة. أعد تحميل المحادثة للتحقق.'
+            : 'The preview was cancelled, but the saved task state could not be updated. Reload the conversation to verify it.';
+      }
+      _catalogPendingServerTask = null;
+      return reply;
+    }
+
+    if (hadPendingPreview) {
+      final action = _catalogActionRouter.takeVerifiedAction();
+      if (action != null && _catalogPendingServerTask != null) {
+        _lastExecutionReceipt = {
+          ...action,
+          'source_operation': _catalogPendingServerTask!['source_operation'],
+          'source_preview_id': _catalogPendingServerTask!['source_preview_id'],
+        };
+        _catalogPendingServerTask = null;
+      }
+    }
+    return reply;
   }
 
   Future<String> _resolveAgentConfirmation(
@@ -530,6 +820,25 @@ class AdminAssistantRepository {
     final isOptionPriceOverride =
         proposal['operation'] == 'prepare_option_price_override';
     if (AdminAssistantCatalogActionParser.isCancel(normalized)) {
+      final serverTask = pending['server_task'];
+      final serverTaskId =
+          serverTask is Map &&
+              serverTask['provenance'] == 'server_action_lifecycle' &&
+              serverTask['task_id'] is String
+          ? serverTask['task_id'] as String
+          : null;
+      if (serverTaskId != null) {
+        final cancelled = await cancelAuthoritativeExecutionTask(serverTaskId);
+        if (cancelled == null) {
+          return AppLocale.instance.isArabic
+              ? 'تعذّر إلغاء المهمة المحفوظة على الخادم؛ بقيت حالتها كما هي. حاول مجددًا.'
+              : 'The server could not cancel the saved task; its state remains unchanged. Please retry.';
+        }
+        _agentPendingConfirmation = null;
+        return AppLocale.instance.isArabic
+            ? 'ألغيت المهمة المحفوظة ومعاينتها على الخادم. لم تتغير بيانات العمل.'
+            : 'The server cancelled the saved task and its preview. No business data changed.';
+      }
       if (isOrderAction) {
         _agentPendingConfirmation = null;
         return AppLocale.instance.isArabic
@@ -2073,30 +2382,63 @@ class AdminAssistantRepository {
   static List<Map<String, String>> boundedModelHistory(
     List<Map<String, String>> history,
   ) {
-    var remaining = 6500;
-    final recentFirst = <Map<String, String>>[];
-    final safeHistory = <Map<String, String>>[];
+    const maxCharacters = 6500;
+    const truncatedAnswerMarker =
+        '[Earlier answer shortened for context; this is its ending.]\n';
+    final safeTurns = <({String user, String assistant})>[];
+    String? pendingUser;
     var privateTurn = false;
     for (final message in history) {
       final content = message['content'] ?? '';
       if (content.isEmpty) continue;
       final role = message['role'] ?? 'user';
       if (role == 'user') {
+        pendingUser = null;
         privateTurn = AdminAssistantOfflineResponder.isCustomerDataQuery(
           content,
         );
+        if (!privateTurn) pendingUser = content;
+      } else if (role == 'assistant') {
+        if (!privateTurn && pendingUser != null) {
+          safeTurns.add((user: pendingUser, assistant: content));
+        }
+        pendingUser = null;
+        privateTurn = false;
       }
-      if (privateTurn) continue;
-      safeHistory.add({'role': role, 'content': content});
     }
-    for (final message in safeHistory.reversed) {
-      if (remaining <= 0) break;
-      final content = message['content']!;
-      final clipped = content.length <= remaining
-          ? content
-          : content.substring(content.length - remaining);
-      recentFirst.add({'role': message['role']!, 'content': clipped});
-      remaining -= clipped.length;
+
+    var remaining = maxCharacters;
+    final recentFirst = <Map<String, String>>[];
+    for (final turn in safeTurns.reversed) {
+      final turnLength = turn.user.length + turn.assistant.length;
+      if (turnLength <= remaining) {
+        recentFirst.addAll([
+          {'role': 'assistant', 'content': turn.assistant},
+          {'role': 'user', 'content': turn.user},
+        ]);
+        remaining -= turnLength;
+        continue;
+      }
+
+      // Keep the latest complete user request intact. If only its prior answer
+      // exceeds the budget, retain a marked ending instead of cutting either
+      // role at an arbitrary boundary.
+      if (recentFirst.isEmpty && turn.user.length < remaining) {
+        final assistantBudget = remaining - turn.user.length;
+        if (assistantBudget > truncatedAnswerMarker.length) {
+          final tailLength = assistantBudget - truncatedAnswerMarker.length;
+          recentFirst.addAll([
+            {
+              'role': 'assistant',
+              'content':
+                  truncatedAnswerMarker +
+                  turn.assistant.substring(turn.assistant.length - tailLength),
+            },
+            {'role': 'user', 'content': turn.user},
+          ]);
+        }
+      }
+      break;
     }
     return recentFirst.reversed.toList(growable: false);
   }

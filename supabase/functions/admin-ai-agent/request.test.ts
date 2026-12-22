@@ -59,3 +59,18 @@ Deno.test("admin request boundary gives unsupported methods a safe correlated co
   assertEquals(body.errorCode, "method_not_allowed");
   assertEquals(response.headers.get("X-Correlation-ID"), body.correlationId);
 });
+
+Deno.test("admin request CORS allows the isolated evaluation session header", async () => {
+  const response = await handleAdminAgentRequest(
+    new Request("https://example.test/admin-ai-agent", { method: "OPTIONS" }),
+    async () => new Response(null, { status: 204 }),
+  );
+
+  assertEquals(response.status, 204);
+  assertEquals(
+    response.headers.get("Access-Control-Allow-Headers")?.includes(
+      "x-ai-evaluation-authorization",
+    ),
+    true,
+  );
+});

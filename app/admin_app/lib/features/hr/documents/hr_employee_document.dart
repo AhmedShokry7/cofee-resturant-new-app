@@ -3,7 +3,7 @@ class HrEmployeeDocument {
     required this.id,
     required this.staffId,
     required this.documentKey,
-    required this.version,
+    this.version,
     required this.title,
     required this.fileName,
     required this.contentType,
@@ -20,7 +20,7 @@ class HrEmployeeDocument {
   final String id;
   final String staffId;
   final String documentKey;
-  final int version;
+  final int? version;
   final String title;
   final String fileName;
   final String contentType;
@@ -38,7 +38,7 @@ class HrEmployeeDocument {
         id: '${json['id'] ?? ''}',
         staffId: '${json['staff_id'] ?? ''}',
         documentKey: '${json['document_key'] ?? ''}',
-        version: _int(json['version_no']),
+        version: _positiveInt(json['version_no']),
         title: '${json['title'] ?? ''}',
         fileName: '${json['file_name'] ?? ''}',
         contentType: '${json['content_type'] ?? ''}',
@@ -51,6 +51,11 @@ class HrEmployeeDocument {
         archivedAt: DateTime.tryParse('${json['archived_at'] ?? ''}'),
         archivedByName: _text(json['archived_by_name']),
       );
+}
+
+int? _positiveInt(Object? value) {
+  final parsed = value is num ? value.toInt() : int.tryParse('$value');
+  return parsed != null && parsed > 0 ? parsed : null;
 }
 
 int _int(Object? value) =>

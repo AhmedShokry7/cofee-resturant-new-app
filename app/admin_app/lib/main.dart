@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:toastification/toastification.dart';
 import 'package:admin_app/core/config/app_config.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/error/admin_error_log.dart';
 import 'package:admin_app/core/startup/preferences_recovery.dart'
     as preferences_recovery;
@@ -104,30 +106,37 @@ class _AdminAppState extends State<AdminApp> {
       child: ListenableBuilder(
         listenable: Listenable.merge([AppLocale.instance, AppTheme.instance]),
         builder: (context, _) {
-          return MaterialApp(
-            title: S.appName,
-            debugShowCheckedModeBanner: false,
-            theme: ThemeClass.light(),
-            darkTheme: ThemeClass.dark(),
-            themeMode: AppTheme.instance.materialThemeMode,
-            locale: AppLocale.instance.locale,
-            supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
-            // `material_ui` has its own localization classes; Flutter's
-            // delegates are not recognized by its Material widgets.
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            builder: (context, child) {
-              final mediaQuery = MediaQuery.of(context);
-              return MediaQuery(
-                data: mediaQuery.copyWith(
-                  textScaler: AdminReadableTextScaler(mediaQuery.textScaler),
-                ),
-                child: Directionality(
-                  textDirection: AppLocale.instance.textDirection,
-                  child: child ?? const SizedBox.shrink(),
-                ),
-              );
-            },
-            home: const AuthGate(),
+          return ToastificationWrapper(
+            config: const ToastificationConfig(
+              alignment: AlignmentDirectional.topCenter,
+              itemWidth: AppDimensions.toastWidth,
+              maxToastLimit: 4,
+            ),
+            child: MaterialApp(
+              title: S.appName,
+              debugShowCheckedModeBanner: false,
+              theme: ThemeClass.light(),
+              darkTheme: ThemeClass.dark(),
+              themeMode: AppTheme.instance.materialThemeMode,
+              locale: AppLocale.instance.locale,
+              supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
+              // `material_ui` has its own localization classes; Flutter's
+              // delegates are not recognized by its Material widgets.
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              builder: (context, child) {
+                final mediaQuery = MediaQuery.of(context);
+                return MediaQuery(
+                  data: mediaQuery.copyWith(
+                    textScaler: AdminReadableTextScaler(mediaQuery.textScaler),
+                  ),
+                  child: Directionality(
+                    textDirection: AppLocale.instance.textDirection,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                );
+              },
+              home: const AuthGate(),
+            ),
           );
         },
       ),

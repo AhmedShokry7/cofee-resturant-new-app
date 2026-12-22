@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -111,7 +112,7 @@ class _SavedCardsView extends StatelessWidget {
         final message = state.actionErrorCopy;
         if (message == null) return;
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
+            .showAppToast(SnackBar(content: Text(message)));
         context.read<SavedCardsCubit>().clearActionError();
       },
       child: BlocBuilder<SavedCardsCubit, SavedCardsState>(

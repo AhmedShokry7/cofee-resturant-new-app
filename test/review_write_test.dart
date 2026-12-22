@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:new_coffee/core/constant/app_images.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -16,6 +17,8 @@ import 'package:new_coffee/features/orders/data/repositories/order_repository.da
 import 'package:new_coffee/features/orders/presentation/manager/review/review_cubit.dart';
 import 'package:new_coffee/features/orders/presentation/views/leave_review_page.dart';
 import 'package:new_coffee/features/orders/presentation/views/widgets/star_rating.dart';
+
+import 'support/toastification_test_setup.dart';
 
 /// The review the customer leaves, and the write that makes its confirmation
 /// true.
@@ -141,9 +144,11 @@ Future<void> _pumpReview(
   await tester.pumpWidget(
     RepositoryProvider<OrdersRepository>.value(
       value: repository,
-      child: MaterialApp(
-        onGenerateRoute: AppRouteGenerator.onGenerateRoute,
-        home: Scaffold(body: const SizedBox.shrink()),
+      child: ToastificationWrapper(
+        child: MaterialApp(
+          onGenerateRoute: AppRouteGenerator.onGenerateRoute,
+          home: Scaffold(body: const SizedBox.shrink()),
+        ),
       ),
     ),
   );
@@ -159,6 +164,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
 
   group('ReviewCubit', () {
     test('stores the rating for the product the customer bought', () async {

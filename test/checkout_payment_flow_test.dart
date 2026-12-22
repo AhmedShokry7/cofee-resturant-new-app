@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -7,8 +8,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
@@ -27,6 +30,7 @@ import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 
 import 'support/mock_product_repository.dart';
+import 'support/toastification_test_setup.dart';
 import 'cart_sync_race_test.dart' show RecordingCartRepository;
 
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
@@ -51,6 +55,7 @@ class _FakeOrders implements OrdersRepository {
 
   String? receivedCoupon;
   int placeCalls = 0;
+  Completer<PlacedOrder>? pendingPlace;
 
   @override
   Future<List<OrderItemModel>> listOrders({
@@ -76,6 +81,8 @@ class _FakeOrders implements OrdersRepository {
   }) async {
     placeCalls++;
     receivedCoupon = couponCode;
+    final pending = pendingPlace;
+    if (pending != null) return pending.future;
     return PlacedOrder(
       orderId: serverOrderId,
       orderNumber: orderNumber,
@@ -342,6 +349,9 @@ const savedCard = SavedCardModel(
 );
 
 void main() {
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
+
   setUp(() {
     SupabaseService.debugReset();
     AppLocale.instance.debugSet(AppLanguage.english);
@@ -423,6 +433,7 @@ void main() {
       WidgetTester tester, {
       bool verified = true,
       bool withSavedCard = true,
+      Duration requestTimeout = const Duration(seconds: 20),
     }) async {
       final moyasar = _FakeMoyasar(verified: verified);
       final orders = _FakeOrdersWithQuote();
@@ -443,6 +454,7 @@ void main() {
         orders: orders,
         branchId: 'branch-1',
         currentUserIdProvider: () => 'user-1',
+        requestTimeout: requestTimeout,
       );
       final charge = CardPaymentCubit(repository: moyasar);
       final loyalty = LoyaltyCubit(repository: _FakeLoyalty());
@@ -465,12 +477,14 @@ void main() {
             BlocProvider<CardPaymentCubit>.value(value: charge),
             BlocProvider<LoyaltyCubit>.value(value: loyalty),
           ],
-          child: MaterialApp(
-            routes: {
-              'paymentSuccessRoute': (context) =>
-                  const Scaffold(body: Text('payment-success')),
-            },
-            home: const Scaffold(body: PaymentMethodBottomBar()),
+          child: ToastificationWrapper(
+            child: MaterialApp(
+              routes: {
+                'paymentSuccessRoute': (context) =>
+                    const Scaffold(body: Text('payment-success')),
+              },
+              home: const Scaffold(body: PaymentMethodBottomBar()),
+            ),
           ),
         ),
       );
@@ -568,6 +582,45 @@ void main() {
         expect(tree.orders.placedPaymentMethodCodes, ['cash']);
         expect(tree.orders.placeCalls, 1);
         expect(find.text('payment-success'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'a stalled confirmation stops loading and allows a safe retry',
+      (tester) async {
+        final tree = await buildPaymentTree(
+          tester,
+          requestTimeout: const Duration(milliseconds: 10),
+        );
+        tree.checkout.selectPaymentMethod(
+          const PaymentMethodModel(id: 'cash-1', label: 'Cash', code: 'cash'),
+        );
+        tree.orders.pendingPlace = Completer<PlacedOrder>();
+
+        await tester.tap(find.text('Confirm Payment'));
+        await tester.pump();
+        expect(find.text(S.confirmingOrder), findsOneWidget);
+        await _advance(tester);
+
+        expect(tree.checkout.state.isPlacingOrder, isFalse);
+        expect(tree.checkout.state.orderErrorCopy, S.checkoutRequestTimedOut);
+        expect(find.text(S.checkoutRequestTimedOut), findsOneWidget);
+        expect(find.text(S.confirmingOrder), findsNothing);
+        expect(find.text(S.confirmPayment), findsOneWidget);
+
+        tree.orders.pendingPlace!.complete(
+          PlacedOrder(
+            orderId: serverOrderId,
+            orderNumber: orderNumber,
+            subtotal: 35,
+            discountTotal: 0,
+            deliveryFee: 0,
+            taxTotal: 0,
+            grandTotal: 35,
+            pointsEarned: 0,
+            placedAt: DateTime(2026, 1, 1),
+          ),
+        );
       },
     );
 

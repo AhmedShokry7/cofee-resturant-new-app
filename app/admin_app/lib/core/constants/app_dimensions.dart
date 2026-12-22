@@ -163,6 +163,8 @@ abstract final class AppDimensions {
 
   // أعرض الاستخدام المشترك
   static const double formMaxWidth = 420.0;
+  /// Compact toast width that remains inside narrow admin viewports.
+  static const double toastWidth = 320.0;
   static const double sidebarWidth = 248.0;
   static const double sidebarLogoSize = AppSizes.px44;
 

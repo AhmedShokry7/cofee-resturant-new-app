@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/core/constant/app_constant.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
@@ -29,6 +30,7 @@ import 'package:new_coffee/features/notifications/presentation/manager/notificat
 import 'package:new_coffee/features/profile/presentation/manager/profile/profile_cubit.dart';
 
 import 'support/in_memory_profile_photo_repository.dart';
+import 'support/toastification_test_setup.dart';
 
 import 'package:new_coffee/features/profile/presentation/views/profile_page.dart';
 
@@ -236,6 +238,9 @@ Future<void> _settle([int ms = 60]) =>
     Future<void>.delayed(Duration(milliseconds: ms));
 
 void main() {
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     AppLocale.instance.debugSet(AppLanguage.english);
@@ -548,17 +553,19 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
-        MaterialApp(
-          routes: {
-            'authRoute': (_) =>
-                const Scaffold(key: authScreenKey, body: Text('AUTH')),
-          },
-          home: RepositoryProvider<AuthRepository>.value(
-            value: auth,
-            child: BlocProvider(
-              create: (_) =>
-                  ProfileCubit(repository: InMemoryProfilePhotoRepository()),
-              child: const SettingsPage(),
+        ToastificationWrapper(
+          child: MaterialApp(
+            routes: {
+              'authRoute': (_) =>
+                  const Scaffold(key: authScreenKey, body: Text('AUTH')),
+            },
+            home: RepositoryProvider<AuthRepository>.value(
+              value: auth,
+              child: BlocProvider(
+                create: (_) =>
+                    ProfileCubit(repository: InMemoryProfilePhotoRepository()),
+                child: const SettingsPage(),
+              ),
             ),
           ),
         ),

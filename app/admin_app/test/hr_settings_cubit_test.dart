@@ -13,6 +13,9 @@ class _SettingsRepository implements HrSettingsRepository {
   int? savedGrace;
   var approvedPolicyId = '';
   DateTime? prorationStart;
+  String? leaveTypeId;
+  int? leaveYear;
+  String? settlementCurrency;
 
   @override
   Future<HrPayrollProrationHistory> loadProrationPolicies() async =>
@@ -32,6 +35,68 @@ class _SettingsRepository implements HrSettingsRepository {
 
   @override
   Future<void> approveProrationPolicy(String policyId) async {
+    approvedPolicyId = policyId;
+  }
+
+  @override
+  Future<HrLeavePolicyHistory> loadLeavePolicies() async =>
+      const HrLeavePolicyHistory(
+        leaveTypes: <Map<String, dynamic>>[],
+        policies: <HrLeavePolicyVersion>[],
+        requestedBy: 'manager-2',
+      );
+
+  @override
+  Future<void> saveLeavePolicyDraft({
+    required String leaveTypeId,
+    required DateTime effectiveFrom,
+    DateTime? effectiveTo,
+    required double annualEntitlementDays,
+    required String accrualMethod,
+    required double carryoverCapDays,
+    required String dayCountBasis,
+    required String sourceReference,
+    String? note,
+  }) async {
+    this.leaveTypeId = leaveTypeId;
+  }
+
+  @override
+  Future<void> approveLeavePolicy(String policyId) async {
+    approvedPolicyId = policyId;
+  }
+
+  @override
+  Future<Map<String, dynamic>> applyLeaveAccrual({
+    required String leaveTypeId,
+    required int year,
+  }) async {
+    this.leaveTypeId = leaveTypeId;
+    leaveYear = year;
+    return <String, dynamic>{'leave_type_id': leaveTypeId, 'year': year};
+  }
+
+  @override
+  Future<HrSettlementPolicyHistory> loadSettlementPolicies() async =>
+      const HrSettlementPolicyHistory(
+        policies: <HrSettlementPolicyVersion>[],
+        requestedBy: 'manager-2',
+      );
+
+  @override
+  Future<void> saveSettlementPolicyDraft({
+    String? policyId,
+    required DateTime effectiveFrom,
+    DateTime? effectiveTo,
+    required String currencyCode,
+    required String ruleDescription,
+    required String sourceReference,
+  }) async {
+    settlementCurrency = currencyCode;
+  }
+
+  @override
+  Future<void> approveSettlementPolicy(String policyId) async {
     approvedPolicyId = policyId;
   }
 

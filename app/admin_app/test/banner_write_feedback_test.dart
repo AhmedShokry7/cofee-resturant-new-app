@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -10,6 +11,8 @@ import 'package:admin_app/features/banners/domain/entities/admin_banner.dart';
 import 'package:admin_app/features/banners/presentation/manager/admin_banner_cubit.dart';
 import 'package:admin_app/features/banners/presentation/pages/banner_page.dart';
 import 'package:admin_app/features/banners/presentation/widgets/banner_data_dialog.dart';
+
+import 'support/toastification_test_setup.dart';
 
 /// كتابات البانر التي كان الرفض فيها يختفي: الإنشاء يُبتلع في نوع الدالة،
 /// والحذف يبتلعه `catchError` فارغ. القاعدة ترفض — والرفض يجب أن يصل.
@@ -78,6 +81,9 @@ const AdminBanner _banner = AdminBanner(
 );
 
 void main() {
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
+
   test('رفض القاعدة للإنشاء يصل إلى المستدعي ولا يترك قائمة صامتة', () async {
     final cubit = AdminBannerCubit(
       repository: _FakeBannerRepository(rejectCreate: true),
@@ -103,14 +109,16 @@ void main() {
     addTearDown(cubit.close);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: BannerDataDialog(
-            cubit: cubit,
-            initialBanner: _banner,
-            onSave: (banner) async => throw const PostgrestException(
-              message: 'missing permission: settings.write',
-              code: '42501',
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(
+            body: BannerDataDialog(
+              cubit: cubit,
+              initialBanner: _banner,
+              onSave: (banner) async => throw const PostgrestException(
+                message: 'missing permission: settings.write',
+                code: '42501',
+              ),
             ),
           ),
         ),
@@ -119,7 +127,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, S.save));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.byType(BannerDataDialog), findsOneWidget);
     expect(find.text(S.errorNoPermission), findsOneWidget);
@@ -144,12 +153,14 @@ void main() {
     await cubit.load();
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: BannerPage(
-            searchController: AdminSearchController(),
-            cubit: cubit,
-            canManage: true,
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(
+            body: BannerPage(
+              searchController: AdminSearchController(),
+              cubit: cubit,
+              canManage: true,
+            ),
           ),
         ),
       ),
@@ -157,9 +168,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(AppIcons.delete01).first);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.byType(SnackBar), findsOneWidget);
     expect(find.text(S.errorRejectedValues), findsOneWidget);
     expect(find.textContaining('banner is still pinned'), findsNothing);
     expect(cubit.state.banners, hasLength(1));

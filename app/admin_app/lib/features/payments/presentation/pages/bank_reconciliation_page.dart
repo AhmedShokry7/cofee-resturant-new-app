@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -165,7 +166,7 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
       );
       if (!mounted) return;
       final duplicateFile = result['duplicate_file'] == true;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             duplicateFile
@@ -643,7 +644,7 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
   void _snack(String value) {
     if (mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(value)));
+          .showAppToast(SnackBar(content: Text(value)));
     }
   }
 

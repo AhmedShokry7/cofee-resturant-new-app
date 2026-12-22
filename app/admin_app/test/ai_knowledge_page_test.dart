@@ -68,30 +68,45 @@ class _AiKnowledgeRepositoryFake extends AiKnowledgeRepository {
 
   @override
   Future<AiActivitySummary> loadActivitySummary() async =>
-      AiActivitySummary.fromConversations(const [
-        {
-          'messages': [
-            {
-              'role': 'assistant',
-              'task': {
-                'state': 'completed',
-                'executions': [
-                  {'tool': 'get_order_metrics', 'ok': true},
-                ],
+      AiActivitySummary.fromConversations(
+        const [
+          {
+            'messages': [
+              {
+                'role': 'assistant',
+                'task': {
+                  'state': 'completed',
+                  'executions': [
+                    {'tool': 'get_order_metrics', 'ok': true},
+                  ],
+                },
               },
-            },
-            {
-              'role': 'assistant',
-              'task': {
-                'state': 'partially_completed',
-                'executions': [
-                  {'tool': 'get_product_stock', 'ok': false},
-                ],
+              {
+                'role': 'assistant',
+                'task': {
+                  'state': 'partially_completed',
+                  'executions': [
+                    {'tool': 'get_product_stock', 'ok': false},
+                  ],
+                },
               },
-            },
-          ],
+            ],
+          },
+        ],
+        serverSummary: const {
+          'provenance': 'server_agent_task_execution',
+          'runs': 2,
+          'completed': 1,
+          'partial': 0,
+          'blocked': 0,
+          'pending': 1,
+          'running': 0,
+          'steps': 4,
+          'completed_steps': 3,
+          'failed_steps': 0,
+          'pending_steps': 1,
         },
-      ]);
+      );
 
   @override
   Future<Map<String, dynamic>> loadCapabilities() async => {
@@ -204,33 +219,51 @@ class _RecoveringActivityRepository extends _AiKnowledgeRepositoryFake {
 
 void main() {
   test('activity summary counts retained assistant task traces only', () {
-    final summary = AiActivitySummary.fromConversations(const [
-      {
-        'messages': [
-          {
-            'role': 'user',
-            'task': {'state': 'completed'},
-          },
-          {
-            'role': 'assistant',
-            'task': {
-              'state': 'blocked',
-              'executions': [
-                {'ok': true},
-                {'ok': false},
-                {'ok': 'invalid'},
-              ],
+    final summary = AiActivitySummary.fromConversations(
+      const [
+        {
+          'messages': [
+            {
+              'role': 'user',
+              'task': {'state': 'completed'},
             },
-          },
-        ],
+            {
+              'role': 'assistant',
+              'task': {
+                'state': 'blocked',
+                'executions': [
+                  {'ok': true},
+                  {'ok': false},
+                  {'ok': 'invalid'},
+                ],
+              },
+            },
+          ],
+        },
+        {'messages': []},
+      ],
+      serverSummary: const {
+        'provenance': 'server_agent_task_execution',
+        'runs': 2,
+        'completed': 1,
+        'partial': 0,
+        'blocked': 0,
+        'pending': 1,
+        'running': 0,
+        'cancelled': 1,
+        'steps': 4,
+        'failed_steps': 0,
       },
-      {'messages': []},
-    ]);
+    );
     expect(summary.conversations, 2);
     expect(summary.completed, 0);
     expect(summary.blocked, 1);
     expect(summary.toolSteps, 2);
     expect(summary.failedSteps, 1);
+    expect(summary.serverRuns, 2);
+    expect(summary.serverCompleted, 1);
+    expect(summary.serverPending, 1);
+    expect(summary.serverCancelled, 1);
   });
 
   testWidgets('provider secrets are managed outside the admin app', (
@@ -398,6 +431,14 @@ void main() {
     await tester.tap(find.text('Monitoring'));
     await tester.pumpAndSettle();
     expect(find.text('Admin assistant activity'), findsOneWidget);
+    expect(find.text('Server execution checkpoints'), findsOneWidget);
+    expect(find.text('Server tasks'), findsOneWidget);
+    expect(find.text('Awaiting confirmation'), findsOneWidget);
+    expect(find.text('Cancelled plans'), findsOneWidget);
+    expect(
+      find.textContaining('write steps complete only after a database receipt'),
+      findsOneWidget,
+    );
     expect(find.text('Completed tasks'), findsOneWidget);
     expect(find.text('Failed steps'), findsOneWidget);
     expect(find.text(S.aiUsageTitle), findsOneWidget);

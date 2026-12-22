@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -108,11 +109,11 @@ class OrderCard extends StatelessWidget {
       );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.bundleSaved)));
+          .showAppToast(SnackBar(content: Text(S.bundleSaved)));
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.couldNotSaveBundle)));
+          .showAppToast(SnackBar(content: Text(S.couldNotSaveBundle)));
     }
   }
 
@@ -120,7 +121,7 @@ class OrderCard extends StatelessWidget {
     final cart = context.read<CartCubit>();
     if (cart.state.isLoading) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.reorderCartLoading)));
+          .showAppToast(SnackBar(content: Text(S.reorderCartLoading)));
       return;
     }
     final validLines = order.lines
@@ -156,7 +157,7 @@ class OrderCard extends StatelessWidget {
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.reorderFailed)));
+          .showAppToast(SnackBar(content: Text(S.reorderFailed)));
       return;
     }
     if (!context.mounted) return;
@@ -280,7 +281,7 @@ class OrderCard extends StatelessWidget {
         unitPrice: entry.$4,
       );
     }
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showAppToast(
       SnackBar(
         content: Text(
           S.reorderAdded(

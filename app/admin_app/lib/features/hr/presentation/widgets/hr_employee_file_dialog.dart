@@ -9,6 +9,8 @@ import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/features/hr/domain/entities/hr_employee_file.dart';
 import 'package:admin_app/features/hr/domain/entities/hr_employment_draft.dart';
 import 'package:admin_app/features/hr/documents/hr_employee_documents_panel.dart';
+import 'package:admin_app/features/hr/employee_cases/hr_employee_cases_panel.dart';
+import 'package:admin_app/features/hr/employment_history/hr_employment_history_panel.dart';
 import 'package:admin_app/features/hr/domain/repositories/hr_employee_repository.dart';
 import 'package:admin_app/features/hr/presentation/manager/hr_employee_cubit.dart';
 import 'package:admin_app/features/hr/presentation/manager/hr_employee_state.dart';
@@ -23,12 +25,16 @@ Future<bool?> showHrEmployeeFileDialog({
   required BuildContext context,
   required String staffId,
   required bool canWrite,
+  bool canReadDocuments = true,
+  bool canManageDocuments = false,
   HrEmployeeRepository? repository,
 }) => showDialog<bool>(
   context: context,
   builder: (_) => HrEmployeeFileDialog(
     staffId: staffId,
     canWrite: canWrite,
+    canReadDocuments: canReadDocuments,
+    canManageDocuments: canManageDocuments,
     repository: repository,
   ),
 );
@@ -38,12 +44,16 @@ class HrEmployeeFileDialog extends StatefulWidget {
     super.key,
     required this.staffId,
     required this.canWrite,
+    this.canReadDocuments = true,
+    this.canManageDocuments = false,
     this.repository,
     this.cubit,
   });
 
   final String staffId;
   final bool canWrite;
+  final bool canReadDocuments;
+  final bool canManageDocuments;
   final HrEmployeeRepository? repository;
   final HrEmployeeCubit? cubit;
 
@@ -127,6 +137,8 @@ class _HrEmployeeFileDialogState extends State<HrEmployeeFileDialog> {
                       _ when employee != null => _EmployeeTabs(
                         employee: employee,
                         canWrite: widget.canWrite,
+                        canReadDocuments: widget.canReadDocuments,
+                        canManageDocuments: widget.canManageDocuments,
                         onEdit: () => setState(() => _editing = true),
                         errorMessage: state.errorMessage,
                       ),
@@ -150,19 +162,23 @@ class _EmployeeTabs extends StatelessWidget {
   const _EmployeeTabs({
     required this.employee,
     required this.canWrite,
+    required this.canReadDocuments,
+    required this.canManageDocuments,
     required this.onEdit,
     required this.errorMessage,
   });
 
   final HrEmployeeFile employee;
   final bool canWrite;
+  final bool canReadDocuments;
+  final bool canManageDocuments;
   final VoidCallback onEdit;
   final String? errorMessage;
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 7,
+      length: 9,
       child: Column(
         children: [
           if (errorMessage != null)
@@ -182,10 +198,12 @@ class _EmployeeTabs extends StatelessWidget {
             tabs: [
               Tab(text: HrEmployeeStrings.overview),
               Tab(text: HrEmployeeStrings.employment),
+              Tab(text: HrEmployeeStrings.employmentHistory),
               Tab(text: HrEmployeeStrings.organization),
               Tab(text: HrEmployeeStrings.attendance),
               Tab(text: HrEmployeeStrings.leave),
               Tab(text: HrEmployeeStrings.payAndFinance),
+              Tab(text: HrEmployeeStrings.performanceAndRelations),
               Tab(text: HrEmployeeStrings.documents),
             ],
           ),
@@ -194,13 +212,19 @@ class _EmployeeTabs extends StatelessWidget {
               children: [
                 _overview(employee),
                 _employment(employee, canWrite, onEdit),
+                HrEmploymentHistoryPanel(staffId: employee.staffId),
                 _organization(employee, canWrite, onEdit),
                 _records(employee.attendance, HrEmployeeStrings.attendance),
                 _records(employee.leave, HrEmployeeStrings.leave),
                 _payAndFinance(employee),
-                HrEmployeeDocumentsPanel(
+                HrEmployeeCasesPanel(
                   staffId: employee.staffId,
                   canWrite: canWrite,
+                ),
+                HrEmployeeDocumentsPanel(
+                  staffId: employee.staffId,
+                  canRead: canReadDocuments,
+                  canWrite: canManageDocuments,
                 ),
               ],
             ),

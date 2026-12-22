@@ -103,6 +103,7 @@ abstract final class AppSizes {
   static const double px240 = 240;
   static const double px256 = 256;
   static const double px296 = 296;
+  static const double px320 = 320;
   static const double px350 = 350;
   static const double px440 = 440;
   static const double px460 = 460;
@@ -222,6 +223,9 @@ abstract final class AppDimensions {
   // Buttons and fields
   /// The height of every primary button.
   static const double buttonHeight = AppSizes.px52;
+
+  /// Maximum width shared by customer toast notifications.
+  static const double toastWidth = AppSizes.px320;
 
   /// The height of a compact button inside a sheet or an inline field.
   static const double buttonHeightSmall = AppSizes.px40;

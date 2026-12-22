@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'dart:async';
@@ -30,6 +31,8 @@ class StaffPage extends StatefulWidget {
     this.cubit,
     this.canReadEmployeeFiles = false,
     this.canWriteEmployeeFiles = false,
+    this.canReadEmployeeDocuments,
+    this.canManageEmployeeDocuments,
   });
 
   static const String routeName = '/staff';
@@ -39,6 +42,8 @@ class StaffPage extends StatefulWidget {
   final AdminStaffCubit? cubit;
   final bool canReadEmployeeFiles;
   final bool canWriteEmployeeFiles;
+  final bool? canReadEmployeeDocuments;
+  final bool? canManageEmployeeDocuments;
 
   @override
   State<StaffPage> createState() => _StaffPageState();
@@ -101,7 +106,7 @@ class _StaffPageState extends State<StaffPage> {
     );
     if (changed != true || !context.mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(S.staffEdited)));
+        .showAppToast(SnackBar(content: Text(S.staffEdited)));
   }
 
   /// دعوة موظف جديد: الحوار يعرض الرمز ويحكي كل رفض من القاعدة، فلا تضيف
@@ -113,7 +118,7 @@ class _StaffPageState extends State<StaffPage> {
     );
     if (invited != true || !mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(S.staffInvited)));
+        .showAppToast(SnackBar(content: Text(S.staffInvited)));
   }
 
   Future<void> _showInvitations() async {
@@ -124,7 +129,7 @@ class _StaffPageState extends State<StaffPage> {
     );
     if (cancelled != true || !mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(S.staffInvitationCancelledDone)));
+        .showAppToast(SnackBar(content: Text(S.staffInvitationCancelledDone)));
   }
 
   Future<void> _showAccountDeletionRequests() =>
@@ -138,10 +143,14 @@ class _StaffPageState extends State<StaffPage> {
       context: context,
       staffId: member.id,
       canWrite: widget.canWriteEmployeeFiles,
+      canReadDocuments:
+          widget.canReadEmployeeDocuments ?? widget.canReadEmployeeFiles,
+      canManageDocuments:
+          widget.canManageEmployeeDocuments ?? widget.canWriteEmployeeFiles,
     );
     if (saved != true || !context.mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(HrEmployeeStrings.saved)));
+        .showAppToast(SnackBar(content: Text(HrEmployeeStrings.saved)));
   }
 
   Future<void> _removeStaff(AdminStaffMember member) async {
@@ -168,7 +177,7 @@ class _StaffPageState extends State<StaffPage> {
       status: 'suspended',
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showAppToast(
       SnackBar(
         content: Text(
           outcome == StaffEditOutcome.success

@@ -29,6 +29,7 @@ abstract class DbNetworkImage extends StatelessWidget {
     this.height,
     this.memCacheWidth,
     this.memCacheHeight,
+    this.cacheKey,
     required this.iconSize,
     this.fallbackBuilder,
   });
@@ -40,6 +41,10 @@ abstract class DbNetworkImage extends StatelessWidget {
   final double? height;
   final int? memCacheWidth;
   final int? memCacheHeight;
+
+  /// Stable disk/memory key for a URL whose authorization query can rotate.
+  /// The direct browser `<img>` implementation does not use this key.
+  final String? cacheKey;
   final double iconSize;
   final WidgetBuilder? fallbackBuilder;
 }

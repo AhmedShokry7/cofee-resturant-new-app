@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -166,7 +167,7 @@ class _HrLeavePageState extends State<HrLeavePage> {
     if (note == null || !context.mounted) return;
     final ok = await _cubit.review(request, approve: approve, note: note);
     if (ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showAppToast(
         SnackBar(
           content: Text(
             approve ? HrLeaveStrings.approved : HrLeaveStrings.rejected,
@@ -189,7 +190,7 @@ class _HrLeavePageState extends State<HrLeavePage> {
     );
     if (ok && context.mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(HrLeaveStrings.saveBalance)));
+          .showAppToast(SnackBar(content: Text(HrLeaveStrings.saveBalance)));
     }
   }
 
@@ -250,6 +251,11 @@ class _LeaveRequestCard extends StatelessWidget {
                 AdminStatusBadge(
                   label: HrLeaveStrings.supportingDocument,
                   color: AppColor.adminMuted,
+                ),
+              if (request.publishedScheduleConflict)
+                AdminStatusBadge(
+                  label: HrLeaveStrings.scheduleConflict,
+                  color: AppColor.adminWarning,
                 ),
             ],
           ),

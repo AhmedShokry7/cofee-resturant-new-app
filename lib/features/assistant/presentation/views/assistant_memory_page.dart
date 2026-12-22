@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
@@ -211,12 +212,12 @@ class _AssistantMemoryView extends StatelessWidget {
     await cubit.eraseAll();
     if (!context.mounted) return;
     if (cubit.state.errorMessage != null) {
-      messenger.showSnackBar(
+      messenger.showAppToast(
         SnackBar(content: Text(cubit.state.errorMessage!)),
       );
       return;
     }
-    messenger.showSnackBar(
+    messenger.showAppToast(
       SnackBar(
         content: DesignText(
           S.assistantMemoryDeletedAll,

@@ -399,9 +399,14 @@ class S {
       ? 'تعذّر تحديث الأسعار من الخادم. أعد المحاولة قبل متابعة الدفع.'
       : 'Could not refresh prices from the server. Retry before continuing.';
   static String get confirmPayment => _ar ? 'تأكيد الدفع' : 'Confirm Payment';
+  static String get confirmingOrder =>
+      _ar ? 'جارٍ تأكيد الطلب...' : 'Confirming order...';
   static String get orderFailed => _ar
       ? 'تعذّر إتمام الطلب. حاول مرة أخرى.'
       : 'Could not place the order. Please try again.';
+  static String get checkoutRequestTimedOut => _ar
+      ? 'تأخر رد الخادم. أعد المحاولة بنفس السلة للتحقق من الطلب دون إنشاء طلب مكرر.'
+      : 'The server response took too long. Retry with the same cart to check the order without creating a duplicate.';
   static String get checkoutPhoneUnverified => _ar
       ? 'يرجى توثيق رقم هاتفك من الملف الشخصي قبل إتمام الطلب.'
       : 'Verify your phone number in your profile before placing this order.';

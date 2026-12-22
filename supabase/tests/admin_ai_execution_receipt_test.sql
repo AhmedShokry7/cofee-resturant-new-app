@@ -15,9 +15,22 @@ select sm.id, r.id from identity.staff_members sm cross join identity.roles r
  where sm.user_id in ('97f20000-0000-4000-8000-000000000097', '97f20000-0000-4000-8000-000000000098')
    and r.code = 'manager';
 insert into marketing.banners (title_ar, title_en, image_url, target_type, target_id, is_published)
-values ('إيصال تجريبي', 'Receipt fixture', 'https://example.invalid/receipt.png', 'none', null, false);
+values
+  ('إيصال تجريبي', 'Receipt fixture', 'https://example.invalid/receipt.png', 'none', null, false),
+  ('إلغاء تجريبي', 'Cancellation fixture', 'https://example.invalid/cancel.png', 'none', null, false);
 insert into marketing.coupons (code, title_ar, title_en, discount_type, discount_value, is_active)
 values ('RECEIPT10', 'خصم تجريبي', 'Receipt coupon', 'percentage', 10, false);
+
+create function pg_temp.admin_ai_test_expire_banner_preview(p_preview_id uuid)
+returns void language sql security definer set search_path = '' as $$
+  update _ops.admin_assistant_banner_state_previews
+     set expires_at = now() - interval '1 second'
+   where id = p_preview_id
+$$;
+create function pg_temp.admin_ai_test_delete_banner_preview(p_preview_id uuid)
+returns void language sql security definer set search_path = '' as $$
+  delete from _ops.admin_assistant_banner_state_previews where id = p_preview_id
+$$;
 
 set local role authenticated;
 select set_config('request.jwt.claims',
@@ -30,6 +43,17 @@ declare
   v_receipt jsonb;
   v_replay jsonb;
   v_list jsonb;
+  v_task jsonb;
+  v_task_replay jsonb;
+  v_recovery jsonb;
+  v_task_list jsonb;
+  v_missing_preview jsonb;
+  v_missing_task jsonb;
+  v_cancel_preview jsonb;
+  v_cancel_task jsonb;
+  v_expiring_preview jsonb;
+  v_expiring_task jsonb;
+  v_expired_task jsonb;
   v_category_preview jsonb;
   v_category_result jsonb;
   v_coupon_preview jsonb;
@@ -44,6 +68,24 @@ begin
     '[{"role":"user","text":"Publish banner"}]'::jsonb);
   select id into v_banner_id from marketing.banners where title_en = 'Receipt fixture';
   v_preview := public.admin_assistant_prepare_banner_state(v_banner_id, true);
+  v_task := public.admin_ai_execution_task_begin(
+    'receipt-test', 'banner_state', (v_preview->>'preview_id')::uuid, null);
+  v_task_replay := public.admin_ai_execution_task_begin(
+    'receipt-test', 'banner_state', (v_preview->>'preview_id')::uuid, null);
+  if v_task->>'state' <> 'pending_confirmation'
+     or v_task->>'task_id' is null
+     or v_task->>'provenance' <> 'server_action_lifecycle'
+     or v_task_replay->>'task_id' is distinct from v_task->>'task_id' then
+    raise exception 'server task was not durably started and replay safe: % / %',
+      v_task, v_task_replay;
+  end if;
+  v_recovery := public.admin_ai_execution_task_recover(
+    (v_task->>'task_id')::uuid);
+  if v_recovery->>'state' <> 'pending_confirmation'
+     or v_recovery->>'source_consumed' <> 'false'
+     or v_recovery->>'receipt_verified' <> 'false' then
+    raise exception 'unconsumed task recovery changed its state: %', v_recovery;
+  end if;
   begin
     perform public.admin_ai_execution_receipt_capture('receipt-test', 'banner_state',
       (v_preview->>'preview_id')::uuid);
@@ -52,6 +94,21 @@ begin
   if not v_denied then raise exception 'unconsumed preview produced a receipt'; end if;
 
   perform public.admin_assistant_execute_banner_state((v_preview->>'preview_id')::uuid);
+  v_denied := false;
+  begin
+    perform public.admin_ai_execution_task_cancel((v_task->>'task_id')::uuid);
+  exception when sqlstate '40001' then v_denied := true;
+  end;
+  if not v_denied then
+    raise exception 'consumed operation could be falsely marked cancelled before receipt recovery';
+  end if;
+  v_recovery := public.admin_ai_execution_task_recover(
+    (v_task->>'task_id')::uuid);
+  if v_recovery->>'state' <> 'completed'
+     or v_recovery->>'receipt_verified' <> 'true' then
+    raise exception 'consumed operation was not recovered into a verified receipt: %',
+      v_recovery;
+  end if;
   v_receipt := public.admin_ai_execution_receipt_capture('receipt-test', 'banner_state',
     (v_preview->>'preview_id')::uuid);
   if v_receipt->>'operation' <> 'banner_state'
@@ -71,6 +128,83 @@ begin
      or v_list->0->>'id' is distinct from v_receipt->>'id'
      or v_list->0->>'task_id' is distinct from v_receipt->>'task_id' then
     raise exception 'owner receipt history is incorrect: %', v_list;
+  end if;
+  v_task_list := public.admin_ai_execution_tasks_list('receipt-test');
+  if not exists (
+    select 1 from jsonb_array_elements(v_task_list) task
+     where task->>'task_id' = v_task->>'task_id'
+       and task->>'state' = 'completed'
+       and task->>'receipt_verified' = 'true'
+       and task->>'provenance' = 'server_action_lifecycle'
+  ) then
+    raise exception 'server task did not checkpoint the verified receipt: %',
+      v_task_list;
+  end if;
+
+  v_missing_preview := public.admin_assistant_prepare_banner_state(v_banner_id, false);
+  v_missing_task := public.admin_ai_execution_task_begin(
+    'receipt-test', 'banner_state',
+    (v_missing_preview->>'preview_id')::uuid, null);
+  perform pg_temp.admin_ai_test_delete_banner_preview(
+    (v_missing_preview->>'preview_id')::uuid);
+  v_denied := false;
+  begin
+    perform public.admin_ai_execution_task_cancel(
+      (v_missing_task->>'task_id')::uuid);
+  exception when sqlstate '40001' then v_denied := true;
+  end;
+  v_task_list := public.admin_ai_execution_tasks_list('receipt-test');
+  if not v_denied or not exists (
+    select 1 from jsonb_array_elements(v_task_list) task
+     where task->>'task_id' = v_missing_task->>'task_id'
+       and task->>'state' = 'pending_confirmation'
+  ) then
+    raise exception 'missing preview state was not kept in receipt-recovery state';
+  end if;
+
+  select id into v_banner_id from marketing.banners
+   where title_en = 'Cancellation fixture';
+  v_cancel_preview := public.admin_assistant_prepare_banner_state(v_banner_id, true);
+  v_cancel_task := public.admin_ai_execution_task_begin(
+    'receipt-test', 'banner_state', (v_cancel_preview->>'preview_id')::uuid, null);
+  v_cancel_task := public.admin_ai_execution_task_cancel(
+    (v_cancel_task->>'task_id')::uuid);
+  if v_cancel_task->>'state' <> 'cancelled' then
+    raise exception 'server task cancellation was not persisted: %', v_cancel_task;
+  end if;
+  v_denied := false;
+  begin
+    perform public.admin_assistant_execute_banner_state(
+      (v_cancel_preview->>'preview_id')::uuid);
+  exception when sqlstate '42501' then v_denied := true;
+  end;
+  if not v_denied or (select is_published from marketing.banners
+      where id = v_banner_id) then
+    raise exception 'cancelled server task still allowed its business action';
+  end if;
+
+  v_expiring_preview := public.admin_assistant_prepare_banner_state(v_banner_id, true);
+  v_expiring_task := public.admin_ai_execution_task_begin(
+    'receipt-test', 'banner_state',
+    (v_expiring_preview->>'preview_id')::uuid, null);
+  perform pg_temp.admin_ai_test_expire_banner_preview(
+    (v_expiring_preview->>'preview_id')::uuid);
+  v_expired_task := public.admin_ai_execution_task_recover(
+    (v_expiring_task->>'task_id')::uuid);
+  if v_expired_task->>'state' <> 'expired'
+     or v_expired_task->>'receipt_verified' <> 'false' then
+    raise exception 'expired preview was not safely removed and checkpointed: %',
+      v_expired_task;
+  end if;
+  v_denied := false;
+  begin
+    perform public.admin_assistant_execute_banner_state(
+      (v_expiring_preview->>'preview_id')::uuid);
+  exception when sqlstate '42501' then v_denied := true;
+  end;
+  if not v_denied or (select is_published from marketing.banners
+      where id = v_banner_id) then
+    raise exception 'expired server task still allowed its business action';
   end if;
 
   v_category_preview := public.admin_assistant_prepare_category(null,
@@ -134,6 +268,12 @@ begin
   exception when sqlstate '42501' then v_denied := true;
   end;
   if not v_denied then raise exception 'another staff member captured the receipt'; end if;
+  v_denied := false;
+  begin
+    perform public.admin_ai_execution_tasks_list('receipt-test');
+  exception when sqlstate '42501' then v_denied := true;
+  end;
+  if not v_denied then raise exception 'another staff member listed task history'; end if;
 end;
 $$;
 

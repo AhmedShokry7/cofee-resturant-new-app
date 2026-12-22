@@ -1,3 +1,5 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
+
 import 'dart:async';
 import 'dart:math';
 
@@ -28,8 +30,8 @@ Future<void> showCreateSubscriptionDialog({
   );
   if (created == true && context.mounted) {
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(S.subscriptionsCreateSuccess)));
+      ..dismissAppToasts()
+      ..showAppToast(SnackBar(content: Text(S.subscriptionsCreateSuccess)));
   }
 }
 

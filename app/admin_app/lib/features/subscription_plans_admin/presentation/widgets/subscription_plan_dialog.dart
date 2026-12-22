@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -503,9 +504,8 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
       builder: (context) => CategoryImageDialog(
         currentImageUrl: plan.imageUrl,
         compressionPolicy: ImageCompressionPolicies.product,
-        onPickPicture: () => pickAdminImage(
-          policy: ImageCompressionPolicies.product,
-        ),
+        onPickPicture: () =>
+            pickAdminImage(policy: ImageCompressionPolicies.product),
         onApply: (ProductImageSource source) async {
           if (source.isLink) {
             await widget.cubit.updatePlanImage(plan.id, source.url);
@@ -1083,8 +1083,8 @@ class _SubscriptionPlanDialogState extends State<SubscriptionPlanDialog> {
         final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop();
         messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(S.subscriptionPlanSaved)));
+          ..dismissAppToasts()
+          ..showAppToast(SnackBar(content: Text(S.subscriptionPlanSaved)));
         break;
       case SubscriptionPlanSaveOutcome.duplicateCode:
         setState(() => _error = S.subscriptionPlanDuplicateCode);

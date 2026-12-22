@@ -1,3 +1,5 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
+
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -116,8 +118,8 @@ class _PosTableDialogState extends State<_PosTableDialog> {
     }
 
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+      ..dismissAppToasts()
+      ..showAppToast(
         SnackBar(
           content: Text(posSeatOutcomeMessage(outcome)),
           backgroundColor: AppColor.errorColor,

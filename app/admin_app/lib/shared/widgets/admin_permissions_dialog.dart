@@ -1,3 +1,5 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -144,7 +146,7 @@ class _AdminPermissionsDialogState extends State<AdminPermissionsDialog> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.permissionSaveFailed)));
+          .showAppToast(SnackBar(content: Text(S.permissionSaveFailed)));
     } finally {
       if (mounted) setState(() => _saving.remove(code));
     }

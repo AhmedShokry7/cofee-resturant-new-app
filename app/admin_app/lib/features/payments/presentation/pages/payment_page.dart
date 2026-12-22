@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -87,12 +88,12 @@ class _PaymentPageState extends State<PaymentPage> {
       final saved = await PaymentExcelExporter.save(payments);
       if (saved && mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.paymentsExportSuccess)));
+            .showAppToast(SnackBar(content: Text(S.paymentsExportSuccess)));
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.paymentsExportFailed)));
+            .showAppToast(SnackBar(content: Text(S.paymentsExportFailed)));
       }
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -111,7 +112,7 @@ class _PaymentPageState extends State<PaymentPage> {
 
   void _showPrintFailure() {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(S.paymentsPrintFailed)));
+        .showAppToast(SnackBar(content: Text(S.paymentsPrintFailed)));
   }
 
   @override

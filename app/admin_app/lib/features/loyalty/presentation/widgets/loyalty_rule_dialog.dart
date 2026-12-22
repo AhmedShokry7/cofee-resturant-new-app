@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -540,8 +541,8 @@ class _LoyaltyRuleDialogState extends State<LoyaltyRuleDialog> {
         final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop();
         messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(S.loyaltyProgramSaved)));
+          ..dismissAppToasts()
+          ..showAppToast(SnackBar(content: Text(S.loyaltyProgramSaved)));
         break;
       case LoyaltyRuleSaveOutcome.invalidRate:
         setState(() => _error = S.loyaltyProgramInvalidRate);

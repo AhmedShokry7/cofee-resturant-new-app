@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toastification/toastification.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -13,6 +14,8 @@ import 'package:new_coffee/features/customer_reservations/presentation/views/res
 import 'package:new_coffee/features/customer_reservations/presentation/views/event_request_form_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'support/toastification_test_setup.dart';
+
 http.Response _json(Object body, http.Request request) => http.Response(
   jsonEncode(body),
   200,
@@ -21,7 +24,9 @@ http.Response _json(Object body, http.Request request) => http.Response(
 );
 
 void main() {
+  setUp(resetToastificationForTest);
   tearDown(() {
+    resetToastificationForTest();
     SupabaseService.debugSetClient(null);
     SupabaseService.debugSetSignedIn(false);
   });
@@ -127,7 +132,11 @@ void main() {
       SupabaseService.debugSetClient(client);
       SupabaseService.debugSetSignedIn(true);
 
-      await tester.pumpWidget(const MaterialApp(home: EventRequestFormPage()));
+      await tester.pumpWidget(
+        const ToastificationWrapper(
+          child: MaterialApp(home: EventRequestFormPage()),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(0), '0501234567');
       await tester.scrollUntilVisible(
@@ -196,7 +205,11 @@ void main() {
     SupabaseService.debugSetClient(client);
     SupabaseService.debugSetSignedIn(true);
 
-    await tester.pumpWidget(const MaterialApp(home: ReservationFormPage()));
+    await tester.pumpWidget(
+      const ToastificationWrapper(
+        child: MaterialApp(home: ReservationFormPage()),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '0501234567');
 

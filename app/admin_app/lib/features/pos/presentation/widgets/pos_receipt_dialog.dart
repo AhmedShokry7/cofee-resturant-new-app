@@ -1,3 +1,4 @@
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -68,8 +69,8 @@ class _PosReceiptDialogState extends State<_PosReceiptDialog> {
     setState(() => _printing = false);
     if (!printed && !silent) {
       ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
+        ..dismissAppToasts()
+        ..showAppToast(
           SnackBar(
             content: Text(S.posReceiptPrintFailed),
             backgroundColor: AppColor.errorColor,

@@ -198,7 +198,7 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_review_advance(current_setting('test.a1')::uuid, true, null, 'معتمد من فرع ١');
-  if (v ->> 'status') <> 'approved' then
+  if (v ->> 'status') IS DISTINCT FROM 'approved' then
     raise exception 'FAIL 0: the in-scope approval of A1 returned %', v ->> 'status';
   end if;
 end $$;
@@ -210,7 +210,7 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_review_advance(current_setting('test.a5')::uuid, true, null, 'معتمد من فرع ٢');
-  if (v ->> 'status') <> 'approved' then
+  if (v ->> 'status') IS DISTINCT FROM 'approved' then
     raise exception 'FAIL 0: the in-scope approval of A5 returned %', v ->> 'status';
   end if;
 end $$;
@@ -249,7 +249,7 @@ begin
   raise exception 'FAIL 2: a branch-1 finance holder reviewed a branch-2 advance';
 exception
   when others then
-    if sqlstate <> '42501' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' then raise; end if;
     if sqlerrm not like '%staff member out of scope%' then raise; end if;
 end $$;
 
@@ -265,7 +265,7 @@ begin
   raise exception 'FAIL 3a: a branch-1 finance holder disbursed a branch-2 advance';
 exception
   when others then
-    if sqlstate <> '42501' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' then raise; end if;
     if sqlerrm not like '%staff member out of scope%' then raise; end if;
 end $$;
 
@@ -275,7 +275,7 @@ begin
   raise exception 'FAIL 3b: 213 did not take effect — a branch-1 finance holder cancelled the approved advance of a branch-2 employee';
 exception
   when others then
-    if sqlstate <> '42501' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' then raise; end if;
     if sqlerrm not like '%staff member out of scope%' then raise; end if;
 end $$;
 
@@ -286,7 +286,7 @@ begin
   raise exception 'FAIL 3c: a branch-1 finance holder cancelled a pending branch-2 advance';
 exception
   when others then
-    if sqlstate <> '42501' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' then raise; end if;
     if sqlerrm not like '%staff member out of scope%' then raise; end if;
 end $$;
 
@@ -323,7 +323,7 @@ begin
   select count(*) into c from identity.audit_log
    where action = 'hr.advance.cancel'
      and entity_id in (current_setting('test.a2')::uuid, current_setting('test.a5')::uuid);
-  if c <> 0 then
+  if c IS DISTINCT FROM 0 then
     raise exception 'FAIL 4: the refused cancels left % audit row(s) for hr.advance.cancel', c;
   end if;
 end $$;
@@ -340,7 +340,7 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_cancel_advance(current_setting('test.a1')::uuid, 'أُلغي بأمر المدير');
-  if v is null or (v ->> 'status') <> 'cancelled' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'cancelled' then
     raise exception 'FAIL 5: the in-scope finance holder could not cancel A1 (% )', v;
   end if;
 end $$;
@@ -372,11 +372,11 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_cancel_advance(current_setting('test.a5')::uuid, 'أُلغي بأمر مدير فرع ٢');
-  if v is null or (v ->> 'status') <> 'cancelled' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'cancelled' then
     raise exception 'FAIL 6a: the branch-2 finance holder could not cancel its own A5';
   end if;
   v := public.admin_hr_cancel_advance(current_setting('test.a2')::uuid, 'أُلغي بأمر مدير فرع ٢');
-  if v is null or (v ->> 'status') <> 'cancelled' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'cancelled' then
     raise exception 'FAIL 6b: the branch-2 finance holder could not cancel its own A2';
   end if;
 end $$;
@@ -395,7 +395,7 @@ declare v jsonb;
 begin
   v := public.hr_request_advance(300, null, 'طلب ثانٍ بعد الإلغاء');
   perform set_config('test.a4', v ->> 'id', true);
-  if v is null or (v ->> 'status') <> 'pending' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'pending' then
     raise exception 'FAIL 7: the second request of Emp One did not open';
   end if;
 end $$;
@@ -404,7 +404,7 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_cancel_advance(current_setting('test.a4')::uuid, 'عدلت عن الطلب');
-  if v is null or (v ->> 'status') <> 'cancelled' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'cancelled' then
     raise exception 'FAIL 7: an employee could not cancel their own pending advance (%)', v;
   end if;
 end $$;
@@ -422,7 +422,7 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_review_advance(current_setting('test.a3')::uuid, true, 300, 'معتمد');
-  if (v ->> 'status') <> 'approved' then
+  if (v ->> 'status') IS DISTINCT FROM 'approved' then
     raise exception 'FAIL 8: A3 was not approved (%)', v ->> 'status';
   end if;
 end $$;
@@ -431,7 +431,7 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_disburse_advance(current_setting('test.a3')::uuid, 'سلّم نقدًا');
-  if (v ->> 'status') <> 'disbursed' then
+  if (v ->> 'status') IS DISTINCT FROM 'disbursed' then
     raise exception 'FAIL 8: A3 was not disbursed (%)', v ->> 'status';
   end if;
 end $$;
@@ -445,7 +445,7 @@ begin
   raise exception 'FAIL 8a: the requester cancelled their own disbursed advance without finance permission';
 exception
   when others then
-    if sqlstate <> '42501' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' then raise; end if;
     if sqlerrm not like '%can only be cancelled by finance%' then raise; end if;
 end $$;
 
@@ -467,7 +467,7 @@ begin
   raise exception 'FAIL 8b: an out-of-scope caller cancelled a partly recovered advance';
 exception
   when others then
-    if sqlstate <> '23514' then raise; end if;
+    if sqlstate IS DISTINCT FROM '23514' then raise; end if;
     if sqlerrm not like '%part of this advance is already recovered%' then raise; end if;
 end $$;
 
@@ -482,7 +482,7 @@ declare v jsonb;
 begin
   v := public.hr_request_advance(450, null, 'طلب رابع');
   perform set_config('test.a6', v ->> 'id', true);
-  if v is null or (v ->> 'status') <> 'pending' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'pending' then
     raise exception 'FAIL 9: the second request of Emp Four did not open';
   end if;
 end $$;
@@ -494,7 +494,7 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_cancel_advance(current_setting('test.a6')::uuid, 'ألغاه مدير العلامة');
-  if v is null or (v ->> 'status') <> 'cancelled' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'cancelled' then
     raise exception 'FAIL 9a: the brand manager lost a cancel it was always allowed (%)', v;
   end if;
 end $$;
@@ -516,7 +516,7 @@ do $$
 declare v jsonb;
 begin
   v := public.admin_hr_cancel_advance(current_setting('test.a7')::uuid, 'ألغاه المالك');
-  if v is null or (v ->> 'status') <> 'cancelled' then
+  if v is null or (v ->> 'status') IS DISTINCT FROM 'cancelled' then
     raise exception 'FAIL 9b: the owner lost a cancel it was always allowed (%)', v;
   end if;
 end $$;
@@ -546,7 +546,7 @@ begin
   raise exception 'FAIL 10a: a cashier cancelled another employee''s advance';
 exception
   when others then
-    if sqlstate <> '42501' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' then raise; end if;
     if sqlerrm not like '%advance out of scope%' then raise; end if;
 end $$;
 
@@ -557,7 +557,7 @@ begin
   raise exception 'FAIL 10b: an unknown advance id was accepted';
 exception
   when others then
-    if sqlstate <> 'P0002' then raise; end if;
+    if sqlstate IS DISTINCT FROM 'P0002' then raise; end if;
     if sqlerrm not like '%advance not found%' then raise; end if;
 end $$;
 
@@ -571,7 +571,7 @@ begin
   raise exception 'FAIL 10c: a customer reached the advance cancel RPC';
 exception
   when others then
-    if sqlstate <> '42501' then raise; end if;
+    if sqlstate IS DISTINCT FROM '42501' then raise; end if;
     if sqlerrm not like '%not authenticated%' then raise; end if;
 end $$;
 

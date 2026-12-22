@@ -100,6 +100,13 @@ class AiKnowledgeTrainingRepository {
     return _rows(raw);
   }
 
+  /// Counts operational examples only. The RPC counts stored versions by
+  /// lifecycle state; these figures are never inferred from the current page.
+  Future<Map<String, dynamic>> loadOperationalLearningStats() async {
+    final raw = await _db.rpc('admin_ai_operational_learning_stats');
+    return _map(raw);
+  }
+
   Future<AiKnowledgeVersion> _transition(
     AiKnowledgeVersion version,
     String action, {
